@@ -9,6 +9,7 @@ import {
   pageAt,
   pageIndex,
   upcomingCount,
+  upcomingIndex,
   withoutEntry,
 } from './feed';
 
@@ -22,37 +23,38 @@ const kinds = (items: FeedItem[]) =>
   items.map((i) => (i.kind === 'page' ? i.page.date : `# ${i.label}`));
 
 describe('buildFeed', () => {
+  // Pages are loaded newest first; the feed reads oldest first, like a chat.
   it('is empty on a first run, so the empty state can show', () => {
     expect(buildFeed([], '2026-10-20')).toEqual([]);
   });
   it('always has Today, empty when nothing is written on it', () => {
     const items = buildFeed([page('2026-10-19')], '2026-10-20');
-    expect(kinds(items)).toEqual(['2026-10-20', '2026-10-19']);
-    const first = items[0];
-    expect(first?.kind === 'page' && first.page.entry_count).toBe(0);
+    expect(kinds(items)).toEqual(['2026-10-19', '2026-10-20']);
+    const last = items[1];
+    expect(last?.kind === 'page' && last.page.entry_count).toBe(0);
   });
   it('leaves Today out while the window has not reached it', () => {
     expect(kinds(buildFeed([page('2025-03-02'), page('2025-03-01')], '2026-10-20', false))).toEqual(
-      ['2025-03-02', '2025-03-01'],
+      ['2025-03-01', '2025-03-02'],
     );
   });
   it('does not duplicate a Today that has Entries', () => {
     expect(kinds(buildFeed([page('2026-10-20'), page('2026-10-19')], '2026-10-20'))).toEqual([
-      '2026-10-20',
       '2026-10-19',
+      '2026-10-20',
     ]);
   });
-  it('slots Today below future Pages, with a month divider where the month changes', () => {
+  it('slots Today above future Pages, with a month divider where the month changes', () => {
     expect(kinds(buildFeed([page('2026-10-25'), page('2026-10-19')], '2026-10-20'))).toEqual([
-      '2026-10-25',
-      '2026-10-20',
       '2026-10-19',
+      '2026-10-20',
+      '2026-10-25',
     ]);
     expect(
       kinds(buildFeed([page('2026-11-02'), page('2026-10-20'), page('2026-10-19')], '2026-10-20')),
-    ).toEqual(['2026-11-02', '# October 2026', '2026-10-20', '2026-10-19']);
+    ).toEqual(['2026-10-19', '2026-10-20', '# November 2026', '2026-11-02']);
   });
-  it('puts a month divider before the first Page of an older month, never at the top', () => {
+  it('puts a month divider before the first Page of each newer month, never at the top', () => {
     const items = buildFeed(
       [
         page('2026-10-20'),
@@ -64,13 +66,13 @@ describe('buildFeed', () => {
       '2026-10-20',
     );
     expect(kinds(items)).toEqual([
-      '2026-10-20',
-      '2026-10-02',
-      '# September 2026',
-      '2026-09-30',
-      '2026-09-01',
-      '# August 2026',
       '2026-08-15',
+      '# September 2026',
+      '2026-09-01',
+      '2026-09-30',
+      '# October 2026',
+      '2026-10-02',
+      '2026-10-20',
     ]);
   });
   it('keys items uniquely', () => {
@@ -98,9 +100,17 @@ describe('opening, finding and reading Pages', () => {
     [page('2026-10-22'), page('2026-10-21'), page('2026-10-20'), page('2026-09-30')],
     '2026-10-20',
   );
-  it('opens on Today when future Pages exist, else at the top', () => {
+  it('opens on Today, wherever it sits; the top when it is not loaded', () => {
+    expect(feed.map((i) => i.key)).toEqual([
+      'page-2026-09-30',
+      'month-2026-10',
+      'page-2026-10-20',
+      'page-2026-10-21',
+      'page-2026-10-22',
+    ]);
     expect(openIndex(feed, '2026-10-20')).toBe(2);
     expect(openIndex(buildFeed([page('2026-10-20')], '2026-10-20'), '2026-10-20')).toBe(0);
+    expect(openIndex(buildFeed([page('2025-03-01')], '2026-10-20', false), '2026-10-20')).toBe(0);
     expect(openIndex([], '2026-10-20')).toBe(0);
   });
   it('finds a Page row by date', () => {
@@ -108,11 +118,31 @@ describe('opening, finding and reading Pages', () => {
     expect(pageIndex(feed, '2020-01-01')).toBe(-1);
   });
   it('reads the nearest Page at or above a row, skipping dividers', () => {
+    expect(pageAt(feed, 0)).toBe('2026-09-30');
+    expect(pageAt(feed, 1)).toBe('2026-09-30'); // the October divider
     expect(pageAt(feed, 2)).toBe('2026-10-20');
-    expect(pageAt(feed, 3)).toBe('2026-10-20'); // the September divider
-    expect(pageAt(feed, 4)).toBe('2026-09-30');
-    expect(pageAt(feed, 99)).toBe('2026-09-30');
+    expect(pageAt(feed, 99)).toBe('2026-10-22');
     expect(pageAt([], 0)).toBeNull();
+  });
+});
+
+describe('upcomingIndex', () => {
+  it('is the first future Page row, or the divider just before it', () => {
+    const sameMonth = buildFeed(
+      [page('2026-10-22'), page('2026-10-21'), page('2026-10-20')],
+      '2026-10-20',
+    );
+    expect(upcomingIndex(sameMonth, '2026-10-20')).toBe(1);
+    const newMonth = buildFeed([page('2026-11-02'), page('2026-10-20')], '2026-10-20');
+    expect(newMonth.map((i) => i.key)).toEqual([
+      'page-2026-10-20',
+      'month-2026-11',
+      'page-2026-11-02',
+    ]);
+    expect(upcomingIndex(newMonth, '2026-10-20')).toBe(1);
+  });
+  it('is -1 with no future Pages loaded', () => {
+    expect(upcomingIndex(buildFeed([page('2026-10-19')], '2026-10-20'), '2026-10-20')).toBe(-1);
   });
 });
 
@@ -170,8 +200,8 @@ describe('past midnight', () => {
 
     const datesOf = (today: string) =>
       buildFeed(loaded, today).flatMap((i) => (i.kind === 'page' ? [i.page.date] : []));
-    expect(datesOf(before)).toEqual(['2026-10-21', '2026-10-20']);
-    expect(datesOf(after)).toEqual(['2026-10-22', '2026-10-21', '2026-10-20']);
+    expect(datesOf(before)).toEqual(['2026-10-20', '2026-10-21']);
+    expect(datesOf(after)).toEqual(['2026-10-20', '2026-10-21', '2026-10-22']);
     expect(pageHeading('2026-10-21', before).badge).toBe('Today');
     expect(pageHeading('2026-10-21', after).badge).toBe('Yesterday');
     expect(upcomingCount(loaded, after)).toBe(0);

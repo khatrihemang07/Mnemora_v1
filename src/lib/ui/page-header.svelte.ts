@@ -8,6 +8,8 @@ export interface PageHeaderEntry {
   /** A Module hue token name, e.g. `--hue-todo`. */
   hue?: string;
   actions?: Snippet;
+  /** Also show the top-bar buttons other Modules offer (`topBarAction`), before `actions`. */
+  moduleActions?: true;
   /** Replaces the icon and title with the page's own heading (a renamable List title). */
   heading?: Snippet;
 }

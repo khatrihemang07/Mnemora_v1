@@ -3,13 +3,16 @@
   main bundle. Symbols stay visible but faded; the text is typeset like MarkdownView. Includes
   shortcuts, list keys, auto-pairs, the slash menu, rich-text paste and ⌘/Ctrl-click links.
   `value` is the text and `onchange` reports every edit; saving is the caller's job. `onfinish` fires
-  on ⌘/Ctrl+Enter and `onescape` (or `onfinish` when absent) on Esc. `checklist` draws `- [ ]` items as clickable square boxes (Todo's notes); the Journal keeps faded text. `bare` drops the editor's focus ring for use inside a frame that shows
+  on ⌘/Ctrl+Enter, and on plain Enter too (Shift+Enter is then the new line) except on a phone, where
+  Return stays a new line; with no `onfinish`, Enter is always a new line. `onescape` (or `onfinish`
+  when absent) fires on Esc. `checklist` draws `- [ ]` items as clickable square boxes (Todo's notes); the Journal keeps faded text. `bare` drops the editor's focus ring for use inside a frame that shows
   focus itself. Call `focus()` and `run()` (the phone KeyboardBar) through `bind:this`.
 -->
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { keyboard } from '../keyboard.svelte';
   import { openExternal } from '../open-external';
+  import { viewport } from '../viewport.svelte';
   import { formatDate } from '../time/format';
   import type { EditorController, SlashState } from './markdown/editor-core';
   import type { EditorCommand } from './markdown/shortcuts';
@@ -100,6 +103,7 @@
         checklist,
         onchange: (text) => onchange(text),
         onfinish: () => onfinish?.(),
+        enterFinishes: () => onfinish !== undefined && !viewport.isPhone,
         onescape: () => (onescape ?? onfinish)?.(),
         onfocuschange: (f) => {
           if (f) {

@@ -9,6 +9,7 @@ import {
   redirectForDisabled,
   setModuleEnabled,
   setOptedIn,
+  topBarActions,
 } from './enabled-modules';
 
 const comp = async () => ({ default: (() => {}) as never });
@@ -139,6 +140,28 @@ describe('overlayModules', () => {
     const a = mod('a', 40, { overlay: comp });
     const b = mod('b', 25, { overlay: comp });
     expect(ids(overlayModules([a, journal, b]))).toEqual(['b', 'a']);
+  });
+});
+
+describe('topBarActions', () => {
+  const withButton = mod('todo', 30, { topBarAction: comp });
+  const second = mod('later', 40, { topBarAction: comp });
+  const enabled = [home, journal, withButton, second];
+  it("lists the enabled Modules' buttons in nav order", () => {
+    expect(ids(topBarActions([second, withButton, journal], '/journal'))).toEqual([
+      'todo',
+      'later',
+    ]);
+  });
+  it('leaves out Modules without one, and the Module whose own page is showing', () => {
+    expect(ids(topBarActions(enabled, '/journal'))).toEqual(['todo', 'later']);
+    expect(ids(topBarActions(enabled, '/todo'))).toEqual(['later']);
+    expect(ids(topBarActions(enabled, '/todo/inbox'))).toEqual(['later']);
+  });
+  it('is empty once the offering Module is off', () => {
+    expect(
+      topBarActions(enabledModules([home, journal, withButton], ['todo']), '/journal'),
+    ).toEqual([]);
   });
 });
 

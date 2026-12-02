@@ -184,9 +184,13 @@
     scroller?.scrollTo({ top: offsetOf(index), behavior: smooth && !reducedMotion() ? 'smooth' : 'auto' });
   }
 
-  /** Where row `index` starts, in px from the top of the list. */
+  /**
+   * Where row `index` starts, in px from the top of the list. Its true start, not clamped to the
+   * furthest the list can scroll (a short last row still reports where it is); scrolling there
+   * clamps by itself.
+   */
   export function offsetOf(index: number): number {
-    return instance?.getOffsetForIndex(index, 'start')?.[0] ?? 0;
+    return instance?.measurementsCache[index]?.start ?? 0;
   }
 
   /** The row at `offset` px from the top of the list (the nearest rendered one when between). */

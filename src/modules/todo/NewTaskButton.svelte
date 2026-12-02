@@ -1,16 +1,22 @@
 <!--
   NewTaskButton: the teal "New task" button in the top bar of Todo's pages, with Q beside it. It does
   what Q does: opens the capture box in place on this page, or the floating Quick add where the page
-  has no "+ New task" row (Done). Not shown on a phone, which has the rows and the tab bar.
+  has no "+ New task" row (Done). It is also Todo's `topBarAction`: the shell passes `ctx`, and on
+  another Module's page (the Journal) it opens the floating Quick add (Inbox). Not shown on a phone,
+  which has the rows and the tab bar.
 -->
 <script lang="ts">
   import Plus from '~icons/lucide/plus';
+  import type { TopBarActionProps } from '../../lib/router';
   import { quickAdd } from './quick-add.svelte';
+
+  // Without `ctx` it sits in Todo's own top bar.
+  let { ctx }: Partial<TopBarActionProps> = $props();
 </script>
 
 <button
   type="button"
-  onclick={() => quickAdd.request(true)}
+  onclick={() => quickAdd.request(ctx?.isActive('/todo') ?? true)}
   class="flex h-7 cursor-pointer items-center gap-1.5 rounded-sm bg-hue-todo pr-2 pl-2.5 text-xs font-semibold text-on-accent
     transition-[transform,filter] duration-(--dur) ease-out hover:brightness-110 active:scale-[0.96] phone:hidden"
 >

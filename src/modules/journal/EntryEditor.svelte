@@ -1,8 +1,9 @@
 <!--
   EntryEditor: an Entry open for editing in place, inside its row. Autosaves 600ms after the last
   keystroke (and on blur, when the window is hidden or closed, and when leaving), silently. A failed
-  save keeps the text and shows a banner; the next edit retries. Finishes on Esc, ⌘/Ctrl+Enter, a
-  click outside, Done, or Back on a phone; on desktop the keyboard ways (Esc, ⌘/Ctrl+Enter, Done)
+  save keeps the text and shows a banner; the next edit retries. Finishes on Esc, Enter or
+  ⌘/Ctrl+Enter (Shift+Enter is a new line; on a phone Return is too), a click outside, Done, or Back
+  on a phone; on desktop the keyboard ways (Esc, Enter, ⌘/Ctrl+Enter, Done)
   leave the Entry focused so ↑ ↓ carry on from it. The bottom bar holds a date chip (the Entry's Page; it
   opens the DatePicker to move the Entry, which stays open) and Done. Finishing with all text
   cleared keeps the previous text and says so.

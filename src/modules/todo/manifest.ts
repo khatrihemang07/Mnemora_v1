@@ -41,6 +41,8 @@ export const todoManifest: ModuleManifest = {
   nav: { order: 30 },
   useBadge: useTodoBadge,
   homeCard: () => import('./HomeCard.svelte'),
+  // "+ New task Q" in the top bar of pages that opt in (the Journal); outside Todo it opens Quick add.
+  topBarAction: () => import('./NewTaskButton.svelte'),
   // Bare keys (ADR 0011). Q adds a Task from anywhere: in place inside Todo, in a floating box
   // elsewhere. T yields to the focus ring, whose row keys (T sets a Task due today) win.
   bareKeys: [

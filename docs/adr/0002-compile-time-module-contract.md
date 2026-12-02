@@ -23,3 +23,7 @@ Rejected for the AI Tools: the AI Module importing Journal and Todo and calling 
 ## Amendment (2026-10-29): the Tool calendar carries the client's time zone
 
 The `Calendar` a Tool receives gains the IANA time zone the client sends with each question, next to today's date. Tools turn stored instants into local dates and times and into day ranges in that zone (core's `local_time`), never in the machine's own zone, so the same question gives the same answer on any device. A Tool that gets a zone it cannot read refuses the question with an error the Model can see. This is why core now depends on `jiff` with its bundled time-zone data.
+
+## Amendment (2026-12-02): a Module may offer a button for other Modules' top bars
+
+The UI manifest gains an optional `topBarAction`: a component the Module offers in the desktop top bar of pages that opt in (`PageHeader`'s `moduleActions`; only the Journal does). The shell renders the `topBarAction` of every enabled Module except the one whose own page is showing, before the page's own actions, handing it the shell's `ModuleContext`. Todo uses it for its "New task" button, which opens the floating Quick add when it is pressed outside Todo. The contract stays one-way: the Journal never imports Todo (it only says "show what other Modules offer"), and a Module that is off offers nothing, so the button disappears with it.

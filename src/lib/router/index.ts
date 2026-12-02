@@ -17,6 +17,8 @@ export type {
   PhoneTabActions,
   RouteLoader,
   RoutePath,
+  TopBarActionLoader,
+  TopBarActionProps,
 } from './manifest';
 export { default as RouterOutlet } from './RouterOutlet.svelte';
 export type { NavEntry } from './routes';

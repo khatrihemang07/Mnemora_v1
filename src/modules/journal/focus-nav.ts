@@ -6,9 +6,9 @@ export interface FeedEntryRef {
   date: string;
 }
 
-/** Every Entry of the loaded Pages, top to bottom as the feed shows them (newest Page first). */
+/** Every Entry of the loaded Pages (given newest first), top to bottom as the feed shows them: oldest Page first. */
 export function feedEntries(pages: Page[]): FeedEntryRef[] {
-  return pages.flatMap((p) => p.entries.map((e) => ({ id: e.id, date: p.date })));
+  return [...pages].reverse().flatMap((p) => p.entries.map((e) => ({ id: e.id, date: p.date })));
 }
 
 /**
@@ -16,11 +16,10 @@ export function feedEntries(pages: Page[]): FeedEntryRef[] {
  * none, the last Entry of the newest Page before it. Future Pages are never the answer.
  */
 export function newestEntryId(entries: FeedEntryRef[], today: string): string | null {
-  const date = entries.find((e) => e.date <= today)?.date;
-  return [...entries].reverse().find((e) => e.date === date)?.id ?? null;
+  return [...entries].reverse().find((e) => e.date <= today)?.id ?? null;
 }
 
-/** Which Entry the keyboard is on. `wantsMore` says ↓ ran into the end while older Pages remain. */
+/** Which Entry the keyboard is on. `wantsMore` says ↑ ran into the top while older Pages remain. */
 export interface FocusState {
   id: string | null;
   wantsMore: boolean;
@@ -52,13 +51,13 @@ export function focusReducer(
   const at = state.id === null ? -1 : entries.findIndex((e) => e.id === state.id);
   switch (event.type) {
     case 'up': {
+      if (at < 0) return { ...state, wantsMore: false };
       const prev = entries[at - 1];
-      return at > 0 && prev ? { id: prev.id, wantsMore: false } : { ...state, wantsMore: false };
+      return prev ? { id: prev.id, wantsMore: false } : { ...state, wantsMore: true };
     }
     case 'down': {
-      if (at < 0) return state;
-      const next = entries[at + 1];
-      return next ? { id: next.id, wantsMore: false } : { ...state, wantsMore: true };
+      const next = at < 0 ? undefined : entries[at + 1];
+      return next ? { id: next.id, wantsMore: false } : { ...state, wantsMore: false };
     }
     case 'focus':
     case 'edit':

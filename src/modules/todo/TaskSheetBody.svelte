@@ -5,7 +5,7 @@
   with a composer, a History fold (latest line and "Show all"), and a footer with "Created … · Done …"
   and the ⋯ menu. Everything autosaves: title and notes 600 ms after the last keystroke, as one
   editing session per opening, and when the sheet closes. ⌘↑ / ⌘↓ switch to the previous or next Task
-  of the list behind it, ⌘↵ and Esc close. A failed save keeps the text and says so.
+  of the list behind it, ⌘↵ and Esc close (so does Enter in the notes on desktop; Shift+Enter is a new line). A failed save keeps the text and says so.
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
