@@ -452,3 +452,85 @@ async fn loopback_dials_do_not_touch_the_local_network_state() {
     assert!(race.await.is_none());
     assert!(!local.blocked());
 }
+
+/// One device reachable over two routes at once (Wi-Fi and Tailscale, here two loopback ports that
+/// lead to the same app): the dialler races both and keeps one, and the device it dialled must end
+/// up holding that same one, so the two stay connected.
+#[tokio::test]
+async fn a_device_reachable_over_two_routes_at_once_stays_connected() {
+    reachable_over(true).await;
+}
+
+/// The control: the same with one route.
+#[tokio::test]
+async fn a_device_reachable_over_one_route_stays_connected() {
+    reachable_over(false).await;
+}
+
+/// A second address for the listener on `target`: a TCP forwarder on another loopback port.
+async fn second_route(target: SocketAddr) -> SocketAddr {
+    let front = tokio::net::TcpListener::bind((LOCALHOST, 0)).await.unwrap();
+    let addr = front.local_addr().unwrap();
+    tokio::spawn(async move {
+        while let Ok((mut from, _)) = front.accept().await {
+            tokio::spawn(async move {
+                if let Ok(mut to) = tokio::net::TcpStream::connect(target).await {
+                    let _ = tokio::io::copy_bidirectional(&mut from, &mut to).await;
+                }
+            });
+        }
+    });
+    addr
+}
+
+async fn reachable_over(two_routes: bool) {
+    let (a, b) = (Device::new("dev-a").await, Device::new("dev-b").await);
+    let direct = b.addr();
+    let forwarded = second_route(direct).await;
+    b.pair_with(&a);
+    // b hands every connection it accepts on either listener to its session manager, as the
+    // app's accept loop does.
+    let acceptor = b.live.acceptor();
+    let mut listener = b.listener;
+    let accepting = tokio::spawn(async move {
+        while let Some(incoming) = listener.accept().await {
+            if let Incoming::Peer(established) = incoming {
+                acceptor.accept(*established);
+            }
+        }
+    });
+    a.config.trust.pin(b.config.identity.public_key(), b.id);
+    let (first, second) = (direct.to_string(), forwarded.to_string());
+    a.live
+        .host()
+        .with_db(&mut |conn| {
+            conn.execute(
+                "INSERT INTO sync_peers(id, name, paired_at, public_key) VALUES ('dev-b', 'dev-b', 1, ?1)",
+                [b.config.identity.public_key().to_hex()],
+            )?;
+            let addrs: Vec<&String> = if two_routes { vec![&first, &second] } else { vec![&first] };
+            for addr in addrs {
+                conn.execute(
+                    "INSERT INTO sync_peer_addresses(device, address, last_ok_at) VALUES ('dev-b', ?1, NULL)",
+                    [addr],
+                )?;
+            }
+            Ok(())
+        })
+        .unwrap();
+    a.live.refresh_peers();
+
+    let up = |live: &Live, peer: &str| live.snapshot().get(peer).is_some_and(|l| l.reachable);
+    until("both connected", || {
+        up(&a.live, "dev-b") && up(&b.live, "dev-a")
+    })
+    .await;
+    // Whatever the race left half-open on b's side has closed by now.
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let (a_up, b_up) = (up(&a.live, "dev-b"), up(&b.live, "dev-a"));
+    accepting.abort();
+    assert!(
+        a_up && b_up,
+        "after the race: a sees b reachable = {a_up}, b sees a reachable = {b_up}"
+    );
+}

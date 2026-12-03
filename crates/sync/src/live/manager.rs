@@ -7,6 +7,7 @@ use std::collections::{HashMap, HashSet};
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
+use std::time::{Duration, SystemTime};
 
 use tokio::runtime::Handle;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
@@ -333,6 +334,17 @@ struct Supervisor {
     next_id: u64,
 }
 
+/// How much longer the wall clock must have run than the monotonic one, between two wakes of the loop, to
+/// count as a sleep (30 s or more).
+const SLEEP_GAP: Duration = Duration::from_secs(30);
+
+/// Whether the machine slept between two checks: the monotonic clock does not run while it
+/// sleeps, the wall clock does, so the wall clock is ahead by about the time asleep. A gap under
+/// [`SLEEP_GAP`] is clock drift or a small adjustment, and a clock set back is never a sleep.
+fn slept(wall_elapsed: Duration, mono_elapsed: Duration) -> bool {
+    wall_elapsed.saturating_sub(mono_elapsed) >= SLEEP_GAP
+}
+
 /// The next device discovery found; never ready without a browse.
 async fn next_found(browse: &mut Option<Browsing>) -> Option<Candidate> {
     match browse {
@@ -374,7 +386,19 @@ impl Supervisor {
         if self.automatic() {
             self.dial_all().await;
         }
+        let mut last_check = (SystemTime::now(), Instant::now());
         loop {
+            // No timer of its own: every wake of this loop (a command, a round, discovery, a
+            // retry, the local network probe) is a chance to notice that the machine slept.
+            let (wall, mono) = (SystemTime::now(), Instant::now());
+            // A clock set back makes the wall time go backwards: not a sleep.
+            let wall_elapsed = wall.duration_since(last_check.0).unwrap_or_default();
+            let mono_elapsed = mono - last_check.1;
+            last_check = (wall, mono);
+            if slept(wall_elapsed, mono_elapsed) {
+                tracing::info!(target: "sync", "woke from sleep: retrying devices");
+                self.retry_everyone_now().await;
+            }
             self.shared
                 .tasks
                 .store(1 + self.set.len(), Ordering::SeqCst);
@@ -422,12 +446,7 @@ impl Supervisor {
             Cmd::Adopt(established) => self.adopt(*established, true).await,
             Cmd::SyncNow => self.sync_now().await,
             Cmd::SyncNowOne(id) => self.sync_now_one(&id).await,
-            Cmd::Resume => {
-                if self.local.has_probe() {
-                    self.probe_at = Some(Instant::now());
-                }
-                self.resume().await;
-            }
+            Cmd::Resume => self.retry_everyone_now().await,
             Cmd::Flush => {
                 self.push_at = None;
                 self.push();
@@ -949,6 +968,15 @@ impl Supervisor {
         }
     }
 
+    /// The network changed or the app came back: look at the local network again, and try
+    /// unreachable devices from the start of their backoff.
+    async fn retry_everyone_now(&mut self) {
+        if self.local.has_probe() {
+            self.probe_at = Some(Instant::now());
+        }
+        self.resume().await;
+    }
+
     async fn resume(&mut self) {
         for peer in self.peers.values_mut() {
             peer.backoff.reset();
@@ -1005,6 +1033,19 @@ mod tests {
 
     fn a(s: &str) -> SocketAddr {
         s.parse().unwrap()
+    }
+
+    #[test]
+    fn a_wall_clock_far_ahead_of_the_monotonic_one_means_the_machine_slept() {
+        let secs = Duration::from_secs;
+        assert!(slept(secs(40), secs(10)));
+        assert!(slept(Duration::from_secs(3600), secs(10)));
+        assert!(!slept(Duration::from_millis(10_500), secs(10)));
+        assert!(!slept(secs(40), secs(40)));
+        assert!(!slept(Duration::from_millis(39_900), secs(10)));
+        // The clock was set back.
+        assert!(!slept(secs(2), secs(10)));
+        assert!(!slept(Duration::ZERO, secs(10)));
     }
 
     #[test]

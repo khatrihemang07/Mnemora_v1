@@ -45,13 +45,29 @@ pub fn is_tailscale(ip: IpAddr) -> bool {
     }
 }
 
-/// This device's shareable addresses, IPv4 first, Tailscale last.
+/// Interface name prefixes of virtual networks (VM bridges, containers, VPN tunnels). Another
+/// device cannot reach this one through them, and dialling their addresses only wastes attempts.
+const VIRTUAL_INTERFACES: [&str; 7] = [
+    "bridge", "vmnet", "vboxnet", "docker", "br-", "veth", "utun",
+];
+
+/// Whether the address `ip` of the interface `name` is one to tell other devices about: a
+/// Tailscale address always (Tailscale runs on a `utun`), any other only if the interface is not
+/// virtual and the address is [`shareable`].
+pub fn advertised(name: &str, ip: IpAddr) -> bool {
+    if is_tailscale(ip) {
+        return true;
+    }
+    !VIRTUAL_INTERFACES.iter().any(|p| name.starts_with(p)) && shareable(ip)
+}
+
+/// This device's addresses to advertise, IPv4 first, Tailscale last.
 pub fn local() -> Vec<IpAddr> {
     let mut found: Vec<IpAddr> = if_addrs::get_if_addrs()
         .map(|all| {
             all.into_iter()
+                .filter(|i| advertised(&i.name, i.ip()))
                 .map(|i| i.ip())
-                .filter(|ip| shareable(*ip))
                 .collect()
         })
         .unwrap_or_default();
@@ -66,6 +82,33 @@ mod tests {
 
     fn ip(text: &str) -> IpAddr {
         text.parse().unwrap()
+    }
+
+    #[test]
+    fn virtual_machine_and_container_interfaces_are_not_advertised() {
+        for (name, address) in [
+            ("bridge100", "192.168.139.3"),
+            ("vmnet8", "192.168.139.1"),
+            ("vboxnet0", "192.168.56.1"),
+            ("docker0", "172.17.0.1"),
+            ("br-1a2b3c", "172.18.0.1"),
+            ("veth9f", "172.19.0.1"),
+            ("utun3", "10.8.0.2"),
+        ] {
+            assert!(!advertised(name, ip(address)), "{name} {address}");
+        }
+    }
+
+    #[test]
+    fn real_networks_and_tailscale_are_advertised() {
+        for (name, address) in [
+            ("en0", "192.168.18.219"),
+            ("wlan0", "192.168.18.132"),
+            ("utun4", "100.106.24.91"),
+            ("utun4", "fd7a:115c:a1e0::7"),
+        ] {
+            assert!(advertised(name, ip(address)), "{name} {address}");
+        }
     }
 
     #[test]

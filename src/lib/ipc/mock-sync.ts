@@ -265,6 +265,8 @@ export function createSyncMock(
         case 'sync_set_option': {
           const option = a.option as SyncOption;
           s[option] = a.enabled === true;
+          // The phone's pause on mobile data follows this switch.
+          if (option === 'mobile_data') emitPeers();
           return null;
         }
         case 'sync_leave':

@@ -6,6 +6,8 @@ use std::net::{IpAddr, SocketAddr};
 
 use mnemora_core::error::AppResult;
 use mnemora_core::util::now_ms;
+
+use crate::attention::DAY_MS;
 use rusqlite::{Connection, params};
 use serde::Serialize;
 use specta::Type;
@@ -156,6 +158,8 @@ pub fn all(conn: &Connection) -> AppResult<HashMap<String, Remembered>> {
 
 /// How many addresses are kept for one device.
 const REMEMBERED_ADDRESSES: i64 = 8;
+/// How long an address that is no longer reported may go without working before it is forgotten.
+const FORGET_UNREPORTED_AFTER_MS: i64 = 30 * DAY_MS;
 
 /// A remembered address with when it last worked.
 pub fn known_addresses(conn: &Connection, device: &str) -> AppResult<Vec<(String, Option<i64>)>> {
@@ -167,13 +171,31 @@ pub fn known_addresses(conn: &Connection, device: &str) -> AppResult<Vec<(String
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-/// Remembers addresses a device said it can be reached at (not yet known to work).
+/// Remembers addresses a device said it can be reached at (not yet known to work), and forgets
+/// the ones it left out of this report that have not worked for 30 days (or never did).
 pub fn learn(conn: &Connection, device: &str, addrs: &[SocketAddr]) -> AppResult<()> {
     let mut stmt = conn.prepare(
         "INSERT OR IGNORE INTO sync_peer_addresses(device, address, last_ok_at) VALUES (?1, ?2, NULL)",
     )?;
     for addr in addrs.iter().filter(|a| addresses::shareable(a.ip())) {
         stmt.execute(params![device, addr.to_string()])?;
+    }
+    // What the device no longer reports and has not worked lately is gone from its network (a
+    // lease that changed, a virtual interface), so it is not worth a dial every time.
+    let stale_before = now_ms() - FORGET_UNREPORTED_AFTER_MS;
+    let reported: Vec<String> = addrs.iter().map(ToString::to_string).collect();
+    let mut stale = conn.prepare(
+        "SELECT address FROM sync_peer_addresses
+         WHERE device = ?1 AND (last_ok_at IS NULL OR last_ok_at < ?2)",
+    )?;
+    let gone: Vec<String> = stale
+        .query_map(params![device, stale_before], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    for address in gone.iter().filter(|a| !reported.contains(a)) {
+        conn.execute(
+            "DELETE FROM sync_peer_addresses WHERE device = ?1 AND address = ?2",
+            params![device, address],
+        )?;
     }
     // Every address is dialled at once, so a list that only ever grew (a new DHCP lease now and
     // then) would make each attempt a crowd. Keep the ones that worked most recently, then the
@@ -272,6 +294,59 @@ mod tests {
         assert!(kept.contains(&lease(29)), "the newest heard of are kept");
         assert!(!kept.contains(&lease(2)), "the oldest unproven one goes");
         assert_eq!(addresses_of(&conn, "q").unwrap(), [lease(99)]);
+    }
+
+    /// Remembers `address` for `p` as having worked `days` ago.
+    fn worked_days_ago(conn: &Connection, address: &str, days: i64) {
+        conn.execute(
+            "INSERT INTO sync_peer_addresses(device, address, last_ok_at) VALUES ('p', ?1, ?2)",
+            params![address, now_ms() - days * DAY_MS],
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn an_address_never_worked_and_no_longer_reported_is_dropped() {
+        let conn = conn();
+        learn(&conn, "p", &[addr("192.168.139.3:47311")]).unwrap();
+        learn(&conn, "p", &[addr("192.168.18.219:47311")]).unwrap();
+        assert_eq!(
+            addresses_of(&conn, "p").unwrap(),
+            [addr("192.168.18.219:47311")]
+        );
+    }
+
+    #[test]
+    fn an_address_that_worked_recently_is_kept_when_not_reported() {
+        let conn = conn();
+        worked_days_ago(&conn, "192.168.1.5:47311", 3);
+        learn(&conn, "p", &[addr("192.168.18.219:47311")]).unwrap();
+        assert_eq!(
+            addresses_of(&conn, "p").unwrap(),
+            [addr("192.168.1.5:47311"), addr("192.168.18.219:47311")]
+        );
+    }
+
+    #[test]
+    fn an_address_that_last_worked_40_days_ago_is_dropped_when_not_reported() {
+        let conn = conn();
+        worked_days_ago(&conn, "192.168.1.5:47311", 40);
+        learn(&conn, "p", &[addr("192.168.18.219:47311")]).unwrap();
+        assert_eq!(
+            addresses_of(&conn, "p").unwrap(),
+            [addr("192.168.18.219:47311")]
+        );
+    }
+
+    #[test]
+    fn a_reported_address_is_kept_however_old() {
+        let conn = conn();
+        worked_days_ago(&conn, "192.168.1.5:47311", 90);
+        learn(&conn, "p", &[addr("192.168.1.5:47311")]).unwrap();
+        assert_eq!(
+            addresses_of(&conn, "p").unwrap(),
+            [addr("192.168.1.5:47311")]
+        );
     }
 
     #[test]
