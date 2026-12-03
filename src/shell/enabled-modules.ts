@@ -4,6 +4,7 @@ import type {
   ModuleContext,
   ModuleManifest,
   RoutePath,
+  TopBarActionLoader,
 } from '../lib/router';
 import { activeModuleId } from './phone-tabs';
 
@@ -64,6 +65,23 @@ export function homeCards(enabled: ModuleManifest[]): { id: string; load: HomeCa
   return [...enabled]
     .sort(byOrder)
     .flatMap((m) => (m.homeCard ? [{ id: m.id, load: m.homeCard }] : []));
+}
+
+/**
+ * The top-bar buttons the enabled Modules offer to other Modules' pages (`topBarAction`), in nav
+ * order. The Module whose own page is showing is left out: it already has the button in place.
+ */
+export function topBarActions(
+  enabled: ModuleManifest[],
+  pathname: string,
+): { id: string; load: TopBarActionLoader }[] {
+  const owner = activeModuleId(
+    pathname,
+    enabled.flatMap((m) => m.routes.map((r) => ({ id: m.id, path: r.path }))),
+  );
+  return [...enabled]
+    .sort(byOrder)
+    .flatMap((m) => (m.topBarAction && m.id !== owner ? [{ id: m.id, load: m.topBarAction }] : []));
 }
 
 /** Settings sections the enabled Modules add after the core ones. */

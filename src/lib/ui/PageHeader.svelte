@@ -4,6 +4,8 @@
   Phone: renders a large title at the top of the content.
   An optional `icon` (with its Module `hue`) is drawn before the title on both. An optional `heading`
   snippet replaces icon and title with the page's own (a List's emoji and click-to-rename title).
+  `moduleActions` asks the desktop top bar to also show the buttons other Modules offer (Todo's "New
+  task" in the Journal); a phone has no top bar, so it ignores it.
   On a phone the title row is marked `data-view-swipe` (a Module that switches views by swiping the
   title listens for it) and a bar the Module pinned (`pageHeader.phoneBar`) follows it.
 -->
@@ -19,17 +21,19 @@
     hue,
     actions,
     heading,
+    moduleActions,
   }: {
     title: string;
     icon?: Component<{ class?: string }>;
     hue?: string;
     actions?: Snippet;
     heading?: Snippet;
+    moduleActions?: true;
   } = $props();
 
   $effect(() => {
     if (viewport.isPhone) return;
-    return pageHeader.set({ title, icon: Icon, hue, actions, heading });
+    return pageHeader.set({ title, icon: Icon, hue, actions, heading, moduleActions });
   });
 </script>
 

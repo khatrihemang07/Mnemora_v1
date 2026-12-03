@@ -1,19 +1,30 @@
 <!--
-  JournalPage: the feed of dated Pages (newest first) with the composer docked below. Future Pages
-  sit above Today; the Journal opens scrolled to Today, with an "↑ Upcoming (n)" pill to go back up
-  and an "↑ Today" pill once you are far below. The header calendar button (⌘G) opens the
-  JournalCalendar. `JournalNav` (context) lets Entry actions and the calendar scroll and flash.
-  The header search button (⌘F, or ⌘K's "Search Journal") lays SearchView over the feed, which stays
-  mounted underneath so its scroll place survives; opening a result parks the search (a "Back to
-  results" pill, ⌘F and Android Back return to it), and every other way out clears it. `EntryFocus`
-  (context) is the keyboard ring across Entries: it asks this page to scroll an Entry into view and
-  to load older Pages. Requests from outside (⌘N, ⌘K, the Home card) arrive through `launcher`. The
-  Journal Preferences (font, text width, Page summaries) and the spellcheck Device setting are read
-  here and handed down: the width as the `--journal-width` custom property every part of the column uses.
+  JournalPage: the feed of dated Pages with the composer docked below, read like a chat: oldest at
+  the top, newest at the bottom beside the composer, future Pages below Today. The Journal opens
+  with Today's header at the top of the view; older Pages load when you scroll up (the view stays
+  put), newer ones when you scroll down. Each jump pill sits at the edge it points to: "↓ Today"
+  at the bottom when you are far in the past, "↑ Today" at the top when far in the future, and
+  "↓ Upcoming (n)" at the bottom while on Today with future Pages. Every floating pill ("Back to
+  results" too, the lowest, with a jump pill stacked above it) sits in the right corner: in the
+  gutter beside the text column when the window is wide enough, else inside the column's right
+  edge (`RAIL_OUTSIDE`). A hop to Today from over 2 screens away jumps to one screen short of it
+  first (`hopPlan`), then glides the last screen, so it never ends in a big snap; with reduced
+  motion it lands in one instant jump. A finished Entry is scrolled just into view. The header
+  calendar button (⌘G) opens the JournalCalendar, and the header also shows other Modules' top-bar
+  buttons (Todo's "New task"). `JournalNav` (context) lets Entry actions and the calendar scroll
+  and flash. The header search button (⌘F, or ⌘K's "Search Journal") lays SearchView over the
+  feed, which stays mounted underneath so its scroll place survives; opening a result parks the
+  search (a "Back to results" pill, ⌘F and Android Back return to it), and every other way out
+  clears it. `EntryFocus` (context) is the keyboard ring across Entries: it asks this page to
+  scroll an Entry into view and to load older Pages. Requests from outside (⌘N, ⌘K, the Home
+  card) arrive through `launcher`. The Journal Preferences (font, text width, Page summaries) and
+  the spellcheck Device setting are read here and handed down: the width as the `--journal-width`
+  custom property every part of the column uses.
 -->
 <script lang="ts">
   import { createInfiniteQuery, createQuery } from '@tanstack/svelte-query';
   import { onDestroy, tick, untrack } from 'svelte';
+  import ArrowDown from '~icons/lucide/arrow-down';
   import ArrowUp from '~icons/lucide/arrow-up';
   import ArrowLeft from '~icons/lucide/arrow-left';
   import CalendarDays from '~icons/lucide/calendar-days';
@@ -34,9 +45,10 @@
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import VirtualList from '../../lib/ui/VirtualList.svelte';
   import { clock } from '../../lib/time/clock.svelte';
+  import { prefersReducedMotion } from '../../lib/ui/reduced-motion';
   import { viewport } from '../../lib/viewport.svelte';
   import ComposerDock from './ComposerDock.svelte';
-  import { localDateString, showTodayPill, showUpcomingPill } from './dates';
+  import { type Away, hopPlan, jumpPill, localDateString } from './dates';
   import { Editing, provideEditing } from './editing.svelte';
   import {
     buildFeed,
@@ -45,6 +57,7 @@
     pageAt,
     pageIndex,
     upcomingCount,
+    upcomingIndex,
     withoutEntry,
   } from './feed';
   import { feedEntries } from './focus-nav';
@@ -57,7 +70,7 @@
   import PageSection from './PageSection.svelte';
   import { pagesQuery } from './queries';
   import { JournalSearch, searchLauncher } from './search.svelte';
-  import { columnWidth, readJournal } from './settings';
+  import { columnWidth, RAIL_OUTSIDE, readJournal } from './settings';
   import SearchView from './SearchView.svelte';
   import { slashValues } from './slash-values';
   import UnsavedEntryDialog from './UnsavedEntryDialog.svelte';
@@ -66,8 +79,15 @@
   const PAGE_ESTIMATE_PX = 70;
   const ENTRY_ESTIMATE_PX = 90;
   const MONTH_ESTIMATE_PX = 52;
-  // Below the pinned Page header, so the pill never hides the date.
-  const PILL_POSITION = 'absolute top-[4.25rem] left-1/2 z-10 -translate-x-1/2';
+  // The pills live in one rail at the column's right edge: inside the column by default, in the
+  // gutter beside it on a wide window (`RAIL_OUTSIDE`). `w-max` keeps a pill from being squeezed.
+  const RAIL_BASE = 'absolute inset-y-0 right-0 flex w-max flex-col items-end';
+  /** Most frames the opening scroll waits for the rows above Today to be measured. */
+  const OPEN_SETTLE_FRAMES = 10;
+  /** The longest a smooth hop back to Today is waited for before it is corrected (~1s). */
+  const SMOOTH_SETTLE_FRAMES = 60;
+  /** "Far" for a hop to Today: more than this many viewport heights away (see `hopPlan`). */
+  const FAR_HOP_SCREENS = 2;
   /** The command palette finishes handing focus back within this long of closing. */
   const PALETTE_CLOSE_MS = 80;
 
@@ -125,12 +145,14 @@
   const upcoming = $derived(upcomingCount(loaded, today));
   /** A window opened on a far date that does not (yet) include Today. */
   const away = $derived(anchor !== null && pageIndex(feed, today) < 0);
-  /** Where the Journal opens: Today's Page when future Pages sit above it. */
+  /** Where the Journal opens: Today's Page. */
   const open = $derived(openIndex(feed, today));
 
   let list = $state<ReturnType<typeof VirtualList<FeedItem>> | null>(null);
   let scrolled = $state({ top: 0, height: 0 });
   let opened = false;
+  /** The opening scroll has landed, so the pills can trust the scroll position (not before). */
+  let landed = $state(false);
   /** Resolves a `goToToday` that is waiting for the newest Pages. */
   let openedDone: (() => void) | null = null;
   /** A jump to a date outside the loaded window, waiting for the window that starts there. */
@@ -146,9 +168,23 @@
     void scrolled;
     return list && open > 0 ? list.offsetOf(open) : 0;
   });
-  const pill = $derived(showTodayPill(scrolled.top, scrolled.height, todayTop, away));
-  const upcomingPill = $derived(
-    showUpcomingPill(scrolled.top, scrolled.height, todayTop, upcoming, away),
+  /** Where Today's Page ends (the row after it starts); Infinity when it is the last row. */
+  const todayEnd = $derived.by(() => {
+    void feed;
+    void scrolled;
+    return list && open + 1 < feed.length ? list.offsetOf(open + 1) : Number.POSITIVE_INFINITY;
+  });
+  /** Where the first future Page starts; null when none is loaded. */
+  const upcomingTop = $derived.by(() => {
+    void feed;
+    void scrolled;
+    const at = upcomingIndex(feed, today);
+    return list && at >= 0 ? list.offsetOf(at) : null;
+  });
+  /** Which way a far window lies from Today (the Today pill points back that way). */
+  const awayDirection = $derived<Away>(away ? ((anchor ?? today) < today ? 'past' : 'future') : null);
+  const pill = $derived(
+    landed ? jumpPill(scrolled.top, scrolled.height, todayTop, todayEnd, upcomingTop, awayDirection) : null,
   );
 
   const estimate = (item: FeedItem) =>
@@ -160,27 +196,56 @@
     if (pages.hasNextPage && !pages.isFetchingNextPage) void pages.fetchNextPage();
   }
 
-  /** Newer Pages are prepended; the view stays on the rows being read. */
+  /** Newer Pages are appended below, once the window does not yet reach the newest. */
   function loadNewer() {
     if (pages.hasPreviousPage && !pages.isFetchingPreviousPage) void pages.fetchPreviousPage();
   }
 
-  // Open on Today, not the top, once any future Pages above it are loaded. Also runs again after
-  // `goToToday` drops a far window, with `opened` cleared.
+  // Open with Today's header at the top of the view, once Today's place in the feed is known. Also
+  // runs again after `goToToday` drops a far window, with `opened` cleared.
   $effect(() => {
     void anchor;
     if (opened || !list || feed.length === 0 || pages.isPlaceholderData) return;
     const last = loaded.at(-1);
     if (last && last.date > today && pages.hasNextPage) {
-      loadOlder(); // still inside the Upcoming Pages
+      loadOlder(); // every loaded Page (even the oldest) is in the future: keep loading until Today is reached
       return;
     }
     opened = true;
     openedDone?.();
     openedDone = null;
     // Once the rows are rendered and the data is final, so nothing re-anchors over the scroll.
-    void settle().then(() => list?.scrollToIndex(open));
+    void settle()
+      .then(landOnToday)
+      .then(() => (landed = true));
   });
+
+  /**
+   * Puts Today's header at the top. Rows are only estimated until they render and are measured, so
+   * one jump can end off: a few px when rows above re-measure, or short when the rows below are not
+   * measured yet and the list is too short to scroll that far. It is repeated until the view sits on
+   * Today's offset and that offset stops changing (a few frames).
+   */
+  async function landOnToday() {
+    let before = Number.NaN;
+    for (let i = 0; i < OPEN_SETTLE_FRAMES; i++) {
+      list?.scrollToIndex(open);
+      await nextFrames(1);
+      const at = list?.offsetOf(open) ?? 0;
+      if (at === before && Math.abs(scrolled.top - at) < 1) return;
+      before = at;
+    }
+  }
+
+  /** Waits until a smooth scroll has stopped: the scroll position holds for two frames (or ~1s). */
+  async function scrollSettled() {
+    let before = Number.NaN;
+    for (let i = 0, still = 0; i < SMOOTH_SETTLE_FRAMES && still < 2; i++) {
+      await nextFrames(1);
+      still = scrolled.top === before ? still + 1 : 0;
+      before = scrolled.top;
+    }
+  }
 
   /**
    * Back to where the Journal opens, Today. Where Today is loaded it is a scroll (smooth for a
@@ -189,7 +254,19 @@
    */
   async function goToToday(smooth = false) {
     if (!away) {
+      // Far away the rows between are only estimated, and a smooth scroll over them stops short.
+      // Jump to one screen short of Today first, let those rows measure, then glide the last screen.
+      const { preJump } = smooth && !prefersReducedMotion()
+        ? hopPlan(scrolled.top, scrolled.height, list?.offsetOf(open) ?? 0, FAR_HOP_SCREENS)
+        : { preJump: null };
+      if (preJump !== null) {
+        list?.scrollToOffset(preJump);
+        await nextFrames(2);
+      }
       list?.scrollToIndex(open, smooth);
+      // A hop lands on estimated heights; correct it once it stops.
+      if (smooth) await scrollSettled();
+      await landOnToday();
       return;
     }
     await new Promise<void>((done) => {
@@ -227,28 +304,57 @@
     await settle();
   }
 
-  /**
-   * Gives the Entry's row the keyboard focus and scrolls it into view (clear of the pinned header
-   * and the composer fade, through the row's scroll margins). A row that is not rendered yet is
-   * reached by jumping to its Page first.
-   */
-  async function revealEntry(id: string) {
+  /** The Entry's row, jumping to its Page first when that is not rendered; null when it is not loaded. */
+  async function rowOf(id: string): Promise<HTMLElement | null> {
     const rowFor = () => document.querySelector<HTMLElement>(`[data-entry-id="${CSS.escape(id)}"]`);
     let row = rowFor();
-    if (!row) {
-      const date = feedEntries(loaded).find((e) => e.id === id)?.date;
-      const index = date ? pageIndex(feed, date) : -1;
-      if (index < 0 || !list) return;
-      list.scrollToIndex(index);
-      for (let i = 0; i < 30 && !row; i++) {
-        await nextFrames(1);
-        row = rowFor();
-      }
+    if (row) return row;
+    const date = feedEntries(loaded).find((e) => e.id === id)?.date;
+    const index = date ? pageIndex(feed, date) : -1;
+    if (index < 0 || !list) return null;
+    list.scrollToIndex(index);
+    for (let i = 0; i < 30 && !row; i++) {
+      await nextFrames(1);
+      row = rowFor();
     }
+    return row;
+  }
+
+  /**
+   * Gives the Entry's row the keyboard focus and scrolls it into view (clear of the pinned header
+   * and the composer fade, through the row's scroll margins).
+   */
+  async function revealEntry(id: string) {
+    const row = await rowOf(id);
     if (!row) return;
     row.focus({ preventScroll: true });
     row.scrollIntoView({ block: 'nearest' });
   }
+
+  const hasEntry = (id: string) => feedEntries(loaded).some((e) => e.id === id);
+
+  /**
+   * Shows the Entry the composer just finished, moving the feed only as far as needed (not at all
+   * when it is already in view). Waits for the refreshed Pages to bring it; an Entry written for a
+   * date outside the loaded window goes through `scrollTo`, which restarts the feed there.
+   */
+  async function revealArrived(id: string, date: string | null) {
+    for (let i = 0; i < 60 && !hasEntry(id); i++) {
+      if (i >= 2 && !pages.isFetching && nav.composingId === null) break;
+      await nextFrames(1);
+    }
+    if (!hasEntry(id)) {
+      if (date) await scrollTo(date, id);
+      return;
+    }
+    (await rowOf(id))?.scrollIntoView({ block: 'nearest' });
+  }
+
+  $effect(() => {
+    const id = editing.arrived;
+    if (id === null) return;
+    untrack(() => void revealArrived(id, editing.arrivedDate));
+  });
 
   function focusComposerSoon() {
     if (!viewport.isPhone) void tick().then(() => nav.focusComposer?.());
@@ -395,7 +501,7 @@
 <div class="flex h-full flex-col" style:--journal-width={columnWidth(prefs.width)}>
   <!-- Phone shows a large title here; on desktop PageHeader renders nothing and the box collapses. -->
   <div class="shrink-0 px-(--pad) pt-(--pad) empty:hidden">
-    <PageHeader title="Journal" actions={headerActions} />
+    <PageHeader title="Journal" actions={headerActions} moduleActions />
   </div>
   <div class="relative min-h-0 flex-1">
     <div class="h-full" inert={search.active}>
@@ -430,8 +536,8 @@
         items={feed}
         getKey={(item) => item.key}
         estimateSize={estimate}
-        onnearend={loadOlder}
-        onnearstart={loadNewer}
+        onnearstart={loadOlder}
+        onnearend={loadNewer}
         onviewport={(top, height) => (scrolled = { top, height })}
         isSticky={(item) => item.kind === 'page'}
         class="h-full px-(--pad)"
@@ -456,21 +562,6 @@
       <div
         class="pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-linear-to-t from-bg to-transparent"
       ></div>
-      {#if pill}
-        <Pill class={PILL_POSITION} icon={ArrowUp} onclick={() => void goToToday(true)}>
-          Today
-        </Pill>
-      {:else if upcomingPill}
-        <Pill
-          class={PILL_POSITION}
-          tone="tinted"
-          hue="--hue-journal"
-          icon={ArrowUp}
-          onclick={() => list?.scrollToIndex(0, true)}
-        >
-          Upcoming ({upcoming})
-        </Pill>
-      {/if}
     {/if}
     </div>
     {#if search.active}
@@ -484,18 +575,52 @@
         onclose={focusComposerSoon}
         class="absolute inset-0 z-20"
       />
-    {:else if search.parked}
-      <Pill
-        class="absolute bottom-8 left-1/2 z-10 -translate-x-1/2"
-        tone="tinted"
-        hue="--hue-journal"
-        icon={ArrowLeft}
-        onclick={() => search.open()}
-        ondismiss={() => search.close()}
-        dismissLabel="Dismiss search results"
-      >
-        Back to results
-      </Pill>
+    {/if}
+    {#if !search.active && (pill || search.parked)}
+      <!-- Every floating pill, in the right corner: see RAIL_OUTSIDE. The overlay never takes clicks. -->
+      <div class="@container pointer-events-none absolute inset-0 z-10 px-(--pad)">
+        <div class="relative mx-auto h-full max-w-(--journal-width)">
+          <div class="{RAIL_BASE} {RAIL_OUTSIDE[prefs.width]}">
+            {#if pill?.edge === 'top'}
+              <!-- Below the pinned Page header, so the pill never hides the date. -->
+              <Pill class="pointer-events-auto mt-[4.25rem]" icon={ArrowUp} onclick={() => void goToToday(true)}>
+                Today
+              </Pill>
+            {/if}
+            <!-- Just above the fade over the composer; "Back to results" is the lowest, a jump pill stacks above it. -->
+            <div class="mt-auto mb-8 flex flex-col items-[inherit] gap-2">
+              {#if pill?.edge === 'bottom' && pill.target === 'upcoming'}
+                <Pill
+                  class="pointer-events-auto"
+                  tone="tinted"
+                  hue="--hue-journal"
+                  icon={ArrowDown}
+                  onclick={() => list?.scrollToIndex(upcomingIndex(feed, today), true)}
+                >
+                  Upcoming ({upcoming})
+                </Pill>
+              {:else if pill?.edge === 'bottom'}
+                <Pill class="pointer-events-auto" icon={ArrowDown} onclick={() => void goToToday(true)}>
+                  Today
+                </Pill>
+              {/if}
+              {#if search.parked}
+                <Pill
+                  class="pointer-events-auto"
+                  tone="tinted"
+                  hue="--hue-journal"
+                  icon={ArrowLeft}
+                  onclick={() => search.open()}
+                  ondismiss={() => search.close()}
+                  dismissLabel="Dismiss search results"
+                >
+                  Back to results
+                </Pill>
+              {/if}
+            </div>
+          </div>
+        </div>
+      </div>
     {/if}
   </div>
   <ComposerDock class={search.active ? 'hidden' : ''} />

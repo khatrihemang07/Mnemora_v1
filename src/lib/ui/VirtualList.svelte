@@ -7,7 +7,7 @@
   header is drawn as an overlay instead: rows where `isSticky` holds get `pinned` rendered at the
   top while they are being read, pushed up by the next one. When rows are added or removed above
   the ones being read, the scroll position follows the rows, so the view stays put. `scrollToIndex`,
-  `offsetOf` and `indexAt` let a parent jump to, and measure, rows.
+  `scrollToOffset`, `offsetOf` and `indexAt` let a parent jump to, and measure, rows.
 -->
 <script lang="ts" generics="T">
   import { createVirtualizer, type SvelteVirtualizer, type VirtualItem } from '@tanstack/svelte-virtual';
@@ -15,6 +15,7 @@
   import type { Snippet } from 'svelte';
   import { untrack } from 'svelte';
   import { pinnedRow } from './pinned-row';
+  import { prefersReducedMotion } from './reduced-motion';
   import { type ScrollAnchor, anchoredScrollTop } from './scroll-anchor';
 
   interface Props {
@@ -168,9 +169,7 @@
     anchor = null;
   }
 
-  const reducedMotion = () =>
-    document.documentElement.dataset.reduceMotion === 'true' ||
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reducedMotion = prefersReducedMotion;
 
   /**
    * Brings row `index` to the top. Rows jumped over keep their estimated heights, so the target's
@@ -184,9 +183,30 @@
     scroller?.scrollTo({ top: offsetOf(index), behavior: smooth && !reducedMotion() ? 'smooth' : 'auto' });
   }
 
-  /** Where row `index` starts, in px from the top of the list. */
+  /**
+   * Scrolls to `px` from the top of the list: instantly, or smoothly (unless motion is reduced).
+   * An instant jump holds the row it lands in, like `scrollToIndex`, so the held row from before
+   * the jump (still the scroll anchor until the next scroll event) cannot pull the view back and
+   * rows added above before that event cannot move it. A smooth scroll leaves the anchor alone: the
+   * scroll events it causes keep it current.
+   */
+  export function scrollToOffset(px: number, smooth = false) {
+    if (!smooth) {
+      const at = instance?.measurementsCache.find((m) => m.start + m.size > px);
+      const item = at && items[at.index];
+      anchor =
+        at && item !== undefined ? { key: getKey(item, at.index), index: at.index, delta: px - at.start } : null;
+    }
+    scroller?.scrollTo({ top: px, behavior: smooth && !reducedMotion() ? 'smooth' : 'auto' });
+  }
+
+  /**
+   * Where row `index` starts, in px from the top of the list. Its true start, not clamped to the
+   * furthest the list can scroll (a short last row still reports where it is); scrolling there
+   * clamps by itself.
+   */
   export function offsetOf(index: number): number {
-    return instance?.getOffsetForIndex(index, 'start')?.[0] ?? 0;
+    return instance?.measurementsCache[index]?.start ?? 0;
   }
 
   /** The row at `offset` px from the top of the list (the nearest rendered one when between). */

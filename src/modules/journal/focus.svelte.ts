@@ -33,12 +33,12 @@ export class EntryFocus {
     this.state = focusReducer(this.state, event, this.entries());
   }
 
-  /** ↑/↓: moves the ring, loading older Pages when ↓ runs past the end. */
+  /** ↑/↓: moves the ring, loading older Pages when ↑ runs past the top. */
   async move(direction: 'up' | 'down'): Promise<void> {
     this.send({ type: direction });
     if (this.state.wantsMore) {
       await this.loadOlder?.();
-      this.send({ type: 'down' });
+      this.send({ type: 'up' });
     }
     if (this.state.id !== null) await this.reveal?.(this.state.id);
   }

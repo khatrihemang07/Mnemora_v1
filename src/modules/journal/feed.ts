@@ -33,19 +33,20 @@ export function withoutEntry(pages: Page[], id: string | null): Page[] {
 }
 
 /**
- * Turns the loaded Pages (newest first) into feed rows. Today's Page is there, empty if nothing
- * is written on it, once the window reaches it (`reachesToday`: no newer Pages are left to load; a
- * window opened on a far date has not reached it yet); a Journal with no Pages at all stays empty
- * (the first-run state). Future Pages sit above Today. A month divider sits where the month
+ * Turns the loaded Pages (newest first, as they load) into feed rows, oldest first: the feed reads
+ * like a chat, with the newest at the bottom beside the composer. Today's Page is there, empty if
+ * nothing is written on it, once the window reaches it (`reachesToday`: no newer Pages are left to
+ * load; a window opened on a far date has not reached it yet); a Journal with no Pages at all stays
+ * empty (the first-run state). Future Pages sit below Today. A month divider sits where the month
  * changes, never above the first row.
  */
 export function buildFeed(pages: Page[], today: string, reachesToday = true): FeedItem[] {
   if (pages.length === 0) return [];
   const all =
     !reachesToday || pages.some((p) => p.date === today)
-      ? pages
+      ? [...pages].reverse()
       : [...pages, { date: today, entry_count: 0, word_count: 0, entries: [] }].sort((a, b) =>
-          b.date.localeCompare(a.date),
+          a.date.localeCompare(b.date),
         );
 
   const items: FeedItem[] = [];
@@ -61,11 +62,15 @@ export function buildFeed(pages: Page[], today: string, reachesToday = true): Fe
   return items;
 }
 
-/** Where the Journal opens: Today's Page when future Pages sit above it, else the top. */
+/** Where the Journal opens: Today's Page (at the top of the view), or the first row when it is not loaded. */
 export function openIndex(feed: FeedItem[], today: string): number {
-  const first = feed[0];
-  if (first?.kind !== 'page' || first.page.date <= today) return 0;
   return Math.max(0, pageIndex(feed, today));
+}
+
+/** Where "Upcoming" scrolls to: the first future Page row (or the month divider before it); -1 when none is loaded. */
+export function upcomingIndex(feed: FeedItem[], today: string): number {
+  const i = feed.findIndex((r) => r.kind === 'page' && r.page.date > today);
+  return i > 0 && feed[i - 1]?.kind === 'month' ? i - 1 : i;
 }
 
 /** Index of the Page row for `date`, or -1 when it is not loaded (yet). */

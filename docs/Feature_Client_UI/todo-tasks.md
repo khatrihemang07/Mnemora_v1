@@ -355,7 +355,7 @@ The desktop key map is one pure function, `reduceKey(state, event, scene, now)` 
 - **Ring movement**: ↑ and ↓ move the focus ring (`moveRing`, which holds at the ends). When the focused Task goes away, `ringAfterRemoval` puts the ring on the next Task, else the previous.
 - **G chords**: `G` followed within 1.5 s (`CHORD_MS`) by `T`, `U`, `I`, `A` or `D` goes to Today, Upcoming, Inbox, All or Done. Chords work with no Task focused, and they never start inside a field or while the sheet is open.
 - **Search**: ⌘F or Ctrl+F opens search, even from a field, unless an overlay is open.
-- **Sheet keys**: ⌘↑ and ⌘↓ step through the Tasks, ⌘↵ closes the sheet, Priority and Won't do still work on the sheet's Task, and every other key is ignored.
+- **Sheet keys**: ⌘↑ and ⌘↓ step through the Tasks, ⌘↵ (and Enter in the notes; Shift+Enter is a new line there) closes the sheet, Priority and Won't do still work on the sheet's Task, and every other key is ignored.
 - **Bare T** yields to the row key: `bareTodayFires(onTodo, ringed)` is false when a row on Todo holds the ring, so T sets a Task due today instead of going to Today.
 
 ### 8.3 Who receives keys

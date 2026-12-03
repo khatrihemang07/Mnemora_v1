@@ -20,6 +20,7 @@ import { autoPair, pairBackspace } from './auto-pair';
 import { checklistBoxes } from './checklist';
 import { markdownDecorations } from './decorations';
 import type { Edit } from './edit';
+import { enterAction } from './enter-keys';
 import { linkTemplate, makeLink, toggleBlock, toggleInline } from './format';
 import { listEnter, listIndent, markerBackspace } from './list-keys';
 import { htmlToMarkdown, isRichHtml } from './paste-html';
@@ -57,8 +58,10 @@ export interface EditorOptions {
   /** Draw Checklist items as clickable square boxes instead of faded `- [ ]` text. */
   checklist?: boolean;
   onchange: (text: string) => void;
-  /** ⌘/Ctrl+Enter. */
+  /** ⌘/Ctrl+Enter, and Enter itself while `enterFinishes` says so. */
   onfinish: () => void;
+  /** Whether plain Enter finishes (Shift+Enter is then the new line). Read per key press, so it follows a resize. */
+  enterFinishes: () => boolean;
   /** Esc, with no slash menu open. Separate from `onfinish` so a caller can make Esc leave the editor. */
   onescape: () => void;
   onfocuschange: (focused: boolean) => void;
@@ -173,6 +176,22 @@ export function createEditor(opts: EditorOptions): EditorController {
 
   // ---- keys ----
 
+  /** Enter / Shift+Enter: a slash pick, the finish action, or the list-aware new line. */
+  function enterKey(v: EditorView, shift: boolean): boolean {
+    const action = enterAction(shift, slash !== null, opts.enterFinishes());
+    if (action === 'pick') {
+      if (slash) chooseSlash(v, filterSlash(slash.query)[slash.index]);
+    } else if (action === 'finish') {
+      opts.onfinish();
+    } else {
+      const { from, to } = v.state.selection.main;
+      const edit = from === to ? listEnter(doc(v), from) : null;
+      if (edit) apply(v, edit, 'input.type');
+      else insertNewline(v);
+    }
+    return true;
+  }
+
   const keys = keymap.of([
     {
       key: 'Escape',
@@ -213,17 +232,11 @@ export function createEditor(opts: EditorOptions): EditorController {
     },
     {
       key: 'Enter',
-      run: (v) => {
-        if (slash) {
-          chooseSlash(v, filterSlash(slash.query)[slash.index]);
-          return true;
-        }
-        const { from, to } = v.state.selection.main;
-        const edit = from === to ? listEnter(doc(v), from) : null;
-        if (edit) apply(v, edit, 'input.type');
-        else insertNewline(v);
-        return true;
-      },
+      run: (v) => enterKey(v, false),
+    },
+    {
+      key: 'Shift-Enter',
+      run: (v) => enterKey(v, true),
     },
     {
       key: 'Tab',

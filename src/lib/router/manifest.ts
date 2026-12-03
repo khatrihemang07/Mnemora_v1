@@ -9,6 +9,12 @@ export interface HomeCardProps {
 }
 export type HomeCardLoader = () => Promise<{ default: Component<HomeCardProps> }>;
 
+/** What the shell gives a Module's top-bar button: `ctx.isActive` says whether its own page is showing. */
+export interface TopBarActionProps {
+  ctx: ModuleContext;
+}
+export type TopBarActionLoader = () => Promise<{ default: Component<TopBarActionProps> }>;
+
 /**
  * A count beside a Module's name in the sidebar and the phone tab bar; red when `alert`. `tone`
  * recolours it (Sync's hue, or amber for a warning), `text` replaces the number (Sync's "!" while
@@ -135,6 +141,12 @@ export interface ModuleManifest {
   useBadge?: () => { readonly badge: ModuleBadge | null };
   /** `false`: the badge shows in the desktop sidebar only, never on the phone tab bar (Sync). */
   phoneBadge?: false;
+  /**
+   * A button this Module offers in other Modules' top bars, on desktop pages that opt in
+   * (`PageHeader`'s `moduleActions`; the Journal does). Shown while the Module is on, before the
+   * page's own actions, and never on the Module's own pages (they place it themselves).
+   */
+  topBarAction?: TopBarActionLoader;
   /** A card on Home, loaded only when Home renders it. */
   homeCard?: HomeCardLoader;
   /** The Module's own Settings section, appended after the core sections. */

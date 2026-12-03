@@ -1,7 +1,7 @@
 <!--
   ComposerDock: the writing box docked at the bottom of the Journal, as wide as the text column.
   The first visible character creates the Entry; later typing autosaves after a pause. Finishing
-  (⌘/Ctrl+Enter, Esc or the check) clears the box and the Entry slides into its Page. Until then the
+  (Enter, ⌘/Ctrl+Enter, Esc or the check; Shift+Enter is a new line, and on a phone Return is too) clears the box and the Entry slides into its Page. Until then the
   feed hides it. Clearing the text and finishing (any way, including clicking away or leaving)
   discards the Entry with an Undo; while the box keeps focus, empty text just waits. A failed save
   keeps the text and shows a banner; the next edit retries. The date chip ("Today ▾") puts the Entry
@@ -15,7 +15,6 @@
   import { blockNavigation, interceptBack } from '../../lib/router';
   import { setTimer } from '../../lib/timing';
   import { notifyUndo } from '../../lib/ui/toast';
-  import { shortcutLabel } from '../../lib/platform';
   import Chip from '../../lib/ui/Chip.svelte';
   import DatePicker from '../../lib/ui/DatePicker.svelte';
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
@@ -142,16 +141,20 @@
   async function finish(refocus = true) {
     if (!(await composer.finish())) return;
     const id = composer.lastFinishedId;
+    const date = pageDate;
     text = '';
     error = null;
     nav.composerDate = null;
-    if (id) editing.arrived = id;
+    if (id) {
+      editing.arrivedDate = date;
+      editing.arrived = id;
+    }
     await invalidateJournal();
     nav.composingId = null;
     if (refocus && !viewport.isPhone) editor?.focus();
   }
 
-  /** Esc saves and clears the box like ⌘↵, then leaves the editor (⌘↵ keeps focus). */
+  /** Esc saves and clears the box like Enter, then leaves the editor (Enter keeps focus). */
   async function escape() {
     await finish(false);
     editor?.blur();
@@ -236,7 +239,7 @@
       <IconButton
         icon={Check}
         label="Finish Entry"
-        shortcut={shortcutLabel('↵')}
+        shortcut="↵"
         tooltipSide="top"
         onpointerdown={(e) => e.preventDefault()}
         onclick={() => void finish()}

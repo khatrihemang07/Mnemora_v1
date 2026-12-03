@@ -120,38 +120,63 @@ export function monthLabel(date: string): string {
   return `${part({ month: 'long' })} ${y}`;
 }
 
-/**
- * The "↑ Today" pill shows once you are more than a screen below where the Journal opens (Today's
- * area: the top, or just under any future Pages), or at once while the loaded window is away from
- * Today altogether (`away`: a jump to a far date).
- */
-export function showTodayPill(
-  scrollTop: number,
-  viewportHeight: number,
-  todayTop = 0,
-  away = false,
-): boolean {
-  return away || scrollTop - todayTop > viewportHeight;
+/** Which way a window opened on a far date lies from Today. */
+export type Away = 'past' | 'future' | null;
+
+/** A floating jump pill: where it goes and which edge of the feed it sits at (the edge it points to). */
+export interface JumpPill {
+  target: 'today' | 'upcoming';
+  edge: 'top' | 'bottom';
 }
 
-/** Opening on Today lands within a few pixels of its top (row sizes are estimates until measured). */
-const UPCOMING_SLACK_PX = 24;
-
 /**
- * The "↑ Upcoming (n)" pill shows at the top of Today's area: from where Today starts down to a
- * screen below it (after which the "↑ Today" pill takes over), and only when future Pages exist.
+ * The one jump pill to show, if any. The feed runs oldest to newest; Today spans `todayTop` to
+ * `todayEnd` (Infinity when nothing follows it) and `upcomingTop` is where the first future Page
+ * starts (null: none loaded). More than a screen above Today "↓ Today" sits at the bottom; more
+ * than a screen past the END of Today "↑ Today" sits at the top (inside a tall Today there is
+ * nothing to go back to); otherwise "↓ Upcoming (n)" sits at the bottom while the first future
+ * Page is still below the visible bottom. `away` is a window opened on a far date, where Today is
+ * not loaded: the Today pill shows at once, pointing the way back.
  */
-export function showUpcomingPill(
+export function jumpPill(
   scrollTop: number,
   viewportHeight: number,
   todayTop: number,
-  upcoming: number,
-  away = false,
-): boolean {
-  return (
-    !away &&
-    upcoming > 0 &&
-    scrollTop >= todayTop - UPCOMING_SLACK_PX &&
-    !showTodayPill(scrollTop, viewportHeight, todayTop)
-  );
+  todayEnd: number,
+  upcomingTop: number | null,
+  away: Away = null,
+): JumpPill | null {
+  if (away) return { target: 'today', edge: away === 'past' ? 'bottom' : 'top' };
+  if (todayTop - scrollTop > viewportHeight) return { target: 'today', edge: 'bottom' };
+  if (scrollTop - todayEnd > viewportHeight) return { target: 'today', edge: 'top' };
+  if (upcomingTop !== null && upcomingTop >= scrollTop + viewportHeight) {
+    return { target: 'upcoming', edge: 'bottom' };
+  }
+  return null;
+}
+
+/** How the "↓/↑ Today" hop travels. */
+export interface HopPlan {
+  /** Where to jump instantly before gliding (px from the list top); null: just glide. */
+  preJump: number | null;
+}
+
+/**
+ * Plans a hop to Today's header at `todayTop`. Rows far from view are only estimated, so a long
+ * smooth scroll stops short. When Today is more than `screens` (the caller's choice) viewport heights away, jump first
+ * to one viewport short of it, on the side the view comes from (above from the past, below from
+ * the future), so the glide covers one measured screen. Nearer hops, and a view with no height
+ * yet, just glide.
+ */
+export function hopPlan(
+  scrollTop: number,
+  viewportHeight: number,
+  todayTop: number,
+  screens: number,
+): HopPlan {
+  if (viewportHeight <= 0 || Math.abs(todayTop - scrollTop) <= screens * viewportHeight) {
+    return { preJump: null };
+  }
+  const side = scrollTop < todayTop ? -viewportHeight : viewportHeight;
+  return { preJump: Math.max(0, todayTop + side) };
 }

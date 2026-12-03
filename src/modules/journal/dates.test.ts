@@ -5,12 +5,12 @@ import {
   dayLabel,
   editedLabel,
   fullWritten,
+  hopPlan,
+  jumpPill,
   localDateString,
   monthLabel,
   pageHeading,
   pageSummary,
-  showTodayPill,
-  showUpcomingPill,
   writtenDateLabel,
   writtenTime,
 } from './dates';
@@ -112,18 +112,48 @@ describe('monthLabel', () => {
   });
 });
 
-describe('showTodayPill', () => {
-  it('appears after about a screen of scrolling', () => {
-    expect(showTodayPill(0, 800)).toBe(false);
-    expect(showTodayPill(800, 800)).toBe(false);
-    expect(showTodayPill(801, 800)).toBe(true);
+// jumpPill(scrollTop, viewportHeight, todayTop, todayEnd, upcomingTop, away): the view is 800 px
+// tall; Today spans todayTop..todayEnd; upcomingTop is the first future Page's top (null: none).
+describe('jumpPill: back to Today', () => {
+  it('points down from the past, once more than a screen above Today', () => {
+    expect(jumpPill(0, 800, 2000, 2400, null)).toEqual({ target: 'today', edge: 'bottom' });
+    expect(jumpPill(1199, 800, 2000, 2400, null)).toEqual({ target: 'today', edge: 'bottom' });
+    expect(jumpPill(1200, 800, 2000, 2400, null)).toBeNull();
   });
+  it('points up from the future, once more than a screen past the END of Today', () => {
+    expect(jumpPill(3201, 800, 600, 2400, 2400)).toEqual({ target: 'today', edge: 'top' });
+    expect(jumpPill(3200, 800, 600, 2400, 2400)).toBeNull();
+    expect(jumpPill(801, 800, 0, 0, null)).toEqual({ target: 'today', edge: 'top' });
+  });
+  it('stays hidden inside a tall Today, however far down its header is pinned', () => {
+    expect(jumpPill(2000, 800, 600, 3000, null)).toBeNull();
+    expect(jumpPill(2500, 800, 600, 3000, null)).toBeNull();
+  });
+  it('is hidden on Today itself when nothing waits below it', () => {
+    expect(jumpPill(600, 800, 600, 900, null)).toBeNull();
+    expect(jumpPill(0, 800, 0, 100, null)).toBeNull();
+  });
+});
 
-  it('counts from where Today starts when future Pages sit above it', () => {
-    expect(showTodayPill(1200, 800, 600)).toBe(false);
-    expect(showTodayPill(1401, 800, 600)).toBe(true);
-    // In the Upcoming area, above Today: nothing to go back to.
-    expect(showTodayPill(100, 800, 600)).toBe(false);
+describe('jumpPill: Upcoming', () => {
+  const upcoming = { target: 'upcoming', edge: 'bottom' };
+  it('shows while the first future Page is still below the bottom of the view', () => {
+    expect(jumpPill(600, 800, 600, 1000, 2000)).toEqual(upcoming);
+    expect(jumpPill(1200, 800, 600, 1000, 2000)).toEqual(upcoming); // its top is exactly the bottom edge
+  });
+  it('hides once that Page is on screen, even when it cannot scroll to the top', () => {
+    expect(jumpPill(1201, 800, 600, 1000, 2000)).toBeNull();
+    expect(jumpPill(1200, 800, 600, 1000, 1500)).toBeNull();
+  });
+  it('is absent with no future Pages', () => {
+    expect(jumpPill(600, 800, 600, 1000, null)).toBeNull();
+  });
+});
+
+describe('jumpPill: while the window is away from Today', () => {
+  it('shows Today at once, pointing the way back, and never Upcoming', () => {
+    expect(jumpPill(0, 800, 0, 0, 5000, 'past')).toEqual({ target: 'today', edge: 'bottom' });
+    expect(jumpPill(0, 800, 0, 0, 5000, 'future')).toEqual({ target: 'today', edge: 'top' });
   });
 });
 
@@ -147,32 +177,37 @@ describe('chipLabel and dayLabel', () => {
   });
 });
 
-describe('showUpcomingPill', () => {
-  it('shows from the top of Today down to a screen below it, when future Pages exist', () => {
-    expect(showUpcomingPill(600, 800, 600, 2)).toBe(true);
-    expect(showUpcomingPill(590, 800, 600, 2)).toBe(true); // opening lands a few px off
-    expect(showUpcomingPill(1400, 800, 600, 2)).toBe(true);
-    expect(showUpcomingPill(1401, 800, 600, 2)).toBe(false); // the Today pill takes over
-  });
-  it('hides while reading the Upcoming Pages themselves, or with none', () => {
-    expect(showUpcomingPill(100, 800, 600, 2)).toBe(false);
-    expect(showUpcomingPill(0, 800, 0, 0)).toBe(false);
-  });
-});
-
-describe('pills while the window is away from Today', () => {
-  it('shows Today at once and never Upcoming', () => {
-    expect(showTodayPill(0, 800, 0, true)).toBe(true);
-    expect(showUpcomingPill(0, 800, 0, 3, true)).toBe(false);
-    expect(showUpcomingPill(0, 800, 0, 3)).toBe(true);
-  });
-});
-
 describe('dayHue', () => {
   it('gives Today and Yesterday their own colour and every other day the Journal hue', () => {
     expect(dayHue('2026-10-24', '2026-10-24')).toBe('--day-today');
     expect(dayHue('2026-10-23', '2026-10-24')).toBe('--day-yesterday');
     expect(dayHue('2026-10-22', '2026-10-24')).toBe('--hue-journal');
     expect(dayHue('2026-10-25', '2026-10-24')).toBe('--hue-journal');
+  });
+});
+
+// hopPlan(scrollTop, viewportHeight, todayTop): a hop is far past 2 viewport heights (800 px here:
+// 1600), and then jumps to one screen short of Today on the side it comes from.
+describe('hopPlan', () => {
+  it('glides a short hop (null pre-jump), from either side, up to exactly 2 screens', () => {
+    expect(hopPlan(1400, 800, 2000, 2)).toEqual({ preJump: null });
+    expect(hopPlan(400, 800, 2000, 2)).toEqual({ preJump: null }); // exactly 1600 away
+    expect(hopPlan(3600, 800, 2000, 2)).toEqual({ preJump: null }); // exactly 1600 away
+    expect(hopPlan(2000, 800, 2000, 2)).toEqual({ preJump: null });
+  });
+  it('jumps to one screen above Today when coming from the past', () => {
+    expect(hopPlan(399, 800, 2000, 2)).toEqual({ preJump: 1200 });
+    expect(hopPlan(0, 800, 9000, 2)).toEqual({ preJump: 8200 });
+  });
+  it('jumps to one screen below Today when coming from the future', () => {
+    expect(hopPlan(3601, 800, 2000, 2)).toEqual({ preJump: 2800 });
+    expect(hopPlan(9000, 800, 0, 2)).toEqual({ preJump: 800 });
+  });
+  it('never targets above the top of the list', () => {
+    expect(hopPlan(3000, 800, 500, 2)).toEqual({ preJump: 1300 });
+    expect(hopPlan(-1000, 800, 700, 2)).toEqual({ preJump: 0 });
+  });
+  it('does not plan a jump before the view has a height', () => {
+    expect(hopPlan(0, 0, 5000, 2)).toEqual({ preJump: null });
   });
 });

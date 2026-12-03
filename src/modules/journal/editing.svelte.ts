@@ -23,6 +23,8 @@ export class Editing {
   active = $state.raw<ActiveEditor | null>(null);
   /** An Entry the composer just finished; its row plays the arrival once. */
   arrived = $state<string | null>(null);
+  /** The Page date that Entry went to, so the feed can find it when it is outside the loaded window. */
+  arrivedDate: string | null = null;
   /** Date and time for the slash menu in the General Settings formats. */
   slashValues: () => SlashValues = () => ({ date: '', time: '' });
   /** The writing font, from the Journal Preference. */

@@ -216,14 +216,14 @@ Tools skip deleted Entries, never write, and return refusals as data (`Output::e
 
 ### Feed and paging
 
-The feed is a TanStack infinite query (`pagesQuery` in `queries.ts`) over `journal_pages`. Without an anchor it starts at the newest Pages and pages older. With an anchor (a jump to a far date) it starts `from` that date, so only the Pages around it load; older Pages arrive on scroll down and newer ones are prepended on scroll up (`paging.ts`: `firstParam`, `olderParam`, `newerParam`). The previous window stays visible while the next loads.
+The feed is a TanStack infinite query (`pagesQuery` in `queries.ts`) over `journal_pages`. Without an anchor it starts at the newest Pages and pages older. With an anchor (a jump to a far date) it starts `from` that date, so only the Pages around it load; older Pages are prepended on scroll up and newer ones arrive on scroll down (`paging.ts`: `firstParam`, `olderParam`, `newerParam`). The previous window stays visible while the next loads.
 
-`feed.ts` turns loaded Pages into rows:
+`feed.ts` turns loaded Pages (newest first, as they load) into rows, oldest first, so the newest sits at the bottom beside the composer:
 
-- `buildFeed` inserts Today as an empty Page once the window reaches it, keeps future Pages above Today, and places a month divider where the month changes, never at the top.
-- `openIndex` opens on Today when future Pages exist, else at the top.
+- `buildFeed` inserts Today as an empty Page once the window reaches it, keeps future Pages below Today, and places a month divider before the first Page of each newer month, never at the top.
+- `openIndex` is Today's row (Today's header at the top of the view), or the first row when Today is not loaded.
 - `pageAt` reads which Page a row belongs to, for the date-jump and header.
-- `upcomingCount` counts future Pages, driving the "↑ Upcoming" pill (`showUpcomingPill` in `dates.ts`). The "↑ Today" pill (`showTodayPill`) appears once a screen below Today.
+- `upcomingCount` counts future Pages, and `upcomingIndex` is where "Upcoming" scrolls to. `jumpPill` in `dates.ts` picks the one jump pill and the edge it sits at: "↓ Today" at the bottom more than a screen above Today, "↑ Today" at the top more than a screen past the end of Today's Page, "↓ Upcoming (n)" at the bottom while the first future Page is still below the visible bottom. Every pill sits in the right corner in one rail inside a `@container` overlay: in the gutter right of the column when the feed area is wide enough (per text width, `RAIL_OUTSIDE`), else inside the column's right edge; "Back to results" is lowest and a jump pill stacks above it. `hopPlan` decides a hop to Today: more than 2 viewport heights away it returns an instant pre-jump target one screen short of Today on the side the view comes from (`VirtualList.scrollToOffset`), then the glide covers one screen. The opening scroll repeats until Today's offset is stable, since rows above it are only estimated until measured.
 
 Cache edits avoid refetching while the user is typing. `patchEntry` replaces one Entry in every cached window after an inline save; `removeCachedEntry` takes an Entry out at once on delete, dropping a Page that becomes empty. `invalidateJournal` is used only once the composer is finished, so the feed never jumps mid-write.
 
@@ -268,7 +268,7 @@ stateDiagram-v2
 
 ### Keyboard focus
 
-Desktop keyboard focus across Entries is a pure reducer in `focus-nav.ts` (`focusReducer`) that takes events such as `up`, `down`, `edit`, `stop-edit`, `from-composer` and `deleted`. `EntryFocus` (`focus.svelte.ts`) wires it to the loaded Entries and to the DOM through callbacks `JournalPage` registers. ↓ past the end sets `wantsMore` and loads older Pages; ↑ from an empty composer lands on the last Entry of Today, or of the newest earlier Page. Deleting the focused Entry moves focus to the next one, or the previous at the end.
+Desktop keyboard focus across Entries is a pure reducer in `focus-nav.ts` (`focusReducer`) that takes events such as `up`, `down`, `edit`, `stop-edit`, `from-composer` and `deleted`. `EntryFocus` (`focus.svelte.ts`) wires it to the loaded Entries and to the DOM through callbacks `JournalPage` registers. ↑ past the top sets `wantsMore` and loads older Pages; ↑ from an empty composer lands on the last Entry of Today, or of the newest earlier Page. Deleting the focused Entry moves focus to the next one, or the previous at the end.
 
 ### Navigation and scrolling
 

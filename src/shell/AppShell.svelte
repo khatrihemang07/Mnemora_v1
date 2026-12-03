@@ -21,7 +21,7 @@
   import { keyboard } from '../lib/keyboard.svelte';
   import { viewport } from '../lib/viewport.svelte';
   import { useAppearance } from './appearance.svelte';
-  import { bareKeyFor, redirectForDisabled } from './enabled-modules';
+  import { bareKeyFor, redirectForDisabled, topBarActions } from './enabled-modules';
   import { useEnabledModules } from './enabled.svelte';
   import ModuleOverlays from './ModuleOverlays.svelte';
   import { modules } from './registry';
@@ -43,6 +43,10 @@
   useSidebarPersistence();
   const enabled = useEnabledModules();
   const paletteItems = $derived(paletteItemsFor(enabled.list));
+  // Other Modules' top-bar buttons, for the pages that opt in (the Journal shows Todo's New task).
+  const moduleActions = $derived(
+    pageHeader.current?.moduleActions ? topBarActions(enabled.list, router.pathname) : [],
+  );
 
   // A disabled Module's URL (bookmark, history, a switch-off elsewhere) falls back to Home.
   $effect(() => {
@@ -123,6 +127,9 @@
               {/if}
               {#snippet trailing()}
                 <div class="flex items-center gap-2 pr-3">
+                  {#each moduleActions as action (action.id)}
+                    {#await action.load() then loaded}<loaded.default ctx={moduleContext} />{/await}
+                  {/each}
                   {@render pageHeader.current?.actions?.()}
                   <button
                     type="button"
