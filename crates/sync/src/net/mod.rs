@@ -36,6 +36,7 @@ pub use link::{
     DEFAULT_PORT, Established, Incoming, Listener, LocalHandshake, NetConfig, NetTransport,
     PeerInfo, Probed, Secured, TlsChannel, dial, probe, secure_dial,
 };
+pub(crate) use link::{connect_tcp, establish, secure_pinned};
 pub use tls::Trust;
 
 /// Why a network operation failed.

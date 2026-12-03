@@ -10,7 +10,6 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { onMount } from 'svelte';
   import CircleAlert from '~icons/lucide/circle-alert';
-  import Pause from '~icons/lucide/pause';
   import Archive from '~icons/lucide/archive';
   import CircleCheck from '~icons/lucide/circle-check';
   import Laptop from '~icons/lucide/laptop';
@@ -23,8 +22,9 @@
   import Sheet from '../../lib/ui/Sheet.svelte';
   import CountdownRing from './CountdownRing.svelte';
   import LocalNetworkBanner from './LocalNetworkBanner.svelte';
+  import MobileDataBanner from './MobileDataBanner.svelte';
   import { pairByAddressHint } from './local-network';
-  import { PAIRING_PAUSED, clock, fractionLeft, previewStats, problem, remaining } from './pair-view';
+  import { clock, fractionLeft, previewStats, problem, remaining } from './pair-view';
   import { urlParam } from '../../lib/router/url-param';
   import { pairing } from './pairing.svelte';
   import { devicesQuery } from './queries';
@@ -135,14 +135,13 @@
   <div class="px-5 pt-6 pb-5" data-pairing={view.state}>
     {#if pairing.pausedOnMobile}
       {@render heading(title)}
-      <div role="alert" class="mt-3 flex items-start gap-2.5 rounded-md border border-[color-mix(in_oklch,var(--warning)_50%,transparent)] bg-[color-mix(in_oklch,var(--warning)_16%,transparent)] px-3.5 py-2.5 text-left text-sm text-ink">
-        <Pause class="mt-0.5 size-4 shrink-0 text-warning" />
-        <div><b class="font-semibold">{PAIRING_PAUSED.title}</b><br /><span class="text-muted">{PAIRING_PAUSED.fix}</span></div>
-      </div>
-      <div class="mt-4 flex justify-end gap-2">
-        <Button onclick={() => void pairing.close()}>Close</Button>
-        <Button variant="primary" onclick={() => void pairing.start(pairing.mode)}>Try again</Button>
-      </div>
+      <MobileDataBanner
+        device={thisDevice}
+        onallowed={() => pairing.refreshPause()}
+        focusNext="[data-pairing] :is(input, button):not(:disabled)"
+        class="mt-3"
+      />
+      <div class="mt-4 flex justify-end"><Button onclick={() => void pairing.close()}>Close</Button></div>
     {:else if pairing.commandError}
       {@render heading(title)}
       {@render banner(

@@ -18,6 +18,7 @@
   import { isMac } from '../../lib/platform';
   import { createQuery } from '@tanstack/svelte-query';
   import LocalNetworkBanner from './LocalNetworkBanner.svelte';
+  import MobileDataBanner from './MobileDataBanner.svelte';
   import { devicesQuery, watchDevices, whileMounted } from './queries';
 
   // D13: a blocked Local Network shows here too, before anything is paired.
@@ -43,6 +44,7 @@
 
 <Card>
   <LocalNetworkBanner device={devices.data?.this_device} class="mb-3" />
+  <MobileDataBanner device={devices.data?.this_device} focusNext="[data-pair-device]" class="mb-3" />
   <h2 class="font-display text-xl" style="font-weight: var(--display-weight); letter-spacing: var(--display-track)">
     Keep your devices in step
   </h2>
@@ -57,7 +59,7 @@
   <div class="mt-4 text-sm text-muted">This device’s name</div>
   <DeviceNameField class="mt-1" />
   <div class="mt-4 flex flex-wrap items-center gap-2">
-    <Button variant="primary" onclick={() => void pairing.start('show')}><Plus class="size-4" /> Pair a device</Button>
+    <Button variant="primary" data-pair-device onclick={() => void pairing.start('show')}><Plus class="size-4" /> Pair a device</Button>
     <Button variant="ghost" onclick={() => void pairing.start('enter')}>Enter a code from another device</Button>
   </div>
 </Card>

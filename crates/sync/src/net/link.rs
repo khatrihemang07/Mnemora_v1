@@ -198,15 +198,25 @@ fn keep_alive(tcp: &TcpStream) {
     }
 }
 
-/// Connects and completes TLS, without any handshake. The peer is pinned or, with pairing open,
-/// merely admitted: check [`Secured::pinned`].
-pub async fn secure_dial(config: &NetConfig, addr: SocketAddr) -> Result<Secured, NetError> {
-    let tls = TlsConnector::from(client_config(&config.identity, &config.trust)?);
+/// Opens the TCP connection to `addr`, within [`STEP_TIMEOUT`]. Nothing is said over it yet, so
+/// the other end has no reason to take it for a device until TLS runs ([`secure_over`]).
+pub async fn connect_tcp(addr: SocketAddr) -> Result<TcpStream, NetError> {
     let tcp = tokio::time::timeout(STEP_TIMEOUT, TcpStream::connect(addr))
         .await
         .map_err(|_| NetError::Timeout)??;
     tcp.set_nodelay(true)?;
     keep_alive(&tcp);
+    Ok(tcp)
+}
+
+/// Completes TLS over a connected `tcp` to `addr`, without any handshake. The peer is pinned or,
+/// with pairing open, merely admitted: check [`Secured::pinned`].
+pub async fn secure_over(
+    config: &NetConfig,
+    tcp: TcpStream,
+    addr: SocketAddr,
+) -> Result<Secured, NetError> {
+    let tls = TlsConnector::from(client_config(&config.identity, &config.trust)?);
     let name = ServerName::try_from(SERVER_NAME).map_err(|e| NetError::Tls(e.to_string()))?;
     let stream = tokio::time::timeout(HANDSHAKE_TIMEOUT, tls.connect(name, tcp))
         .await
@@ -215,12 +225,35 @@ pub async fn secure_dial(config: &NetConfig, addr: SocketAddr) -> Result<Secured
     secured(TlsStream::Client(stream), &config.trust, addr)
 }
 
+/// Connects and completes TLS, without any handshake. The peer is pinned or, with pairing open,
+/// merely admitted: check [`Secured::pinned`].
+pub async fn secure_dial(config: &NetConfig, addr: SocketAddr) -> Result<Secured, NetError> {
+    let tcp = connect_tcp(addr).await?;
+    secure_over(config, tcp, addr).await
+}
+
 /// Dials `addr` and, if its key is pinned and the handshake passes, returns the connection.
 /// Under TLS 1.3 a server that rejects our certificate is only noticed on the first read, so
 /// that failure also surfaces from here, as [`NetError::Tls`].
 pub async fn dial(config: &NetConfig, addr: SocketAddr) -> Result<Established, NetError> {
-    let secured = secure_dial(config, addr).await?;
+    let tcp = connect_tcp(addr).await?;
+    let secured = secure_pinned(config, tcp, addr).await?;
     establish(config, secured).await
+}
+
+/// TLS over a connected `tcp` to `addr`, and the check that the peer's key is pinned. Nothing of
+/// the handshake has been sent yet, so the connection can still be dropped without the other
+/// device having taken it for a session. The first half of [`dial`].
+pub async fn secure_pinned(
+    config: &NetConfig,
+    tcp: TcpStream,
+    addr: SocketAddr,
+) -> Result<Secured, NetError> {
+    let secured = secure_over(config, tcp, addr).await?;
+    if !secured.pinned {
+        return Err(NetError::Refused(super::Refusal::Unpinned));
+    }
+    Ok(secured)
 }
 
 /// Who answered a [`probe`].
@@ -257,8 +290,14 @@ pub async fn probe(config: &NetConfig, addr: SocketAddr) -> Result<Probed, NetEr
     })
 }
 
-/// Runs the handshake over a secured connection and starts its transport.
-async fn establish(config: &NetConfig, mut secured: Secured) -> Result<Established, NetError> {
+/// Runs the handshake over a secured connection whose key is pinned (the caller checked) and
+/// starts its transport. Once our handshake
+/// frame is sent the other device may adopt the connection, so a caller that abandons it after
+/// that leaves the other device holding a connection this side no longer has.
+pub(crate) async fn establish(
+    config: &NetConfig,
+    mut secured: Secured,
+) -> Result<Established, NetError> {
     if !secured.pinned {
         return Err(NetError::Refused(super::Refusal::Unpinned));
     }

@@ -44,6 +44,8 @@
  *   localnet     /sync?P&localnet=blocked          the Local Network banner (P14), rows, badge and Home card
  *                (add -phone for the phone wording, P16); pair sheet: Pair a device; the Mac Pair sheet
  *                also shows "Or on your phone: Pair by address… 192.168.1.20" (P15)
+ *   mobile       /sync?P&onmobile=1                the "Sync is paused on mobile data" banner with Allow (also on
+ *                /sync?sync=on, and in Pair a device); Allow clears it. Console: `__syncMock.onMobile = true`
  *   forget       /sync?P&device=mock-pixel         Forget in the sheet
  *   pairShow     /sync?sync=on, Pair a device      the phone types the code after a few seconds
  *   pairPhone    /sync?sync=on, Pair a device › Enter a code instead
@@ -320,6 +322,8 @@ export async function installMock() {
   const localnet = query.get('localnet');
   if (localnet?.startsWith('blocked'))
     pairFlags.localNetwork?.('blocked', localnet === 'blocked-phone' ? 'phone' : 'desktop');
+  // `?onmobile=1`: the phone is on mobile data with "Allow over mobile data" off (the banner with Allow).
+  if (query.get('onmobile') === '1') pairFlags.onMobile = true;
   // Console: `__syncMock.newConflict()` acts out a conflict arriving (a Needs-you row, badge and Home count follow); a toast shows if Settings ›
   // Sync is on "Show a toast" (Rust only sends the event to a device set to one).
   pairFlags.newConflict = () => {

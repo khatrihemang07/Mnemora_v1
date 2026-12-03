@@ -46,7 +46,7 @@
         {/if}
       </button>
     </div>
-    <Button variant="primary" class="phone:col-span-full phone:mt-3 phone:w-full phone:justify-center" onclick={() => void pairing.start('show')}>
+    <Button variant="primary" data-pair-device class="phone:col-span-full phone:mt-3 phone:w-full phone:justify-center" onclick={() => void pairing.start('show')}>
       <Plus class="size-4" /> Pair a device
     </Button>
   </div>

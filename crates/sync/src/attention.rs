@@ -18,7 +18,7 @@ use crate::peers::{PeerRow, PeerState};
 /// A paired device is "unseen" after this long.
 pub const UNSEEN_DAYS: i64 = 14;
 
-const DAY_MS: i64 = 86_400_000;
+pub(crate) const DAY_MS: i64 = 86_400_000;
 
 /// A paired device that has not been around for a long time.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
