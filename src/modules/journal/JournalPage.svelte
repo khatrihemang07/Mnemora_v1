@@ -4,16 +4,22 @@
   with Today's header at the top of the view; older Pages load when you scroll up (the view stays
   put), newer ones when you scroll down. Each jump pill sits at the edge it points to: "↓ Today"
   at the bottom when you are far in the past, "↑ Today" at the top when far in the future, and
-  "↓ Upcoming (n)" at the bottom while on Today with future Pages. A finished Entry is scrolled
-  just into view. The header calendar button (⌘G) opens the JournalCalendar, and the header also
-  shows other Modules' top-bar buttons (Todo's "New task"). `JournalNav` (context) lets Entry actions and the calendar scroll and flash.
-  The header search button (⌘F, or ⌘K's "Search Journal") lays SearchView over the feed, which stays
-  mounted underneath so its scroll place survives; opening a result parks the search (a "Back to
-  results" pill, ⌘F and Android Back return to it), and every other way out clears it. `EntryFocus`
-  (context) is the keyboard ring across Entries: it asks this page to scroll an Entry into view and
-  to load older Pages. Requests from outside (⌘N, ⌘K, the Home card) arrive through `launcher`. The
-  Journal Preferences (font, text width, Page summaries) and the spellcheck Device setting are read
-  here and handed down: the width as the `--journal-width` custom property every part of the column uses.
+  "↓ Upcoming (n)" at the bottom while on Today with future Pages. Every floating pill ("Back to
+  results" too, the lowest, with a jump pill stacked above it) sits in the right corner: in the
+  gutter beside the text column when the window is wide enough, else inside the column's right
+  edge (`RAIL_OUTSIDE`). A hop to Today from over 2 screens away jumps to one screen short of it
+  first (`hopPlan`), then glides the last screen, so it never ends in a big snap; with reduced
+  motion it lands in one instant jump. A finished Entry is scrolled just into view. The header
+  calendar button (⌘G) opens the JournalCalendar, and the header also shows other Modules' top-bar
+  buttons (Todo's "New task"). `JournalNav` (context) lets Entry actions and the calendar scroll
+  and flash. The header search button (⌘F, or ⌘K's "Search Journal") lays SearchView over the
+  feed, which stays mounted underneath so its scroll place survives; opening a result parks the
+  search (a "Back to results" pill, ⌘F and Android Back return to it), and every other way out
+  clears it. `EntryFocus` (context) is the keyboard ring across Entries: it asks this page to
+  scroll an Entry into view and to load older Pages. Requests from outside (⌘N, ⌘K, the Home
+  card) arrive through `launcher`. The Journal Preferences (font, text width, Page summaries) and
+  the spellcheck Device setting are read here and handed down: the width as the `--journal-width`
+  custom property every part of the column uses.
 -->
 <script lang="ts">
   import { createInfiniteQuery, createQuery } from '@tanstack/svelte-query';
@@ -39,9 +45,10 @@
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import VirtualList from '../../lib/ui/VirtualList.svelte';
   import { clock } from '../../lib/time/clock.svelte';
+  import { prefersReducedMotion } from '../../lib/ui/reduced-motion';
   import { viewport } from '../../lib/viewport.svelte';
   import ComposerDock from './ComposerDock.svelte';
-  import { type Away, jumpPill, localDateString } from './dates';
+  import { type Away, hopPlan, jumpPill, localDateString } from './dates';
   import { Editing, provideEditing } from './editing.svelte';
   import {
     buildFeed,
@@ -63,7 +70,7 @@
   import PageSection from './PageSection.svelte';
   import { pagesQuery } from './queries';
   import { JournalSearch, searchLauncher } from './search.svelte';
-  import { columnWidth, readJournal } from './settings';
+  import { columnWidth, RAIL_OUTSIDE, readJournal } from './settings';
   import SearchView from './SearchView.svelte';
   import { slashValues } from './slash-values';
   import UnsavedEntryDialog from './UnsavedEntryDialog.svelte';
@@ -72,16 +79,15 @@
   const PAGE_ESTIMATE_PX = 70;
   const ENTRY_ESTIMATE_PX = 90;
   const MONTH_ESTIMATE_PX = 52;
-  // Below the pinned Page header, so the pill never hides the date.
-  const PILL_TOP = 'absolute top-[4.25rem] left-1/2 z-10 -translate-x-1/2';
-  // Just above the fade over the composer; the "Back to results" pill takes this spot while search
-  // is parked, so a bottom jump pill stacks over it.
-  const PILL_BOTTOM = 'absolute bottom-8 left-1/2 z-10 -translate-x-1/2';
-  const PILL_BOTTOM_STACKED = 'absolute bottom-[4.5rem] left-1/2 z-10 -translate-x-1/2';
+  // The pills live in one rail at the column's right edge: inside the column by default, in the
+  // gutter beside it on a wide window (`RAIL_OUTSIDE`). `w-max` keeps a pill from being squeezed.
+  const RAIL_BASE = 'absolute inset-y-0 right-0 flex w-max flex-col items-end';
   /** Most frames the opening scroll waits for the rows above Today to be measured. */
   const OPEN_SETTLE_FRAMES = 10;
   /** The longest a smooth hop back to Today is waited for before it is corrected (~1s). */
   const SMOOTH_SETTLE_FRAMES = 60;
+  /** "Far" for a hop to Today: more than this many viewport heights away (see `hopPlan`). */
+  const FAR_HOP_SCREENS = 2;
   /** The command palette finishes handing focus back within this long of closing. */
   const PALETTE_CLOSE_MS = 80;
 
@@ -180,9 +186,6 @@
   const pill = $derived(
     landed ? jumpPill(scrolled.top, scrolled.height, todayTop, todayEnd, upcomingTop, awayDirection) : null,
   );
-  const pillPosition = $derived(
-    pill?.edge === 'top' ? PILL_TOP : search.parked ? PILL_BOTTOM_STACKED : PILL_BOTTOM,
-  );
 
   const estimate = (item: FeedItem) =>
     item.kind === 'month'
@@ -251,6 +254,15 @@
    */
   async function goToToday(smooth = false) {
     if (!away) {
+      // Far away the rows between are only estimated, and a smooth scroll over them stops short.
+      // Jump to one screen short of Today first, let those rows measure, then glide the last screen.
+      const { preJump } = smooth && !prefersReducedMotion()
+        ? hopPlan(scrolled.top, scrolled.height, list?.offsetOf(open) ?? 0, FAR_HOP_SCREENS)
+        : { preJump: null };
+      if (preJump !== null) {
+        list?.scrollToOffset(preJump);
+        await nextFrames(2);
+      }
       list?.scrollToIndex(open, smooth);
       // A hop lands on estimated heights; correct it once it stops.
       if (smooth) await scrollSettled();
@@ -550,25 +562,6 @@
       <div
         class="pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-linear-to-t from-bg to-transparent"
       ></div>
-      {#if pill?.target === 'upcoming'}
-        <Pill
-          class={pillPosition}
-          tone="tinted"
-          hue="--hue-journal"
-          icon={ArrowDown}
-          onclick={() => list?.scrollToIndex(upcomingIndex(feed, today), true)}
-        >
-          Upcoming ({upcoming})
-        </Pill>
-      {:else if pill}
-        <Pill
-          class={pillPosition}
-          icon={pill.edge === 'top' ? ArrowUp : ArrowDown}
-          onclick={() => void goToToday(true)}
-        >
-          Today
-        </Pill>
-      {/if}
     {/if}
     </div>
     {#if search.active}
@@ -582,18 +575,52 @@
         onclose={focusComposerSoon}
         class="absolute inset-0 z-20"
       />
-    {:else if search.parked}
-      <Pill
-        class="absolute bottom-8 left-1/2 z-10 -translate-x-1/2"
-        tone="tinted"
-        hue="--hue-journal"
-        icon={ArrowLeft}
-        onclick={() => search.open()}
-        ondismiss={() => search.close()}
-        dismissLabel="Dismiss search results"
-      >
-        Back to results
-      </Pill>
+    {/if}
+    {#if !search.active && (pill || search.parked)}
+      <!-- Every floating pill, in the right corner: see RAIL_OUTSIDE. The overlay never takes clicks. -->
+      <div class="@container pointer-events-none absolute inset-0 z-10 px-(--pad)">
+        <div class="relative mx-auto h-full max-w-(--journal-width)">
+          <div class="{RAIL_BASE} {RAIL_OUTSIDE[prefs.width]}">
+            {#if pill?.edge === 'top'}
+              <!-- Below the pinned Page header, so the pill never hides the date. -->
+              <Pill class="pointer-events-auto mt-[4.25rem]" icon={ArrowUp} onclick={() => void goToToday(true)}>
+                Today
+              </Pill>
+            {/if}
+            <!-- Just above the fade over the composer; "Back to results" is the lowest, a jump pill stacks above it. -->
+            <div class="mt-auto mb-8 flex flex-col items-[inherit] gap-2">
+              {#if pill?.edge === 'bottom' && pill.target === 'upcoming'}
+                <Pill
+                  class="pointer-events-auto"
+                  tone="tinted"
+                  hue="--hue-journal"
+                  icon={ArrowDown}
+                  onclick={() => list?.scrollToIndex(upcomingIndex(feed, today), true)}
+                >
+                  Upcoming ({upcoming})
+                </Pill>
+              {:else if pill?.edge === 'bottom'}
+                <Pill class="pointer-events-auto" icon={ArrowDown} onclick={() => void goToToday(true)}>
+                  Today
+                </Pill>
+              {/if}
+              {#if search.parked}
+                <Pill
+                  class="pointer-events-auto"
+                  tone="tinted"
+                  hue="--hue-journal"
+                  icon={ArrowLeft}
+                  onclick={() => search.open()}
+                  ondismiss={() => search.close()}
+                  dismissLabel="Dismiss search results"
+                >
+                  Back to results
+                </Pill>
+              {/if}
+            </div>
+          </div>
+        </div>
+      </div>
     {/if}
   </div>
   <ComposerDock class={search.active ? 'hidden' : ''} />

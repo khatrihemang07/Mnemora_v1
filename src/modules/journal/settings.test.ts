@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { columnWidth, readJournal, WIDTH_REM } from './settings';
+import { columnWidth, RAIL_GUTTER_REM, RAIL_OUTSIDE, readJournal, WIDTH_REM } from './settings';
 
 describe('readJournal', () => {
   it('uses the defaults when nothing is saved', () => {
@@ -27,5 +27,15 @@ describe('column width', () => {
     expect(columnWidth('default')).toBe('42.5rem');
     expect(columnWidth('narrow')).toBe('35.5rem');
     expect(columnWidth('wide')).toBe('53rem');
+  });
+});
+
+describe('RAIL_OUTSIDE', () => {
+  it('switches each width at its column plus the gutter allowance, in every class', () => {
+    for (const w of ['narrow', 'default', 'wide'] as const) {
+      const rems = [...RAIL_OUTSIDE[w].matchAll(/@min-\[([\d.]+)rem\]:/g)].map((m) => Number(m[1]));
+      expect(rems.length).toBeGreaterThan(0);
+      for (const rem of rems) expect(rem).toBe(WIDTH_REM[w] + RAIL_GUTTER_REM);
+    }
   });
 });

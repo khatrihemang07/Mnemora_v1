@@ -2,7 +2,7 @@
   Pill: a floating action pill ("↑ Today", "Back to results"). `tone="ink"` is the neutral dark pill;
   `tone="tinted"` is a raised pill with its text in `hue` (a Module hue token name, e.g.
   `--hue-journal`). Pass `ondismiss` to add a × beside the label (its `dismissLabel` names it). The
-  parent positions it through `class`.
+  parent positions it through `class`. The label never wraps.
 -->
 <script lang="ts">
   import type { Component, Snippet } from 'svelte';
@@ -40,7 +40,7 @@
 
 <div
   style="--pill-hue: var({hue})"
-  class="inline-flex items-center rounded-full text-xs font-semibold shadow-(--elev-pop) {look} {cls}"
+  class="inline-flex items-center rounded-full text-xs whitespace-nowrap font-semibold shadow-(--elev-pop) {look} {cls}"
 >
   <button
     type="button"

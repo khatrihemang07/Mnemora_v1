@@ -154,3 +154,29 @@ export function jumpPill(
   }
   return null;
 }
+
+/** How the "↓/↑ Today" hop travels. */
+export interface HopPlan {
+  /** Where to jump instantly before gliding (px from the list top); null: just glide. */
+  preJump: number | null;
+}
+
+/**
+ * Plans a hop to Today's header at `todayTop`. Rows far from view are only estimated, so a long
+ * smooth scroll stops short. When Today is more than `screens` (the caller's choice) viewport heights away, jump first
+ * to one viewport short of it, on the side the view comes from (above from the past, below from
+ * the future), so the glide covers one measured screen. Nearer hops, and a view with no height
+ * yet, just glide.
+ */
+export function hopPlan(
+  scrollTop: number,
+  viewportHeight: number,
+  todayTop: number,
+  screens: number,
+): HopPlan {
+  if (viewportHeight <= 0 || Math.abs(todayTop - scrollTop) <= screens * viewportHeight) {
+    return { preJump: null };
+  }
+  const side = scrollTop < todayTop ? -viewportHeight : viewportHeight;
+  return { preJump: Math.max(0, todayTop + side) };
+}

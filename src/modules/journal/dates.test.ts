@@ -5,6 +5,7 @@ import {
   dayLabel,
   editedLabel,
   fullWritten,
+  hopPlan,
   jumpPill,
   localDateString,
   monthLabel,
@@ -182,5 +183,31 @@ describe('dayHue', () => {
     expect(dayHue('2026-10-23', '2026-10-24')).toBe('--day-yesterday');
     expect(dayHue('2026-10-22', '2026-10-24')).toBe('--hue-journal');
     expect(dayHue('2026-10-25', '2026-10-24')).toBe('--hue-journal');
+  });
+});
+
+// hopPlan(scrollTop, viewportHeight, todayTop): a hop is far past 2 viewport heights (800 px here:
+// 1600), and then jumps to one screen short of Today on the side it comes from.
+describe('hopPlan', () => {
+  it('glides a short hop (null pre-jump), from either side, up to exactly 2 screens', () => {
+    expect(hopPlan(1400, 800, 2000, 2)).toEqual({ preJump: null });
+    expect(hopPlan(400, 800, 2000, 2)).toEqual({ preJump: null }); // exactly 1600 away
+    expect(hopPlan(3600, 800, 2000, 2)).toEqual({ preJump: null }); // exactly 1600 away
+    expect(hopPlan(2000, 800, 2000, 2)).toEqual({ preJump: null });
+  });
+  it('jumps to one screen above Today when coming from the past', () => {
+    expect(hopPlan(399, 800, 2000, 2)).toEqual({ preJump: 1200 });
+    expect(hopPlan(0, 800, 9000, 2)).toEqual({ preJump: 8200 });
+  });
+  it('jumps to one screen below Today when coming from the future', () => {
+    expect(hopPlan(3601, 800, 2000, 2)).toEqual({ preJump: 2800 });
+    expect(hopPlan(9000, 800, 0, 2)).toEqual({ preJump: 800 });
+  });
+  it('never targets above the top of the list', () => {
+    expect(hopPlan(3000, 800, 500, 2)).toEqual({ preJump: 1300 });
+    expect(hopPlan(-1000, 800, 700, 2)).toEqual({ preJump: 0 });
+  });
+  it('does not plan a jump before the view has a height', () => {
+    expect(hopPlan(0, 0, 5000, 2)).toEqual({ preJump: null });
   });
 });
