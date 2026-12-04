@@ -46,7 +46,7 @@ fn by_id(c: &Cluster, n: usize) -> Vec<usize> {
 
 fn page(app: &TestApp, filter: Value, cursor: Option<&str>, limit: u32) -> Value {
     app.invoke(
-        "sync_activity",
+        "sync_log",
         json!({ "filter": filter, "cursor": cursor, "limit": limit }),
     )
     .unwrap()

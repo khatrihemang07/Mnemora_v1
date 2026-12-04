@@ -7,7 +7,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use mnemora_core::changelog::{self, ChangeOp, Remote};
+use mnemora_core::changelog::{self, ChangeOp, Mark, Remote};
 use mnemora_core::db::physical_now;
 use mnemora_core::editing;
 use mnemora_core::hlc::{Stamp, Timestamp};
@@ -17,7 +17,6 @@ use mnemora_core::util::now_ms;
 use rusqlite::{Connection, Transaction, TransactionBehavior};
 use serde_json::{Map, Value};
 
-use crate::activity;
 use crate::clocks;
 use crate::conflicts;
 use crate::error::SyncError;
@@ -26,6 +25,7 @@ use crate::merge::{Verdict, decide};
 use crate::pause::MAX_AHEAD_MS;
 use crate::registry::Registry;
 use crate::resolutions::{self, Folded, Unit};
+use crate::sync_log;
 use crate::texts;
 use crate::vector;
 use crate::wire::WireRecord;
@@ -37,12 +37,12 @@ pub struct Applied {
     pub stored: usize,
     /// Modules whose data visibly changed (Preferences are reported as events instead).
     pub changed: BTreeSet<String>,
-    /// What the Modules report about the records they took: the hook where the Activity log and
+    /// What the Modules report about the records they took: the hook where the Sync log and
     /// Resolved automatically will record List merges, Tasks put in the Inbox and the like.
     pub events: Vec<SyncEvent>,
     /// Order keys and Preferences the batch took, for the session's "Order & preferences" line.
     pub folded: Vec<Folded>,
-    /// The Module and entity of every record stored, for the session's Activity breakdown.
+    /// The Module and entity of every record stored, for the session's Sync log breakdown.
     pub moved: Vec<(String, String)>,
 }
 
@@ -146,6 +146,10 @@ pub fn apply_batch(
                 fields: &record.fields,
                 prev: &record.prev,
                 seen: record.seen.as_ref(),
+                source: record.source.as_deref(),
+                undo_of: record.undo_of.as_ref(),
+                existed_at: record.existed_at,
+                backfilled: record.backfilled,
             },
             &outcome.snapshot,
         )?;
@@ -198,7 +202,7 @@ pub fn apply_batch(
         }
         // After the record is stored, so what the Module records for itself is stamped later
         // than the record and wins over it on every device.
-        let settled = module.settle_remote(&tx, &change)?;
+        let settled = changelog::marked(Mark::AUTOMATIC, || module.settle_remote(&tx, &change))?;
         if settled.recorded {
             // Its records raise field clocks too: read them in before the next comparison.
             folded.clear();
@@ -236,6 +240,11 @@ pub fn apply_batch(
         applied
             .events
             .extend(after_record(&tx, registry, me, record, &outcome.snapshot)?);
+        // What it did here may have closed Conflicts, recorded as changes made now: their clocks
+        // must be read in before the next record is compared, or an older closing that comes
+        // next in the batch would overwrite a newer one and this device would keep another
+        // outcome than the others.
+        folded.remove(conflicts::ENTITY);
         for key in decided.text_units {
             texts_to_settle.insert((record.entity.clone(), record.entity_id.clone(), key));
         }
@@ -255,7 +264,7 @@ pub fn apply_batch(
     // A delete made here since may have replaced the one a line was made for.
     resolutions::settle_local(&tx, registry, me)?;
     resolutions::refresh_delete_edits(&tx, registry)?;
-    activity::note_events(&tx, &applied.events)?;
+    sync_log::note_events(&tx, &applied.events)?;
     tx.commit()?;
     Ok(applied)
 }
@@ -507,6 +516,10 @@ mod tests {
             fields: fields.as_object().unwrap().clone(),
             prev: Map::new(),
             seen: None,
+            source: None,
+            undo_of: None,
+            existed_at: None,
+            backfilled: false,
         }
     }
 
@@ -685,6 +698,65 @@ mod tests {
             .map(Result::unwrap)
             .collect();
         (name, ids)
+    }
+
+    /// A record of the Conflict `a_text` against `b_text` over the text of thing "a", made by
+    /// device "x": raised open (`seq` 1), or resolved by hand as merged (`seq` 2).
+    fn conflict_record(seq: i64, resolved: bool) -> WireRecord {
+        let mut r = record("x", seq, "c1", json!({}));
+        r.module = crate::MODULE_ID.into();
+        r.entity = conflicts::ENTITY.into();
+        r.op = if resolved { "update" } else { "create" }.into();
+        r.hlc_ms = 1_100 + seq;
+        r.fields = if resolved {
+            json!({ "status": "resolved", "resolution": "merged", "resolved_at": 5,
+                    "resolved_by": "x" })
+        } else {
+            json!({ "target": "thing", "target_id": "a", "field": "name", "base": "base",
+                    "a_text": "one x", "a_device": "x", "a_at": 1, "b_text": "one y",
+                    "b_device": "y", "b_at": 1, "raised_at": 1, "status": "open" })
+        }
+        .as_object()
+        .unwrap()
+        .clone();
+        r
+    }
+
+    /// The outcome of a Conflict is the same on every device: one made from fewer records than
+    /// the replay holds is closed as Superseded, and a person's choice that was recorded for it
+    /// is older than that closing (made here, later), whether both arrive in one batch or two.
+    #[test]
+    fn a_conflict_outcome_is_the_same_whether_its_records_arrive_together_or_apart() {
+        let create = text_record("d", 1, 1_001, None, None, "one");
+        let raised = conflict_record(1, false);
+        let merged = conflict_record(2, true);
+        let batches: [Vec<Vec<WireRecord>>; 3] = [
+            vec![vec![create.clone(), raised.clone(), merged.clone()]],
+            vec![vec![create.clone(), raised.clone()], vec![merged.clone()]],
+            vec![
+                vec![create.clone()],
+                vec![raised.clone()],
+                vec![merged.clone()],
+            ],
+        ];
+        for (i, batches) in batches.iter().enumerate() {
+            let (conn, reg) = device("z");
+            for batch in batches {
+                apply_batch(&conn, &reg, "z", batch.clone()).unwrap();
+            }
+            let outcome: (String, Option<String>) = conn
+                .query_row(
+                    "SELECT status, resolution FROM sync_conflicts WHERE id = 'c1'",
+                    [],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .unwrap();
+            assert_eq!(
+                outcome,
+                ("resolved".to_owned(), Some("superseded".to_owned())),
+                "delivery {i}"
+            );
+        }
     }
 
     #[test]

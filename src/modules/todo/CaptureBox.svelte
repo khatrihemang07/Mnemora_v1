@@ -99,6 +99,8 @@
     listId?: string | null;
     /** The day a Task added here is due. */
     date?: string | null;
+    /** A Task added here is marked as quick-added (the floating Quick add box). */
+    quickAdded?: boolean;
     placeholder?: string;
     /** Closes the box: Esc, or clicking away when adding. */
     onclose: (reason: 'escape' | 'away') => void;
@@ -121,6 +123,7 @@
     task = null,
     listId = null,
     date = null,
+    quickAdded = false,
     placeholder = 'New task',
     onclose,
     onadded,
@@ -358,6 +361,7 @@
         priority: f.priority,
         notes: typedNotes,
         understood: serializeUnderstood(record(p, target)),
+        source: quickAdded ? 'quick_add' : null,
       });
       // The next Task starts clean; what was typed meanwhile is kept.
       if (text === typed) {

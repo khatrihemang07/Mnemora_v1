@@ -197,6 +197,14 @@ describe('G chords', () => {
     expect(press('t', other.state, 20).action).toEqual({ type: 'today' });
   });
 
+  it('G then Y is the shell’s chord for Activity: Todo lets the Y through, unhandled', () => {
+    const g = press('g', IDLE_KEYS, 0);
+    const y = press('y', g.state, 100);
+    expect(y.action).toBeNull();
+    expect(y.handled).toBe(false);
+    expect(y.state).toEqual(IDLE_KEYS);
+  });
+
   it('G then G stays a fresh chord and G then a modifier chord does nothing', () => {
     const g = press('g', IDLE_KEYS, 0);
     expect(press('g', g.state, 50).state.goAt).toBe(50);

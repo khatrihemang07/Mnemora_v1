@@ -41,16 +41,24 @@ export function setModuleEnabled(disabled: string[], id: string, on: boolean): s
 
 /**
  * The bare key `key` is owned by the first enabled Module that claims it and whose `when` holds
- * (a key can be claimed by several Modules, one per page).
+ * (a key can be claimed by several Modules, one per page). `previous` is the bare key pressed just
+ * before, when that was recent: a chord (`after`) matches only right after its first key, and a
+ * single key has no `after`.
  */
 export function bareKeyFor(
   enabled: ModuleManifest[],
   key: string,
   ctx: ModuleContext,
+  previous: string | null = null,
 ): BareKey | null {
   const wanted = key.toLowerCase();
   for (const m of [...enabled].sort(byOrder)) {
-    const hit = m.bareKeys?.find((k) => k.key.toLowerCase() === wanted && (k.when?.(ctx) ?? true));
+    const hit = m.bareKeys?.find(
+      (k) =>
+        k.key.toLowerCase() === wanted &&
+        (k.after === undefined || k.after.toLowerCase() === previous) &&
+        (k.when?.(ctx) ?? true),
+    );
     if (hit) return hit;
   }
   return null;

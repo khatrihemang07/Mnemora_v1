@@ -1,11 +1,10 @@
 //! Command-layer tests for the note on batches a Run left unread (2026-10-29 follow-up, decision 6;
-//! ADR 0009). A Run that asks a changes Tool for part of a day and answers without the rest says so
+//! ADR 0009). A Run that asks the activity Tool for part of a day and answers without the rest says so
 //! in its answer's note, one line per unresolved batch. The note is read from the Run's results, not
 //! written by the Model. A scripted native-tool Provider asks the Tools through the commands. No
 //! network.
 
 use mnemora_ai::RunOutcome;
-use mnemora_core::recent::CHANGES_DEFAULT;
 use mnemora_harness::scripted::Reply;
 use serde_json::{Value, json};
 
@@ -16,9 +15,10 @@ use crate::test_support::TestApp;
 /// 2026-10-24 12:00 UTC, which is 13:00 in London: the day every test asks about.
 const YESTERDAY_NOON: i64 = 1_792_843_200_000;
 const ZONE: &str = "Europe/London";
-const DAY: &str = r#""from":"2026-10-24","to":"2026-10-24""#;
-/// The note for the first batch of 130 Tasks created that day, read by `todo_changes` at its default.
-const CHANGES_NOTE: &str = "Based on the first 100 of 130 changes (Tasks); the rest was not read.";
+const DAY: &str = r#""from":"2026-10-24","to":"2026-10-24","modules":"todo","limit":50"#;
+/// The note for the first batch of 130 Tasks created that day, read by `activity` 50 rows at a time (a row is large, so
+/// the default of 100 would be cut by the result cap).
+const CHANGES_NOTE: &str = "Based on the first 50 of 130 changes; the rest was not read.";
 
 /// A device that created `count` Tasks on the frozen day.
 fn day_of_tasks(app: &TestApp, count: usize) {
@@ -65,7 +65,7 @@ fn a_run_that_reads_one_batch_and_answers_says_what_it_was_based_on() {
     let saved = saved_run(
         &app,
         vec![
-            Reply::calls(&[("todo_changes", &format!("{{{DAY}}}"))]),
+            Reply::calls(&[("activity", &format!("{{{DAY}}}"))]),
             Reply::text(&["Done."]),
         ],
     );
@@ -84,11 +84,9 @@ fn a_run_that_follows_next_offset_to_the_end_has_no_note() {
     let saved = saved_run(
         &app,
         vec![
-            Reply::calls(&[("todo_changes", &format!("{{{DAY}}}"))]),
-            Reply::calls(&[(
-                "todo_changes",
-                &format!("{{{DAY},\"offset\":{CHANGES_DEFAULT}}}"),
-            )]),
+            Reply::calls(&[("activity", &format!("{{{DAY}}}"))]),
+            Reply::calls(&[("activity", &format!("{{{DAY},\"offset\":50}}"))]),
+            Reply::calls(&[("activity", &format!("{{{DAY},\"offset\":100}}"))]),
             Reply::text(&["Done."]),
         ],
     );
@@ -105,8 +103,8 @@ fn a_second_query_with_other_filters_does_not_resolve_the_first_batch() {
     let saved = saved_run(
         &app,
         vec![
-            Reply::calls(&[("todo_changes", &format!("{{{DAY}}}"))]),
-            Reply::calls(&[("todo_changes", &format!("{{{DAY},\"kinds\":\"done\"}}"))]),
+            Reply::calls(&[("activity", &format!("{{{DAY}}}"))]),
+            Reply::calls(&[("activity", &format!("{{{DAY},\"kinds\":\"done\"}}"))]),
             Reply::text(&["Done."]),
         ],
     );
@@ -124,8 +122,8 @@ fn four_unresolved_batches_name_three_and_count_the_rest() {
         .iter()
         .map(|from| {
             Reply::calls(&[(
-                "todo_changes",
-                &format!(r#"{{"from":"{from}","to":"2026-10-24","limit":1}}"#),
+                "activity",
+                &format!(r#"{{"from":"{from}","to":"2026-10-24","modules":"todo","limit":1}}"#),
             )])
         })
         .collect();
@@ -133,7 +131,7 @@ fn four_unresolved_batches_name_three_and_count_the_rest() {
 
     let saved = saved_run(&app, replies);
 
-    let line = "Based on the first 1 of 3 changes (Tasks); the rest was not read.";
+    let line = "Based on the first 1 of 3 changes; the rest was not read.";
     assert_eq!(
         saved.last().unwrap()["budget_note"],
         format!("{line}\n{line}\n{line}\nand 1 more")
@@ -145,7 +143,7 @@ fn a_budget_stop_and_an_unresolved_batch_show_both_notes_with_the_budget_text_in
     let app = TestApp::new();
     day_of_tasks(&app, 130);
 
-    let mut replies = vec![Reply::calls(&[("todo_changes", &format!("{{{DAY}}}"))])];
+    let mut replies = vec![Reply::calls(&[("activity", &format!("{{{DAY}}}"))])];
     for day in 1..=10 {
         replies.push(Reply::calls(&[(
             "journal_list",

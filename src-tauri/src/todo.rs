@@ -1,9 +1,10 @@
 //! Todo commands. Thin: the rules live in `mnemora-todo`.
 
+use mnemora_core::changelog::{self, Mark, Source};
 use mnemora_core::error::AppError;
 use mnemora_todo::{
     AllView, Comment, Completion, DayCount, DeleteChoice, DoneView, DueChange, GroupBy, GroupKey,
-    HistoryLine, InboxView, ListDeletion, ListView, LocalNow, NewTaskDetails, NewWhen, OverdueMove,
+    InboxView, ListDeletion, ListView, LocalNow, NewTaskDetails, NewWhen, OverdueMove,
     ParseRequest, Parsed, QuickEdit, RepeatRule, SidebarView, Task, TaskSearchResults, TaskSort,
     TodayView, TodoCounts, TodoList, UpcomingView,
 };
@@ -48,15 +49,24 @@ pub fn todo_task_create(
     list_id: Option<String>,
     when: Option<NewWhen>,
     details: Option<NewTaskDetails>,
+    source: Option<String>,
 ) -> Result<Task, AppError> {
+    // Only the floating Quick add box says where the Task came from; anything else is typed in
+    // the app.
+    let mark = Mark {
+        source: source.as_deref().and_then(Source::parse),
+        undo: false,
+    };
     write(&state, |db| {
-        mnemora_todo::create_task(
-            db,
-            &title,
-            list_id.as_deref(),
-            when.as_ref(),
-            details.as_ref(),
-        )
+        changelog::marked(mark, || {
+            mnemora_todo::create_task(
+                db,
+                &title,
+                list_id.as_deref(),
+                when.as_ref(),
+                details.as_ref(),
+            )
+        })
     })
 }
 
@@ -95,7 +105,9 @@ pub fn todo_task_quick_edit_undo(
     local: LocalNow,
 ) -> Result<Task, AppError> {
     write(&state, |db| {
-        mnemora_todo::quick_edit(db, &id, &edit, &local, true)
+        changelog::undoing(Some(true), || {
+            mnemora_todo::quick_edit(db, &id, &edit, &local, true)
+        })
     })
 }
 
@@ -134,8 +146,11 @@ pub fn todo_task_set_when(
 pub fn todo_tasks_restore_when(
     state: State<'_, AppState>,
     changes: Vec<DueChange>,
+    undo: Option<bool>,
 ) -> Result<Vec<Task>, AppError> {
-    write(&state, |db| mnemora_todo::restore_when(db, &changes))
+    write(&state, |db| {
+        changelog::undoing(undo, || mnemora_todo::restore_when(db, &changes))
+    })
 }
 
 /// Moves every Overdue Task to `date` (today or later), keeping times. Returns what
@@ -233,8 +248,14 @@ pub fn todo_done(
 /// rewinds that Task to its date and returns it; older ones are refused.
 #[tauri::command]
 #[specta::specta]
-pub fn todo_task_reopen(state: State<'_, AppState>, id: String) -> Result<Task, AppError> {
-    write(&state, |db| mnemora_todo::reopen_task(db, &id))
+pub fn todo_task_reopen(
+    state: State<'_, AppState>,
+    id: String,
+    undo: Option<bool>,
+) -> Result<Task, AppError> {
+    write(&state, |db| {
+        changelog::undoing(undo, || mnemora_todo::reopen_task(db, &id))
+    })
 }
 
 /// Puts a Task in a List, or in the Inbox when `list_id` is none. Undo moves it back. Records
@@ -245,9 +266,12 @@ pub fn todo_task_move(
     state: State<'_, AppState>,
     id: String,
     list_id: Option<String>,
+    undo: Option<bool>,
 ) -> Result<Task, AppError> {
     write(&state, |db| {
-        mnemora_todo::move_task(db, &id, list_id.as_deref())
+        changelog::undoing(undo, || {
+            mnemora_todo::move_task(db, &id, list_id.as_deref())
+        })
     })
 }
 
@@ -283,9 +307,12 @@ pub fn todo_task_update(
     title: String,
     notes: String,
     session_id: String,
+    undo: Option<bool>,
 ) -> Result<Task, AppError> {
     write(&state, |db| {
-        mnemora_todo::update_task(db, &id, &title, &notes, &session_id)
+        changelog::undoing(undo, || {
+            mnemora_todo::update_task(db, &id, &title, &notes, &session_id)
+        })
     })
 }
 
@@ -325,8 +352,14 @@ pub fn todo_task_delete(state: State<'_, AppState>, id: String) -> Result<(), Ap
 /// Records a `restore` change.
 #[tauri::command]
 #[specta::specta]
-pub fn todo_task_restore(state: State<'_, AppState>, id: String) -> Result<Task, AppError> {
-    write(&state, |db| mnemora_todo::restore_task(db, &id))
+pub fn todo_task_restore(
+    state: State<'_, AppState>,
+    id: String,
+    undo: Option<bool>,
+) -> Result<Task, AppError> {
+    write(&state, |db| {
+        changelog::undoing(undo, || mnemora_todo::restore_task(db, &id))
+    })
 }
 
 /// A Task's Comments, oldest first.
@@ -371,18 +404,14 @@ pub fn todo_comment_delete(state: State<'_, AppState>, id: String) -> Result<(),
 /// Undoes `todo_comment_delete`.
 #[tauri::command]
 #[specta::specta]
-pub fn todo_comment_restore(state: State<'_, AppState>, id: String) -> Result<Comment, AppError> {
-    mnemora_todo::restore_comment(&mut lock(&state.db), &id)
-}
-
-/// A Task's History: readable lines built from the change log, newest first.
-#[tauri::command]
-#[specta::specta]
-pub fn todo_task_history(
+pub fn todo_comment_restore(
     state: State<'_, AppState>,
     id: String,
-) -> Result<Vec<HistoryLine>, AppError> {
-    mnemora_todo::task_history(&lock(&state.db), &id)
+    undo: Option<bool>,
+) -> Result<Comment, AppError> {
+    changelog::undoing(undo, || {
+        mnemora_todo::restore_comment(&mut lock(&state.db), &id)
+    })
 }
 
 /// The sidebar's data: the Inbox's open count, Today's count (due today plus Overdue, with the
@@ -527,8 +556,11 @@ pub fn todo_list_delete(
 pub fn todo_list_restore(
     state: State<'_, AppState>,
     deletion: ListDeletion,
+    undo: Option<bool>,
 ) -> Result<TodoList, AppError> {
-    write(&state, |db| mnemora_todo::restore_list(db, &deletion))
+    write(&state, |db| {
+        changelog::undoing(undo, || mnemora_todo::restore_list(db, &deletion))
+    })
 }
 
 #[cfg(test)]
@@ -2371,19 +2403,13 @@ mod tests {
         Value::Array(rows.collect())
     }
 
-    /// The lines of one Task's History, newest first; none for a Task that is gone.
+    /// The lines of one Task's History through `activity_item`, newest first; none for a Task
+    /// that is gone.
     fn history_lines(app: &TestApp, id: Option<&Value>) -> Value {
-        let lines: Value = id
-            .and_then(|id| app.invoke("todo_task_history", json!({ "id": id })).ok())
-            .unwrap_or(json!([]));
-        Value::Array(
-            lines
-                .as_array()
-                .unwrap()
-                .iter()
-                .map(|l| l["text"].clone())
-                .collect(),
-        )
+        let lines = id.map_or_else(Vec::new, |id| {
+            crate::test_support::history_rows(app, "todo", "task", id).unwrap_or_default()
+        });
+        Value::Array(lines.into_iter().map(|(_, line)| json!(line)).collect())
     }
 
     const DEFAULT_TODAY: &str = "2026-10-21";

@@ -57,14 +57,9 @@ fn pair(op: &str, entity: &str) -> (String, String) {
 }
 
 fn history(app: &TestApp, task: &Value) -> Vec<String> {
-    let lines: Value = app
-        .invoke("todo_task_history", json!({ "id": task["id"] }))
-        .unwrap();
-    lines
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|l| l["text"].as_str().unwrap().to_owned())
+    crate::test_support::task_history(app, &task["id"])
+        .into_iter()
+        .map(|(_, line)| line)
         .collect()
 }
 
@@ -122,7 +117,7 @@ fn a_reorder_into_a_list_group_is_a_move_and_the_snapshot_never_holds_text() {
     );
     assert_eq!(ops_since(&app, logged), [pair("move", "todo_task")]);
     let lines = history(&app, &a);
-    assert_eq!(lines[0], "Moved 📥 Inbox → ≡ Home");
+    assert_eq!(lines[0], "Moved 📥 Inbox → Home");
 }
 
 #[test]

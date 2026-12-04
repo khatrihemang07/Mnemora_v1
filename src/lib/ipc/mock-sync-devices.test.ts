@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CheckResult, DeviceDetail, DeviceSettings } from './bindings';
 import { createSyncMock } from './mock-sync';
-import { describe as describeLine, type Event } from './mock-sync-activity';
+import { describe as describeLine, type Event } from './mock-sync-log';
 import { defaultPairingFlags } from './mock-sync-pairing';
 
 const PIXEL = 'mock-pixel';

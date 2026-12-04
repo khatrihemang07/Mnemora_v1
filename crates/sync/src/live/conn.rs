@@ -52,7 +52,7 @@ pub(super) struct RoundDone {
 /// from here). A round that brought nothing new ends the chain; Activity is written once, so
 /// passing it on cannot go round for ever.
 fn news(stats: &SessionStats) -> usize {
-    stats.received + stats.activity + usize::from(stats.logged)
+    stats.received + stats.sync_log + usize::from(stats.logged)
 }
 
 pub(super) struct Conn {
@@ -236,7 +236,7 @@ mod tests {
     fn activity_that_merely_arrived_is_news_and_an_empty_round_is_not() {
         assert_eq!(news(&SessionStats::default()), 0);
         let only_activity = SessionStats {
-            activity: 2,
+            sync_log: 2,
             ..SessionStats::default()
         };
         assert!(news(&only_activity) > 0);

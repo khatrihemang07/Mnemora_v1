@@ -44,6 +44,9 @@ pub struct Answer {
     pub first_step_calls: usize,
     /// The final answer's Markdown; empty when the Run gave none.
     pub text: String,
+    /// Whether the app retried the first Step once with the nudge (it made no Tool call and the
+    /// retry rule matched).
+    pub retried: bool,
     /// What the app would tell the person beside the answer, if anything.
     pub app_note: Option<String>,
     /// Wall-clock time of the Run.
@@ -68,6 +71,7 @@ impl Answer {
             last_request: None,
             first_request: None,
             first_step_calls: 0,
+            retried: false,
         }
     }
 }
@@ -128,6 +132,7 @@ pub fn answer(
     let mut calls = Vec::new();
     let mut text = String::new();
     let mut budget = None;
+    let mut retried = false;
     for entry in &view.entries {
         match &entry.payload {
             EntryPayload::ToolResult {
@@ -151,6 +156,7 @@ pub fn answer(
                 text.clone_from(reply);
                 budget.clone_from(budget_note);
             }
+            EntryPayload::Correction { text } => retried |= text == mnemora_ai::NUDGE,
             _ => {}
         }
     }
@@ -169,6 +175,7 @@ pub fn answer(
         last_request: None,
         first_request: None,
         first_step_calls,
+        retried,
     }
 }
 

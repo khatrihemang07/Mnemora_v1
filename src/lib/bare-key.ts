@@ -53,3 +53,26 @@ export function bareKeyFires(e: BareKeyEvent, key: string, scene: BareKeyScene):
 export const overlayOpenIn = (doc: Pick<Document, 'querySelector'>): boolean =>
   doc.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]') !==
   null;
+
+/** A chord ends when its second key is slower than this (Todo's G chord uses the same). */
+export const CHORD_MS = 1500;
+
+/** The last bare key pressed, and when: what a chord's second key looks back at. */
+export interface PressedKey {
+  key: string;
+  at: number;
+}
+
+/**
+ * What to remember after a key press: the key when it was a bare one (no modifier, nothing being
+ * typed into, no dialog or menu open), or nothing. Any other key breaks a chord that was waiting.
+ */
+export function rememberKey(e: BareKeyEvent, scene: BareKeyScene, now: number): PressedKey | null {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || e.isComposing) return null;
+  if (e.key.length !== 1 || scene.overlayOpen || isTypingTarget(scene.target)) return null;
+  return { key: e.key.toLowerCase(), at: now };
+}
+
+/** The key a chord's second key follows: the one remembered, while it is fresh. */
+export const chordPrefix = (previous: PressedKey | null, now: number): string | null =>
+  previous !== null && now - previous.at <= CHORD_MS ? previous.key : null;

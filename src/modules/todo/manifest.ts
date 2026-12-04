@@ -1,6 +1,7 @@
 import Plus from '~icons/lucide/plus';
 import SquareCheckBig from '~icons/lucide/square-check-big';
 import type { ModuleAction, ModuleManifest } from '../../lib/router';
+import { todoActivityKinds, todoActivityRestore } from './activity-kinds';
 import { useTodoBadge } from './badge.svelte';
 import { openTodoLink } from './deep-link';
 import { todoNav } from './nav.svelte';
@@ -37,6 +38,8 @@ export const todoManifest: ModuleManifest = {
   name: 'Todo',
   icon: SquareCheckBig,
   accentVar: '--hue-todo',
+  activityKinds: todoActivityKinds,
+  activityRestore: todoActivityRestore,
   routes: [{ path: '/todo', component: () => import('./TodoPage.svelte') }],
   nav: { order: 30 },
   useBadge: useTodoBadge,
@@ -71,7 +74,7 @@ export const todoManifest: ModuleManifest = {
   // from any page, the phone's Q (C19d).
   phoneTab: {
     onActiveTap: () => todoNav.home(),
-    onLongPress: () => quickAdd.openFloating(null),
+    onLongPress: () => quickAdd.openFloating(null, null, true),
   },
   paletteActions: [
     ...goActions,

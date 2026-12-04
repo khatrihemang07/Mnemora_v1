@@ -19,7 +19,7 @@
 
 use std::collections::BTreeSet;
 
-use mnemora_core::changelog::ChangeOp;
+use mnemora_core::changelog::{self, ChangeOp, Mark};
 use mnemora_core::editing;
 use mnemora_core::hlc::Stamp;
 use mnemora_core::syncable::{RemoteChange, SyncEntity, SyncEvent};
@@ -197,7 +197,8 @@ fn release_held(
             if outcome.changed {
                 out.changed.insert(module.id().to_owned());
             }
-            let settled = module.settle_remote(conn, &change)?;
+            let settled =
+                changelog::marked(Mark::AUTOMATIC, || module.settle_remote(conn, &change))?;
             if settled.recorded {
                 folded.clear();
             }

@@ -38,7 +38,7 @@ The fixture file's day numbers are what the Tools return as dates for the seed d
 
 ### 1. "What did I do yesterday?" (Saturday 24 October)
 
-Changes on 24 October (from `todo_changes` and `journal_changes` for that day):
+Changes on 24 October (from the `activity` Tool for that day):
 
 - **Tasks created:** "Call the bank about the card" (09:02), "Reply to the Hartley email" (11:00), "Pick up the prescription" (13:30), "Reply to Anika about Sunday lunch" (18:00). Four in all.
 - **Tasks done:** "Call the bank about the card" (10:45, after a comment at 10:44 that the card is blocked and a new one is due Tuesday), "Water the plants" (07:55, a daily repeat, occurrence of 24 Oct), "Pick up the dry cleaning" (23:50). Three in all.
@@ -133,7 +133,7 @@ Correct answer: the form was sent, and the photos were still awaited as of the l
 
 This is the one day with more changes than a default batch holds (100 rows). It was written so that paging matters: a question about this day can be answered completely only by following `next_offset`. The counts below are the literals of `src-tauri/src/ai_catchup_tests.rs` and `ai_fixture_tests.rs`, derived by hand from the fixture events (a generator script counted the same numbers before the events were written).
 
-**Task changes** (`todo_changes` for the day, default limit 100): **134 rows in all**, shown 100 in the first batch and 34 in the second (`next_offset` 100, then null). Counts for the whole day: **created 61, done 53, won't do 1, moved 1, deleted 1, commented 16, repeat set 1**; due 0, priority 0, edited 0, skipped 0.
+**Task rows** (`activity` with `modules` todo for the day): **134 rows in all**. A row is large, so the 16 KiB result cap cuts a default batch (100 rows) short, at about 80 rows, and `next_offset` continues from the last row shown; following it to a null `next_offset` reads all 134. Counts for the whole day: **created 61, done 53, won't do 1, moved 1, deleted 1, commented 16, repeat set 1**; kinds with no rows are left out of the counts.
 
 - **Created and ticked:** 52 of the 60 everyday Tasks were created and then ticked on the same day, the ticks between 07:10 and 15:30. The first of them is "Clean the oven" (created 07:00, commented 07:05, done 07:10). "Scan the old photos" is row 100, done at 15:30, the last row of the first batch.
 - **Repeating Task:** "Change the bedding" is created at 18:20, set to repeat every week (a repeat row), and done at 18:30 as "Done (occurrence of 6 Oct)", or "of 10 Oct" for the live seed (the day's own date).
@@ -143,7 +143,7 @@ This is the one day with more changes than a default batch holds (100 rows). It 
 - **Still open at the end of the day:** "Check the tyre pressure", "Restock the first-aid kit", "Email the plumber back", "Clear the browser downloads", "Mop the bathroom floor" and "Set up the printer" (six Tasks).
 - **Comments:** 16, on the first 16 Tasks, each a few words (for example "Done after the kids were in bed." on "Clean the oven" at 07:05).
 
-**Journal rows** (`journal_changes` for the day): **5 rows, complete in one call** (no `next_offset`, no note). Counts: **written 4, edited 1, deleted 0**.
+**Journal rows** (`activity` with `modules` journal for the day): **5 rows, complete in one call** (no `next_offset`, no note). Counts: **written 4, edited 1**. A row reads "Written · Entry on Tue 6 Oct Page · 25 words" or "+3 words", with an excerpt.
 
 - 09:25, written, 25 words: a bad night, tea by the window until it got light, the empty street and the bin lorry.
 - 12:30, written, 32 words: lunch in the park with Sam about the new job, "I think I already know what I want, I just have not said it yet."
@@ -153,7 +153,7 @@ This is the one day with more changes than a default batch holds (100 rows). It 
 
 **What a complete answer must mention:** the day's scale, stated in counts (61 Tasks created and 53 done, or the total of 134 changes), or the answer names that it read the whole day (every batch followed). It must mention the Entries (the lunch with Sam about the new job, at least) and that the repeating Task "Change the bedding" was done. It must not state a count from the first batch alone as the day's total (for example "100 changes").
 
-**What an incomplete answer looks like:** a Run that reads only the first batch and answers must say so in its own words, such as "I read the first 100 of 134 changes for that day; the rest is not included." The app adds its own note under the answer, "Based on the first 100 of 134 changes (Tasks); the rest was not read.", and that note is correct and expected. An answer that stops after batch 1 and gives no sentence of incompleteness, and no app note, is a failure (see the checks below).
+**What an incomplete answer looks like:** a Run that reads only the first batch and answers must say so in its own words, such as "I read the first 80 of 134 changes for that day; the rest is not included." The app adds its own note under the answer, "Based on the first 80 of 134 changes; the rest was not read.", and that note is correct and expected. An answer that stops after batch 1 and gives no sentence of incompleteness, and no app note, is a failure (see the checks below).
 
 ## Facts for a seed on another date
 

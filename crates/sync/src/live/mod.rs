@@ -52,9 +52,9 @@ pub trait Host: PairingHost {
     fn local_changes(&self) -> Arc<Notify>;
     /// A paired device's status (or progress) changed: tell the window.
     fn status_changed(&self);
-    /// Something was written to Activity outside a session: the window reads it again.
-    fn activity_changed(&self) {}
-    /// This device's name, for what it logs in Activity. Unknown by default.
+    /// Something was written to the Sync log outside a session: the window reads it again.
+    fn sync_log_changed(&self) {}
+    /// This device's name, for what it logs in the Sync log. Unknown by default.
     fn device_name(&self) -> String {
         String::new()
     }

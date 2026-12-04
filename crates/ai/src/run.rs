@@ -4,12 +4,13 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use mnemora_core::activity::{Activity, Devices};
 use mnemora_core::db::{Connection, physical_now};
 use mnemora_core::error::AppResult;
 use mnemora_core::tool::{Calendar, Tool};
 use mnemora_core::util::new_id;
 use mnemora_harness::Cited;
-use mnemora_harness::agent::{self, Event, Forced, MAX_REQUESTS, Outcome, Prompts};
+use mnemora_harness::agent::{self, Event, Forced, MAX_REQUESTS, Outcome, Prompts, Retry};
 use mnemora_harness::{Control, Failure, Message, Provider, ToolProtocol};
 
 use crate::prompt;
@@ -17,7 +18,7 @@ use crate::provider_store;
 use crate::steering::Steering;
 use crate::store::{self, NewRow};
 use crate::title::title_of;
-use crate::tools::{Toolbox, cited_ids};
+use crate::tools::{Context, Toolbox, cited_ids};
 use crate::types::{
     CallRecord, EntryKind, EntryPayload, LocalContext, RunEvent, RunOutcome, Source,
 };
@@ -30,6 +31,10 @@ pub struct Toolset {
     pub tools: Vec<Box<dyn Tool>>,
     /// The Modules turned off that would have offered Tools.
     pub off: Vec<String>,
+    /// Every Module's Activity, switched-off Modules too: what the `activity` Tool reads.
+    pub activity: Activity,
+    /// What the devices are called, for the rows the Tools return.
+    pub devices: Devices,
 }
 
 /// What the person can do to a Run while it answers: stop it, skip its Step, and the notes queued
@@ -130,12 +135,18 @@ pub fn execute(
     handles: Handles<'_>,
     emit: &mut dyn FnMut(RunEvent),
 ) {
+    let _answering = crate::running::mark(question_id);
     emit(RunEvent::RunStarted);
     emit(RunEvent::EntrySaved {
         entry_id: question_id.to_owned(),
         kind: EntryKind::User,
     });
-    let Toolset { tools, off } = toolset;
+    let Toolset {
+        tools,
+        off,
+        activity,
+        devices,
+    } = toolset;
     let messages = match branch(db, question_id) {
         Ok(messages) => messages,
         Err(error) => {
@@ -152,10 +163,23 @@ pub fn execute(
             time_zone: ask.local.time_zone.clone(),
         },
         native,
+        Context {
+            activity,
+            devices,
+            question_id: question_id.to_owned(),
+        },
     );
+    // The first Step may be retried once, but only when Tools are offered (see `prompt::wants_retry`).
+    let available = toolbox.available();
+    let question = ask.text.clone();
+    let retry = (!available.is_empty()).then(|| Retry {
+        nudge: prompt::NUDGE.to_owned(),
+        when: Box::new(move |reply| prompt::wants_retry(&question, reply)),
+    });
     let prompts = Prompts {
-        open: prompt::system(&ask.local, &toolbox.available(), &off, native),
+        open: prompt::system(&ask.local, &available, &off, native),
         closed: prompt::closed(&ask.local, &off),
+        retry,
     };
     let mut recorder = Recorder {
         db,

@@ -1,10 +1,20 @@
 /**
- * The browser mock's Task History: the same readable lines Rust builds from change-log snapshots
- * (crates/todo/src/history.rs). The shared rule fixtures keep the two in step (ADR 0009).
+ * The browser mock's Task History, answering `activity_item` for a Task: the same readable lines
+ * Rust builds from change-log snapshots (crates/todo/src/history.rs), as the rows the Todo
+ * describer makes of them (crates/todo/src/activity.rs). The shared rule fixtures keep the two in
+ * step (ADR 0009).
  */
 
 import { repeatLabel } from '../ui/when-repeat';
-import type { HistoryLine } from './bindings';
+import type { ActivityDay, ActivityRowView, ActivityTimeline, ItemRef } from './bindings';
+import { detailOf, labelOf } from './mock-activity';
+
+/** One line of a Task's History, before it is a row. */
+interface HistoryLine {
+  at: number;
+  kind: string;
+  text: string;
+}
 
 /** One change-log record of a Task, as the mock keeps it. */
 export interface LogRecord {
@@ -22,7 +32,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 /** `Thu 22 Oct` for a `YYYY-MM-DD` date. */
-export function dayText(date: string): string {
+function dayText(date: string): string {
   const [y = 0, m = 1, d = 1] = date.split('-').map(Number);
   const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
   return `${WEEKDAYS[weekday]} ${d} ${MONTHS[m - 1]}`;
@@ -153,22 +163,22 @@ function recordLines(
   return out;
 }
 
-/** A Task's History from its records, newest line first. */
-export function historyOf(
+/** A Task's History lines from its records, newest line first. */
+function historyOf(
   records: LogRecord[],
   listLabel: (id: string | null) => string,
-): HistoryLine[] {
+): { line: HistoryLine; seq: number; due: string | null }[] {
   const ordered = [...records].sort((a, b) => a.at - b.at || a.seq - b.seq);
-  const batches: HistoryLine[][] = [];
+  const batches: { line: HistoryLine; seq: number; due: string | null }[][] = [];
   let prev: Record<string, unknown> | null = null;
   let base: { title: string | null; notes: string | null } | null = null;
   for (const rec of ordered) {
     const text = { title: str(rec.snapshot, 'title'), notes: str(rec.snapshot, 'notes') };
     batches.push(
       recordLines(prev, base ?? text, rec, listLabel).map(([kind, line]) => ({
-        at: rec.at,
-        kind,
-        text: line,
+        line: { at: rec.at, kind, text: line },
+        seq: rec.seq,
+        due: str(rec.snapshot, 'due_date'),
       })),
     );
     // A session settles the text; so do creating and a tick (a Checklist reset).
@@ -178,4 +188,144 @@ export function historyOf(
     prev = rec.snapshot;
   }
   return batches.reverse().flat();
+}
+
+/** The Activity kind of a History line (crates/todo/src/activity.rs `kind_of`). */
+const KIND_OF: Record<string, string> = {
+  create: 'created',
+  done: 'done',
+  wont: 'wont',
+  skip: 'skipped',
+  reopen: 'reopened',
+  list: 'moved',
+  date: 'due',
+  time: 'due',
+  priority: 'priority',
+  title: 'edited',
+  notes: 'edited',
+  delete: 'deleted',
+  restore: 'restored',
+  repeat: 'repeat',
+};
+
+/** What happened to one Comment of the Task, in the order it happened. */
+export interface CommentEvent {
+  commentId: string;
+  kind: 'commented' | 'comment_edited' | 'comment_deleted' | 'restored';
+  at: number;
+  seq: number;
+  body: string;
+}
+
+const COMMENT_LINES: Record<CommentEvent['kind'], string> = {
+  commented: 'Commented',
+  comment_edited: 'Comment edited',
+  comment_deleted: 'Comment deleted',
+  restored: 'Comment restored',
+};
+
+const SNIPPET_CHARS = 120;
+const WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** A passage cut at 120 characters, with an ellipsis (crates/core `activity::text::excerpt`). */
+function snippet(body: string): string {
+  const flat = body.split(/\s+/).filter(Boolean).join(' ');
+  const chars = [...flat];
+  return chars.length > SNIPPET_CHARS ? `${chars.slice(0, SNIPPET_CHARS - 1).join('')}…` : flat;
+}
+
+/** The local day of an instant in UTC, the zone the shared fixtures read History in. */
+function dayOf(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+/** The Task an answer is about, as it stands now. */
+export interface TaskStanding {
+  item: ItemRef;
+  title: string;
+  status: ActivityRowView['status'];
+  /** The Task's current Due date. */
+  due: string | null;
+}
+
+/**
+ * A Task's History as `activity_item` answers it: its lines and its Comments' rows, newest first,
+ * in days (UTC, the mock's zone), at most `limit` rows after `cursor` (a row's position, as text).
+ */
+export function taskTimeline(
+  records: LogRecord[],
+  comments: CommentEvent[],
+  listLabel: (id: string | null) => string,
+  standing: TaskStanding,
+  cursor: string | null,
+  limit: number,
+  device: { id: string; name: string },
+): ActivityTimeline {
+  const row = (
+    at: number,
+    kind: string,
+    line: string,
+    excerpt: string | null,
+    date: string | null,
+  ): Omit<ActivityRowView, 'key'> => ({
+    item: standing.item,
+    kind,
+    label: labelOf(standing.item.module, kind),
+    detail: detailOf(labelOf(standing.item.module, kind), line),
+    at,
+    line,
+    excerpt,
+    title: standing.title,
+    date,
+    status: standing.status,
+    device_id: device.id,
+    device: device.name,
+    this_device: true,
+    source: null,
+    existed: false,
+    link: `mnemora://todo?view=all&task=${standing.item.id}`,
+    conflict: null,
+  });
+  // One batch per record, newest first; a record's lines keep their reading order.
+  const batches: { at: number; seq: number; rows: Omit<ActivityRowView, 'key'>[] }[] = [];
+  const lines = historyOf(records, listLabel);
+  for (const entry of lines) {
+    const kind = KIND_OF[entry.line.kind];
+    if (!kind) continue;
+    const last = batches[batches.length - 1];
+    const made = row(entry.line.at, kind, entry.line.text, null, entry.due);
+    if (last && last.seq === entry.seq) last.rows.push(made);
+    else batches.push({ at: entry.line.at, seq: entry.seq, rows: [made] });
+  }
+  for (const e of comments) {
+    batches.push({
+      at: e.at,
+      seq: e.seq,
+      rows: [row(e.at, e.kind, COMMENT_LINES[e.kind], snippet(e.body), standing.due)],
+    });
+  }
+  batches.sort((a, b) => b.at - a.at || b.seq - a.seq);
+  const rows = batches
+    .flatMap((b) => b.rows)
+    .map((r, i) => ({ ...r, key: String(i).padStart(9, '0') }));
+  const start = cursor === null ? 0 : Number(cursor) + 1;
+  const shown = rows.slice(start, start + limit);
+  const days: ActivityDay[] = [];
+  for (const r of shown) {
+    const date = dayOf(r.at);
+    const last = days[days.length - 1];
+    if (last && last.date === date) last.rows.push(r);
+    else
+      days.push({
+        date,
+        weekday: WEEKDAY_NAMES[new Date(`${date}T00:00:00Z`).getUTCDay()] ?? '',
+        rows: [r],
+      });
+  }
+  const more = start + limit < rows.length;
+  return {
+    days,
+    next: more ? String(start + shown.length - 1) : null,
+    top: cursor === null ? (shown[0]?.key ?? null) : null,
+  };
 }

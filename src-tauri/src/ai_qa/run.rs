@@ -4,7 +4,7 @@
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use mnemora_ai::{KeyStore, LocalContext, Prepared, Toolset};
+use mnemora_ai::{KeyStore, LocalContext, Prepared};
 use mnemora_core::db::{self, Connection};
 use mnemora_core::local_time;
 use mnemora_core::module::Module;
@@ -218,14 +218,9 @@ fn ask_questions(
     for question in questions {
         let toolset = {
             let conn = lock(db);
-            let (tools, modules_off) = offered_tools_in(&conn, modules).map_err(|e| e.message)?;
-            toolset_for(
-                off,
-                Toolset {
-                    tools,
-                    off: modules_off,
-                },
-            )
+            let toolset = offered_tools_in(&conn, modules, &mnemora_sync::default_device_name())
+                .map_err(|e| e.message)?;
+            toolset_for(off, toolset)
         };
         let ablated = Arc::new(Ablated::new(
             mnemora_ai::build(

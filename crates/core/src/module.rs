@@ -4,6 +4,7 @@ use rusqlite::Connection;
 use rusqlite_migration::{M, Migrations};
 use serde_json::json;
 
+use crate::activity::{Describer, Lender};
 use crate::db::migrate::MigrationReport;
 use crate::device::DeviceStore;
 use crate::error::{AppError, AppResult, ErrorCode};
@@ -70,6 +71,18 @@ pub trait Module: Send + Sync {
     /// default; the AI Module offers them only while this Module is on (ADR 0002 amendment).
     fn tools(&self) -> Vec<Box<dyn Tool>> {
         Vec::new()
+    }
+
+    /// How this Module's change-log records read as Activity. None by default: a Module that has
+    /// none adds nothing to the Activity page.
+    fn activity(&self) -> Option<Box<dyn Describer>> {
+        None
+    }
+
+    /// For a Module that owns no items but adds rows to other Modules' (Sync's Conflicts and
+    /// automatic decisions): how its records read as rows on those items. None by default.
+    fn activity_lender(&self) -> Option<Box<dyn Lender>> {
+        None
     }
 
     /// Adds to the change log whatever this Module holds that the log does not (fully) describe:
@@ -190,6 +203,42 @@ impl Module for CoreModule {
             // so an edit made without knowing of the delete can be told from one the delete
             // followed. Absent for every other record and for deletes made before this.
             M::up("ALTER TABLE change_log ADD COLUMN seen TEXT;"),
+            // Activity marks (ADR 0021): `source` (NULL: typed in the app; `widget`,
+            // `quick_add`, `automatic`), the record an undo reverses (`undo_device`,
+            // `undo_seq`: the other record's origin device and sequence), `existed_at` (a
+            // back-filled create: the item's real created date, UTC ms) and `backfilled`.
+            //
+            // Back-fill heuristic for rows written before the columns existed. A back-fill
+            // writes `session_id IS NULL` creates stamped at the row's last change, so a
+            // `create` whose `at` is more than 60 s after the `created_at` in its snapshot (every
+            // entity keeps one: Task, List, Comment, Entry, Conversation, AI entry, Saved
+            // question) is taken for a back-filled one; a typed one is stamped within moments
+            // of its creation. Its `existed_at` is that `created_at`. The back-fill `update`s
+            // of the same run are not identifiable exactly; an `update` with no session whose
+            // `at` equals that entity's back-filled create `at` (one run stamps all of an
+            // entity's records at once) is marked `backfilled` too. A create with no readable
+            // `created_at` (Preferences) is left alone.
+            M::up(
+                "ALTER TABLE change_log ADD COLUMN source TEXT;
+             ALTER TABLE change_log ADD COLUMN undo_device TEXT;
+             ALTER TABLE change_log ADD COLUMN undo_seq INTEGER;
+             ALTER TABLE change_log ADD COLUMN existed_at INTEGER;
+             ALTER TABLE change_log ADD COLUMN backfilled INTEGER NOT NULL DEFAULT 0;
+             UPDATE change_log
+                SET backfilled = 1, existed_at = json_extract(snapshot, '$.created_at')
+              WHERE op = 'create' AND session_id IS NULL
+                AND json_type(snapshot, '$.created_at') = 'integer'
+                AND at - json_extract(snapshot, '$.created_at') > 60000;
+             UPDATE change_log SET backfilled = 1
+              WHERE op = 'update' AND session_id IS NULL AND EXISTS (
+                SELECT 1 FROM change_log c
+                 WHERE c.entity = change_log.entity AND c.entity_id = change_log.entity_id
+                   AND c.op = 'create' AND c.backfilled = 1 AND c.at = change_log.at);
+             CREATE INDEX change_log_when
+                ON change_log(COALESCE(existed_at, at), hlc_ms, hlc_counter);
+             CREATE INDEX change_log_undo ON change_log(undo_device, undo_seq)
+                WHERE undo_device IS NOT NULL;",
+            ),
         ])
     }
 
@@ -212,6 +261,10 @@ impl Module for CoreModule {
 
     fn backfill_log(&self, conn: &Connection, settings: &SettingsRegistry) -> AppResult<()> {
         crate::settings::sync::backfill(conn, settings)
+    }
+
+    fn activity(&self) -> Option<Box<dyn Describer>> {
+        Some(Box::new(crate::settings::activity::SettingsActivity))
     }
 
     fn apply_remote(&self, conn: &Connection, change: &RemoteChange<'_>) -> AppResult<Applied> {
@@ -277,6 +330,15 @@ impl Module for CoreModule {
         // Set when the tabs are saved from Settings: a saved value without it was only ever
         // pinned by an upgrade, so a Module arriving later may still add its tab.
         reg.register_device(m, "phone_tabs_edited", json!(false), validate::boolean());
+        // The Activity page's filters (JSON text) and whether its first-open explainer was
+        // dismissed: per device, like the page's other looks (#116).
+        reg.register_device(m, "activity_filters", json!(""), validate::text(4000));
+        reg.register_device(
+            m,
+            "activity_explainer_seen",
+            json!(false),
+            validate::boolean(),
+        );
         // Ids of Modules switched off. A list of the exceptions, so a new Module is on by default.
         reg.register(m, "disabled_modules", json!([]), validate::string_list(64));
         // Ids of default-off Modules the user opted into. Enabled = (default on and not in

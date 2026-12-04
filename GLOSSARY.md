@@ -40,6 +40,10 @@ _Avoid_: Local preference, machine config
 The start screen: a greeting, the current time and a place for Modules to surface what matters.
 _Avoid_: Dashboard, landing page
 
+**Activity**:
+The record of what was done in every Module, by you or by the app, in the order it was done: an Entry written, a Task moved, a question asked of the AI, a Conflict settled. Each item is tagged with its Module, its kind and the device it came from, and is dated when it was done, not by the Page or Due date it touched. It is the same on every device and is what the AI reads to tell what happened in a period.
+_Avoid_: Log, feed, Recent changes
+
 ### Journal
 
 **Entry**:
@@ -82,8 +86,8 @@ A short, dated remark added to a Task, kept apart from its notes. On a repeating
 _Avoid_: Note, reply, message
 
 **History**:
-The list of every change made to a Task, oldest to newest, read from the app's record of changes. It cannot be edited. A Skip reads "Skipped (Thu → Sat)"; completing a repeating Task reads "Done (occurrence of 18 Oct)".
-_Avoid_: Log, audit trail, activity
+One Task's or Entry's Activity, from its creation to now. It cannot be edited. A Skip reads "Skipped (Thu → Sat)"; completing a repeating Task reads "Done (occurrence of 18 Oct)".
+_Avoid_: Log, audit trail
 
 **Task sheet**:
 The centred sheet (a bottom sheet on a phone) that shows one Task: title, List, When and Priority chips, notes, Comments, History and when it was created and done. It has its own address, `/todo?task=‹id›`, and saves every change as you make it.
@@ -199,9 +203,9 @@ _Avoid_: Clash, merge error, collision
 A difference between devices that Sync settled for you by keeping the newest value (a Priority, a Due date, a typed Address, a delete against an edit). It is only a log, with what was kept and what was replaced and a one-click "Use ‹other› instead", and never needs dismissing.
 _Avoid_: Auto-merge, silent conflict
 
-**Sync activity**:
-The record of what Sync did: sessions with how much moved, pairing, joining, forgetting, pauses, failures, and Conflicts raised and resolved. It is kept for good, is shared by every device, and never holds your content.
-_Avoid_: Sync log, history (that is a Task's)
+**Sync log**:
+The record of what Sync itself did: sessions, pairing, joining, forgetting, pauses and failures. It is kept for good, is shared by every device, and never holds your content. Changes to your Entries and Tasks, Conflicts included, are in Activity.
+_Avoid_: Sync activity, Activity (that is app-wide), history
 
 ### AI
 
@@ -232,10 +236,6 @@ _Avoid_: Function, plugin, skill
 **Batch**:
 One part of a Tool's result when there is more than fits in one answer; the Model asks for the next one with the offset it was given.
 _Avoid_: Page (that is a diary day), Chunk
-
-**Recent changes**:
-What was written, done or edited between two dates, across the Journal and Tasks, read from the app's record of changes. It is what the AI reads to tell what happened in a period; a day counts when the change was made, not when an Entry is dated. A Comment on a Task counts as a change.
-_Avoid_: Activity (that is Sync's), History (that is one Task's), Log
 
 **Saved question**:
 A question the person keeps to ask again with one tap.

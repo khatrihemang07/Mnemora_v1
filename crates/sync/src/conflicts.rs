@@ -297,7 +297,7 @@ pub(crate) fn raise(
         } else {
             &clash.theirs_device
         };
-        crate::activity::log_conflict_raised(conn, &id, target, field, row.raised_at, other)?;
+        crate::sync_log::log_conflict_raised(conn, &id, target, field, row.raised_at, other)?;
     }
     tracing::debug!(target: "sync", auto = deleted, "a text clash was recorded");
     let (entity, entity_id, field) = (target.to_owned(), target_id.to_owned(), field.to_owned());
@@ -366,12 +366,12 @@ pub(crate) fn resolve(
     }
     if let Some(row) = get(conn, id)? {
         record(conn, &row, ChangeOp::Update)?;
-        // A person's choice is Activity; a closing the engine did on its own is not.
+        // A person's choice is a Sync log line; a closing the engine did on its own is not.
         if matches!(
             resolution,
             Resolution::KeptThis | Resolution::KeptOther | Resolution::Merged
         ) {
-            crate::activity::log_conflict_resolved(conn, id, &row.target, &row.field, by, now)?;
+            crate::sync_log::log_conflict_resolved(conn, id, &row.target, &row.field, by, now)?;
         }
     }
     Ok(true)
@@ -416,7 +416,7 @@ pub(crate) fn settle_deleted(
     for (id, field) in waiting {
         if resolve(conn, &id, Resolution::Deleted, "", 0)? {
             crate::resolutions::note_conflict_deleted(conn, &id)?;
-            crate::activity::log_conflict_deleted(conn, &id, target, &field)?;
+            crate::sync_log::log_conflict_deleted(conn, &id, target, &field)?;
             events.push(SyncEvent::ConflictAutoResolved {
                 id,
                 entity: target.to_owned(),

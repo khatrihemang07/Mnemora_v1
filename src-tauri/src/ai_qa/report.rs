@@ -63,7 +63,12 @@ pub fn report_markdown(variant: Variant, setup: &RunSetup, answers: &[Answer]) -
         let _ = writeln!(out, "- Steps (Model requests): {}", answer.steps);
         let _ = writeln!(out, "- Elapsed: {}", seconds(answer.elapsed));
         let note = answer.app_note.as_deref().unwrap_or("none");
-        let _ = writeln!(out, "- App note: {note}\n");
+        let _ = writeln!(out, "- App note: {note}");
+        let _ = writeln!(
+            out,
+            "- Nudge retry: {}\n",
+            if answer.retried { "yes" } else { "no" }
+        );
         if answer.calls.is_empty() {
             let _ = writeln!(out, "Tool calls: none\n");
         } else {
@@ -131,7 +136,7 @@ pub fn summary_markdown(setup: &RunSetup, before: &[Answer], after: &[Answer]) -
     let _ = writeln!(out, "# AI QA: before and after, side by side\n");
     let _ = writeln!(
         out,
-        "Before: every Tool except `journal_changes` and `todo_changes`, and the prompt without the intent paragraph. After: the current code. Both run the same questions on the same copy.\n"
+        "Before: every Tool except the `activity` Tool, and the prompt without the intent paragraph. After: the current code. Both run the same questions on the same copy.\n"
     );
     let _ = writeln!(out, "{}\n", header_lines(setup));
     for (index, (left, right)) in before.iter().zip(after).enumerate() {

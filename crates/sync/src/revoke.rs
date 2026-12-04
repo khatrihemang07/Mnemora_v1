@@ -249,7 +249,7 @@ pub struct Forgotten {
 }
 
 /// Forgets a paired device for the whole group: signs a revocation with this device's key, records
-/// it (so it syncs), drops the device from this device's list and logs it in Activity. One
+/// it (so it syncs), drops the device from this device's list and logs it in the Sync log. One
 /// transaction.
 pub fn forget(
     conn: &mut Connection,
@@ -286,9 +286,9 @@ pub fn forget(
         store(&tx, &row)?;
         record(&tx, &row, previous.is_some())?;
     }
-    crate::activity::log_forgot(
+    crate::sync_log::log_forgot(
         &tx,
-        crate::activity::Local {
+        crate::sync_log::Local {
             device: &me,
             name: my_name,
         },
@@ -327,9 +327,9 @@ pub fn leave(
     }
     .signed(identity)?;
     record(&tx, &row, previous.is_some())?;
-    crate::activity::log_left(
+    crate::sync_log::log_left(
         &tx,
-        crate::activity::Local {
+        crate::sync_log::Local {
             device: &me,
             name: my_name,
         },

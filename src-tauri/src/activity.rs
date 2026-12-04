@@ -1,0 +1,140 @@
+//! Activity commands. Thin: reading, netting, filtering and grouping the log is
+//! `mnemora_core::activity`; this file hands it the app's state.
+
+use mnemora_core::activity::options::{ActivityOptions, options};
+use mnemora_core::activity::summary::today_sentence;
+use mnemora_core::activity::view::{ActivityQuery, ActivityTimeline, PageRequest, timeline};
+use mnemora_core::activity::{Activity, Devices, ItemRef};
+use mnemora_core::db::Connection;
+use mnemora_core::error::AppResult;
+use serde::{Deserialize, Serialize};
+use specta::Type;
+use tauri::State;
+
+use crate::state::{AppState, lock};
+
+/// Activity over every Module's describer, switched-off Modules included (ADR 0021).
+pub(crate) fn engine(modules: &[Box<dyn mnemora_core::module::Module>]) -> Activity {
+    Activity::of_modules(modules)
+}
+
+/// This device and the paired ones, as `(id, name)`.
+fn peers(conn: &Connection) -> AppResult<Vec<(String, String)>> {
+    Ok(mnemora_sync::list_peers(conn)?
+        .into_iter()
+        .map(|peer| (peer.id, peer.name))
+        .collect())
+}
+
+/// Names for this device and the paired ones.
+pub(crate) fn device_names(conn: &Connection, my_name: &str) -> AppResult<Devices> {
+    Ok(Devices::of(
+        &mnemora_core::hlc::device_id(conn)?,
+        my_name,
+        &peers(conn)?,
+    ))
+}
+
+fn my_name(state: &AppState) -> String {
+    state
+        .device
+        .get()
+        .sync
+        .name
+        .unwrap_or_else(mnemora_sync::default_device_name)
+}
+
+/// One page of `query` after `cursor`, in days of `zone`.
+fn read_page(
+    state: &AppState,
+    query: &ActivityQuery,
+    cursor: Option<&str>,
+    limit: u32,
+    zone: &str,
+) -> AppResult<ActivityTimeline> {
+    let q = query.to_query(zone)?;
+    let activity = engine(&state.modules);
+    let conn = lock(&state.db);
+    let devices = device_names(&conn, &my_name(state))?;
+    timeline(
+        &activity,
+        &conn,
+        &devices,
+        &state.device.device_id(),
+        PageRequest {
+            query: &q,
+            cursor,
+            limit,
+            zone,
+        },
+    )
+}
+
+/// A page of Activity, newest first, in days of the client's `zone`. `cursor` is the previous
+/// page's `next`; `limit` is how many rows (at most 200).
+#[tauri::command]
+#[specta::specta]
+pub fn activity_page(
+    state: State<'_, AppState>,
+    query: ActivityQuery,
+    cursor: Option<String>,
+    limit: u32,
+    zone: String,
+) -> AppResult<ActivityTimeline> {
+    read_page(&state, &query, cursor.as_deref(), limit, &zone)
+}
+
+/// One Task's or Entry's History: every row of the item, newest first, in days of the client's
+/// `zone`. Hidden kinds (reorders) stay out, as they did from the Task sheet's History. An item
+/// that does not exist has no rows. `cursor` is the previous page's `next`; `limit` is at most 200.
+#[tauri::command]
+#[specta::specta]
+pub fn activity_item(
+    state: State<'_, AppState>,
+    item: ItemRef,
+    cursor: Option<String>,
+    limit: u32,
+    zone: String,
+) -> AppResult<ActivityTimeline> {
+    let query = ActivityQuery {
+        item: Some(item),
+        ..ActivityQuery::default()
+    };
+    read_page(&state, &query, cursor.as_deref(), limit, &zone)
+}
+
+/// What the filters offer.
+#[tauri::command]
+#[specta::specta]
+pub fn activity_options(state: State<'_, AppState>) -> AppResult<ActivityOptions> {
+    let activity = engine(&state.modules);
+    let conn = lock(&state.db);
+    Ok(options(
+        &activity,
+        &state.device.device_id(),
+        &my_name(&state),
+        &peers(&conn)?,
+    ))
+}
+
+/// The Home card's sentence.
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct ActivitySummary {
+    /// "Today so far: 2 Entries written, 5 Tasks done."
+    pub sentence: String,
+}
+
+/// One sentence of what was done on `today` (`YYYY-MM-DD`), in the client's `zone`.
+#[tauri::command]
+#[specta::specta]
+pub fn activity_summary(
+    state: State<'_, AppState>,
+    zone: String,
+    today: String,
+) -> AppResult<ActivitySummary> {
+    let activity = engine(&state.modules);
+    let conn = lock(&state.db);
+    Ok(ActivitySummary {
+        sentence: today_sentence(&activity, &conn, &state.device.device_id(), &zone, &today)?,
+    })
+}

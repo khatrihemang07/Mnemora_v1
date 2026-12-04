@@ -4,8 +4,7 @@
 
 #![forbid(unsafe_code)]
 
-mod activity;
-mod activity_view;
+mod activity_rows;
 mod address;
 mod addresses;
 mod apply;
@@ -40,12 +39,15 @@ mod runtime;
 mod session;
 mod state;
 mod stream;
+mod sync_log;
+mod sync_log_view;
 mod textmerge;
 mod texts;
 pub mod transport;
 mod vector;
 mod wire;
 
+use mnemora_core::activity::Lender;
 use mnemora_core::db::migrate::MigrationReport;
 use mnemora_core::device::DeviceStore;
 use mnemora_core::error::{AppError, AppResult, ErrorCode};
@@ -55,14 +57,6 @@ use mnemora_core::syncable::{Applied, RemoteChange, SyncEntity};
 use rusqlite::Connection;
 use rusqlite_migration::Migrations;
 
-pub use activity::{
-    Kind as ActivityKind, Local, Why, log_failed, log_forgot, log_left, log_local_network_blocked,
-    log_paused, log_renamed, log_resumed,
-};
-pub use activity_view::{
-    ActivityFilter, ActivityLink, ActivityPage, ActivityRow, Piece, Viewer as ActivityViewer,
-    page as activity_page,
-};
 pub use address::{Address, AddressError};
 pub use addresses::{is_tailscale, local as local_addresses, shareable as shareable_address};
 pub use attention::{Attention, LastSynced, UNSEEN_DAYS, UnseenDevice, attention};
@@ -113,6 +107,14 @@ pub use runtime::{RuntimeProbe, SyncRuntime};
 pub use session::{Endpoint, Session, SessionStats, pump};
 pub use state::{SyncOption, SyncState, current, rename, set_enabled, set_option};
 pub use stream::{BATCH_BYTES, BATCH_RECORDS};
+pub use sync_log::{
+    Kind as SyncLogKind, Local, Why, log_failed, log_forgot, log_left, log_local_network_blocked,
+    log_paused, log_renamed, log_resumed,
+};
+pub use sync_log_view::{
+    Piece, SyncLogFilter, SyncLogLink, SyncLogPage, SyncLogRow, Viewer as SyncLogViewer,
+    page as sync_log_page,
+};
 pub use textmerge::DiffSpan;
 pub use tokio::sync::Notify;
 pub use transport::Transport;
@@ -138,13 +140,13 @@ impl Module for SyncModule {
         migrations::all()
     }
 
-    /// What Sync syncs about itself: Conflicts, Resolved automatically, Activity, who was forgotten
+    /// What Sync syncs about itself: Conflicts, Resolved automatically, the Sync log, who was forgotten
     /// and what the devices are called.
     fn sync_entities(&self) -> &'static [SyncEntity] {
         &[
             conflicts::CONFLICT,
             resolutions::RESOLUTION,
-            activity::ACTIVITY,
+            sync_log::SYNC_LOG,
             revoke::REVOCATION,
             rename::DEVICE,
             introduce::INTRODUCTION,
@@ -155,7 +157,7 @@ impl Module for SyncModule {
         match change.entity {
             conflicts::ENTITY => conflicts::apply(conn, change),
             resolutions::ENTITY => resolutions::apply(conn, change),
-            activity::ENTITY => activity::apply(conn, change),
+            sync_log::ENTITY => sync_log::apply(conn, change),
             revoke::ENTITY => revoke::apply(conn, change),
             rename::ENTITY => rename::apply(conn, change),
             introduce::ENTITY => introduce::apply(conn, change),
@@ -164,6 +166,11 @@ impl Module for SyncModule {
                 "Sync does not sync that kind of record",
             )),
         }
+    }
+
+    /// Conflicts and automatic decisions, as rows on the item they are about (not the Sync log).
+    fn activity_lender(&self) -> Option<Box<dyn Lender>> {
+        Some(Box::new(activity_rows::SyncRows))
     }
 
     /// Sync has no Preferences: its choices are Device settings (`DeviceSettings::sync`).

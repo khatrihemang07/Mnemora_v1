@@ -23,6 +23,7 @@ pub(crate) fn run(conn: &Connection) -> AppResult<()> {
             ms: list.updated_at,
             after: Vec::new(),
             needs_create: true,
+            created_ms: Some(list.created_at),
         });
     }
     let mut written = changelog::backfill(conn, &list_sync::LIST, lists)?;
@@ -41,6 +42,7 @@ pub(crate) fn run(conn: &Connection) -> AppResult<()> {
             ms: task.updated_at,
             after: list.into_iter().chain(series).collect(),
             needs_create: true,
+            created_ms: Some(task.created_at),
         });
     }
     written += changelog::backfill(conn, &sync::TASK, tasks)?;
@@ -57,6 +59,7 @@ pub(crate) fn run(conn: &Connection) -> AppResult<()> {
             ms: comment.updated_at,
             after: vec![(service::ENTITY, comment.task_id.as_str())],
             needs_create: true,
+            created_ms: Some(comment.created_at),
         });
     }
     written += changelog::backfill(conn, &comment_sync::COMMENT, rows)?;

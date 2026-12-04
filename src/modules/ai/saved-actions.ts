@@ -41,6 +41,6 @@ export async function deleteSaved(saved: SavedQuestion): Promise<void> {
   await unwrap(commands.aiSavedDelete(saved.id));
   await refresh();
   notifyUndo('Saved question deleted', () => {
-    void unwrap(commands.aiSavedRestore(saved.id)).then(refresh);
+    void unwrap(commands.aiSavedRestore(saved.id, true)).then(refresh);
   });
 }

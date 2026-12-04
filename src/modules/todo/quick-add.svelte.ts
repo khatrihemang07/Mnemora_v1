@@ -12,6 +12,8 @@ class QuickAdd {
   date = $state<string | null>(null);
   /** The List a Task added in the floating box goes to (the phone's + inside a List). */
   listId = $state<string | null>(null);
+  /** The box was opened as the Quick add proper (Q outside Todo, the phone's long-press): what it adds is marked as quick-added in Activity. */
+  tagged = $state(false);
 
   /** `inTodo`: the shell says Todo is the page on screen. */
   request(inTodo: boolean): void {
@@ -28,16 +30,17 @@ class QuickAdd {
         return;
       }
     }
-    this.openFloating(null);
+    this.openFloating(null, null, !inTodo);
   }
 
   /**
    * Opens the floating box, optionally with a day its Tasks are due (Home's Add: today) and a List
    * they go to (the phone's + button takes both from the view it is pressed in).
    */
-  openFloating(date: string | null, listId: string | null = null): void {
+  openFloating(date: string | null, listId: string | null = null, tagged = false): void {
     this.date = date;
     this.listId = listId;
+    this.tagged = tagged;
     this.floating = true;
   }
 
@@ -45,6 +48,7 @@ class QuickAdd {
     this.floating = false;
     this.date = null;
     this.listId = null;
+    this.tagged = false;
   }
 }
 

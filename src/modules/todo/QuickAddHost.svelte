@@ -36,6 +36,7 @@
       bind:guard
       date={quickAdd.date}
       listId={quickAdd.listId}
+      quickAdded={quickAdd.tagged}
       placeholder={quickAdd.date ? 'Quick add, due ' + (quickAdd.date === todoClock.today ? 'today' : 'tomorrow') : 'Quick add to Inbox'}
       onclose={() => quickAdd.close()}
       onadded={(task, where) => {

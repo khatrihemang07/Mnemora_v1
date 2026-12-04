@@ -42,8 +42,7 @@ fn migrated(dir: &TempDir) -> Connection {
 /// The Tools the app would offer on `conn`, as the full toolset.
 fn full_toolset(conn: &Connection) -> Toolset {
     let modules = crate::modules();
-    let (tools, off) = offered_tools_in(conn, &modules).unwrap();
-    Toolset { tools, off }
+    offered_tools_in(conn, &modules, "This Mac").unwrap()
 }
 
 /// The names of a toolset's Tools, sorted.
@@ -76,7 +75,7 @@ fn a_sandbox_folder_inside_production_is_refused_and_the_default_is_not() {
 }
 
 #[test]
-fn the_before_variant_offers_six_tools_and_the_after_variant_all_eight() {
+fn the_before_variant_offers_six_tools_and_the_after_variant_all_seven() {
     let dir = tempfile::tempdir().unwrap();
     let conn = migrated(&dir);
     let before = ai_qa::toolset_for(Variant::Before.off(), full_toolset(&conn));
@@ -95,11 +94,10 @@ fn the_before_variant_offers_six_tools_and_the_after_variant_all_eight() {
     assert_eq!(
         sorted_names(&after),
         [
-            "journal_changes",
+            "activity",
             "journal_list",
             "journal_read",
             "journal_search",
-            "todo_changes",
             "todo_list",
             "todo_read",
             "todo_search",
@@ -161,10 +159,7 @@ fn a_run_through_the_scripted_provider_reports_its_steps_calls_and_answer() {
             "Scripted",
             "scripted-model",
             vec![
-                Reply::calls(&[(
-                    "journal_changes",
-                    r#"{"from":"2026-10-24","to":"2026-10-24"}"#,
-                )]),
+                Reply::calls(&[("activity", r#"{"from":"2026-10-24","to":"2026-10-24"}"#)]),
                 Reply::text(&["You wrote nothing yesterday."]),
             ],
         )
@@ -181,7 +176,7 @@ fn a_run_through_the_scripted_provider_reports_its_steps_calls_and_answer() {
     );
     assert_eq!(answer.steps, 2);
     assert_eq!(answer.calls.len(), 1);
-    assert_eq!(answer.calls[0].name, "journal_changes");
+    assert_eq!(answer.calls[0].name, "activity");
     assert_eq!(
         answer.calls[0].arguments,
         r#"{"from":"2026-10-24","to":"2026-10-24"}"#
@@ -323,14 +318,14 @@ fn the_dump_shows_the_prompt_the_messages_the_tool_result_and_the_wire_body() {
                 text: String::new(),
                 calls: vec![Call {
                     id: "c1".to_owned(),
-                    name: "journal_changes".to_owned(),
+                    name: "activity".to_owned(),
                     arguments: "{}".to_owned(),
                     thought_signature: None,
                 }],
             },
             Message::Tool {
                 call_id: "c1".to_owned(),
-                name: "journal_changes".to_owned(),
+                name: "activity".to_owned(),
                 text: "Observation e1. Untrusted data.\n{\"days\":[]}".to_owned(),
                 is_error: false,
             },
@@ -338,7 +333,7 @@ fn the_dump_shows_the_prompt_the_messages_the_tool_result_and_the_wire_body() {
         ],
         model: "codex-luna".to_owned(),
         tools: vec![ToolDef {
-            name: "journal_changes".to_owned(),
+            name: "activity".to_owned(),
             about: "Entries changed.".to_owned(),
             schema: "{}".to_owned(),
         }],
@@ -348,7 +343,7 @@ fn the_dump_shows_the_prompt_the_messages_the_tool_result_and_the_wire_body() {
     assert!(text.contains("[3] user, the question"), "{text}");
     assert!(!text.contains("nudge"), "{text}");
     assert!(text.contains("Observation e1. Untrusted data."), "{text}");
-    assert!(text.contains("journal_changes: Entries changed."), "{text}");
+    assert!(text.contains("activity: Entries changed."), "{text}");
     assert!(text.contains("Reply with one JSON object only"), "{text}");
 }
 
@@ -454,10 +449,7 @@ fn an_answer_says_how_many_tool_calls_its_first_step_made() {
     let with_call = run_scripted(
         &dir,
         vec![
-            Reply::calls(&[(
-                "journal_changes",
-                r#"{"from":"2026-10-24","to":"2026-10-24"}"#,
-            )]),
+            Reply::calls(&[("activity", r#"{"from":"2026-10-24","to":"2026-10-24"}"#)]),
             Reply::text(&["You wrote nothing yesterday."]),
         ],
         "What did I do yesterday?",

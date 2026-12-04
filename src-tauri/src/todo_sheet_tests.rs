@@ -70,14 +70,9 @@ fn update(app: &TestApp, task: &Value, title: &str, notes: &str, session: &str) 
 }
 
 fn history(app: &TestApp, task: &Value) -> Vec<String> {
-    let lines: Value = app
-        .invoke("todo_task_history", json!({ "id": task["id"] }))
-        .unwrap();
-    lines
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|l| l["text"].as_str().unwrap().to_owned())
+    crate::test_support::task_history(app, &task["id"])
+        .into_iter()
+        .map(|(_, line)| line)
         .collect()
 }
 
@@ -984,7 +979,7 @@ fn repeats_and_removals_read_naturally() {
 }
 
 #[test]
-fn completing_a_repeating_task_reads_as_an_occurrence_and_so_does_its_copy() {
+fn completing_a_repeating_task_reads_as_an_occurrence_and_its_copy_adds_no_row() {
     let app = TestApp::new();
     let r = dated(&app, "r", TODAY, None);
     app.invoke::<Value>(
@@ -999,10 +994,8 @@ fn completing_a_repeating_task_reads_as_an_occurrence_and_so_does_its_copy() {
         "Done (occurrence of 21 Oct)",
         "the next date is not reported as an edit"
     );
-    assert_eq!(
-        history(&app, &done["occurrence"]),
-        ["Done (occurrence of 21 Oct)"]
-    );
+    // The copy is created already done; its completion is the series' own row, so it has none.
+    assert!(history(&app, &done["occurrence"]).is_empty());
     app.invoke::<Value>(
         "todo_task_reopen",
         json!({ "id": done["occurrence"]["id"] }),
@@ -1067,24 +1060,25 @@ fn history_shows_deleted_and_restored_and_names_a_deleted_list() {
         [
             "Restored",
             "Deleted",
-            "Moved ≡ Home → 📥 Inbox",
-            "Moved 📥 Inbox → ≡ Home",
+            "Moved Home → 📥 Inbox",
+            "Moved 📥 Inbox → Home",
             "Created"
         ]
     );
 }
 
 #[test]
-fn history_of_an_unknown_task_is_not_found() {
+fn history_of_an_unknown_task_has_no_rows() {
     let app = TestApp::new();
-    let err = app
-        .invoke::<Value>("todo_task_history", json!({ "id": "nope" }))
-        .unwrap_err();
-    assert_eq!(err["code"], "not_found");
+    assert!(
+        crate::test_support::history_rows(&app, "todo", "task", &json!("nope"))
+            .unwrap()
+            .is_empty()
+    );
 }
 
 #[test]
-fn history_stays_in_the_order_things_happened_when_the_wall_clock_stands_still_or_goes_back() {
+fn history_is_newest_first_by_when_each_change_was_done_even_when_the_wall_clock_goes_back() {
     let app = TestApp::new();
     app.clock().freeze(1_800_000_000_000);
     let a = create(&app, "a");
@@ -1093,6 +1087,7 @@ fn history_stays_in_the_order_things_happened_when_the_wall_clock_stands_still_o
     priority(&app, &a, 2).unwrap();
     assert_eq!(
         history(&app, &a),
-        ["Priority P1 → P2", "Priority P4 → P1", "Created"]
+        // Rows are dated when they were done (ADR 0021): the change stamped in 2023 is oldest.
+        ["Priority P4 → P1", "Created", "Priority P1 → P2"]
     );
 }

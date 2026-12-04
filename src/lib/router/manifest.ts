@@ -1,4 +1,5 @@
 import type { Component } from 'svelte';
+import type { ItemRef } from '../ipc/bindings';
 
 export type RoutePath = `/${string}`;
 export type RouteLoader = () => Promise<{ default: Component }>;
@@ -43,6 +44,12 @@ export interface ModuleContext {
 export interface BareKey {
   /** A single letter, either case, or `/` or `?`. */
   key: string;
+  /**
+   * Makes it a two-key chord: this key counts only right after `after` (a single letter), pressed no
+   * more than `CHORD_MS` before: `{ key: 'y', after: 'g' }` is "G then Y" (Activity). A key with
+   * `after` never fires on its own, and the first key keeps whatever it does by itself.
+   */
+  after?: string;
   /** Only when this holds: a key a Module also uses for something else in its own view yields. */
   when?: (ctx: ModuleContext) => boolean;
   run: (ctx: ModuleContext) => void;
@@ -164,4 +171,15 @@ export interface ModuleManifest {
    * Without it the link goes Home.
    */
   openLink?: (url: URL) => RoutePath;
+  /**
+   * The glyph of each kind of Activity row this Module writes (`done`, `moved`...), by the kind's
+   * name. Activity draws a kind with its own Module's glyph, then any other Module's that names it
+   * (Sync's Conflict kinds sit on every Module's rows), then a generic one.
+   */
+  activityKinds?: Record<string, Component<{ class?: string }>>;
+  /**
+   * How a deleted item of this Module comes back, from its History panel in Activity: the entities
+   * it can restore and the Module's own restore command for one.
+   */
+  activityRestore?: { entities: string[]; run: (item: ItemRef) => Promise<void> };
 }

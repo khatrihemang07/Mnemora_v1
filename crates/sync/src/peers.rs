@@ -29,9 +29,9 @@ pub fn forget_all(conn: &Connection, my_name: &str, told: bool) -> AppResult<()>
     // `told`: the members were sent the notice (`revoke::leave`), which wrote the line already.
     if had_group && !told {
         let me = mnemora_core::hlc::device_id(conn)?;
-        crate::activity::log_left(
+        crate::sync_log::log_left(
             conn,
-            crate::activity::Local {
+            crate::sync_log::Local {
                 device: &me,
                 name: my_name,
             },
@@ -242,11 +242,11 @@ pub fn store_paired(
     )?;
     crate::rename::refresh_address(&tx, &who.device)?;
     taken.push(name.clone());
-    let local = crate::activity::Local {
+    let local = crate::sync_log::Local {
         device: my_device,
         name: my_name,
     };
-    crate::activity::log_paired(&tx, local, &who.device, &name)?;
+    crate::sync_log::log_paired(&tx, local, &who.device, &name)?;
     let mut also_joined = Vec::new();
     let mut pins = vec![(key, who.device.clone())];
     for member in &who.members {
@@ -282,7 +282,7 @@ pub fn store_paired(
         )?;
         crate::rename::refresh_address(&tx, &member.device)?;
         taken.push(member_name.clone());
-        crate::activity::log_joined(&tx, local, &member.device, &member_name)?;
+        crate::sync_log::log_joined(&tx, local, &member.device, &member_name)?;
         also_joined.push(member_name);
         pins.push((member_key, member.device.clone()));
     }

@@ -1,7 +1,12 @@
-//! Activity: the log of what Sync did, kept forever and synced like any other record.
+//! The Sync log: the record of what Sync itself did (sessions, pairing, pauses, failures), kept
+//! forever and synced like any other record. It is not Activity: what was done to Tasks, Entries and
+//! the rest is the app-wide Activity page (`activity_rows` hands Sync's Conflict and automatic
+//! decision rows to it).
 //!
-//! A row is `sync_activity` and travels as the change-log entity `sync_activity`; it is written
-//! once and never changes. Each event is logged by ONE device, or has an id both devices derive
+//! A row is `sync_activity` and travels as the change-log entity `sync_activity`. Those two names
+//! predate the rename of this log from "Activity" to "Sync log" and stay as they are: the entity
+//! name is on the wire, so renaming it would stop other devices from understanding the rows, and
+//! the table name follows it. A row is written once and never changes. Each event is logged by ONE device, or has an id both devices derive
 //! alike, so it appears once on every device:
 //!
 //! * Events two devices both live through (a session, pairing, a pause, a lost connection) are
@@ -11,7 +16,7 @@
 //! * Events with a name of their own (a Conflict raised or resolved, a List merge, a member who
 //!   joined) have an id derived from that name, so devices that notice the same thing agree.
 //!
-//! Records of this entity never count as "moved" in a session: a sync that only passed Activity
+//! Records of this entity never count as "moved" in a session: a sync that only passed the Sync log
 //! on is quiet, which also ends the chain (logging a session makes records to pass on).
 //!
 //! Never log content: a row holds device names, counts and Module/entity kinds. The one
@@ -30,11 +35,11 @@ use uuid::Uuid;
 
 use crate::error::SyncError;
 
-/// The change-log entity name of an Activity row.
+/// The change-log entity name of a Sync log row.
 pub const ENTITY: &str = "sync_activity";
 
 /// All fixed at creation: nothing about an event changes afterwards.
-pub(crate) const ACTIVITY: SyncEntity = SyncEntity {
+pub(crate) const SYNC_LOG: SyncEntity = SyncEntity {
     name: ENTITY,
     fields: &[
         SyncField::value("kind"),
@@ -283,7 +288,7 @@ pub(crate) fn log(conn: &Connection, row: &Row) -> Result<bool, SyncError> {
             snapshot: json_of(row),
         },
     )?;
-    tracing::debug!(target: "sync", kind = %row.kind, "activity logged");
+    tracing::debug!(target: "sync", kind = %row.kind, "sync log row logged");
     Ok(true)
 }
 
@@ -618,7 +623,7 @@ pub(crate) fn log_lists_merged(
     log(conn, &row)
 }
 
-/// What the Modules reported while a batch was applied, turned into Activity (same transaction).
+/// What the Modules reported while a batch was applied, turned into Sync log lines (same transaction).
 pub(crate) fn note_events(conn: &Connection, events: &[SyncEvent]) -> Result<(), SyncError> {
     for event in events {
         if let SyncEvent::ListsMerged {
@@ -641,7 +646,7 @@ pub(crate) fn note_events(conn: &Connection, events: &[SyncEvent]) -> Result<(),
     Ok(())
 }
 
-/// Takes an Activity record received from another device (Sync's side of the Module contract).
+/// Takes a Sync log record received from another device (Sync's side of the Module contract).
 /// Rows never change, so only a record that has all of a row is taken, and only once.
 pub(crate) fn apply(conn: &Connection, change: &RemoteChange<'_>) -> AppResult<Applied> {
     let f = change.fields;
@@ -664,7 +669,7 @@ pub(crate) fn apply(conn: &Connection, change: &RemoteChange<'_>) -> AppResult<A
         })
     })();
     let Some(row) = made else {
-        tracing::debug!(target: "sync", "an activity record without its creation, kept for relay only");
+        tracing::debug!(target: "sync", "a Sync log record without its creation, kept for relay only");
         return Ok(Applied {
             snapshot: Value::Object(f.clone()),
             changed: false,

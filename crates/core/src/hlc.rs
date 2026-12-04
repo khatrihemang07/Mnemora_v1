@@ -16,7 +16,18 @@ use crate::db::physical_now;
 use crate::error::AppResult;
 
 /// A point on the hybrid logical clock. Orders by milliseconds, then counter.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Default,
+    serde::Serialize,
+    serde::Deserialize,
+)]
 pub struct Timestamp {
     /// Wall-clock milliseconds since the Unix epoch, or the latest time the clock was shown.
     pub ms: i64,

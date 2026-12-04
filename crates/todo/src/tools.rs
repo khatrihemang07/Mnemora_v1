@@ -1,23 +1,23 @@
 //! The Todo Module's read-only Tools for the AI (ADR 0002 amendment, ADR 0018): list Tasks by state,
-//! List, due date, priority and closing day; read one in full; search with the app's own Search;
-//! and say what changed in a range of days. They never write, skip deleted rows and return refusals
-//! as data. Closing days and local times are read in the device's zone, as the client sends it.
+//! List, due date, priority and closing day; read one in full, with its Activity; and search with
+//! the app's own Search. They never write, skip deleted rows and return refusals as data. Closing days and local times are read in the device's zone, as the client sends it.
 
+use mnemora_core::activity::tool::item_block;
 use mnemora_core::batch::{self, Batch, READ_BATCH_BYTES};
 use mnemora_core::error::AppResult;
 use mnemora_core::local_time;
-use mnemora_core::recent;
 use mnemora_core::tool::{
-    Args, Calendar, Item, Kind, Output, Param, Spec, Tool, count, cut, fit_rows, number,
+    Args, Item, Kind, Output, Param, Spec, Tool, ToolCx, count, cut, fit_rows, number,
 };
 use rusqlite::{Connection, OptionalExtension};
 use serde_json::{Value, json};
 
+use crate::activity::task_item;
 use crate::list::name_key;
 use crate::repo::{COLUMNS, from_row};
 use crate::steps::checklist_items;
 use crate::task::{Task, TaskState};
-use crate::{changes, comment_repo, history, list_repo};
+use crate::{comment_repo, list_repo};
 
 /// The Module's id, as the change log and the AI name it.
 const MODULE_ID: &str = "todo";
@@ -114,12 +114,6 @@ const READ_PARAMS: &[Param] = &[
         about: "Include the Task's Comments.",
     },
     Param {
-        name: "history",
-        kind: Kind::Flag,
-        required: false,
-        about: "Include the Task's History.",
-    },
-    Param {
         name: "offset",
         kind: Kind::Integer {
             min: 0,
@@ -127,6 +121,15 @@ const READ_PARAMS: &[Param] = &[
         },
         required: false,
         about: "Bytes of the notes to skip: the next_offset of the batch before, 0 for the first.",
+    },
+    Param {
+        name: "activity_offset",
+        kind: Kind::Integer {
+            min: 0,
+            max: 1_000_000,
+        },
+        required: false,
+        about: "Activity rows to skip, newest first: the activity.next_offset of the result before, 0 for the first.",
     },
 ];
 
@@ -169,29 +172,9 @@ const SEARCH_PARAMS: &[Param] = &[
     },
 ];
 
-/// The changes Tool's parameters: the shared range, paging and limit (`recent`), and the kinds this
-/// Module names.
-const CHANGES_PARAMS: &[Param] = &[
-    recent::FROM,
-    recent::TO,
-    Param {
-        name: "kinds",
-        kind: Kind::Text { max_chars: 200 },
-        required: false,
-        about: "Only these kinds, comma-separated: created, done, wont, skipped, reopened, moved, due, priority, edited, commented, deleted, restored, repeat. Counts still cover the whole range.",
-    },
-    recent::OFFSET,
-    recent::LIMIT,
-];
-
 /// The Tools the Todo Module offers.
 pub(crate) fn all() -> Vec<Box<dyn Tool>> {
-    vec![
-        Box::new(List),
-        Box::new(Read),
-        Box::new(Search),
-        Box::new(Changes),
-    ]
+    vec![Box::new(List), Box::new(Read), Box::new(Search)]
 }
 
 fn unreadable() -> Output {
@@ -328,7 +311,7 @@ impl Tool for List {
         }
     }
 
-    fn run(&self, conn: &Connection, args: &Args, calendar: &Calendar) -> Output {
+    fn run(&self, conn: &Connection, args: &Args, cx: &ToolCx<'_>) -> Output {
         let (closed_from, closed_to) = (args.text("closed_from"), args.text("closed_to"));
         let closed = closed_from.is_some() || closed_to.is_some();
         // A closing-day question is about Tasks that were done or declined, unless a state is named.
@@ -337,7 +320,7 @@ impl Tool for List {
         let state = explicit.unwrap_or(if closed { "any" } else { "open" });
         let state = (state != "any").then_some(state);
         let (closed_from_ms, closed_to_ms) =
-            match closed_bounds(closed_from, closed_to, &calendar.time_zone) {
+            match closed_bounds(closed_from, closed_to, &cx.calendar.time_zone) {
                 Ok(bounds) => bounds,
                 Err(refusal) => return refusal,
             };
@@ -407,7 +390,7 @@ impl Tool for List {
             return unreadable();
         };
         tasks.truncate(limit);
-        let zone = calendar.time_zone.as_str();
+        let zone = cx.calendar.time_zone.as_str();
         let Ok(rows) = hinted_rows(conn, &tasks, &names, zone) else {
             return unreadable();
         };
@@ -432,13 +415,13 @@ impl Tool for Read {
     fn spec(&self) -> Spec {
         Spec {
             name: "todo_read",
-            about: "Read one Task in full: its notes, and optionally steps, Comments and History. Comments are its updates and progress notes; set comments true when a list or search row shows comments above 0. Timestamps are epoch milliseconds (UTC); each has a _local twin, YYYY-MM-DD HH:MM in the device's time zone, or null. Long notes come in batches: shown and total are bytes. If next_offset is not null the notes are incomplete: fetch the next batch with that offset before summarising.",
+            about: "Read one Task in full: its notes, and optionally steps and Comments, plus its latest Activity (what was done to it: activity has a counts line, days of rows and its own next_offset; pass it as activity_offset for older rows). Comments are its updates and progress notes; set comments true when a list or search row shows comments above 0. Timestamps are epoch milliseconds (UTC); each has a _local twin, YYYY-MM-DD HH:MM in the device's time zone, or null. Long notes come in batches: shown and total are bytes. If next_offset is not null the notes are incomplete: fetch the next batch with that offset before summarising.",
             params: READ_PARAMS,
         }
     }
 
-    fn run(&self, conn: &Connection, args: &Args, calendar: &Calendar) -> Output {
-        let zone = calendar.time_zone.as_str();
+    fn run(&self, conn: &Connection, args: &Args, cx: &ToolCx<'_>) -> Output {
+        let zone = cx.calendar.time_zone.as_str();
         let id = args.text("id").unwrap_or_default();
         let task = match crate::repo::get(conn, id) {
             Ok(Some(task)) => task,
@@ -493,30 +476,25 @@ impl Tool for Read {
             body["comments"] = json!(kept);
             body["comments_truncated"] = json!(cut_short);
         }
-        if args.flag("history") == Some(true) {
-            let Ok(lines) = history::task_history(conn, &task.id) else {
-                return unreadable();
-            };
-            let rows: Vec<Value> = lines
-                .iter()
-                .map(|l| {
-                    json!({
-                        "at": l.at,
-                        "at_local": local_time::minute(l.at, zone),
-                        "kind": l.kind,
-                        "text": l.text,
-                    })
-                })
-                .collect();
-            let (kept, cut_short) = fit_rows(rows);
-            body["history"] = json!(kept);
-            body["history_truncated"] = json!(cut_short);
-        }
+        let block = item_block(
+            conn,
+            cx,
+            task_item(&task.id),
+            count(args.int("activity_offset"), 0),
+        );
         let summary = match task.state {
             TaskState::Open => "Read a task, open".to_owned(),
             TaskState::Done => "Read a task, done".to_owned(),
             TaskState::Wont => "Read a task, won't do".to_owned(),
         };
+        if let Some(block) = block {
+            let (fitted, _) = batch::fit(block.len(), |shown| {
+                let mut with = body.clone();
+                with["activity"] = block.json(shown);
+                with
+            });
+            body = fitted;
+        }
         Output::ok(body, summary, vec![item(&task)])
     }
 }
@@ -532,7 +510,7 @@ impl Tool for Search {
         }
     }
 
-    fn run(&self, conn: &Connection, args: &Args, calendar: &Calendar) -> Output {
+    fn run(&self, conn: &Connection, args: &Args, cx: &ToolCx<'_>) -> Output {
         let query = args.text("query").unwrap_or_default();
         let state = args.text("state").unwrap_or("any");
         let list = match list_filter(conn, args.text("list")) {
@@ -562,7 +540,7 @@ impl Tool for Search {
             .collect();
         let total = matching.len();
         let page: Vec<&Task> = matching.into_iter().skip(offset).take(limit).collect();
-        let zone = calendar.time_zone.as_str();
+        let zone = cx.calendar.time_zone.as_str();
         let Ok(rows) = hinted_rows(conn, page.iter().copied(), &names, zone) else {
             return unreadable();
         };
@@ -572,28 +550,5 @@ impl Tool for Search {
         };
         let items = page.iter().take(shown).map(|t| item(t)).collect();
         Output::ok(body, format!("Searched tasks, {total} found"), items)
-    }
-}
-
-struct Changes;
-
-impl Tool for Changes {
-    fn spec(&self) -> Spec {
-        Spec {
-            name: "todo_changes",
-            about: "Task creations, completions, reschedules, moves and Comments written in a date range (a Comment reads as commented, with its text). Use for what was done or updated. Days are local, in the device's time zone: rows are grouped by day, newest day first, and each day's rows oldest first. Each row has id, at (HH:MM, local time), change and title. Counts cover the whole range by kind. A repeating Task's completion reads as its occurrence, such as 'Done (occurrence of 18 Oct)'. Each batch has shown (its rows) and total (the rows the query matches). If next_offset is not null the list is incomplete: fetch the next batch with that offset before summarising.",
-            params: CHANGES_PARAMS,
-        }
-    }
-
-    fn run(&self, conn: &Connection, args: &Args, calendar: &Calendar) -> Output {
-        recent::run(
-            args,
-            calendar,
-            MODULE_ID,
-            "Tasks",
-            changes::KINDS,
-            |start, end| changes::rows(conn, start, end).map_err(|_| unreadable()),
-        )
     }
 }

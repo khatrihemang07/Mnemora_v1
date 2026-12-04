@@ -1,0 +1,1438 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Activity Prototype</title>
+<!-- Preview-only: fonts and icons load from the web here. The real app bundles them locally. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300..800&family=Fraunces:opsz,wght@9..144,300..800&family=JetBrains+Mono:wght@400..600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/iconify-icon@3.0.3/dist/iconify-icon.min.js"></script>
+<style>
+/* =====================================================================
+   1. DOCUMENT CHROME (neutral, same as the AI, Todo, Journal and Sync prototypes)
+   ===================================================================== */
+:root {
+  --p-bg: #f4f4f2; --p-surface: #fff; --p-ink: #1b1b1f; --p-muted: #6a6a73; --p-line: #e2e2de; --p-line2: #c9c9c3;
+  --p-accent: #3d5afe; --p-ai: #7c4dff; --p-code: #ececea; --p-good: #13795b; --p-bad: #b42318; --p-warn: #9a5b00;
+}
+body[data-mtheme="dark"] {
+  --p-bg: #111113; --p-surface: #19191c; --p-ink: #ececf0; --p-muted: #9a9aa5; --p-line: #2a2a30; --p-line2: #45454d;
+  --p-accent: #8ea0ff; --p-ai: #a98bff; --p-code: #232328; --p-good: #4cc79a; --p-bad: #f07167; --p-warn: #f0b860;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--p-bg); color: var(--p-ink); font: 15px/1.6 "Inter", ui-sans-serif, system-ui, sans-serif; padding-bottom: 60px; }
+.wrap { max-width: 1500px; margin: 0 auto; padding: 0 16px; }
+header.top { padding: 36px 0 4px; }
+h1.doc { font-size: clamp(28px, 4vw, 42px); line-height: 1.1; letter-spacing: -0.02em; margin: 0 0 10px; }
+h2 { font-size: 24px; letter-spacing: -0.01em; margin: 48px 0 4px; padding-top: 18px; border-top: 1px solid var(--p-line); scroll-margin-top: 70px; }
+p.lead { font-size: 16.5px; color: var(--p-muted); max-width: 980px; margin: 0 0 8px; }
+.muted { color: var(--p-muted); }
+code, kbd { font: 12.5px "JetBrains Mono", ui-monospace, monospace; background: var(--p-code); padding: 1px 6px; border-radius: 5px; }
+.note { font-size: 13.5px; color: var(--p-muted); background: var(--p-surface); border: 1px solid var(--p-line); border-radius: 12px; padding: 10px 14px; margin: 10px 0; max-width: 1100px; }
+.note b { color: var(--p-ink); }
+.note ul { margin: 4px 0 0; padding-left: 18px; }
+.toc { display: flex; flex-wrap: wrap; gap: 6px; margin: 16px 0 0; }
+.toc a { text-decoration: none; color: var(--p-ink); border: 1px solid var(--p-line); background: var(--p-surface); padding: 3px 11px; border-radius: 999px; font-size: 13px; }
+.toc a:hover { border-color: var(--p-accent); }
+.controls { position: sticky; top: 0; z-index: 50; background: color-mix(in srgb, var(--p-bg) 88%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--p-line); padding: 10px 0; margin-top: 18px; }
+.controls .row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.ctl { display: flex; align-items: center; gap: 6px; font-size: 12px; flex-wrap: wrap; }
+.ctl > span { color: var(--p-muted); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; font-size: 10.5px; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--p-line); border-radius: 9px; overflow: hidden; background: var(--p-surface); }
+.seg button { font: inherit; font-size: 12.5px; color: var(--p-ink); background: var(--p-surface); border: 0; padding: 5px 10px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--p-ink); color: var(--p-bg); }
+.pbtn { font: inherit; font-size: 12.5px; color: var(--p-ink); background: var(--p-surface); border: 1px solid var(--p-line); border-radius: 9px; padding: 5px 10px; cursor: pointer; }
+.stage { display: flex; gap: 28px; align-items: flex-start; margin: 20px 0 8px; flex-wrap: wrap; justify-content: center; }
+.frame-label { font-size: 12px; color: var(--p-muted); margin: 0 0 8px; }
+.desk-wrap { flex: 1 1 880px; max-width: 1200px; min-width: 0; }
+.phone-wrap { flex: 0 0 auto; }
+.scen-note { max-width: 1200px; margin: 0 auto; }
+.nu { background: var(--p-surface); border: 1px solid var(--p-line); border-radius: 16px; padding: 16px; margin: 14px 0; scroll-margin-top: 70px; }
+.nu > header { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin-bottom: 2px; }
+.nu > header h4 { margin: 0; font-size: 15.5px; }
+.secid { font: 600 12px "JetBrains Mono", monospace; background: var(--p-code); padding: 2px 8px; border-radius: 6px; }
+.tag { font-size: 11px; color: var(--p-muted); border: 1px solid var(--p-line); border-radius: 999px; padding: 0 8px; }
+.tag.ui { color: var(--p-accent); border-color: var(--p-accent); }
+.tag.wire { color: var(--p-warn); border-color: var(--p-warn); }
+.nu > p.why { margin: 2px 0 10px; font-size: 13.5px; color: var(--p-muted); max-width: 1050px; }
+.nu > p.why b { color: var(--p-ink); }
+.nu-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+.nopt { border: 1px solid var(--p-line); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; cursor: pointer; background: var(--p-surface); color: var(--p-ink); font: inherit; padding: 0; text-align: left; }
+.nopt:hover { border-color: var(--p-muted); }
+.nopt.on { outline: 2px solid var(--p-accent); outline-offset: -1px; border-color: var(--p-accent); }
+.nopt .demo { padding: 12px; min-height: 130px; display: flex; flex-direction: column; justify-content: center; gap: 6px; background: var(--p-bg); color: var(--p-ink); min-width: 0; }
+.nopt .meta { padding: 10px 12px; border-top: 1px solid var(--p-line); font-size: 12.5px; flex: 1; }
+.nopt .meta b { font-size: 13.5px; }
+.nopt .meta p { margin: 4px 0 0; color: var(--p-muted); }
+.nopt .meta p.scn { color: var(--p-ink); }
+.nopt .meta p.scn::before { content: "Try it: "; font-weight: 700; }
+.nopt .meta p.recw { color: var(--p-good); }
+.nopt .meta p.knock { color: var(--p-warn); }
+.nopt .meta p.knock::before { content: "Knock-on: "; font-weight: 700; }
+.rec { display: inline-block; font-size: 10.5px; font-weight: 700; color: var(--p-good); border: 1px solid var(--p-good); border-radius: 99px; padding: 0 7px; margin-left: 6px; vertical-align: 1px; }
+.nopt .pc { margin: 6px 0 0; padding: 0; list-style: none; font-size: 12px; }
+.nopt .pc li { padding-left: 16px; position: relative; color: var(--p-muted); }
+.nopt .pc li::before { position: absolute; left: 0; font-weight: 700; }
+.nopt .pc li.pro::before { content: "+"; color: var(--p-good); }
+.nopt .pc li.con::before { content: "\2212"; color: var(--p-bad); }
+/* wireframes: document tokens only, plus mid-tone Module hues that read on light and dark */
+.wf { --wj: oklch(65% 0.17 32); --wt: oklch(63% 0.12 182); --wa: oklch(62% 0.19 295); --ws: oklch(60% 0.03 260); --wy: oklch(72% 0.15 65);
+  background: var(--p-surface); border: 1px solid var(--p-line2); border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 5px; font-size: 10.5px; color: var(--p-ink); min-width: 0; overflow: hidden; }
+body[data-mtheme="dark"] .wf { --wa: oklch(72% 0.15 295); --wt: oklch(70% 0.11 182); --wj: oklch(72% 0.14 32); }
+.wf.row { flex-direction: row; align-items: stretch; }
+.wf .ln { height: 5px; border-radius: 3px; background: var(--p-line2); flex: 0 0 auto; }
+.wf .ln.w20 { width: 20%; } .wf .ln.w30 { width: 30%; } .wf .ln.w40 { width: 40%; } .wf .ln.w60 { width: 60%; } .wf .ln.w80 { width: 80%; }
+.wf .hd { height: 8px; width: 45%; border-radius: 3px; background: var(--p-ink); opacity: .75; }
+.wf .pill { display: inline-flex; align-items: center; gap: 3px; border: 1px solid var(--p-line2); border-radius: 99px; padding: 0 6px; font-size: 9.5px; color: var(--p-muted); white-space: nowrap; background: var(--p-surface); max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.wf .pill.on { color: var(--p-accent); border-color: var(--p-accent); }
+.wf .pr { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; min-width: 0; }
+.wf .box { border: 1px solid var(--p-line2); border-radius: 6px; padding: 5px 6px; background: var(--p-bg); display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.wf .side { width: 34%; border-left: 1px solid var(--p-line2); padding-left: 6px; display: flex; flex-direction: column; gap: 4px; }
+.wf .lside { width: 30%; border-right: 1px solid var(--p-line2); padding-right: 6px; display: flex; flex-direction: column; gap: 4px; }
+.wf .md { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 auto; background: var(--p-line2); }
+.wf .r { display: flex; gap: 5px; align-items: center; min-width: 0; }
+.wf .t { font-size: 9.5px; color: var(--p-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.wf .tb { font-size: 10px; font-weight: 600; color: var(--p-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.wf .lbl { font-size: 9.5px; color: var(--p-muted); }
+.wf .day { font: 600 10.5px Fraunces, Georgia, serif; border-bottom: 1px solid var(--p-line2); padding-bottom: 2px; display: flex; justify-content: space-between; gap: 6px; }
+.wf .warnb { background: color-mix(in srgb, var(--p-warn) 16%, transparent); border-radius: 4px; padding: 2px 4px; }
+.wf .rail { border-left: 2px solid var(--p-line2); padding-left: 8px; display: flex; flex-direction: column; gap: 5px; margin-left: 3px; }
+.wf .bar { height: 14px; border-radius: 99px; border: 1px solid var(--p-line2); background: var(--p-bg); display: flex; align-items: center; gap: 4px; padding: 0 5px; color: var(--p-muted); font-size: 9.5px; min-width: 0; overflow: hidden; white-space: nowrap; }
+.wf .ink { background: var(--p-ink); color: var(--p-bg); border-radius: 99px; padding: 1px 7px; font-size: 9.5px; font-weight: 600; white-space: nowrap; }
+.wf .ph { width: 92px; align-self: center; border: 2px solid var(--p-line2); border-radius: 12px; padding: 5px; display: flex; flex-direction: column; gap: 4px; min-height: 110px; }
+.mxdemo { padding: 8px; border-radius: 8px; border: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+/* picks panel */
+.picks { position: fixed; right: 16px; bottom: 16px; z-index: 60; width: auto; max-width: 320px; max-height: 72vh; overflow: auto; background: var(--p-surface); border: 1px solid var(--p-line); border-radius: 12px; box-shadow: 0 10px 30px -10px rgba(0,0,0,.35); font-size: 12.5px; }
+.picks[open] { width: 320px; }
+.picks summary { padding: 8px 12px; font-weight: 700; cursor: pointer; }
+.picks table { width: 100%; border-collapse: collapse; }
+.picks td { padding: 3px 10px; border-top: 1px solid var(--p-line); vertical-align: top; }
+.picks td:first-child { font: 600 11.5px "JetBrains Mono", monospace; white-space: nowrap; }
+.picks td a { color: var(--p-ink); text-decoration: none; }
+.picks td small { color: var(--p-good); font-weight: 700; }
+
+/* =====================================================================
+   2. MOCK APP: real Mnemora tokens (src/lib/theme/tokens.css) scoped to .mx
+   ===================================================================== */
+.mx {
+  --bg: oklch(98.2% 0.006 70); --side: oklch(96.2% 0.009 70); --surface: oklch(100% 0 0); --surface-2: oklch(95.6% 0.01 70);
+  --pop: oklch(100% 0 0); --ink: oklch(21% 0.014 60); --muted: oklch(50% 0.016 60); --faint: oklch(62% 0.014 65);
+  --line: oklch(91% 0.011 70); --line-strong: oklch(83% 0.013 70); --hover: oklch(30% 0.03 60 / 0.06); --active: oklch(30% 0.03 60 / 0.1);
+  --accent: oklch(55% 0.19 280); --on-accent: oklch(99% 0 0); --accent-soft: oklch(55% 0.19 280 / 0.12); --ring: oklch(55% 0.19 280 / 0.3);
+  --danger: oklch(52% 0.2 27); --danger-soft: oklch(52% 0.2 27 / 0.1); --success: oklch(50% 0.13 160); --warning: oklch(72% 0.15 65); --warning-ink: oklch(46% 0.1 65);
+  --hue-home: oklch(72% 0.15 65); --hue-journal: oklch(65% 0.17 32); --hue-todo: oklch(63% 0.12 182); --hue-ai: oklch(60% 0.2 295); --hue-settings: oklch(57% 0.03 260); --hue-sync: oklch(55% 0.16 265);
+  --hue-sync-soft: color-mix(in oklch, var(--hue-sync) 13%, transparent);
+  --hero-from: oklch(54% 0.13 58); --hero-via: oklch(54% 0.17 32); --hero-to: oklch(52% 0.2 295); --hero-ink: oklch(100% 0 0); --hero-ink-muted: oklch(100% 0 0 / 0.92);
+  --scrim: oklch(20% 0.02 60 / 0.4);
+  --r1: 8px; --r2: 12px; --r3: 16px;
+  --elev-card: 0 1px 2px oklch(30% 0.03 60 / 0.06);
+  --elev-pop: 0 10px 30px -8px oklch(30% 0.03 60 / 0.22), 0 0 0 1px var(--line);
+  --f-ui: "Inter", ui-sans-serif, system-ui, sans-serif; --f-display: "Fraunces", ui-serif, Georgia, serif; --f-mono: "JetBrains Mono", monospace;
+  --display-weight: 560; --display-track: -0.01em;
+  --dur: 140ms; --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --row: 34px; --pad: 16px;
+  /* PROPOSED (V16 hue): the Activity page's own hue. Default = neutral, like Settings. */
+  --hue-activity: var(--hue-settings);
+  font-family: var(--f-ui); font-size: 15px; color: var(--ink); background: var(--bg); -webkit-font-smoothing: antialiased; line-height: 1.5;
+}
+body[data-mtheme="dark"] .mx {
+  color-scheme: dark;
+  --bg: oklch(16.5% 0.008 60); --side: oklch(14.6% 0.008 60); --surface: oklch(19.8% 0.01 60); --surface-2: oklch(23.5% 0.011 60);
+  --pop: oklch(25% 0.012 60); --ink: oklch(94% 0.009 80); --muted: oklch(68% 0.013 70); --faint: oklch(58% 0.012 65);
+  --line: oklch(26% 0.01 60); --line-strong: oklch(38% 0.012 60); --hover: oklch(100% 0 0 / 0.06); --active: oklch(100% 0 0 / 0.1);
+  --accent: oklch(72% 0.14 280); --on-accent: oklch(18% 0.03 280); --accent-soft: oklch(72% 0.14 280 / 0.16); --ring: oklch(72% 0.14 280 / 0.35);
+  --danger: oklch(70% 0.17 27); --danger-soft: oklch(70% 0.17 27 / 0.14); --success: oklch(75% 0.14 160); --warning-ink: oklch(72% 0.15 65);
+  --hue-ai: oklch(72% 0.15 295); --hue-sync: oklch(78% 0.1 265); --hue-sync-soft: color-mix(in oklch, var(--hue-sync) 16%, transparent);
+  --scrim: oklch(0% 0 0 / 0.55);
+  --elev-card: inset 0 1px 0 oklch(100% 0 0 / 0.035); --elev-pop: 0 0 0 1px var(--line);
+}
+.mx[data-v16h="new"] { --hue-activity: oklch(62% 0.12 230); }
+body[data-mtheme="dark"] .mx[data-v16h="new"] { --hue-activity: oklch(76% 0.1 230); }
+.mx[data-v16h="accent"] { --hue-activity: var(--accent); }
+.mx[data-v16h="rows"] { --hue-activity: var(--muted); }
+:where(.mx) button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; padding: 0; }
+.mx iconify-icon { display: inline-block; width: 1em; height: 1em; vertical-align: -0.125em; flex: 0 0 auto; }
+.mx input { font: inherit; color: var(--ink); }
+.mx .trunc { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---- frames ---- */
+.desk { display: grid; grid-template-columns: 248px 1fr; height: 760px; border-radius: 14px; overflow: hidden; border: 1px solid var(--p-line); box-shadow: 0 20px 50px -20px rgba(0,0,0,.25); position: relative; }
+.phone { width: 380px; height: 780px; border-radius: 44px; border: 11px solid #121214; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 20px 50px -20px rgba(0,0,0,.35); position: relative; }
+.phone .status { height: 30px; flex: 0 0 30px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; font: 600 12px var(--f-ui); background: var(--bg); }
+
+/* ---- sidebar (Sidebar.svelte, NavItem.svelte) ---- */
+.sb { background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.sb .tbs { height: 40px; flex: 0 0 40px; }
+.sb .brand { display: flex; gap: 10px; align-items: center; padding: 0 16px 12px; font: var(--display-weight) 16px var(--f-display); letter-spacing: var(--display-track); }
+.sb .brand i { width: 22px; height: 22px; border-radius: 7px; background: linear-gradient(135deg, var(--hue-home), var(--hue-journal), var(--hue-ai)); display: block; }
+.sb .list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2px; padding: 0 8px 8px; overflow: auto; }
+.nav { display: flex; align-items: center; gap: 10px; height: var(--row); min-height: 32px; padding: 0 10px; border-radius: var(--r1); width: 100%; text-align: left; transition: background var(--dur) ease-out; font-size: 15px; }
+.nav:hover { background: var(--hover); }
+.nav iconify-icon { font-size: 18.4px; color: var(--muted); }
+.nav > span:first-child iconify-icon { color: inherit; }
+.nav.on { background: var(--active); font-weight: 600; }
+.nav.cur { font-weight: 600; }
+.nav.sub { padding-left: 38px; font-size: 14px; height: 32px; }
+.nav .lab { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav .kbd { font: 12px var(--f-mono); height: 20px; min-width: 20px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2); color: var(--muted); display: inline-grid; place-items: center; padding: 0 5px; }
+.nav .n { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 400; }
+.nbadge { font-size: 11px; font-weight: 600; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--accent); color: var(--on-accent); display: inline-grid; place-items: center; }
+.seclabel { padding: 12px 10px 4px; font-size: 12px; font-weight: 500; color: var(--faint); }
+.sb .foot { padding: 10px 14px; font-size: 12px; color: var(--faint); display: flex; gap: 8px; align-items: center; }
+.sb .spacer { flex: 1; }
+.envb { font-size: 11px; font-weight: 600; padding: 0 6px; border-radius: 99px; background: var(--surface-2); color: var(--muted); }
+
+/* ---- title bar and icon buttons ---- */
+.mn { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; background: var(--bg); overflow: hidden; }
+.tbar { height: 50px; flex: 0 0 50px; display: flex; align-items: center; border-bottom: 1px solid var(--line); min-width: 0; }
+.tbar .l { padding-left: 8px; display: flex; align-items: center; min-width: 0; flex: 0 1 auto; }
+.tbar h1 { margin: 0 0 0 8px; font: var(--display-weight) 18px/1.3 var(--f-display); letter-spacing: var(--display-track); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tbar .ico { margin-left: 8px; font-size: 18px; color: var(--hue-activity); }
+.tbar .sp { flex: 1; }
+.tbar .r { display: flex; align-items: center; gap: 8px; padding-right: 12px; flex: 0 0 auto; }
+.ib { width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--r1); color: var(--muted); font-size: 16px; transition: background var(--dur) ease-out; flex: 0 0 auto; position: relative; }
+.ib:hover { background: var(--hover); color: var(--ink); }
+.ib.sm { width: 28px; height: 28px; }
+.phone .ib { width: 44px; height: 44px; font-size: 20px; }
+.phone .ib.sm { width: 32px; height: 32px; font-size: 16px; }
+.ib .bdot { position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bg); }
+.phone .ib .bdot { top: 9px; right: 9px; }
+.sbtn { height: 28px; display: inline-flex; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid var(--line); background: var(--surface); border-radius: var(--r1); font-size: 14px; color: var(--faint); }
+.sbtn .kbd { font: 12px var(--f-mono); height: 20px; min-width: 20px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2); color: var(--muted); display: inline-grid; place-items: center; padding: 0 5px; }
+
+/* ---- phone header (PageHeader phone branch) and tab bar ---- */
+.phh { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 8px 6px 16px; flex: 0 0 auto; min-width: 0; }
+.phh .lg { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.phh .lg > iconify-icon { font-size: 24px; color: var(--hue-activity); }
+.phh h1 { margin: 0; font: var(--display-weight) 24px/1.25 var(--f-display); letter-spacing: var(--display-track); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.phh .ac { display: flex; align-items: center; flex: 0 0 auto; }
+.tabbar { display: flex; flex: 0 0 auto; border-top: 1px solid var(--line); background: var(--side); padding-bottom: 6px; }
+.tabbar button { min-height: 56px; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; color: var(--muted); position: relative; }
+.tabbar button iconify-icon, .tabbar .tbx iconify-icon { font-size: 20px; }
+.tabbar .tbx { min-height: 44px; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; color: var(--muted); }
+.tabbar .tbx.on { color: var(--ink); font-weight: 600; }
+.tabbar button.on { color: var(--ink); font-weight: 600; }
+.tabbar .tb-b { position: absolute; top: 6px; left: calc(50% + 6px); width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+
+/* ---- page body ---- */
+.body { flex: 1; display: flex; min-height: 0; position: relative; min-width: 0; }
+.scroll { flex: 1; overflow: auto; padding: 0 16px 24px; min-width: 0; position: relative; }
+.phone .scroll { padding: 0 12px 16px; }
+.al { max-width: 860px; margin: 0 auto; padding-top: 12px; min-width: 0; }
+.phone .al { padding-top: 4px; }
+
+/* ---- Activity rows ---- */
+.rw { position: relative; }
+.ar { position: relative; display: flex; gap: 10px; align-items: flex-start; padding: 8px; border-bottom: 1px solid var(--line); cursor: pointer; min-width: 0; transition: background var(--dur) ease-out; }
+.ar:hover { background: var(--hover); }
+.ar.sel { background: var(--active); }
+.ar .tile { width: 28px; height: 28px; border-radius: var(--r1); display: grid; place-items: center; flex: 0 0 auto; font-size: 15px; color: var(--h); background: color-mix(in oklch, var(--h) 14%, transparent); }
+.ar .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ar .l1 { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.ar .tt { font-weight: 600; font-size: 14px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ar .tt:hover { text-decoration: underline; }
+.ar .l2 { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.kl { color: var(--ink); font-weight: 500; }
+.ar .tm { margin-left: auto; flex: 0 0 auto; font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ar .chev { color: var(--faint); font-size: 16px; align-self: center; transition: transform var(--dur); }
+.ar.open .chev { transform: rotate(90deg); }
+.ar.nested { padding-left: 4px; }
+.kids { margin-left: 22px; border-left: 2px solid var(--line); padding-left: 6px; }
+.tgs { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; min-width: 0; }
+.tg { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: 99px; border: 1px solid var(--line-strong); font-size: 11px; font-weight: 600; color: var(--muted); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.tg iconify-icon { font-size: 11px; }
+.tg .d { width: 6px; height: 6px; border-radius: 50%; background: var(--h); flex: 0 0 auto; }
+.tg.del { color: var(--danger); border-color: color-mix(in oklch, var(--danger) 45%, transparent); }
+.tg.warn { color: var(--warning-ink); border-color: color-mix(in oklch, var(--warning) 60%, transparent); }
+.tgi { display: inline-flex; gap: 7px; color: var(--faint); font-size: 14px; align-items: center; }
+.tgi .m { color: var(--h); } .tgi .dl { color: var(--danger); }
+.tgt { font-size: 12px; color: var(--faint); min-width: 0; overflow-wrap: anywhere; }
+.tgt .del { color: var(--danger); font-weight: 600; } .tgt .warn { color: var(--warning-ink); font-weight: 600; }
+.ar.del .tt { text-decoration: line-through; color: var(--muted); font-weight: 500; }
+.ar.conf { background: color-mix(in oklch, var(--warning) 13%, transparent); }
+.ar.ex .tt { font-weight: 500; }
+.ar.edge { box-shadow: inset 3px 0 0 var(--h); padding-left: 11px; }
+.rsv { color: var(--warning-ink); font-weight: 700; font-size: 12px; text-decoration: underline; }
+.ar.new { animation: newin 2.6s ease-out; }
+@keyframes newin { from { background: color-mix(in oklch, var(--accent) 20%, transparent); } }
+/* compact one-line */
+.ar.cmp { align-items: center; padding: 5px 8px; gap: 8px; min-height: 34px; }
+.ar.cmp .tm { margin: 0; min-width: 38px; }
+.ar.cmp .ki { color: var(--h); font-size: 15px; display: grid; }
+.ar.cmp .one { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.ar.cmp .one .tt { display: inline; font-size: 14px; }
+.ar.cmp .one .mu { color: var(--muted); }
+.ar.cmp .tgs { flex: 0 1 auto; max-width: 40%; flex-wrap: nowrap; overflow: hidden; justify-content: flex-end; }
+.ar.cmp .tg { flex: 0 1 auto; min-width: 0; }
+.ar.cmp .tgt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* rail */
+.rl { position: relative; }
+.ar.rail { border-bottom: 0; padding: 6px 8px 10px 4px; }
+.ar.rail::before { content: ""; position: absolute; left: 16px; top: 0; bottom: 0; width: 2px; background: var(--line); }
+.ar.rail .node { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--h); background: var(--bg); color: var(--h); display: grid; place-items: center; font-size: 13px; flex: 0 0 auto; position: relative; z-index: 1; }
+/* sentence */
+.ar.sen .mi { color: var(--h); font-size: 16px; margin-top: 2px; flex: 0 0 auto; }
+.ar.sen .st { font-size: 14px; overflow-wrap: anywhere; } .ar.sen .st b { font-weight: 600; }
+/* table */
+.tblh, .ar.tbl { display: grid; grid-template-columns: 46px 84px 116px minmax(0, 1.2fr) minmax(0, 1.6fr) 96px; gap: 8px; align-items: center; }
+.tblh { font-size: 11px; font-weight: 600; color: var(--faint); text-transform: uppercase; letter-spacing: .06em; padding: 6px 8px; border-bottom: 1px solid var(--line-strong); }
+.ar.tbl { padding: 6px 8px; font-size: 13px; }
+.ar.tbl > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ar.tbl .mu { color: var(--muted); }
+.ar.tbl .tm { margin: 0; }
+.phone .tblh, .phone .ar.tbl { grid-template-columns: 40px minmax(0, 1fr) 46px; }
+.ar.tbl .cell2 { white-space: normal !important; display: flex; flex-direction: column; }
+.ar.tbl .cell2 small { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* menu button and row menu */
+.rmb { opacity: 0; align-self: center; }
+.ar:hover .rmb, .phone .rmb, .rmb.on { opacity: 1; }
+.rmenu { font-family: var(--f-ui); position: absolute; right: 8px; top: calc(100% - 6px); z-index: 9; width: 220px; background: var(--pop); box-shadow: var(--elev-pop); border-radius: var(--r2); padding: 4px; display: flex; flex-direction: column; animation: rise var(--dur) var(--ease); }
+/* expanded details */
+.rdet { margin: 0 8px 8px 46px; padding: 8px 10px; border-radius: var(--r1); background: var(--surface-2); font-size: 13px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.rdet .kv { display: grid; grid-template-columns: 70px 1fr; gap: 2px 8px; color: var(--muted); }
+.rdet .kv b { color: var(--ink); font-weight: 500; overflow-wrap: anywhere; }
+.phone .rdet { margin-left: 8px; }
+/* fold and module sub-headings */
+.msub { display: flex; gap: 6px; align-items: center; font-size: 12px; font-weight: 600; color: var(--muted); padding: 10px 8px 4px; }
+.msub iconify-icon { color: var(--h); }
+/* day headings (DayHeading.svelte) */
+.dh { display: flex; align-items: baseline; gap: 8px; border-bottom: 1px solid var(--line); padding: 8px 8px 6px; margin: 14px 0 4px; flex-wrap: wrap; min-width: 0; background: var(--bg); }
+.dh.first { margin-top: 0; }
+.dh h3 { margin: 0; font: var(--display-weight) 18px/1.3 var(--f-display); letter-spacing: var(--display-track); }
+.dh small { font-size: 12px; color: var(--faint); }
+.dh .n { margin-left: auto; font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.dh.sticky { position: sticky; top: 0; z-index: 3; }
+.dh .mc { margin-left: auto; display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 12px; color: var(--muted); }
+.dh .mc span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.dh .mc i { width: 6px; height: 6px; border-radius: 50%; background: var(--h); }
+.phone .dh .mc { margin-left: 0; flex-basis: 100%; }
+.dh.rel { margin: 14px 0 2px; border: 0; padding: 6px 8px 2px; }
+.dh.rel h3 { font: 600 12.5px var(--f-ui); color: var(--muted); letter-spacing: 0; }
+.gapnote, .endnote { font-size: 12px; color: var(--faint); text-align: center; padding: 14px 8px 4px; }
+/* day cards (V1) */
+.dcard { border: 1px solid var(--line); border-radius: var(--r2); background: var(--surface); box-shadow: var(--elev-card); margin: 0 0 10px; overflow: hidden; }
+.dch { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 10px 12px 2px; text-align: left; }
+.dch b { font: var(--display-weight) 18px var(--f-display); letter-spacing: var(--display-track); }
+.dch small { color: var(--faint); font-size: 12px; }
+.dch .n { margin-left: auto; color: var(--faint); font-size: 12px; display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; }
+.dsum { margin: 0; padding: 0 12px 10px; color: var(--muted); font-size: 13px; }
+.dbody { border-top: 1px solid var(--line); padding: 0 4px; }
+/* activity strip (V1) */
+.strip { display: flex; gap: 4px; margin: 0 0 12px; align-items: flex-end; }
+.strip .s { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; color: var(--faint); }
+.strip .s b { width: 100%; border-radius: 5px; background: color-mix(in oklch, var(--hue-activity) var(--p), var(--surface-2)); display: block; height: var(--hgt); min-height: 4px; }
+.strip .s.on b { outline: 2px solid var(--accent); outline-offset: 1px; }
+.striph { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+/* tabs (V1) and segmented (V8) */
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); padding: 0 12px; flex: 0 0 auto; min-width: 0; }
+.tabs button { height: 38px; padding: 0 10px; font-size: 13.5px; color: var(--muted); border-bottom: 2px solid transparent; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+.tabs button.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--hue-activity); }
+.phone .tabs { padding: 0 6px; } .phone .tabs button { flex: 1 1 0; padding: 0 2px; font-size: 12.5px; }
+.segc { display: flex; background: var(--surface-2); border-radius: var(--r1); padding: 2px; gap: 2px; margin: 0 16px 8px; flex: 0 0 auto; }
+.segc button { flex: 1 1 0; min-width: 0; height: 32px; border-radius: 6px; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.segc button.on { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: var(--elev-card); }
+/* filter bar (FilterChips, Chip) */
+.tbr { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin: 0 0 10px; min-width: 0; }
+.tbr .sp { flex: 1; }
+.fwrap { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; padding: 0 8px; }
+.fc { height: 26px; padding: 0 10px; border-radius: 99px; border: 1px solid var(--line-strong); background: var(--surface-2); font-size: 12px; font-weight: 600; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; transition: background var(--dur), border-color var(--dur); flex: 0 0 auto; }
+.fc:hover { border-color: var(--faint); }
+.fc.on { border-color: transparent; background: color-mix(in oklch, var(--hue-activity) 16%, transparent); color: var(--hue-activity); }
+.mx[data-v16h="rows"] .fc.on, .mx[data-v16h="neutral"] .fc.on { color: var(--ink); background: var(--active); }
+.fc iconify-icon { font-size: 13px; }
+.fc .bd { min-width: 16px; height: 16px; border-radius: 99px; background: var(--accent); color: var(--on-accent); font-size: 10px; display: inline-grid; place-items: center; padding: 0 4px; }
+.phone .fc { height: 32px; font-size: 12.5px; }
+.clr { font-size: 12px; color: var(--accent); font-weight: 600; white-space: nowrap; }
+.fsum { font-size: 12px; color: var(--muted); max-width: 280px; }
+.sf { height: 30px; display: flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--surface); border-radius: var(--r1); padding: 0 10px; color: var(--faint); min-width: 0; flex: 0 1 240px; }
+.sf input { border: 0; outline: 0; background: transparent; font-size: 13px; min-width: 0; flex: 1; width: 100%; }
+.phone .sf { height: 38px; flex: 1 1 auto; }
+.qb { flex: 1 1 360px; min-height: 32px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; border: 1px solid var(--line-strong); border-radius: var(--r1); background: var(--surface); padding: 3px 8px; min-width: 0; color: var(--faint); }
+.qb input { border: 0; outline: 0; background: transparent; font-size: 13px; flex: 1; min-width: 80px; }
+.tok { height: 22px; padding: 0 2px 0 8px; border-radius: 6px; background: var(--surface-2); color: var(--ink); font-size: 12px; display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; max-width: 100%; }
+.tok b { color: var(--muted); font-weight: 500; }
+.ibar { display: flex; gap: 8px; align-items: center; padding: 6px 10px; border-radius: var(--r2); background: var(--accent-soft); font-size: 13px; margin: 0 0 8px; min-width: 0; }
+.ibar > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.datesrow { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 10px; }
+/* checkbox lists (filter panel, popover, sheet) */
+.fsec { padding: 10px 8px 2px; font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--faint); }
+.cb { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 2px 8px; border-radius: var(--r1); font-size: 13px; width: 100%; text-align: left; min-width: 0; }
+.cb:hover { background: var(--hover); }
+.cb .bx { width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid var(--line-strong); display: grid; place-items: center; flex: 0 0 auto; font-size: 11px; color: transparent; }
+.cb.on .bx, .cb.mix .bx { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.cb .lb { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cb small { color: var(--faint); font-size: 11px; white-space: nowrap; }
+.cb .gi { font-size: 15px; color: var(--h); }
+.cb .xp { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 6px; color: var(--faint); }
+.cb .xp:hover { background: var(--hover); }
+.kl2 { padding-left: 20px; }
+.phone .cb { min-height: 40px; font-size: 14px; }
+.fact { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 8px 2px; }
+.fpanel { width: 236px; flex: 0 0 236px; border-right: 1px solid var(--line); background: var(--side); padding: 8px 6px; overflow: auto; }
+.rcol { width: 260px; flex: 0 0 260px; border-left: 1px solid var(--line); background: var(--side); padding: 12px; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
+.detail { width: 340px; flex: 0 0 340px; border-left: 1px solid var(--line); background: var(--side); padding: 14px; overflow: auto; display: flex; flex-direction: column; gap: 10px; }
+.detail .hint { color: var(--muted); font-size: 13px; }
+/* calendar */
+.calh { display: flex; align-items: center; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; font-size: 12px; text-align: center; }
+.cal .wd { color: var(--faint); font-size: 10.5px; font-weight: 600; }
+.cal .c { height: 32px; border-radius: var(--r1); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.cal .c:hover { background: var(--hover); }
+.cal .c.out { color: var(--faint); }
+.cal .c i { width: 4px; height: 4px; border-radius: 50%; background: var(--accent); }
+.cal .c i.no { background: transparent; }
+.cal .c.today { box-shadow: inset 0 0 0 1.5px var(--accent); font-weight: 700; }
+.cal .c.sel { background: var(--accent-soft); }
+/* phone filter areas (V8) */
+.pfa { padding: 0 16px 8px; display: flex; flex-wrap: wrap; gap: 6px; flex: 0 0 auto; min-width: 0; }
+.hs { display: flex; gap: 6px; overflow-x: auto; padding: 0 16px 8px; scrollbar-width: none; flex: 0 0 auto; -webkit-mask-image: linear-gradient(to right, #000 82%, transparent); mask-image: linear-gradient(to right, #000 82%, transparent); }
+.hs::-webkit-scrollbar { display: none; }
+.sum { display: flex; gap: 8px; align-items: center; font-size: 12.5px; color: var(--muted); padding: 0 16px 8px; min-width: 0; flex: 0 0 auto; }
+.sum > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bbar { display: flex; gap: 6px; padding: 8px 12px; border-top: 1px solid var(--line); background: var(--bg); flex: 0 0 auto; }
+.bbar .fc { flex: 1 1 0; justify-content: center; min-width: 0; }
+.bbar .fc span { overflow: hidden; text-overflow: ellipsis; }
+.psr { padding: 0 16px 8px; display: flex; gap: 6px; flex: 0 0 auto; }
+/* floating pills (Pill.svelte): right corner per the Journal rule */
+.npill { position: absolute; top: 10px; z-index: 6; height: 30px; padding: 0 12px; border-radius: 99px; background: var(--ink); color: var(--bg); font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; box-shadow: var(--elev-pop); white-space: nowrap; }
+.npill.r { right: 22px; } .npill.c { left: 50%; transform: translateX(-50%); }
+.jpill { position: absolute; bottom: 14px; right: 22px; z-index: 6; height: 30px; padding: 0 12px; border-radius: 99px; background: var(--pop); color: var(--hue-activity); border: 1px solid var(--line-strong); font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; box-shadow: var(--elev-pop); white-space: nowrap; }
+/* states */
+.empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 40px 20px 8px; text-align: center; }
+.empty .tile { width: 44px; height: 44px; border-radius: 99px; display: grid; place-items: center; background: color-mix(in oklch, var(--hue-activity) 14%, transparent); color: var(--hue-activity); font-size: 20px; }
+.empty b { font-weight: 600; } .empty p { margin: 0; max-width: 360px; color: var(--muted); font-size: 14px; }
+.nomatch { padding: 16px 8px; color: var(--muted); font-size: 14px; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; border-bottom: 1px solid var(--line); }
+.skb { height: 128px; border-radius: var(--r2); background: var(--surface-2); animation: pulse 1.4s ease-in-out infinite; }
+.skr { display: flex; gap: 10px; align-items: center; padding: 8px; border-bottom: 1px solid var(--line); animation: pulse 1.4s ease-in-out infinite; }
+.skr .a { width: 28px; height: 28px; border-radius: 8px; background: var(--surface-2); flex: 0 0 auto; }
+.skr .b { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.skr .b i { display: block; height: 9px; border-radius: 4px; background: var(--surface-2); }
+@keyframes pulse { 50% { opacity: .55; } }
+.xcard { border: 1px solid var(--line); border-radius: var(--r2); background: var(--surface); box-shadow: var(--elev-card); padding: 12px 14px; display: flex; gap: 12px; margin: 0 0 10px; align-items: flex-start; }
+.xcard .tile { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: color-mix(in oklch, var(--hue-activity) 14%, transparent); color: var(--hue-activity); font-size: 17px; flex: 0 0 auto; }
+.xcard p { margin: 2px 0 8px; color: var(--muted); font-size: 13.5px; }
+.ghost { opacity: .42; pointer-events: none; }
+/* buttons, chips */
+.btn { white-space: nowrap; flex: 0 0 auto; height: 28px; padding: 0 10px; border-radius: var(--r1); border: 1px solid var(--line); background: var(--surface); font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; transition: transform var(--dur), background var(--dur); }
+.btn:hover { background: var(--hover); }
+.btn.pri { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+.phone .btn { height: 36px; font-size: 13px; }
+.acts { display: flex; gap: 6px; flex-wrap: wrap; }
+.linkbtn { color: var(--accent); text-decoration: underline; font-size: 13px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 99px; border: 1px solid var(--line-strong); background: var(--surface-2); font-size: 12px; font-weight: 600; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+/* overlays (Sheet, Popover, Menu) */
+.scrim { position: absolute; inset: 0; background: var(--scrim); z-index: 20; animation: fade var(--dur); }
+.catch { position: absolute; inset: 0; z-index: 20; }
+@keyframes fade { from { opacity: 0; } } @keyframes rise { from { transform: translateY(10px); opacity: 0; } }
+.sheet { position: absolute; z-index: 21; background: var(--pop); box-shadow: var(--elev-pop); display: flex; flex-direction: column; gap: 4px; padding: 12px; animation: rise var(--dur) var(--ease); overflow: auto; }
+.desk .sheet { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, 92%); max-height: 86%; border-radius: var(--r3); }
+.phone .sheet { left: 0; right: 0; bottom: 0; max-height: 86%; border-radius: var(--r3) var(--r3) 0 0; padding-bottom: 14px; }
+.sheet .grip { display: none; width: 36px; height: 4px; border-radius: 99px; background: color-mix(in oklch, var(--ink) 20%, transparent); margin: 0 auto 6px; flex: 0 0 auto; }
+.phone .sheet .grip { display: block; }
+.sth { display: flex; align-items: center; gap: 10px; padding: 0 4px 6px; min-width: 0; }
+.sth .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.sth .tx b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sth .tx b.strike { text-decoration: line-through; color: var(--muted); }
+.sth .tx small { color: var(--muted); font-size: 12px; }
+.sth .tile { width: 30px; height: 30px; border-radius: var(--r1); display: grid; place-items: center; flex: 0 0 auto; font-size: 15px; color: var(--h); background: color-mix(in oklch, var(--h) 14%, transparent); }
+.pop { position: absolute; z-index: 21; background: var(--pop); box-shadow: var(--elev-pop); border-radius: var(--r2); padding: 6px; width: 300px; max-height: 560px; overflow: auto; display: flex; flex-direction: column; gap: 1px; animation: rise var(--dur) var(--ease); }
+.pop.at-l { top: 100px; left: 16px; } .pop.at-r { top: 100px; right: 16px; } .pop.at-br { bottom: 54px; right: 16px; } .pop.at-pl { top: 58px; left: 16px; }
+.pop.at-e { top: 150px; left: 50%; width: 360px; transform: translateX(-20%); }
+.popt { padding: 4px 8px 2px; font-size: 13px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
+.pr1 { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 4px 10px; border-radius: var(--r1); font-size: 14px; width: 100%; text-align: left; }
+.pr1:hover { background: var(--hover); }
+.pr1 iconify-icon { color: var(--muted); }
+.pr1.danger { color: var(--danger); } .pr1.danger iconify-icon { color: var(--danger); }
+.pr1.hl { background: var(--active); font-weight: 600; }
+.phone .pr1 { min-height: 44px; }
+.drawer { position: absolute; z-index: 21; background: var(--pop); box-shadow: var(--elev-pop); padding: 14px; font-size: 14px; display: flex; flex-direction: column; gap: 10px; animation: rise var(--dur) var(--ease); overflow: auto; }
+.desk .drawer { top: 50px; right: 0; bottom: 0; width: 340px; border-left: 1px solid var(--line); }
+.toast { position: absolute; left: 50%; transform: translateX(-50%); bottom: 18px; background: var(--pop); border: 1px solid var(--line); border-radius: var(--r2); box-shadow: var(--elev-pop); padding: 8px 8px 8px 14px; font-size: 13.5px; display: flex; gap: 10px; align-items: center; z-index: 22; max-width: calc(100% - 24px); }
+.toast > span { min-width: 0; }
+.phone .toast { bottom: 76px; }
+/* story (an item's History) */
+.story { display: flex; flex-direction: column; }
+.story .sr { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; padding: 6px 0; position: relative; font-size: 13px; }
+.story .sr::before { content: ""; position: absolute; left: 10px; top: 26px; bottom: -6px; width: 2px; background: var(--line); }
+.story .sr:last-child::before { display: none; }
+.story .sr .nd { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: var(--h); background: color-mix(in oklch, var(--h) 14%, transparent); font-size: 12px; position: relative; z-index: 1; }
+.story .sr > div { overflow-wrap: anywhere; color: var(--muted); }
+.story small { color: var(--faint); display: block; font-size: 12px; }
+/* Task sheet History (HistorySection.svelte) */
+.hsec { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
+.hsec h6 { margin: 0 0 2px; display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; letter-spacing: .07em; color: var(--faint); text-transform: uppercase; }
+.hsec h6 button { margin-left: auto; font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--hue-todo); padding: 2px 6px; border-radius: 6px; }
+.hl { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 2px 8px; align-items: baseline; font-size: 12.5px; color: var(--muted); padding: 2px 4px; }
+.hl iconify-icon { color: var(--faint); transform: translateY(2px); }
+.hl > span { overflow-wrap: anywhere; }
+.hl small { color: var(--faint); font-size: 11.5px; white-space: nowrap; }
+.hl .dv { color: var(--faint); }
+.hfold { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r1); background: var(--surface); font-size: 13px; color: var(--muted); min-width: 0; }
+.hfold > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tsh { display: flex; align-items: center; gap: 10px; padding: 2px 4px 8px; min-width: 0; }
+.tsh .ck { width: 20px; height: 20px; border: 2px solid var(--danger); border-radius: 6px; transform: rotate(45deg) scale(.8); flex: 0 0 auto; }
+.tsh b { flex: 1; min-width: 0; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
+.tchips { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 4px 8px; }
+.tnote { padding: 8px 10px; border-radius: var(--r1); background: var(--surface-2); font-size: 13.5px; color: var(--muted); margin: 0 4px 6px; }
+.tcom { padding: 6px 4px; font-size: 13px; border-top: 1px solid var(--line); color: var(--ink); }
+.tcom small { display: block; color: var(--faint); font-size: 11.5px; }
+/* Journal Page (V11) */
+.jpage { max-width: 680px; margin: 0 auto; padding-top: 16px; }
+.jpage h2 { margin: 0 0 8px; border: 0; padding: 0; font: var(--display-weight) 24px var(--f-display); letter-spacing: var(--display-track); }
+.ent { position: relative; padding: 10px 40px 10px 12px; border-radius: var(--r2); font: 16px/1.65 var(--f-display); margin-bottom: 6px; }
+.ent:hover, .ent.on { background: var(--hover); }
+.ent small { display: block; font: 12px var(--f-ui); color: var(--faint); margin-bottom: 2px; }
+.ent .em { position: absolute; right: 4px; top: 6px; }
+.einl { margin: 0 12px 10px; padding: 8px 10px; border-left: 2px solid var(--hue-journal); background: var(--surface); border-radius: 0 var(--r1) var(--r1) 0; }
+/* Home (V15) */
+.home { max-width: 720px; margin: 0 auto; padding-top: 16px; display: flex; flex-direction: column; gap: 10px; }
+.hero { border-radius: var(--r2); padding: 16px 18px; color: var(--hero-ink); background: linear-gradient(120deg, var(--hero-from), var(--hero-via), var(--hero-to)); }
+.hero b { font: var(--display-weight) 22px var(--f-display); display: block; }
+.hero span { color: var(--hero-ink-muted); font-size: 13px; }
+.hcard { display: flex; gap: 12px; align-items: flex-start; border: 1px solid var(--line); border-radius: var(--r2); background: var(--surface); box-shadow: var(--elev-card); padding: 12px 14px; min-width: 0; }
+.htile { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; color: var(--h); background: color-mix(in oklch, var(--h) 14%, transparent); font-size: 18px; flex: 0 0 auto; }
+.hcard .bd { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.hcard .ttl { font-weight: 600; }
+.hcard .sub { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.hmini { display: flex; gap: 8px; align-items: baseline; font-size: 13px; min-width: 0; }
+.hmini .t { color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; flex: 0 0 auto; }
+.hmini .x { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk { display: flex; gap: 6px; align-items: flex-end; height: 52px; }
+.wk .s { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10.5px; color: var(--faint); }
+.wk .s b { width: 100%; border-radius: 4px; background: color-mix(in oklch, var(--hue-activity) 55%, var(--surface-2)); display: block; }
+/* Sync log (V12) */
+.slrow { display: flex; gap: 12px; align-items: flex-start; padding: 10px 8px; border-bottom: 1px solid var(--line); font-size: 14px; min-width: 0; }
+.slrow .sti { width: 32px; height: 32px; border-radius: var(--r1); background: var(--hue-sync-soft); color: var(--hue-sync); display: grid; place-items: center; flex: 0 0 auto; }
+.slrow .tx { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.slrow .tx small { display: block; color: var(--muted); font-size: 12.5px; }
+.slrow .tm { color: var(--faint); font-size: 12px; flex: 0 0 auto; }
+.slink { color: var(--hue-sync); font-weight: 600; }
+.snote { display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-radius: var(--r2); background: var(--surface); border: 1px solid var(--line); font-size: 13px; color: var(--muted); margin: 0 0 8px; flex-wrap: wrap; }
+.utabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); padding: 0 16px; flex: 0 0 auto; }
+.utabs button { height: 36px; padding: 0 10px; font-size: 13.5px; color: var(--muted); border-bottom: 2px solid transparent; white-space: nowrap; }
+.utabs button.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--hue-sync); }
+.utabs .cnt { font-size: 11px; background: var(--hue-sync); color: var(--bg); border-radius: 99px; padding: 0 6px; margin-left: 4px; }
+.todo-bg .tr { display: flex; gap: 10px; align-items: center; padding: 8px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.todo-bg .dm { width: 14px; height: 14px; border: 1.5px solid var(--line-strong); transform: rotate(45deg); border-radius: 3px; flex: 0 0 auto; }
+</style>
+</head>
+<body data-mtheme="light">
+<div class="wrap">
+<header class="top">
+  <h1 class="doc">Activity: an app-wide record of what was done</h1>
+  <p class="lead">A new always-on page that lists everything done in every Module, by you or by the app, dated when it was done, the same on every device. Built from Mnemora's real shell and Components (<code>Sidebar</code>, <code>TabBar</code>, <code>PageHeader</code>, <code>DayHeading</code>, <code>FilterChips</code>, <code>Chip</code>, <code>Pill</code>, <code>EmptyState</code>, <code>Skeleton</code>, <code>Sheet</code>, <code>Popover</code>, <code>Menu</code>) and the current Sync Activity page and Task History. Click an option card to <b>select it and see it live</b> in the desktop and phone mock. Nothing is final until you tell me your picks.</p>
+  <div class="note"><b>How to use:</b> pick a View and State in the bar, then click option cards. The mock is interactive: click rows, chips, the Filters button, the date chip, folds and the "↑ 3 new" pill. The Picks panel (bottom right) lists what is selected now. Use <b>Dark</b> to check dark mode. Data: one week, devices <b>Mac</b> (this device) and <b>Phone</b>; today is Thu 3 Dec 2026.</div>
+  <div class="note"><b>Already decided (not offered here):</b>
+    <ul>
+      <li>Rows are dated when the thing was done, name the item's current title and link to it; changes read as they were ("Inbox → Work"); deleted items keep their rows, marked deleted.</li>
+      <li>One row per field changed; tags for Module, kind, device and source (widget, Quick add, via Sync, Automatic, Already existed). Undo nets out and is never shown.</li>
+      <li>Sync results sit on the record's own row in its Module. "Reordered" and Settings rows are hidden by default. No computed rows like "became Overdue".</li>
+      <li>Always on; sidebar after AI; phone under More; <kbd>G</kbd> then <kbd>Y</kbd>; palette "Open Activity"; live updates with "↑ N new" when scrolled away. Sync's page becomes "Sync log". "History" = one Task's or Entry's Activity.</li>
+    </ul>
+  </div>
+  <nav class="toc">
+    <a href="#stage">Mock</a><a href="#secA">A · Page and rows</a><a href="#v1">V1</a><a href="#v2">V2</a><a href="#v3">V3</a><a href="#v4">V4</a><a href="#v5">V5</a><a href="#secB">B · Filters</a><a href="#v6">V6</a><a href="#v7">V7</a><a href="#v8">V8</a><a href="#secC">C · Actions and History</a><a href="#v9">V9</a><a href="#v10">V10</a><a href="#v11">V11</a><a href="#v12">V12</a><a href="#secD">D · States, Home, identity</a><a href="#v13">V13</a><a href="#v14">V14</a><a href="#v15">V15</a><a href="#v16">V16</a>
+  </nav>
+</header>
+
+<div class="controls" id="stage">
+  <div class="row">
+    <div class="ctl"><span>View</span>
+      <div class="seg" id="view">
+        <button data-v="activity" aria-pressed="true">Activity</button>
+        <button data-v="home">Home</button>
+        <button data-v="task">Task sheet</button>
+        <button data-v="entry">Journal Entry</button>
+        <button data-v="synclog">Sync log</button>
+      </div>
+    </div>
+    <div class="ctl"><span>State</span>
+      <div class="seg" id="state">
+        <button data-s="rows" aria-pressed="true">Rows</button>
+        <button data-s="loading">Loading</button>
+        <button data-s="empty">Empty</button>
+        <button data-s="filtered">Filtered out</button>
+        <button data-s="first">First open</button>
+      </div>
+    </div>
+    <div class="ctl"><span>Live</span><div class="seg" id="live"><button data-l="0" aria-pressed="true">Quiet</button><button data-l="1">3 new while scrolled down</button></div></div>
+    <div class="ctl"><span>Theme</span><div class="seg" id="theme"><button data-t="light" aria-pressed="true">Light</button><button data-t="dark">Dark</button></div></div>
+    <button class="pbtn" id="reset">Reset filters</button>
+  </div>
+</div>
+
+<div class="stage">
+  <div class="desk-wrap"><p class="frame-label">Desktop (Mac, this device)</p><div id="desk"></div></div>
+  <div class="phone-wrap"><p class="frame-label">Phone (380 px)</p><div id="phone"></div></div>
+</div>
+<div class="scen-note note" id="scenNote"></div>
+
+<div id="cards"></div>
+</div>
+
+<details class="picks"><summary>Picks (current selection)</summary><table id="picks"></table></details>
+
+<script>
+/* =====================================================================
+   STATE
+   ===================================================================== */
+const V = { v1: 'timeline', v2: 'two', v3: 'burst', v4: 'smart', v5: 'sticky', v6: 'chips', v7: 'search', v8: 'compact', v9: 'panel', v10: 'current', v11: 'side', v12: 'note', v13: 'explain', v14: 'right', v15: 'sentence', v16: 'history', v16h: 'neutral' };
+let VIEW = 'activity', STATE = 'rows', LIVE = false, NEWIN = false;
+let O = null, OP = null, TOAST = null;
+let EXPROW = null, MENUROW = null, SEL = 'i-hdfc', HALL = false, EMENU = true, EHIST = false, PSEARCH = false, OPENSEC = 'todo';
+const EXP = new Set(['day:12-03']);
+const F0 = () => ({ mod: 'all', kinds: {}, only: [], dev: { Mac: true, Phone: true }, src: { none: true, widget: true, quick: true, sync: true, auto: true, existed: true }, q: '', range: 'all', item: null });
+let F = F0();
+
+/* =====================================================================
+   DATA
+   ===================================================================== */
+const I = (n) => `<iconify-icon icon="${n.includes(':') ? n : 'lucide:' + n}"></iconify-icon>`;
+const MODS = { journal: { n: 'Journal', i: 'notebook-pen' }, todo: { n: 'Todo', i: 'square-check-big' }, ai: { n: 'AI', i: 'sparkles' }, settings: { n: 'Settings', i: 'settings' } };
+const hv = (m) => `--h:var(--hue-${m})`;
+/* kind key -> [label, icon, hidden by default] */
+const K = {
+  'journal.written': ['Written', 'pen-line'], 'journal.edited': ['Edited', 'file-pen'], 'journal.moved': ['Moved', 'calendar-days'], 'journal.deleted': ['Deleted', 'trash-2'], 'journal.restored': ['Restored', 'undo-2'],
+  'todo.created': ['Created', 'plus'], 'todo.edited': ['Edited', 'pencil'], 'todo.done': ['Done', 'circle-check'], 'todo.wont': ['Won’t do', 'circle-x'], 'todo.skipped': ['Skipped', 'skip-forward'], 'todo.reopened': ['Reopened', 'circle'],
+  'todo.moved': ['Moved', 'folder-input'], 'todo.due': ['Due', 'calendar'], 'todo.priority': ['Priority', 'flag'], 'todo.repeat': ['Repeat', 'repeat'], 'todo.commented': ['Commented', 'message-square-text'],
+  'todo.comment_edited': ['Comment edited', 'message-square-text'], 'todo.comment_deleted': ['Comment deleted', 'message-square-x'], 'todo.deleted': ['Deleted', 'trash-2'], 'todo.restored': ['Restored', 'undo-2'], 'todo.reordered': ['Reordered', 'arrow-up-down', 1],
+  'todo.list_created': ['List created', 'list-plus'], 'todo.list_renamed': ['List renamed', 'pencil'], 'todo.list_merged': ['Lists merged', 'combine'], 'todo.list_deleted': ['List deleted', 'trash-2'], 'todo.list_restored': ['List restored', 'undo-2'],
+  'ai.asked': ['Asked', 'message-square'], 'ai.renamed': ['Renamed', 'pencil'], 'ai.deleted': ['Deleted', 'trash-2'], 'ai.branched': ['Branched', 'git-branch'], 'ai.sq_added': ['Saved a question', 'bookmark-plus'], 'ai.sq_edited': ['Edited a saved question', 'bookmark'], 'ai.sq_removed': ['Removed a saved question', 'bookmark-minus'],
+  'sync.conflict': ['Conflict', 'git-merge'], 'sync.conflict_resolved': ['Conflict resolved', 'check'], 'sync.auto_resolved': ['Resolved automatically', 'check-check'],
+  'settings.changed': ['Setting changed', 'settings', 1],
+};
+const KGROUPS = [['journal', 'Journal', 'notebook-pen'], ['todo', 'Todo', 'square-check-big'], ['ai', 'AI', 'sparkles'], ['sync', 'Sync results', 'git-merge'], ['settings', 'Settings', 'settings']];
+const SRC = { widget: 'widget', quick: 'Quick add', sync: 'via Sync', auto: 'Automatic', existed: 'Already existed' };
+const SRCI = { widget: 'layout-grid', quick: 'zap', sync: 'refresh-cw', auto: 'wand-sparkles', existed: 'archive' };
+const DAYS = { '12-03': ['Today', 'Thursday 3 Dec', 'Thu 3 Dec'], '12-02': ['Yesterday', 'Wednesday 2 Dec', 'Wed 2 Dec'], '12-01': ['Tuesday', '1 Dec', 'Tue 1 Dec'], '11-30': ['Monday', '30 Nov', 'Mon 30 Nov'], '08-02': ['Sunday', '2 Aug', 'Sun 2 Aug'] };
+const DORDER = ['12-03', '12-02', '12-01', '11-30', '08-02'];
+/* id, day, time, Module, kind, item (current title), item id, change, device, source, flags, sentence */
+const row = (id, d, t, m, k, it, iid, ch, dev, o = {}) => ({ id, d, t, m, k, it, iid, ch, dev, src: o.src || null, del: !!o.del, conf: !!o.conf, s: o.s || '' });
+const R = [
+  row('a1', '12-03', '10:15', 'journal', 'journal.written', 'Entry on Wed 2 Dec', 'e-wed2', '60 words · ‘Forgot to write last night: dinner with Ravi…’', 'Mac', { s: 'You wrote an Entry on <b>Wed 2 Dec</b>: 60 words, ‘Forgot to write last night: dinner with Ravi…’' }),
+  row('a2', '12-03', '09:40', 'todo', 'todo.done', 'Water plants', 'i-water', 'for Thu 3 Dec · next Sat 5 Dec', 'Phone', { src: 'widget', s: 'You ticked off <b>Water plants</b> for Thu 3 Dec. Next: Sat 5 Dec' }),
+  row('a3', '12-03', '09:05', 'ai', 'ai.asked', 'What did I do this week?', 'c-week', 'Answered', 'Mac', { s: 'You asked <b>What did I do this week?</b> and got an answer' }),
+  row('a4', '12-03', '08:20', 'todo', 'todo.created', 'Buy oat milk', 'i-milk', 'in 🛒 Errands', 'Phone', { src: 'quick', s: 'You added <b>Buy oat milk</b> to 🛒 Errands' }),
+  row('b0', '12-02', '21:10', 'journal', 'journal.edited', 'Entry on Wed 2 Dec', 'e-wed1', '+12 words · ‘…going to bed early tonight…’', 'Phone', { s: 'You added 12 words to the <b>Wed 2 Dec</b> Entry: ‘…going to bed early tonight…’' }),
+  row('b1', '12-02', '19:40', 'ai', 'ai.asked', 'Which tasks did I put off?', 'c-put', 'Stopped', 'Mac', { s: 'You asked <b>Which tasks did I put off?</b> and stopped it' }),
+  row('b2', '12-02', '18:30', 'todo', 'todo.deleted', 'Old gym plan', 'i-gym', 'from Home', 'Mac', { del: true, s: 'You deleted <b>Old gym plan</b> from Home' }),
+  row('b3', '12-02', '16:00', 'settings', 'settings.changed', 'Week starts on', 'set-week', 'Sunday → Monday', 'Mac', { s: 'You changed <b>Week starts on</b> from Sunday to Monday' }),
+  row('b4', '12-02', '15:20', 'todo', 'todo.reordered', 'Water plants', 'i-water', 'moved up in Today', 'Mac', { s: 'You moved <b>Water plants</b> up in Today' }),
+  row('b5', '12-02', '14:06', 'todo', 'sync.auto_resolved', 'Pay rent', 'i-rent', 'Due: kept Fri (Phone), replaced Thu (Mac)', 'Mac', { src: 'auto', s: 'Mnemora kept Fri as the due date of <b>Pay rent</b> (from Phone) and replaced Thu (from Mac)' }),
+  row('b6', '12-02', '14:05', 'todo', 'sync.conflict', 'Call HDFC about card', 'i-hdfc', 'Title edited on both devices · waiting for you', 'Mac', { conf: true, s: 'The title of <b>Call HDFC about card</b> was edited on both devices. It is waiting for you' }),
+  row('b7', '12-02', '14:02', 'todo', 'todo.edited', 'Call HDFC about card', 'i-hdfc', 'Title: Call bank → Call HDFC about card', 'Mac', { s: 'You renamed <b>Call bank</b> to <b>Call HDFC about card</b>' }),
+  row('b8', '12-02', '13:00', 'todo', 'todo.commented', 'Call HDFC about card', 'i-hdfc', '‘Called at 3, they need the old card number and a copy of ID…’', 'Mac', { s: 'You commented on <b>Call HDFC about card</b>: ‘Called at 3, they need the old card number and a copy of ID…’' }),
+  row('b9', '12-02', '12:00', 'journal', 'journal.edited', 'Entry on Wed 2 Dec', 'e-wed1', '+40 words · ‘…lunch with Anika at the new place…’', 'Mac', { s: 'You added 40 words to the <b>Wed 2 Dec</b> Entry: ‘…lunch with Anika at the new place…’' }),
+  row('b10', '12-02', '11:01', 'todo', 'todo.priority', 'Call HDFC about card', 'i-hdfc', 'P4 → P1', 'Mac', { s: 'You raised <b>Call HDFC about card</b> from P4 to P1' }),
+  row('b11', '12-02', '11:00', 'todo', 'todo.due', 'Call HDFC about card', 'i-hdfc', 'Thu 3 Dec → Fri 4 Dec', 'Mac', { s: 'You moved the due date of <b>Call HDFC about card</b> from Thu 3 Dec to Fri 4 Dec' }),
+  row('b12', '12-02', '11:00', 'todo', 'todo.moved', 'Call HDFC about card', 'i-hdfc', 'Inbox → Work', 'Mac', { s: 'You moved <b>Call HDFC about card</b> from Inbox to Work' }),
+  row('b13', '12-02', '09:10', 'todo', 'todo.created', 'Call HDFC about card', 'i-hdfc', 'as ‘Call bank’ · in Inbox · due Thu 3 Dec', 'Phone', { src: 'quick', s: 'You added <b>Call bank</b> (now <b>Call HDFC about card</b>) to Inbox, due Thu 3 Dec' }),
+  row('b14', '12-02', '08:50', 'journal', 'journal.written', 'Entry on Wed 2 Dec', 'e-wed1', '180 words · ‘Slept badly, lunch with Anika…’', 'Mac', { s: 'You wrote an Entry on <b>Wed 2 Dec</b>: 180 words, ‘Slept badly, lunch with Anika…’' }),
+  row('c1', '12-01', '19:00', 'todo', 'todo.done', 'Renew passport', 'i-pass', 'in Home', 'Phone', { src: 'sync', s: 'You ticked off <b>Renew passport</b>' }),
+  row('c2', '12-01', '17:20', 'todo', 'todo.list_renamed', '🛒 Errands', 'l-err', 'Errands → 🛒 Errands', 'Mac', { s: 'You renamed the List <b>Errands</b> to <b>🛒 Errands</b>' }),
+  row('c3', '12-01', '12:30', 'ai', 'ai.renamed', 'Week review', 'c-rev', 'Summarise my last 7 days → Week review', 'Mac', { s: 'You renamed a Conversation to <b>Week review</b>' }),
+  row('c4', '12-01', '09:15', 'journal', 'journal.moved', 'Entry on Mon 30 Nov', 'e-mon', 'Tue 1 Dec → Mon 30 Nov', 'Mac', { s: 'You moved an Entry from Tue 1 Dec to <b>Mon 30 Nov</b>' }),
+  row('c5', '12-01', '08:05', 'todo', 'todo.skipped', 'Water plants', 'i-water', 'for Tue 1 Dec · next Thu 3 Dec', 'Phone', { src: 'widget', s: 'You skipped <b>Water plants</b> for Tue 1 Dec. Next: Thu 3 Dec' }),
+  row('d1', '11-30', '21:40', 'journal', 'journal.written', 'Entry on Mon 30 Nov', 'e-mon2', '95 words · ‘First cold morning, the radiator finally…’', 'Phone', { s: 'You wrote an Entry on <b>Mon 30 Nov</b>: 95 words' }),
+  row('d2', '11-30', '18:00', 'todo', 'todo.created', 'Pay rent', 'i-rent', 'in Home · due Thu 3 Dec', 'Mac', { s: 'You added <b>Pay rent</b> to Home, due Thu 3 Dec' }),
+  row('d3', '11-30', '10:00', 'ai', 'ai.sq_added', 'What is overdue?', 'q-over', '', 'Mac', { s: 'You saved the question <b>What is overdue?</b>' }),
+  row('e1', '08-02', '16:12', 'todo', 'todo.created', 'Renew passport', 'i-pass', 'in Inbox', 'Mac', { src: 'existed', s: '<b>Renew passport</b> was created in Inbox (it already existed when Activity began)' }),
+];
+const NEW = [
+  row('n1', '12-03', '10:32', 'todo', 'todo.done', 'Buy oat milk', 'i-milk', 'in 🛒 Errands', 'Phone', { src: 'widget', s: 'You ticked off <b>Buy oat milk</b>' }),
+  row('n2', '12-03', '10:31', 'todo', 'todo.commented', 'Pay rent', 'i-rent', '‘Paid by transfer, ref 4471…’', 'Phone', { s: 'You commented on <b>Pay rent</b>: ‘Paid by transfer, ref 4471…’' }),
+  row('n3', '12-03', '10:30', 'ai', 'ai.asked', 'Anything due tomorrow?', 'c-tom', 'Answered', 'Mac', { s: 'You asked <b>Anything due tomorrow?</b> and got an answer' }),
+];
+const allRows = () => (NEWIN ? NEW.concat(R) : R);
+const byId = (id) => allRows().find((r) => r.id === id);
+const mins = (t) => +t.slice(0, 2) * 60 + +t.slice(3);
+const dayTime = (r) => `${r.d === '12-03' ? 'Today' : r.d === '12-02' ? 'Yesterday' : DAYS[r.d][2]} ${r.t}`;
+const kindOn = (k) => F.kinds[k] ?? !K[k][2];
+const thisDev = (ph) => (ph ? 'Phone' : 'Mac');
+
+/* =====================================================================
+   FILTERS
+   ===================================================================== */
+function vis(r) {
+  if (F.mod !== 'all' && r.m !== F.mod) return false;
+  if (!kindOn(r.k)) return false;
+  if (F.only.length && !F.only.includes(r.k)) return false;
+  if (!F.dev[r.dev]) return false;
+  if (!F.src[r.src || 'none']) return false;
+  if (F.item && r.iid !== F.item) return false;
+  if (F.q && !(r.it + ' ' + r.ch).toLowerCase().includes(F.q.toLowerCase())) return false;
+  if (F.range === 'today' && r.d !== '12-03') return false;
+  if (F.range === 'yesterday' && r.d !== '12-02') return false;
+  if ((F.range === '7' || F.range === '30') && r.d === '08-02') return false;
+  if (F.range.startsWith('d:') && r.d !== F.range.slice(2)) return false;
+  return true;
+}
+const RANGE = { all: 'Any date', today: 'Today', yesterday: 'Yesterday', '7': 'Last 7 days', '30': 'Last 30 days' };
+const rangeLabel = () => (F.range.startsWith('d:') ? DAYS[F.range.slice(2)]?.[2] || F.range.slice(2) : RANGE[F.range]);
+/* what is not default, in words */
+function active(o = {}) {
+  const a = [];
+  if (!o.noMod && F.mod !== 'all') a.push(MODS[F.mod].n);
+  F.only.forEach((k) => a.push(K[k][0]));
+  Object.keys(F.kinds).forEach((k) => { if (F.kinds[k] !== !K[k][2]) a.push((F.kinds[k] ? 'with ' : 'no ') + K[k][0]); });
+  if (F.dev.Mac !== F.dev.Phone) a.push(F.dev.Mac ? 'Mac only' : 'Phone only');
+  else if (!F.dev.Mac) a.push('no device');
+  Object.keys(F.src).forEach((s) => { if (!F.src[s]) a.push('no ' + (s === 'none' ? 'in-app' : SRC[s])); });
+  if (!o.noDate && F.range !== 'all') a.push(rangeLabel());
+  if (!o.noQ && F.q) a.push('“' + F.q + '”');
+  return a;
+}
+const hiddenCount = () => allRows().filter((r) => !vis(r)).length;
+</script>
+<script>
+/* =====================================================================
+   ROWS (V2 design, V4 tags)
+   ===================================================================== */
+function tagParts(r, ph) {
+  const p = [];
+  const smart = V.v4 === 'smart';
+  const hideMod = V.v4 === 'edge' || (smart && F.mod !== 'all');
+  if (!hideMod) p.push({ c: 'mod', t: MODS[r.m].n });
+  if (!(smart && r.dev === thisDev(ph))) p.push({ c: 'dev', t: r.dev });
+  if (r.src) p.push({ c: 'src', t: SRC[r.src], s: r.src });
+  if (r.del) p.push({ c: 'del', t: 'Deleted' });
+  return p;
+}
+function tagsHtml(r, ph) {
+  const p = tagParts(r, ph);
+  if (!p.length) return '';
+  const devI = (d) => I(d === 'Mac' ? 'monitor' : 'smartphone');
+  if (V.v4 === 'chips') return p.map((x) => `<span class="tg ${x.c === 'del' ? 'del' : ''}">${x.c === 'mod' ? '<i class="d"></i>' : x.c === 'dev' ? devI(x.t) : x.s ? I(SRCI[x.s]) : ''}${x.t}</span>`).join('');
+  if (V.v4 === 'icons') return `<span class="tgi">${p.map((x) => `<span title="${x.t}" class="${x.c === 'mod' ? 'm' : x.c === 'del' ? 'dl' : ''}">${x.c === 'mod' ? I(MODS[r.m].i) : x.c === 'dev' ? devI(x.t) : x.c === 'del' ? I('trash-2') : I(SRCI[x.s])}</span>`).join('')}</span>`;
+  return `<span class="tgt">${p.map((x) => (x.c === 'del' ? `<span class="del">${x.t}</span>` : x.t)).join(' · ')}</span>`;
+}
+const chg = (r) => `<span class="kl">${K[r.k][0]}</span>${r.ch ? ' · ' + r.ch : ''}`;
+const timeText = (r, o) => (o.full || V.v5 === 'none' ? dayTime(r) : r.t);
+const rsvHtml = (r) => (r.conf ? `<button class="rsv" data-resolve="${r.id}">Resolve</button>` : '');
+
+function rowHtml(r, ph, o = {}) {
+  const k = K[r.k];
+  const cls = [r.del ? 'del' : '', r.conf ? 'conf' : '', r.src === 'existed' ? 'ex' : '', V.v4 === 'edge' ? 'edge' : '', o.nested ? 'nested' : '', NEWIN && r.id.startsWith('n') ? 'new' : '', V.v1 === 'split' && !ph && SEL === r.iid ? 'sel' : ''].join(' ');
+  const tm = timeText(r, o);
+  const tags = tagsHtml(r, ph), rs = rsvHtml(r);
+  const menu = V.v9 === 'menu' ? `<button class="rmb ib sm ${MENUROW === r.id ? 'on' : ''}" data-rmenu="${r.id}" aria-label="More">${I('ellipsis')}</button>` : '';
+  const a = (c) => `class="ar ${c} ${cls}" style="${hv(r.m)}" data-row="${r.id}"`;
+  const tagLine = tags || rs ? `<div class="tgs">${tags}${rs}</div>` : '';
+  let h;
+  switch (V.v2) {
+    case 'compact':
+      h = `<div ${a('cmp')}><span class="tm">${tm}</span><span class="ki">${I(k[1])}</span><span class="one"><span class="tt">${r.it}</span> <span class="mu">${k[0]}${r.ch ? ' · ' + r.ch : ''}</span></span>${rs}${tags ? `<span class="tgs">${tags}</span>` : ''}${menu}</div>`; break;
+    case 'rail':
+      h = `<div ${a('rail')}><span class="node">${I(k[1])}</span><div class="tx"><div class="l1"><span class="tt">${r.it}</span><span class="tm">${tm}</span></div><div class="l2">${chg(r)}</div>${tagLine}</div>${menu}</div>`; break;
+    case 'sentence':
+      h = `<div ${a('sen')}><span class="mi">${I(MODS[r.m].i)}</span><div class="tx"><div class="st">${r.s}</div>${tagLine}</div><span class="tm">${tm}</span>${menu}</div>`; break;
+    case 'table':
+      h = ph
+        ? `<div ${a('tbl')}><span class="tm">${tm}</span><span class="cell2"><span class="tt">${r.it}</span><small>${k[0]}${r.ch ? ' · ' + r.ch : ''}</small>${rs}</span><span class="mu">${r.dev}</span></div>`
+        : `<div ${a('tbl')}><span class="tm">${tm}</span><span style="color:var(--h)">${I(MODS[r.m].i)} ${MODS[r.m].n}</span><span>${k[0]}</span><span class="tt">${r.it}</span><span class="mu">${r.ch || '—'} ${rs}</span><span class="mu">${r.dev}${r.src ? ' · ' + SRC[r.src] : ''}</span></div>`; break;
+    default:
+      h = `<div ${a('two')}><span class="tile">${I(k[1])}</span><div class="tx"><div class="l1"><span class="tt">${r.it}</span><span class="tm">${tm}</span></div><div class="l2">${chg(r)}</div>${tagLine}</div>${menu}</div>`;
+  }
+  if (V.v9 === 'menu' && MENUROW === r.id) h += `<div class="rmenu"><button class="pr1" data-mact="open:${r.id}">${I('arrow-up-right')} Open</button><button class="pr1" data-mact="only:${r.id}">${I('list-filter')} Show only this item</button><button class="pr1" data-mact="copy:${r.id}">${I('copy')} Copy line</button></div>`;
+  if (V.v9 === 'expand' && EXPROW === r.id) h += detailHtml(r);
+  return `<div class="rw">${h}</div>`;
+}
+function detailHtml(r) {
+  return `<div class="rdet"><div class="kv"><span>When</span><b>${DAYS[r.d][1]}, ${r.t}</b><span>What</span><b>${K[r.k][0]}${r.ch ? ': ' + r.ch : ''}</b><span>Where</span><b>${MODS[r.m].n} · ${r.dev}${r.src ? ' · ' + SRC[r.src] : ''}</b></div><div class="acts">${r.del ? `<button class="btn">${I('undo-2')} Restore</button>` : `<button class="btn pri" data-openitem="${r.id}">Open</button>`}<button class="btn" data-onlyitem="${r.iid}">Show only this item</button></div></div>`;
+}
+function foldHtml(g, ph, label) {
+  const r0 = g.rows[0], open = EXP.has(g.key);
+  const kinds = [...new Set(g.rows.map((r) => K[r.k][0]))].join(', ');
+  const t = label || (g.rows[g.rows.length - 1].t === r0.t ? r0.t : `${g.rows[g.rows.length - 1].t}–${r0.t}`);
+  const anyConf = g.rows.some((r) => r.conf);
+  const tags = tagsHtml({ ...r0, dev: g.rows.some((r) => r.dev !== thisDev(ph)) ? (ph ? 'Mac' : 'Phone') : thisDev(ph), src: null, del: r0.del }, ph);
+  const cls = `ar fold ${open ? 'open' : ''} ${anyConf ? 'conf' : ''} ${V.v4 === 'edge' ? 'edge' : ''}`;
+  let head;
+  if (V.v2 === 'compact' || V.v2 === 'table') head = `<div class="${cls} cmp" style="${hv(r0.m)}" data-fold="${g.key}"><span class="tm">${label ? '' : r0.t}</span><span class="ki">${I('layers')}</span><span class="one"><span class="tt">${r0.it}</span> <span class="mu">${g.rows.length} changes · ${kinds}</span></span><span class="chev">${I('chevron-right')}</span></div>`;
+  else head = `<div class="${cls} two" style="${hv(r0.m)}" data-fold="${g.key}"><span class="tile">${I('layers')}</span><div class="tx"><div class="l1"><span class="tt">${r0.it}</span><span class="tm">${t}</span></div><div class="l2"><span class="kl">${g.rows.length} changes</span> · ${kinds}</div>${tags || anyConf ? `<div class="tgs">${tags}${anyConf ? '<span class="tgt"><span class="warn">Conflict inside</span></span>' : ''}</div>` : ''}</div><span class="chev">${I('chevron-right')}</span></div>`;
+  return head + (open ? `<div class="kids">${g.rows.map((r) => rowHtml(r, ph, { nested: true, full: !!label })).join('')}</div>` : '');
+}
+
+/* =====================================================================
+   GROUPING (V3) and DAY HEADINGS (V5)
+   ===================================================================== */
+function groupDay(rows) {
+  if (V.v3 === 'flat' || V.v3 === 'module') return rows.map((r) => ({ r }));
+  const out = [];
+  if (V.v3 === 'burst') rows.forEach((r) => { const g = out[out.length - 1]; if (g && g.rows[0].iid === r.iid && mins(g.rows[g.rows.length - 1].t) - mins(r.t) <= 10) g.rows.push(r); else out.push({ rows: [r] }); });
+  else { const m = new Map(); rows.forEach((r) => { if (!m.has(r.iid)) { const g = { rows: [] }; m.set(r.iid, g); out.push(g); } m.get(r.iid).rows.push(r); }); }
+  return out.map((g) => (g.rows.length === 1 ? { r: g.rows[0] } : { rows: g.rows, key: `${g.rows[0].d}:${g.rows[0].iid}:${g.rows[0].t}` }));
+}
+function dayHead(d, rows, ph, first) {
+  const [n, long, short] = DAYS[d];
+  const f = first ? 'first' : '';
+  switch (V.v5) {
+    case 'none': return '';
+    case 'relative': return `<div class="dh rel ${f}"><h3>${d === '12-03' || d === '12-02' ? n : short}</h3></div>`;
+    case 'mods': {
+      const c = Object.keys(MODS).map((m) => [m, rows.filter((r) => r.m === m).length]).filter((x) => x[1]);
+      return `<div class="dh ${f}"><h3>${n}</h3><small>${long}</small><span class="mc">${c.map(([m, k]) => `<span style="${hv(m)}"><i></i>${MODS[m].n} ${k}</span>`).join('')}</span></div>`;
+    }
+    default: return `<div class="dh ${V.v5 === 'sticky' ? 'sticky' : ''} ${f}"><h3>${n}</h3><small>${long}</small><span class="n">${rows.length}</span></div>`;
+  }
+}
+const tblHead = (ph) => (ph ? `<div class="tblh"><span>Time</span><span>Item · change</span><span>Device</span></div>` : `<div class="tblh"><span>Time</span><span>Module</span><span>Kind</span><span>Item</span><span>Change</span><span>Device</span></div>`);
+function dayBody(dr, ph) {
+  let h = V.v2 === 'table' ? tblHead(ph) : '';
+  if (V.v3 === 'module') Object.keys(MODS).forEach((m) => { const mr = dr.filter((r) => r.m === m); if (!mr.length) return; h += `<div class="msub" style="${hv(m)}">${I(MODS[m].i)} ${MODS[m].n} · ${mr.length}</div>` + mr.map((r) => rowHtml(r, ph)).join(''); });
+  else groupDay(dr).forEach((g) => (h += g.r ? rowHtml(g.r, ph) : foldHtml(g, ph)));
+  return V.v2 === 'rail' ? `<div class="rl">${h}</div>` : h;
+}
+function summary(dr) {
+  const c = (f) => dr.filter(f).length, p = [];
+  const w = c((r) => r.k === 'journal.written'); if (w) p.push(`${w} ${w > 1 ? 'Entries' : 'Entry'} written`);
+  const je = c((r) => r.m === 'journal' && r.k !== 'journal.written'); if (je) p.push(`${je} Entry change${je > 1 ? 's' : ''}`);
+  const td = c((r) => r.k === 'todo.done'); if (td) p.push(`${td} Task${td > 1 ? 's' : ''} done`);
+  const tc = c((r) => r.k === 'todo.created'); if (tc) p.push(`${tc} Task${tc > 1 ? 's' : ''} added`);
+  const to = c((r) => r.m === 'todo' && !['todo.done', 'todo.created'].includes(r.k)); if (to) p.push(`${to} other Task change${to > 1 ? 's' : ''}`);
+  const a = c((r) => r.m === 'ai'); if (a) p.push(`${a} AI`);
+  const s = c((r) => r.m === 'settings'); if (s) p.push(`${s} setting`);
+  return p.join(' · ');
+}
+
+/* =====================================================================
+   LIST and STATES (V13)
+   ===================================================================== */
+const skelRows = (n) => Array.from({ length: n }, (_, i) => `<div class="skr"><span class="a"></span><span class="b"><i style="width:${50 + (i * 13) % 35}%"></i><i style="width:${30 + (i * 17) % 40}%"></i></span></div>`).join('');
+function loadingHtml() { return V.v13 === 'basic' ? `<div class="skb"></div>` : `<div class="dh first"><h3 style="opacity:.4">Today</h3></div>${skelRows(7)}`; }
+function emptyHtml(ph) {
+  const es = `<div class="empty"><span class="tile">${I(ICON16[V.v16])}</span><b>Nothing here yet</b><p>What you do in Journal, Todo and AI shows here, newest first, from every device.</p></div>`;
+  if (V.v13 === 'ghost') return `<div class="ghost">${[R[0], R[1], R[2]].map((r) => rowHtml(r, ph)).join('')}</div><div class="empty" style="padding-top:14px"><b>This is how it will look</b><p>Write an Entry or tick off a Task and it shows here.</p></div>`;
+  return es;
+}
+function filteredHtml() {
+  const n = hiddenCount();
+  if (V.v13 === 'basic') return `<div class="empty"><span class="tile">${I('filter-x')}</span><b>Nothing matches these filters</b><p>Try fewer filters.</p><button class="btn" data-clear>Clear filters</button></div>`;
+  if (V.v13 === 'counts') return `<div class="nomatch">Nothing matches. ${n} rows are hidden by your filters. <button class="linkbtn" data-clear>Clear filters</button></div>`;
+  return `<div class="nomatch">Nothing matches these filters. <button class="linkbtn" data-clear>Clear filters</button></div>`;
+}
+const explainer = () => `<div class="xcard"><span class="tile">${I(ICON16[V.v16])}</span><div style="min-width:0"><b>This is your Activity</b><p>Everything you do in Mnemora, on every device, newest first. Tasks and Entries you had before today show once, on the day they were made, marked “Already existed”.</p><button class="btn" data-gotit>Got it</button></div></div>`;
+function listHtml(ph) {
+  if (STATE === 'loading') return loadingHtml();
+  if (STATE === 'empty') return emptyHtml(ph);
+  const rows = allRows().filter(vis);
+  let pre = '';
+  if (STATE === 'first' && V.v13 === 'explain') pre += explainer();
+  if (F.item) { const r0 = allRows().find((r) => r.iid === F.item); pre += `<div class="ibar">${I('list-filter')}<span>Only <b>${r0.it}</b> · ${rows.length} row${rows.length === 1 ? '' : 's'}</span><button class="clr" data-unitem>Show all</button></div>`; }
+  if (!rows.length) return pre + filteredHtml();
+  if (V.v3 === 'item') {
+    const m = new Map(); rows.forEach((r) => { if (!m.has(r.iid)) m.set(r.iid, []); m.get(r.iid).push(r); });
+    return pre + (V.v2 === 'table' ? tblHead(ph) : '') + [...m.values()].map((g) => (g.length === 1 ? rowHtml(g[0], ph, { full: true }) : foldHtml({ rows: g, key: 'item:' + g[0].iid }, ph, dayTime(g[0])))).join('') + `<div class="endnote">Grouped by item. Day headings are off in this view.</div>`;
+  }
+  if (V.v1 === 'days') return pre + DORDER.map((d) => {
+    const dr = rows.filter((r) => r.d === d); if (!dr.length) return '';
+    const open = EXP.has('day:' + d);
+    return `<div class="dcard"><button class="dch" data-fold="day:${d}"><b>${DAYS[d][0]}</b><small>${DAYS[d][1]}</small><span class="n">${dr.length} ${I(open ? 'chevron-up' : 'chevron-down')}</span></button><p class="dsum">${summary(dr)}</p>${open ? `<div class="dbody">${dayBody(dr, ph)}</div>` : ''}</div>`;
+  }).join('');
+  let h = pre, first = !pre;
+  DORDER.forEach((d) => {
+    const dr = rows.filter((r) => r.d === d); if (!dr.length) return;
+    if (d === '08-02') h += `<div class="gapnote">Earlier: things that already existed when Activity began, on the day they were made</div>`;
+    h += dayHead(d, dr, ph, first) + dayBody(dr, ph); first = false;
+  });
+  return h + `<div class="endnote">That is everything.</div>`;
+}
+
+/* =====================================================================
+   FILTER UI (V6), SEARCH AND DATES (V7)
+   ===================================================================== */
+const cb = (id, on, lab, note = '', cls = '') => `<button class="cb ${on ? 'on' : ''} ${cls}" data-cb="${id}"><span class="bx">${I('check')}</span><span class="lb">${lab}</span>${note ? `<small>${note}</small>` : ''}</button>`;
+const groupKeys = (g) => Object.keys(K).filter((k) => k.startsWith(g + '.'));
+function kindGroups(o = {}) {
+  return KGROUPS.filter(([g]) => !o.only || g === o.only).map(([g, n, ic]) => {
+    const keys = groupKeys(g), on = keys.filter(kindOn).length, open = o.only || OPENSEC === g;
+    const hid = keys.filter((k) => K[k][2]).length;
+    return `<button class="cb ${on === keys.length ? 'on' : on ? 'mix' : ''}" data-kgrp="${g}" style="${hv(g === 'sync' ? 'sync' : g)}"><span class="bx">${I(on === keys.length ? 'check' : on ? 'minus' : 'check')}</span>${o.icons ? `<span class="gi">${I(ic)}</span>` : ''}<span class="lb">${n}</span><small>${on}/${keys.length}${hid && on < keys.length ? ' · ' + hid + ' hidden by default' : ''}</small>${o.only ? '' : `<span class="xp" data-xp="${g}">${I(open ? 'chevron-up' : 'chevron-down')}</span>`}</button>${open ? `<div class="kl2">${keys.map((k) => cb('k:' + k, kindOn(k), K[k][0], K[k][2] ? 'hidden by default' : '')).join('')}</div>` : ''}`;
+  }).join('');
+}
+const modChips = (ph) => `<div class="fwrap" role="radiogroup" aria-label="Module">${[['all', 'All']].concat(Object.keys(MODS).map((m) => [m, MODS[m].n])).map(([v, l]) => `<button class="fc ${F.mod === v ? 'on' : ''}" data-mod="${v}">${l}</button>`).join('')}</div>`;
+function restSections(o = {}) {
+  return `<div class="fsec">Device</div>${cb('dev:Mac', F.dev.Mac, 'Mac', 'this device')}${cb('dev:Phone', F.dev.Phone, 'Phone')}
+  <div class="fsec">Source</div>${['none', 'widget', 'quick', 'sync', 'auto', 'existed'].map((s) => cb('src:' + s, F.src[s], s === 'none' ? 'In the app' : SRC[s][0].toUpperCase() + SRC[s].slice(1))).join('')}
+  ${o.dates ? `<div class="fsec">Date</div>${datesBlock()}` : ''}
+  <div class="fact">${active({ noMod: o.noMod }).length || (!o.noMod && F.mod !== 'all') ? '<button class="clr" data-clear>Clear filters</button>' : '<span></span>'}${o.done ? '<button class="btn pri" data-close>Done</button>' : ''}</div>`;
+}
+function filterSections(o = {}) {
+  let h = '';
+  if (o.tree) h += `<div class="fsec">Modules and kinds</div>${kindGroups({ icons: true })}`;
+  else {
+    if (!o.noMod) h += o.modRadio ? `<div class="fsec">Module</div>${[['all', 'All Modules']].concat(Object.keys(MODS).map((m) => [m, MODS[m].n])).map(([v, l]) => `<button class="pr1 ${F.mod === v ? 'hl' : ''}" data-mod="${v}">${l}</button>`).join('')}` : `<div class="fsec">Module</div>${modChips()}`;
+    h += `<div class="fsec">Kinds</div>${kindGroups()}`;
+  }
+  return h + restSections(o);
+}
+function datesBlock() {
+  if (V.v7 === 'presets') return `<div class="fwrap">${presetChips()}</div>`;
+  if (V.v7 === 'none') return `<div class="fwrap" style="color:var(--muted);font-size:12px">No date filter. Use ⌘K to search Activity.</div>`;
+  return `<div style="padding:0 8px">${calHtml()}</div>`;
+}
+const presetChips = () => ['all', 'today', 'yesterday', '7', '30'].map((v) => `<button class="fc ${F.range === v ? 'on' : ''}" data-range="${v}">${RANGE[v] === 'Any date' ? 'Any date' : RANGE[v].replace('Last ', '')}</button>`).join('') + `<button class="fc ${F.range.startsWith('d:') ? 'on' : ''}" data-ov="date">${F.range.startsWith('d:') ? rangeLabel() : 'Custom…'}</button>`;
+function calHtml() {
+  const wd = ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((x) => `<span class="wd">${x}</span>`).join('');
+  let cells = '';
+  for (let i = 0; i < 35; i++) {
+    const out = i === 0 || i > 31, day = i === 0 ? 30 : i > 31 ? i - 31 : i;
+    const key = i === 0 ? '11-30' : i > 31 ? '01-0' + day : `12-${String(i).padStart(2, '0')}`;
+    const has = R.some((r) => r.d === key);
+    cells += `<button class="c ${out ? 'out' : ''} ${key === '12-03' ? 'today' : ''} ${F.range === 'd:' + key ? 'sel' : ''}" data-day="${key}">${day}<i class="${has ? '' : 'no'}"></i></button>`;
+  }
+  return `<div class="calh"><button class="ib sm" aria-label="Previous month">${I('chevron-left')}</button><b>December 2026</b><button class="ib sm" aria-label="Next month">${I('chevron-right')}</button></div><div class="cal">${wd}${cells}</div>`;
+}
+const searchField = (ph) => `<label class="sf">${I('search')}<input data-search placeholder="Search Activity" value="${F.q.replace(/"/g, '&quot;')}">${F.q ? `<button data-clearq aria-label="Clear">${I('x')}</button>` : ''}</label>`;
+const filtersBtn = (ov) => { const n = active({ noMod: true, noDate: true, noQ: true }).length; return `<button class="fc ${n ? 'on' : ''}" data-ov="${ov}">${I('sliders-horizontal')} Filters${n ? `<span class="bd">${n}</span>` : ''}</button>`; };
+const dateChip = () => `<button class="fc ${F.range !== 'all' ? 'on' : ''}" data-ov="date">${I('calendar')} ${rangeLabel()} ${I('chevron-down')}</button>`;
+function tokensHtml() {
+  const t = [];
+  if (F.mod !== 'all') t.push([`mod`, MODS[F.mod].n.toLowerCase()]);
+  F.only.forEach((k) => t.push(['k:' + k, K[k][0].toLowerCase()]));
+  if (F.dev.Mac !== F.dev.Phone) t.push(['dev', F.dev.Mac ? 'Mac' : 'Phone']);
+  if (F.range !== 'all') t.push(['range', rangeLabel().toLowerCase()]);
+  return `<div class="qb">${I('list-filter')}${t.map(([k, l]) => `<span class="tok">${l}<button class="ib sm" style="width:18px;height:18px;font-size:12px" data-untok="${k}" aria-label="Remove">${I('x')}</button></span>`).join('')}<input data-tokin placeholder="${t.length ? 'Add…' : 'Filter: todo, done, Phone, yesterday…'}" readonly></div>`;
+}
+/* desktop toolbar above the list */
+function toolbarHtml() {
+  const panel = V.v1 === 'panel' || V.v6 === 'tree';
+  let left = '';
+  if (!panel) {
+    if (V.v6 === 'chips') left = (V.v1 === 'tabs' ? '' : modChips().replace('class="fwrap"', 'class="fwrap" style="padding:0"')) + filtersBtn('filters');
+    else if (V.v6 === 'menu') { const a = active({ noDate: V.v7 !== 'none', noQ: true }); left = `<button class="fc ${a.length ? 'on' : ''}" data-ov="fmenu">${I('list-filter')} Filter${a.length ? `<span class="bd">${a.length}</span>` : ''} ${I('chevron-down')}</button>${a.length ? `<span class="fsum trunc">${a.join(' · ')}</span>` : ''}`; }
+    else if (V.v6 === 'tokens') left = tokensHtml();
+    else if (V.v6 === 'chipdd') left = (V.v1 === 'tabs' ? [] : Object.keys(MODS)).map((m) => { const keys = groupKeys(m), on = keys.filter(kindOn).length; const narrowed = F.mod === m || on < keys.length - keys.filter((k) => K[k][2]).length; return `<button class="fc ${narrowed ? 'on' : ''}" data-ov="kdd:${m}" style="${hv(m)}">${MODS[m].n}${on < keys.length - keys.filter((k) => K[k][2]).length ? ` <span class="bd">${on}</span>` : ''} ${I('chevron-down')}</button>`; }).join('') + `<button class="fc ${F.dev.Mac !== F.dev.Phone ? 'on' : ''}" data-ov="kdd:dev">Device ${I('chevron-down')}</button><button class="fc" data-ov="kdd:src">Source ${I('chevron-down')}</button>`;
+  }
+  const clear = !panel && V.v6 !== 'tokens' && active({ noQ: true, noDate: V.v7 !== 'none' }).length ? '<button class="clr" data-clear>Clear</button>' : '';
+  let right = '';
+  if (V.v7 === 'search') right = searchField() + dateChip();
+  else if (V.v7 === 'presets' || V.v7 === 'calendar' || V.v7 === 'jump') right = searchField();
+  else if (V.v7 === 'none') right = `<span class="fsum">Search Activity with ⌘K</span>`;
+  const presets = V.v7 === 'presets' ? `<div class="datesrow">${presetChips()}</div>` : '';
+  return `<div class="tbr">${left}${clear}<span class="sp"></span>${right}</div>${presets}`;
+}
+function stripHtml(ph) {
+  const days = ph ? 7 : 14, out = [];
+  for (let i = days - 1; i >= 0; i--) {
+    const date = 3 - i, key = date >= 1 ? `12-0${date}` : `11-${30 + date}`;
+    const n = R.filter((r) => r.d === key && kindOn(r.k)).length;
+    const wd = ['T', 'W', 'T', 'M', 'S', 'S', 'F'][(i % 7)];
+    out.push(`<button class="s ${F.range === 'd:' + key ? 'on' : ''}" data-day="${key}" title="${n} rows"><b style="--p:${Math.min(85, n * 7)}%;--hgt:${8 + n * 2.4}px"></b>${ph ? wd : (date >= 1 ? date : 30 + date)}</button>`);
+  }
+  return `<div class="striph"><span>Last ${days} days</span><span>${F.range.startsWith('d:') ? `<button class="clr" data-range="all">Show all days</button>` : 'Tap a day to see only it'}</span></div><div class="strip">${out.join('')}</div>`;
+}
+
+/* =====================================================================
+   SIDEBAR, ACTIVITY PAGE (desktop + phone)
+   ===================================================================== */
+const ICON16 = { history: 'history', activity: 'activity', logs: 'logs', timeline: 'tabler:timeline-event', clockrot: 'fa6-solid:clock-rotate-left' };
+function sidebar() {
+  const on = (v) => (VIEW === v ? 'on' : '');
+  const badge = LIVE && !NEWIN && V.v14 === 'badge' ? '<span class="nbadge">3</span>' : '';
+  const synclog = V.v12 === 'log' ? 'Log' : 'Sync log';
+  const syncTree = VIEW === 'synclog' ? `<button class="nav sub">Devices</button><button class="nav sub">Conflicts<span class="n">1</span></button><button class="nav sub on">${synclog}</button>` : '';
+  return `<div class="sb"><div class="tbs"></div><div class="brand"><i></i> Mnemora</div><div class="list">
+    <button class="nav">${I('search')}<span class="lab" style="color:var(--muted)">Search</span><span class="kbd">⌘K</span></button>
+    <div class="seclabel">Modules</div>
+    <button class="nav ${on('home')}" data-nav="home"><span style="color:var(--hue-home)">${I('house')}</span><span class="lab">Home</span></button>
+    <button class="nav ${on('entry')}" data-nav="entry"><span style="color:var(--hue-journal)">${I('notebook-pen')}</span><span class="lab">Journal</span></button>
+    <button class="nav ${on('task')}" data-nav="task"><span style="color:var(--hue-todo)">${I('square-check-big')}</span><span class="lab">Todo</span><span class="n">3</span></button>
+    <button class="nav"><span style="color:var(--hue-ai)">${I('sparkles')}</span><span class="lab">AI</span></button>
+    <button class="nav ${on('activity')}" data-nav="activity"><span style="color:var(--hue-activity)">${I(ICON16[V.v16])}</span><span class="lab">Activity</span>${badge}</button>
+    <div class="spacer"></div>
+    <button class="nav ${VIEW === 'synclog' ? 'cur' : ''}" data-nav="synclog"><span style="color:var(--hue-sync)">${I('refresh-cw')}</span><span class="lab">Sync</span>${VIEW === 'synclog' ? '' : '<span class="nbadge" style="background:var(--hue-sync)">1</span>'}</button>${syncTree}
+    <button class="nav"><span style="color:var(--hue-settings)">${I('settings')}</span><span class="lab">Settings</span></button></div>
+    <div class="foot"><span class="envb">Sandbox</span><span>v0.2.5</span></div></div>`;
+}
+function pillHtml() {
+  if (!LIVE || NEWIN || STATE !== 'rows') return '';
+  if (V.v14 === 'right' || V.v14 === 'badge') return `<button class="npill r" data-npill>${I('arrow-up')} 3 new</button>`;
+  if (V.v14 === 'centre') return `<button class="npill c" data-npill>${I('arrow-up')} 3 new</button>`;
+  return '';
+}
+function liveToast() { return LIVE && !NEWIN && V.v14 === 'toast' && STATE === 'rows' ? `<div class="toast"><span>3 new in Activity</span><button class="btn pri" data-npill>Show</button></div>` : ''; }
+const toastHtml = () => (TOAST ? `<div class="toast"><span>${TOAST}</span><button class="ib sm" data-toastx aria-label="Close">${I('x')}</button></div>` : liveToast());
+
+function activityDesk() {
+  const tabs = V.v1 === 'tabs' ? `<div class="tabs">${[['all', 'All']].concat(Object.keys(MODS).map((m) => [m, MODS[m].n])).map(([v, l]) => `<button class="${F.mod === v ? 'on' : ''}" data-mod="${v}">${l}</button>`).join('')}</div>` : '';
+  const panel = V.v1 === 'panel' || V.v6 === 'tree' ? `<aside class="fpanel">${filterSections({ tree: V.v6 === 'tree', noMod: V.v1 === 'tabs', dates: V.v7 === 'calendar' })}</aside>` : '';
+  let right = '';
+  if (V.v1 === 'split') right = `<aside class="detail">${V.v7 === 'calendar' ? calHtml() : ''}${SEL ? storyHtml(SEL, false, true) : '<p class="hint">Click a row to see that item’s whole story here.</p>'}</aside>`;
+  else if (V.v7 === 'calendar' && !panel) right = `<aside class="rcol">${calHtml()}<p style="margin:0;font-size:12px;color:var(--muted)">Dots mark days with activity. Click a day to see only it.</p></aside>`;
+  const jump = V.v7 === 'jump' && STATE === 'rows' ? `<button class="jpill" data-ov="jumpcal">${I('calendar')} ${F.range.startsWith('d:') ? rangeLabel() : 'Wed 2 Dec'} ${I('chevron-up')}</button>` : '';
+  return `<div class="mn"><div class="tbar"><div class="l"><button class="ib" aria-label="Toggle sidebar">${I('panel-left')}</button><span class="ico">${I(ICON16[V.v16])}</span><h1>Activity</h1></div><span class="sp"></span><div class="r"><button class="ib" aria-label="More">${I('ellipsis')}</button><button class="sbtn">${I('search')} Search… <span class="kbd">⌘K</span></button></div></div>
+  ${tabs}<div class="body">${panel}<div class="scroll" data-list><div class="al">${V.v1 === 'strip' ? stripHtml(false) : ''}${toolbarHtml()}${listHtml(false)}</div></div>${right}${pillHtml()}${jump}</div>${toastHtml()}${overlayHtml(false)}</div>`;
+}
+function phoneFilterArea() {
+  const n = active({ noQ: true }).length;
+  const fdot = n ? '<span class="bdot"></span>' : '';
+  const sumLine = n ? `<div class="sum"><span>${active({ noQ: true }).join(' · ')}</span><button class="clr" data-clear>Clear</button></div>` : '';
+  const srow = PSEARCH ? `<div class="psr">${searchField(true)}</div>` : '';
+  const sBtn = V.v7 === 'none' ? '' : `<button class="ib" data-psearch aria-label="Search">${I('search')}</button>`;
+  const modAll = [['all', 'All']].concat(Object.keys(MODS).map((m) => [m, MODS[m].n]));
+  const tabsOn = V.v1 === 'tabs';
+  switch (V.v8) {
+    case 'scroll':
+      return { act: sBtn, below: srow + `<div class="hs">${tabsOn ? '' : modAll.map(([v, l]) => `<button class="fc ${F.mod === v ? 'on' : ''}" data-mod="${v}">${l}</button>`).join('')}${filtersBtn('fsheet')}${V.v7 === 'none' ? '' : `<button class="fc ${F.range !== 'all' ? 'on' : ''}" data-ov="fsheet">${I('calendar')} ${rangeLabel()}</button>`}</div>` };
+    case 'collapse':
+      return { act: sBtn + (V.v7 === 'none' ? '' : `<button class="ib" data-ov="fsheet" aria-label="Date">${I('calendar')}</button>`), below: srow + `<div class="pfa">${tabsOn ? '' : modAll.map(([v, l]) => `<button class="fc ${F.mod === v ? 'on' : ''}" data-mod="${v}">${l}</button>`).join('')}${filtersBtn('fsheet')}</div>` };
+    case 'segmented':
+      return { act: sBtn + `<button class="ib" data-ov="fsheet" aria-label="Filters">${I('sliders-horizontal')}${fdot}</button>`, below: srow + (tabsOn ? '' : `<div class="segc">${modAll.slice(0, 4).map(([v, l]) => `<button class="${F.mod === v ? 'on' : ''}" data-mod="${v}">${l}</button>`).join('')}</div>`) + sumLine };
+    case 'bottom':
+      return { act: sBtn, below: srow, bottom: `<div class="bbar"><button class="fc ${F.mod !== 'all' ? 'on' : ''}" data-ov="fsheet">${I('layout-grid')}<span>${F.mod === 'all' ? 'All' : MODS[F.mod].n}</span></button>${filtersBtn('fsheet')}${V.v7 === 'none' ? '' : `<button class="fc ${F.range !== 'all' ? 'on' : ''}" data-ov="fsheet">${I('calendar')}<span>${rangeLabel()}</span></button>`}</div>` };
+    default:
+      return { act: sBtn + `<button class="ib" data-ov="fsheet" aria-label="Filters">${I('sliders-horizontal')}${fdot}</button>`, below: srow + sumLine };
+  }
+}
+function activityPhone() {
+  const fa = phoneFilterArea();
+  const tabs = V.v1 === 'tabs' ? `<div class="tabs">${[['all', 'All']].concat(Object.keys(MODS).map((m) => [m, MODS[m].n])).map(([v, l]) => `<button class="${F.mod === v ? 'on' : ''}" data-mod="${v}">${l}</button>`).join('')}</div>` : '';
+  return `<div class="phh"><div class="lg">${I(ICON16[V.v16])}<h1>Activity</h1></div><div class="ac">${fa.act}</div></div>${fa.below}${tabs}
+  <div class="mn" style="flex:1"><div class="body"><div class="scroll" data-list><div class="al">${V.v1 === 'strip' ? stripHtml(true) : ''}${listHtml(true)}</div></div>${pillHtml()}${V.v7 === 'jump' && STATE === 'rows' ? `<button class="jpill" data-ov="fsheet">${I('calendar')} Wed 2 Dec</button>` : ''}</div>${toastHtml()}</div>${fa.bottom || ''}`;
+}
+/* =====================================================================
+   STORY (one item's History), OPENING ITEMS
+   ===================================================================== */
+let OF = 'd', SCROLLTOP = false;
+function storyHtml(iid, ph, inPane) {
+  const rows = allRows().filter((r) => r.iid === iid); if (!rows.length) return '';
+  const r0 = rows[0];
+  return `<div class="sth" style="${hv(r0.m)}"><span class="tile">${I(MODS[r0.m].i)}</span><div class="tx"><b class="${r0.del ? 'strike' : ''}">${r0.it}</b><small>${MODS[r0.m].n} · History · ${rows.length} change${rows.length > 1 ? 's' : ''}</small></div>${inPane ? '' : `<button class="ib sm" data-close aria-label="Close">${I('x')}</button>`}</div>
+  <div class="acts">${r0.del ? `<button class="btn">${I('undo-2')} Restore</button>` : `<button class="btn pri" data-openitem="${r0.id}">${I('arrow-up-right')} Open</button>`}${F.item === iid ? '' : `<button class="btn" data-onlyitem="${iid}">Show only this in the list</button>`}</div>
+  <div class="story">${rows.map((r) => `<div class="sr" style="${hv(r.m)}"><span class="nd">${I(K[r.k][1])}</span><div><span class="kl">${K[r.k][0]}</span>${r.ch ? ' · ' + r.ch : ''} ${rsvHtml(r)}<small>${dayTime(r)} · ${r.dev}${r.src ? ' · ' + SRC[r.src] : ''}</small></div></div>`).join('')}</div>`;
+}
+function openItem(r, of) {
+  O = null; OF = of;
+  if (r.del) { TOAST = `“${r.it}” was deleted. <button class="linkbtn">Restore</button>`; return; }
+  if (r.k.startsWith('todo.list')) TOAST = `Opens the List “${r.it}” in Todo.`;
+  else if (r.m === 'todo') { O = 'task'; OP = r.iid; }
+  else if (r.m === 'journal') TOAST = `Opens the Entry on its Page (${r.it.replace('Entry on ', '')}). Back returns here.`;
+  else if (r.m === 'ai') TOAST = `Opens the Conversation “${r.it}”.`;
+  else TOAST = 'Opens Settings › General at “Week starts on”.';
+}
+function rowClick(r, e, ph, of) {
+  if (V.v1 === 'split') { if (!ph) SEL = r.iid; else { O = 'story'; OP = r.iid; OF = of; } return; }
+  switch (V.v9) {
+    case 'open': return openItem(r, of);
+    case 'expand': EXPROW = EXPROW === r.id ? null : r.id; return;
+    case 'panel': O = 'story'; OP = r.iid; OF = of; return;
+    case 'split': if (e.target.closest('.tt') || V.v2 === 'sentence' && e.target.closest('b')) return openItem(r, of); F.item = r.iid; return;
+    case 'menu': return openItem(r, of);
+  }
+}
+
+/* =====================================================================
+   TASK SHEET HISTORY (V10)
+   ===================================================================== */
+const hText = (r) => `${K[r.k][0]}${r.ch ? ': ' + r.ch : ''}`;
+const stamp = (r) => (r.d === '12-03' ? r.t : `${DAYS[r.d][2].slice(0, 3)} ${r.t}`);
+const dvTag = (r, ph) => (r.dev !== thisDev(ph) || r.src ? ` <span class="dv">· ${r.dev !== thisDev(ph) ? r.dev : ''}${r.dev !== thisDev(ph) && r.src ? ' · ' : ''}${r.src ? SRC[r.src] : ''}</span>` : '');
+const hLine = (r, ph) => `<div class="hl"><iconify-icon icon="lucide:${K[r.k][1]}"></iconify-icon><span>${hText(r)}${dvTag(r, ph)} ${rsvHtml(r)}</span><small>${stamp(r)}</small></div>`;
+function historyHtml(rows, ph) {
+  const n = rows.length;
+  const head = (btn = '') => `<h6>${I('history')} History${btn}</h6>`;
+  switch (V.v10) {
+    case 'rail': return `<section class="hsec">${head()}<div class="story">${rows.map((r) => `<div class="sr" style="${hv('todo')}"><span class="nd">${I(K[r.k][1])}</span><div>${hText(r)} ${rsvHtml(r)}<small>${stamp(r)} · ${r.dev}${r.src ? ' · ' + SRC[r.src] : ''}</small></div></div>`).join('')}</div></section>`;
+    case 'same': return `<section class="hsec">${head()}${rows.map((r) => rowHtml(r, ph, { nested: true, full: true })).join('')}</section>`;
+    case 'fold': return `<section class="hsec">${head()}<button class="hfold" data-hall>${I(HALL ? 'chevron-down' : 'chevron-right')}<span><b class="kl">${n} changes</b> · latest: ${hText(rows[0])}</span></button>${HALL ? rows.map((r) => hLine(r, ph)).join('') : ''}</section>`;
+    case 'last5': return `<section class="hsec">${head()}${rows.slice(0, 5).map((r) => hLine(r, ph)).join('')}${n > 5 ? `<button class="linkbtn" style="align-self:flex-start;margin:4px" data-seeall="${rows[0].iid}">See all ${n} in Activity →</button>` : ''}</section>`;
+    default: return `<section class="hsec">${head(n > 1 ? `<button data-hall>${HALL ? 'Hide' : 'Show all ' + n}</button>` : '')}${(HALL ? rows : rows.slice(0, 1)).map((r) => hLine(r, ph)).join('')}</section>`;
+  }
+}
+function taskSheetHtml(iid, ph) {
+  const rows = allRows().filter((r) => r.iid === iid);
+  const r0 = rows[0], hdfc = iid === 'i-hdfc';
+  const chips = hdfc ? [['calendar', 'Fri 4 Dec'], ['folder', 'Work'], ['flag', 'P1']] : [['calendar', 'Today'], ['folder', r0.ch.includes('Errands') ? '🛒 Errands' : 'Home'], ['flag', 'P4']];
+  return `<div class="grip"></div><div class="tsh"><span class="ck"></span><b>${r0.it}</b><button class="ib sm" data-close aria-label="Close">${I('x')}</button></div>
+  <div class="tchips">${chips.map((c) => `<span class="chip">${I(c[0])} ${c[1]}</span>`).join('')}</div>
+  ${hdfc ? `<div class="tnote">Need the old card number and a copy of ID.</div><div class="tcom"><small>Comment · Wed 13:00</small>Called at 3, they need the old card number and a copy of ID…</div>` : ''}
+  ${historyHtml(rows, ph)}`;
+}
+const todoBg = () => `<div class="todo-bg al" style="max-width:720px">${['Call HDFC about card', 'Pay rent', 'Water plants', 'Book dentist'].map((t) => `<div class="tr"><span class="dm"></span>${t}</div>`).join('')}</div>`;
+
+/* =====================================================================
+   JOURNAL ENTRY ⋯ ▸ HISTORY (V11)
+   ===================================================================== */
+function entryHist(inline) {
+  const rows = allRows().filter((r) => r.iid === 'e-wed1');
+  return `${inline ? '' : `<div class="sth" style="${hv('journal')}"><span class="tile">${I('history')}</span><div class="tx"><b>History of this Entry</b><small>Wed 2 Dec Page · ${rows.length} changes</small></div><button class="ib sm" data-ehclose aria-label="Close">${I('x')}</button></div>`}<div class="story">${rows.map((r) => `<div class="sr" style="${hv('journal')}"><span class="nd">${I(K[r.k][1])}</span><div><span class="kl">${K[r.k][0]}</span>${r.ch ? ' · ' + r.ch : ''}<small>${dayTime(r)} · ${r.dev}</small></div></div>`).join('')}</div>${inline ? `<button class="linkbtn" data-ehclose>Hide history</button>` : `<button class="linkbtn" style="align-self:flex-start" data-onlyitem="e-wed1">See it in Activity →</button>`}`;
+}
+function entryBody() {
+  const menu = EMENU && !EHIST ? `<div class="rmenu"><button class="pr1">${I('pencil')} Edit</button><button class="pr1">${I('calendar-days')} Move to another day</button><button class="pr1 hl" data-ehist>${I('history')} History</button><button class="pr1">${I('copy')} Copy</button><button class="pr1 danger">${I('trash-2')} Delete</button></div>` : '';
+  const inl = EHIST && V.v11 === 'inline' ? `<div class="einl">${entryHist(true)}</div>` : '';
+  return `<div class="jpage"><h2>Wednesday 2 Dec</h2><div class="ent ${EMENU || EHIST ? 'on' : ''}"><small>08:50 · 232 words</small>Slept badly, lunch with Anika at the new place by the station. Going to bed early tonight.<button class="ib sm em" data-emenu aria-label="Entry actions">${I('ellipsis')}</button>${menu}</div>${inl}<div class="ent"><small>Written Thu 3 Dec, 10:15 · 60 words</small>Forgot to write last night: dinner with Ravi…<button class="ib sm em" aria-label="Entry actions">${I('ellipsis')}</button></div></div>`;
+}
+function entryOverlay(ph) {
+  if (!EHIST || V.v11 === 'inline' || V.v11 === 'jump') return '';
+  const inner = entryHist(false);
+  if (ph || V.v11 === 'sheet') return `<div class="scrim" data-ehclose></div><div class="sheet"><div class="grip"></div>${inner}</div>`;
+  if (V.v11 === 'popover') return `<div class="catch" data-ehclose></div><div class="pop" style="top:150px;right:calc(50% - 340px);width:340px;padding:12px">${inner}</div>`;
+  return `<div class="drawer">${inner}</div>`;
+}
+
+/* =====================================================================
+   HOME CARD (V15)
+   ===================================================================== */
+function sentenceToday(rows) {
+  const c = (f) => rows.filter(f).length, p = [];
+  const w = c((r) => r.k === 'journal.written'); if (w) p.push(`${w} ${w > 1 ? 'Entries' : 'Entry'} written`);
+  const d = c((r) => r.k === 'todo.done'); if (d) p.push(`${d} Task${d > 1 ? 's' : ''} done`);
+  const a = c((r) => r.k === 'todo.created'); if (a) p.push(`${a} added`);
+  const q = c((r) => r.k === 'ai.asked'); if (q) p.push(`${q} question${q > 1 ? 's' : ''} asked`);
+  return p.join(', ') || 'nothing yet';
+}
+function homeBody() {
+  const today = allRows().filter((r) => r.d === '12-03' && kindOn(r.k));
+  const tile = `<span class="htile" style="--h:var(--hue-activity)">${I(ICON16[V.v16])}</span>`;
+  const open = `<button class="btn" data-nav="activity">Open</button>`;
+  let card = '';
+  switch (V.v15) {
+    case 'counts': { const c = Object.keys(MODS).map((m) => [m, today.filter((r) => r.m === m).length]).filter((x) => x[1]); card = `<div class="hcard">${tile}<div class="bd"><span class="ttl">Activity</span><span class="sub">Today so far</span><div class="tgs">${c.map(([m, n]) => `<span class="tg" style="${hv(m)}"><i class="d"></i>${MODS[m].n} ${n}</span>`).join('')}</div></div>${open}</div>`; break; }
+    case 'last5': card = `<div class="hcard">${tile}<div class="bd"><span class="ttl">Activity</span>${allRows().filter((r) => kindOn(r.k)).slice(0, 5).map((r) => `<div class="hmini" style="${hv(r.m)}"><span class="t">${r.d === '12-03' ? r.t : 'Wed'}</span><span style="color:var(--h)">${I(K[r.k][1])}</span><span class="x"><b style="font-weight:600">${r.it}</b> <span style="color:var(--muted)">${K[r.k][0]}</span></span></div>`).join('')}</div>${open}</div>`; break;
+    case 'sentence': card = `<div class="hcard">${tile}<div class="bd"><span class="ttl">Activity</span><span class="sub">Today so far: ${sentenceToday(today)}.</span></div>${open}</div>`; break;
+    case 'week': { const ds = [['F', '11-27'], ['S', '11-28'], ['S', '11-29'], ['M', '11-30'], ['T', '12-01'], ['W', '12-02'], ['T', '12-03']]; card = `<div class="hcard">${tile}<div class="bd"><span class="ttl">Activity · this week</span><div class="wk">${ds.map(([l, k]) => { const n = allRows().filter((r) => r.d === k && kindOn(r.k)).length; return `<span class="s" title="${n}"><b style="height:${3 + n * 2.6}px"></b>${l}</span>`; }).join('')}</div><span class="sub">24 things done this week · busiest Wed</span></div>${open}</div>`; break; }
+  }
+  return `<div class="home"><div class="hero"><b>Good morning, Hemang</b><span>Thursday 3 December · 10:40</span></div>
+  <div class="hcard" style="${hv('journal')}"><span class="htile">${I('notebook-pen')}</span><div class="bd"><span class="ttl">Journal</span><span class="sub">Nothing written today</span></div><button class="btn pri">Write</button></div>
+  <div class="hcard" style="${hv('todo')}"><span class="htile">${I('square-check-big')}</span><div class="bd"><span class="ttl">Todo</span><span class="sub">2 due today · 1 overdue</span></div><button class="btn">Add</button></div>${card}</div>`;
+}
+
+/* =====================================================================
+   SYNC LOG (V12)
+   ===================================================================== */
+function synclogBody() {
+  const both = V.v12 === 'both';
+  const note = V.v12 === 'note' || both ? `<div class="snote">${I('info')}<span style="flex:1;min-width:0">Changes to your Tasks and Entries are in Activity.</span><button class="slink" data-nav="activity">Open Activity →</button></div>` : '';
+  const lk = (txt, attr) => (V.v12 === 'links' || both ? `<small><button class="slink" ${attr}>${txt} →</button></small>` : '');
+  const r = (ic, txt, tm, extra = '') => `<div class="slrow"><span class="sti">${I(ic)}</span><div class="tx">${txt}${extra}</div><span class="tm">${tm}</span></div>`;
+  return `<div class="al" style="max-width:760px">${note}<div class="dh first"><h3>Today</h3><small>Thursday 3 Dec</small></div>
+  ${r('arrow-left-right', 'Synced with <b>Phone</b> · 3 in, 0 out', '09:41', lk('3 changes from Phone · see them in Activity', 'data-slink="today"'))}
+  <div class="dh"><h3>Yesterday</h3><small>Wednesday 2 Dec</small></div>
+  ${r('git-merge', '1 conflict needs you · <button class="slink">Review</button>', '14:05', lk('Call HDFC about card in Activity', 'data-onlyitem="i-hdfc"'))}
+  ${r('arrow-left-right', 'Synced with <b>Phone</b> · 9 in, 4 out', '14:05', lk('13 changes · see them in Activity', 'data-slink="yesterday"'))}
+  ${r('wifi-off', 'Connection to Phone lost; retrying', '13:20')}
+  <div class="dh"><h3>Monday</h3><small>30 Nov</small></div>
+  ${r('link', 'Paired with <b>Phone</b>', '09:58')}</div>`;
+}
+
+/* =====================================================================
+   OVERLAYS (Popover on desktop, Sheet on phone)
+   ===================================================================== */
+const SUGG = [['mod:journal', 'journal', 'Module'], ['mod:todo', 'todo', 'Module'], ['mod:ai', 'ai', 'Module'], ['k:todo.done', 'done', 'Kind'], ['k:todo.moved', 'moved', 'Kind'], ['k:todo.due', 'due', 'Kind'], ['k:journal.edited', 'edited (Journal)', 'Kind'], ['dev:Phone', 'Phone', 'Device'], ['dev:Mac', 'Mac', 'Device'], ['range:yesterday', 'yesterday', 'Date'], ['range:7', 'last 7 days', 'Date']];
+function overlayHtml(ph) {
+  if (!O || OF !== (ph ? 'p' : 'd')) return '';
+  const sheet = (inner) => `<div class="scrim" data-close></div><div class="sheet"><div class="grip"></div>${inner}</div>`;
+  const pop = (cls, inner, w) => (ph ? sheet(inner) : `<div class="catch" data-close></div><div class="pop ${cls}" ${w ? `style="width:${w}px"` : ''}>${inner}</div>`);
+  const title = (t) => `<div class="popt">${t}<button class="ib sm" data-close aria-label="Close">${I('x')}</button></div>`;
+  const phoneNoMod = V.v1 === 'tabs' || V.v8 === 'scroll' || V.v8 === 'collapse';
+  switch (O) {
+    case 'fsheet': return sheet(title('Filters') + filterSections({ noMod: phoneNoMod, dates: V.v7 !== 'none', done: true }));
+    case 'filters': return pop('at-l', title('Filters') + filterSections({ noMod: true }));
+    case 'fmenu': return pop('at-l', filterSections({ modRadio: true, noMod: V.v1 === 'tabs' }));
+    case 'kdd':
+      if (OP === 'dev') return pop('at-l', title('Device') + cb('dev:Mac', F.dev.Mac, 'Mac', 'this device') + cb('dev:Phone', F.dev.Phone, 'Phone'), 240);
+      if (OP === 'src') return pop('at-l', title('Source') + ['none', 'widget', 'quick', 'sync', 'auto', 'existed'].map((s) => cb('src:' + s, F.src[s], s === 'none' ? 'In the app' : SRC[s])).join(''), 240);
+      return pop('at-l', title(MODS[OP].n) + `<button class="pr1 ${F.mod === OP ? 'hl' : ''}" data-mod="${F.mod === OP ? 'all' : OP}">${I(F.mod === OP ? 'layers' : 'filter')} ${F.mod === OP ? 'Show all Modules' : 'Only ' + MODS[OP].n}</button>` + kindGroups({ only: OP }));
+    case 'tokens': return pop('at-l', title('Add a filter') + SUGG.map(([k, l, g]) => `<button class="pr1" data-tok="${k}"><span style="flex:1">${l}</span><small style="color:var(--faint);font-size:12px">${g}</small></button>`).join(''));
+    case 'date': return pop('at-r', title('Date') + `<div class="fwrap" style="padding:0 0 8px">${['all', 'today', 'yesterday', '7'].map((v) => `<button class="fc ${F.range === v ? 'on' : ''}" data-range="${v}">${RANGE[v]}</button>`).join('')}</div>` + calHtml(), 290);
+    case 'jumpcal': return pop('at-br', title('Jump to a day') + calHtml(), 290);
+    case 'story': return ph ? sheet(storyHtml(OP, ph)) : `<div class="drawer">${storyHtml(OP, ph)}</div>`;
+    case 'task': return `<div class="scrim" data-close></div><div class="sheet">${taskSheetHtml(OP, ph)}</div>`;
+  }
+  return '';
+}
+
+/* =====================================================================
+   PAGES, RENDER
+   ===================================================================== */
+const tbarOf = (icon, hue, title) => `<div class="tbar"><div class="l"><button class="ib" aria-label="Toggle sidebar">${I('panel-left')}</button><span class="ico" style="color:var(${hue})">${I(icon)}</span><h1>${title}</h1></div><span class="sp"></span><div class="r"><button class="sbtn">${I('search')} Search… <span class="kbd">⌘K</span></button></div></div>`;
+function deskPage() {
+  switch (VIEW) {
+    case 'home': return `<div class="mn">${tbarOf('house', '--hue-home', 'Home')}<div class="body"><div class="scroll">${homeBody()}</div></div>${toastHtml()}</div>`;
+    case 'task': return `<div class="mn">${tbarOf('folder', '--hue-todo', 'Work')}<div class="body"><div class="scroll">${todoBg()}</div></div><div class="scrim"></div><div class="sheet">${taskSheetHtml('i-hdfc', false)}</div>${toastHtml()}</div>`;
+    case 'entry': return `<div class="mn">${tbarOf('notebook-pen', '--hue-journal', 'Journal')}<div class="body"><div class="scroll">${entryBody()}</div></div>${entryOverlay(false)}${toastHtml()}</div>`;
+    case 'synclog': return `<div class="mn">${tbarOf('refresh-cw', '--hue-sync', V.v12 === 'log' ? 'Log' : 'Sync log')}<div class="body"><div class="scroll">${synclogBody()}</div></div>${toastHtml()}</div>`;
+    default: return activityDesk();
+  }
+}
+function tabbar(t) {
+  const b = LIVE && !NEWIN && V.v14 === 'badge' ? '<span class="tb-b"></span>' : '';
+  return `<div class="tabbar">${[['home', 'house', 'Home', '--hue-home'], ['entry', 'notebook-pen', 'Journal', '--hue-journal'], ['task', 'square-check-big', 'Todo', '--hue-todo'], ['ai', 'sparkles', 'AI', '--hue-ai']].map(([v, i, l, h]) => `<button class="${t === v ? 'on' : ''}" data-nav="${v === 'ai' ? '' : v}"><span style="color:${t === v ? `var(${h})` : 'inherit'}">${I(i)}</span>${l}</button>`).join('')}<button class="${t === 'more' ? 'on' : ''}"><span style="color:${t === 'more' ? 'var(--accent)' : 'inherit'}">${I('ellipsis')}</span>More${b}</button></div>`;
+}
+const phh = (icon, hue, title, act = '') => `<div class="phh"><div class="lg"><span style="color:var(${hue});font-size:24px;display:grid">${I(icon)}</span><h1>${title}</h1></div><div class="ac">${act}</div></div>`;
+function phonePage() {
+  let inner = '', tab = 'more', ov = '';
+  switch (VIEW) {
+    case 'home': inner = phh('house', '--hue-home', 'Home') + `<div class="mn" style="flex:1"><div class="body"><div class="scroll">${homeBody()}</div></div>${toastHtml()}</div>`; tab = 'home'; break;
+    case 'task': inner = phh('folder', '--hue-todo', 'Work') + `<div class="mn" style="flex:1"><div class="body"><div class="scroll">${todoBg()}</div></div></div>`; ov = `<div class="scrim"></div><div class="sheet">${taskSheetHtml('i-hdfc', true)}</div>`; tab = 'task'; break;
+    case 'entry': inner = phh('notebook-pen', '--hue-journal', 'Journal') + `<div class="mn" style="flex:1"><div class="body"><div class="scroll">${entryBody()}</div></div>${toastHtml()}</div>`; ov = entryOverlay(true); tab = 'entry'; break;
+    case 'synclog': inner = phh('refresh-cw', '--hue-sync', 'Sync') + `<div class="segc"><button>Devices</button><button>Conflicts 1</button><button class="on">${V.v12 === 'log' ? 'Log' : 'Sync log'}</button></div><div class="mn" style="flex:1"><div class="body"><div class="scroll">${synclogBody()}</div></div>${toastHtml()}</div>`; break;
+    default: inner = activityPhone(); ov = overlayHtml(true);
+  }
+  return `<div class="status"><span>10:40</span><span>${I('signal')} ${I('wifi')} ${I('battery-full')}</span></div>${inner}${tabbar(tab)}${ov}`;
+}
+function render() {
+  const keep = SCROLLTOP ? [0, 0] : [...document.querySelectorAll('[data-list]')].map((s) => s.scrollTop);
+  const attrs = `data-v16h="${V.v16h}"`;
+  document.getElementById('desk').innerHTML = `<div class="desk mx" ${attrs}>${sidebar()}${deskPage()}</div>`;
+  document.getElementById('phone').innerHTML = `<div class="phone mx" ${attrs}>${phonePage()}</div>`;
+  const lists = document.querySelectorAll('[data-list]');
+  if (LIVE && !NEWIN && STATE === 'rows' && VIEW === 'activity') lists.forEach((s) => (s.scrollTop = 320));
+  else lists.forEach((s, i) => (s.scrollTop = keep[i] || 0));
+  SCROLLTOP = false;
+  bind(); picksHtml();
+  document.getElementById('scenNote').innerHTML = noteText();
+}
+function noteText() {
+  if (VIEW === 'home') return '<b>Home.</b> The Activity card follows V15. Click Open to go to Activity.';
+  if (VIEW === 'task') return '<b>Task sheet of “Call HDFC about card”.</b> Its History follows V10. It has 7 rows: created on Phone with Quick add, moved, due, priority, a comment, a title edit and a conflict.';
+  if (VIEW === 'entry') return '<b>Journal Page, Wed 2 Dec.</b> Click the ⋯ on the first Entry, then History. What opens follows V11.';
+  if (VIEW === 'synclog') return '<b>Sync log</b> (was Sync’s Activity page). Follows V12. It keeps sessions, pairing and failures.';
+  const s = { rows: 'Rows', loading: 'Loading (V13)', empty: 'Empty: nothing was ever done (V13)', filtered: 'Filtered out: AI + Phone only, which matches nothing (V13)', first: 'First open after Activity arrives (V13)' }[STATE];
+  return `<b>Activity · ${s}.</b> Click rows (V9), the folds (V3), the chips and Filters (V6), the date chip (V7), and on the phone the header icons (V8). ${LIVE ? '<b>Live:</b> 3 new rows arrived while you were scrolled down (V14).' : ''} The phone treats Phone as “this device”, so with V4 “only non-default tags” each frame hides its own device.`;
+}
+
+/* =====================================================================
+   EVENTS
+   ===================================================================== */
+function goActivity(iid) { F = F0(); F.item = iid; VIEW = 'activity'; O = null; EHIST = false; STATE = 'rows'; syncSeg(); render(); }
+function applyTok(t) {
+  const [a, v] = [t.slice(0, t.indexOf(':')), t.slice(t.indexOf(':') + 1)];
+  if (a === 'mod') F.mod = v; else if (a === 'k') { if (!F.only.includes(v)) F.only.push(v); } else if (a === 'dev') F.dev = { Mac: v === 'Mac', Phone: v === 'Phone' }; else if (a === 'range') F.range = v;
+}
+function removeTok(t) {
+  if (t === 'mod') F.mod = 'all'; else if (t.startsWith('k:')) F.only = F.only.filter((k) => k !== t.slice(2)); else if (t === 'dev') F.dev = { Mac: true, Phone: true }; else if (t === 'range') F.range = 'all';
+}
+function handle(e, ph) {
+  const t = (s) => e.target.closest(s), of = ph ? 'p' : 'd';
+  let x;
+  if ((x = t('[data-toastx]'))) { TOAST = null; return render(); }
+  if ((x = t('[data-ehclose]'))) { EHIST = false; EMENU = false; return render(); }
+  if ((x = t('[data-xp]'))) { OPENSEC = OPENSEC === x.dataset.xp ? null : x.dataset.xp; return render(); }
+  if ((x = t('[data-kgrp]'))) { const keys = groupKeys(x.dataset.kgrp), all = keys.every(kindOn); keys.forEach((k) => (F.kinds[k] = !all)); return render(); }
+  if ((x = t('[data-cb]'))) { const s = x.dataset.cb, a = s.slice(0, s.indexOf(':')), v = s.slice(s.indexOf(':') + 1); if (a === 'k') F.kinds[v] = !kindOn(v); else if (a === 'dev') F.dev[v] = !F.dev[v]; else F.src[v] = !F.src[v]; return render(); }
+  if ((x = t('[data-mod]'))) { F.mod = x.dataset.mod; return render(); }
+  if ((x = t('[data-clear]'))) { F = F0(); if (STATE === 'filtered') { STATE = 'rows'; syncSeg(); } return render(); }
+  if ((x = t('[data-clearq]'))) { e.preventDefault(); F.q = ''; return render(); }
+  if ((x = t('[data-range]'))) { F.range = x.dataset.range; return render(); }
+  if ((x = t('[data-day]'))) { const k = 'd:' + x.dataset.day; F.range = F.range === k ? 'all' : k; if (O === 'jumpcal' || O === 'date') O = null; return render(); }
+  if ((x = t('[data-tok]'))) { applyTok(x.dataset.tok); O = null; return render(); }
+  if ((x = t('[data-untok]'))) { removeTok(x.dataset.untok); return render(); }
+  if ((x = t('[data-tokin]'))) { O = 'tokens'; OF = of; return render(); }
+  if ((x = t('[data-close]'))) { O = null; OP = null; return render(); }
+  if ((x = t('[data-ov]'))) { const [o, p] = x.dataset.ov.split(':'); if (ph) O = 'fsheet'; else O = O === o && OP === (p || null) ? null : o; OP = p || null; OF = of; return render(); }
+  if ((x = t('[data-npill]'))) { NEWIN = true; SCROLLTOP = true; return render(); }
+  if ((x = t('[data-hall]'))) { HALL = !HALL; return render(); }
+  if ((x = t('[data-seeall]'))) return goActivity(x.dataset.seeall);
+  if ((x = t('[data-emenu]'))) { EMENU = !EMENU; EHIST = false; return render(); }
+  if ((x = t('[data-ehist]'))) { EMENU = false; if (V.v11 === 'jump') return goActivity('e-wed1'); EHIST = true; return render(); }
+  if ((x = t('[data-psearch]'))) { PSEARCH = !PSEARCH; return render(); }
+  if ((x = t('[data-gotit]'))) { STATE = 'rows'; syncSeg(); return render(); }
+  if ((x = t('[data-unitem]'))) { F.item = null; return render(); }
+  if ((x = t('[data-onlyitem]'))) return goActivity(x.dataset.onlyitem);
+  if ((x = t('[data-slink]'))) { F = F0(); F.dev.Mac = false; F.range = x.dataset.slink; VIEW = 'activity'; syncSeg(); return render(); }
+  if ((x = t('[data-openitem]'))) { openItem(byId(x.dataset.openitem), of); return render(); }
+  if ((x = t('[data-mact]'))) { const [a, id] = x.dataset.mact.split(':'); const r = byId(id); MENUROW = null; if (a === 'open') openItem(r, of); else if (a === 'only') F.item = r.iid; else TOAST = `Copied: “${r.it} · ${K[r.k][0]}${r.ch ? ' · ' + r.ch : ''}”`; return render(); }
+  if ((x = t('[data-rmenu]'))) { MENUROW = MENUROW === x.dataset.rmenu ? null : x.dataset.rmenu; return render(); }
+  if ((x = t('[data-resolve]'))) { TOAST = 'Opens Sync › Conflicts with this Task’s Compare open.'; return render(); }
+  if ((x = t('[data-fold]'))) { const k = x.dataset.fold; if (EXP.has(k)) EXP.delete(k); else EXP.add(k); return render(); }
+  if ((x = t('[data-row]'))) { MENUROW = null; rowClick(byId(x.dataset.row), e, ph, of); return render(); }
+  if ((x = t('[data-nav]'))) { if (!x.dataset.nav) return; VIEW = x.dataset.nav; O = null; syncSeg(); return render(); }
+}
+function bind() {
+  const d = document.querySelector('#desk .desk'), p = document.querySelector('#phone .phone');
+  d.onclick = (e) => handle(e, false); p.onclick = (e) => handle(e, true);
+  [['desk', d], ['phone', p]].forEach(([id, root]) => (root.oninput = (e) => {
+    if (!e.target.matches('[data-search]')) return;
+    F.q = e.target.value; render();
+    const inp = document.querySelector(`#${id} [data-search]`); if (inp) { inp.focus(); inp.setSelectionRange(F.q.length, F.q.length); }
+  }));
+}
+function syncSeg() {
+  document.querySelectorAll('#view button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === VIEW));
+  document.querySelectorAll('#state button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.s === STATE));
+  document.querySelectorAll('#live button').forEach((b) => b.setAttribute('aria-pressed', (b.dataset.l === '1') === LIVE));
+}
+document.querySelectorAll('#view button').forEach((b) => (b.onclick = () => { VIEW = b.dataset.v; O = null; if (VIEW === 'entry') { EMENU = true; EHIST = false; } syncSeg(); render(); }));
+document.querySelectorAll('#state button').forEach((b) => (b.onclick = () => { STATE = b.dataset.s; VIEW = 'activity'; O = null; F = F0(); if (STATE === 'filtered') { F.mod = 'ai'; F.dev.Mac = false; } syncSeg(); render(); }));
+document.querySelectorAll('#live button').forEach((b) => (b.onclick = () => { LIVE = b.dataset.l === '1'; NEWIN = LIVE && V.v14 === 'fade'; VIEW = 'activity'; if (LIVE) STATE = 'rows'; syncSeg(); render(); }));
+document.querySelectorAll('#theme button').forEach((b) => (b.onclick = () => { document.body.dataset.mtheme = b.dataset.t; document.querySelectorAll('#theme button').forEach((x) => x.setAttribute('aria-pressed', x === b)); cardsHtml(); }));
+document.getElementById('reset').onclick = () => { F = F0(); O = null; TOAST = null; if (STATE === 'filtered') STATE = 'rows'; syncSeg(); render(); };
+
+/* =====================================================================
+   DECISION CARDS (wireframes use document tokens only, so dark mode reads)
+   ===================================================================== */
+const L = (c = '') => `<div class="ln ${c}"></div>`;
+const wf = (inner, cls = '') => `<div class="wf ${cls}">${inner}</div>`;
+const md = (h) => `<span class="md" style="background:var(--${h})"></span>`;
+const wr = (h, title, sub, right = '') => `<div class="r">${md(h)}<span class="tb">${title}</span><span class="t">${sub}</span>${right ? `<span class="t" style="margin-left:auto;flex:0 0 auto">${right}</span>` : ''}</div>`;
+const wday = (n, c = '') => `<div class="day"><span>${n}</span><span class="t">${c}</span></div>`;
+const chipsRow = (x = ['All', 'Journal', 'Todo', 'AI']) => `<div class="pr">${x.map((c, i) => `<span class="pill ${i === 0 ? 'on' : ''}">${c}</span>`).join('')}</div>`;
+const ROWS3 = `${wr('wt', 'Water plants', 'Done', '09:40')}${wr('wj', 'Entry on Wed 2 Dec', 'Written', '10:15')}${wr('wa', 'What did I do…', 'Asked', '09:05')}`;
+const tile = (h) => `<span style="width:14px;height:14px;border-radius:4px;flex:0 0 auto;background:color-mix(in srgb, var(--${h}) 25%, transparent);border:1px solid var(--${h})"></span>`;
+const two = (h, t, s, tm, tags = '') => `<div class="r" style="align-items:flex-start">${tile(h)}<div style="min-width:0;flex:1;display:flex;flex-direction:column;gap:1px"><div class="r"><span class="tb">${t}</span><span class="t" style="margin-left:auto;flex:0 0 auto">${tm}</span></div><span class="t">${s}</span>${tags ? `<span class="t" style="opacity:.8">${tags}</span>` : ''}</div></div>`;
+const phoneWf = (inner) => `<div class="ph">${inner}</div>`;
+const bars = (ns) => `<div class="r" style="align-items:flex-end;height:28px;gap:2px">${ns.map((n) => `<span style="flex:1;height:${3 + n * 1.7}px;background:color-mix(in srgb, var(--p-accent) ${15 + n * 5}%, var(--p-line2));border-radius:2px"></span>`).join('')}</div>`;
+const mxSample = (icon, hue) => `<div class="mx mxdemo" data-v16h="${hue}"><div class="nav on" style="height:32px"><span style="color:var(--hue-activity)">${I(ICON16[icon])}</span><span class="lab">Activity</span></div><div class="nav" style="height:32px"><span style="color:var(--hue-sync)">${I('refresh-cw')}</span><span class="lab">Sync</span></div><div class="tabbar" style="border-radius:6px"><span class="tbx">${I('house')}Home</span><span class="tbx">${I('notebook-pen')}Journal</span><span class="tbx on"><span style="color:var(--hue-activity);display:grid">${I(ICON16[icon])}</span>Activity</span><span class="tbx">${I('ellipsis')}More</span></div></div>`;
+
+const SECS = { v1: ['secA', 'A · Page and rows', 'How the page is laid out and how one row reads.'], v6: ['secB', 'B · Filters and search', 'How you narrow the list to what you want.'], v9: ['secC', 'C · Row actions and History', 'What a row does when you click it, and how one item’s History looks elsewhere.'], v13: ['secD', 'D · States, Home and identity', 'Loading, empty and live states, the Home card, and the page’s icon and colour.'] };
+const CARDS = [
+  { id: 'v1', title: 'Page structure', why: '<b>Scenario:</b> on Thursday morning you open Activity to see what happened to “Call HDFC about card” yesterday.', opts: [
+    { v: 'timeline', t: 'One timeline with a filter bar', d: 'Day headings, newest first. Filters in one row above the list. The same frame as Sync’s old Activity page and Todo’s Done.', s: 'click “Todo” in the chip row and watch the list keep only Todo rows.', demo: wf(chipsRow() + wday('Today', '4') + ROWS3), pro: ['A pattern you already know from Todo’s Done', 'Works the same on the phone'], con: ['Filters take one row above the list'], rec: 'Simplest, and it is the frame Sync and Todo already use.' },
+    { v: 'panel', t: 'Timeline + filter panel on the left', d: 'Desktop: a left panel with every filter. Phone: the same filters in a Sheet.', s: 'untick “Phone” in the left panel and watch every phone row leave.', demo: wf(`<div class="lside"><span class="lbl">Module</span>${L('w80')}${L('w60')}<span class="lbl">Device</span>${L('w60')}${L('w40')}</div><div style="flex:1;display:flex;flex-direction:column;gap:4px;min-width:0">${wday('Today')}${ROWS3}</div>`, 'row'), pro: ['Every filter visible at once', 'Room for kinds and sources'], con: ['236 px less for rows', 'Desktop and phone look different'] },
+    { v: 'tabs', t: 'Tabs per Module', d: 'All · Journal · Todo · AI · Settings under the title.', s: 'click the “Todo” tab and watch the list switch.', demo: wf(`<div class="pr" style="border-bottom:1px solid var(--p-line2);padding-bottom:3px;gap:8px"><span class="tb" style="border-bottom:2px solid var(--p-ink)">All</span><span class="t">Journal</span><span class="t">Todo</span><span class="t">AI</span><span class="t">Settings</span></div>${wday('Today')}${ROWS3}`), pro: ['Big, obvious switch'], con: ['Only one Module at a time', 'The Settings tab is nearly always empty'], k: 'the Module chips in V6 go away; tabs replace them.' },
+    { v: 'days', t: 'Day summary cards that open', d: 'Each day is a card with one line (“1 Entry written · 1 Task done · 1 AI”). Click to open its rows. Today starts open.', s: 'click the “Yesterday” card and watch it open into its rows.', demo: wf(`<div class="box">${wday('Today', '4 ▾')}<span class="t">1 Entry written · 1 Task done · 1 added · 1 AI</span>${wr('wt', 'Water plants', 'Done')}</div><div class="box">${wday('Yesterday', '12 ▸')}<span class="t">1 Entry written · 2 Entry changes · 7 other Task changes</span></div>`), pro: ['A calm overview of the week'], con: ['One more click for every day', 'Search hits hide inside closed cards'] },
+    { v: 'strip', t: 'Activity strip above the timeline', d: 'Bars for the last 14 days (7 on the phone), tallest on busy days. Click a bar to see only that day.', s: 'click the tallest bar (Wed 2) and watch the list show only that day.', demo: wf(bars([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 5, 12, 4]) + wday('Today') + ROWS3), pro: ['See busy and quiet days at a glance', 'A fast way to jump to a day'], con: ['Mostly decoration once you know your week', 'Takes height on the phone'] },
+    { v: 'split', t: 'List + detail pane', d: 'Desktop: the list on the left, the clicked item’s whole story on the right. Phone: tapping opens it in a Sheet.', s: 'click a “Pay rent” row and watch its story fill the right pane.', demo: wf(`<div style="flex:1;display:flex;flex-direction:column;gap:4px;min-width:0">${wday('Yesterday')}${wr('wt', 'Call HDFC…', 'Moved')}${wr('wt', 'Pay rent', 'Due')}${wr('wj', 'Entry', 'Edited')}</div><div class="side"><span class="tb">Call HDFC about card</span><span class="t">Created · Moved · Due · P1</span>${L('w80')}${L('w60')}${L('w40')}</div>`, 'row'), pro: ['Read a story without losing your place'], con: ['The list gets narrow (340 px pane)', 'Feels like mail, not a log'], k: 'row click (V9) is fixed to “show the story” on desktop.' },
+  ] },
+  { id: 'v2', title: 'Row design', why: '<b>Scenario:</b> yesterday at 11:00 you moved “Call HDFC about card” from Inbox to Work. Every option draws that row, plus the deleted, conflict, Automatic, via Sync and Already existed rows.', opts: [
+    { v: 'compact', t: 'Compact one line', d: 'Time · kind icon in the Module colour · title · change · tags at the right, all on one line.', s: 'look at the 14:05 conflict row on the phone: the change is cut after a few words.', demo: wf(`${wr('wt', 'Call HDFC about card', 'Moved · Inbox → Work', '11:00')}${wr('wt', 'Call HDFC about card', 'Due · Thu → Fri', '11:00')}${wr('wj', 'Entry on Wed 2 Dec', 'Edited · +40 words…', '12:00')}`), pro: ['Most rows per screen'], con: ['On a 380 px phone the change text is cut', 'Tags compete with the change for space'] },
+    { v: 'two', t: 'Two lines: title, then the change', d: 'Kind tile in the Module colour; title bold with the time at the right; the change muted below (up to 2 lines); tags under it.', s: 'look at “Call HDFC about card”: title first, “Moved · Inbox → Work” under it.', demo: wf(two('wt', 'Call HDFC about card', 'Moved · Inbox → Work', '11:00') + two('wj', 'Entry on Wed 2 Dec', 'Edited · +40 words · ‘…lunch with Anika…’', '12:00')), pro: ['Fits a phone without cutting the change', 'Titles line up for scanning'], con: ['About half as many rows per screen as compact'], rec: 'Reads well at 380 px and keeps titles easy to scan.' },
+    { v: 'rail', t: 'Vertical rail with kind icons', d: 'A line down the left; each row is a round node with the kind icon.', s: 'scroll yesterday and watch the rail tie the day together.', demo: wf(`<div class="rail">${two('wt', 'Call HDFC about card', 'Moved · Inbox → Work', '11:00')}${two('wt', 'Call HDFC about card', 'Due · Thu → Fri', '11:00')}</div>`), pro: ['Feels like a story'], con: ['The rail uses width and adds no information', 'Looks like the AI activity steps'] },
+    { v: 'sentence', t: 'Natural sentence', d: '“You moved <b>Call HDFC about card</b> from Inbox to Work.” Automatic rows say “Mnemora kept Fri…”.', s: 'read yesterday out loud; each row is a full sentence.', demo: wf(`<span class="t" style="white-space:normal">${md('wt')} You moved <b>Call HDFC about card</b> from Inbox to Work · 11:00</span><span class="t" style="white-space:normal">${md('wt')} Mnemora kept Fri as the due date of <b>Pay rent</b> · 14:06</span>`), pro: ['Reads like a diary', 'No need to learn kinds'], con: ['Longer; titles are hard to scan', 'Every kind needs its own sentence written in Rust'] },
+    { v: 'table', t: 'Table columns', d: 'Time · Module · Kind · Item · Change · Device. On the phone it falls back to three columns.', s: 'widen the desktop: everything lines up; look at the phone: it squeezes.', demo: wf(`<div class="r"><span class="t">11:00</span><span class="t">Todo</span><span class="t">Moved</span><span class="tb">Call HDFC…</span><span class="t">Inbox → Work</span><span class="t">Mac</span></div><div class="r"><span class="t">11:00</span><span class="t">Todo</span><span class="t">Due</span><span class="tb">Call HDFC…</span><span class="t">Thu → Fri</span><span class="t">Mac</span></div>`), pro: ['Easy to compare across rows', 'Feels exact'], con: ['Does not fit a phone', 'Tag looks (V4) do not apply'] },
+  ] },
+  { id: 'v3', title: 'Grouping', why: '<b>Scenario:</b> at 11:00 you opened the Task sheet and changed the List, Due date and Priority: that is 3 rows (one per field). Later you renamed it and Sync found a conflict.', opts: [
+    { v: 'flat', t: 'Flat: every change its own row', d: 'No folding at all.', s: 'look at Wed 11:00–11:01: three separate “Call HDFC about card” rows.', demo: wf(wday('Yesterday') + wr('wt', 'Call HDFC…', 'Priority', '11:01') + wr('wt', 'Call HDFC…', 'Due', '11:00') + wr('wt', 'Call HDFC…', 'Moved', '11:00')), pro: ['Honest and simple'], con: ['Noisy after one Task sheet session'] },
+    { v: 'burst', t: 'Fold only bursts (same item within 10 minutes)', d: '“Call HDFC about card · 3 changes · Priority, Due, Moved”, opens with a click. Rows further apart stay separate.', s: 'click “Call HDFC about card · 3 changes” at 11:00–11:01 and watch Moved, Due and Priority unfold.', demo: wf(wday('Yesterday') + wr('wt', 'Call HDFC… · 2 changes ▸', 'Conflict, Edited', '14:02–14:05') + wr('wt', 'Call HDFC…', 'Commented', '13:00') + wr('wt', 'Call HDFC… · 3 changes ▸', 'Priority, Due, Moved', '11:00–11:01')), pro: ['Hides the noise of one sitting', 'Keeps the day in time order'], con: ['A fold can look like one event'], rec: 'Folds exactly the Task sheet case and nothing else.' },
+    { v: 'itemday', t: 'Fold per item per day', d: 'Each item appears once a day, at its latest time.', s: 'yesterday shows “Call HDFC about card · 7 changes” once, at 14:05.', demo: wf(wday('Yesterday') + wr('wt', 'Call HDFC… · 7 changes ▸', '', '14:05') + wr('wt', 'Pay rent', 'Resolved automatically', '14:06') + wr('wj', 'Entry · 3 changes ▸', '', '21:10')), pro: ['One line per thing per day'], con: ['The day’s order is lost: the 13:00 comment hides under 14:05'] },
+    { v: 'module', t: 'Group by Module within each day', d: 'Under each day: a Journal block, then Todo, then AI, then Settings.', s: 'yesterday shows a Journal block then a Todo block.', demo: wf(wday('Yesterday') + `<span class="lbl">Journal · 3</span>` + wr('wj', 'Entry', 'Edited', '21:10') + `<span class="lbl">Todo · 9</span>` + wr('wt', 'Old gym plan', 'Deleted', '18:30')), pro: ['Easy to skim one area'], con: ['Breaks time order', 'Repeats what the Module filter does'] },
+    { v: 'item', t: 'Group by item across the whole range', d: 'No days. Each item is one fold with all its changes, newest item first.', s: 'watch day headings vanish; “Call HDFC about card” is one fold of 7.', demo: wf(wr('wt', 'Water plants · 3 ▸', '', 'Today') + wr('wt', 'Call HDFC… · 7 ▸', '', 'Yesterday') + wr('wj', 'Entry on Wed 2 Dec · 3 ▸', '', 'Yesterday')), pro: ['A “what happened to each thing” view'], con: ['It is no longer a timeline'], k: 'day headings (V5) and day cards (V1) have no effect.' },
+  ] },
+  { id: 'v4', title: 'Tag look', why: '<b>Scenario:</b> compare “Water plants · Done” (Phone, widget), “Pay rent” (Automatic), “Old gym plan” (deleted: struck through), the 14:05 conflict (amber tint + Resolve), “Renew passport” Tue (via Sync) and the 2 Aug row (Already existed).', opts: [
+    { v: 'chips', t: 'Full chips', d: 'A small outlined chip each for Module (with its colour dot), device and source.', s: 'look at the “Water plants” row: Todo, Phone and widget chips.', demo: wf(two('wt', 'Water plants', 'Done · for Thu 3 Dec', '09:40') + `<div class="pr"><span class="pill">${md('wt')} Todo</span><span class="pill">Phone</span><span class="pill">widget</span></div>`), pro: ['Very clear'], con: ['Busy: three chips on most rows', 'Chips wrap to a third line on the phone'] },
+    { v: 'icons', t: 'Icons only, with a tooltip', d: 'Module icon in its colour, a phone or laptop icon, a source icon.', s: 'hover the icons on a desktop row; on the phone there is no hover.', demo: wf(two('wt', 'Water plants', 'Done · for Thu 3 Dec', '09:40') + `<div class="pr"><span class="t">▣ ▯ ⚡</span></div>`), pro: ['Compact'], con: ['Icons must be learned', 'A phone has no tooltips'] },
+    { v: 'text', t: 'Muted trailing text', d: '“Todo · Phone · widget” in small grey text under the change.', s: 'read any row: the tags are one quiet line.', demo: wf(two('wt', 'Water plants', 'Done · for Thu 3 Dec', '09:40', 'Todo · Phone · widget') + two('wt', 'Pay rent', 'Resolved automatically', '14:06', 'Todo · Mac · Automatic')), pro: ['Calm and readable'], con: ['Says “Mac” and “Todo” even when obvious'] },
+    { v: 'smart', t: 'Muted text, only what is not the default', d: 'No device tag when it is this device; no Module tag when you filtered to one Module. Deleted, Automatic, via Sync and Already existed always show.', s: 'click the “Todo” chip and watch the “Todo” tags disappear; only “Phone · widget” stays.', demo: wf(two('wt', 'Water plants', 'Done · for Thu 3 Dec', '09:40', 'Phone · widget') + two('wt', 'Pay rent', 'Resolved automatically', '14:06', 'Automatic')), pro: ['Least noise; tags only when they tell you something'], con: ['A row with no device tag means “this device”, which you must learn'], rec: 'Most rows on this Mac carry no tag at all, so the odd ones stand out.', k: 'each device hides its own name: on the phone, phone rows lose the tag and Mac rows gain “Mac”. The two frames show this.' },
+    { v: 'edge', t: 'Module colour edge + text tags', d: 'A 3 px left edge in the Module colour; device and source as muted text.', s: 'scan the list: colour tells you the Module before you read.', demo: wf(`<div style="border-left:3px solid var(--wt);padding-left:5px">${two('wt', 'Water plants', 'Done', '09:40', 'Phone · widget')}</div><div style="border-left:3px solid var(--wj);padding-left:5px">${two('wj', 'Entry on Wed 2 Dec', 'Written', '10:15', 'Mac')}</div>`), pro: ['Module at a glance, no words'], con: ['Colour alone fails for colour-blind people', 'A coloured edge next to the coloured tile repeats itself'] },
+  ] },
+  { id: 'v5', title: 'Day headings', why: '<b>Scenario:</b> you scroll from Today down to Monday 30 Nov.', opts: [
+    { v: 'serif', t: 'DayHeading: serif name, date, count', d: 'Exactly Todo’s Done: “Yesterday  Wednesday 2 Dec … 12”.', s: 'scroll: headings pass by with the rows.', demo: wf(wday('Yesterday  <span class="t">Wednesday 2 Dec</span>', '12') + wr('wt', 'Call HDFC…', 'Moved') + wday('Tuesday  <span class="t">1 Dec</span>', '5')), pro: ['The existing Component, no change'], con: ['When you scroll mid-day you lose which day it is'] },
+    { v: 'sticky', t: 'DayHeading that sticks at the top', d: 'The same heading stays pinned while you scroll its rows, then the next one pushes it up.', s: 'scroll the desktop list: “Yesterday” stays on top until Tuesday pushes it away.', demo: wf(`<div class="day" style="background:var(--p-bg);padding:2px 3px"><span>Yesterday 📌</span><span class="t">12</span></div>` + wr('wt', 'Call HDFC…', 'Moved') + wr('wt', 'Call HDFC…', 'Due') + wr('wj', 'Entry', 'Written')), pro: ['You always know the day'], con: ['A small change to DayHeading (a sticky option)'], rec: 'In a long log you are mid-day most of the time.' },
+    { v: 'mods', t: 'Heading with per-Module counts', d: '“Yesterday … ● Journal 3 ● Todo 9 ● AI 1”. On the phone the counts wrap under the name.', s: 'look at Yesterday’s heading: the counts tell you where the day went.', demo: wf(`<div class="day"><span>Yesterday</span><span class="t">${md('wj')} 3 ${md('wt')} 9 ${md('wa')} 1</span></div>` + wr('wt', 'Call HDFC…', 'Moved')), pro: ['A summary for free'], con: ['Busier headings', 'Counts change with filters, which may confuse'] },
+    { v: 'relative', t: 'Plain relative labels', d: 'Small sans labels: “Today”, “Yesterday”, “Tue 1 Dec”. No serif, no count.', s: 'look at the headings: quieter, more like a chat app.', demo: wf(`<span class="lbl" style="font-weight:600">Yesterday</span>` + wr('wt', 'Call HDFC…', 'Moved') + `<span class="lbl" style="font-weight:600">Tue 1 Dec</span>` + wr('wt', 'Renew passport', 'Done')), pro: ['Quiet'], con: ['Unlike Todo’s Done and the old Sync page'] },
+    { v: 'none', t: 'No headings, date in each row', d: 'Each row says “Yesterday 11:00” or “Tue 1 Dec 19:00”.', s: 'read any row: the day is in its time.', demo: wf(wr('wt', 'Call HDFC…', 'Moved', 'Yesterday 11:00') + wr('wt', 'Renew passport', 'Done', 'Tue 1 Dec 19:00')), pro: ['Each row stands alone (good for search results)'], con: ['Repeats the day on every row', 'Hard to see where a day ends'] },
+  ] },
+  { id: 'v6', title: 'Filter UI', why: '<b>Scenario:</b> you want only Todo rows from the Phone, and you want to see the “Reordered” rows that are hidden by default. Every option shows hidden kinds unticked with “hidden by default” and marks a filter that is not the default.', opts: [
+    { v: 'chips', t: 'Module chips + a Filters popover', d: 'FilterChips: All · Journal · Todo · AI · Settings. A “Filters” Chip opens a Popover (Sheet on the phone) with kinds, devices and sources; a count badge shows how many are not default, with “Clear”.', s: 'click Filters, untick Mac, open Todo and tick “Reordered”: the badge says 2.', demo: wf(`<div class="pr"><span class="pill on">All</span><span class="pill">Journal</span><span class="pill">Todo</span><span class="pill">AI</span><span class="pill on">Filters 2</span><span class="t" style="color:var(--p-accent)">Clear</span></div>` + wr('wt', 'Water plants', 'Done')), pro: ['Uses FilterChips and Popover as they are', 'The common case (one Module) is one click'], con: ['FilterChips picks one Module at a time; two Modules need the kinds list'], rec: 'One click for the common case; the rest is one popover away.' },
+    { v: 'tree', t: 'Left panel: checkbox tree Module → kinds', d: 'Desktop: a permanent panel with Journal, Todo, AI, Sync results and Settings, each opening into its kinds. Phone: the same in a Sheet.', s: 'untick “AI” in the panel, then open Todo and tick “Reordered”.', demo: wf(`<div class="lside"><span class="t">☑ Journal 5/5</span><span class="t">◩ Todo 20/21 ▾</span><span class="t" style="padding-left:8px">☐ Reordered · hidden</span><span class="t">☑ AI 7/7</span><span class="t">☐ Settings 0/1</span></div><div style="flex:1;display:flex;flex-direction:column;gap:4px;min-width:0">${ROWS3}</div>`, 'row'), pro: ['Everything visible; any mix of Modules'], con: ['Takes 236 px all the time', 'Long: Todo alone has 21 kinds'], k: 'forces the left panel even if V1 is not “panel”.' },
+    { v: 'menu', t: 'One “Filter” Menu with sections', d: 'A single button opens a Menu: Module, Kinds, Device, Source. What is on shows next to the button (“Todo · Phone only”).', s: 'click Filter, pick Todo, untick Mac; read the summary beside the button.', demo: wf(`<div class="pr"><span class="pill on">Filter 2 ▾</span><span class="t">Todo · Phone only</span></div>` + wr('wt', 'Water plants', 'Done')), pro: ['One tidy entry point'], con: ['Two clicks even for “only Todo”'] },
+    { v: 'tokens', t: 'Query bar with tokens', d: 'A bar that holds tokens: “todo × · done × · Phone ×”. Clicking it suggests more.', s: 'click the bar, add “todo”, then “done”, then “Phone”.', demo: wf(`<div class="bar" style="height:18px"><span class="pill">todo ×</span><span class="pill">done ×</span><span class="pill">Phone ×</span><span>Add…</span></div>` + wr('wt', 'Water plants', 'Done')), pro: ['Compact, powerful, easy to read back'], con: ['Feels technical', 'Hard to discover what you can type'] },
+    { v: 'chipdd', t: 'Per-Module chips, each with its kinds', d: '“Journal ▾ · Todo ▾ · AI ▾ · Settings ▾ · Device ▾ · Source ▾”. Each opens its kinds with “Only Todo”.', s: 'click “Todo ▾”, untick Commented; the chip shows a count.', demo: wf(`<div class="pr"><span class="pill">Journal ▾</span><span class="pill on">Todo 19 ▾</span><span class="pill">AI ▾</span><span class="pill">Device ▾</span></div>` + wr('wt', 'Water plants', 'Done')), pro: ['Kinds sit next to their Module'], con: ['Six chips; wraps on narrow windows', 'No single “All” chip'] },
+  ] },
+  { id: 'v7', title: 'Search and dates', why: '<b>Scenario:</b> you remember commenting “old card number” on some Task last week.', opts: [
+    { v: 'search', t: 'Search field + “Any date ▾” Chip', d: 'A search field at the right of the filter row and a date Chip that opens a calendar with quick picks.', s: 'type “card” in the search field; then pick Yesterday from the date Chip.', demo: wf(`<div class="pr"><span class="bar" style="flex:1">⌕ card</span><span class="pill">Any date ▾</span></div>` + wr('wt', 'Call HDFC about card', 'Commented')), pro: ['Same as the Journal search’s “Any date ▾”'], con: ['Two controls on the filter row'], rec: 'Reuses the Journal’s search pattern people already know.' },
+    { v: 'presets', t: 'Preset range chips', d: 'A row: Any date · Today · Yesterday · 7 days · 30 days · Custom…', s: 'click “Yesterday” and watch the list shrink.', demo: wf(`<div class="pr"><span class="pill on">Any date</span><span class="pill">Today</span><span class="pill">Yesterday</span><span class="pill">7 days</span><span class="pill">Custom…</span></div>` + wr('wt', 'Call HDFC…', 'Moved')), pro: ['One click for common ranges'], con: ['A second chip row'] },
+    { v: 'calendar', t: 'Mini calendar with activity dots', d: 'Desktop: a month calendar in a right column; dots mark days with rows. Phone: in the filter Sheet.', s: 'click 1 in the calendar and watch Tuesday alone stay.', demo: wf(`<div style="flex:1;display:flex;flex-direction:column;gap:4px;min-width:0">${ROWS3}</div><div class="side"><span class="lbl">December</span><span class="t">M T W T F</span><span class="t">30• 1• 2• 3• 4</span><span class="t">7 8 9 10 11</span></div>`, 'row'), pro: ['Shows which days had activity'], con: ['260 px column on desktop', 'Hidden in a Sheet on the phone'] },
+    { v: 'jump', t: 'Jump-to-day pill, like the Journal', d: 'No date filter. A pill at the bottom right shows the day you are on; tap it to jump to another day.', s: 'click the “Wed 2 Dec” pill at the bottom right, then pick 1.', demo: wf(ROWS3 + `<div class="r" style="justify-content:flex-end"><span class="pill on">Wed 2 Dec ▴</span></div>`), pro: ['Feels like the Journal', 'Keeps the full list'], con: ['You cannot ask for “only this week”'] },
+    { v: 'none', t: 'No search here; use ⌘K', d: 'The palette learns “Search Activity”. No search field or date control on the page.', s: 'press ⌘K and type “card”.', demo: wf(`<div class="pr"><span class="t">Search Activity with ⌘K</span></div>` + ROWS3), pro: ['Cleanest page'], con: ['Most people will not find it', 'No date range at all'] },
+  ] },
+  { id: 'v8', title: 'Phone header and filters (380 px)', phone: true, why: '<b>Scenario:</b> on the phone you want only Todo rows from today. Watch the phone frame.', opts: [
+    { v: 'compact', t: 'Compact header: search and filter icons, then a Sheet', d: 'Title with a search icon and a filter icon (a dot when anything is filtered). Under the title, one line says what is on: “Todo · Today · Clear”.', s: 'tap the filter icon, pick Todo; read the summary line under the title.', demo: wf(phoneWf(`<div class="r"><span class="tb">Activity</span><span class="t" style="margin-left:auto">⌕ ⚲•</span></div><span class="t">Todo · Today · Clear</span>${L('w80')}${L('w60')}${L('w80')}`)), pro: ['The list starts high', 'Still says when something is filtered'], con: ['Module is two taps away'], rec: 'Most room for rows; the dot and the summary line keep filters honest.' },
+    { v: 'scroll', t: 'One row of chips that scrolls sideways', d: 'All · Journal · Todo · AI · Settings · Filters · date, in one line that fades at the edge.', s: 'swipe the chip row to reach “Filters”.', demo: wf(phoneWf(`<span class="tb">Activity</span><div class="r" style="overflow:hidden"><span class="pill on">All</span><span class="pill">Journal</span><span class="pill">Todo</span><span class="pill">AI…</span></div>${L('w80')}${L('w60')}`)), pro: ['Module is one tap'], con: ['Chips past the edge are easy to miss'] },
+    { v: 'collapse', t: 'Chips wrap; search folds into an icon', d: 'Module chips and Filters wrap onto two lines; search and date are icons in the header.', s: 'tap the search icon and watch the field open under the title.', demo: wf(phoneWf(`<div class="r"><span class="tb">Activity</span><span class="t" style="margin-left:auto">⌕ ▦</span></div><div class="pr"><span class="pill on">All</span><span class="pill">Journal</span><span class="pill">Todo</span><span class="pill">AI</span><span class="pill">Settings</span><span class="pill">Filters</span></div>${L('w80')}`)), pro: ['Everything visible'], con: ['Two lines of chips before any row'] },
+    { v: 'segmented', t: 'Segmented Module control', d: 'A full-width SegmentedControl: All | Journal | Todo | AI. Settings and the rest are in the filter Sheet.', s: 'tap “Todo” in the segmented control.', demo: wf(phoneWf(`<span class="tb">Activity</span><div class="r" style="border:1px solid var(--p-line2);border-radius:4px"><span class="t" style="flex:1;text-align:center;background:var(--p-bg)">All</span><span class="t" style="flex:1">Jour.</span><span class="t" style="flex:1">Todo</span><span class="t" style="flex:1">AI</span></div>${L('w80')}${L('w60')}`)), pro: ['Big tap targets'], con: ['No room for Settings; labels get tight'] },
+    { v: 'bottom', t: 'Filter bar at the bottom', d: 'Module · Filters · date sit just above the tab bar, near your thumb.', s: 'tap “All” at the bottom and pick Todo in the Sheet.', demo: wf(phoneWf(`<span class="tb">Activity</span>${L('w80')}${L('w60')}${L('w80')}<div class="r" style="margin-top:auto"><span class="pill">All</span><span class="pill">Filters</span><span class="pill">Any…</span></div>`)), pro: ['Thumb reach'], con: ['No other Mnemora page does this', 'Less list height above the tab bar'] },
+  ] },
+  { id: 'v9', title: 'What clicking a row does', why: '<b>Scenario:</b> you click the 13:00 “Call HDFC about card · Commented” row (or the deleted “Old gym plan” row).', opts: [
+    { v: 'open', t: 'Opens the item', d: 'Task sheet for a Task, the Entry on its Page, the Conversation, the List. A deleted item says so and offers Restore.', s: 'click the 13:00 comment row: the Task sheet opens over Activity.', demo: wf(wr('wt', 'Call HDFC…', 'Commented', '13:00') + `<div class="box"><span class="tb">Task sheet</span>${L('w80')}${L('w60')}</div>`), pro: ['Direct; “row links to the item” as decided'], con: ['You leave the list; a deleted item has nothing to open'] },
+    { v: 'expand', t: 'Expands inline with details and “Open”', d: 'The row opens under itself: when, what, where, and buttons Open and Show only this item.', s: 'click the 13:00 row and watch details open under it.', demo: wf(wr('wt', 'Call HDFC…', 'Commented', '13:00') + `<div class="box"><span class="t">When · Wed 2 Dec, 13:00</span><span class="t">Where · Todo · Mac</span><div class="pr"><span class="pill on">Open</span><span class="pill">Show only this</span></div></div>`), pro: ['Never lose your place', 'Works the same for deleted items'], con: ['Adds a click before opening'] },
+    { v: 'panel', t: 'Side panel (desktop) / Sheet (phone) with the item’s History', d: 'Shows the item’s whole story (every row, all days) with Open (or Restore) and “Show only this in the list”.', s: 'click the 13:00 row: a panel slides in with the 7 changes of “Call HDFC about card”.', demo: wf(`<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px">${wr('wt', 'Call HDFC…', 'Commented')}${wr('wt', 'Pay rent', 'Due')}</div><div class="side"><span class="tb">Call HDFC…</span><span class="pill on">Open</span><span class="t">Created</span><span class="t">Moved</span><span class="t">Commented</span></div>`, 'row'), pro: ['Answers “what happened to this?” at once', 'Deleted items still have a story and Restore'], con: ['One more click to really open it'], rec: 'The page is about stories; it shows the whole one without leaving.' },
+    { v: 'split', t: 'Title opens; the rest filters to the item', d: 'Click the bold title to open the item. Click anywhere else and the list keeps only that item’s rows, with “Show all”.', s: 'click the row outside the title: only “Call HDFC about card” rows stay.', demo: wf(`<div class="r"><span class="tb" style="text-decoration:underline">Call HDFC about card</span><span class="t">Commented</span></div><div class="box"><span class="t">Only Call HDFC about card · 7 rows · Show all</span></div>`), pro: ['Two useful actions, no menu'], con: ['Two targets in one row are easy to mix up, worse on a phone'] },
+    { v: 'menu', t: 'Click opens; a ⋯ menu for the rest', d: 'The row opens the item. A ⋯ button (on hover; always on the phone) offers Open, Show only this item, Copy line.', s: 'click the ⋯ on the 13:00 row.', demo: wf(`<div class="r"><span class="tb">Call HDFC…</span><span class="t">Commented</span><span class="t" style="margin-left:auto">⋯</span></div><div class="box" style="align-self:flex-end;width:65%"><span class="t">Open</span><span class="t">Show only this item</span><span class="t">Copy line</span></div>`), pro: ['Familiar; room for more actions later'], con: ['Actions are hidden on desktop until hover'] },
+  ] },
+  { id: 'v10', title: 'Task sheet History with Activity rows', view: 'task', why: '<b>Scenario:</b> open “Call HDFC about card”. Its History now also has the comment and the conflict, and says which device. Today’s HistorySection shows the latest line and “Show all N”.', opts: [
+    { v: 'current', t: 'Today’s look, with the new lines', d: 'HistorySection as it is: latest line, “Show all 7”. New lines (comments, conflicts) slot in; a faint “· Phone · Quick add” when not this device.', s: 'click “Show all 7” in the sheet.', demo: wf(`<div class="r"><span class="lbl">HISTORY</span><span class="t" style="margin-left:auto;color:var(--wt)">Show all 7</span></div><span class="t">⑂ Conflict: Title edited on both devices · Resolve</span>`), pro: ['Nothing new to learn'], con: ['Only one line shows until you ask'], rec: 'The new lines slot into the History you already know.' },
+    { v: 'rail', t: 'Compact rail with kind icons and device tags', d: 'Every line as a node on a rail, with time, device and source.', s: 'look at the sheet: 7 nodes in a column.', demo: wf(`<div class="rail"><span class="t">⑂ Conflict · Wed 14:05 · Mac</span><span class="t">✎ Title · Wed 14:02 · Mac</span><span class="t">💬 Comment · Wed 13:00</span></div>`), pro: ['Readable story', 'Matches the V9 panel'], con: ['Long in a sheet: 7 rows always open'] },
+    { v: 'same', t: 'The same rows as the Activity page', d: 'Exactly the Activity rows (V2 and V4 picks), tags and all.', s: 'change V2 and watch the sheet’s History change too.', demo: wf(two('wt', 'Call HDFC about card', 'Conflict · Title edited on both…', 'Wed 14:05') + two('wt', 'Call HDFC about card', 'Edited · Title: Call bank → …', 'Wed 14:02')), pro: ['One row design everywhere'], con: ['Repeats the Task title on every row'] },
+    { v: 'fold', t: 'Collapsed “7 changes · latest: …”', d: 'One line you click to open the whole list.', s: 'click “7 changes · latest: Conflict…”.', demo: wf(`<div class="box"><span class="t">▸ <b>7 changes</b> · latest: Conflict: Title edited…</span></div>`), pro: ['Smallest when closed'], con: ['Nothing visible until you open it'] },
+    { v: 'last5', t: 'Last 5 + “See all in Activity”', d: 'The five newest lines; the rest are on the Activity page, filtered to this Task.', s: 'click “See all 7 in Activity →”.', demo: wf(`<span class="t">⑂ Conflict · Wed 14:05</span><span class="t">✎ Title · Wed 14:02</span><span class="t">… 3 more</span><span class="t" style="color:var(--p-accent)">See all 7 in Activity →</span>`), pro: ['Useful without a click', 'Links the sheet to Activity'], con: ['Leaves the sheet for long histories'] },
+  ] },
+  { id: 'v11', title: 'Entry ⋯ ▸ History', view: 'entry', why: '<b>Scenario:</b> the Wed 2 Dec Entry was written at 08:50, edited at 12:00 (Mac) and at 21:10 (Phone). Click ⋯ on it, then History.', opts: [
+    { v: 'sheet', t: 'A Sheet', d: 'A centred Sheet on desktop, a bottom Sheet on the phone, listing the Entry’s rows.', s: 'click History in the ⋯ menu.', demo: wf(`<div class="box" style="align-self:center;width:80%"><span class="tb">History of this Entry</span><span class="t">Edited · +12 words · Phone</span><span class="t">Edited · +40 words</span><span class="t">Written · 180 words</span></div>`), pro: ['Focused'], con: ['Covers the Entry you were reading'] },
+    { v: 'inline', t: 'Folds open under the Entry', d: 'The History opens right under the Entry, in place.', s: 'click History: the three rows appear under the Entry.', demo: wf(`<span class="t" style="white-space:normal">Slept badly, lunch with Anika…</span><div style="border-left:2px solid var(--wj);padding-left:6px;display:flex;flex-direction:column;gap:2px"><span class="t">Edited · 21:10 · Phone</span><span class="t">Edited · 12:00</span><span class="t">Written · 08:50</span></div>`), pro: ['Stays with the text'], con: ['Pushes the next Entry down; messy on long Pages'] },
+    { v: 'jump', t: 'Jumps to Activity, filtered to this Entry', d: 'History opens the Activity page showing only this Entry’s rows, with “Show all”.', s: 'click History and land on Activity.', demo: wf(`<span class="t">Activity</span><div class="box"><span class="t">Only Entry on Wed 2 Dec · 3 rows · Show all</span></div>${wr('wj', 'Entry', 'Edited')}`), pro: ['No new UI at all'], con: ['You leave the Journal'] },
+    { v: 'popover', t: 'Popover (desktop) / Sheet (phone)', d: 'A small Popover next to the ⋯ on desktop; a bottom Sheet on the phone.', s: 'click History: a popover opens beside the Entry.', demo: wf(`<span class="t">Slept badly… ⋯</span><div class="box" style="align-self:flex-end;width:70%"><span class="t">Edited · Phone</span><span class="t">Edited</span><span class="t">Written</span></div>`), pro: ['Light; the Entry stays visible'], con: ['Small for long histories'] },
+    { v: 'side', t: 'Side panel (desktop) / Sheet (phone)', d: 'The same History panel as V9’s pick: the item’s story on the right, with “See it in Activity →”.', s: 'click History: the panel slides in from the right.', demo: wf(`<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px">${L('w80')}${L('w60')}${L('w80')}</div><div class="side"><span class="tb">History</span><span class="t">Edited · Phone</span><span class="t">Edited</span><span class="t">Written</span></div>`, 'row'), pro: ['One way to see any item’s story, everywhere'], con: ['Covers part of the Page on narrow windows'], rec: 'Same panel as the recommended V9, so History looks one way.' },
+  ] },
+  { id: 'v12', title: 'Sync’s old Activity page becomes “Sync log”', view: 'synclog', why: '<b>Scenario:</b> you open Sync to see why the Phone’s changes arrived late. Sync’s page now only keeps sessions, pairing and failures.', opts: [
+    { v: 'log', t: 'Tab label “Log”', d: 'Sync › Devices · Conflicts · Log.', s: 'look at the sidebar under Sync and the phone segments.', demo: wf(`<span class="t">Sync</span><span class="t" style="padding-left:8px">Devices</span><span class="t" style="padding-left:8px">Conflicts</span><span class="tb" style="padding-left:8px">Log</span>`), pro: ['Short; fits the phone segments'], con: ['“Log” alone is vague'] },
+    { v: 'synclog', t: '“Sync log”, nothing else changes', d: 'The rename only.', s: 'look at the title: “Sync log”.', demo: wf(`<span class="t">Sync</span><span class="t" style="padding-left:8px">Devices</span><span class="t" style="padding-left:8px">Conflicts</span><span class="tb" style="padding-left:8px">Sync log</span>`), pro: ['Least work'], con: ['People used to find Task changes here and will not know where they went'] },
+    { v: 'links', t: 'Sync log rows link to Activity', d: 'A session that brought changes says “3 changes from Phone · see them in Activity →”, opening Activity filtered to them.', s: 'click “3 changes from Phone · see them in Activity →”.', demo: wf(`<span class="t">Synced with Phone · 3 in</span><span class="t" style="color:var(--p-accent)">3 changes · see them in Activity →</span>`), pro: ['A direct bridge from a session to what it changed'], con: ['Every session row gets longer'] },
+    { v: 'note', t: 'A note at the top: “Changes … are in Activity →”', d: 'One line at the top of Sync log pointing to Activity.', s: 'click “Open Activity →” in the note.', demo: wf(`<div class="box"><span class="t">ⓘ Changes to your Tasks and Entries are in Activity →</span></div><span class="t">Synced with Phone · 3 in</span>`), pro: ['Tells people where things went, once'], con: ['One more line on the page'], rec: 'Explains the move with one line and no busier rows.' },
+    { v: 'both', t: 'Note + links', d: 'Both the note and the per-session links.', s: 'see both in the Sync log view.', demo: wf(`<div class="box"><span class="t">ⓘ Changes … are in Activity →</span></div><span class="t" style="color:var(--p-accent)">3 changes · see them in Activity →</span>`), pro: ['Most helpful'], con: ['Most text'] },
+  ] },
+  { id: 'v13', title: 'Empty, loading and filtered-out states', why: '<b>Scenario:</b> use the <b>State</b> buttons in the bar (Loading, Empty, Filtered out, First open) after picking. Each option says what all four look like.', opts: [
+    { v: 'basic', t: 'Like the old Sync page', d: 'Loading: one grey block. Empty: EmptyState (icon in the Activity hue, a sentence). Filtered out: EmptyState “Nothing matches these filters” with Clear filters. First open: nothing special.', s: 'click State → Filtered out.', demo: wf(`<div style="text-align:center;display:flex;flex-direction:column;gap:3px;align-items:center"><span class="md" style="width:16px;height:16px;background:var(--p-line2)"></span><span class="tb">Nothing matches these filters</span><span class="pill">Clear filters</span></div>`), pro: ['Reuses what exists'], con: ['A big empty state for a simple filter mismatch'] },
+    { v: 'rows', t: 'Skeleton rows + inline “Nothing matches”', d: 'Loading: grey rows shaped like real rows. Filtered out: one line “Nothing matches these filters · Clear filters” under the filters.', s: 'click State → Loading, then Filtered out.', demo: wf(`${L('w80')}${L('w60')}${L('w80')}<span class="t">Nothing matches these filters · <u>Clear filters</u></span>`), pro: ['Calm; the page does not jump'], con: ['No help on first open'] },
+    { v: 'explain', t: 'As “rows” + a first-open explainer card', d: 'Same as the previous option, plus a dismissible card the first time: what Activity records and what “Already existed” means.', s: 'click State → First open and read the card; click “Got it”.', demo: wf(`<div class="box"><span class="tb">This is your Activity</span><span class="t">Everything you do, on every device…</span><span class="pill">Got it</span></div>${L('w80')}`), pro: ['Explains “Already existed” rows before they confuse'], con: ['One card to dismiss'], rec: 'The back-filled rows need one sentence of explanation, once.' },
+    { v: 'ghost', t: 'Ghost rows when empty', d: 'Empty shows three faded example rows: “This is how it will look”.', s: 'click State → Empty.', demo: wf(`<div style="opacity:.4;display:flex;flex-direction:column;gap:4px">${ROWS3}</div><span class="t" style="text-align:center">This is how it will look</span>`), pro: ['Shows what to expect'], con: ['Fake rows can be mistaken for real ones'] },
+    { v: 'counts', t: 'Filtered out says how much is hidden', d: '“Nothing matches. 27 rows are hidden by your filters · Clear filters”.', s: 'click State → Filtered out and read the count.', demo: wf(`<span class="t" style="white-space:normal">Nothing matches. 27 rows are hidden by your filters · <u>Clear filters</u></span>`), pro: ['Proves the data is there'], con: ['A number that changes as rows arrive'] },
+  ] },
+  { id: 'v14', title: 'New rows while you are scrolled down', why: '<b>Scenario:</b> you are reading Tuesday; meanwhile the Phone ticks off “Buy oat milk”, comments on “Pay rent” and the Mac asks AI a question. Set <b>Live</b> to “3 new” (picking a card does it).', opts: [
+    { v: 'right', t: '“↑ 3 new” Pill in the top right corner', d: 'An ink Pill in the right corner, as every Journal pill. Click: scroll to the top and show the new rows.', s: 'click “↑ 3 new” at the top right.', demo: wf(`<div class="r" style="justify-content:flex-end"><span class="ink">↑ 3 new</span></div>${L('w80')}${L('w60')}${L('w80')}`), pro: ['Follows the Journal rule: pills sit in the right corner'], con: ['Can cover the time of the first row'], rec: 'Already decided “↑ N new”; the right corner matches every other Pill.' },
+    { v: 'centre', t: 'Pill at the top centre', d: 'The same Pill, centred, as in social apps.', s: 'click “↑ 3 new” at the top centre.', demo: wf(`<div class="r" style="justify-content:center"><span class="ink">↑ 3 new</span></div>${L('w80')}${L('w60')}`), pro: ['Very visible'], con: ['Covers row text'], k: 'breaks the Journal rule that pills never sit centred over text.' },
+    { v: 'fade', t: 'New rows slide in silently', d: 'No pill. New rows are added at the top with a short highlight; your place is kept.', s: 'switch Live on, then scroll to the top to see 3 highlighted rows.', demo: wf(`<div class="r" style="background:color-mix(in srgb, var(--p-accent) 18%, transparent);border-radius:3px">${md('wt')}<span class="tb">Buy oat milk</span><span class="t">Done</span></div>${L('w80')}${L('w60')}`), pro: ['Nothing to click'], con: ['You do not know anything arrived'], k: 'replaces the decided “↑ N new” pill.' },
+    { v: 'toast', t: 'Toast at the bottom', d: '“3 new in Activity · Show” at the bottom.', s: 'click Show in the toast.', demo: wf(`${L('w80')}${L('w60')}<div class="r" style="justify-content:center"><span class="pill">3 new · Show</span></div>`), pro: ['Hard to miss'], con: ['Toasts are for results of your own actions'], k: 'replaces the decided “↑ N new” pill.' },
+    { v: 'badge', t: 'Pill + a count on the sidebar entry', d: 'The right-corner Pill, and “3” on the Activity sidebar row (a dot on More on the phone) while you are elsewhere.', s: 'look at the sidebar’s Activity row: it says 3.', demo: wf(`<div class="r"><span class="t">Activity</span><span class="ink" style="margin-left:auto">3</span></div><div class="r" style="justify-content:flex-end"><span class="ink">↑ 3 new</span></div>`), pro: ['Tells you from other pages too'], con: ['A badge for something that needs no action; badges mean “to do” elsewhere (Todo, Sync)'] },
+  ] },
+  { id: 'v15', title: 'Home card', view: 'home', why: '<b>Scenario:</b> you open Home on Thursday at 10:40.', opts: [
+    { v: 'none', t: 'No Home card', d: 'Activity is reached from the sidebar, More, G Y and ⌘K.', s: 'look at Home: only Journal and Todo.', demo: wf(`<div class="box"><span class="tb">Journal</span></div><div class="box"><span class="tb">Todo</span></div>`), pro: ['Home stays short'], con: ['Nothing invites you to look back'] },
+    { v: 'counts', t: '“Today so far” counts', d: 'Activity card with chips: Journal 1 · Todo 2 · AI 1.', s: 'look at the third card.', demo: wf(`<div class="box"><span class="tb">Activity · Today so far</span><div class="pr"><span class="pill">${md('wj')} Journal 1</span><span class="pill">${md('wt')} Todo 2</span><span class="pill">${md('wa')} AI 1</span></div></div>`), pro: ['A glance'], con: ['Numbers without meaning'] },
+    { v: 'last5', t: 'Last 5 rows', d: 'The five newest rows, one line each.', s: 'look at the card: 5 short rows.', demo: wf(`<div class="box"><span class="tb">Activity</span>${ROWS3}</div>`), pro: ['Real content'], con: ['Repeats the Todo and Journal cards'] },
+    { v: 'sentence', t: 'One sentence', d: '“Today so far: 1 Entry written, 1 Task done, 1 added, 1 question asked.”', s: 'read the card.', demo: wf(`<div class="box"><span class="tb">Activity</span><span class="t" style="white-space:normal">Today so far: 1 Entry written, 1 Task done, 1 added, 1 question asked.</span></div>`), pro: ['Human and small'], con: ['Rust must write the sentence'], rec: 'Small, warm, and a door into Activity.' },
+    { v: 'week', t: 'Week strip', d: 'Seven small bars for this week with “24 things done this week”.', s: 'look at the bars.', demo: wf(`<div class="box"><span class="tb">Activity · this week</span>${bars([0, 0, 0, 3, 5, 12, 4])}</div>`), pro: ['Shows rhythm'], con: ['Looks like a streak, which can nag'] },
+  ] },
+  { id: 'v16', title: 'Icon', id2: 'Icon', why: '<b>Scenario:</b> the Activity row in the sidebar, next to Sync’s two-arrow loop, and on a phone tab if you add it. Samples use the current hue pick (below).', live: true, opts: [
+    { v: 'history', t: 'lucide history (clock with arrow)', d: 'Same icon as “History” in the Task sheet.', s: 'look at the sidebar.', demo: () => mxSample('history', V.v16h), pro: ['Ties Activity to History', 'Already used in the app'], con: ['A circular arrow near Sync’s circular arrows'], rec: 'Activity is History for everything; one icon for both.' },
+    { v: 'activity', t: 'lucide activity (pulse line)', d: 'A heartbeat line.', s: 'look at the sidebar.', demo: () => mxSample('activity', V.v16h), pro: ['Says “activity” literally'], con: ['Reads as health or fitness'] },
+    { v: 'logs', t: 'lucide logs (lines)', d: 'Lines of a log.', s: 'look at the sidebar.', demo: () => mxSample('logs', V.v16h), pro: ['Clearly a list'], con: ['Looks like Sync log, not Activity'] },
+    { v: 'timeline', t: 'tabler timeline-event', d: 'A timeline with a marker.', s: 'look at the sidebar.', demo: () => mxSample('timeline', V.v16h), pro: ['Says “timeline”'], con: ['From Tabler, not Lucide: a second icon set and a new dependency'] },
+    { v: 'clockrot', t: 'Font Awesome clock-rotate-left', d: 'A filled clock with a back arrow.', s: 'look at the sidebar.', demo: () => mxSample('clockrot', V.v16h), pro: ['Well known “history” sign'], con: ['Filled, not outline; clashes with Lucide; a new dependency'] },
+  ] },
+  { id: 'v16h', title: 'Hue', why: '<b>Scenario:</b> the colour of the icon, the chosen filter chip, the empty-state tile and the strip. Rows always keep their own Module colours.', live: true, opts: [
+    { v: 'neutral', t: 'Neutral, like Settings', d: 'Uses <code>--hue-settings</code>; the chosen chip is the neutral “active” fill.', s: 'look at the sidebar icon and the “All” chip.', demo: () => mxSample(V.v16, 'neutral'), pro: ['No new token', 'Rows’ Module colours stand out'], con: ['Quiet in the sidebar'], rec: 'Activity is a view across Modules, not a Module; grey lets the rows speak.' },
+    { v: 'new', t: 'A new hue: steel blue', d: 'New token <code>--hue-activity</code>: oklch(62% 0.12 230); dark oklch(76% 0.1 230).', s: 'switch Dark and compare with Sync’s indigo.', demo: () => mxSample(V.v16, 'new'), pro: ['Its own identity'], con: ['Close to Sync’s indigo (265)', 'A new token in both themes'] },
+    { v: 'accent', t: 'The brand accent', d: 'Uses <code>--accent</code> (violet).', s: 'look at the chosen chip.', demo: () => mxSample(V.v16, 'accent'), pro: ['No new token'], con: ['Looks like a link or a button', 'Near the AI violet'] },
+    { v: 'rows', t: 'No hue; rows carry their Module hue', d: 'Icon and chips in the muted ink; colour only in the rows.', s: 'look at the sidebar: Activity’s icon is grey like Search.', demo: () => mxSample(V.v16, 'rows'), pro: ['The calmest'], con: ['Looks like a tool, not a page'] },
+  ] },
+];
+const VIEWOF = { v10: 'task', v11: 'entry', v12: 'synclog', v15: 'home' };
+function cardsHtml() {
+  let h = '';
+  CARDS.forEach((c) => {
+    if (SECS[c.id]) h += `<h2 id="${SECS[c.id][0]}">${SECS[c.id][1]}</h2><p class="lead" style="font-size:14px">${SECS[c.id][2]}</p>`;
+    const label = c.id === 'v16h' ? 'V16 · hue' : c.id === 'v16' ? 'V16 · icon' : c.id.toUpperCase();
+    h += `<section class="nu" id="${c.id}"><header><span class="secid">${label}</span><h4>${c.title}</h4><span class="tag ui">${c.view ? 'live in the mock (' + c.view.replace('synclog', 'Sync log').replace('task', 'Task sheet').replace('entry', 'Journal Entry').replace('home', 'Home') + ' view)' : c.phone ? 'live in the phone frame' : 'live in the mock'}</span></header><p class="why">${c.why}</p><div class="nu-grid">${c.opts.map((o) => `<button class="nopt ${V[c.id] === o.v ? 'on' : ''}" data-c="${c.id}" data-v="${o.v}"><div class="demo">${typeof o.demo === 'function' ? o.demo() : o.demo}</div><div class="meta"><b>${o.t}</b>${o.rec ? '<span class="rec">Recommended</span>' : ''}<p>${o.d}</p><p class="scn">${o.s}</p><ul class="pc">${o.pro.map((x) => `<li class="pro">${x}</li>`).join('')}${o.con.map((x) => `<li class="con">${x}</li>`).join('')}</ul>${o.rec ? `<p class="recw"><b>Why recommended:</b> ${o.rec}</p>` : ''}${o.k ? `<p class="knock">${o.k}</p>` : ''}</div></button>`).join('')}</div></section>`;
+  });
+  document.getElementById('cards').innerHTML = h;
+}
+function picksHtml() {
+  document.getElementById('picks').innerHTML = CARDS.map((c) => { const o = c.opts.find((x) => x.v === V[c.id]); return `<tr><td><a href="#${c.id}">${c.id === 'v16h' ? 'V16 hue' : c.id === 'v16' ? 'V16 icon' : c.id.toUpperCase()}</a></td><td>${o.t}${o.rec ? ' <small>rec.</small>' : ''}</td></tr>`; }).join('');
+}
+document.getElementById('cards').onclick = (e) => {
+  const b = e.target.closest('.nopt'); if (!b) return;
+  const id = b.dataset.c; V[id] = b.dataset.v;
+  O = null; TOAST = null; MENUROW = null; EXPROW = null;
+  if (VIEWOF[id]) VIEW = VIEWOF[id]; else if (id !== 'v16' && id !== 'v16h') VIEW = 'activity';
+  if (['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v7', 'v8', 'v9'].includes(id) && (STATE === 'loading' || STATE === 'empty')) STATE = 'rows';
+  if (id === 'v10') HALL = false;
+  if (id === 'v11') { EHIST = V.v11 !== 'jump'; EMENU = V.v11 === 'jump'; }
+  if (id === 'v13' && STATE === 'rows') STATE = 'empty';
+  if (id === 'v14') { LIVE = true; STATE = 'rows'; NEWIN = V.v14 === 'fade'; }
+  if (id === 'v1' && V.v1 === 'split') SEL = 'i-hdfc';
+  if (id === 'v9') { if (V.v9 === 'panel') { O = 'story'; OP = 'i-hdfc'; OF = 'd'; } if (V.v9 === 'expand') EXPROW = 'b8'; if (V.v9 === 'menu') MENUROW = 'b8'; }
+  syncSeg(); cardsHtml(); render();
+  if (!c16(id)) document.getElementById('stage').scrollIntoView({ block: 'start' });
+};
+const c16 = (id) => id === 'v16' || id === 'v16h';
+
+cardsHtml();
+render();
+</script>
+</body>
+</html>

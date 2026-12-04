@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { ActivityRow } from '../../lib/ipc/bindings';
+import type { SyncLogRow } from '../../lib/ipc/bindings';
+import { buildRoutes } from '../../lib/router/routes';
+import { activityManifest } from '../activity/manifest';
 import {
   chipStillThere,
   chipsOf,
@@ -8,9 +10,10 @@ import {
   filterOf,
   itemsOf,
   lineText,
-} from './activity';
+  SYNC_LOG_NOTE,
+} from './sync-log';
 
-const row = (id: string, at: number, extra: Partial<ActivityRow> = {}): ActivityRow => ({
+const row = (id: string, at: number, extra: Partial<SyncLogRow> = {}): SyncLogRow => ({
   id,
   kind: 'session',
   text: [
@@ -113,5 +116,14 @@ describe('Activity rows', () => {
     expect(estimate({ kind: 'row', key: 'a', row: plain }, true)).toBe(
       estimate({ kind: 'row', key: 'a', row: plain }, false),
     );
+  });
+});
+
+describe('the note on the Sync log', () => {
+  it('points at the app-wide Activity page, which is a real route', () => {
+    expect(`${SYNC_LOG_NOTE.text} ${SYNC_LOG_NOTE.link}`).toBe(
+      'Changes to your Tasks and Entries are in Activity →',
+    );
+    expect(Object.keys(buildRoutes([activityManifest]))).toContain(SYNC_LOG_NOTE.path);
   });
 });

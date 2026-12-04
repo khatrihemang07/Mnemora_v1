@@ -1147,7 +1147,11 @@ fn todo_reads_comments_and_settings_never_signal_the_widget() {
     silent(&app, "todo_counts", json!({ "local": local }));
     silent(&app, "todo_task", json!({ "id": task["id"] }));
     silent(&app, "todo_search", json!({ "query": "One" }));
-    silent(&app, "todo_task_history", json!({ "id": task["id"] }));
+    silent(
+        &app,
+        "activity_item",
+        json!({ "item": { "module": "todo", "entity": "task", "id": task["id"] }, "cursor": null, "limit": 50, "zone": "UTC" }),
+    );
     silent(
         &app,
         "todo_done",
@@ -1472,13 +1476,7 @@ fn log_shape(app: &TestApp, id: &str) -> Vec<Value> {
 }
 
 fn history(app: &TestApp, id: &str) -> Vec<(String, String)> {
-    app.with_db(|db| {
-        mnemora_todo::task_history(db, id)
-            .unwrap()
-            .into_iter()
-            .map(|l| (l.kind, l.text))
-            .collect()
-    })
+    crate::test_support::task_history(app, &json!(id))
 }
 
 fn create_in_app(app: &TestApp, title: &str, repeat: bool) -> String {
@@ -1554,7 +1552,8 @@ fn undoing_on_the_widget_is_the_same_as_reopening_in_the_app() {
         json!({ "id": via_app, "local": at_json(TODAY) }),
     )
     .unwrap();
-    app.invoke::<Value>("todo_task_reopen", json!({ "id": via_app }))
+    // The toast's Undo and the widget's Undo both cancel the change, so History shows neither.
+    app.invoke::<Value>("todo_task_reopen", json!({ "id": via_app, "undo": true }))
         .unwrap();
     let live = Live::new(app.handle());
     let reply = tick(&live, &via_widget, None);

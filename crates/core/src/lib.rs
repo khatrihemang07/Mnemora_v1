@@ -4,6 +4,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod activity;
 pub mod batch;
 pub mod changelog;
 pub mod db;
@@ -18,7 +19,6 @@ pub mod logging;
 pub mod module;
 pub mod order;
 pub mod paths;
-pub mod recent;
 pub mod search;
 pub mod settings;
 pub mod syncable;

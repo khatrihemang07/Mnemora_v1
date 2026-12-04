@@ -5,6 +5,21 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 
 /** Commands */
 export const commands = {
+	/**
+	 *  A page of Activity, newest first, in days of the client's `zone`. `cursor` is the previous
+	 *  page's `next`; `limit` is how many rows (at most 200).
+	 */
+	activityPage: (query: ActivityQuery, cursor: string | null, limit: number, zone: string) => typedError<ActivityTimeline, AppError>(__TAURI_INVOKE("activity_page", { query, cursor, limit, zone })),
+	/**
+	 *  One Task's or Entry's History: every row of the item, newest first, in days of the client's
+	 *  `zone`. Hidden kinds (reorders) stay out, as they did from the Task sheet's History. An item
+	 *  that does not exist has no rows. `cursor` is the previous page's `next`; `limit` is at most 200.
+	 */
+	activityItem: (item: ItemRef, cursor: string | null, limit: number, zone: string) => typedError<ActivityTimeline, AppError>(__TAURI_INVOKE("activity_item", { item, cursor, limit, zone })),
+	/**  What the filters offer. */
+	activityOptions: () => typedError<ActivityOptions, AppError>(__TAURI_INVOKE("activity_options")),
+	/**  One sentence of what was done on `today` (`YYYY-MM-DD`), in the client's `zone`. */
+	activitySummary: (zone: string, today: string) => typedError<ActivitySummary, AppError>(__TAURI_INVOKE("activity_summary", { zone, today })),
 	/**  All Settings values plus the schema (defaults) of every key. */
 	settingsGetAll: () => typedError<SettingsSnapshot, AppError>(__TAURI_INVOKE("settings_get_all")),
 	/**  Saves a batch atomically. Emits `SettingsChangedEvent` on success. */
@@ -112,7 +127,7 @@ export const commands = {
 	 */
 	aiConversationDelete: (id: string) => typedError<null, AppError>(__TAURI_INVOKE("ai_conversation_delete", { id })),
 	/**  Brings a deleted Conversation back, with every entry it had. */
-	aiConversationRestore: (id: string) => typedError<null, AppError>(__TAURI_INVOKE("ai_conversation_restore", { id })),
+	aiConversationRestore: (id: string, undo: boolean | null) => typedError<null, AppError>(__TAURI_INVOKE("ai_conversation_restore", { id, undo })),
 	/**  A Conversation's visible branch as Markdown, or with `entry_id` one answer, without its citations. */
 	aiConversationMarkdown: (id: string, entryId: string | null) => typedError<string, AppError>(__TAURI_INVOKE("ai_conversation_markdown", { id, entryId })),
 	/**  The Saved questions, in their manual order. */
@@ -124,13 +139,13 @@ export const commands = {
 	/**  Deletes a Saved question at once; Undo restores it in its place. */
 	aiSavedDelete: (id: string) => typedError<null, AppError>(__TAURI_INVOKE("ai_saved_delete", { id })),
 	/**  Brings a deleted Saved question back in its place. */
-	aiSavedRestore: (id: string) => typedError<null, AppError>(__TAURI_INVOKE("ai_saved_restore", { id })),
+	aiSavedRestore: (id: string, undo: boolean | null) => typedError<null, AppError>(__TAURI_INVOKE("ai_saved_restore", { id, undo })),
 	/**  Puts a Saved question between two neighbours the screen showed (either may be none). */
 	aiSavedReorder: (id: string, afterId: string | null, beforeId: string | null) => typedError<null, AppError>(__TAURI_INVOKE("ai_saved_reorder", { id, afterId, beforeId })),
 	/**  Deletes an Entry. It can be restored at any time. */
 	journalEntryDelete: (id: string) => typedError<null, AppError>(__TAURI_INVOKE("journal_entry_delete", { id })),
 	/**  Brings a deleted Entry back to its place on its Page. */
-	journalEntryRestore: (id: string) => typedError<Entry, AppError>(__TAURI_INVOKE("journal_entry_restore", { id })),
+	journalEntryRestore: (id: string, undo: boolean | null) => typedError<Entry, AppError>(__TAURI_INVOKE("journal_entry_restore", { id, undo })),
 	/**
 	 *  Moves an Entry to another Page. Only the Page date changes; the written timestamp never does.
 	 *  Future dates are allowed.
@@ -185,7 +200,7 @@ export const commands = {
 	repeat: RepeatRule | null,
 	/**  What the parser recognised, as JSON `[{word, kind, value}]`. */
 	understood: string | null,
-} | null) => typedError<Task, AppError>(__TAURI_INVOKE("todo_task_create", { title, listId, when, details })),
+} | null, source: string | null) => typedError<Task, AppError>(__TAURI_INVOKE("todo_task_create", { title, listId, when, details, source })),
 	/**
 	 *  Reads typed text as the capture box does: dates, times, Repeats, `#List` and `p1`-`p4`, with
 	 *  what was recognised, what lost to a later word of the same kind, and what the user keeps as
@@ -211,7 +226,7 @@ export const commands = {
 	 *  Brings a done Task back to open, in its old place. The latest occurrence of a repeating Task
 	 *  rewinds that Task to its date and returns it; older ones are refused.
 	 */
-	todoTaskReopen: (id: string) => typedError<Task, AppError>(__TAURI_INVOKE("todo_task_reopen", { id })),
+	todoTaskReopen: (id: string, undo: boolean | null) => typedError<Task, AppError>(__TAURI_INVOKE("todo_task_reopen", { id, undo })),
 	/**
 	 *  Moves a repeating Task to its next date without recording anything done. Undo is
 	 *  `todo_tasks_restore_when`. Records a `tick` change (marked skipped).
@@ -226,7 +241,7 @@ export const commands = {
 	 *  Puts a Task in a List, or in the Inbox when `list_id` is none. Undo moves it back. Records
 	 *  a `move` change.
 	 */
-	todoTaskMove: (id: string, listId: string | null) => typedError<Task, AppError>(__TAURI_INVOKE("todo_task_move", { id, listId })),
+	todoTaskMove: (id: string, listId: string | null, undo: boolean | null) => typedError<Task, AppError>(__TAURI_INVOKE("todo_task_move", { id, listId, undo })),
 	/**  One Task in any state, with its Comment count: what the Task sheet opens. */
 	todoTask: (id: string) => typedError<Task, AppError>(__TAURI_INVOKE("todo_task", { id })),
 	/**
@@ -242,7 +257,7 @@ export const commands = {
 	 *  the sheet carry the same `session_id`, so the change log keeps one `update` record for them.
 	 *  A blank, multi-line or over-long title is refused; the same text changes nothing.
 	 */
-	todoTaskUpdate: (id: string, title: string, notes: string, sessionId: string) => typedError<Task, AppError>(__TAURI_INVOKE("todo_task_update", { id, title, notes, sessionId })),
+	todoTaskUpdate: (id: string, title: string, notes: string, sessionId: string, undo: boolean | null) => typedError<Task, AppError>(__TAURI_INVOKE("todo_task_update", { id, title, notes, sessionId, undo })),
 	/**  Sets an open Task's Priority: 1 (highest) to 4 (none, the default). Records an `update` change. */
 	todoTaskSetPriority: (id: string, priority: number) => typedError<Task, AppError>(__TAURI_INVOKE("todo_task_set_priority", { id, priority })),
 	/**
@@ -260,7 +275,7 @@ export const commands = {
 	 *  Undoes `todo_task_delete`. A Task whose List was deleted meanwhile returns to the Inbox.
 	 *  Records a `restore` change.
 	 */
-	todoTaskRestore: (id: string) => typedError<Task, AppError>(__TAURI_INVOKE("todo_task_restore", { id })),
+	todoTaskRestore: (id: string, undo: boolean | null) => typedError<Task, AppError>(__TAURI_INVOKE("todo_task_restore", { id, undo })),
 	/**  A Task's Comments, oldest first. */
 	todoComments: (taskId: string) => typedError<Comment[], AppError>(__TAURI_INVOKE("todo_comments", { taskId })),
 	/**  Adds a Comment (line breaks allowed, up to 5000 characters) to a Task. */
@@ -270,9 +285,7 @@ export const commands = {
 	/**  Deletes a Comment (the row stays for good); `todo_comment_restore` is Undo. */
 	todoCommentDelete: (id: string) => typedError<null, AppError>(__TAURI_INVOKE("todo_comment_delete", { id })),
 	/**  Undoes `todo_comment_delete`. */
-	todoCommentRestore: (id: string) => typedError<Comment, AppError>(__TAURI_INVOKE("todo_comment_restore", { id })),
-	/**  A Task's History: readable lines built from the change log, newest first. */
-	todoTaskHistory: (id: string) => typedError<HistoryLine[], AppError>(__TAURI_INVOKE("todo_task_history", { id })),
+	todoCommentRestore: (id: string, undo: boolean | null) => typedError<Comment, AppError>(__TAURI_INVOKE("todo_comment_restore", { id, undo })),
 	/**
 	 *  Sets an open Task's Due date, time and Repeat, or clears them when all are none. A time
 	 *  without a date means today if it is still ahead and tomorrow otherwise; a Repeat without a date
@@ -299,7 +312,7 @@ export const commands = {
 	 *  Puts Due dates and times back as they were: Undo for a When change, past dates included.
 	 *  Tasks that no longer exist are skipped. Records an `update` change for each Task changed.
 	 */
-	todoTasksRestoreWhen: (changes: DueChange[]) => typedError<Task[], AppError>(__TAURI_INVOKE("todo_tasks_restore_when", { changes })),
+	todoTasksRestoreWhen: (changes: DueChange[], undo: boolean | null) => typedError<Task[], AppError>(__TAURI_INVOKE("todo_tasks_restore_when", { changes, undo })),
 	/**
 	 *  Moves every Overdue Task to `date` (today or later), keeping times. Returns what
 	 *  `todo_tasks_restore_when` needs to undo it. Records an `update` change for each Task.
@@ -353,7 +366,7 @@ export const commands = {
 	 */
 	todoListDelete: (id: string, choice: DeleteChoice) => typedError<ListDeletion, AppError>(__TAURI_INVOKE("todo_list_delete", { id, choice })),
 	/**  Undoes `todo_list_delete`: the List, its deleted Tasks and its moved Tasks all return. */
-	todoListRestore: (deletion: ListDeletion) => typedError<TodoList, AppError>(__TAURI_INVOKE("todo_list_restore", { deletion })),
+	todoListRestore: (deletion: ListDeletion, undo: boolean | null) => typedError<TodoList, AppError>(__TAURI_INVOKE("todo_list_restore", { deletion, undo })),
 	/**
 	 *  Moves an open Task between two neighbours of the shared manual order: `before` is the Task
 	 *  directly above its new place and `after` the one directly below (either may be none). `target`
@@ -482,8 +495,8 @@ export const commands = {
 	syncConflictResolve: (id: string, choice: ConflictChoice) => typedError<null, AppError>(__TAURI_INVOKE("sync_conflict_resolve", { id, choice })),
 	/**  What needs attention now: the Home card, the sidebar badge and the palette hint read this. */
 	syncAttention: () => typedError<Attention, AppError>(__TAURI_INVOKE("sync_attention")),
-	/**  The Activity tab: a page of the log, newest first, after `cursor` (the previous page's `next`). */
-	syncActivity: (filter: ActivityFilter, cursor: string | null, limit: number) => typedError<ActivityPage, AppError>(__TAURI_INVOKE("sync_activity", { filter, cursor, limit })),
+	/**  The Sync log tab: a page of the log, newest first, after `cursor` (the previous page's `next`). */
+	syncLog: (filter: SyncLogFilter, cursor: string | null, limit: number) => typedError<SyncLogPage, AppError>(__TAURI_INVOKE("sync_log", { filter, cursor, limit })),
 	/**
 	 *  "Use ‹other› instead": writes the value that gave way as an ordinary new edit through the
 	 *  owning Module (so it validates, reads as a normal History line and syncs like any change),
@@ -496,14 +509,15 @@ export const commands = {
 
 /** Events */
 export const events = {
+	activityChangedEvent: makeEvent<ActivityChangedEvent>("activity-changed-event"),
 	aiChangedEvent: makeEvent<AiChangedEvent>("ai-changed-event"),
 	aiRunEvent: makeEvent<AiRunEvent>("ai-run-event"),
 	journalChangedEvent: makeEvent<JournalChangedEvent>("journal-changed-event"),
 	journalEntryDeletedEvent: makeEvent<JournalEntryDeletedEvent>("journal-entry-deleted-event"),
 	linkOpenedEvent: makeEvent<LinkOpenedEvent>("link-opened-event"),
 	settingsChangedEvent: makeEvent<SettingsChangedEvent>("settings-changed-event"),
-	syncActivityEvent: makeEvent<SyncActivityEvent>("sync-activity-event"),
 	syncConflictsEvent: makeEvent<SyncConflictsEvent>("sync-conflicts-event"),
+	syncLogEvent: makeEvent<SyncLogEvent>("sync-log-event"),
 	syncNewConflictsEvent: makeEvent<SyncNewConflictsEvent>("sync-new-conflicts-event"),
 	syncPairingEvent: makeEvent<SyncPairingEvent>("sync-pairing-event"),
 	syncPeersEvent: makeEvent<SyncPeersEvent>("sync-peers-event"),
@@ -513,49 +527,148 @@ export const events = {
 };
 
 /* Types */
-/**  Whose events to show. */
-export type ActivityFilter = 
-/**  Every device's. */
-{ kind: "all" } | 
-/**  Those this device took part in. */
-{ kind: "this_device" } | 
-/**  Those the given device took part in. */
-{ kind: "device"; 
-/**  Its id. */
-id: string };
+/**
+ *  Activity gained rows (this device wrote to the change log, or another device's changes were
+ *  applied): the Activity page, the Home card and any open History read again. Sent once per
+ *  burst of writes.
+ */
+export type ActivityChangedEvent = null;
 
-/**  Where a line can take the person. */
-export type ActivityLink = 
-/**  To the Conflicts tab. */
-"conflicts";
-
-/**  A page of the log. */
-export type ActivityPage = {
-	/**  Newest first. */
-	rows: ActivityRow[],
-	/**  Pass this back for the next (older) page; `None` at the end. */
-	next: string | null,
+/**  One local day of the page. */
+export type ActivityDay = {
+	/**  `YYYY-MM-DD`. */
+	date: string,
+	/**  `Wed`. */
+	weekday: string,
+	/**  Its rows, newest first. */
+	rows: ActivityRowView[],
 };
 
-/**  One line of the log. */
-export type ActivityRow = {
+/**  A device the filters can name. */
+export type ActivityDevice = {
 	/**  Its id. */
 	id: string,
-	/**  What kind of event: picks the icon. */
+	/**  What it is called. */
+	name: string,
+	/**  The one showing this. */
+	this_device: boolean,
+};
+
+/**  A kind of row the filters can name. */
+export type ActivityKind = {
+	/**  The Module's id. */
+	module: string,
+	/**  The kind's name. */
 	kind: string,
-	/**  The sentence. */
-	text: Piece[],
+	/**  What the filter shows. */
+	label: string,
+	/**  Left out unless asked for. */
+	hidden: boolean,
+};
+
+/**  What the filters offer. */
+export type ActivityOptions = {
+	/**  Modules that describe Activity, in order. */
+	modules: string[],
+	/**  Every kind, hidden ones too. */
+	kinds: ActivityKind[],
+	/**  This device and the paired ones. */
+	devices: ActivityDevice[],
+	/**  The sources. */
+	sources: ActivitySource[],
+};
+
+/**  What the Activity page asks for. Every field narrows; none means no narrowing. */
+export type ActivityQuery = {
+	/**  Modules to read; empty is all. */
+	modules?: string[],
 	/**
-	 *  The device it happened on, when that is neither this one nor the one the sentence names:
-	 *  "· on Pixel 8".
+	 *  Kinds to keep, as `module:kind` (`todo:deleted`) or a bare kind for every Module; none keeps
+	 *  every kind that is not hidden by default.
 	 */
-	on: string | null,
-	/**  When: UTC milliseconds. Rows group by the local day of this. */
+	kinds?: string[] | null,
+	/**  Devices (by id) to keep; empty is all. */
+	devices?: string[],
+	/**  Sources to keep: `widget`, `quick_add`, `automatic`, `sync`; empty is all. */
+	sources?: string[],
+	/**  Only this item's rows: its History. */
+	item?: ItemRef | null,
+	/**  Words every row must hold in its line, excerpt or title. */
+	words?: string | null,
+	/**  First day, `YYYY-MM-DD` in the client's zone. */
+	from?: string | null,
+	/**  Last day, `YYYY-MM-DD` in the client's zone. */
+	to?: string | null,
+};
+
+/**  One row of the page, ready to draw. */
+export type ActivityRowView = {
+	/**  A place in the newest-first order that no other row shares; what "N new" compares. */
+	key: string,
+	/**  What it is about. */
+	item: ItemRef,
+	/**  The Module's kind, such as `done`. */
+	kind: string,
+	/**  The kind's short label, such as "Moved": the bold start of the row's second line. */
+	label: string,
+	/**
+	 *  The rest of the change line after the label, such as "Inbox → Work"; empty when the label
+	 *  says it all.
+	 */
+	detail: string,
+	/**  When it was done, UTC milliseconds. */
 	at: number,
-	/**  A session's per-Module breakdown ("Todo: 9 Tasks, 1 List · Journal: 2 Entries"). */
-	breakdown: string | null,
-	/**  Where the line leads. */
-	link: ActivityLink | null,
+	/**
+	 *  What changed, as it was then, in one piece (the label and detail together, as the AI reads
+	 *  it).
+	 */
+	line: string,
+	/**  A passage of text: an Entry's start or edit, a Comment's snippet. */
+	excerpt: string | null,
+	/**  The item's current title. */
+	title: string,
+	/**  The Page date or Due date it touches, `YYYY-MM-DD`. */
+	date: string | null,
+	/**  Where the item stands now. */
+	status: Status,
+	/**  The device that made it. */
+	device_id: string,
+	/**  What that device is called. */
+	device: string,
+	/**  Made on the device showing this. */
+	this_device: boolean,
+	/**  `widget`, `quick_add` or `automatic`, when it was not typed in the app. */
+	source: string | null,
+	/**  The item existed before the log did: an "Already existed" row. */
+	existed: boolean,
+	/**  Where opening it goes, when it has a place. */
+	link: string | null,
+	/**  The Conflict still waiting for the person, by id: the row is tinted and Resolve opens it. */
+	conflict: string | null,
+};
+
+/**  A source the filters can name, and the word a row's tag shows for it. */
+export type ActivitySource = {
+	/**  The value a query names. */
+	id: string,
+	/**  What the filter and the row's tag show. */
+	label: string,
+};
+
+/**  The Home card's sentence. */
+export type ActivitySummary = {
+	/**  "Today so far: 2 Entries written, 5 Tasks done." */
+	sentence: string,
+};
+
+/**  A page of Activity, newest first. */
+export type ActivityTimeline = {
+	/**  Days, newest first. A day continues on the next page when it was cut. */
+	days: ActivityDay[],
+	/**  Pass this as the cursor for the next page; none at the end. */
+	next: string | null,
+	/**  The newest row of the log under the query (first page only): "N new" counts from it. */
+	top: string | null,
 };
 
 /**
@@ -1088,7 +1201,7 @@ model: string;
 calls: CallRecord[]; 
 /**  The Entries and Tasks the answer cites, which a Tool returned in this Run. */
 sources: Source[]; 
-/**  Why the answer may be incomplete, when the Run ran out of steps. */
+/**  Why the answer may be incomplete, when the Run stopped early (steps or repeated lookups). */
 budget_note: string | null } | 
 /**  What a Tool returned for one call. */
 { kind: "tool_result"; 
@@ -1226,19 +1339,6 @@ bucket: DueBucket } |
 /**  The Inbox's "No date, in a List". */
 { kind: "no_date_in_list" };
 
-/**  One line of a Task's History. */
-export type HistoryLine = {
-	/**  When it happened: UTC milliseconds. */
-	at: number,
-	/**
-	 *  What kind of change: `create`, `done`, `skip`, `reopen`, `wont`, `delete`, `restore`,
-	 *  `list`, `date`, `time`, `repeat`, `priority`, `title` or `notes`. The UI picks an icon from it.
-	 */
-	kind: string,
-	/**  The readable line. */
-	text: string,
-};
-
 /**  One Entry found by a search. */
 export type Hit = {
 	/**  The Entry's id. */
@@ -1266,6 +1366,16 @@ export type InboxView = {
 	sort: TaskSort,
 	/**  Groups of Tasks with no List, then "No date, in a List" when there are such Tasks. */
 	groups: TaskGroup[],
+};
+
+/**  A Task, List or Entry: what a row is about, and what a History shows. */
+export type ItemRef = {
+	/**  The owning Module's id. */
+	module: string,
+	/**  The kind of item the Module names it by, such as `task`, `list` or `entry`. */
+	entity: string,
+	/**  The item's id: what a Source is cited by. */
+	id: string,
 };
 
 /**
@@ -1418,6 +1528,10 @@ export type LookAndFeel = {
 	phone_tabs?: string[] | null,
 	/**  The tabs were saved from Settings (an upgrade only pins them). */
 	phone_tabs_edited?: boolean | null,
+	/**  The Activity page's filters, as the JSON the page keeps them in. */
+	activity_filters?: string | null,
+	/**  The Activity page's first-open explainer was dismissed on this device. */
+	activity_explainer_seen?: boolean | null,
 };
 
 /**  The Models a Provider offers that match a search, or why it could not be asked. */
@@ -2215,6 +2329,19 @@ export type Span = {
 	matched: boolean,
 };
 
+/**  Where an item stands now. */
+export type Status = 
+/**  An open Task. */
+"open" | 
+/**  A done Task. */
+"done" | 
+/**  A Task marked Won't do. */
+"wont" | 
+/**  Deleted: its rows stay, marked. */
+"deleted" | 
+/**  Nothing to say (an Entry or a List that exists). */
+"none";
+
 /**  Why a Step's reply ended. */
 export type StopReason = 
 /**  The Model finished its reply. */
@@ -2226,12 +2353,6 @@ export type StopReason =
  *  kept, and no Tool call in it runs.
  */
 "aborted";
-
-/**
- *  Activity gained lines (a session was logged, or a line arrived from another device): the
- *  Activity tab reads its first page again.
- */
-export type SyncActivityEvent = null;
 
 /**  Sync raised, received or settled a Conflict: the Conflicts tab and Compare are stale. */
 export type SyncConflictsEvent = null;
@@ -2257,6 +2378,57 @@ export type SyncDevice = {
 	 *  say so at once while the phone stays calm.
 	 */
 	toast_conflicts?: boolean,
+};
+
+/**
+ *  The Sync log gained lines (a session was logged, or a line arrived from another device): the
+ *  Sync log tab reads its first page again.
+ */
+export type SyncLogEvent = null;
+
+/**  Whose events to show. */
+export type SyncLogFilter = 
+/**  Every device's. */
+{ kind: "all" } | 
+/**  Those this device took part in. */
+{ kind: "this_device" } | 
+/**  Those the given device took part in. */
+{ kind: "device"; 
+/**  Its id. */
+id: string };
+
+/**  Where a line can take the person. */
+export type SyncLogLink = 
+/**  To the Conflicts tab. */
+"conflicts";
+
+/**  A page of the log. */
+export type SyncLogPage = {
+	/**  Newest first. */
+	rows: SyncLogRow[],
+	/**  Pass this back for the next (older) page; `None` at the end. */
+	next: string | null,
+};
+
+/**  One line of the log. */
+export type SyncLogRow = {
+	/**  Its id. */
+	id: string,
+	/**  What kind of event: picks the icon. */
+	kind: string,
+	/**  The sentence. */
+	text: Piece[],
+	/**
+	 *  The device it happened on, when that is neither this one nor the one the sentence names:
+	 *  "· on Pixel 8".
+	 */
+	on: string | null,
+	/**  When: UTC milliseconds. Rows group by the local day of this. */
+	at: number,
+	/**  A session's per-Module breakdown ("Todo: 9 Tasks, 1 List · Journal: 2 Entries"). */
+	breakdown: string | null,
+	/**  Where the line leads. */
+	link: SyncLogLink | null,
 };
 
 /**

@@ -1,4 +1,4 @@
-//! The Activity tab: a page of the log at a time, newest first, in words. Computed here so the
+//! The Sync log tab: a page of the log at a time, newest first, in words. Computed here so the
 //! screen only draws: sentences are made from the row, from the viewer's side (a session logged
 //! by the other device reads the other way round), and a session's breakdown is a line of counts
 //! with no content.
@@ -8,8 +8,8 @@ use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
-use crate::activity::{COLUMNS, Kind, Part, Row, Why, read};
 use crate::peers;
+use crate::sync_log::{COLUMNS, Kind, Part, Row, Why, read};
 
 /// Rows a page holds at most.
 pub const MAX_PAGE: u32 = 200;
@@ -17,7 +17,7 @@ pub const MAX_PAGE: u32 = 200;
 /// Whose events to show.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(tag = "kind", rename_all = "snake_case")]
-pub enum ActivityFilter {
+pub enum SyncLogFilter {
     /// Every device's.
     All,
     /// Those this device took part in.
@@ -41,14 +41,14 @@ pub struct Piece {
 /// Where a line can take the person.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "snake_case")]
-pub enum ActivityLink {
+pub enum SyncLogLink {
     /// To the Conflicts tab.
     Conflicts,
 }
 
 /// One line of the log.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
-pub struct ActivityRow {
+pub struct SyncLogRow {
     /// Its id.
     pub id: String,
     /// What kind of event: picks the icon.
@@ -64,14 +64,14 @@ pub struct ActivityRow {
     /// A session's per-Module breakdown ("Todo: 9 Tasks, 1 List · Journal: 2 Entries").
     pub breakdown: Option<String>,
     /// Where the line leads.
-    pub link: Option<ActivityLink>,
+    pub link: Option<SyncLogLink>,
 }
 
 /// A page of the log.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
-pub struct ActivityPage {
+pub struct SyncLogPage {
     /// Newest first.
-    pub rows: Vec<ActivityRow>,
+    pub rows: Vec<SyncLogRow>,
     /// Pass this back for the next (older) page; `None` at the end.
     pub next: Option<String>,
 }
@@ -198,7 +198,7 @@ fn conflict_waits(conn: &Connection, id: &str) -> bool {
 
 /// The row as the viewer reads it.
 #[allow(clippy::too_many_lines)] // one sentence per kind: reads best in order
-fn describe(conn: &Connection, v: Viewer<'_>, row: &Row) -> ActivityRow {
+fn describe(conn: &Connection, v: Viewer<'_>, row: &Row) -> SyncLogRow {
     let name_of = |id: &str, stored: &str| -> String {
         if id == v.device {
             return v.name.to_owned();
@@ -285,7 +285,7 @@ fn describe(conn: &Connection, v: Viewer<'_>, row: &Row) -> ActivityRow {
         Some(Kind::ConflictRaised) => {
             // Only while the Conflict still waits: afterwards there is nothing to review.
             if conflict_waits(conn, &str_of("conflict")) {
-                link = Some(ActivityLink::Conflicts);
+                link = Some(SyncLogLink::Conflicts);
             }
             vec![piece(
                 format!(
@@ -328,7 +328,7 @@ fn describe(conn: &Connection, v: Viewer<'_>, row: &Row) -> ActivityRow {
     let nobody = row.extra.get("auto").and_then(serde_json::Value::as_bool) == Some(true);
     let others_event = row.device != v.device && !about_me && !named_in_text && !nobody;
     let on = (others_event && !matches!(kind, Some(Kind::Renamed))).then_some(logger);
-    ActivityRow {
+    SyncLogRow {
         id: row.id.clone(),
         kind: row.kind.clone(),
         text,
@@ -353,14 +353,14 @@ fn parse_cursor(cursor: &str) -> Option<(i64, String)> {
 pub fn page(
     conn: &Connection,
     viewer: Viewer<'_>,
-    filter: &ActivityFilter,
+    filter: &SyncLogFilter,
     cursor: Option<&str>,
     limit: u32,
-) -> AppResult<ActivityPage> {
+) -> AppResult<SyncLogPage> {
     let device = match filter {
-        ActivityFilter::All => None,
-        ActivityFilter::ThisDevice => Some(viewer.device),
-        ActivityFilter::Device { id } => Some(id.as_str()),
+        SyncLogFilter::All => None,
+        SyncLogFilter::ThisDevice => Some(viewer.device),
+        SyncLogFilter::Device { id } => Some(id.as_str()),
     };
     let (after_at, after_id) = cursor.and_then(parse_cursor).unzip();
     let limit = limit.clamp(1, MAX_PAGE);
@@ -379,7 +379,7 @@ pub fn page(
     let more = rows.len() > limit as usize;
     rows.truncate(limit as usize);
     let next = more.then(|| rows.last().map(cursor_of)).flatten();
-    Ok(ActivityPage {
+    Ok(SyncLogPage {
         rows: rows.iter().map(|r| describe(conn, viewer, r)).collect(),
         next,
     })

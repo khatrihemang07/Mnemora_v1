@@ -11,6 +11,7 @@ use mnemora_ai::{
     ModelUsage, NewProvider, Prepared, ProviderUpdate, ProviderView, QueuedNote, SavedQuestion,
     Steering,
 };
+use mnemora_core::activity::tool::ActivityTool;
 use mnemora_core::db::physical_now;
 use mnemora_core::error::{AppError, ErrorCode};
 use mnemora_core::tool::{Tool, is_enabled};
@@ -278,8 +279,7 @@ fn start_run<R: Runtime>(
         conversation_id: conversation_id.clone(),
     };
     let provider = state.ai.provider_for(&prepared);
-    let (tools, off) = offered_tools(state)?;
-    let toolset = mnemora_ai::Toolset { tools, off };
+    let toolset = offered_tools(state)?;
     let ask = mnemora_ai::Ask {
         conversation_id,
         continues,
@@ -319,6 +319,8 @@ fn start_run<R: Runtime>(
                 let _ = tauri_specta::Event::emit(&announced, &handle);
             },
         );
+        // The question read "answering" until now, and a failed Run writes nothing that would say so.
+        let _ = tauri_specta::Event::emit(&crate::ActivityChangedEvent, &handle);
     });
     Ok(started)
 }
@@ -559,8 +561,14 @@ pub fn ai_conversation_delete(state: State<'_, AppState>, id: String) -> Result<
 /// Brings a deleted Conversation back, with every entry it had.
 #[tauri::command]
 #[specta::specta]
-pub fn ai_conversation_restore(state: State<'_, AppState>, id: String) -> Result<(), AppError> {
-    mnemora_ai::restore_conversation(&lock(&state.db), &id)
+pub fn ai_conversation_restore(
+    state: State<'_, AppState>,
+    id: String,
+    undo: Option<bool>,
+) -> Result<(), AppError> {
+    mnemora_core::changelog::undoing(undo, || {
+        mnemora_ai::restore_conversation(&lock(&state.db), &id)
+    })
 }
 
 /// A Conversation's visible branch as Markdown, or with `entry_id` one answer, without its citations.
@@ -618,10 +626,14 @@ pub fn ai_saved_delete(state: State<'_, AppState>, id: String) -> Result<(), App
 /// Brings a deleted Saved question back in its place.
 #[tauri::command]
 #[specta::specta]
-pub fn ai_saved_restore(state: State<'_, AppState>, id: String) -> Result<(), AppError> {
+pub fn ai_saved_restore(
+    state: State<'_, AppState>,
+    id: String,
+    undo: Option<bool>,
+) -> Result<(), AppError> {
     let conn = lock(&state.db);
     let now = physical_now(&conn);
-    mnemora_ai::restore_saved(&conn, &id, now)
+    mnemora_core::changelog::undoing(undo, || mnemora_ai::restore_saved(&conn, &id, now))
 }
 
 /// Puts a Saved question between two neighbours the screen showed (either may be none).
@@ -645,23 +657,30 @@ pub fn ai_models_usage(state: State<'_, AppState>) -> Result<ModelUsage, AppErro
     mnemora_ai::model_usage(&lock(&state.db))
 }
 
-/// The Tools a Run may call, and the names of the Modules that are off and would have offered some.
-pub(crate) type Offer = (Vec<Box<dyn Tool>>, Vec<String>);
-
-/// The Tools of every Module that is turned on, and the names of the Modules that are off and
-/// would have offered some, for the prompt. Read from the Preferences that list the exceptions.
-fn offered_tools(state: &AppState) -> Result<Offer, AppError> {
-    offered_tools_in(&lock(&state.db), &state.modules)
+/// The Tools a Run may call: those of every Module that is turned on, and the names of the Modules
+/// that are off and would have offered some, for the prompt. Read from the Preferences that list
+/// the exceptions. The `activity` Tool is always offered, over every Module's Activity, switched-off
+/// Modules included (ADR 0021).
+fn offered_tools(state: &AppState) -> Result<mnemora_ai::Toolset, AppError> {
+    let my_name = state
+        .device
+        .get()
+        .sync
+        .name
+        .unwrap_or_else(mnemora_sync::default_device_name);
+    offered_tools_in(&lock(&state.db), &state.modules, &my_name)
 }
 
 /// `offered_tools` over a database and a set of Modules: the QA harness offers the same Tools.
+/// `my_name` is what this device is called; paired devices are named by the Sync registry.
 pub(crate) fn offered_tools_in(
     conn: &mnemora_core::db::Connection,
     modules: &[Box<dyn mnemora_core::module::Module>],
-) -> Result<Offer, AppError> {
+    my_name: &str,
+) -> Result<mnemora_ai::Toolset, AppError> {
     let disabled = preference_list(conn, "disabled_modules")?;
     let opted_in = preference_list(conn, "enabled_optional_modules")?;
-    let mut tools = Vec::new();
+    let mut tools: Vec<Box<dyn Tool>> = Vec::new();
     let mut off = Vec::new();
     for module in modules {
         if is_enabled(module.as_ref(), &disabled, &opted_in) {
@@ -670,7 +689,13 @@ pub(crate) fn offered_tools_in(
             off.push(capitalised(module.id()));
         }
     }
-    Ok((tools, off))
+    tools.push(Box::new(ActivityTool));
+    Ok(mnemora_ai::Toolset {
+        tools,
+        off,
+        activity: crate::activity::engine(modules),
+        devices: crate::activity::device_names(conn, my_name)?,
+    })
 }
 
 fn preference_list(

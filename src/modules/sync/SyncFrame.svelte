@@ -1,6 +1,6 @@
 <!--
   SyncFrame: the chrome every Sync page shares (`fill` for a page that scrolls inside itself): the page title with "Sync now", and the Devices ·
-  Conflicts · Activity tabs under it. Each tab is a route, so choosing one navigates.
+  Conflicts · Sync log tabs under it. Each tab is a route, so choosing one navigates.
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';

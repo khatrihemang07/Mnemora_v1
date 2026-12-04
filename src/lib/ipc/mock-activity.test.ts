@@ -1,0 +1,229 @@
+/**
+ * Runs the shared rule fixtures (fixtures/activity-rules.json) against the browser mock. The Rust
+ * commands run the same file in src-tauri/src/activity_tests.rs, so the mock cannot drift from them
+ * (ADR 0009). Keep `run` in step with `run_rule_case` there.
+ */
+import { describe, expect, it } from 'vitest';
+import type { ActivityQuery, ActivityTimeline } from './bindings';
+import rules from './fixtures/activity-rules.json';
+import { createActivityRowsMock, dayIn, type Step } from './mock-activity';
+import { pageDateOf, seedSampleItems } from './mock-activity-seed';
+import { createJournalMock } from './mock-journal';
+import { createConflictsMock } from './mock-sync-conflicts';
+import { createTodoMock } from './mock-todo';
+
+interface Page {
+  query: ActivityQuery & { item?: unknown };
+  limit: number;
+  cursor?: 'previous';
+  expect: { rows: string[]; days?: [string, number][]; more: boolean };
+}
+
+interface Case {
+  rule: string;
+  name: string;
+  zone: string;
+  steps: Step[];
+  pages: Page[];
+}
+
+const briefOf = (page: ActivityTimeline) =>
+  page.days.flatMap((d) => d.rows.map((r) => `${r.title}: ${r.kind}`));
+
+function run(c: Case) {
+  const mock = createActivityRowsMock();
+  for (const step of c.steps) mock.apply(step);
+  let next: string | null = null;
+  for (const wanted of c.pages) {
+    const query = { ...wanted.query } as ActivityQuery;
+    const named = (wanted.query.item as { task?: number } | undefined)?.task;
+    if (named !== undefined) query.item = mock.task(named);
+    const got = mock.page({
+      query,
+      cursor: wanted.cursor === 'previous' ? next : null,
+      limit: wanted.limit,
+      zone: c.zone,
+    });
+    expect(briefOf(got), `${c.name}: rows`).toEqual(wanted.expect.rows);
+    if (wanted.expect.days)
+      expect(
+        got.days.map((d) => [d.date, d.rows.length]),
+        `${c.name}: days`,
+      ).toEqual(wanted.expect.days);
+    expect(got.next !== null, `${c.name}: more`).toBe(wanted.expect.more);
+    next = got.next;
+  }
+}
+
+describe('the shared Activity rules, against the browser mock', () => {
+  for (const c of rules.cases as unknown as Case[]) {
+    it(`${c.rule}: ${c.name}`, () => run(c));
+  }
+});
+
+describe('the mock beyond the fixtures', () => {
+  it('lists the hidden kinds and this device in its options', () => {
+    const mock = createActivityRowsMock();
+    const options = mock.handle('activity_options', {}) as ReturnType<
+      typeof mock.handle
+    > as import('./bindings').ActivityOptions;
+    expect(options.kinds.find((k) => k.kind === 'reordered')?.hidden).toBe(true);
+    expect(options.devices.filter((d) => d.this_device)).toHaveLength(1);
+  });
+
+  it("offers AI and Settings, and Sync's three kinds under every Module a Conflict can be about", () => {
+    const mock = createActivityRowsMock();
+    const options = mock.handle('activity_options', {}) as import('./bindings').ActivityOptions;
+    expect(options.modules).toEqual(['journal', 'todo', 'ai', 'settings']);
+    const has = (module: string, kind: string) =>
+      options.kinds.find((k) => k.module === module && k.kind === kind);
+    expect(has('settings', 'settings')?.hidden).toBe(true);
+    expect(has('ai', 'asked')?.hidden).toBe(false);
+    for (const module of options.modules)
+      for (const kind of ['conflict', 'conflict_resolved', 'auto_resolved'])
+        expect(has(module, kind), `${module}:${kind}`).toBeDefined();
+    expect(options.kinds.some((k) => k.module === 'sync')).toBe(false);
+  });
+
+  it('tints only a Conflict still waiting, and says which one', () => {
+    const mock = createActivityRowsMock({ sample: true });
+    const found = mock.rows.filter((r) => r.kind === 'conflict');
+    expect(found.length).toBeGreaterThan(0);
+    for (const row of found) {
+      expect(row.item.module).toBe('todo');
+      expect(row.conflict).toBe('mock-conflict-notes');
+    }
+  });
+
+  it('points a Conflict row at the Conflict of the same Task in the Sync mock', () => {
+    const rows = createActivityRowsMock({ sample: true }).rows.filter((r) => r.conflict);
+    const sync = createConflictsMock().handle('sync_conflicts', {}) as {
+      needs_you: { id: string; subject: { kind: string; title?: string } }[];
+    };
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) {
+      const found = sync.needs_you.find((c) => c.id === row.conflict);
+      expect(found?.subject.title).toBe(row.title);
+    }
+  });
+
+  it('has a deleted Conversation, a branched one and a resolved Conflict in the sample', () => {
+    const kinds = new Set(createActivityRowsMock({ sample: true }).rows.map((r) => r.kind));
+    for (const kind of ['conversation_deleted', 'branched', 'conflict_resolved'])
+      expect(kinds.has(kind), kind).toBe(true);
+  });
+
+  it('reads a restored item as open again, with a Restored row', () => {
+    const mock = createActivityRowsMock();
+    mock.apply({ at: '2026-12-03 10:00', op: 'task_create', title: 'A' });
+    mock.apply({ at: '2026-12-03 10:05', op: 'task_delete', task: 0 });
+    const item = mock.task(0);
+    expect(mock.rows.every((r) => r.status === 'deleted')).toBe(true);
+    mock.restored(item);
+    expect(mock.rows.every((r) => r.status === 'open')).toBe(true);
+    expect(mock.rows.at(-1)?.kind).toBe('restored');
+  });
+
+  it('names a kind with its Module, or bare for every Module', () => {
+    const mock = createActivityRowsMock();
+    mock.apply({ at: '2026-12-03 10:00', op: 'task_create', title: 'A' });
+    mock.apply({ at: '2026-12-03 10:05', op: 'task_delete', task: 0 });
+    mock.apply({ at: '2026-12-03 10:10', op: 'entry_write', date: '2026-12-03', text: 'Hello' });
+    const kinds = (names: string[]) =>
+      mock
+        .page({ query: { kinds: names }, limit: 50, zone: 'UTC' })
+        .days.flatMap((d) => d.rows.map((r) => `${r.item.module}:${r.kind}`));
+    expect(kinds(['todo:deleted'])).toEqual(['todo:deleted']);
+    expect(kinds(['journal:deleted'])).toEqual([]);
+    expect(kinds(['deleted'])).toEqual(['todo:deleted']);
+    expect(kinds(['journal:written', 'todo:created']).sort()).toEqual([
+      'journal:written',
+      'todo:created',
+    ]);
+  });
+
+  it('says what happened on the day the client names, in a sentence', () => {
+    const mock = createActivityRowsMock();
+    const today = dayIn(Date.now(), 'UTC') as string;
+    const sentence = () =>
+      (mock.handle('activity_summary', { zone: 'UTC', today }) as { sentence: string }).sentence;
+    expect(sentence()).toBe('Today so far: nothing yet.');
+    mock.addNow('A', 'done');
+    mock.addNow('B', 'done');
+    expect(sentence()).toBe('Today so far: 2 Tasks done.');
+    const elsewhere = mock.handle('activity_summary', { zone: 'UTC', today: '2001-01-01' }) as {
+      sentence: string;
+    };
+    expect(elsewhere.sentence).toBe('Today so far: nothing yet.');
+  });
+
+  it('gives every row its kind label and the rest of its line as detail', () => {
+    const mock = createActivityRowsMock();
+    mock.apply({ at: '2026-12-03 10:00', op: 'task_create', title: 'A' });
+    const row = mock.rows[0];
+    expect(row?.label).toBe('Created');
+    expect(row?.detail === '' || row?.line.startsWith('Created')).toBe(true);
+  });
+
+  it('seeds a sample week with rows on several days', () => {
+    const mock = createActivityRowsMock({ sample: true });
+    const page = mock.page({ query: {}, limit: 200, zone: 'UTC' });
+    expect(page.days.length).toBeGreaterThan(3);
+    expect(page.top).toBe(page.days[0]?.rows[0]?.key);
+  });
+});
+
+describe('the sample week', () => {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const at = (h: number) => new Date(2026, 11, 4, h, 7).getTime();
+  const sample = (now: number) => {
+    const mock = createActivityRowsMock({ sample: true, now: () => now });
+    const todo = createTodoMock();
+    const journal = createJournalMock();
+    seedSampleItems(todo, journal, now);
+    return { mock, todo, journal };
+  };
+
+  it('never has a row after now, so a row made now is the newest', () => {
+    for (const h of [0, 3, 9, 10, 23]) {
+      const now = at(h);
+      const { mock } = sample(now);
+      expect(
+        mock.rows.filter((r) => r.at > now),
+        `at ${h}:07`,
+      ).toEqual([]);
+      const top = mock.page({ query: {}, limit: 1, zone }).top as string;
+      mock.addNow('New');
+      expect((mock.page({ query: {}, limit: 1, zone }).top as string) > top, `at ${h}:07`).toBe(
+        true,
+      );
+    }
+  });
+
+  it('names only Tasks and Entries the Todo and Journal mocks hold, so Open lands on them', () => {
+    const { mock, todo, journal } = sample(at(11));
+    const tasks = new Map(todo.exportDocs().map((d) => [d.id, d.values.title]));
+    const entries = new Map(journal.exportDocs().map((d) => [d.id, d.values]));
+    for (const r of mock.rows) {
+      if (r.status === 'deleted') continue;
+      if (r.item.entity === 'task') expect(tasks.get(r.item.id), r.item.id).toBe(r.title);
+      if (r.item.entity === 'entry') {
+        const entry = entries.get(r.item.id);
+        expect(entry, r.item.id).toBeDefined();
+        expect(String(entry?.body).startsWith(r.title.replace('…', '')), r.item.id).toBe(true);
+        if (r.date) expect(entry?.page_date, r.item.id).toBe(r.date);
+      }
+    }
+  });
+
+  it('writes today as many Entries as the Journal has for today', () => {
+    const now = at(11);
+    const { mock, journal } = sample(now);
+    const written = mock.rows.filter(
+      (r) => r.kind === 'written' && dayIn(r.at, zone) === dayIn(now, zone),
+    );
+    const today = journal.exportDocs().filter((d) => d.values.page_date === pageDateOf(now, 0));
+    expect(written).toHaveLength(today.length);
+    expect(written.every((r) => r.date === pageDateOf(now, 0))).toBe(true);
+  });
+});

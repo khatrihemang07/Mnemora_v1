@@ -1,6 +1,6 @@
 //! Command-layer tests on the recent-changes fixture (`fixtures/recent_changes.json`, replayed by
 //! `ai_fixture.rs`): about three weeks of Journal Entries and Tasks, written through the commands at
-//! their own instants and read back by the change Tools through a scripted native-tool Provider with
+//! their own instants and read back by the activity Tool through a scripted native-tool Provider with
 //! the device in New York (ADR 0009). Every expected value is a literal, derived from the fixture by
 //! hand and checked by an independent script, not recomputed by the code under test.
 
@@ -35,39 +35,70 @@ fn body(result: &str) -> Value {
     serde_json::from_str(json).unwrap_or_else(|_| panic!("not a JSON body: {result}"))
 }
 
-/// One row of a changes Tool, as the Tool gives it.
-fn row(id: &str, at: &str, change: &str, title: &str) -> Value {
-    json!({ "id": id, "at": at, "change": change, "title": title })
+/// The parts of a row of the activity Tool a test checks: id, time, line and title.
+fn row(id: &str, at: &str, line: &str, title: &str) -> Value {
+    json!({ "id": id, "at": at, "line": line, "title": title })
 }
 
-/// Every row of a changes body, in the order the Tool gives them.
+/// A row of the Tool cut to the parts `row` names; an excerpt follows the line after a colon.
+fn brief(row: &Value) -> Value {
+    let line = match row["excerpt"].as_str() {
+        Some(excerpt) => format!("{}: {excerpt}", row["line"].as_str().unwrap_or_default()),
+        None => row["line"].as_str().unwrap_or_default().to_owned(),
+    };
+    json!({ "id": row["id"], "at": row["at"], "line": line, "title": row["title"] })
+}
+
+/// Every row of an activity body, cut to the parts `row` names, in the order the Tool gives them.
 fn rows_of(body: &Value) -> Vec<Value> {
     body["days"]
         .as_array()
         .map(|days| {
             days.iter()
                 .flat_map(|day| day["rows"].as_array().cloned().unwrap_or_default())
+                .map(|row| brief(&row))
                 .collect()
         })
         .unwrap_or_default()
 }
 
+/// A body's rows cut to id, time and line, the title left empty: a Journal row's excerpt is long.
+fn lines_of(body: &Value) -> Vec<Value> {
+    rows_of(body)
+        .iter()
+        .map(|r| {
+            let line = r["line"].as_str().unwrap_or_default();
+            let line = line.split_once(": ").map_or(line, |(head, _)| head);
+            row(
+                r["id"].as_str().unwrap_or_default(),
+                r["at"].as_str().unwrap_or_default(),
+                line,
+                "",
+            )
+        })
+        .collect()
+}
+
 #[test]
-fn todo_changes_for_yesterday_lists_exactly_the_expected_rows_and_counts() {
+fn todo_activity_for_yesterday_lists_exactly_the_expected_rows_and_counts() {
     let (app, ids) = loaded();
     let id = |key: &str| ids.id(key).to_owned();
     let results = tool_results_in(
         &app,
         ZONE,
         vec![
-            Reply::calls(&[("todo_changes", r#"{"from":"2026-10-24","to":"2026-10-24"}"#)]),
+            Reply::calls(&[(
+                "activity",
+                r#"{"from":"2026-10-24","to":"2026-10-24","modules":"todo"}"#,
+            )]),
             Reply::text(&["Done."]),
         ],
     );
 
     let body = body(&results[0]);
+    let days = json!([{ "date": body["days"][0]["date"], "rows": rows_of(&body) }]);
     assert_eq!(
-        body["days"],
+        days,
         json!([{ "date": YESTERDAY, "rows": [
             row(&id("plants"), "07:55", "Done (occurrence of 24 Oct)", "Water the plants"),
             row(&id("call_bank"), "09:02", "Created", "Call the bank about the card"),
@@ -76,7 +107,7 @@ fn todo_changes_for_yesterday_lists_exactly_the_expected_rows_and_counts() {
             row(&id("call_bank"), "10:44", "Commented: Card is blocked. New one posted, due Tuesday.", "Call the bank about the card"),
             row(&id("call_bank"), "10:45", "Done", "Call the bank about the card"),
             row(&id("hartley"), "11:00", "Created", "Reply to the Hartley email"),
-            row(&id("draft_priya"), "12:00", "Moved 📥 Inbox → ≡ Work", "Email Priya the draft"),
+            row(&id("draft_priya"), "12:00", "Moved 📥 Inbox → Work", "Email Priya the draft"),
             row(&id("draft_priya"), "12:05", "Commented: Priya asked for the numbers tab too.", "Email Priya the draft"),
             row(&id("passport"), "13:05", "Commented: Sent the form off this morning. Still waiting on the photos.", "Renew passport"),
             row(&id("prescription"), "13:30", "Created", "Pick up the prescription"),
@@ -94,7 +125,7 @@ fn todo_changes_for_yesterday_lists_exactly_the_expected_rows_and_counts() {
     );
     assert_eq!(
         body["counts"],
-        json!({ "created": 4, "done": 3, "wont": 1, "skipped": 0, "reopened": 0, "moved": 1, "due": 2, "priority": 1, "edited": 0, "commented": 6, "deleted": 1, "restored": 0, "repeat": 0 }),
+        json!({ "todo": { "created": 4, "done": 3, "wont": 1, "moved": 1, "due": 2, "priority": 1, "commented": 6, "deleted": 1 } }),
         "{}",
         results[0]
     );
@@ -102,7 +133,7 @@ fn todo_changes_for_yesterday_lists_exactly_the_expected_rows_and_counts() {
 }
 
 #[test]
-fn journal_changes_for_yesterday_list_each_entry_by_when_it_was_written() {
+fn journal_activity_for_yesterday_list_each_entry_by_when_it_was_written() {
     let (app, ids) = loaded();
     let id = |key: &str| ids.id(key).to_owned();
     let results = tool_results_in(
@@ -111,12 +142,12 @@ fn journal_changes_for_yesterday_list_each_entry_by_when_it_was_written() {
         vec![
             Reply::calls(&[
                 (
-                    "journal_changes",
-                    r#"{"from":"2026-10-24","to":"2026-10-24"}"#,
+                    "activity",
+                    r#"{"from":"2026-10-24","to":"2026-10-24","modules":"journal"}"#,
                 ),
                 (
-                    "journal_changes",
-                    r#"{"from":"2026-10-23","to":"2026-10-23"}"#,
+                    "activity",
+                    r#"{"from":"2026-10-23","to":"2026-10-23","modules":"journal"}"#,
                 ),
                 ("journal_list", r#"{"from":"2026-10-23","to":"2026-10-23"}"#),
             ]),
@@ -127,13 +158,28 @@ fn journal_changes_for_yesterday_list_each_entry_by_when_it_was_written() {
     // The late-night Entry was written at 00:40 on Saturday, so it reads on Saturday, not Friday's Page.
     let saturday = body(&results[0]);
     assert_eq!(
-        rows_of(&saturday),
+        lines_of(&saturday),
         [
-            row(&id("e16"), "00:40", "Written, 44 words", "Having been exceedingly disturbed in the night with the barking of a dog of one of our neighbours that I could not sleep"),
-            row(&id("e14"), "08:30", "Edited", "In the morning called out to carry L20 to Mr. Downing, which I did and came back, and finding Mr. Pierce, the surgeon, I"),
-            row(&id("e17"), "09:14", "Written, 68 words", "In the morning to my office, where, after I had drank my morning draft at Will’s with Ethell and Mr. Stevens, I went and"),
-            row(&id("e13"), "11:02", "Deleted", "I went in the morning to Mr. Messum’s, where I met with W. Thurburn and sat with him in his pew. A very eloquent sermon "),
-            row(&id("e18"), "19:30", "Written, 62 words", "Walked upon the hill-tops; followed the sheep tracks till we overlooked the larger coombe. Sat in the sunshine. The dist"),
+            row(
+                &id("e16"),
+                "00:40",
+                "Written · Entry on Fri 23 Oct Page · 44 words",
+                ""
+            ),
+            row(&id("e14"), "08:30", "+13 words", ""),
+            row(
+                &id("e17"),
+                "09:14",
+                "Written · Entry on Sat 24 Oct Page · 68 words",
+                ""
+            ),
+            row(&id("e13"), "11:02", "Deleted", ""),
+            row(
+                &id("e18"),
+                "19:30",
+                "Written · Entry on Sat 24 Oct Page · 62 words",
+                ""
+            ),
         ]
         .to_vec(),
         "{}",
@@ -141,17 +187,27 @@ fn journal_changes_for_yesterday_list_each_entry_by_when_it_was_written() {
     );
     assert_eq!(
         saturday["counts"],
-        json!({ "written": 3, "edited": 1, "deleted": 1 }),
+        json!({ "journal": { "written": 3, "edited": 1, "deleted": 1 } }),
         "{}",
         results[0]
     );
 
     let friday = body(&results[1]);
     assert_eq!(
-        rows_of(&friday),
+        lines_of(&friday),
         [
-            row(&id("e15"), "07:30", "Written, 41 words", "Walked between half-past three and half-past five. The evening cold and clear. The sea of a sober grey, streaked by the "),
-            row(&id("e14"), "20:05", "Written, 35 words", "In the morning called out to carry L20 to Mr. Downing, which I did and came back, and finding Mr. Pierce, the surgeon, I"),
+            row(
+                &id("e15"),
+                "07:30",
+                "Written · Entry on Fri 23 Oct Page · 41 words",
+                ""
+            ),
+            row(
+                &id("e14"),
+                "20:05",
+                "Written · Entry on Fri 23 Oct Page · 35 words",
+                ""
+            ),
         ]
         .to_vec(),
         "{}",
@@ -207,10 +263,13 @@ fn the_empty_day_has_no_rows_zero_counts_and_no_error() {
         ZONE,
         vec![
             Reply::calls(&[
-                ("todo_changes", r#"{"from":"2026-10-21","to":"2026-10-21"}"#),
                 (
-                    "journal_changes",
-                    r#"{"from":"2026-10-21","to":"2026-10-21"}"#,
+                    "activity",
+                    r#"{"from":"2026-10-21","to":"2026-10-21","modules":"todo"}"#,
+                ),
+                (
+                    "activity",
+                    r#"{"from":"2026-10-21","to":"2026-10-21","modules":"journal"}"#,
                 ),
                 (
                     "todo_list",
@@ -223,23 +282,13 @@ fn the_empty_day_has_no_rows_zero_counts_and_no_error() {
 
     let todo = body(&results[0]);
     assert_eq!(todo["days"], json!([]), "{}", results[0]);
-    assert_eq!(
-        todo["counts"],
-        json!({ "created": 0, "done": 0, "wont": 0, "skipped": 0, "reopened": 0, "moved": 0, "due": 0, "priority": 0, "edited": 0, "commented": 0, "deleted": 0, "restored": 0, "repeat": 0 }),
-        "{}",
-        results[0]
-    );
+    assert_eq!(todo["counts"], json!({}), "{}", results[0]);
     assert!(todo["next_offset"].is_null(), "{}", results[0]);
     assert!(todo.get("error").is_none(), "{}", results[0]);
 
     let journal = body(&results[1]);
     assert_eq!(journal["days"], json!([]), "{}", results[1]);
-    assert_eq!(
-        journal["counts"],
-        json!({ "written": 0, "edited": 0, "deleted": 0 }),
-        "{}",
-        results[1]
-    );
+    assert_eq!(journal["counts"], json!({}), "{}", results[1]);
     assert!(journal["next_offset"].is_null(), "{}", results[1]);
     assert!(journal.get("error").is_none(), "{}", results[1]);
 
@@ -256,10 +305,13 @@ fn the_last_seven_days_count_each_kind_for_todo_and_journal() {
         ZONE,
         vec![
             Reply::calls(&[
-                ("todo_changes", r#"{"from":"2026-10-19","to":"2026-10-25"}"#),
                 (
-                    "journal_changes",
-                    r#"{"from":"2026-10-19","to":"2026-10-25"}"#,
+                    "activity",
+                    r#"{"from":"2026-10-19","to":"2026-10-25","modules":"todo"}"#,
+                ),
+                (
+                    "activity",
+                    r#"{"from":"2026-10-19","to":"2026-10-25","modules":"journal"}"#,
                 ),
             ]),
             Reply::text(&["Done."]),
@@ -268,13 +320,13 @@ fn the_last_seven_days_count_each_kind_for_todo_and_journal() {
 
     assert_eq!(
         body(&results[0])["counts"],
-        json!({ "created": 13, "done": 7, "wont": 1, "skipped": 1, "reopened": 0, "moved": 1, "due": 2, "priority": 2, "edited": 0, "commented": 9, "deleted": 1, "restored": 0, "repeat": 1 }),
+        json!({ "todo": { "created": 13, "done": 7, "wont": 1, "skipped": 1, "moved": 1, "due": 2, "priority": 2, "commented": 9, "deleted": 1, "repeat": 1 } }),
         "{}",
         results[0]
     );
     assert_eq!(
         body(&results[1])["counts"],
-        json!({ "written": 9, "edited": 1, "deleted": 1 }),
+        json!({ "journal": { "written": 9, "edited": 1, "deleted": 1 } }),
         "{}",
         results[1]
     );
@@ -289,7 +341,10 @@ fn a_comment_only_update_reads_as_commented_with_its_snippet_and_the_task_stays_
         ZONE,
         vec![
             Reply::calls(&[
-                ("todo_changes", r#"{"from":"2026-10-24","to":"2026-10-24"}"#),
+                (
+                    "activity",
+                    r#"{"from":"2026-10-24","to":"2026-10-24","modules":"todo"}"#,
+                ),
                 ("todo_list", r#"{"state":"open","limit":100}"#),
             ]),
             Reply::text(&["Done."]),
@@ -334,7 +389,10 @@ fn deleted_items_read_as_deleted_and_stay_out_of_the_lists_and_searches() {
         ZONE,
         vec![
             Reply::calls(&[
-                ("todo_changes", r#"{"from":"2026-10-24","to":"2026-10-24"}"#),
+                (
+                    "activity",
+                    r#"{"from":"2026-10-24","to":"2026-10-24","modules":"todo"}"#,
+                ),
                 ("todo_list", r#"{"state":"any","limit":100}"#),
                 ("todo_search", r#"{"query":"birthday candles"}"#),
                 ("journal_list", r#"{"from":"2026-10-22","to":"2026-10-24"}"#),
@@ -378,56 +436,66 @@ fn deleted_items_read_as_deleted_and_stay_out_of_the_lists_and_searches() {
 }
 
 #[test]
-fn the_full_range_is_paged_in_batches_of_100_and_the_journal_fits_in_one() {
+fn the_full_range_is_one_combined_result_up_to_the_cap_and_the_journal_fits_in_one() {
     let (app, _ids) = loaded();
-    let whole = format!(r#"{{"from":"{FIRST_DAY}","to":"{TODAY}"}}"#);
-    let whole_100 = format!(r#"{{"from":"{FIRST_DAY}","to":"{TODAY}","limit":100}}"#);
-    let second_batch = format!(r#"{{"from":"{FIRST_DAY}","to":"{TODAY}","offset":30}}"#);
+    let whole = format!(r#"{{"from":"{FIRST_DAY}","to":"{TODAY}","modules":"todo","limit":50}}"#);
+    let whole_journal = format!(r#"{{"from":"{FIRST_DAY}","to":"{TODAY}","modules":"journal"}}"#);
+    let whole_default = format!(r#"{{"from":"{FIRST_DAY}","to":"{TODAY}","modules":"todo"}}"#);
+    // The four results share one Run's prompt budget: the default read of all 195 rows leaves less
+    // than the 16 KB the journal needs, so this call asks for the first 100.
+    let whole_default = whole_default.replace(r#""todo""#, r#""todo","limit":100"#);
+    let second_batch = format!(
+        r#"{{"from":"{FIRST_DAY}","to":"{TODAY}","modules":"todo","limit":50,"offset":30}}"#
+    );
     let results = tool_results_in(
         &app,
         ZONE,
         vec![
             Reply::calls(&[
-                ("todo_changes", &whole),
-                ("todo_changes", &second_batch),
-                ("todo_changes", &whole_100),
-                ("journal_changes", &whole),
+                ("activity", &whole),
+                ("activity", &second_batch),
+                ("activity", &whole_default),
+                ("activity", &whole_journal),
             ]),
             Reply::text(&["Done."]),
         ],
     );
 
-    // The range holds 192 Task changes (58 before the catch-up day, 134 on it), so a default batch
-    // holds the first 100 and says the rest follows. A batch from offset 30 holds the next 100.
+    // The range holds 195 Task rows (3 of them List creations; 58 Task rows before the catch-up day,
+    // 134 on it). A row is large, so batches are asked for 50 at a time: the first holds 50 and says
+    // the rest follows, and a batch from offset 30 holds the next 50.
     assert!(results[0].len() < 16 * 1024, "{}", results[0].len());
     let first = body(&results[0]);
-    assert_eq!(rows_of(&first).len(), 100, "{}", results[0]);
-    assert_eq!(first["shown"], 100, "{}", results[0]);
-    assert_eq!(first["total"], 192, "{}", results[0]);
-    assert_eq!(first["next_offset"], 100, "{}", results[0]);
-    assert_eq!(first["counts"]["created"], 86, "{}", results[0]);
+    assert_eq!(rows_of(&first).len(), 50, "{}", results[0]);
+    assert_eq!(first["shown"], 50, "{}", results[0]);
+    assert_eq!(first["total"], 195, "{}", results[0]);
+    assert_eq!(first["next_offset"], 50, "{}", results[0]);
+    assert_eq!(first["counts"]["todo"]["created"], 86, "{}", results[0]);
+    assert_eq!(first["counts"]["todo"]["list_created"], 3, "{}", results[0]);
     assert_eq!(
         first["note"],
-        "100 of 192 changes shown. The list is incomplete: call again with offset 100 for the rest.",
+        "50 of 195 changes shown. The list is incomplete: call again with offset 50 for the rest.",
         "{}",
         results[0]
     );
     let second = body(&results[1]);
-    assert_eq!(rows_of(&second).len(), 100, "{}", results[1]);
-    assert_eq!(second["total"], 192, "{}", results[1]);
-    assert_eq!(second["next_offset"], 130, "{}", results[1]);
+    assert_eq!(rows_of(&second).len(), 50, "{}", results[1]);
+    assert_eq!(second["total"], 195, "{}", results[1]);
+    assert_eq!(second["next_offset"], 80, "{}", results[1]);
     assert_eq!(
         second["note"],
-        "130 of 192 changes shown. The list is incomplete: call again with offset 130 for the rest.",
+        "80 of 195 changes shown. The list is incomplete: call again with offset 80 for the rest.",
         "{}",
         results[1]
     );
 
-    // Asked for 100 by name, the first batch is the same as the default.
-    assert!(results[2].len() < 16 * 1024, "{}", results[2].len());
+    // The first 100 rows are those of the first batches, and the next offset is 100.
+    let default = body(&results[2]);
+    assert_eq!(rows_of(&default).len(), 100, "{}", results[2]);
+    assert_eq!(default["next_offset"], 100, "{}", results[2]);
     assert_eq!(
-        rows_of(&body(&results[2])),
-        rows_of(&first),
+        rows_of(&default)[..50],
+        rows_of(&first)[..],
         "{}",
         results[2]
     );

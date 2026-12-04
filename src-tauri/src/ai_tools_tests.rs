@@ -287,7 +287,7 @@ fn turning_a_module_off_removes_its_tools_and_the_prompt_says_so() {
 }
 
 #[test]
-fn a_run_with_no_tools_offered_carries_the_no_data_wording() {
+fn a_run_with_every_content_module_off_still_offers_activity_and_not_the_no_data_wording() {
     let app = TestApp::new();
     app.set_pref("core.disabled_modules", json!(["journal", "todo"]));
     let provider = native(vec![Reply::text(&["Nothing to read."])]);
@@ -297,9 +297,9 @@ fn a_run_with_no_tools_offered_carries_the_no_data_wording() {
     until_end(&events);
 
     let (tools, system) = sent(&provider, 0);
-    assert!(tools.is_empty());
-    assert!(system.contains(NO_TOOLS_LINE), "{system}");
-    assert!(!system.contains("cannot read the Journal"), "{system}");
+    assert_eq!(names(&tools), ["activity"]);
+    assert!(system.contains("Tools you may call: activity."), "{system}");
+    assert!(!system.contains(NO_TOOLS_LINE), "{system}");
 }
 
 #[test]
@@ -756,9 +756,9 @@ fn a_closed_day_is_the_clients_day_in_its_zone_not_utc_or_the_machines() {
     assert!(!results[0].contains(&after), "{}", results[0]);
 }
 
-/// The Task's creation, its Comment and its History line are all at 23:50 on the 27th in New York.
+/// The Task's creation, its Comment and its Activity row are all at 23:50 on the 27th in New York.
 #[test]
-fn todo_read_gives_its_creation_comment_and_history_times_a_local_reading() {
+fn todo_read_gives_its_creation_comment_and_activity_times_a_local_reading() {
     let app = TestApp::new();
     let at = 1_793_159_400_000; // 2026-10-27 23:50 EDT
     app.clock().freeze(at);
@@ -787,7 +787,7 @@ fn todo_read_gives_its_creation_comment_and_history_times_a_local_reading() {
         vec![
             Reply::calls(&[(
                 "todo_read",
-                &format!(r#"{{"id":"{task}","comments":true,"history":true}}"#),
+                &format!(r#"{{"id":"{task}","comments":true}}"#),
             )]),
             Reply::text(&["Done."]),
         ],
@@ -803,7 +803,8 @@ fn todo_read_gives_its_creation_comment_and_history_times_a_local_reading() {
         body.contains(r#""created_at":1793159400000,"created_at_local":"2026-10-27 23:50""#),
         "{body}"
     );
-    assert!(body.contains(r#""at_local":"2026-10-27 23:50""#), "{body}");
+    assert!(body.contains(r#""activity":{"#), "{body}");
+    assert!(body.contains(r#""at":"23:50""#), "{body}");
 }
 
 /// An Entry written at 23:50 on the 27th in New York reads as that day and time there.

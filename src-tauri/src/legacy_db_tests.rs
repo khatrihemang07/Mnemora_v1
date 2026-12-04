@@ -138,10 +138,7 @@ fn old_data_is_still_read_by_the_screens() {
     let task: Value = app.invoke("todo_task", json!({ "id": "t1" })).unwrap();
     assert_eq!(task["title"], "Buy milk");
     assert_eq!(task["notes"], "two litres");
-    let history: Value = app
-        .invoke("todo_task_history", json!({ "id": "t1" }))
-        .unwrap();
-    assert!(history.is_array());
+    assert!(crate::test_support::history_rows(&app, "todo", "task", &json!("t1")).is_ok());
     let pages: Vec<Value> = app
         .invoke(
             "journal_pages",

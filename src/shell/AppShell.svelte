@@ -8,7 +8,13 @@
   import Search from '~icons/lucide/search';
   import { RouterOutlet } from '../lib/router';
   import { moduleContext } from './module-context';
-  import { bareKeyFires, overlayOpenIn } from '../lib/bare-key';
+  import {
+    bareKeyFires,
+    chordPrefix,
+    overlayOpenIn,
+    type PressedKey,
+    rememberKey,
+  } from '../lib/bare-key';
   import { isMac, shortcutLabel } from '../lib/platform';
   import { appInfoQuery } from '../lib/settings/queries';
   import CommandPalette from '../lib/ui/CommandPalette.svelte';
@@ -55,6 +61,9 @@
     if (to) void router.navigate(to);
   });
 
+  /** The bare key pressed last, for a chord's second key to look back at. */
+  let previousKey: PressedKey | null = null;
+
   function onKeydown(e: KeyboardEvent) {
     const action = resolveShortcut(e, isMac);
     if (action) {
@@ -63,9 +72,16 @@
       return;
     }
     // A bare letter (Q) is a shortcut only when nothing is being typed into and nothing is open.
-    const bare = bareKeyFor(enabled.list, e.key, moduleContext);
-    if (bare && bareKeyFires(e, bare.key, { target: e.target, overlayOpen: overlayOpenIn(document) })) {
+    // A chord (G then Y) is a bare key that counts right after another one.
+    const scene = { target: e.target, overlayOpen: overlayOpenIn(document) };
+    const now = Date.now();
+    const prior = chordPrefix(previousKey, now);
+    previousKey = rememberKey(e, scene, now);
+    const bare = bareKeyFor(enabled.list, e.key, moduleContext, prior);
+    if (bare && bareKeyFires(e, bare.key, scene)) {
       e.preventDefault();
+      // A chord is used up by its second key.
+      if (bare.after !== undefined) previousKey = null;
       bare.run(moduleContext);
     }
   }

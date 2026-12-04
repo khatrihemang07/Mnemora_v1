@@ -1,4 +1,5 @@
 import { infiniteQueryOptions, keepPreviousData, queryOptions } from '@tanstack/svelte-query';
+import { HISTORY_ROWS, zoneOf } from '../../lib/activity/queries';
 import {
   type AllView,
   type Comment,
@@ -138,11 +139,19 @@ export const commentsQuery = (taskId: string) =>
     queryFn: () => unwrap(commands.todoComments(taskId)),
   });
 
-/** A Task's History, newest line first. */
+/** A Task's History, newest row first (Activity filtered to the Task). Todo's own key, so any change to a Task refreshes it. */
 export const historyQuery = (taskId: string) =>
   queryOptions({
     queryKey: todoKeys.history(taskId),
-    queryFn: () => unwrap(commands.todoTaskHistory(taskId)),
+    queryFn: () =>
+      unwrap(
+        commands.activityItem(
+          { module: 'todo', entity: 'task', id: taskId },
+          null,
+          HISTORY_ROWS,
+          zoneOf(),
+        ),
+      ),
   });
 
 /**
@@ -176,6 +185,8 @@ export interface NewTask {
   notes?: string;
   /** The record of understood words, as JSON. */
   understood?: string | null;
+  /** `quick_add` when the floating Quick add box made it; otherwise none (typed in the app). */
+  source?: 'quick_add' | null;
 }
 
 /**
@@ -198,7 +209,9 @@ export function createTask(task: NewTask): Promise<Task> {
     repeat,
     understood: task.understood ?? null,
   };
-  return unwrap(commands.todoTaskCreate(task.title, task.listId ?? null, when, details));
+  return unwrap(
+    commands.todoTaskCreate(task.title, task.listId ?? null, when, details, task.source ?? null),
+  );
 }
 
 /**
@@ -254,7 +267,7 @@ export function skipTask(id: string): Promise<Task> {
 
 /** Puts dates and times back as they were (Undo), past dates included. */
 export function restoreWhen(changes: DueChange[]): Promise<Task[]> {
-  return unwrap(commands.todoTasksRestoreWhen(changes));
+  return unwrap(commands.todoTasksRestoreWhen(changes, true));
 }
 
 /** Moves every Overdue Task to `date`. */
@@ -267,13 +280,14 @@ export function completeTask(id: string): Promise<Completion> {
   return unwrap(commands.todoTaskComplete(id, todoClock.local()));
 }
 
-export function reopenTask(id: string): Promise<Task> {
-  return unwrap(commands.todoTaskReopen(id));
+/** Reopens a Task; `undo` says the toast Undo is doing it (Activity then nets the two out). */
+export function reopenTask(id: string, undo = false): Promise<Task> {
+  return unwrap(commands.todoTaskReopen(id, undo));
 }
 
 /** Puts a Task in a List, or in the Inbox when `listId` is null. */
-export function moveTask(id: string, listId: string | null): Promise<Task> {
-  return unwrap(commands.todoTaskMove(id, listId));
+export function moveTask(id: string, listId: string | null, undo = false): Promise<Task> {
+  return unwrap(commands.todoTaskMove(id, listId, undo));
 }
 
 /** Sets a Task's Priority, 1 (highest) to 4 (none). */
@@ -291,8 +305,8 @@ export function deleteTask(id: string): Promise<null> {
   return unwrap(commands.todoTaskDelete(id));
 }
 
-export function restoreTask(id: string): Promise<Task> {
-  return unwrap(commands.todoTaskRestore(id));
+export function restoreTask(id: string, undo = false): Promise<Task> {
+  return unwrap(commands.todoTaskRestore(id, undo));
 }
 
 /** Saves a Task's title and notes; saves of one `sessionId` are one History line. */
@@ -301,8 +315,9 @@ export function updateTask(
   title: string,
   notes: string,
   sessionId: string,
+  undo = false,
 ): Promise<Task> {
-  return unwrap(commands.todoTaskUpdate(id, title, notes, sessionId));
+  return unwrap(commands.todoTaskUpdate(id, title, notes, sessionId, undo));
 }
 
 export function addComment(taskId: string, body: string): Promise<Comment> {
@@ -317,8 +332,8 @@ export function deleteComment(id: string): Promise<null> {
   return unwrap(commands.todoCommentDelete(id));
 }
 
-export function restoreComment(id: string): Promise<Comment> {
-  return unwrap(commands.todoCommentRestore(id));
+export function restoreComment(id: string, undo = false): Promise<Comment> {
+  return unwrap(commands.todoCommentRestore(id, undo));
 }
 
 export function createList(name: string): Promise<TodoList> {
@@ -337,8 +352,8 @@ export function deleteList(id: string, choice: DeleteChoice): Promise<ListDeleti
   return unwrap(commands.todoListDelete(id, choice));
 }
 
-export function restoreList(deletion: ListDeletion): Promise<TodoList> {
-  return unwrap(commands.todoListRestore(deletion));
+export function restoreList(deletion: ListDeletion, undo = false): Promise<TodoList> {
+  return unwrap(commands.todoListRestore(deletion, undo));
 }
 
 /** Takes a Task off every cached page at once, before Rust has answered. */

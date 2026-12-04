@@ -31,20 +31,9 @@ fn task(app: &TestApp, id: &Value) -> Value {
 }
 
 fn history(app: &TestApp, id: &Value) -> Vec<String> {
-    let lines: Value = app
-        .invoke("todo_task_history", json!({ "id": id }))
-        .unwrap();
-    lines
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|l| {
-            format!(
-                "{} {}",
-                l["kind"].as_str().unwrap(),
-                l["text"].as_str().unwrap()
-            )
-        })
+    crate::test_support::task_history(app, id)
+        .into_iter()
+        .map(|(kind, line)| format!("{kind} {line}"))
         .collect()
 }
 

@@ -11,6 +11,10 @@ macro_rules! specta_builder_for {
         tauri_specta::Builder::<$runtime>::new()
             .disable_serde_phases()
             .commands(tauri_specta::collect_commands![
+                activity::activity_page,
+                activity::activity_item,
+                activity::activity_options,
+                activity::activity_summary,
                 commands::settings_get_all,
                 commands::settings_save,
                 commands::device_get,
@@ -86,7 +90,6 @@ macro_rules! specta_builder_for {
                 todo::todo_comment_edit,
                 todo::todo_comment_delete,
                 todo::todo_comment_restore,
-                todo::todo_task_history,
                 todo::todo_task_set_when,
                 todo::todo_tasks_restore_when,
                 todo::todo_tasks_move_overdue,
@@ -135,7 +138,7 @@ macro_rules! specta_builder_for {
                 sync_conflicts::sync_conflict_draft,
                 sync_conflicts::sync_conflict_resolve,
                 sync_conflicts::sync_attention,
-                sync_conflicts::sync_activity,
+                sync_conflicts::sync_log,
                 sync_conflicts::sync_resolution_use_other,
                 sync_conflicts::sync_resolutions_visited,
             ])
@@ -148,7 +151,8 @@ macro_rules! specta_builder_for {
                 SyncPairingEvent,
                 SyncPeersEvent,
                 SyncConflictsEvent,
-                SyncActivityEvent,
+                SyncLogEvent,
+                ActivityChangedEvent,
                 SyncNewConflictsEvent,
                 TodoListsMergedEvent,
                 TodoTaskDeletedEvent,
@@ -158,7 +162,13 @@ macro_rules! specta_builder_for {
     };
 }
 
+mod activity;
+mod activity_notifier;
+#[cfg(test)]
+mod activity_tests;
 mod ai;
+#[cfg(test)]
+mod ai_activity_tests;
 #[cfg(test)]
 mod ai_batch_lists_tests;
 #[cfg(test)]
@@ -167,8 +177,6 @@ mod ai_batch_tests;
 mod ai_branching_tests;
 #[cfg(test)]
 mod ai_catchup_tests;
-#[cfg(test)]
-mod ai_changes_tests;
 #[cfg(test)]
 mod ai_comment_hints_tests;
 #[cfg(test)]
@@ -179,6 +187,8 @@ mod ai_fixture;
 mod ai_fixture_tests;
 #[cfg(test)]
 mod ai_provider_tests;
+#[cfg(test)]
+mod changelog_marks_tests;
 // The headless QA harness: real Runs over a copy of the Sandbox, for `examples/ai_qa.rs`.
 #[cfg(any(test, feature = "seed"))]
 #[doc(hidden)]
@@ -377,10 +387,16 @@ pub struct SyncPeersEvent;
 #[derive(Debug, Clone, Serialize, Deserialize, Type, Event)]
 pub struct SyncConflictsEvent;
 
-/// Activity gained lines (a session was logged, or a line arrived from another device): the
-/// Activity tab reads its first page again.
+/// The Sync log gained lines (a session was logged, or a line arrived from another device): the
+/// Sync log tab reads its first page again.
 #[derive(Debug, Clone, Serialize, Deserialize, Type, Event)]
-pub struct SyncActivityEvent;
+pub struct SyncLogEvent;
+
+/// Activity gained rows (this device wrote to the change log, or another device's changes were
+/// applied): the Activity page, the Home card and any open History read again. Sent once per
+/// burst of writes.
+#[derive(Debug, Clone, Serialize, Deserialize, Type, Event)]
+pub struct ActivityChangedEvent;
 
 /// New Conflicts arrived from another device and this device is set to say so with a toast
 /// ("New conflicts: Show a toast"). Never sent while it is set to Quietly.
@@ -420,6 +436,10 @@ fn modules() -> Vec<Box<dyn Module>> {
 
 /// Tells the screens of the Module whose data another device changed that what they show is stale.
 fn announce_remote_change<R: tauri::Runtime>(handle: &tauri::AppHandle<R>, module: &str) {
+    // Whatever the Module, the change log gained rows from another device.
+    if let Err(e) = ActivityChangedEvent.emit(handle) {
+        tracing::warn!(error = %e, "could not emit the Activity event");
+    }
     let sent = match module {
         mnemora_todo::MODULE_ID => TodoChangedEvent.emit(handle),
         mnemora_journal::MODULE_ID => JournalChangedEvent.emit(handle),
@@ -428,7 +448,7 @@ fn announce_remote_change<R: tauri::Runtime>(handle: &tauri::AppHandle<R>, modul
         mnemora_sync::MODULE_ID => SyncConflictsEvent
             .emit(handle)
             .and_then(|()| SyncPeersEvent.emit(handle))
-            .and_then(|()| SyncActivityEvent.emit(handle)),
+            .and_then(|()| SyncLogEvent.emit(handle)),
         _ => Ok(()),
     };
     if let Err(e) = sent {
@@ -540,6 +560,21 @@ fn follow_remote<R: tauri::Runtime>(
     });
 }
 
+/// What a write to the change log sets going: Sync's session manager wakes (a no-op while Sync is
+/// off) and the window is told, once per burst, that Activity changed.
+pub(crate) fn watch_change_log<R: tauri::Runtime>(
+    conn: &db::Connection,
+    sync: &SyncRuntime,
+    handle: tauri::AppHandle<R>,
+) -> Result<(), mnemora_core::error::AppError> {
+    let changes = sync.local_changes();
+    let activity = activity_notifier::Notifier::for_app(handle);
+    db::on_change_log_write(conn, move || {
+        changes.notify_one();
+        activity.notify();
+    })
+}
+
 /// A Settings store over every Module's registered keys.
 fn settings_store(
     modules: &[Box<dyn Module>],
@@ -604,7 +639,11 @@ fn setup(app: &mut tauri::App, builder: &Builder<tauri::Wry>) -> Result<(), Box<
 
     // Once per start, after migrations. A failing Module must not stop the app.
     for module in modules.iter() {
-        if let Err(e) = module.on_startup(&mut conn, &device, &report) {
+        let started =
+            mnemora_core::changelog::marked(mnemora_core::changelog::Mark::AUTOMATIC, || {
+                module.on_startup(&mut conn, &device, &report)
+            });
+        if let Err(e) = started {
             tracing::warn!(module = module.id(), error = %e, "startup work failed");
         }
     }
@@ -622,8 +661,7 @@ fn setup(app: &mut tauri::App, builder: &Builder<tauri::Wry>) -> Result<(), Box<
     let sync = SyncRuntime::new();
     sync.reconcile(device.get().sync.enabled);
     // A change this device records wakes the session manager (a no-op while Sync is off).
-    let changes = sync.local_changes();
-    db::on_change_log_write(&conn, move || changes.notify_one())?;
+    watch_change_log(&conn, &sync, app.handle().clone())?;
     // Look and feel comes from the device file alone, so the first paint never waits on the database.
     let first_paint = settings.device_values();
 
@@ -795,7 +833,7 @@ mod tests {
             "todoCommentEdit",
             "todoCommentDelete",
             "todoCommentRestore",
-            "todoTaskHistory",
+            "activityItem",
             "todoTaskSetWhen",
             "todoTasksRestoreWhen",
             "todoTasksMoveOverdue",

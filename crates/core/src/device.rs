@@ -81,16 +81,22 @@ pub struct LookAndFeel {
     pub phone_tabs: Option<Vec<String>>,
     /// The tabs were saved from Settings (an upgrade only pins them).
     pub phone_tabs_edited: Option<bool>,
+    /// The Activity page's filters, as the JSON the page keeps them in.
+    pub activity_filters: Option<String>,
+    /// The Activity page's first-open explainer was dismissed on this device.
+    pub activity_explainer_seen: Option<bool>,
 }
 
 /// The `core` keys that live in [`LookAndFeel`] instead of the `settings` table.
-pub const LOOK_KEYS: [&str; 6] = [
+pub const LOOK_KEYS: [&str; 8] = [
     "theme",
     "density",
     "text_size",
     "reduce_motion",
     "phone_tabs",
     "phone_tabs_edited",
+    "activity_filters",
+    "activity_explainer_seen",
 ];
 
 impl LookAndFeel {
@@ -103,6 +109,8 @@ impl LookAndFeel {
             "reduce_motion" => self.reduce_motion.map(|v| json!(v)),
             "phone_tabs" => self.phone_tabs.as_ref().map(|v| json!(v)),
             "phone_tabs_edited" => self.phone_tabs_edited.map(|v| json!(v)),
+            "activity_filters" => self.activity_filters.as_ref().map(|v| json!(v)),
+            "activity_explainer_seen" => self.activity_explainer_seen.map(|v| json!(v)),
             _ => None,
         }
     }
@@ -122,6 +130,11 @@ impl LookAndFeel {
             "phone_tabs_edited" => value
                 .as_bool()
                 .map(|v| self.phone_tabs_edited = Some(v))
+                .is_some(),
+            "activity_filters" => text().map(|v| self.activity_filters = Some(v)).is_some(),
+            "activity_explainer_seen" => value
+                .as_bool()
+                .map(|v| self.activity_explainer_seen = Some(v))
                 .is_some(),
             "phone_tabs" => value
                 .as_array()

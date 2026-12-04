@@ -244,6 +244,18 @@ pub fn run(
             continue;
         }
 
+        // The first Step made no Tool call: the app may send the Model back once.
+        if requests == 1
+            && !last
+            && answer.calls.is_empty()
+            && let Some(retry) = &prompts.retry
+            && (retry.when)(&answer.text)
+        {
+            emit(Event::Correction(retry.nudge.clone()));
+            messages.push(Message::Correction(retry.nudge.clone()));
+            continue;
+        }
+
         if answer.calls.is_empty() || (last && !answer.text.is_empty()) {
             let forced = forced_by(last, closing);
             match finish(answer, last, forced, host, &mut messages, steer, emit) {
@@ -311,6 +323,18 @@ pub struct Prompts {
     pub open: String,
     /// The system prompt of the answer-only Step (Tools withheld), before the final note.
     pub closed: String,
+    /// The one retry of a first Step that made no Tool call, when the app wants one.
+    pub retry: Option<Retry>,
+}
+
+/// A retry of the Run's first Step. If that Step makes no Tool call and `when` accepts its text, the
+/// Step's reply is dropped and `nudge` is sent as a correction turn. It happens at most once per Run,
+/// because only the first Step is ever checked.
+pub struct Retry {
+    /// The short message the Model is sent.
+    pub nudge: String,
+    /// Whether the first Step's reply (its text) should be retried.
+    pub when: Box<dyn Fn(&str) -> bool>,
 }
 
 /// The request for one Step. Once Tools are removed (`withheld`) the Step is sent the closed prompt

@@ -21,6 +21,12 @@
  *        "!" badge, Home card, one Activity line; clears on 'ok'; 'phone' words it for Android).
  *        `__listMergeMock(name?)`; `__journalRemoteMock(text, id?)`.
  *
+ * Activity (mock-activity.ts): open /activity. A sample week like docs/design/activity-prototype.html
+ *   (Today, yesterday, three days ago and one "Already existed" row), on this device and "Pixel 8
+ *   (simulated)". Console: `__activityMock.add('Task title', 'done')` adds a row made now and sends
+ *   the changed event, so the "↑ N new" pill shows when the list is scrolled down (at the top the
+ *   row slides in at once); `__activityMock.empty()` clears every row.
+ *
  * AI (mock-ai.ts documents its trigger words): open /ai. The mock starts with 34 demo Conversations
  *   (the history shows 30 and "Show more" brings the rest) and 3 Saved questions. Keys: A opens AI,
  *   C starts a new Conversation and / focuses the question box (on /ai only); ⌘K has "Ask AI",
@@ -59,7 +65,7 @@
  *                                                   from `__pixel.scenario('conflict')` and 'resolved'
  *   compare      /sync/conflicts?P, open a row     (Compare)
  *   merged       Compare › Edit merged
- *   activity     /sync/activity?P                  4000 lines; `__pixel.sync()` adds new ones
+ *   activity     /sync/log?P                       4000 lines; `__pixel.sync()` adds new ones
  *   remote       /todo?P on Today, then `__pixel.scenario('remote')`    "Call mum" changes under you
  *   taskSheet    `__pixel.scenario('conflict')`, then open the URL it prints (/todo?task=ID)
  *   remoteDelete `__pixel.scenario('remoteDelete')`, open the Task "Call mum", then `__pixel.sync()`
@@ -68,18 +74,21 @@
  *                (or `__listMergeMock('Groceries')`)
  */
 import { mockIPC } from '@tauri-apps/api/mocks';
-import type { AppError, DeviceSettings, JsonValue, SettingsChange } from './bindings';
+import type { AppError, DeviceSettings, ItemRef, JsonValue, SettingsChange } from './bindings';
 import { events } from './bindings';
+import { createActivityRowsMock } from './mock-activity';
+import { seedSampleItems } from './mock-activity-seed';
 import { createAiMock } from './mock-ai';
 import { createJournalMock } from './mock-journal';
+import { keep, loadKept } from './mock-persist';
 import { createSyncMock } from './mock-sync';
+import { createConflictsMock } from './mock-sync-conflicts';
 import {
   type Event as ActivityLine,
-  createActivityMock,
+  createSyncLogMock,
   lineNow,
   subjectWords,
-} from './mock-sync-activity';
-import { createConflictsMock } from './mock-sync-conflicts';
+} from './mock-sync-log';
 import type { Json } from './mock-sync-merge';
 import { defaultPairingFlags, type PairingFlags } from './mock-sync-pairing';
 import { createPixelMock } from './mock-sync-pixel';
@@ -115,6 +124,8 @@ const DEFS: Record<string, { default: JsonValue; validate: Validator }> = {
   'core.week_start': { default: 'mon', validate: oneOf('mon', 'sun') },
   'core.phone_tabs': { default: ['home', 'journal', 'todo'], validate: list(4) },
   'core.phone_tabs_edited': { default: false, validate: bool },
+  'core.activity_filters': { default: '', validate: text(4000) },
+  'core.activity_explainer_seen': { default: false, validate: bool },
   'core.disabled_modules': { default: [], validate: list(64) },
   'core.enabled_optional_modules': { default: [], validate: list(64) },
   'journal.font': { default: 'serif', validate: oneOf('serif', 'sans') },
@@ -138,6 +149,8 @@ const LOOK_KEYS: string[] = [
   'core.text_size',
   'core.reduce_motion',
   'core.phone_tabs',
+  'core.activity_filters',
+  'core.activity_explainer_seen',
 ];
 
 const err = (code: AppError['code'], message: string): AppError => ({
@@ -150,6 +163,8 @@ export async function installMock() {
   const values: Record<string, JsonValue> = Object.fromEntries(
     Object.entries(DEFS).map(([k, d]) => [k, d.default]),
   );
+  // Activity's filters and explainer stay across a reload, as they do on a real device.
+  Object.assign(values, loadKept(localStorage));
   const device: DeviceSettings = {
     sidebar: { width: 248, rail: false, todo_open: null },
     log_level: 'info',
@@ -182,6 +197,22 @@ export async function installMock() {
   };
 
   const todo = createTodoMock((key) => values[key]);
+  // The Activity page's rows: a sample week, made once, about Tasks and Entries the two mocks hold.
+  seedSampleItems(todo, journal, Date.now());
+  const timeline = createActivityRowsMock({ sample: true });
+  timeline.onchange.current = () => void events.activityChangedEvent.emit();
+  (window as unknown as { __activityMock: unknown }).__activityMock = {
+    // The row is about a real Task of the Todo mock, so Open lands on it.
+    add: (title = 'Buy oat milk', kind?: string) => {
+      const task = todo.handle('todo_task_create', { title, listId: null }) as { id: string };
+      void events.todoChangedEvent.emit();
+      timeline.addNow(title, kind, task.id);
+    },
+    empty: () => {
+      timeline.reset();
+      void events.activityChangedEvent.emit();
+    },
+  };
   const ai = createAiMock({ emit: (event) => void events.aiRunEvent.emit(event) });
   todo.onRemoteChange = () => void events.todoChangedEvent.emit();
   // The person typed in a Task's notes while a change for them waited: the typing shows when the
@@ -287,17 +318,15 @@ export async function installMock() {
   const codeSeconds = Number(query.get('paircode') ?? 0);
   if (codeSeconds > 0) pairFlags.lifeMs = codeSeconds * 1000;
   (window as unknown as { __syncMock: PairingFlags }).__syncMock = pairFlags;
-  // Thousands of lines to scroll: `?activity=20000` for more. It shows on the Activity tab with a
+  // Thousands of lines to scroll: `?activity=20000` for more. It shows on the Sync log tab with a
   // paired device (`?paired=2`).
-  // The Review link on an Activity line follows the Conflict: gone once it is resolved.
-  const activity = createActivityMock(
-    Number(query.get('activity') ?? 0) || 4000,
-    Date.now(),
-    (id) => conflicts.isOpen(id),
+  // The Review link on a Sync log line follows the Conflict: gone once it is resolved.
+  const syncLog = createSyncLogMock(Number(query.get('activity') ?? 0) || 4000, Date.now(), (id) =>
+    conflicts.isOpen(id),
   );
   function logActivity(line: ActivityLine) {
-    activity.add(line);
-    void events.syncActivityEvent.emit();
+    syncLog.add(line);
+    void events.syncLogEvent.emit();
   }
   // The sample Conflicts and Resolved rows exist only once a device is paired.
   const conflicts = createConflictsMock(
@@ -372,7 +401,7 @@ export async function installMock() {
         ? todo.handle(cmd, a)
         : journal.handle(cmd, a),
     conflicts,
-    activity,
+    syncLog,
     myName: () => (device.sync?.name as string | null) ?? 'Alex’s MacBook Pro',
     announce: {
       todoChanged: () => void events.todoChangedEvent.emit(),
@@ -380,7 +409,7 @@ export async function installMock() {
       listsMerged: (e) => void events.todoListsMergedEvent.emit(e),
       taskDeleted: (e) => void events.todoTaskDeletedEvent.emit(e),
       entryDeleted: (e) => void events.journalEntryDeletedEvent.emit(e),
-      activityChanged: () => void events.syncActivityEvent.emit(),
+      syncLogChanged: () => void events.syncLogEvent.emit(),
       settingsChanged: (module, keys) => void events.settingsChangedEvent.emit({ module, keys }),
       newConflicts: (count, name) => {
         if ((device.sync as { toast_conflicts?: boolean } | undefined)?.toast_conflicts)
@@ -415,6 +444,7 @@ export async function installMock() {
             if (problem) throw err('validation', `${c.key} ${problem}`);
           }
           for (const c of changes) values[c.key] = JSON.parse(JSON.stringify(c.value));
+          keep(localStorage, values);
           // Saving the tabs marks them as edited, like Rust.
           if (changes.some((c) => c.key === 'core.phone_tabs'))
             values['core.phone_tabs_edited'] = true;
@@ -476,7 +506,18 @@ export async function installMock() {
         case 'open_log_dir':
           return null;
         default:
-          if (activity.handles(cmd)) return activity.handle(cmd, a);
+          // A Task the Todo mock holds reads its History from the Todo mock's log, unless the sample
+          // week has rows of its own about it.
+          if (cmd === 'activity_item' && !timeline.has(a.item as ItemRef))
+            return todo.handle(cmd, a);
+          if (cmd === 'todo_task_restore') {
+            const restored = todo.handle(cmd, a);
+            const item: ItemRef = { module: 'todo', entity: 'task', id: String(a.id) };
+            if (timeline.has(item)) timeline.restored(item);
+            return restored;
+          }
+          if (timeline.handles(cmd)) return timeline.handle(cmd, a);
+          if (syncLog.handles(cmd)) return syncLog.handle(cmd, a);
           if (conflicts.handles(cmd)) return conflicts.handle(cmd, a);
           if (sync.handles(cmd)) return sync.handle(cmd, a);
           if (todo.handles(cmd) || todo.handlesEditing(cmd, a)) return todo.handle(cmd, a);

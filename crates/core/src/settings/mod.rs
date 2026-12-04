@@ -1,5 +1,6 @@
 //! Typed Settings: a schema registry plus validated, atomic persistence.
 
+pub(crate) mod activity;
 mod schema;
 pub(crate) mod sync;
 
@@ -340,11 +341,13 @@ mod tests {
             "core.week_start": "mon",
             "core.phone_tabs": ["home", "journal", "todo"],
             "core.phone_tabs_edited": false,
+            "core.activity_filters": "",
+            "core.activity_explainer_seen": false,
             "core.disabled_modules": [],
             "core.enabled_optional_modules": []
         });
         assert_eq!(serde_json::to_value(&snap.values).unwrap(), expected);
-        assert_eq!(snap.schema.len(), 12);
+        assert_eq!(snap.schema.len(), 14);
     }
 
     #[test]
@@ -556,7 +559,7 @@ mod tests {
             "invalid falls back"
         );
         assert_eq!(values["core.text_size"], json!("m"));
-        assert_eq!(values.len(), 6, "only Device settings: {values:?}");
+        assert_eq!(values.len(), 8, "only Device settings: {values:?}");
     }
 
     #[test]

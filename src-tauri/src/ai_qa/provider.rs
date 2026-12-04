@@ -3,7 +3,7 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use mnemora_ai::{INTENT_PARAGRAPH, ModelUsage, ProviderView};
+use mnemora_ai::{INTENT_PARAGRAPH, ModelUsage, PERIOD_PARAGRAPH, ProviderView};
 use mnemora_harness::agent::FINAL_NOTE;
 use mnemora_harness::{Provider, Request, StreamEvent, ToolProtocol};
 
@@ -80,6 +80,10 @@ pub fn strip(request: &Request, off: Off) -> Request {
             !out.system.contains(INTENT_PARAGRAPH),
             "the intent paragraph is still in the system prompt after it was switched off"
         );
+    }
+    if off.changes {
+        // The period paragraph is about the `activity` Tool, which this variant does not offer.
+        out.system = out.system.replace(PERIOD_PARAGRAPH, "");
     }
     if off.paging {
         assert!(

@@ -25,6 +25,7 @@ export const SHORTCUT_LIST = [
   { label: 'Go to Todo', keys: 'T' },
   { label: 'Go to Todo Inbox', keys: 'I' },
   { label: 'Go to Sync', keys: 'S' },
+  { label: 'Go to Activity (anywhere, when not typing)', keys: ['G', 'Y'] },
   { label: 'Go to AI (not on Todo, where G A goes to All)', keys: 'A' },
   { label: 'AI: start a new Conversation (on the AI page)', keys: 'C' },
   { label: 'AI: focus the question box (on the AI page)', keys: '/' },

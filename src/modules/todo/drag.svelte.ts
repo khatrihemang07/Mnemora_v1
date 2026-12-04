@@ -268,7 +268,7 @@ class DragController {
     if (target === 'today') return 'Today';
     if (target === 'inbox') return '📥 Inbox';
     const list = this.context.lists.get(target.slice('list:'.length));
-    return list ? `${list.emoji ?? '≡'} ${list.name}` : null;
+    return list ? [list.emoji, list.name].filter(Boolean).join(' ') : null;
   }
 
   #up = (): void => {

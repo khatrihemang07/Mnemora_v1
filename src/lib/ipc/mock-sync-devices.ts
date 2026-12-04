@@ -22,8 +22,8 @@ import type {
   KnownAddress,
   PeerRow,
 } from './bindings';
-import { type Event, lineNow } from './mock-sync-activity';
 import type { PairedBase } from './mock-sync-live';
+import { type Event, lineNow } from './mock-sync-log';
 import { uniqueName } from './mock-sync-pairing';
 
 const MIN = 60_000;

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { type BareKeyEvent, bareKeyFires, isTypingTarget, overlayOpenIn } from './bare-key';
+import {
+  type BareKeyEvent,
+  bareKeyFires,
+  CHORD_MS,
+  chordPrefix,
+  isTypingTarget,
+  overlayOpenIn,
+  rememberKey,
+} from './bare-key';
 
 const press = (over: Partial<BareKeyEvent> = {}): BareKeyEvent => ({
   key: 'q',
@@ -17,6 +25,19 @@ const inside = (...tags: string[]) => ({
 });
 
 const free = { target: inside(), overlayOpen: false };
+
+describe('Escape as a bare key (closing a side panel)', () => {
+  const esc = press({ key: 'Escape' });
+
+  it('fires on the page and not while text is typed, a dialog or menu is open, or another handler took it', () => {
+    expect(bareKeyFires(esc, 'Escape', free)).toBe(true);
+    expect(bareKeyFires(esc, 'Escape', { target: inside('input'), overlayOpen: false })).toBe(
+      false,
+    );
+    expect(bareKeyFires(esc, 'Escape', { ...free, overlayOpen: true })).toBe(false);
+    expect(bareKeyFires({ ...esc, defaultPrevented: true }, 'Escape', free)).toBe(false);
+  });
+});
 
 describe('a bare key', () => {
   it('fires on the page, in either case', () => {
@@ -75,5 +96,28 @@ describe('overlayOpenIn', () => {
       expect(overlayOpenIn(doc), role).toBe(true);
     }
     expect(overlayOpenIn({ querySelector: () => null })).toBe(false);
+  });
+});
+
+describe('a chord', () => {
+  it('remembers a bare key and what it was, so the next key can look back', () => {
+    expect(rememberKey(press({ key: 'G' }), free, 1000)).toEqual({ key: 'g', at: 1000 });
+  });
+
+  it('remembers nothing for a modified key, a key in a field, one under a dialog, or a named key', () => {
+    expect(rememberKey(press({ key: 'g', metaKey: true }), free, 0)).toBeNull();
+    expect(
+      rememberKey(press({ key: 'g' }), { target: inside('input'), overlayOpen: false }, 0),
+    ).toBeNull();
+    expect(rememberKey(press({ key: 'g' }), { target: inside(), overlayOpen: true }, 0)).toBeNull();
+    expect(rememberKey(press({ key: 'Escape' }), free, 0)).toBeNull();
+    expect(rememberKey(press({ key: 'g', repeat: true }), free, 0)).toBeNull();
+  });
+
+  it('offers the key before only while it is fresh', () => {
+    const g = { key: 'g', at: 1000 };
+    expect(chordPrefix(g, 1000 + CHORD_MS)).toBe('g');
+    expect(chordPrefix(g, 1001 + CHORD_MS)).toBeNull();
+    expect(chordPrefix(null, 1000)).toBeNull();
   });
 });

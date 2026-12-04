@@ -13,6 +13,7 @@ mod android;
 pub mod signal;
 pub mod source;
 
+use mnemora_core::changelog::{self, Mark, Source as LogSource};
 use mnemora_core::db::Connection;
 use mnemora_core::error::{AppError, ErrorCode};
 use mnemora_core::util::new_id;
@@ -127,7 +128,15 @@ pub fn handle(source: &dyn Source, request: &str) -> String {
             tick_steps,
             local,
         } => complete(source, &id, tick_steps, &local),
-        Request::Undo { token } => reply(source.write(&mut |conn| undo(conn, &token))),
+        Request::Undo { token } => reply(source.write(&mut |conn| {
+            changelog::marked(
+                Mark {
+                    source: Some(LogSource::Widget),
+                    undo: true,
+                },
+                || undo(conn, &token),
+            )
+        })),
         Request::CaptureContext { view, local } => reply(source.run(&mut |conn| {
             let view = WidgetView::parse(&view)?;
             encode(&mnemora_todo::capture_context(conn, &view, &local)?)
@@ -136,9 +145,19 @@ pub fn handle(source: &dyn Source, request: &str) -> String {
             reply(source.run(&mut |conn| encode(&mnemora_todo::read_quick(conn, &request)?)))
         }
         Request::Add(request) => reply(source.write(&mut |conn| {
-            let added = mnemora_todo::add_quick(conn, &request)?;
-            Ok(json!({ "message": added.message, "task": encode(&added.task)? }))
+            changelog::marked(widget_mark(), || {
+                let added = mnemora_todo::add_quick(conn, &request)?;
+                Ok(json!({ "message": added.message, "task": encode(&added.task)? }))
+            })
         })),
+    }
+}
+
+/// What every change the widget makes is marked with in the change log.
+const fn widget_mark() -> Mark {
+    Mark {
+        source: Some(LogSource::Widget),
+        undo: false,
     }
 }
 
@@ -162,7 +181,11 @@ fn complete(source: &dyn Source, id: &str, tick_steps: Option<bool>, local: &Loc
             other => return reply(other),
         }
     }
-    reply(source.write(&mut |conn| tick(conn, id, tick_steps == Some(true), local)))
+    reply(source.write(&mut |conn| {
+        changelog::marked(widget_mark(), || {
+            tick(conn, id, tick_steps == Some(true), local)
+        })
+    }))
 }
 
 fn tick(

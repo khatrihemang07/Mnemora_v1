@@ -249,5 +249,7 @@ pub fn all() -> Migrations<'static> {
         // record rewritten in place moves between two places before the memo point without
         // changing their count. Memos made before have -1 and are simply not used.
         M::up("ALTER TABLE sync_text_replay ADD COLUMN seqs INTEGER NOT NULL DEFAULT -1;"),
+        // Activity (#116) reads the decisions about one item: by the record they are about.
+        M::up("CREATE INDEX sync_resolutions_target ON sync_resolutions(target_id);"),
     ])
 }

@@ -281,7 +281,7 @@ fn record(conn: &Connection, row: &Row, op: ChangeOp) -> Result<(), SyncError> {
 /// Adds a row unless this device already has it; a new one is recorded as a change so it
 /// reaches the other devices (which make the same row on their own when they meet the same
 /// decision).
-fn note(conn: &Connection, row: &Row) -> Result<bool, SyncError> {
+pub(crate) fn note(conn: &Connection, row: &Row) -> Result<bool, SyncError> {
     if !insert(conn, row)? {
         return Ok(false);
     }
@@ -1081,6 +1081,10 @@ mod tests {
             fields: fields.as_object().unwrap().clone(),
             prev: prev.as_object().unwrap().clone(),
             seen: None,
+            source: None,
+            undo_of: None,
+            existed_at: None,
+            backfilled: false,
         }
     }
 

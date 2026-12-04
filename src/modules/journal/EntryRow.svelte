@@ -5,7 +5,8 @@
   rendered Markdown; clicking it (not a link or a checklist row) opens it for editing in place on a
   lifted card while the other Entries dim. A checklist row ticks on click instead. A ⋯ button (on
   hover or focus on desktop, always on a phone), right-click and long-press open the actions Menu
-  (Edit, Move to another date…, Copy text, Delete). Move opens the DatePicker; a flash tints the
+  (Edit, Move to another date…, History, Copy text, Delete). History opens the Entry's History beside
+  the feed (a Sheet on a phone). Move opens the DatePicker; a flash tints the
   row when the Entry was just moved here or found through the move toast's Show. On desktop the row
   is also a stop for the keyboard focus ring (↑ ↓ move between Entries across Pages, Enter edits,
   ⌫ / Delete deletes with Undo, M moves, C copies, Esc returns to the composer).
@@ -14,6 +15,7 @@
   import CalendarDays from '~icons/lucide/calendar-days';
   import Copy from '~icons/lucide/copy';
   import Ellipsis from '~icons/lucide/ellipsis';
+  import History from '~icons/lucide/history';
   import PenLine from '~icons/lucide/pen-line';
   import Trash2 from '~icons/lucide/trash-2';
   import type { Entry } from '../../lib/ipc/bindings';
@@ -95,6 +97,11 @@
         moveAnchor = menuAnchor instanceof HTMLElement ? menuAnchor : row;
         setTimeout(() => (moveOpen = true), 0);
       },
+    },
+    {
+      label: 'History',
+      icon: History,
+      onselect: () => (nav.historyEntry = entry.id),
     },
     { label: 'Copy text', icon: Copy, shortcut: hint('C'), onselect: () => void copyEntryText(entry) },
     {

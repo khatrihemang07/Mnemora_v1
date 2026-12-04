@@ -60,7 +60,7 @@ export async function deleteEntryWithUndo(
     return;
   }
   notifyUndo('Entry deleted', () => {
-    restoreEntry(entry.id)
+    restoreEntry(entry.id, true)
       .then(async () => {
         await invalidateJournal();
         onrestored?.();

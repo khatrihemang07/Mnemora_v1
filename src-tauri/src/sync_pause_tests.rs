@@ -26,7 +26,7 @@ fn lines(device: &Device, kind: &str) -> usize {
     let page: Value = device
         .app
         .invoke(
-            "sync_activity",
+            "sync_log",
             json!({ "filter": { "kind": "all" }, "cursor": null, "limit": 100 }),
         )
         .unwrap();

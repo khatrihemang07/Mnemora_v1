@@ -24,6 +24,8 @@
 <script lang="ts">
   import { createInfiniteQuery, createQuery } from '@tanstack/svelte-query';
   import { onDestroy, tick, untrack } from 'svelte';
+  import { ACTIVITY_PATH, requestActivityItem } from '../../lib/activity/focus.svelte';
+  import ItemHistoryPanel from '../../lib/activity/ItemHistoryPanel.svelte';
   import ArrowDown from '~icons/lucide/arrow-down';
   import ArrowUp from '~icons/lucide/arrow-up';
   import ArrowLeft from '~icons/lucide/arrow-left';
@@ -34,6 +36,8 @@
   import { hasMod, shortcutLabel } from '../../lib/platform';
   import { readCore } from '../../lib/settings/core';
   import { interceptBack } from '../../lib/router';
+  import { moduleContext } from '../../shell/module-context';
+  import { useResolveConflict } from '../../shell/resolve-conflict.svelte';
   import { deviceQuery, settingsQuery } from '../../lib/settings/queries';
   import EmptyState from '../../lib/ui/EmptyState.svelte';
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
@@ -76,6 +80,7 @@
   import UnsavedEntryDialog from './UnsavedEntryDialog.svelte';
 
   /** Guesses before a row is measured: a header plus a couple of Entries. */
+  const resolveConflict = useResolveConflict();
   const PAGE_ESTIMATE_PX = 70;
   const ENTRY_ESTIMATE_PX = 90;
   const MONTH_ESTIMATE_PX = 52;
@@ -384,6 +389,14 @@
     untrack(() => void takeRequest(request));
   });
 
+  // A link (Activity's Open) names a Page and maybe an Entry: taken once the feed has loaded.
+  $effect(() => {
+    const target = launcher.reveal;
+    if (target === null || !list || pages.isPending) return;
+    launcher.reveal = null;
+    untrack(() => void scrollTo(target.date, target.entry ?? undefined));
+  });
+
   /** Opening a result: search steps aside (kept for Back), the feed scrolls to the Entry and flashes it. */
   async function openHit(hit: Hit, scrollTop: number) {
     search.park(scrollTop);
@@ -498,7 +511,8 @@
   />
 {/snippet}
 
-<div class="flex h-full flex-col" style:--journal-width={columnWidth(prefs.width)}>
+<div class="flex h-full">
+<div class="flex h-full min-w-0 flex-1 flex-col" style:--journal-width={columnWidth(prefs.width)}>
   <!-- Phone shows a large title here; on desktop PageHeader renders nothing and the box collapses. -->
   <div class="shrink-0 px-(--pad) pt-(--pad) empty:hidden">
     <PageHeader title="Journal" actions={headerActions} moduleActions />
@@ -629,6 +643,24 @@
     visible={viewport.isPhone && keyboard.open && editing.active !== null}
     onaction={(command) => editing.active?.run(command)}
   />
+</div>
+{#if nav.historyEntry}
+  <ItemHistoryPanel
+    item={{ module: 'journal', entity: 'entry', id: nav.historyEntry }}
+    {timeFormat}
+    onclose={() => (nav.historyEntry = null)}
+    onresolve={resolveConflict}
+    onseeactivity={(item, title) => {
+      requestActivityItem(item, title);
+      nav.historyEntry = null;
+      moduleContext.navigate(ACTIVITY_PATH);
+    }}
+    onopen={(row) => {
+      if (row.date) void nav.scrollTo?.(row.date, row.item.id);
+      if (viewport.isPhone) nav.historyEntry = null;
+    }}
+  />
+{/if}
 </div>
 <UnsavedEntryDialog />
 <JournalCalendar

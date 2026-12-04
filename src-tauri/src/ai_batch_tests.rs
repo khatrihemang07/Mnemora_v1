@@ -1,10 +1,9 @@
-//! Command-layer tests for batches: a changes Tool's result says how many rows it shows and how many
+//! Command-layer tests for batches: the activity Tool's result says how many rows it shows and how many
 //! the query matches, and when it is incomplete, a note that says where the next batch starts
 //! (2026-10-29 follow-up, decisions 1 and 2; ADR 0009). A scripted native-tool Provider asks the
 //! Tools through the commands, with the clock frozen so every change lands on one local day. No
 //! network.
 
-use mnemora_core::recent::CHANGES_DEFAULT;
 use mnemora_harness::scripted::Reply;
 use serde_json::{Value, json};
 
@@ -14,7 +13,7 @@ use crate::test_support::TestApp;
 /// 2026-10-24 12:00 UTC, which is 13:00 in London: the day every test asks about.
 const YESTERDAY_NOON: i64 = 1_792_843_200_000;
 const ZONE: &str = "Europe/London";
-const DAY: &str = r#""from":"2026-10-24","to":"2026-10-24""#;
+const DAY: &str = r#""from":"2026-10-24","to":"2026-10-24","modules":"todo""#;
 
 /// The body of a Tool result: the JSON after the observation line.
 fn body(result: &str) -> Value {
@@ -47,8 +46,11 @@ fn seed_tasks(app: &TestApp, titles: impl Iterator<Item = String>) -> Vec<String
     titles.map(|title| seed_task(app, &title, None)).collect()
 }
 
+/// A row carries its Module, kind, time, line, title, date, status and device, so a result of 300
+/// rows is over the 48 KB cap: the Tool shows as many leading rows as fit and says where the next
+/// batch starts. These tests ask for 50 rows, which always fit.
 #[test]
-fn the_default_batch_holds_100_rows_and_says_the_list_is_incomplete() {
+fn a_batch_holds_the_rows_asked_for_and_says_the_list_is_incomplete() {
     let app = TestApp::new();
     app.clock().freeze(YESTERDAY_NOON);
     seed_tasks(&app, (0..130).map(|i| format!("Task {i:03}")));
@@ -57,58 +59,56 @@ fn the_default_batch_holds_100_rows_and_says_the_list_is_incomplete() {
         &app,
         ZONE,
         vec![
-            Reply::calls(&[("todo_changes", &format!("{{{DAY}}}"))]),
+            Reply::calls(&[("activity", &format!("{{{DAY},\"limit\":50}}"))]),
             Reply::text(&["Done."]),
         ],
     );
 
     let first = body(&results[0]);
-    assert_eq!(rows_of(&first).len(), 100, "{}", results[0]);
-    assert_eq!(first["shown"], 100, "{}", results[0]);
+    assert_eq!(rows_of(&first).len(), 50, "{}", results[0]);
+    assert_eq!(first["shown"], 50, "{}", results[0]);
     assert_eq!(first["total"], 130, "{}", results[0]);
-    assert_eq!(first["next_offset"], 100, "{}", results[0]);
+    assert_eq!(first["next_offset"], 50, "{}", results[0]);
     assert_eq!(
         first["note"],
-        "100 of 130 changes shown. The list is incomplete: call again with offset 100 for the rest.",
+        "50 of 130 changes shown. The list is incomplete: call again with offset 50 for the rest.",
         "{}",
         results[0]
     );
 }
 
 #[test]
-fn the_batch_from_offset_100_holds_the_rest_and_no_row_is_lost_or_repeated() {
+fn the_default_result_is_cut_to_the_cap_and_following_next_offset_loses_and_repeats_no_row() {
     let app = TestApp::new();
     app.clock().freeze(YESTERDAY_NOON);
-    let seeded = seed_tasks(&app, (0..130).map(|i| format!("Task {i:03}")));
+    let seeded = seed_tasks(&app, (0..320).map(|i| format!("Task {i:03}")));
 
-    let results = tool_results_in(
+    // The default is 300 rows or 48 KB: 320 Tasks are over it, so the result stops where it does.
+    let first = tool_results_in(
         &app,
         ZONE,
         vec![
-            Reply::calls(&[
-                ("todo_changes", &format!("{{{DAY}}}")),
-                (
-                    "todo_changes",
-                    &format!("{{{DAY},\"offset\":{CHANGES_DEFAULT}}}"),
-                ),
-            ]),
+            Reply::calls(&[("activity", &format!("{{{DAY}}}"))]),
             Reply::text(&["Done."]),
         ],
     );
+    assert!(first[0].len() <= 48 * 1024, "{}", first[0].len());
+    let head = body(&first[0]);
+    let shown = rows_of(&head).len();
+    assert!(shown > 100 && shown < 320, "{}", first[0]);
+    assert_eq!(head["next_offset"], shown, "{}", first[0]);
 
-    let second = body(&results[1]);
-    assert_eq!(rows_of(&second).len(), 30, "{}", results[1]);
-    assert_eq!(second["shown"], 30, "{}", results[1]);
-    assert_eq!(second["total"], 130, "{}", results[1]);
-    assert!(second["next_offset"].is_null(), "{}", results[1]);
-    assert!(second.get("note").is_none(), "{}", results[1]);
-
-    let mut ids = ids_of(&body(&results[0]));
-    ids.extend(ids_of(&second));
-    assert_eq!(
-        ids, seeded,
-        "the two batches hold every Task once, in order"
+    let rest = tool_results_in(
+        &app,
+        ZONE,
+        vec![
+            Reply::calls(&[("activity", &format!("{{{DAY},\"offset\":{shown}}}"))]),
+            Reply::text(&["Done."]),
+        ],
     );
+    let mut ids = ids_of(&head);
+    ids.extend(ids_of(&body(&rest[0])));
+    assert_eq!(ids, seeded, "the batches hold every Task once, in order");
 }
 
 #[test]
@@ -121,7 +121,7 @@ fn a_complete_result_has_shown_equal_total_and_no_note() {
         &app,
         ZONE,
         vec![
-            Reply::calls(&[("todo_changes", &format!("{{{DAY}}}"))]),
+            Reply::calls(&[("activity", &format!("{{{DAY}}}"))]),
             Reply::text(&["Done."]),
         ],
     );
@@ -147,16 +147,16 @@ fn a_batch_cut_to_the_result_cap_counts_only_the_rows_it_shows() {
         &app,
         ZONE,
         vec![
-            Reply::calls(&[("todo_changes", &format!("{{{DAY}}}"))]),
+            Reply::calls(&[("activity", &format!("{{{DAY}}}"))]),
             Reply::text(&["Done."]),
         ],
     );
 
-    assert!(results[0].len() < 16 * 1024, "{}", results[0].len());
+    assert!(results[0].len() <= 48 * 1024, "{}", results[0].len());
     let cut = body(&results[0]);
     let shown = rows_of(&cut).len();
     assert!(
-        shown > 0 && shown < 100,
+        shown > 0 && shown < 130,
         "the cap cut nothing: {}",
         results[0]
     );
@@ -191,9 +191,9 @@ fn a_kinds_filter_counts_only_the_matching_rows_as_total() {
         ZONE,
         vec![
             Reply::calls(&[
-                ("todo_changes", &format!("{{{DAY},\"kinds\":\"done\"}}")),
+                ("activity", &format!("{{{DAY},\"kinds\":\"done\"}}")),
                 (
-                    "todo_changes",
+                    "activity",
                     &format!("{{{DAY},\"kinds\":\"created\",\"limit\":3}}"),
                 ),
             ]),
@@ -205,8 +205,8 @@ fn a_kinds_filter_counts_only_the_matching_rows_as_total() {
     assert_eq!(rows_of(&done).len(), 2, "{}", results[0]);
     assert_eq!(done["shown"], 2, "{}", results[0]);
     assert_eq!(done["total"], 2, "{}", results[0]);
-    assert_eq!(done["counts"]["created"], 5, "{}", results[0]);
-    assert_eq!(done["counts"]["done"], 2, "{}", results[0]);
+    assert_eq!(done["counts"]["todo"]["created"], 5, "{}", results[0]);
+    assert_eq!(done["counts"]["todo"]["done"], 2, "{}", results[0]);
     assert!(done.get("note").is_none(), "{}", results[0]);
 
     let created = body(&results[1]);
@@ -231,10 +231,7 @@ fn a_later_batch_that_is_still_incomplete_counts_from_the_start_of_the_list() {
         &app,
         ZONE,
         vec![
-            Reply::calls(&[(
-                "todo_changes",
-                &format!("{{{DAY},\"limit\":30,\"offset\":30}}"),
-            )]),
+            Reply::calls(&[("activity", &format!("{{{DAY},\"limit\":30,\"offset\":30}}"))]),
             Reply::text(&["Done."]),
         ],
     );
@@ -262,10 +259,10 @@ fn the_same_call_with_a_new_offset_is_run_and_not_refused_as_a_repeat() {
         &app,
         ZONE,
         vec![
-            Reply::calls(&[("todo_changes", &format!("{{{DAY}}}"))]),
+            Reply::calls(&[("activity", &format!("{{{DAY},\"limit\":100}}"))]),
             Reply::calls(&[(
-                "todo_changes",
-                &format!("{{{DAY},\"offset\":{CHANGES_DEFAULT}}}"),
+                "activity",
+                &format!("{{{DAY},\"limit\":100,\"offset\":100}}"),
             )]),
             Reply::text(&["Done."]),
         ],

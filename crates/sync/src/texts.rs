@@ -14,7 +14,7 @@
 //!
 //! Never log text.
 
-use mnemora_core::changelog::ChangeOp;
+use mnemora_core::changelog::{self, ChangeOp, Mark};
 use mnemora_core::hlc::Stamp;
 use std::collections::BTreeSet;
 use std::fmt::Write;
@@ -512,7 +512,7 @@ pub(crate) fn settle_unit(
             out.changed.insert(module.id().to_owned());
         }
         out.events.extend(outcome.events);
-        let settled = module.settle_remote(conn, &change)?;
+        let settled = changelog::marked(Mark::AUTOMATIC, || module.settle_remote(conn, &change))?;
         out.recorded = settled.recorded;
         if settled.recorded || !settled.events.is_empty() {
             out.changed.insert(module.id().to_owned());

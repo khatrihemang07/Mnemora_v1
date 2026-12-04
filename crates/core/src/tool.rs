@@ -6,6 +6,9 @@ use rusqlite::Connection;
 use serde::Serialize;
 use serde_json::{Map, Number, Value, json};
 
+use crate::activity::Activity;
+use crate::changelog::RecordRef;
+
 /// Largest result a Tool may return, in bytes. Lists and reads page below it.
 pub const RESULT_CAP: usize = 16 * 1024;
 
@@ -68,6 +71,26 @@ pub struct Calendar {
     /// The device's IANA time zone, such as "Europe/London". Local days and times are read in it,
     /// not in the machine's zone.
     pub time_zone: String,
+}
+
+/// What a Tool reads besides the database: the calendar, Activity (every Module's describers, the
+/// switched-off ones too) and who the devices are.
+pub struct ToolCx<'a> {
+    /// Today and the zone local days and times are read in.
+    pub calendar: &'a Calendar,
+    /// Every Module's Activity, whether the Module is on or not.
+    pub activity: &'a Activity,
+    /// This device's id: a record from another one came through Sync.
+    pub this_device: &'a str,
+    /// The name of a device by id: this device's, a paired device's, or "Another device".
+    pub device_names: &'a dyn Fn(&str) -> String,
+    /// The most bytes a result that asks for more than [`RESULT_CAP`] may take in this Run: what is
+    /// left of the Run's prompt budget (the AI Module works it out). Tools that stay under
+    /// [`RESULT_CAP`] ignore it.
+    pub result_room: usize,
+    /// The record of the question the running AI Run answers: the Activity Tool never returns its
+    /// rows, whatever the Modules asked for.
+    pub running: Option<&'a RecordRef>,
 }
 
 /// Arguments that passed `check`: every key is a parameter and has the kind it declares.
@@ -223,6 +246,10 @@ pub struct Output {
     pub items: Vec<Item>,
     /// Whether this is an error the Model should read as a refusal.
     pub is_error: bool,
+    /// A line the Model reads before anything else in the result, such as "NOT COMPLETE: ...".
+    pub lead: Option<String>,
+    /// The most bytes the body may take: [`RESULT_CAP`] unless the Tool raised it with [`Output::capped`].
+    pub cap: usize,
 }
 
 impl Output {
@@ -233,7 +260,23 @@ impl Output {
             summary,
             items,
             is_error: false,
+            lead: None,
+            cap: RESULT_CAP,
         }
+    }
+
+    /// The result with `lead` as the first line the Model reads.
+    #[must_use]
+    pub fn led_by(mut self, lead: String) -> Self {
+        self.lead = Some(lead);
+        self
+    }
+
+    /// The result with a body cap of `cap` bytes, for a Tool that reads more than one batch.
+    #[must_use]
+    pub fn capped(mut self, cap: usize) -> Self {
+        self.cap = cap;
+        self
     }
 
     /// A refusal: the sentence says what is wrong, and no item is returned.
@@ -243,6 +286,8 @@ impl Output {
             summary: "Could not read that".to_owned(),
             items: Vec::new(),
             is_error: true,
+            lead: None,
+            cap: RESULT_CAP,
         }
     }
 }
@@ -253,7 +298,7 @@ pub trait Tool: Send + Sync {
     fn spec(&self) -> Spec;
 
     /// Runs it on checked arguments. Never writes.
-    fn run(&self, conn: &Connection, args: &Args, calendar: &Calendar) -> Output;
+    fn run(&self, conn: &Connection, args: &Args, cx: &ToolCx<'_>) -> Output;
 }
 
 /// A count argument (an offset or a limit) as a `usize`, or `default` when it was not sent or is
@@ -289,7 +334,17 @@ pub fn fit_rows(rows: Vec<Value>) -> (Vec<Value>, bool) {
 /// Whether a whole result body fits under the cap, with the same room the envelope keeps free as
 /// `fit_rows` leaves.
 pub fn fits(body: &Value) -> bool {
-    body.to_string().len() <= RESULT_CAP - ENVELOPE_ALLOWANCE
+    fits_within(body, RESULT_CAP)
+}
+
+/// As [`fits`], for a Tool whose result cap is `cap`.
+pub fn fits_within(body: &Value, cap: usize) -> bool {
+    body.to_string().len() <= cap.saturating_sub(ENVELOPE_ALLOWANCE)
+}
+
+/// The room a Tool's result cap leaves for its body: `cap` less the envelope's allowance.
+pub fn body_room(cap: usize) -> usize {
+    cap.saturating_sub(ENVELOPE_ALLOWANCE)
 }
 
 /// Cuts `text` to at most `max_bytes`, on a character boundary.

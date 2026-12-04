@@ -4,6 +4,7 @@
 
 #![forbid(unsafe_code)]
 
+mod activity;
 mod conversations;
 mod error;
 mod keys;
@@ -13,6 +14,7 @@ mod prompt;
 mod provider;
 mod provider_store;
 mod run;
+mod running;
 mod saved;
 mod saved_store;
 mod service;
@@ -25,6 +27,7 @@ mod tools;
 mod types;
 mod unresolved;
 
+use mnemora_core::activity::Describer;
 use mnemora_core::db::Connection;
 use mnemora_core::error::AppResult;
 use mnemora_core::module::Module;
@@ -40,7 +43,7 @@ pub use conversations::{
 pub use error::AiError;
 pub use keys::KeyStore;
 pub use mnemora_providers::WrapperProvider;
-pub use prompt::INTENT_PARAGRAPH;
+pub use prompt::{INTENT_PARAGRAPH, NUDGE, PERIOD_PARAGRAPH};
 pub use provider::{
     ConnectionTest, KeyState, ModelList, ModelUsage, ModelUse, NewProvider, ProviderKind,
     ProviderRecord, ProviderUpdate, ProviderView, build,
@@ -100,6 +103,10 @@ impl Module for AiModule {
 
     fn backfill_log(&self, conn: &Connection, _settings: &SettingsRegistry) -> AppResult<()> {
         sync::backfill(conn)
+    }
+
+    fn activity(&self) -> Option<Box<dyn Describer>> {
+        Some(Box::new(activity::AiActivity))
     }
 }
 

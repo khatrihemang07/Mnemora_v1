@@ -6,8 +6,8 @@ use mnemora_core::db::{Connection, physical_now};
 use mnemora_core::error::{AppError, ErrorCode};
 use mnemora_core::util::{new_id, now_ms};
 use mnemora_sync::{
-    ActivityFilter, ActivityPage, Attention, ClashChoice, ConflictChoice, ConflictList,
-    ConflictView, ConflictWrite, UsePlan, default_device_name,
+    Attention, ClashChoice, ConflictChoice, ConflictList, ConflictView, ConflictWrite,
+    SyncLogFilter, SyncLogPage, UsePlan, default_device_name,
 };
 use serde_json::Value;
 use tauri::State;
@@ -119,20 +119,20 @@ fn write_text(conn: &mut Connection, write: &ConflictWrite) -> Result<(), AppErr
     Ok(())
 }
 
-/// The Activity tab: a page of the log, newest first, after `cursor` (the previous page's `next`).
+/// The Sync log tab: a page of the log, newest first, after `cursor` (the previous page's `next`).
 #[tauri::command]
 #[specta::specta]
-pub fn sync_activity(
+pub fn sync_log(
     state: State<'_, AppState>,
-    filter: ActivityFilter,
+    filter: SyncLogFilter,
     cursor: Option<String>,
     limit: u32,
-) -> Result<ActivityPage, AppError> {
+) -> Result<SyncLogPage, AppError> {
     let name = my_name(&state);
     let device = state.device.device_id();
-    mnemora_sync::activity_page(
+    mnemora_sync::sync_log_page(
         &lock(&state.db),
-        mnemora_sync::ActivityViewer {
+        mnemora_sync::SyncLogViewer {
             device: &device,
             name: &name,
         },

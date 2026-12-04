@@ -135,6 +135,25 @@ describe('bareKeyFor', () => {
   });
 });
 
+describe('bareKeyFor, a chord', () => {
+  const ctx = {} as ModuleContext;
+  const goActivity = () => {};
+  const chorded = mod('activity', 50, { bareKeys: [{ key: 'y', after: 'g', run: goActivity }] });
+
+  it('matches only right after its first key', () => {
+    expect(bareKeyFor([chorded], 'y', ctx, 'g')?.run).toBe(goActivity);
+    expect(bareKeyFor([chorded], 'Y', ctx, 'G'.toLowerCase())?.run).toBe(goActivity);
+    expect(bareKeyFor([chorded], 'y', ctx)).toBeNull();
+    expect(bareKeyFor([chorded], 'y', ctx, 'h')).toBeNull();
+  });
+
+  it('leaves the same key to a Module that claims it on its own', () => {
+    const alone = mod('other', 60, { bareKeys: [{ key: 'y', run: () => {} }] });
+    expect(bareKeyFor([chorded, alone], 'y', ctx, null)?.run).not.toBe(goActivity);
+    expect(bareKeyFor([chorded, alone], 'y', ctx, 'g')?.run).toBe(goActivity);
+  });
+});
+
 describe('overlayModules', () => {
   it('lists the enabled Modules that mount an overlay, in nav order', () => {
     const a = mod('a', 40, { overlay: comp });
@@ -187,11 +206,9 @@ describe('default-off Modules', () => {
   });
   it('send a switched-off Module URL home', () => {
     const everything = [home, settings, sync];
-    expect(redirectForDisabled('/sync/activity', everything, enabledModules(everything, []))).toBe(
-      '/',
-    );
+    expect(redirectForDisabled('/sync/log', everything, enabledModules(everything, []))).toBe('/');
     expect(
-      redirectForDisabled('/sync/activity', everything, enabledModules(everything, [], ['sync'])),
+      redirectForDisabled('/sync/log', everything, enabledModules(everything, [], ['sync'])),
     ).toBeNull();
   });
 });

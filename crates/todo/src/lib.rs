@@ -3,10 +3,10 @@
 
 #![forbid(unsafe_code)]
 
+mod activity;
 mod arrange;
 mod backfill;
 mod capture;
-mod changes;
 mod comment;
 mod comment_repo;
 mod comment_service;
@@ -38,6 +38,7 @@ mod when;
 mod widget;
 mod widget_text;
 
+use mnemora_core::activity::Describer;
 use mnemora_core::db::migrate::MigrationReport;
 use mnemora_core::device::DeviceStore;
 use mnemora_core::error::AppResult;
@@ -56,7 +57,6 @@ pub use capture::{QuickEdit, parse_text, quick_edit};
 pub use comment::{Comment, MAX_COMMENT_CHARS};
 pub use comment_service::{add_comment, comments, delete_comment, edit_comment, restore_comment};
 pub use error::TodoError;
-pub use history::{HistoryLine, task_history};
 pub use list::{
     AllView, DeleteChoice, ListDeletion, ListDone, ListEntry, ListView, MAX_LIST_NAME_CHARS,
     SidebarView, TodoList,
@@ -130,6 +130,10 @@ impl Module for TodoModule {
 
     fn tools(&self) -> Vec<Box<dyn Tool>> {
         tools::all()
+    }
+
+    fn activity(&self) -> Option<Box<dyn Describer>> {
+        Some(Box::new(activity::TodoActivity))
     }
 
     fn holdings(&self, conn: &Connection) -> AppResult<Holdings> {

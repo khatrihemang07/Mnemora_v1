@@ -64,6 +64,7 @@ pub(crate) fn backfill(conn: &Connection) -> AppResult<()> {
             ms: entry.updated_at,
             after: Vec::new(),
             needs_create: true,
+            created_ms: Some(entry.created_at),
         });
     }
     changelog::backfill(conn, &ENTRY, unlogged)?;

@@ -5,6 +5,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import type {
+  ActivityTimeline,
   AllView,
   AppError,
   Comment,
@@ -12,7 +13,6 @@ import type {
   DayCount,
   DoneView,
   GroupKey,
-  HistoryLine,
   InboxView,
   ListDeletion,
   ListView,
@@ -354,10 +354,13 @@ function run(c: Case) {
   });
   let history: string[] = [];
   try {
-    const lines = mock.handle('todo_task_history', {
-      id: tasks[c.history_of ?? 0],
-    }) as HistoryLine[];
-    history = lines.map((l) => l.text);
+    const timeline = mock.handle('activity_item', {
+      item: { module: 'todo', entity: 'task', id: tasks[c.history_of ?? 0] },
+      cursor: null,
+      limit: 200,
+      zone: 'UTC',
+    }) as ActivityTimeline;
+    history = timeline.days.flatMap((d) => d.rows.map((r) => r.line));
   } catch {
     // A Task that is gone has no History.
   }

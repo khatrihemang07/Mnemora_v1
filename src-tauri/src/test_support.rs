@@ -37,10 +37,11 @@ use tempfile::TempDir;
 use crate::state::{AppState, lock};
 use crate::widget::signal::WidgetSignal;
 use crate::{
-    AiChangedEvent, AiRunEvent, JournalChangedEvent, JournalEntryDeletedEvent, LinkOpenedEvent,
-    SettingsChangedEvent, SyncActivityEvent, SyncConflictsEvent, SyncNewConflictsEvent,
-    SyncPairingEvent, SyncPeersEvent, TodoChangedEvent, TodoListsMergedEvent, TodoTaskDeletedEvent,
-    ai, commands, editing, journal, links, modules, settings_store, sync, sync_conflicts, todo,
+    ActivityChangedEvent, AiChangedEvent, AiRunEvent, JournalChangedEvent,
+    JournalEntryDeletedEvent, LinkOpenedEvent, SettingsChangedEvent, SyncConflictsEvent,
+    SyncLogEvent, SyncNewConflictsEvent, SyncPairingEvent, SyncPeersEvent, TodoChangedEvent,
+    TodoListsMergedEvent, TodoTaskDeletedEvent, activity, ai, commands, editing, journal, links,
+    modules, settings_store, sync, sync_conflicts, todo,
 };
 
 /// The wall clock a [`TestApp`] stamps its change-log records with: the system clock plus a
@@ -146,8 +147,6 @@ impl TestApp {
         let widgets = Arc::new(WidgetSignal::silent());
         crate::widget::signal::follow_settings(&bus, &widgets);
         let sync = SyncRuntime::new();
-        let changes = sync.local_changes();
-        db::on_change_log_write(&conn, move || changes.notify_one()).unwrap();
         let ai = crate::ai::AiRuntime::new(paths.config_dir.join(crate::AI_KEYS_DIR));
         let state = AppState {
             env: Environment::Production,
@@ -175,6 +174,10 @@ impl TestApp {
             .unwrap();
         // Typed events can only be emitted once mounted, as in the real app.
         specta_builder_for!(MockRuntime).mount_events(&app);
+        {
+            let state = app.state::<AppState>();
+            crate::watch_change_log(&lock(&state.db), &state.sync, app.handle().clone()).unwrap();
+        }
         crate::follow_remote(&bus, app.handle().clone(), &widgets);
         // As in `setup`: Settings changes reach the UI as a typed event.
         let handle = app.handle().clone();
@@ -425,6 +428,42 @@ impl std::ops::Index<usize> for Cluster {
     fn index(&self, device: usize) -> &TestApp {
         &self.devices[device]
     }
+}
+
+/// A Task's or Entry's History through `activity_item`: every row of it, newest first, as
+/// `(kind, line)`. An item that does not exist has none; any other error is the error's `code`.
+pub fn history_rows(
+    app: &TestApp,
+    module: &str,
+    entity: &str,
+    id: &Value,
+) -> Result<Vec<(String, String)>, Value> {
+    let page: Value = app
+        .invoke(
+            "activity_item",
+            serde_json::json!({
+                "item": { "module": module, "entity": entity, "id": id },
+                "cursor": null, "limit": 200, "zone": "UTC",
+            }),
+        )
+        .map_err(|e: Value| e["code"].clone())?;
+    Ok(page["days"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|d| d["rows"].as_array().cloned().unwrap_or_default())
+        .map(|r| {
+            (
+                r["kind"].as_str().unwrap_or_default().to_owned(),
+                r["line"].as_str().unwrap_or_default().to_owned(),
+            )
+        })
+        .collect())
+}
+
+/// A Task's History lines, newest first (see [`history_rows`]).
+pub fn task_history(app: &TestApp, id: &Value) -> Vec<(String, String)> {
+    history_rows(app, "todo", "task", id).unwrap()
 }
 
 /// The Tasks of a grouped view's `groups`, flattened in order. Overdue is left out (see

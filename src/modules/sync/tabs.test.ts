@@ -9,21 +9,25 @@ vi.mock('../../lib/router/url-param', () => ({
 
 describe('tab routing', () => {
   it('gives every tab its own address', () => {
-    expect(SYNC_TABS.map((t) => t.path)).toEqual(['/sync', '/sync/conflicts', '/sync/activity']);
+    expect(SYNC_TABS.map((t) => t.path)).toEqual(['/sync', '/sync/conflicts', '/sync/log']);
   });
 
   it('shows the Needs you count on Conflicts only', () => {
     expect(tabsWithCounts(2).map((t) => [t.value, t.count])).toEqual([
       ['devices', undefined],
       ['conflicts', 2],
-      ['activity', undefined],
+      ['log', undefined],
     ]);
   });
 
   it('reads the tab from the address', () => {
     expect(tabForPath('/sync')).toBe('devices');
     expect(tabForPath('/sync/conflicts')).toBe('conflicts');
-    expect(tabForPath('/sync/activity')).toBe('activity');
+    expect(tabForPath('/sync/log')).toBe('log');
+  });
+
+  it('calls the third tab the Sync log', () => {
+    expect(SYNC_TABS.map((t) => t.label)).toEqual(['Devices', 'Conflicts', 'Sync log']);
   });
 
   it('keeps Compare under Conflicts', () => {
