@@ -25,7 +25,9 @@
   import { clock } from '../../lib/time/clock.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import Card from '../../lib/ui/Card.svelte';
+  import { countLabel } from '../../lib/count-label';
   import DayHeading from '../../lib/ui/DayHeading.svelte';
+  import EmptyLine from '../../lib/ui/EmptyLine.svelte';
   import EmptyState from '../../lib/ui/EmptyState.svelte';
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
   import IconButton from '../../lib/ui/IconButton.svelte';
@@ -115,7 +117,7 @@
   let opened = $state<Set<string>>(new Set());
   // The first-open explainer, dismissed for good on this device. It is the list's first line.
   const explainer = $derived(settings.isSuccess && settings.data.values[EXPLAINER_KEY] !== true);
-  const items = $derived(itemsOf(days, today, opened, explainer));
+  const items = $derived(itemsOf(days, opened, explainer));
   const total = $derived(days.reduce((n, d) => n + d.rows.length, 0));
   const oneModule = $derived(filters.module !== 'all');
   const filtered = $derived(isFiltered(filters));
@@ -300,17 +302,16 @@
           <div class="page-column px-(--pad)">
           {#if explainer}{@render explainerCard()}{/if}
           {#if filtered}
-            <div class="flex items-center justify-center gap-2 py-10 text-muted" data-activity-nothing>
-              <span>Nothing matches</span>
-              <span class="text-faint" aria-hidden="true">·</span>
+            <EmptyLine data-activity-nothing>
+              Nothing matches these filters.
               <button
                 type="button"
-                class="cursor-pointer rounded-sm font-semibold text-ink hover:underline"
+                class="cursor-pointer rounded-sm font-semibold text-muted underline-offset-2 hover:underline"
                 onclick={() => change(clearFilters({ ...filters, range: 'any', words: '' }))}
               >
                 Clear filters
               </button>
-            </div>
+            </EmptyLine>
           {:else}
             <EmptyState
               icon={History}
@@ -331,24 +332,23 @@
             onviewport={viewed}
             isSticky={(item) => item.kind === 'day'}
             class="h-full px-(--pad)"
-            columnClass="mx-auto max-w-(--page-width)"
+            columnClass="page-column"
           >
             {#snippet pinned(item)}
               {#if item.kind === 'day'}
-                <div class="flow-root bg-bg">
-                  <DayHeading name={item.name} small={item.small} count={item.count} first />
-                </div>
+                <DayHeading date={item.date} {today} summary={countLabel(item.count, 'change')} />
               {/if}
             {/snippet}
             {#snippet row(item)}
               {#if item.kind === 'explainer'}
                 {@render explainerCard()}
               {:else if item.kind === 'day'}
-                <DayHeading name={item.name} small={item.small} count={item.count} first={item.first} />
+                <DayHeading date={item.date} {today} summary={countLabel(item.count, 'change')} />
               {:else if item.kind === 'burst'}
                 <BurstRow
                   rows={item.rows}
                   open={item.open}
+                  divided={item.divided}
                   timeFormat={core.timeFormat}
                   {oneModule}
                   ontoggle={() => {
@@ -364,6 +364,7 @@
                   timeFormat={core.timeFormat}
                   {oneModule}
                   nested={item.nested}
+                  divided={item.divided}
                   selected={pickedKey === item.row.key}
                   onselect={select}
                   onresolve={resolve}

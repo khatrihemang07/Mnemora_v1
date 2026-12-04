@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   closedTime,
-  dayHeading,
   isOverdue,
   landedIn,
   localNow,
-  longDate,
   movedAllMessage,
   rowDateLabel,
   stampLabel,
@@ -57,19 +55,6 @@ describe('overdue and passed times', () => {
     expect(timePassed({ ...task, due_date: '2026-10-22' }, TODAY, '23:00')).toBe(false);
     expect(timePassed({ ...task, state: 'done' }, TODAY, '23:00')).toBe(false);
     expect(timePassed({ ...task, due_time: null }, TODAY, '23:00')).toBe(false);
-  });
-});
-
-describe('headings', () => {
-  it('writes the full date', () => {
-    expect(longDate(TODAY)).toBe('Wednesday, 21 October');
-    expect(longDate('2026-01-01')).toBe('Thursday, 1 January');
-  });
-
-  it('heads an Upcoming day with its name and a small date', () => {
-    expect(dayHeading('2026-10-22', TODAY)).toEqual({ name: 'Tomorrow', small: '22 Oct' });
-    expect(dayHeading('2026-10-23', TODAY)).toEqual({ name: 'Friday', small: '23 Oct' });
-    expect(dayHeading('2027-01-05', TODAY)).toEqual({ name: 'Tuesday', small: '5 Jan 2027' });
   });
 });
 

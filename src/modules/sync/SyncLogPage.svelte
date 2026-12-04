@@ -23,13 +23,16 @@
   import Unlink from '~icons/lucide/unlink';
   import UserPlus from '~icons/lucide/user-plus';
   import WifiOff from '~icons/lucide/wifi-off';
+  import { clock } from '../../lib/time/clock.svelte';
   import { readCore } from '../../lib/settings/core';
   import { settingsQuery } from '../../lib/settings/queries';
   import type { SyncLogRow } from '../../lib/ipc/bindings';
   import DayHeading from '../../lib/ui/DayHeading.svelte';
   import EmptyState from '../../lib/ui/EmptyState.svelte';
+  import EmptyLine from '../../lib/ui/EmptyLine.svelte';
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
   import FilterChips from '../../lib/ui/FilterChips.svelte';
+  import ListRow from '../../lib/ui/ListRow.svelte';
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import VirtualList from '../../lib/ui/VirtualList.svelte';
   import { moduleContext } from '../../shell/module-context';
@@ -43,6 +46,7 @@
     expandable,
     filterOf,
     itemsOf,
+    localDate,
     TOP_PX,
   } from './sync-log';
   import { timeText } from './conflicts';
@@ -59,6 +63,8 @@
   const syncLog = createInfiniteQuery(() => syncLogQuery(filter));
   const rows = $derived(syncLog.data?.pages.flatMap((p) => p.rows) ?? []);
   const items = $derived(itemsOf(rows));
+  const today = $derived(localDate(clock.now));
+  $effect(() => clock.subscribe());
 
   const settings = createQuery(() => settingsQuery);
   const timeFormat = $derived(readCore(settings.data?.values).timeFormat);
@@ -150,15 +156,15 @@
           <ErrorBanner error={syncLog.error} onretry={() => syncLog.refetch()} />
         {:else if syncLog.isPending}
           <Skeleton class="h-32 w-full" />
-        {:else if items.length === 0}
+        {:else if items.length === 0 && chip === CHIP_ALL}
           <EmptyState
             icon={ArrowLeftRight}
             hue="--hue-sync"
             title="Nothing in the Sync log yet"
-            description={chip === CHIP_ALL
-              ? 'Each time this device syncs with another, it is listed here.'
-              : 'Nothing here for that device yet.'}
+            description="Each time this device syncs with another, it is listed here."
           />
+        {:else if items.length === 0}
+          <EmptyLine>Nothing here for that device yet. Pick All to see every device.</EmptyLine>
         {/if}
       </div>
     </div>
@@ -172,17 +178,20 @@
           onnearend={more}
           nearEnd={40}
           onviewport={viewed}
+          isSticky={(item) => item.kind === 'day'}
           class="h-full px-(--pad)"
-          columnClass="mx-auto max-w-(--page-width)"
+          columnClass="page-column"
         >
+          {#snippet pinned(item)}
+            {#if item.kind === 'day'}<DayHeading date={item.date} {today} />{/if}
+          {/snippet}
           {#snippet row(item)}
             {#if item.kind === 'day'}
-              <DayHeading name={item.title} small={item.subtitle} first={item.first} />
+              <DayHeading date={item.date} {today} />
             {:else}
               {@const r = item.row}
               {@const Icon = iconOf(r)}
-              <div class="border-b border-line" data-sync-log-row={r.id} data-kind={r.kind}>
-                <div class="flex items-start gap-3 px-2 py-2.5">
+              <ListRow divided={item.divided} data-sync-log-row={r.id} data-kind={r.kind} class="flex items-start gap-3">
                   <span
                     class="mt-px grid size-8 shrink-0 place-items-center rounded-sm bg-hue-sync-soft text-hue-sync"
                   >
@@ -221,8 +230,7 @@
                   <span class="shrink-0 pt-1 text-sm text-faint tabular-nums">
                     {timeText(r.at, timeFormat)}
                   </span>
-                </div>
-              </div>
+              </ListRow>
             {/if}
           {/snippet}
         </VirtualList>

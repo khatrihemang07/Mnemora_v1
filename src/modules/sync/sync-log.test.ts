@@ -58,42 +58,33 @@ describe('Activity filters', () => {
 });
 
 describe('Activity grouping', () => {
-  const now = new Date(2026, 9, 21, 12, 0);
   const at = (d: number, h: number, m = 0) => new Date(2026, 9, d, h, m).getTime();
 
-  it('puts a serif heading before each day, newest first', () => {
-    const items = itemsOf(
-      [row('c', at(19, 8)), row('a', at(21, 9, 31)), row('b', at(21, 8, 2))],
-      now,
-    );
-    expect(items.map((i) => (i.kind === 'day' ? `# ${i.title}` : i.row.id))).toEqual([
-      '# Today',
+  it('puts a day heading before each day, newest first', () => {
+    const items = itemsOf([row('c', at(19, 8)), row('a', at(21, 9, 31)), row('b', at(21, 8, 2))]);
+    expect(items.map((i) => (i.kind === 'day' ? `# ${i.date}` : i.row.id))).toEqual([
+      '# 2026-10-21',
       'a',
       'b',
-      '# Monday',
+      '# 2026-10-19',
       'c',
     ]);
-    expect(items.find((i) => i.kind === 'day' && i.title === 'Monday')).toMatchObject({
-      subtitle: '19 Oct',
-    });
-    const first = items[0];
-    expect(first?.kind === 'day' && first.first).toBe(true);
-    // Exactly Done's heading: the date beside it has no weekday.
-    expect(first?.kind === 'day' && first.subtitle).toBe('21 Oct');
   });
 
-  it('names yesterday and gives every heading and row its own key', () => {
-    const items = itemsOf([row('a', at(21, 9)), row('b', at(20, 9))], now);
-    expect(items.filter((i) => i.kind === 'day').map((i) => i.kind === 'day' && i.title)).toEqual([
-      'Today',
-      'Yesterday',
+  it('hairlines rows within a day only, and gives every heading and row its own key', () => {
+    const items = itemsOf([row('a', at(21, 9)), row('b', at(21, 8)), row('c', at(20, 9))]);
+    expect(items.map((i) => i.kind === 'row' && i.divided)).toEqual([
+      false,
+      false,
+      true,
+      false,
+      false,
     ]);
     expect(new Set(items.map((i) => i.key)).size).toBe(items.length);
-    expect(items.filter((i) => i.kind === 'day' && i.first)).toHaveLength(1);
   });
 
   it('has nothing for no rows', () => {
-    expect(itemsOf([], now)).toEqual([]);
+    expect(itemsOf([])).toEqual([]);
   });
 });
 
@@ -110,11 +101,11 @@ describe('Activity rows', () => {
     const session = row('b', 0, { breakdown: 'Todo: 9 Tasks, 1 List' });
     expect(expandable(plain)).toBe(false);
     expect(expandable(session)).toBe(true);
-    expect(estimate({ kind: 'row', key: 'b', row: session }, true)).toBeGreaterThan(
-      estimate({ kind: 'row', key: 'b', row: session }, false),
+    expect(estimate({ kind: 'row', key: 'b', row: session, divided: false }, true)).toBeGreaterThan(
+      estimate({ kind: 'row', key: 'b', row: session, divided: false }, false),
     );
-    expect(estimate({ kind: 'row', key: 'a', row: plain }, true)).toBe(
-      estimate({ kind: 'row', key: 'a', row: plain }, false),
+    expect(estimate({ kind: 'row', key: 'a', row: plain, divided: false }, true)).toBe(
+      estimate({ kind: 'row', key: 'a', row: plain, divided: false }, false),
     );
   });
 });

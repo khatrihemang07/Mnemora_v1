@@ -70,6 +70,7 @@
   import JournalDeleteFollower from './JournalDeleteFollower.svelte';
   import { launcher, type JournalRequest } from './launcher.svelte';
   import { JournalNav, provideNav } from './navigation.svelte';
+  import GroupLabel from '../../lib/ui/GroupLabel.svelte';
   import PageHeading from './PageHeading.svelte';
   import PageSection from './PageSection.svelte';
   import { pagesQuery } from './queries';
@@ -561,11 +562,7 @@
         {/snippet}
         {#snippet row(item)}
           {#if item.kind === 'month'}
-            <div
-              class="flex items-center gap-2.5 pt-7 pb-1 text-2xs font-semibold tracking-[0.08em] text-faint uppercase after:h-px after:flex-1 after:bg-line"
-            >
-              {item.label}
-            </div>
+            <GroupLabel>{item.label}</GroupLabel>
           {:else}
             <PageSection page={item.page} {today} {timeFormat} summary={prefs.pageSummary} />
           {/if}

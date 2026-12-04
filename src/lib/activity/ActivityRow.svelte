@@ -7,6 +7,7 @@
 -->
 <script lang="ts">
   import type { ActivityRowView, ActivitySource } from '../ipc/bindings';
+  import ListRow from '../ui/ListRow.svelte';
   import type { TimeFormat } from '../time/format';
   import { kindIcon } from './kind-icons';
   import { DOT, hueOf, isConflict, type Tag, tagsOf, timeText } from './rows';
@@ -19,6 +20,8 @@
     /** The page is filtered to one Module, so its tag is left out. */
     oneModule?: boolean;
     nested?: boolean;
+    /** A hairline above the row (a virtual list wraps rows, so ListRow cannot see its sibling). */
+    divided?: boolean;
     selected?: boolean;
     onselect?: (row: ActivityRowView) => void;
     /** A Conflict row's Resolve link. */
@@ -30,6 +33,7 @@
     timeFormat,
     oneModule = false,
     nested = false,
+    divided,
     selected = false,
     onselect,
     onresolve,
@@ -50,17 +54,17 @@
 </script>
 
 <!-- A row is a button for the keyboard and a screen reader; its Resolve link is a real button inside, so the row is a div with a role (and a tab stop only when it can be selected). -->
-<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-<div
+{#snippet line()}
+<ListRow
   role={onselect ? 'button' : undefined}
   tabindex={onselect ? 0 : undefined}
   data-activity-row={row.key}
   data-kind={row.kind}
   data-module={row.item.module}
   aria-pressed={onselect ? selected : undefined}
-  class="flex items-start gap-3 rounded-sm px-2 py-2 transition-colors duration-(--dur) ease-out
-    {nested ? 'ml-6' : ''} {onselect ? 'cursor-pointer' : ''}
-    {selected ? 'bg-active' : onselect ? 'hover:bg-hover' : ''}
+  {divided}
+  interactive={!!onselect && !selected}
+  class="flex items-start gap-3 {onselect ? 'cursor-pointer' : ''} {selected ? 'bg-active' : ''}
     {conflict ? 'bg-[color-mix(in_oklch,var(--warning)_14%,transparent)]' : ''}"
   style="--h: var({hueOf(row.item.module)})"
   onclick={() => onselect?.(row)}
@@ -106,7 +110,11 @@
       </div>
     {/if}
   </div>
-</div>
+</ListRow>
+{/snippet}
+
+<!-- A nested row (inside an opened burst) is indented as a whole, hairline included. -->
+{#if nested}<div class="ml-6">{@render line()}</div>{:else}{@render line()}{/if}
 
 {#snippet tagText(tag: Tag, i: number)}
   {#if i > 0}<span aria-hidden="true">·</span>{/if}

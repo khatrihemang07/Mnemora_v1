@@ -134,14 +134,14 @@ sequenceDiagram
 1. Rows are sorted newest first by `at`.
 2. They are grouped by local calendar day.
 3. Each group starts with a `day` item, followed by its `row` items.
-4. The heading text comes from `doneHeading(day, today)`, the same function Done uses. So "Today", "Yesterday" or a weekday name appears with the same small date beside it on every screen.
+4. The heading is the shared `DayHeading` (`dayHeading(date, today)` in `src/lib/time/day-heading.ts`), the one the Journal, Todo and Activity use: the written date, the year when it is not this year, and a Today or Yesterday badge.
 5. The first heading is flagged `first: true`. That only changes its height estimate.
 
 ```mermaid
 flowchart TD
     R[Rows from paged query] --> S[Sort newest first by at]
     S --> G[Group by local day]
-    G --> H[Heading per day via doneHeading]
+    G --> H[Heading per day via DayHeading]
     H --> F[Flatten: day item, then its row items]
     F --> V[Virtual list]
 ```

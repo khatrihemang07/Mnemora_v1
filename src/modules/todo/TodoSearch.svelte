@@ -12,13 +12,14 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { onMount } from 'svelte';
   import Search from '~icons/lucide/search';
-  import SearchX from '~icons/lucide/search-x';
   import X from '~icons/lucide/x';
   import type { TaskHit } from '../../lib/ipc/bindings';
   import { interceptBack } from '../../lib/router';
   import { viewport } from '../../lib/viewport.svelte';
   import Button from '../../lib/ui/Button.svelte';
+  import EmptyLine from '../../lib/ui/EmptyLine.svelte';
   import EmptyState from '../../lib/ui/EmptyState.svelte';
+  import GroupLabel from '../../lib/ui/GroupLabel.svelte';
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
   import IconButton from '../../lib/ui/IconButton.svelte';
   import Input from '../../lib/ui/Input.svelte';
@@ -169,12 +170,7 @@
           <Skeleton class="h-10 w-full" />
         </div>
       {:else if empty}
-        <EmptyState
-          icon={SearchX}
-          hue="--hue-todo"
-          title="No Tasks match “{query}”"
-          description="Check the spelling, or try fewer words."
-        />
+        <EmptyLine>No Tasks match “{query}”. Check the spelling, or try fewer words.</EmptyLine>
       {:else}
         <p class="px-2 pt-1 text-xs text-faint" role="status">
           {resultsLabel(total)}{data.truncated || data.similar_truncated
@@ -195,9 +191,7 @@
         {/if}
         {#if data.similar.length > 0}
           <section aria-label="Similar matches">
-            <div class="mt-6 mb-1 flex items-center gap-2.5 px-2 text-2xs font-semibold tracking-[0.08em] text-faint uppercase after:h-px after:flex-1 after:bg-line">
-              Similar matches
-            </div>
+            <GroupLabel>Similar matches</GroupLabel>
             <p class="mb-2 px-2 text-xs text-faint">Close to what you typed, with a typo or two.</p>
             {@render rows(data.similar)}
           </section>

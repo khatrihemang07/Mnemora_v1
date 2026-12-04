@@ -18,8 +18,10 @@
   import { commands, type ResolvedIcon, type ResolvedRow } from '../../lib/ipc/bindings';
   import { unwrap } from '../../lib/ipc/unwrap';
   import Button from '../../lib/ui/Button.svelte';
-  import Card from '../../lib/ui/Card.svelte';
   import DayHeading from '../../lib/ui/DayHeading.svelte';
+  import GroupLabel from '../../lib/ui/GroupLabel.svelte';
+  import ListRow from '../../lib/ui/ListRow.svelte';
+  import { dayHeading } from '../../lib/time/day-heading';
   import { notifyError } from '../../lib/ui/toast';
   import { groupByDay, timeText } from './conflicts';
   import type { TimeFormat } from '../../lib/time/format';
@@ -27,11 +29,13 @@
   interface Props {
     rows: ResolvedRow[];
     timeFormat: TimeFormat;
+    /** Today, `YYYY-MM-DD`, for the day headings. */
+    today: string;
   }
-  let { rows, timeFormat }: Props = $props();
+  let { rows, timeFormat, today }: Props = $props();
 
   const client = useQueryClient();
-  const groups = $derived(groupByDay(rows, new Date(), (r) => r.at));
+  const groups = $derived(groupByDay(rows, (r) => r.at));
   let open = $state<Record<string, boolean>>({});
   let busy = $state<string | null>(null);
 
@@ -72,17 +76,16 @@
   }
 </script>
 
-<h2 class="px-1 pt-5 pb-1.5 text-2xs font-semibold tracking-wider text-faint uppercase" data-resolved>
-  Resolved automatically
-</h2>
+<GroupLabel data-resolved>Resolved automatically</GroupLabel>
 {#each groups as group (group.key)}
-  <DayHeading name={group.title} small={group.subtitle} />
-  <Card class="mt-2" padded={false}>
+  <section aria-label={dayHeading(group.key, today).title}>
+    <DayHeading date={group.key} {today} sticky />
     <ul>
       {#each group.rows as row (row.id)}
         {@const Icon = ICONS[row.icon]}
-        <li
-          class="grid grid-cols-[2rem_1fr_auto] items-center gap-x-3 gap-y-0.5 px-(--pad) py-3 not-first:border-t not-first:border-line phone:grid-cols-[2rem_1fr]"
+        <ListRow
+          as="li"
+          class="grid grid-cols-[2rem_1fr_auto] items-center gap-x-3 gap-y-0.5 phone:grid-cols-[2rem_1fr]"
           data-resolved-row={row.id}
           data-kind={row.kind}
         >
@@ -132,8 +135,8 @@
               {/each}
             </ul>
           {/if}
-        </li>
+        </ListRow>
       {/each}
     </ul>
-  </Card>
+  </section>
 {/each}

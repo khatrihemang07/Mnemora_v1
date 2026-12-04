@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
+  import EmptyLine from '../../lib/ui/EmptyLine.svelte';
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
   import PageHeader from '../../lib/ui/PageHeader.svelte';
   import Skeleton from '../../lib/ui/Skeleton.svelte';
@@ -40,7 +41,7 @@
       ongroup={(next) => void savePreference(GROUP_PREF_KEYS.all, next)}
     />
     {#if all.data.groups.every((g) => g.tasks.length === 0)}
-      <p class="px-2 pt-1 text-sm text-faint">No open Tasks.</p>
+      <EmptyLine>No open Tasks. Press Q to add one.</EmptyLine>
     {/if}
     <TaskGroups groups={all.data.groups} today={todoClock.today} lists={sidebar.lists} showList />
   {/if}

@@ -376,7 +376,8 @@ function lineAt(groupEl: HTMLElement, rows: RowBox[], index: number): DropLine {
   const last = el.at(-1)?.getBoundingClientRect();
   const end = groupEl.querySelector('[data-group-end]')?.getBoundingClientRect();
   const top = at ? at.top : last ? last.bottom : (end?.top ?? g.bottom);
-  return { left: first.left + 6, top, width: first.width - 12 };
+  // Rows reach 10px past the column (ListRow); the line keeps its inset inside the column.
+  return { left: first.left + 16, top, width: first.width - 32 };
 }
 
 /** The nearest ancestor that scrolls vertically. */

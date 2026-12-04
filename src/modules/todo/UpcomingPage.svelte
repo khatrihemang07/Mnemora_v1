@@ -11,6 +11,7 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { tick } from 'svelte';
   import type { TaskGroup } from '../../lib/ipc/bindings';
+  import EmptyLine from '../../lib/ui/EmptyLine.svelte';
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
   import PageHeader from '../../lib/ui/PageHeader.svelte';
   import TodoActions from './TodoActions.svelte';
@@ -107,9 +108,9 @@
     <ErrorBanner message="Upcoming couldn't load." error={upcoming.error} onretry={() => upcoming.refetch()} />
   {:else if view}
     {#if groups.length === 0}
-      <p class="px-2 pt-1 text-sm text-faint">
+      <EmptyLine>
         Nothing coming up. Tasks with a date after today appear here{byDay ? '; pick a day above to plan into it' : ''}.
-      </p>
+      </EmptyLine>
     {/if}
 
     <TaskGroups

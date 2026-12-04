@@ -7,22 +7,6 @@ import { quotedTitle } from './tasks';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const MONTHS = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-
 /** `YYYY-MM-DD` of `now` on the device's calendar. */
 export const localDate = (now: Date): string =>
   `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
@@ -63,27 +47,6 @@ export const timePassed = (
   now: string,
 ): boolean =>
   task.state === 'open' && task.due_date === today && task.due_time !== null && task.due_time < now;
-
-/** "Wednesday, 21 October". */
-export function longDate(date: string): string {
-  const [, m = 1, d = 1] = date.split('-').map(Number);
-  const weekday = WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()];
-  return `${weekday}, ${d} ${MONTHS[m - 1]}`;
-}
-
-export interface DayHeading {
-  /** "Tomorrow" or "Friday". */
-  name: string;
-  /** "23 Oct", with the year when it is not this year. */
-  small: string;
-}
-
-/** The serif header of an Upcoming day. */
-export function dayHeading(date: string, today: string): DayHeading {
-  const weekday = WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()] ?? '';
-  const small = dayText(date, today).split(' ').slice(1).join(' ');
-  return { name: daysBetween(today, date) === 1 ? 'Tomorrow' : weekday, small };
-}
 
 /** The wall-clock time a Task was closed, in the device's zone, as the Setting wants it. */
 export function closedTime(closedAt: number, format: TimeFormat): string {
@@ -133,8 +96,6 @@ export const completedRepeatMessage = (title: string, next: string, today: strin
 /** The toast after skipping: `Skipped “Water the plants” · next Sat 24 Oct`. */
 export const skippedMessage = (title: string, next: string, today: string): string =>
   `Skipped ${quotedTitle(title)} · next ${nextText(next, today)}`;
-
-export { doneHeading } from '../../lib/time/day-heading';
 
 /** A day a Task was moved to, as a toast says it: `Today`, `Mon 7 Dec`. */
 export const movedDayLabel = (date: string, today: string): string =>

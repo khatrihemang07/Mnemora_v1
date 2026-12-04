@@ -53,34 +53,41 @@ describe('mergeDays', () => {
 });
 
 describe('itemsOf', () => {
-  const today = '2026-12-03';
-
-  it('puts a heading before each day, Today and Yesterday by name', () => {
-    const items = itemsOf(
-      [day('2026-12-03', [row('b', T, 'a')]), day('2026-12-02', [row('a', T - 1, 'b')])],
-      today,
-    );
+  it('puts a heading before each day', () => {
+    const items = itemsOf([
+      day('2026-12-03', [row('b', T, 'a')]),
+      day('2026-12-02', [row('a', T - 1, 'b')]),
+    ]);
     expect(items.map((i) => i.kind)).toEqual(['day', 'row', 'day', 'row']);
-    expect(items[0]).toMatchObject({ name: 'Today', first: true, count: 1 });
-    expect(items[2]).toMatchObject({ name: 'Yesterday', first: false });
+    expect(items[0]).toMatchObject({ date: '2026-12-03', count: 1 });
+    expect(items[2]).toMatchObject({ date: '2026-12-02' });
+  });
+
+  it('puts a hairline between rows of one day, never above the first row of a day', () => {
+    const items = itemsOf([
+      day('2026-12-03', [row('c', T, 'a'), row('b', T - 3 * MIN, 'b')]),
+      day('2026-12-02', [row('a', T - 60 * MIN, 'c')]),
+    ]);
+    const rows = items.filter((i) => i.kind === 'row');
+    expect(rows.map((i) => i.kind === 'row' && i.divided)).toEqual([false, true, false]);
   });
 
   it('folds a burst and unfolds it when its key is opened', () => {
     const rows = [row('c', T, 'a'), row('b', T - 3 * MIN, 'a'), row('a', T - 20 * MIN, 'a')];
-    const closed = itemsOf([day('2026-12-03', rows)], today);
+    const closed = itemsOf([day('2026-12-03', rows)]);
     expect(closed.map((i) => i.kind)).toEqual(['day', 'burst', 'row']);
     const burst = closed[1];
     expect(burst).toMatchObject({ kind: 'burst', open: false });
-    const opened = itemsOf([day('2026-12-03', rows)], today, new Set([burst?.key ?? '']));
+    const opened = itemsOf([day('2026-12-03', rows)], new Set([burst?.key ?? '']));
     expect(opened.map((i) => i.kind)).toEqual(['day', 'burst', 'row', 'row', 'row']);
     expect(opened.filter((i) => i.kind === 'row' && i.nested)).toHaveLength(2);
   });
 
   it('never folds across days', () => {
-    const items = itemsOf(
-      [day('2026-12-03', [row('b', T, 'a')]), day('2026-12-02', [row('a', T - MIN, 'a')])],
-      today,
-    );
+    const items = itemsOf([
+      day('2026-12-03', [row('b', T, 'a')]),
+      day('2026-12-02', [row('a', T - MIN, 'a')]),
+    ]);
     expect(items.some((i) => i.kind === 'burst')).toBe(false);
   });
 });
@@ -149,9 +156,9 @@ describe('removesRows', () => {
 
 describe('itemsOf explainer', () => {
   it('puts the explainer first and the first day after it', () => {
-    const items = itemsOf([day('2026-12-03', [row('a', T)])], '2026-12-03', new Set(), true);
+    const items = itemsOf([day('2026-12-03', [row('a', T)])], new Set(), true);
     expect(items[0]?.kind).toBe('explainer');
-    expect(items[1]).toMatchObject({ kind: 'day', first: true });
+    expect(items[1]).toMatchObject({ kind: 'day' });
   });
 });
 

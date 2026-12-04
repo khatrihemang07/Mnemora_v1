@@ -5,16 +5,21 @@
   import NotebookPen from '~icons/lucide/notebook-pen';
   import FilePen from '~icons/lucide/file-pen';
   import { commands } from '../../lib/ipc/bindings';
+  import { clock } from '../../lib/time/clock.svelte';
+  import { dayHeading } from '../../lib/time/day-heading';
   import { readCore } from '../../lib/settings/core';
   import { settingsQuery } from '../../lib/settings/queries';
   import Button from '../../lib/ui/Button.svelte';
-  import Card from '../../lib/ui/Card.svelte';
   import DayHeading from '../../lib/ui/DayHeading.svelte';
+  import EmptyLine from '../../lib/ui/EmptyLine.svelte';
   import EmptyState from '../../lib/ui/EmptyState.svelte';
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
+  import GroupLabel from '../../lib/ui/GroupLabel.svelte';
+  import ListRow from '../../lib/ui/ListRow.svelte';
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import { moduleContext } from '../../shell/module-context';
   import { groupByDay, rowTitle, sidesText } from './conflicts';
+  import { localDate } from './sync-log';
   import { conflictsQuery, watchConflicts } from './queries';
   import ResolvedList from './ResolvedList.svelte';
   import SyncFrame from './SyncFrame.svelte';
@@ -26,6 +31,8 @@
   const settings = createQuery(() => settingsQuery);
   const timeFormat = $derived(readCore(settings.data?.values).timeFormat);
   const client = useQueryClient();
+  const today = $derived(localDate(clock.now));
+  $effect(() => clock.subscribe());
 
   // The log counts as seen once the person has left it: the dots stay while they read.
   $effect(
@@ -52,30 +59,28 @@
   {:else if conflicts.isPending}
     <Skeleton class="h-32 w-full" />
   {:else}
-    {#if rows.length === 0}
-      <Card>
-        <EmptyState
-          icon={GitMerge}
-          hue="--hue-sync"
-          title="Nothing needs you"
-          description="If the same text is rewritten on two devices, both versions wait here for you to choose."
-        />
-      </Card>
+    {#if rows.length === 0 && resolved.length === 0}
+      <EmptyState
+        icon={GitMerge}
+        hue="--hue-sync"
+        title="Nothing needs you"
+        description="If the same text is rewritten on two devices, both versions wait here for you to choose."
+      />
+    {:else if rows.length === 0}
+      <EmptyLine data-needs-you>
+        Nothing needs you. If the same text is rewritten on two devices, both versions wait here for you to choose.
+      </EmptyLine>
     {:else}
-      <h2
-        class="px-1 pt-2 pb-1.5 text-2xs font-semibold tracking-wider text-faint uppercase"
-        data-needs-you
-      >
-        Needs you · {rows.length}
-      </h2>
+      <GroupLabel class="pt-2" data-needs-you>Needs you · {rows.length}</GroupLabel>
       {#each groups as group (group.key)}
-        <DayHeading name={group.title} small={group.subtitle} />
-        <Card class="mt-2" padded={false}>
+        <section aria-label={dayHeading(group.key, today).title}>
+          <DayHeading date={group.key} {today} sticky />
           <ul>
             {#each group.rows as row (row.id)}
               {@const Icon = row.module === 'journal' ? NotebookPen : FilePen}
-              <li
-                class="grid grid-cols-[2rem_1fr_auto] items-center gap-x-3 gap-y-0.5 px-(--pad) py-3 not-first:border-t not-first:border-line phone:grid-cols-[2rem_1fr]"
+              <ListRow
+                as="li"
+                class="grid grid-cols-[2rem_1fr_auto] items-center gap-x-3 gap-y-0.5 phone:grid-cols-[2rem_1fr]"
                 data-conflict={row.id}
               >
                 <span
@@ -92,14 +97,14 @@
                   </Button>
                 </span>
                 <span class="col-start-2 font-content text-sm text-muted">{sidesText(row, timeFormat)}</span>
-              </li>
+              </ListRow>
             {/each}
           </ul>
-        </Card>
+        </section>
       {/each}
     {/if}
     {#if resolved.length > 0}
-      <ResolvedList rows={resolved} {timeFormat} />
+      <ResolvedList rows={resolved} {timeFormat} {today} />
     {/if}
   {/if}
 </SyncFrame>

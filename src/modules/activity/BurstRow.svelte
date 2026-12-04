@@ -9,6 +9,7 @@
   import { DOT, hueOf, isConflict, moduleLabel, timeText } from '../../lib/activity/rows';
   import type { ActivityRowView } from '../../lib/ipc/bindings';
   import type { TimeFormat } from '../../lib/time/format';
+  import ListRow from '../../lib/ui/ListRow.svelte';
 
   interface Props {
     /** Newest first. */
@@ -17,8 +18,10 @@
     timeFormat: TimeFormat;
     oneModule: boolean;
     ontoggle: () => void;
+    /** A hairline above the row (see ListRow). */
+    divided?: boolean;
   }
-  let { rows, open, timeFormat, oneModule, ontoggle }: Props = $props();
+  let { rows, open, timeFormat, oneModule, ontoggle, divided }: Props = $props();
 
   const newest = $derived(rows[0] as ActivityRowView);
   const oldest = $derived(rows[rows.length - 1] as ActivityRowView);
@@ -33,11 +36,13 @@
   );
 </script>
 
-<button
+<ListRow
+  as="button"
   type="button"
   aria-expanded={open}
   data-activity-burst
-  class="flex w-full cursor-pointer items-start gap-3 rounded-sm px-2 py-2 text-left transition-colors duration-(--dur) ease-out hover:bg-hover
+  {divided}
+  class="flex w-full cursor-pointer items-start gap-3 text-left
     {conflict ? 'bg-[color-mix(in_oklch,var(--warning)_14%,transparent)]' : ''}"
   style="--h: var({hueOf(newest.item.module)})"
   onclick={ontoggle}
@@ -76,4 +81,4 @@
   <ChevronRight
     class="mt-1 size-4 shrink-0 text-faint transition-transform duration-(--dur) {open ? 'rotate-90' : ''}"
   />
-</button>
+</ListRow>

@@ -8,6 +8,8 @@
 -->
 <script lang="ts">
   import { createInfiniteQuery, createQuery } from '@tanstack/svelte-query';
+  import { countLabel } from '../../lib/count-label';
+  import { dayHeading } from '../../lib/time/day-heading';
   import DayHeading from '../../lib/ui/DayHeading.svelte';
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
   import EmptyState from '../../lib/ui/EmptyState.svelte';
@@ -15,7 +17,6 @@
   import TodoActions from './TodoActions.svelte';
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import { todoClock } from './clock.svelte';
-  import { doneHeading } from './dates';
   import { doneQuery, listsQuery } from './queries';
   import { tickTask, untickTask } from './task-actions';
   import TaskRow from './TaskRow.svelte';
@@ -66,9 +67,8 @@
     />
   {:else}
     {#each days as day (day.date)}
-      {@const heading = doneHeading(day.date, todoClock.today)}
-      <section aria-label={heading.name}>
-        <DayHeading name={heading.name} small={heading.small} count={day.tasks.length} first />
+      <section aria-label={dayHeading(day.date, todoClock.today).title}>
+        <DayHeading date={day.date} today={todoClock.today} summary={countLabel(day.tasks.length, 'task')} sticky />
         {#each day.tasks as task (task.id)}
           <TaskRow {task} ontick={tickTask} onuntick={untickTask} list={listOf(task.list_id)} />
         {/each}

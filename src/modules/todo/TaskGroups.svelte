@@ -7,7 +7,10 @@
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import { countLabel } from '../../lib/count-label';
   import type { TaskGroup, TodoList } from '../../lib/ipc/bindings';
+  import DayHeading from '../../lib/ui/DayHeading.svelte';
+  import { dayHeading } from '../../lib/time/day-heading';
   import { addDefaults, groupHeading, groupTakesTasks } from './arrange';
   import GroupHeader from './GroupHeader.svelte';
   import ListGlyph from './ListGlyph.svelte';
@@ -61,7 +64,7 @@
     aria-label={heading.kind === 'label'
       ? heading.label
       : heading.kind === 'day'
-        ? heading.name
+        ? dayHeading(heading.date, today).title
         : heading.kind === 'list'
           ? (heading.list?.name ?? 'Inbox')
           : 'Tasks'}
@@ -80,10 +83,7 @@
         actions={group.key.kind === 'overdue' ? overdueActions : undefined}
       />
     {:else if heading.kind === 'day'}
-      <div class="mt-5.5 mb-1 flex items-baseline gap-2 border-b border-line px-2 pb-1.5">
-        <h2 class="font-content text-lg" style="font-weight: var(--display-weight)">{heading.name}</h2>
-        <small class="text-xs text-faint">{heading.small}</small>
-      </div>
+      <DayHeading date={heading.date} {today} summary={countLabel(group.tasks.length, 'task')} />
     {:else if heading.kind === 'list'}
       <button
         type="button"

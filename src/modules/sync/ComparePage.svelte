@@ -149,16 +149,14 @@
     {:else if conflict.isPending}
       <Skeleton class="h-48 w-full" />
     {:else if view === null}
-      <Card>
-        <EmptyState
-          icon={GitMerge}
-          hue="--hue-sync"
-          title="That conflict is gone"
-          description="It was settled on another device."
-        >
-          {#snippet action()}<Button size="sm" onclick={back}>Back to Conflicts</Button>{/snippet}
-        </EmptyState>
-      </Card>
+      <EmptyState
+        icon={GitMerge}
+        hue="--hue-sync"
+        title="That conflict is gone"
+        description="It was settled on another device."
+      >
+        {#snippet action()}<Button size="sm" onclick={back}>Back to Conflicts</Button>{/snippet}
+      </EmptyState>
     {:else}
       <h1 class="font-content text-xl font-semibold">{step === 'compare' ? rowTitle(view.row.subject, timeFormat) : 'Edit merged'}</h1>
       {#if step === 'compare'}

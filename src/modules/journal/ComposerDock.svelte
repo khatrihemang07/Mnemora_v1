@@ -22,7 +22,8 @@
   import MarkdownEditor from '../../lib/ui/MarkdownEditor.svelte';
   import { viewport } from '../../lib/viewport.svelte';
   import { Composer } from './composer';
-  import { chipLabel, dayHue, localDateString } from './dates';
+  import { dayHue } from '../../lib/time/day-heading';
+  import { chipLabel, localDateString } from './dates';
   import { journalLeaveGuard, useEditing } from './editing.svelte';
   import { useFocus } from './focus.svelte';
   import { useNav } from './navigation.svelte';

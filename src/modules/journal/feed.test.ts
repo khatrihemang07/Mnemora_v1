@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Page } from '../../lib/ipc/bindings';
-import { localDateString, pageHeading } from './dates';
+import { dayHeading } from '../../lib/time/day-heading';
+import { localDateString } from './dates';
 import {
   buildFeed,
   calendarStart,
@@ -202,8 +203,8 @@ describe('past midnight', () => {
       buildFeed(loaded, today).flatMap((i) => (i.kind === 'page' ? [i.page.date] : []));
     expect(datesOf(before)).toEqual(['2026-10-20', '2026-10-21']);
     expect(datesOf(after)).toEqual(['2026-10-20', '2026-10-21', '2026-10-22']);
-    expect(pageHeading('2026-10-21', before).badge).toBe('Today');
-    expect(pageHeading('2026-10-21', after).badge).toBe('Yesterday');
+    expect(dayHeading('2026-10-21', before).badge).toBe('Today');
+    expect(dayHeading('2026-10-21', after).badge).toBe('Yesterday');
     expect(upcomingCount(loaded, after)).toBe(0);
   });
 });

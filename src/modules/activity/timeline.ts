@@ -1,5 +1,4 @@
 import type { ActivityDay, ActivityRowView } from '../../lib/ipc/bindings';
-import { doneHeading } from '../../lib/time/day-heading';
 import { foldBursts } from './fold';
 
 /** One line of the virtual list: a day's heading, a row, or a burst of one item's rows. */
@@ -8,13 +7,11 @@ export type TimelineItem =
       kind: 'day';
       key: string;
       date: string;
-      name: string;
-      small: string;
       count: number;
-      first: boolean;
     }
-  | { kind: 'row'; key: string; row: ActivityRowView; nested: boolean }
-  | { kind: 'burst'; key: string; rows: ActivityRowView[]; open: boolean }
+  /** `divided`: another row of the same day is above, so a hairline separates them (ListRow). */
+  | { kind: 'row'; key: string; row: ActivityRowView; nested: boolean; divided: boolean }
+  | { kind: 'burst'; key: string; rows: ActivityRowView[]; open: boolean; divided: boolean }
   /** The first-open explainer card, the first line of the list so it scrolls away with it. */
   | { kind: 'explainer'; key: string };
 
@@ -39,37 +36,32 @@ export function mergeDays(pages: { days: ActivityDay[] }[]): ActivityDay[] {
 }
 
 /**
- * The days as the list draws them: a heading per day (Today, Yesterday, the weekday), then the day's
+ * The days as the list draws them: a heading per day (the shared DayHeading), then the day's
  * rows with the bursts folded, and the rows of the bursts in `opened` unfolded under their header.
  */
 export function itemsOf(
   days: ActivityDay[],
-  today: string,
   opened: ReadonlySet<string> = new Set(),
   explainer = false,
 ): TimelineItem[] {
   const items: TimelineItem[] = [];
   if (explainer) items.push({ kind: 'explainer', key: 'explainer' });
   for (const day of days) {
-    const heading = doneHeading(day.date, today);
-    items.push({
-      kind: 'day',
-      key: `day:${day.date}`,
-      date: day.date,
-      name: heading.name,
-      small: heading.small,
-      count: day.rows.length,
-      first: items.length === (explainer ? 1 : 0),
-    });
+    items.push({ kind: 'day', key: `day:${day.date}`, date: day.date, count: day.rows.length });
+    let divided = false;
     for (const folded of foldBursts(day.rows)) {
       if (folded.kind === 'row') {
-        items.push({ kind: 'row', key: folded.key, row: folded.row, nested: false });
+        items.push({ kind: 'row', key: folded.key, row: folded.row, nested: false, divided });
+        divided = true;
         continue;
       }
       const open = opened.has(folded.key);
-      items.push({ kind: 'burst', key: folded.key, rows: folded.rows, open });
+      items.push({ kind: 'burst', key: folded.key, rows: folded.rows, open, divided });
+      divided = true;
       if (open)
-        for (const row of folded.rows) items.push({ kind: 'row', key: row.key, row, nested: true });
+        for (const row of folded.rows) {
+          items.push({ kind: 'row', key: row.key, row, nested: true, divided: true });
+        }
     }
   }
   return items;
@@ -77,7 +69,7 @@ export function itemsOf(
 
 /** A first guess of an item's height in px (rows are measured once shown). */
 export function estimate(item: TimelineItem): number {
-  if (item.kind === 'day') return item.first ? 36 : 58;
+  if (item.kind === 'day') return 48;
   if (item.kind === 'burst') return 64;
   if (item.kind === 'explainer') return 140;
   return item.row.excerpt ? 78 : 62;

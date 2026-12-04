@@ -7,6 +7,7 @@
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
+  import EmptyLine from '../../lib/ui/EmptyLine.svelte';
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
   import EmojiPicker from '../../lib/ui/EmojiPicker.svelte';
   import PageHeader from '../../lib/ui/PageHeader.svelte';
@@ -88,7 +89,7 @@
     </button>
     {#if renaming}
       <ListNameField
-        class="min-w-40 font-content text-lg"
+        class="min-w-40 font-content text-2xl leading-[1.15]"
         label="List name"
         value={list.name}
         floating
@@ -100,7 +101,7 @@
       />
     {:else}
       <h1
-        class="min-w-0 truncate font-content text-lg phone:text-2xl"
+        class="min-w-0 truncate font-content text-2xl leading-[1.15]"
         style="font-weight: var(--display-weight); letter-spacing: var(--display-track)"
       >
         <button
@@ -145,7 +146,7 @@
       arrangeable={canDrag(page.data.list.task_sort)}
     />
     {#if page.data.groups.every((g) => g.tasks.length === 0)}
-      <p class="px-2 pt-1 text-sm text-faint">No Tasks in this List yet.</p>
+      <EmptyLine>No Tasks in this List yet. Press Q to add one.</EmptyLine>
     {/if}
     <ListDoneSection done={page.data.done} />
   {/if}

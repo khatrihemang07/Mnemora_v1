@@ -69,35 +69,26 @@ describe('conflict rows', () => {
   });
 
   it('groups by day, newest first', () => {
-    const now = new Date(2026, 9, 21, 12);
-    const groups = groupByDay(
-      [
-        row('old', new Date(2026, 9, 19, 8).getTime()),
-        row('a', new Date(2026, 9, 21, 9).getTime()),
-        row('b', new Date(2026, 9, 21, 10).getTime()),
-        row('y', new Date(2026, 9, 20, 10).getTime()),
-      ],
-      now,
-    );
-    // The same heading Done and Activity have: the day's name, the small date beside it.
-    expect(groups.map((g) => [g.title, g.subtitle])).toEqual([
-      ['Today', '21 Oct'],
-      ['Yesterday', '20 Oct'],
-      ['Monday', '19 Oct'],
+    const groups = groupByDay([
+      row('old', new Date(2026, 9, 19, 8).getTime()),
+      row('a', new Date(2026, 9, 21, 9).getTime()),
+      row('b', new Date(2026, 9, 21, 10).getTime()),
+      row('y', new Date(2026, 9, 20, 10).getTime()),
     ]);
+    // Each group is a day; the page heads it with the shared DayHeading.
+    expect(groups.map((g) => g.key)).toEqual(['2026-10-21', '2026-10-20', '2026-10-19']);
     expect(groups[0]?.rows.map((r) => r.id)).toEqual(['b', 'a']);
   });
 
   it('groups any rows by the time it is given, Resolved automatically by when it was decided', () => {
-    const now = new Date(2026, 9, 21, 12);
     const rows = [
       { id: 'a', at: new Date(2026, 9, 21, 9).getTime() },
       { id: 'b', at: new Date(2026, 9, 20, 9).getTime() },
     ];
-    const groups = groupByDay(rows, now, (r) => r.at);
-    expect(groups.map((g) => [g.title, g.rows.map((r) => r.id)])).toEqual([
-      ['Today', ['a']],
-      ['Yesterday', ['b']],
+    const groups = groupByDay(rows, (r) => r.at);
+    expect(groups.map((g) => [g.key, g.rows.map((r) => r.id)])).toEqual([
+      ['2026-10-21', ['a']],
+      ['2026-10-20', ['b']],
     ]);
   });
 
