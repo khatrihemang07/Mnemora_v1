@@ -107,7 +107,7 @@ fn todo_activity_for_yesterday_lists_exactly_the_expected_rows_and_counts() {
             row(&id("call_bank"), "10:44", "Commented: Card is blocked. New one posted, due Tuesday.", "Call the bank about the card"),
             row(&id("call_bank"), "10:45", "Done", "Call the bank about the card"),
             row(&id("hartley"), "11:00", "Created", "Reply to the Hartley email"),
-            row(&id("draft_priya"), "12:00", "Moved 📥 Inbox → ≡ Work", "Email Priya the draft"),
+            row(&id("draft_priya"), "12:00", "Moved 📥 Inbox → Work", "Email Priya the draft"),
             row(&id("draft_priya"), "12:05", "Commented: Priya asked for the numbers tab too.", "Email Priya the draft"),
             row(&id("passport"), "13:05", "Commented: Sent the form off this morning. Still waiting on the photos.", "Renew passport"),
             row(&id("prescription"), "13:30", "Created", "Pick up the prescription"),

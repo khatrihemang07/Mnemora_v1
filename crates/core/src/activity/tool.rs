@@ -26,7 +26,7 @@ pub const ITEM_ROWS: usize = 30;
 pub const NAME: &str = "activity";
 
 /// The Tool's description, as the Model reads it.
-const ABOUT: &str = "Everything done in a date range across every Module, as one timeline: each row has id, module, kind, at (HH:MM local), line, title, date (the Page or Due date it touched), status_now (the item's state today, not at this event: open, done, wont or deleted), device and source. Rows are grouped by day, newest day first, oldest first within a day. Filter with modules, kinds, id (one item's story) and words. Counts cover the whole range by module and kind. Reorders and settings are left out unless named in kinds. If next_offset is not null, fetch the next batch before summarising.";
+const ABOUT: &str = "Everything done in a date range across every Module, as one timeline: each row has id, module, kind, at (HH:MM local), line, title, date (the Page or Due date it touched), status_now (the item's state today, not at this event: open, done, wont or deleted), device and source. Rows are grouped by day, newest day first, oldest first within a day. Filter with modules, kinds, id (one item's story) and words. Counts cover the whole range by module and kind. Reorders and settings are left out unless named in kinds. If next_offset is not null, fetch the next batch before summarising. Each day carries its own counts by kind; check your answer covers them.";
 
 const PARAMS: &[Param] = &[
     Param {
@@ -309,7 +309,14 @@ fn days_of(lines: &[(&str, Value)]) -> Vec<Value> {
         }
     }
     days.into_iter()
-        .map(|(day, rows)| json!({ "date": day, "weekday": weekday_of(day), "rows": rows }))
+        .map(|(day, rows)| {
+            let mut counts = Map::new();
+            for kind in rows.iter().filter_map(|r| r["kind"].as_str()) {
+                let n = counts.get(kind).and_then(Value::as_i64).unwrap_or(0);
+                counts.insert(kind.to_owned(), Value::from(n + 1));
+            }
+            json!({ "date": day, "weekday": weekday_of(day), "counts": counts, "rows": rows })
+        })
         .collect()
 }
 

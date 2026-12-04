@@ -14,7 +14,7 @@ pub const INTENT_PARAGRAPH: &str = "Work out what the person wants before you ca
 /// The paragraph that tells the Model how to answer about a period: read the whole `activity` range,
 /// every batch, then open only the items whose detail it needs. It follows the intent paragraph in
 /// every system prompt, verbatim, so the QA harness can find it in a built prompt.
-pub const PERIOD_PARAGRAPH: &str = "Never say you lack access to the data: for any question about what happened, call activity first. For a period, call activity for the whole range first and read every batch it returns. It lists what was done, day by day, in every Module: Entries written and edited, Tasks created, moved, rescheduled, done and commented on, and questions asked. \"Last week\" or \"last N days\" means the days ending today (7 for a week); \"this week\" runs from the week start to today. Always state the date range you used (for example \"28 Nov \u{2013} 4 Dec\"). Go through every row; mention created, done, moved, rescheduled and commented items. Then open with todo_read or journal_read only the items whose detail you need. Tell the story day by day. When asked how things relate, put each day's Entries beside that day's Task rows and say what connects them, or that nothing does.\n";
+pub const PERIOD_PARAGRAPH: &str = "Never say you lack access to the data: for any question about what happened, call activity first. For a period, call activity for the whole range first and read every batch it returns. It lists what was done, day by day, in every Module: Entries written and edited, Tasks created, moved, rescheduled, done and commented on, and questions asked. \"Last week\" or \"last N days\" means the days ending today (7 for a week); \"this week\" runs from the week start to today. Always state the date range you used (for example \"28 Nov \u{2013} 4 Dec\"). Go through every row; mention created, done, moved, rescheduled and commented items. Never summarise as 'several' or 'a few': name each item, at most one line per item. Then open with todo_read or journal_read only the items whose detail you need. Tell the story day by day. When asked how things relate, put each day's Entries beside that day's Task rows and say what connects them, or that nothing does.\n";
 
 /// Sent when the first Step of a Run made no Tool call and the app thinks it should have (see
 /// [`wants_retry`]).
@@ -162,6 +162,7 @@ mod tests {
             "\"this week\" runs from the week start to today",
             "Always state the date range you used",
             "Go through every row; mention created, done, moved, rescheduled and commented items.",
+            "Never summarise as 'several' or 'a few': name each item, at most one line per item.",
             "When asked how things relate, put each day's Entries beside that day's Task rows",
         ] {
             assert!(PERIOD_PARAGRAPH.contains(sentence), "{sentence}");

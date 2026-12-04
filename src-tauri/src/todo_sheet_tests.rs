@@ -1060,8 +1060,8 @@ fn history_shows_deleted_and_restored_and_names_a_deleted_list() {
         [
             "Restored",
             "Deleted",
-            "Moved ≡ Home → 📥 Inbox",
-            "Moved 📥 Inbox → ≡ Home",
+            "Moved Home → 📥 Inbox",
+            "Moved 📥 Inbox → Home",
             "Created"
         ]
     );

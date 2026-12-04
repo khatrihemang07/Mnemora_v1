@@ -3808,7 +3808,7 @@
       ],
       "expect": {
         "results": ["ok", "ok", "ok", "ok", "ok"],
-        "history": ["Restored", "Deleted", "Moved ≡ Home → 📥 Inbox", "Created"]
+        "history": ["Restored", "Deleted", "Moved Home → 📥 Inbox", "Created"]
       }
     },
     {

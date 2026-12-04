@@ -223,7 +223,7 @@ export function adoptSummary(
       );
     } else if (key.kind === 'list' && task.list_id !== key.list_id) {
       const list = key.list_id === null ? null : ctx.lists.get(key.list_id);
-      parts.push(list ? `${list.emoji ?? '≡'} ${list.name}` : '📥 Inbox');
+      parts.push(list ? [list.emoji, list.name].filter(Boolean).join(' ') : '📥 Inbox');
     }
   }
   return parts.length > 0 ? parts.join(' · ') : null;

@@ -129,13 +129,16 @@ impl Snap<'_> {
     }
 }
 
-/// A List as History names it: its emoji (or a neutral mark) and name.
+/// A List as History names it: its emoji, when it has one, and name.
 fn list_label(conn: &Connection, id: Option<&str>) -> AppResult<String> {
     let Some(id) = id else {
         return Ok("📥 Inbox".to_owned());
     };
     Ok(match list_repo::get_any(conn, id)? {
-        Some((list, _)) => format!("{} {}", list.emoji.as_deref().unwrap_or("≡"), list.name),
+        Some((list, _)) => match list.emoji.as_deref() {
+            Some(emoji) => format!("{emoji} {}", list.name),
+            None => list.name,
+        },
         None => "a deleted List".to_owned(),
     })
 }

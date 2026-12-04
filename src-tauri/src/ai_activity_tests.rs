@@ -32,6 +32,10 @@ fn body(result: &str) -> Value {
                 let before = rows.len();
                 rows.retain(|r| r["module"] != "ai");
                 removed += (before - rows.len()) as u64;
+                if rows.len() < before {
+                    // The run's own question is not part of what the test seeded.
+                    day["counts"].as_object_mut().map(|c| c.remove("asked"));
+                }
             }
         }
         days.retain(|d| d["rows"].as_array().is_none_or(|r| !r.is_empty()));
@@ -240,7 +244,7 @@ fn reschedules_priorities_and_moves_read_as_their_history_lines() {
         [
             "Due date Mon 26 Oct → Wed 28 Oct",
             "Priority P4 → P1",
-            "Moved 📥 Inbox → ≡ Work",
+            "Moved 📥 Inbox → Work",
         ],
         "{}",
         results[0]
@@ -948,6 +952,16 @@ fn days_read_newest_first_and_rows_oldest_first_across_modules_with_every_field(
     assert_eq!(days, ["2026-10-24", "2026-10-23"], "{result}");
     assert_eq!(result["days"][0]["weekday"], "Sat", "{result}");
     assert_eq!(result["days"][1]["weekday"], "Fri", "{result}");
+    assert_eq!(
+        result["days"][0]["counts"],
+        json!({ "written": 1, "created": 1, "done": 1 }),
+        "{result}"
+    );
+    assert_eq!(
+        result["days"][1]["counts"],
+        json!({ "created": 1 }),
+        "{result}"
+    );
     let saturday = result["days"][0]["rows"].as_array().unwrap();
     let kinds: Vec<&str> = saturday
         .iter()

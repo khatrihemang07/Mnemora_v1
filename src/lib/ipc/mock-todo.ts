@@ -352,7 +352,7 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
   const listLabel = (id: string | null) => {
     if (id === null) return '📥 Inbox';
     const list = lists.find((l) => l.id === id);
-    return list ? `${list.emoji ?? '≡'} ${list.name}` : 'a deleted List';
+    return list ? [list.emoji, list.name].filter(Boolean).join(' ') : 'a deleted List';
   };
   const findComment = (id: unknown) => comments.find((c) => c.id === id && !c.deleted);
   const commentMissing = () => fail('not_found', 'That comment no longer exists');
