@@ -62,7 +62,8 @@ impl ChangeOp {
 }
 
 /// Where a change came from, when it was not typed in the app. A record without a source was.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Source {
     /// The home-screen widget.
     Widget,

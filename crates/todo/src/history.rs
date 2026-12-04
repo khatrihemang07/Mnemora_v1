@@ -377,6 +377,16 @@ pub fn task_history(conn: &Connection, id: &str) -> AppResult<Vec<HistoryLine>> 
     Ok(batches.into_iter().rev().flatten().collect())
 }
 
+/// What one record of a Task adds, and the Task as it stood after it.
+pub(crate) struct Step {
+    /// The History lines of the record, in reading order.
+    pub(crate) lines: Vec<HistoryLine>,
+    /// The record moved the Task in the manual order (its sort key changed).
+    pub(crate) order_changed: bool,
+    /// The Task after the record (see `advance`).
+    pub(crate) state: Value,
+}
+
 /// The lines each record of one Task adds, as one batch per record in record order (oldest
 /// first). The walk carries the state and the text baseline from record to record, so a line
 /// reads the same whether the whole History is shown or only some of its records (the Tool that
@@ -385,7 +395,12 @@ pub(crate) fn lines_by_record(
     conn: &Connection,
     records: &[Record],
 ) -> AppResult<Vec<Vec<HistoryLine>>> {
-    let mut batches: Vec<Vec<HistoryLine>> = Vec::with_capacity(records.len());
+    Ok(walk(conn, records)?.into_iter().map(|s| s.lines).collect())
+}
+
+/// Replays the records of one Task, oldest first: see `lines_by_record`.
+pub(crate) fn walk(conn: &Connection, records: &[Record]) -> AppResult<Vec<Step>> {
+    let mut steps: Vec<Step> = Vec::with_capacity(records.len());
     let mut prev: Option<Value> = None;
     let mut base: Option<Baseline> = None;
     for record in records {
@@ -404,7 +419,9 @@ pub(crate) fn lines_by_record(
             text,
         })
         .collect();
-        batches.push(lines);
+        let order_changed = prev
+            .as_ref()
+            .is_some_and(|p| Snap(p).text("sort_key") != Snap(&state).text("sort_key"));
         // A session settles the text; so do creating and a tick (a Checklist reset). Any other
         // record only carries the text of a session that is still being written.
         if base.is_none()
@@ -413,9 +430,14 @@ pub(crate) fn lines_by_record(
         {
             base = Some(Baseline::of(&Snap(&state)));
         }
-        prev = Some(state);
+        prev = Some(state.clone());
+        steps.push(Step {
+            lines,
+            order_changed,
+            state,
+        });
     }
-    Ok(batches)
+    Ok(steps)
 }
 
 #[cfg(test)]

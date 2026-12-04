@@ -4,6 +4,7 @@ use rusqlite::Connection;
 use rusqlite_migration::{M, Migrations};
 use serde_json::json;
 
+use crate::activity::Describer;
 use crate::db::migrate::MigrationReport;
 use crate::device::DeviceStore;
 use crate::error::{AppError, AppResult, ErrorCode};
@@ -70,6 +71,12 @@ pub trait Module: Send + Sync {
     /// default; the AI Module offers them only while this Module is on (ADR 0002 amendment).
     fn tools(&self) -> Vec<Box<dyn Tool>> {
         Vec::new()
+    }
+
+    /// How this Module's change-log records read as Activity. None by default: a Module that has
+    /// none adds nothing to the Activity page.
+    fn activity(&self) -> Option<Box<dyn Describer>> {
+        None
     }
 
     /// Adds to the change log whatever this Module holds that the log does not (fully) describe:

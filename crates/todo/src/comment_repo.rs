@@ -66,6 +66,14 @@ pub fn every(conn: &Connection) -> AppResult<Vec<(Comment, Option<i64>)>> {
         .collect::<Result<_, _>>()?)
 }
 
+/// The ids of every Comment on a Task, deleted ones too: what its Activity replays.
+pub fn ids_for_task_any(conn: &Connection, task_id: &str) -> AppResult<Vec<String>> {
+    let mut stmt = conn.prepare("SELECT id FROM todo_comments WHERE task_id = ?1 ORDER BY id")?;
+    Ok(stmt
+        .query_map([task_id], |r| r.get(0))?
+        .collect::<Result<_, _>>()?)
+}
+
 /// A Task's live Comments, oldest first.
 pub fn for_task(conn: &Connection, task_id: &str) -> AppResult<Vec<Comment>> {
     let mut stmt = conn.prepare(&format!(

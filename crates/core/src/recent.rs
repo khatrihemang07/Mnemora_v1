@@ -14,8 +14,7 @@ use crate::hlc;
 use crate::local_time;
 use crate::tool::{Args, Calendar, Item, Kind, Output, Param, count, cut, number};
 
-/// Characters of a title or text shown as a preview.
-pub const PREVIEW_CHARS: usize = 120;
+pub use crate::activity::text::{PREVIEW_CHARS, preview, text_of};
 
 /// Rows one batch of the changes Tool returns by default.
 pub const CHANGES_DEFAULT: usize = 100;
@@ -165,21 +164,6 @@ pub fn run(
             zone,
         },
     )
-}
-
-/// The first `chars` characters of `text`, its whitespace collapsed to single spaces.
-pub fn preview(text: &str, chars: usize) -> String {
-    text.split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-        .chars()
-        .take(chars)
-        .collect()
-}
-
-/// The text a change record's snapshot holds under `key`, when it holds one.
-pub fn text_of<'a>(snapshot: &'a Value, key: &str) -> Option<&'a str> {
-    snapshot.get(key)?.as_str()
 }
 
 /// The instants a `from` and `to` argument cover in `zone`: from the start of the first day to
