@@ -559,8 +559,14 @@ pub fn ai_conversation_delete(state: State<'_, AppState>, id: String) -> Result<
 /// Brings a deleted Conversation back, with every entry it had.
 #[tauri::command]
 #[specta::specta]
-pub fn ai_conversation_restore(state: State<'_, AppState>, id: String) -> Result<(), AppError> {
-    mnemora_ai::restore_conversation(&lock(&state.db), &id)
+pub fn ai_conversation_restore(
+    state: State<'_, AppState>,
+    id: String,
+    undo: Option<bool>,
+) -> Result<(), AppError> {
+    mnemora_core::changelog::undoing(undo, || {
+        mnemora_ai::restore_conversation(&lock(&state.db), &id)
+    })
 }
 
 /// A Conversation's visible branch as Markdown, or with `entry_id` one answer, without its citations.
@@ -618,10 +624,14 @@ pub fn ai_saved_delete(state: State<'_, AppState>, id: String) -> Result<(), App
 /// Brings a deleted Saved question back in its place.
 #[tauri::command]
 #[specta::specta]
-pub fn ai_saved_restore(state: State<'_, AppState>, id: String) -> Result<(), AppError> {
+pub fn ai_saved_restore(
+    state: State<'_, AppState>,
+    id: String,
+    undo: Option<bool>,
+) -> Result<(), AppError> {
     let conn = lock(&state.db);
     let now = physical_now(&conn);
-    mnemora_ai::restore_saved(&conn, &id, now)
+    mnemora_core::changelog::undoing(undo, || mnemora_ai::restore_saved(&conn, &id, now))
 }
 
 /// Puts a Saved question between two neighbours the screen showed (either may be none).

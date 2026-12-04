@@ -83,11 +83,11 @@ export async function completeNow(task: Task, undoNotes?: string): Promise<Task 
     ? completedRepeatMessage(task.title, next, todoClock.today)
     : completedMessage(task.title);
   notifyUndo(message, () => {
-    reopenTask(done.occurrence?.id ?? task.id)
+    reopenTask(done.occurrence?.id ?? task.id, true)
       .then((reopened) =>
         // A repeating Task's rewind has put its notes back; a plain one needs them restored.
         undoNotes !== undefined && !done.occurrence && reopened.notes !== undoNotes
-          ? updateTask(reopened.id, reopened.title, undoNotes, crypto.randomUUID()).catch(() =>
+          ? updateTask(reopened.id, reopened.title, undoNotes, crypto.randomUUID(), true).catch(() =>
               notifyError("Couldn't put the notes back"),
             )
           : undefined,
@@ -111,7 +111,7 @@ export async function moveTaskTo(task: Task, to: TodoList | null): Promise<void>
     void invalidateTodo();
   }
   notifyUndo(movedMessage(to), () => {
-    moveTask(task.id, from)
+    moveTask(task.id, from, true)
       .catch(() => notifyError("Couldn't move the Task back"))
       .finally(() => void invalidateTodo());
   });
@@ -262,7 +262,7 @@ export async function wontDoTask(task: Task): Promise<void> {
   }
   void invalidateTodo();
   notifyUndo(wontMessage(task.title), () => {
-    reopenTask(task.id)
+    reopenTask(task.id, true)
       .catch(() => notifyError("Couldn't reopen the Task"))
       .finally(() => void invalidateTodo());
   });
@@ -280,7 +280,7 @@ export async function deleteTaskWithUndo(task: Task): Promise<boolean> {
   }
   void invalidateTodo();
   notifyUndo(deletedMessage(task.title), () => {
-    restoreTask(task.id)
+    restoreTask(task.id, true)
       .catch((e) => notifyError(e instanceof IpcError ? e.message : "Couldn't restore the Task"))
       .finally(() => void invalidateTodo());
   });

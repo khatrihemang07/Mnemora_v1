@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 
+use mnemora_core::changelog::RecordRef;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -47,6 +48,25 @@ pub struct WireRecord {
     /// delete. Absent for any other record, and for deletes made by older versions.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seen: Option<BTreeMap<String, i64>>,
+    /// Where the change came from (`widget`, `quick_add`, `automatic`); absent when typed in
+    /// the app, and for records of older versions.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
+    /// The record this change reverses (a toast Undo), if it did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub undo_of: Option<RecordRef>,
+    /// For a back-filled create: when the item really came to exist.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub existed_at: Option<i64>,
+    /// Written by a back-fill on the origin, not when the change happened.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub backfilled: bool,
+}
+
+// serde's `skip_serializing_if` hands over a reference.
+#[allow(clippy::trivially_copy_pass_by_ref)]
+fn is_false(b: &bool) -> bool {
+    !*b
 }
 
 /// A message of a sync session.
@@ -80,6 +100,25 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn a_record_from_an_older_peer_reads_without_the_marks() {
+        let old = json!({
+            "module": "todo", "entity": "task", "entity_id": "t1", "op": "create",
+            "session_id": null, "at": 1, "origin_device": "a", "origin_seq": 1,
+            "hlc_ms": 1, "hlc_counter": 0, "fields": {}
+        });
+        let record: WireRecord = serde_json::from_value(old.clone()).unwrap();
+        assert_eq!(record.source, None);
+        assert_eq!(record.undo_of, None);
+        assert_eq!(record.existed_at, None);
+        assert!(!record.backfilled);
+        assert_eq!(
+            serde_json::to_value(&record).unwrap(),
+            old,
+            "unmarked records stay byte-compatible"
+        );
+    }
 
     #[test]
     fn messages_have_a_stable_json_shape() {

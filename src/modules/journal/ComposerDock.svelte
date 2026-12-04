@@ -76,7 +76,7 @@
     discard: async (id) => {
       await deleteEntry(id);
       notifyUndo('Entry discarded', () => {
-        void restoreEntry(id).then(invalidateJournal);
+        void restoreEntry(id, true).then(invalidateJournal);
       });
     },
     setTimer,

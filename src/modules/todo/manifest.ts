@@ -71,7 +71,7 @@ export const todoManifest: ModuleManifest = {
   // from any page, the phone's Q (C19d).
   phoneTab: {
     onActiveTap: () => todoNav.home(),
-    onLongPress: () => quickAdd.openFloating(null),
+    onLongPress: () => quickAdd.openFloating(null, null, true),
   },
   paletteActions: [
     ...goActions,

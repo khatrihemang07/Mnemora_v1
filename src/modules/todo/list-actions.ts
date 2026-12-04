@@ -59,7 +59,7 @@ export async function deleteListWithUndo(
     queryClient.removeQueries({ queryKey: todoKeys.listPages(list.id) });
     void invalidateTodo();
     notifyUndo(deletedListMessage(list, entry.task_count, choice, targetName), () => {
-      restoreList(deletion)
+      restoreList(deletion, true)
         .then(() => {
           if (wasOpen) todoNav.go(listView(list.id));
         })

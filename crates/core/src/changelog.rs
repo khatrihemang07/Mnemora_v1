@@ -4,10 +4,13 @@
 //!
 //! Snapshots hold user content, so nothing in this file may log them.
 
+use std::cell::Cell;
 use std::collections::BTreeMap;
 
 use rusqlite::{Connection, OptionalExtension};
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
+use specta::Type;
 
 use crate::error::AppResult;
 use crate::hlc;
@@ -58,6 +61,99 @@ impl ChangeOp {
     }
 }
 
+/// Where a change came from, when it was not typed in the app. A record without a source was.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Source {
+    /// The home-screen widget.
+    Widget,
+    /// The floating Quick add box (or the phone's long-press on the Todo tab).
+    QuickAdd,
+    /// The app itself: Sync resolutions, upgrades, order-key rebalancing.
+    Automatic,
+}
+
+impl Source {
+    /// Reads a stored or received `source` value.
+    pub fn parse(s: &str) -> Option<Self> {
+        Some(match s {
+            "widget" => Self::Widget,
+            "quick_add" => Self::QuickAdd,
+            "automatic" => Self::Automatic,
+            _ => return None,
+        })
+    }
+
+    /// The value stored in the `source` column.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Widget => "widget",
+            Self::QuickAdd => "quick_add",
+            Self::Automatic => "automatic",
+        }
+    }
+}
+
+/// One record of the log, named the way every device can: the device that made it and its
+/// sequence there. Local sequences differ per device, so only this pair travels.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, Type)]
+pub struct RecordRef {
+    /// The device that made the record.
+    pub device: String,
+    /// Its sequence on that device.
+    pub seq: i64,
+}
+
+/// What a write is marked with: see [`marked`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Mark {
+    /// Where the change came from; `None` is typed in the app.
+    pub source: Option<Source>,
+    /// The change reverses the entity's latest record made on this device (the toast Undo).
+    pub undo: bool,
+}
+
+impl Mark {
+    /// What the app's own work is marked with: Sync settling, startup rewrites, rebalancing.
+    pub const AUTOMATIC: Self = Self {
+        source: Some(Source::Automatic),
+        undo: false,
+    };
+}
+
+thread_local! {
+    static MARK: Cell<Mark> = const { Cell::new(Mark { source: None, undo: false }) };
+}
+
+/// Runs `f` with `mark` on this thread: every record written inside it carries the mark. A
+/// nested call replaces the mark for its own span and restores the outer one after, also when
+/// `f` panics.
+pub fn marked<T>(mark: Mark, f: impl FnOnce() -> T) -> T {
+    struct Restore(Mark);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            MARK.with(|m| m.set(self.0));
+        }
+    }
+    let _restore = Restore(MARK.with(|m| m.replace(mark)));
+    f()
+}
+
+/// Runs `f` as a toast Undo when `undo` is `Some(true)` (what the commands the Undo toast calls
+/// take as an optional flag), and as it is otherwise.
+pub fn undoing<T>(undo: Option<bool>, f: impl FnOnce() -> T) -> T {
+    if undo == Some(true) {
+        marked(
+            Mark {
+                source: None,
+                undo: true,
+            },
+            f,
+        )
+    } else {
+        f()
+    }
+}
+
 /// One change to record.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Change {
@@ -85,14 +181,34 @@ pub struct Change {
 pub fn record(conn: &Connection, change: &Change) -> AppResult<()> {
     // Every write ticks, a session's rewrite included: peers pick records up by sequence.
     let tick = hlc::tick(conn)?;
-    write(conn, change, tick, false)
+    write(conn, change, tick, false, &Stamped::default())
+}
+
+/// What only a back-fill sets on its records.
+#[derive(Default)]
+struct Stamped {
+    /// Written by [`backfill`]: the row's history was not seen when it happened.
+    backfilled: bool,
+    /// For a back-filled create: when the item really came to exist (UTC milliseconds).
+    existed_at: Option<i64>,
 }
 
 /// Writes `change` as a record stamped with `tick`.
 ///
 /// `whole` stores every key of the snapshot as touched, whatever the log said before (the first
 /// record of an entity does the same).
-fn write(conn: &Connection, change: &Change, tick: hlc::Tick, whole: bool) -> AppResult<()> {
+///
+/// The record carries the thread's [`Mark`]. An editing session's rewrite keeps the `source` the
+/// record was first written with (where an item came from does not change when it is edited
+/// again) and takes the undo pair of the latest write that has one; `existed_at` and
+/// `backfilled` stay as they were.
+fn write(
+    conn: &Connection,
+    change: &Change,
+    tick: hlc::Tick,
+    whole: bool,
+    stamped: &Stamped,
+) -> AppResult<()> {
     let device = hlc::device_id(conn)?;
     let touched = if whole {
         Touched {
@@ -103,18 +219,28 @@ fn write(conn: &Connection, change: &Change, tick: hlc::Tick, whole: bool) -> Ap
         changed_fields(conn, change)?
     };
     let seen = seen_by_delete(conn, change, &touched, &device)?;
+    let mark = MARK.with(Cell::get);
+    let undone = if mark.undo {
+        undone_by(conn, change, &device)?
+    } else {
+        None
+    };
     conn.execute(
         "INSERT INTO change_log(id, module, entity, entity_id, op, session_id, snapshot, at,
                                 origin_device, hlc_ms, hlc_counter, seq, origin_seq, fields, prev,
-                                seen)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12, ?13, ?14, ?15)
+                                seen, source, undo_device, undo_seq, existed_at, backfilled)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12, ?13, ?14, ?15,
+                 ?16, ?17, ?18, ?19, ?20)
          ON CONFLICT(entity, entity_id, session_id) WHERE session_id IS NOT NULL
          DO UPDATE SET op = CASE WHEN op = 'create' THEN op ELSE excluded.op END,
              snapshot = excluded.snapshot, at = excluded.at,
              origin_device = excluded.origin_device, hlc_ms = excluded.hlc_ms,
              hlc_counter = excluded.hlc_counter, seq = excluded.seq,
              origin_seq = excluded.origin_seq, fields = excluded.fields,
-             prev = excluded.prev, seen = excluded.seen",
+             prev = excluded.prev, seen = excluded.seen,
+             source = COALESCE(change_log.source, excluded.source),
+             undo_device = COALESCE(excluded.undo_device, change_log.undo_device),
+             undo_seq = COALESCE(excluded.undo_seq, change_log.undo_seq)",
         rusqlite::params![
             new_id(),
             change.module,
@@ -131,9 +257,34 @@ fn write(conn: &Connection, change: &Change, tick: hlc::Tick, whole: bool) -> Ap
             touched.fields.map(|f| Value::Object(f).to_string()),
             Value::Object(touched.prev).to_string(),
             seen,
+            mark.source.map(Source::as_str),
+            undone.as_ref().map(|r| &r.device),
+            undone.as_ref().map(|r| r.seq),
+            stamped.existed_at,
+            stamped.backfilled,
         ],
     )?;
     Ok(())
+}
+
+/// The latest record of `change`'s entity made on this device, before the write: what an undo
+/// reverses. The editing session's own record is skipped, as the write replaces it.
+fn undone_by(conn: &Connection, change: &Change, device: &str) -> AppResult<Option<RecordRef>> {
+    Ok(conn
+        .query_row(
+            "SELECT origin_device, origin_seq FROM change_log
+             WHERE entity = ?1 AND entity_id = ?2 AND origin_device = ?3
+               AND (session_id IS NULL OR session_id IS NOT ?4)
+             ORDER BY seq DESC LIMIT 1",
+            rusqlite::params![change.entity, change.entity_id, device, change.session_id],
+            |r| {
+                Ok(RecordRef {
+                    device: r.get(0)?,
+                    seq: r.get(1)?,
+                })
+            },
+        )
+        .optional()?)
 }
 
 /// A row to bring into the log: see [`backfill`].
@@ -150,6 +301,9 @@ pub struct Unlogged<'a> {
     /// Whether the entity is made by a `create` (a Task is, a Preference never is): its log must
     /// then hold one, whatever else it holds.
     pub needs_create: bool,
+    /// When the row was really created (UTC milliseconds), if it says: a created record is
+    /// shown at this date, not at the date of the back-fill.
+    pub created_ms: Option<i64>,
 }
 
 /// Brings the log up to date with the rows of one entity that it never (fully) described: state
@@ -171,6 +325,9 @@ pub struct Unlogged<'a> {
 /// device clock is shown the stamp, so changes made later sort after. A stamp may sort before
 /// records written earlier; the receiving side applies a batch by clock but skips by sequence
 /// per origin, so that cannot drop a record.
+///
+/// Every record written is marked `backfilled`; a `create` carries `existed_at` from the row's
+/// `created_ms`, so Activity shows it at the item's real date.
 pub fn backfill(
     conn: &Connection,
     schema: &SyncEntity,
@@ -184,6 +341,7 @@ pub fn backfill(
             ms,
             after,
             needs_create,
+            created_ms,
         } = row;
         let latest: Option<String> = conn
             .query_row(
@@ -243,7 +401,11 @@ pub fn backfill(
             }
         }
         let tick = hlc::tick_at(conn, clock, ms)?;
-        write(conn, &change, tick, whole)?;
+        let stamped = Stamped {
+            backfilled: true,
+            existed_at: created_ms.filter(|_| change.op == ChangeOp::Create),
+        };
+        write(conn, &change, tick, whole, &stamped)?;
         written += 1;
     }
     Ok(written)
@@ -460,6 +622,14 @@ pub struct Remote<'a> {
     /// For a delete: what its origin held of the other devices' records of the entity kind,
     /// `{device: origin sequence}`, exactly as sent.
     pub seen: Option<&'a BTreeMap<String, i64>>,
+    /// Where the origin's change came from, exactly as sent.
+    pub source: Option<&'a str>,
+    /// The record the origin's change reverses, exactly as sent.
+    pub undo_of: Option<&'a RecordRef>,
+    /// For a back-filled create: when the item really came to exist, exactly as sent.
+    pub existed_at: Option<i64>,
+    /// Written by a back-fill on the origin.
+    pub backfilled: bool,
 }
 
 /// Stores a record received from another device: shows the clock its timestamp, appends it
@@ -471,15 +641,18 @@ pub fn record_remote(conn: &Connection, remote: &Remote<'_>, snapshot: &Value) -
     conn.execute(
         "INSERT INTO change_log(id, module, entity, entity_id, op, session_id, snapshot, at,
                                 origin_device, hlc_ms, hlc_counter, seq, origin_seq, fields, prev,
-                                seen)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)
+                                seen, source, undo_device, undo_seq, existed_at, backfilled)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16,
+                 ?17, ?18, ?19, ?20, ?21)
          ON CONFLICT(entity, entity_id, session_id) WHERE session_id IS NOT NULL
          DO UPDATE SET op = CASE WHEN op = 'create' THEN op ELSE excluded.op END,
              snapshot = excluded.snapshot, at = excluded.at,
              origin_device = excluded.origin_device, hlc_ms = excluded.hlc_ms,
              hlc_counter = excluded.hlc_counter, seq = excluded.seq,
              origin_seq = excluded.origin_seq, fields = excluded.fields,
-             prev = excluded.prev, seen = excluded.seen",
+             prev = excluded.prev, seen = excluded.seen, source = excluded.source,
+             undo_device = excluded.undo_device, undo_seq = excluded.undo_seq,
+             existed_at = excluded.existed_at, backfilled = excluded.backfilled",
         rusqlite::params![
             new_id(),
             remote.module,
@@ -499,6 +672,11 @@ pub fn record_remote(conn: &Connection, remote: &Remote<'_>, snapshot: &Value) -
             remote
                 .seen
                 .map(|s| serde_json::to_string(s).unwrap_or_default()),
+            remote.source,
+            remote.undo_of.map(|r| &r.device),
+            remote.undo_of.map(|r| r.seq),
+            remote.existed_at,
+            remote.backfilled,
         ],
     )?;
     Ok(())
@@ -539,9 +717,19 @@ pub struct Record {
     pub clock: hlc::Timestamp,
     /// The device that made it.
     pub device: String,
+    /// Where it came from: `widget`, `quick_add` or `automatic`; `None` is typed in the app.
+    pub source: Option<String>,
+    /// The record it reverses (a toast Undo), named by device and sequence.
+    pub undo_of: Option<RecordRef>,
+    /// For a back-filled create: when the item really came to exist (UTC milliseconds).
+    pub existed_at: Option<i64>,
+    /// Written by a back-fill, not at the moment the change happened.
+    pub backfilled: bool,
+    /// This record's own name: the device that made it and its sequence there.
+    pub origin: RecordRef,
 }
 
-/// A stored record with the entity it belongs to, as `read_between` returns it.
+/// A stored record with the entity it belongs to, as `read_between` and `read_when` return it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct EntityRecord {
     /// Kind of entity, e.g. `journal_entry`.
@@ -554,7 +742,8 @@ pub struct EntityRecord {
 
 /// The columns a stored record is read from, in the order `stored` takes them.
 const RECORD_COLUMNS: &str = "entity, entity_id, op, session_id, snapshot, at, fields,
-    hlc_ms, hlc_counter, origin_device, origin_device = (SELECT device_id FROM device_clock)";
+    hlc_ms, hlc_counter, origin_device, origin_device = (SELECT device_id FROM device_clock),
+    source, undo_device, undo_seq, existed_at, backfilled, origin_seq";
 
 /// A row read with `RECORD_COLUMNS`. A record whose snapshot cannot be read back is `None`: the
 /// log must never stop a screen from loading.
@@ -564,6 +753,9 @@ fn stored(r: &rusqlite::Row<'_>) -> rusqlite::Result<Option<EntityRecord>> {
         return Ok(None);
     };
     let fields: Option<String> = r.get(6)?;
+    let device: String = r.get(9)?;
+    let undo_device: Option<String> = r.get(12)?;
+    let undo_seq: Option<i64> = r.get(13)?;
     Ok(Some(EntityRecord {
         entity: r.get(0)?,
         entity_id: r.get(1)?,
@@ -580,8 +772,18 @@ fn stored(r: &rusqlite::Row<'_>) -> rusqlite::Result<Option<EntityRecord>> {
                 ms: r.get(7)?,
                 counter: r.get(8)?,
             },
-            device: r.get(9)?,
+            origin: RecordRef {
+                device: device.clone(),
+                seq: r.get(16)?,
+            },
+            device,
             local: r.get::<_, Option<bool>>(10)?.unwrap_or(false),
+            source: r.get(11)?,
+            undo_of: undo_device
+                .zip(undo_seq)
+                .map(|(device, seq)| RecordRef { device, seq }),
+            existed_at: r.get(14)?,
+            backfilled: r.get(15)?,
         },
     }))
 }
@@ -621,6 +823,41 @@ pub fn read_between(
          ORDER BY hlc_ms, hlc_counter, origin_device, origin_seq"
     ))?;
     let rows = stmt.query_map(rusqlite::params![module, from, to], stored)?;
+    let mut out = Vec::new();
+    for row in rows {
+        if let Some(found) = row? {
+            out.push(found);
+        }
+    }
+    Ok(out)
+}
+
+/// Every record made in `[from, to)` (UTC milliseconds) of `modules` (`None`: every Module),
+/// ordered like `read_between`. The range is on when the item existed for a back-filled create
+/// (`existed_at`) and on `at` for every other record. A record whose snapshot cannot be read
+/// back is skipped.
+pub fn read_when(
+    conn: &Connection,
+    modules: Option<&[&str]>,
+    from: i64,
+    to: i64,
+) -> AppResult<Vec<EntityRecord>> {
+    let mut args: Vec<&dyn rusqlite::ToSql> = vec![&from, &to];
+    let mut filter = String::new();
+    if let Some(modules) = modules {
+        let marks = (3..3 + modules.len())
+            .map(|n| format!("?{n}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        filter = format!("AND module IN ({marks})");
+        args.extend(modules.iter().map(|m| m as &dyn rusqlite::ToSql));
+    }
+    let mut stmt = conn.prepare(&format!(
+        "SELECT {RECORD_COLUMNS} FROM change_log
+         WHERE COALESCE(existed_at, at) >= ?1 AND COALESCE(existed_at, at) < ?2 {filter}
+         ORDER BY hlc_ms, hlc_counter, origin_device, origin_seq"
+    ))?;
+    let rows = stmt.query_map(args.as_slice(), stored)?;
     let mut out = Vec::new();
     for row in rows {
         if let Some(found) = row? {
@@ -1067,6 +1304,185 @@ mod tests {
         assert_eq!(stored_fields(&conn), vec![Value::Null]);
     }
 
+    fn marks_of(conn: &Connection, id: &str) -> Vec<(Option<String>, Option<String>, Option<i64>)> {
+        let mut stmt = conn
+            .prepare(
+                "SELECT source, undo_device, undo_seq FROM change_log
+                 WHERE entity_id = ?1 ORDER BY seq",
+            )
+            .unwrap();
+        stmt.query_map([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect()
+    }
+
+    fn widget() -> Mark {
+        Mark {
+            source: Some(Source::Widget),
+            undo: false,
+        }
+    }
+
+    #[test]
+    fn a_marked_write_carries_the_source_and_an_unmarked_one_does_not() {
+        let conn = migrated();
+        marked(widget(), || {
+            record(&conn, &change("e1", None, json!({"v": 1}))).unwrap();
+        });
+        record(&conn, &change("e1", None, json!({"v": 2}))).unwrap();
+        let marks = marks_of(&conn, "e1");
+        assert_eq!(marks[0].0.as_deref(), Some("widget"));
+        assert_eq!(marks[1].0, None, "the mark ends with its scope");
+    }
+
+    #[test]
+    fn nested_marks_restore_the_outer_one_also_after_a_panic() {
+        let conn = migrated();
+        let auto = Mark {
+            source: Some(Source::Automatic),
+            undo: false,
+        };
+        marked(widget(), || {
+            marked(auto, || {
+                record(&conn, &change("e1", None, json!({"v": 1}))).unwrap();
+            });
+            record(&conn, &change("e2", None, json!({"v": 1}))).unwrap();
+            let caught = std::panic::catch_unwind(|| marked(auto, || panic!("boom")));
+            assert!(caught.is_err());
+            record(&conn, &change("e3", None, json!({"v": 1}))).unwrap();
+        });
+        assert_eq!(marks_of(&conn, "e1")[0].0.as_deref(), Some("automatic"));
+        assert_eq!(marks_of(&conn, "e2")[0].0.as_deref(), Some("widget"));
+        assert_eq!(marks_of(&conn, "e3")[0].0.as_deref(), Some("widget"));
+    }
+
+    #[test]
+    fn an_undo_points_at_the_latest_record_of_the_same_entity_made_here() {
+        let conn = migrated();
+        hlc::set_device_id(&conn, "dev-a").unwrap();
+        record(&conn, &change("e1", None, json!({"v": 1}))).unwrap();
+        record(&conn, &change("e1", None, json!({"v": 2}))).unwrap();
+        record(&conn, &change("e2", None, json!({"v": 9}))).unwrap();
+        marked(
+            Mark {
+                source: None,
+                undo: true,
+            },
+            || record(&conn, &change("e1", None, json!({"v": 1}))).unwrap(),
+        );
+        let marks = marks_of(&conn, "e1");
+        assert_eq!(marks[2], (None, Some("dev-a".to_owned()), Some(2)));
+        assert_eq!(marks[1].1, None);
+        let found = read(&conn, "entry", "e1").unwrap();
+        assert_eq!(
+            found[2].undo_of,
+            Some(RecordRef {
+                device: "dev-a".into(),
+                seq: 2
+            })
+        );
+        assert_eq!(found[1].origin.seq, 2);
+    }
+
+    #[test]
+    fn a_sessions_rewrite_keeps_its_source() {
+        let conn = migrated();
+        marked(widget(), || {
+            record(&conn, &change("e1", Some("s"), json!({"v": 1}))).unwrap();
+        });
+        record(&conn, &change("e1", Some("s"), json!({"v": 2}))).unwrap();
+        assert_eq!(marks_of(&conn, "e1")[0].0.as_deref(), Some("widget"));
+    }
+
+    #[test]
+    fn read_when_filters_on_when_the_item_existed_and_on_modules() {
+        let conn = migrated();
+        let source: db::TimeSource = std::sync::Arc::new(|| 5_000);
+        db::set_time_source(&conn, source).unwrap();
+        record(&conn, &change("e1", None, json!({"v": 1}))).unwrap();
+        let mut other = change("e2", None, json!({"v": 1}));
+        other.module = "todo".into();
+        record(&conn, &other).unwrap();
+        record(&conn, &change("e3", None, json!({"v": 1}))).unwrap();
+        conn.execute(
+            "UPDATE change_log SET existed_at = 100, backfilled = 1 WHERE entity_id = 'e3'",
+            [],
+        )
+        .unwrap();
+        let ids = |modules: Option<&[&str]>, from, to| -> Vec<String> {
+            read_when(&conn, modules, from, to)
+                .unwrap()
+                .into_iter()
+                .map(|r| r.entity_id)
+                .collect()
+        };
+        assert_eq!(ids(None, 0, 10_000), vec!["e1", "e2", "e3"]);
+        assert_eq!(ids(None, 0, 1_000), vec!["e3"], "shown at its created date");
+        assert_eq!(ids(None, 5_000, 5_001), vec!["e1", "e2"]);
+        assert_eq!(ids(Some(&["todo"]), 0, 10_000), vec!["e2"]);
+        assert_eq!(ids(Some(&["todo", "journal"]), 0, 10_000).len(), 3);
+        assert!(read_when(&conn, Some(&[]), 0, 10_000).unwrap().is_empty());
+        assert!(
+            read_when(&conn, None, 0, 100).unwrap().is_empty(),
+            "to is exclusive"
+        );
+    }
+
+    #[test]
+    fn a_back_fill_marks_its_records_and_dates_a_create_by_the_row() {
+        let conn = migrated();
+        let schema = SyncEntity {
+            name: "entry",
+            fields: &[],
+        };
+        let row = |id: &str, created: Option<i64>| Unlogged {
+            change: change(id, None, json!({"v": 1})),
+            ms: 5_000,
+            after: Vec::new(),
+            needs_create: true,
+            created_ms: created,
+        };
+        backfill(
+            &conn,
+            &schema,
+            vec![row("e1", Some(1_000)), row("e2", None)],
+        )
+        .unwrap();
+        let found = read(&conn, "entry", "e1").unwrap();
+        assert!(found[0].backfilled);
+        assert_eq!(found[0].existed_at, Some(1_000));
+        assert_eq!(read(&conn, "entry", "e2").unwrap()[0].existed_at, None);
+    }
+
+    #[test]
+    fn a_received_record_keeps_the_marks_it_was_sent_with() {
+        let conn = migrated();
+        let fields = json!({"a": 1}).as_object().unwrap().clone();
+        let undo = RecordRef {
+            device: "dev-b".into(),
+            seq: 3,
+        };
+        let mut sent = remote(&fields, 4, None);
+        sent.source = Some("widget");
+        sent.undo_of = Some(&undo);
+        sent.existed_at = Some(11);
+        sent.backfilled = true;
+        record_remote(&conn, &sent, &json!({"a": 1})).unwrap();
+        let got = &read(&conn, "entry", "e1").unwrap()[0];
+        assert_eq!(got.source.as_deref(), Some("widget"));
+        assert_eq!(got.undo_of.as_ref(), Some(&undo));
+        assert_eq!(got.existed_at, Some(11));
+        assert!(got.backfilled);
+        assert_eq!(
+            got.origin,
+            RecordRef {
+                device: "dev-b".into(),
+                seq: 4
+            }
+        );
+    }
+
     fn remote<'a>(
         fields: &'a Map<String, Value>,
         seq: i64,
@@ -1088,6 +1504,10 @@ mod tests {
             fields,
             prev: fields,
             seen: None,
+            source: None,
+            undo_of: None,
+            existed_at: None,
+            backfilled: false,
         }
     }
 
@@ -1164,6 +1584,56 @@ mod tests {
     }
 
     #[test]
+    fn the_upgrade_marks_old_back_fills_by_their_gap_to_the_created_date() {
+        let mut conn = db::open_in_memory().unwrap();
+        let migrations = CoreModule.migrations();
+        migrations.to_version(&mut conn, 7).unwrap();
+        let insert = |id: &str, op: &str, session: Option<&str>, at: i64, created: i64, n: i64| {
+            conn.execute(
+                "INSERT INTO change_log(id, module, entity, entity_id, op, session_id, snapshot,
+                                        at, origin_device, hlc_ms, seq, origin_seq)
+                 VALUES (?1, 'todo', 'task', ?1, ?2, ?3, ?4, ?5, 'd', ?5, ?6, ?6)",
+                rusqlite::params![
+                    id,
+                    op,
+                    session,
+                    json!({"created_at": created}).to_string(),
+                    at,
+                    n
+                ],
+            )
+            .unwrap();
+        };
+        insert("typed", "create", None, 100_000, 99_000, 1);
+        insert("old", "create", None, 500_000, 100_000, 2);
+        insert("session", "create", Some("s"), 500_000, 100_000, 3);
+        conn.execute(
+            "INSERT INTO change_log(id, module, entity, entity_id, op, snapshot, at,
+                                    origin_device, hlc_ms, seq, origin_seq)
+             VALUES ('u', 'todo', 'task', 'old', 'update', '{}', 500000, 'd', 500000, 4, 4)",
+            [],
+        )
+        .unwrap();
+        migrations.to_latest(&mut conn).unwrap();
+        let rows: Vec<(String, bool, Option<i64>)> = conn
+            .prepare("SELECT id, backfilled, existed_at FROM change_log ORDER BY seq")
+            .unwrap()
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        assert_eq!(
+            rows,
+            vec![
+                ("typed".into(), false, None),
+                ("old".into(), true, Some(100_000)),
+                ("session".into(), false, None),
+                ("u".into(), true, None),
+            ]
+        );
+    }
+
+    #[test]
     fn upgrading_an_existing_database_keeps_settings() {
         struct CoreV1;
         impl Module for CoreV1 {
@@ -1191,7 +1661,7 @@ mod tests {
         .unwrap();
 
         let report = migrate::run(&mut conn, &[&CoreModule], dir.path()).unwrap();
-        assert_eq!(report.applied, vec![("core".into(), 1, 7)]);
+        assert_eq!(report.applied, vec![("core".into(), 1, 8)]);
         assert!(report.backup.is_some(), "existing data is backed up first");
         let theme: String = conn
             .query_row("SELECT value FROM settings WHERE key = 'theme'", [], |r| {

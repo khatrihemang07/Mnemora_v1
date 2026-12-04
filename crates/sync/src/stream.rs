@@ -8,7 +8,7 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
-use mnemora_core::changelog::ChangeOp;
+use mnemora_core::changelog::{ChangeOp, RecordRef};
 use mnemora_core::syncable::{FieldClass, SyncEntity};
 use rusqlite::Connection;
 use serde_json::{Map, Value};
@@ -157,7 +157,7 @@ fn records_after(
     let local_only = registry.local_only(entity);
     let mut stmt = conn.prepare(&format!(
         "SELECT module, entity_id, op, session_id, at, origin_seq, hlc_ms, hlc_counter, fields,
-                snapshot, prev, seen
+                snapshot, prev, seen, source, undo_device, undo_seq, existed_at, backfilled
          FROM change_log WHERE entity = ?1 AND origin_device = ?2 AND origin_seq > ?3
            AND entity_id NOT IN ({})
          ORDER BY origin_seq LIMIT ?4",
@@ -180,6 +180,11 @@ fn records_after(
         let snapshot: Value = serde_json::from_str(&snapshot).unwrap_or(Value::Null);
         let prev: Option<String> = row.get(10)?;
         let seen: Option<String> = row.get(11)?;
+        let source: Option<String> = row.get(12)?;
+        let undo_device: Option<String> = row.get(13)?;
+        let undo_seq: Option<i64> = row.get(14)?;
+        let existed_at: Option<i64> = row.get(15)?;
+        let backfilled: bool = row.get(16)?;
         let fields = wire_fields(schema, fields, &snapshot, device == me);
         let prev = field_prev(schema, &fields, prev);
         out.push(WireRecord {
@@ -196,6 +201,12 @@ fn records_after(
             fields,
             prev,
             seen: seen.and_then(|s| serde_json::from_str(&s).ok()),
+            source,
+            undo_of: undo_device
+                .zip(undo_seq)
+                .map(|(device, seq)| RecordRef { device, seq }),
+            existed_at,
+            backfilled,
         });
     }
     // The op is checked on receipt; sending an unknown one would only be refused there.

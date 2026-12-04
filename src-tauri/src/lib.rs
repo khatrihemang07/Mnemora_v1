@@ -179,6 +179,8 @@ mod ai_fixture;
 mod ai_fixture_tests;
 #[cfg(test)]
 mod ai_provider_tests;
+#[cfg(test)]
+mod changelog_marks_tests;
 // The headless QA harness: real Runs over a copy of the Sandbox, for `examples/ai_qa.rs`.
 #[cfg(any(test, feature = "seed"))]
 #[doc(hidden)]
@@ -604,7 +606,11 @@ fn setup(app: &mut tauri::App, builder: &Builder<tauri::Wry>) -> Result<(), Box<
 
     // Once per start, after migrations. A failing Module must not stop the app.
     for module in modules.iter() {
-        if let Err(e) = module.on_startup(&mut conn, &device, &report) {
+        let started =
+            mnemora_core::changelog::marked(mnemora_core::changelog::Mark::AUTOMATIC, || {
+                module.on_startup(&mut conn, &device, &report)
+            });
+        if let Err(e) = started {
             tracing::warn!(module = module.id(), error = %e, "startup work failed");
         }
     }

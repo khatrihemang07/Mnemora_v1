@@ -85,7 +85,7 @@
       void invalidateTodo();
     }
     notifyUndo('Comment deleted', () => {
-      restoreComment(c.id)
+      restoreComment(c.id, true)
         .catch(() => notifyError("Couldn't restore the comment"))
         .finally(() => void invalidateTodo());
     });

@@ -1081,6 +1081,10 @@ mod tests {
             fields: fields.as_object().unwrap().clone(),
             prev: prev.as_object().unwrap().clone(),
             seen: None,
+            source: None,
+            undo_of: None,
+            existed_at: None,
+            backfilled: false,
         }
     }
 

@@ -121,8 +121,8 @@ export function deleteEntry(id: string): Promise<null> {
   return unwrap(commands.journalEntryDelete(id));
 }
 
-export function restoreEntry(id: string): Promise<Entry> {
-  return unwrap(commands.journalEntryRestore(id));
+export function restoreEntry(id: string, undo = false): Promise<Entry> {
+  return unwrap(commands.journalEntryRestore(id, undo));
 }
 
 /** Rewrites the cached Pages; `edit` returns the new Page, or null to drop it. */

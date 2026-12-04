@@ -7,7 +7,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use mnemora_core::changelog::{self, ChangeOp, Remote};
+use mnemora_core::changelog::{self, ChangeOp, Mark, Remote};
 use mnemora_core::db::physical_now;
 use mnemora_core::editing;
 use mnemora_core::hlc::{Stamp, Timestamp};
@@ -146,6 +146,10 @@ pub fn apply_batch(
                 fields: &record.fields,
                 prev: &record.prev,
                 seen: record.seen.as_ref(),
+                source: record.source.as_deref(),
+                undo_of: record.undo_of.as_ref(),
+                existed_at: record.existed_at,
+                backfilled: record.backfilled,
             },
             &outcome.snapshot,
         )?;
@@ -198,7 +202,7 @@ pub fn apply_batch(
         }
         // After the record is stored, so what the Module records for itself is stamped later
         // than the record and wins over it on every device.
-        let settled = module.settle_remote(&tx, &change)?;
+        let settled = changelog::marked(Mark::AUTOMATIC, || module.settle_remote(&tx, &change))?;
         if settled.recorded {
             // Its records raise field clocks too: read them in before the next comparison.
             folded.clear();
@@ -507,6 +511,10 @@ mod tests {
             fields: fields.as_object().unwrap().clone(),
             prev: Map::new(),
             seen: None,
+            source: None,
+            undo_of: None,
+            existed_at: None,
+            backfilled: false,
         }
     }
 

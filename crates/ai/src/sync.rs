@@ -161,16 +161,17 @@ pub(crate) fn saved_snapshot(conn: &Connection, id: &str) -> AppResult<Value> {
 pub(crate) fn backfill(conn: &Connection) -> AppResult<()> {
     let conversations = ids_with_time(
         conn,
-        "SELECT id, updated_at FROM ai_conversations ORDER BY created_at, rowid",
+        "SELECT id, updated_at, created_at FROM ai_conversations ORDER BY created_at, rowid",
     )?;
     let mut rows = Vec::new();
-    for (id, ms) in &conversations {
+    for (id, ms, created) in &conversations {
         rows.push(unlogged(
             CONVERSATION,
             id,
             conversation_snapshot(conn, id)?,
             *ms,
             Vec::new(),
+            *created,
         ));
     }
     let mut written = changelog::backfill(conn, &CONVERSATION_SCHEMA, rows)?;
@@ -188,22 +189,24 @@ pub(crate) fn backfill(conn: &Connection) -> AppResult<()> {
             entry_snapshot(conn, id)?,
             *created_at,
             after,
+            *created_at,
         ));
     }
     written += changelog::backfill(conn, &ENTRY_SCHEMA, rows)?;
 
     let saved = ids_with_time(
         conn,
-        "SELECT id, updated_at FROM ai_saved_questions ORDER BY created_at, rowid",
+        "SELECT id, updated_at, created_at FROM ai_saved_questions ORDER BY created_at, rowid",
     )?;
     let mut rows = Vec::new();
-    for (id, ms) in &saved {
+    for (id, ms, created) in &saved {
         rows.push(unlogged(
             SAVED,
             id,
             saved_snapshot(conn, id)?,
             *ms,
             Vec::new(),
+            *created,
         ));
     }
     written += changelog::backfill(conn, &SAVED_SCHEMA, rows)?;
@@ -220,6 +223,7 @@ fn unlogged<'a>(
     snapshot: Value,
     ms: i64,
     after: Vec<(&'a str, &'a str)>,
+    created_ms: i64,
 ) -> Unlogged<'a> {
     Unlogged {
         change: Change {
@@ -233,12 +237,13 @@ fn unlogged<'a>(
         ms,
         after,
         needs_create: true,
+        created_ms: Some(created_ms),
     }
 }
 
-fn ids_with_time(conn: &Connection, sql: &str) -> AppResult<Vec<(String, i64)>> {
+fn ids_with_time(conn: &Connection, sql: &str) -> AppResult<Vec<(String, i64, i64)>> {
     let mut stmt = conn.prepare(sql)?;
-    let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
 

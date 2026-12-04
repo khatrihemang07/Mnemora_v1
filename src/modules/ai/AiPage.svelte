@@ -476,7 +476,7 @@
     urlParam.delete('conversation');
     void queryClient.invalidateQueries({ queryKey: aiKeys.history });
     notifyUndo('Conversation deleted', () => {
-      void unwrap(commands.aiConversationRestore(id)).then(() =>
+      void unwrap(commands.aiConversationRestore(id, true)).then(() =>
         queryClient.invalidateQueries({ queryKey: aiKeys.history }),
       );
     });

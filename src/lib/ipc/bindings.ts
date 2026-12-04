@@ -112,7 +112,7 @@ export const commands = {
 	 */
 	aiConversationDelete: (id: string) => typedError<null, AppError>(__TAURI_INVOKE("ai_conversation_delete", { id })),
 	/**  Brings a deleted Conversation back, with every entry it had. */
-	aiConversationRestore: (id: string) => typedError<null, AppError>(__TAURI_INVOKE("ai_conversation_restore", { id })),
+	aiConversationRestore: (id: string, undo: boolean | null) => typedError<null, AppError>(__TAURI_INVOKE("ai_conversation_restore", { id, undo })),
 	/**  A Conversation's visible branch as Markdown, or with `entry_id` one answer, without its citations. */
 	aiConversationMarkdown: (id: string, entryId: string | null) => typedError<string, AppError>(__TAURI_INVOKE("ai_conversation_markdown", { id, entryId })),
 	/**  The Saved questions, in their manual order. */
@@ -124,13 +124,13 @@ export const commands = {
 	/**  Deletes a Saved question at once; Undo restores it in its place. */
 	aiSavedDelete: (id: string) => typedError<null, AppError>(__TAURI_INVOKE("ai_saved_delete", { id })),
 	/**  Brings a deleted Saved question back in its place. */
-	aiSavedRestore: (id: string) => typedError<null, AppError>(__TAURI_INVOKE("ai_saved_restore", { id })),
+	aiSavedRestore: (id: string, undo: boolean | null) => typedError<null, AppError>(__TAURI_INVOKE("ai_saved_restore", { id, undo })),
 	/**  Puts a Saved question between two neighbours the screen showed (either may be none). */
 	aiSavedReorder: (id: string, afterId: string | null, beforeId: string | null) => typedError<null, AppError>(__TAURI_INVOKE("ai_saved_reorder", { id, afterId, beforeId })),
 	/**  Deletes an Entry. It can be restored at any time. */
 	journalEntryDelete: (id: string) => typedError<null, AppError>(__TAURI_INVOKE("journal_entry_delete", { id })),
 	/**  Brings a deleted Entry back to its place on its Page. */
-	journalEntryRestore: (id: string) => typedError<Entry, AppError>(__TAURI_INVOKE("journal_entry_restore", { id })),
+	journalEntryRestore: (id: string, undo: boolean | null) => typedError<Entry, AppError>(__TAURI_INVOKE("journal_entry_restore", { id, undo })),
 	/**
 	 *  Moves an Entry to another Page. Only the Page date changes; the written timestamp never does.
 	 *  Future dates are allowed.
@@ -185,7 +185,7 @@ export const commands = {
 	repeat: RepeatRule | null,
 	/**  What the parser recognised, as JSON `[{word, kind, value}]`. */
 	understood: string | null,
-} | null) => typedError<Task, AppError>(__TAURI_INVOKE("todo_task_create", { title, listId, when, details })),
+} | null, source: string | null) => typedError<Task, AppError>(__TAURI_INVOKE("todo_task_create", { title, listId, when, details, source })),
 	/**
 	 *  Reads typed text as the capture box does: dates, times, Repeats, `#List` and `p1`-`p4`, with
 	 *  what was recognised, what lost to a later word of the same kind, and what the user keeps as
@@ -211,7 +211,7 @@ export const commands = {
 	 *  Brings a done Task back to open, in its old place. The latest occurrence of a repeating Task
 	 *  rewinds that Task to its date and returns it; older ones are refused.
 	 */
-	todoTaskReopen: (id: string) => typedError<Task, AppError>(__TAURI_INVOKE("todo_task_reopen", { id })),
+	todoTaskReopen: (id: string, undo: boolean | null) => typedError<Task, AppError>(__TAURI_INVOKE("todo_task_reopen", { id, undo })),
 	/**
 	 *  Moves a repeating Task to its next date without recording anything done. Undo is
 	 *  `todo_tasks_restore_when`. Records a `tick` change (marked skipped).
@@ -226,7 +226,7 @@ export const commands = {
 	 *  Puts a Task in a List, or in the Inbox when `list_id` is none. Undo moves it back. Records
 	 *  a `move` change.
 	 */
-	todoTaskMove: (id: string, listId: string | null) => typedError<Task, AppError>(__TAURI_INVOKE("todo_task_move", { id, listId })),
+	todoTaskMove: (id: string, listId: string | null, undo: boolean | null) => typedError<Task, AppError>(__TAURI_INVOKE("todo_task_move", { id, listId, undo })),
 	/**  One Task in any state, with its Comment count: what the Task sheet opens. */
 	todoTask: (id: string) => typedError<Task, AppError>(__TAURI_INVOKE("todo_task", { id })),
 	/**
@@ -242,7 +242,7 @@ export const commands = {
 	 *  the sheet carry the same `session_id`, so the change log keeps one `update` record for them.
 	 *  A blank, multi-line or over-long title is refused; the same text changes nothing.
 	 */
-	todoTaskUpdate: (id: string, title: string, notes: string, sessionId: string) => typedError<Task, AppError>(__TAURI_INVOKE("todo_task_update", { id, title, notes, sessionId })),
+	todoTaskUpdate: (id: string, title: string, notes: string, sessionId: string, undo: boolean | null) => typedError<Task, AppError>(__TAURI_INVOKE("todo_task_update", { id, title, notes, sessionId, undo })),
 	/**  Sets an open Task's Priority: 1 (highest) to 4 (none, the default). Records an `update` change. */
 	todoTaskSetPriority: (id: string, priority: number) => typedError<Task, AppError>(__TAURI_INVOKE("todo_task_set_priority", { id, priority })),
 	/**
@@ -260,7 +260,7 @@ export const commands = {
 	 *  Undoes `todo_task_delete`. A Task whose List was deleted meanwhile returns to the Inbox.
 	 *  Records a `restore` change.
 	 */
-	todoTaskRestore: (id: string) => typedError<Task, AppError>(__TAURI_INVOKE("todo_task_restore", { id })),
+	todoTaskRestore: (id: string, undo: boolean | null) => typedError<Task, AppError>(__TAURI_INVOKE("todo_task_restore", { id, undo })),
 	/**  A Task's Comments, oldest first. */
 	todoComments: (taskId: string) => typedError<Comment[], AppError>(__TAURI_INVOKE("todo_comments", { taskId })),
 	/**  Adds a Comment (line breaks allowed, up to 5000 characters) to a Task. */
@@ -270,7 +270,7 @@ export const commands = {
 	/**  Deletes a Comment (the row stays for good); `todo_comment_restore` is Undo. */
 	todoCommentDelete: (id: string) => typedError<null, AppError>(__TAURI_INVOKE("todo_comment_delete", { id })),
 	/**  Undoes `todo_comment_delete`. */
-	todoCommentRestore: (id: string) => typedError<Comment, AppError>(__TAURI_INVOKE("todo_comment_restore", { id })),
+	todoCommentRestore: (id: string, undo: boolean | null) => typedError<Comment, AppError>(__TAURI_INVOKE("todo_comment_restore", { id, undo })),
 	/**  A Task's History: readable lines built from the change log, newest first. */
 	todoTaskHistory: (id: string) => typedError<HistoryLine[], AppError>(__TAURI_INVOKE("todo_task_history", { id })),
 	/**
@@ -299,7 +299,7 @@ export const commands = {
 	 *  Puts Due dates and times back as they were: Undo for a When change, past dates included.
 	 *  Tasks that no longer exist are skipped. Records an `update` change for each Task changed.
 	 */
-	todoTasksRestoreWhen: (changes: DueChange[]) => typedError<Task[], AppError>(__TAURI_INVOKE("todo_tasks_restore_when", { changes })),
+	todoTasksRestoreWhen: (changes: DueChange[], undo: boolean | null) => typedError<Task[], AppError>(__TAURI_INVOKE("todo_tasks_restore_when", { changes, undo })),
 	/**
 	 *  Moves every Overdue Task to `date` (today or later), keeping times. Returns what
 	 *  `todo_tasks_restore_when` needs to undo it. Records an `update` change for each Task.
@@ -353,7 +353,7 @@ export const commands = {
 	 */
 	todoListDelete: (id: string, choice: DeleteChoice) => typedError<ListDeletion, AppError>(__TAURI_INVOKE("todo_list_delete", { id, choice })),
 	/**  Undoes `todo_list_delete`: the List, its deleted Tasks and its moved Tasks all return. */
-	todoListRestore: (deletion: ListDeletion) => typedError<TodoList, AppError>(__TAURI_INVOKE("todo_list_restore", { deletion })),
+	todoListRestore: (deletion: ListDeletion, undo: boolean | null) => typedError<TodoList, AppError>(__TAURI_INVOKE("todo_list_restore", { deletion, undo })),
 	/**
 	 *  Moves an open Task between two neighbours of the shared manual order: `before` is the Task
 	 *  directly above its new place and `after` the one directly below (either may be none). `target`
@@ -1088,7 +1088,7 @@ model: string;
 calls: CallRecord[]; 
 /**  The Entries and Tasks the answer cites, which a Tool returned in this Run. */
 sources: Source[]; 
-/**  Why the answer may be incomplete, when the Run ran out of steps. */
+/**  Why the answer may be incomplete, when the Run stopped early (steps or repeated lookups). */
 budget_note: string | null } | 
 /**  What a Tool returned for one call. */
 { kind: "tool_result"; 

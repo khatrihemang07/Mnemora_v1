@@ -49,8 +49,14 @@ pub fn journal_entry_delete(state: State<'_, AppState>, id: String) -> Result<()
 /// Brings a deleted Entry back to its place on its Page.
 #[tauri::command]
 #[specta::specta]
-pub fn journal_entry_restore(state: State<'_, AppState>, id: String) -> Result<Entry, AppError> {
-    mnemora_journal::restore_entry(&mut lock(&state.db), &id)
+pub fn journal_entry_restore(
+    state: State<'_, AppState>,
+    id: String,
+    undo: Option<bool>,
+) -> Result<Entry, AppError> {
+    mnemora_core::changelog::undoing(undo, || {
+        mnemora_journal::restore_entry(&mut lock(&state.db), &id)
+    })
 }
 
 /// Moves an Entry to another Page. Only the Page date changes; the written timestamp never does.
