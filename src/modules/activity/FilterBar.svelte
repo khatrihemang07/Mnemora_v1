@@ -1,7 +1,7 @@
 <!--
   FilterBar: how the person narrows Activity. Desktop: the Module chips (All · Journal · Todo · …), a
   Filters chip with a count badge that opens a Popover of kinds, devices and sources (a Clear link
-  beside it while anything is set), then at the right a search field and an "Any date ▾" chip.
+  beside it while anything is set), then at the right a search field (it shrinks first, down to a short field, so the bar keeps to one line beside the History panel) and an "Any date ▾" chip.
   Phone: no bar, only a summary line of what is narrowing the page with Clear, and the search field
   when the header's search button is on; the header's filter button opens the same panel in a Sheet,
   with the Module chips and the dates inside it. `phone` is shared with the page's header buttons.
@@ -42,10 +42,10 @@
     today: string;
     weekStart: WeekStart;
     onchange: (next: ActivityFilters) => void;
-    /** Phone state the header's buttons set: the search field shown, the Filters sheet open. */
+    /** Phone state the header's buttons set: the search field shown, the Filters sheet open. Bound, as the sheet closes itself. */
     phone: { search: boolean; sheet: boolean };
   }
-  let { filters, options, today, weekStart, onchange, phone }: Props = $props();
+  let { filters, options, today, weekStart, onchange, phone = $bindable() }: Props = $props();
 
   let filtersOpen = $state(false);
   let filtersAnchor = $state<HTMLButtonElement | null>(null);
@@ -85,7 +85,7 @@
 </script>
 
 {#snippet search()}
-  <div class="relative min-w-0 flex-1 desktop:w-56 desktop:flex-none">
+  <div class="relative min-w-0 flex-1 desktop:ml-auto desktop:max-w-56 desktop:min-w-20">
     <Search class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-faint" />
     <Input
       bind:ref={searchField}
@@ -151,6 +151,7 @@
       hue="--hue-settings"
       options={chips}
       value={filters.module}
+      class="shrink-0"
       onchange={(module) => onchange({ ...filters, module })}
     />
     <Chip
@@ -173,7 +174,6 @@
     {#if canClear(filters)}
       <Button variant="ghost" size="sm" onclick={() => onchange(clearFilters(filters))}>Clear</Button>
     {/if}
-    <span class="flex-1"></span>
     {@render search()}
     <Chip
       bind:ref={dateAnchor}

@@ -83,11 +83,21 @@ export const TOP_PX = 400;
 
 /**
  * How many rows of the newest page are newer than `top`, the newest row the list was drawn from:
- * what the "↑ N new" pill says. Rows sort as text by their key, newest last.
+ * what the "↑ N new" pill says. Rows sort as text by their key, newest last. A list drawn from
+ * nothing (`top` null) has every row of the head to show.
  */
 export function newerThan(top: string | null, head: { days: ActivityDay[] } | undefined): number {
-  if (!head || top === null) return 0;
+  if (!head) return 0;
   let n = 0;
-  for (const day of head.days) for (const row of day.rows) if (row.key > top) n += 1;
+  for (const day of head.days)
+    for (const row of day.rows) if (top === null || row.key > top) n += 1;
   return n;
+}
+
+/**
+ * Whether two newest pages hold the same rows, as drawn. False once a row was added, removed or
+ * changed (an Undo takes rows away, a later change edits a status): the snapshot is then out of date.
+ */
+export function sameRows(a: { days: ActivityDay[] }, b: { days: ActivityDay[] }): boolean {
+  return JSON.stringify(a.days) === JSON.stringify(b.days);
 }

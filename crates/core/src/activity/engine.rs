@@ -19,8 +19,8 @@ pub struct Query {
     pub to: i64,
     /// Modules to read; empty is all.
     pub modules: Vec<String>,
-    /// Kinds to keep. `None` keeps every kind that is not hidden; a hidden kind shows only when
-    /// named.
+    /// Kinds to keep: `done` (that kind in every Module) or `todo:done` (in one Module). `None`
+    /// keeps every kind that is not hidden; a hidden kind shows only when named.
     pub kinds: Option<Vec<String>>,
     /// Devices (by id) whose records to keep; empty is all.
     pub devices: Vec<String>,
@@ -143,13 +143,13 @@ impl Activity {
         Ok(items)
     }
 
-    /// The kinds that show only when named.
-    fn hidden_kinds(&self) -> HashSet<&'static str> {
+    /// The kinds that show only when named, as (Module, kind).
+    fn hidden_kinds(&self) -> HashSet<(&'static str, &'static str)> {
         self.describers
             .iter()
-            .flat_map(|d| d.kinds())
-            .filter(|k| k.hidden)
-            .map(|k| k.name)
+            .flat_map(|d| d.kinds().iter().map(|k| (d.module(), k)))
+            .filter(|(_, k)| k.hidden)
+            .map(|(module, k)| (module, k.name))
             .collect()
     }
 }
@@ -176,12 +176,12 @@ fn keep(
     row: &Row,
     q: &Query,
     this_device: &str,
-    hidden: &HashSet<&'static str>,
+    hidden: &HashSet<(&'static str, &'static str)>,
     words: Option<&[Matcher]>,
 ) -> bool {
     let kind_ok = match &q.kinds {
-        Some(kinds) => kinds.iter().any(|k| k == row.kind),
-        None => !hidden.contains(row.kind),
+        Some(kinds) => kinds.iter().any(|k| names_kind(k, row)),
+        None => !hidden.contains(&(row.item.module.as_str(), row.kind)),
     };
     kind_ok
         && (q.modules.is_empty() || q.modules.contains(&row.item.module))
@@ -197,6 +197,15 @@ fn keep(
             );
             all.iter().all(|m| m.matches(&text))
         })
+}
+
+/// Whether the `kind` a query names is the row's: `done` is that kind in every Module, `todo:done` in
+/// the Module named. Modules may share a kind's name ("deleted") and still be filtered apart.
+fn names_kind(kind: &str, row: &Row) -> bool {
+    match kind.split_once(':') {
+        Some((module, name)) => module == row.item.module && name == row.kind,
+        None => kind == row.kind,
+    }
 }
 
 /// Whether the row came from the `source` a filter names.
@@ -428,6 +437,27 @@ mod tests {
         named.kinds = Some(vec!["tweaked".into()]);
         let only = activity().rows(&conn, &device, &named).unwrap();
         assert_eq!(lines(&only), ["tweak"]);
+    }
+
+    #[test]
+    fn a_kind_can_be_named_with_its_module_so_modules_sharing_a_name_stay_apart() {
+        let conn = migrated();
+        put(&conn, "a", ChangeOp::Create, "made", 100);
+        put(&conn, "a", ChangeOp::Tick, "tweak", 200);
+        let device = me(&conn);
+        let named = |kind: &str| {
+            let mut q = query(0, 1000);
+            q.kinds = Some(vec![kind.into()]);
+            lines(&activity().rows(&conn, &device, &q).unwrap())
+                .into_iter()
+                .map(str::to_owned)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(named("demo:tweaked"), ["tweak"]);
+        assert!(named("other:tweaked").is_empty());
+        assert_eq!(named("demo:made"), ["made"]);
+        // The bare name still means that kind in every Module (the AI Tool names kinds so).
+        assert_eq!(named("tweaked"), ["tweak"]);
     }
 
     #[test]

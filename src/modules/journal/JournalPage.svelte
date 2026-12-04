@@ -384,6 +384,14 @@
     untrack(() => void takeRequest(request));
   });
 
+  // A link (Activity's Open) names a Page and maybe an Entry: taken once the feed has loaded.
+  $effect(() => {
+    const target = launcher.reveal;
+    if (target === null || !list || pages.isPending) return;
+    launcher.reveal = null;
+    untrack(() => void scrollTo(target.date, target.entry ?? undefined));
+  });
+
   /** Opening a result: search steps aside (kept for Back), the feed scrolls to the Entry and flashes it. */
   async function openHit(hit: Hit, scrollTop: number) {
     search.park(scrollTop);

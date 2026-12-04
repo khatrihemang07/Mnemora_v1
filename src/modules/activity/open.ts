@@ -11,12 +11,17 @@ const HOME: Record<string, RoutePath> = {
 
 /**
  * Where Open takes the person. A row that carries a link (`mnemora://todo?view=all&task=…`) goes
- * where the Module's own link handler says; any other goes to the Module's page.
+ * where the Module's own link handler says; a Journal Entry with a Page goes to that Entry on its
+ * Page; any other goes to the Module's page.
  */
 export function openPathOf(
-  row: Pick<ActivityRowView, 'link' | 'item'>,
+  row: Pick<ActivityRowView, 'link' | 'item' | 'date'>,
   routeForLink: (link: string) => RoutePath,
 ): RoutePath {
   if (row.link) return routeForLink(row.link);
+  if (row.item.module === 'journal' && row.item.entity === 'entry' && row.date)
+    return routeForLink(
+      `mnemora://journal?date=${row.date}&entry=${encodeURIComponent(row.item.id)}`,
+    );
   return HOME[row.item.module] ?? '/';
 }

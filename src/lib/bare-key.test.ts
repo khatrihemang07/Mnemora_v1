@@ -26,6 +26,19 @@ const inside = (...tags: string[]) => ({
 
 const free = { target: inside(), overlayOpen: false };
 
+describe('Escape as a bare key (closing a side panel)', () => {
+  const esc = press({ key: 'Escape' });
+
+  it('fires on the page and not while text is typed, a dialog or menu is open, or another handler took it', () => {
+    expect(bareKeyFires(esc, 'Escape', free)).toBe(true);
+    expect(bareKeyFires(esc, 'Escape', { target: inside('input'), overlayOpen: false })).toBe(
+      false,
+    );
+    expect(bareKeyFires(esc, 'Escape', { ...free, overlayOpen: true })).toBe(false);
+    expect(bareKeyFires({ ...esc, defaultPrevented: true }, 'Escape', free)).toBe(false);
+  });
+});
+
 describe('a bare key', () => {
   it('fires on the page, in either case', () => {
     expect(bareKeyFires(press(), 'q', free)).toBe(true);

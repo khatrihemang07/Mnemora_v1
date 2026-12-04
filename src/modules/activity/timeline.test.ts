@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ActivityDay, ActivityRowView } from '../../lib/ipc/bindings';
-import { itemsOf, localDate, mergeDays, newerThan } from './timeline';
+import { itemsOf, localDate, mergeDays, newerThan, sameRows } from './timeline';
 
 const MIN = 60_000;
 const row = (key: string, at: number, id = 'a'): ActivityRowView => ({
@@ -80,9 +80,24 @@ describe('newerThan', () => {
     expect(newerThan('d', head)).toBe(0);
   });
 
-  it('counts nothing without a head or a top', () => {
-    expect(newerThan(null, { days: [day('2026-12-03', [row('d', T)])] })).toBe(0);
+  it('counts nothing without a head', () => {
     expect(newerThan('a', undefined)).toBe(0);
+  });
+
+  it('counts every row of the head when the list drawn from was empty', () => {
+    expect(newerThan(null, { days: [day('2026-12-03', [row('d', T), row('c', T - 1)])] })).toBe(2);
+    expect(newerThan(null, { days: [] })).toBe(0);
+  });
+});
+
+describe('sameRows', () => {
+  const page = (...rows: ReturnType<typeof row>[]) => ({ days: [day('2026-12-03', rows)] });
+
+  it('is true for the same rows and false when one was added, removed or changed', () => {
+    expect(sameRows(page(row('b', T)), page(row('b', T)))).toBe(true);
+    expect(sameRows(page(row('b', T)), page(row('c', T), row('b', T)))).toBe(false);
+    expect(sameRows(page(row('b', T)), { days: [] })).toBe(false);
+    expect(sameRows(page(row('b', T)), page({ ...row('b', T), status: 'done' }))).toBe(false);
   });
 });
 

@@ -112,3 +112,18 @@ export function originText(row: ActivityRowView): string {
     .map((t) => t.text)
     .join(' · ');
 }
+
+/** The separator between the parts of a muted line. Written out, as a template drops a space beside a block. */
+export const DOT = ' · ';
+
+/** The History panel's small line: "Todo · History · 2 changes" (the count once there are rows). */
+export function historySubtitle(module: string, count: number): string {
+  const parts = [moduleLabel(module), 'History'];
+  if (count > 0) parts.push(`${count} ${count === 1 ? 'change' : 'changes'}`);
+  return parts.join(DOT);
+}
+
+/** A History line's small print: "09:40 · Pixel 8", or just the time for this device. */
+export function smallPrint(row: ActivityRowView, now: Date, format: TimeFormat): string {
+  return [stampText(row.at, now, format), originText(row)].filter(Boolean).join(DOT);
+}

@@ -27,7 +27,19 @@ const reordered: ActivityKind = {
   label: 'Reordered',
   hidden: true,
 };
-const kinds = [done, edited, reordered];
+const todoDeleted: ActivityKind = {
+  module: 'todo',
+  kind: 'deleted',
+  label: 'Deleted',
+  hidden: false,
+};
+const entryDeleted: ActivityKind = {
+  module: 'journal',
+  kind: 'deleted',
+  label: 'Deleted',
+  hidden: false,
+};
+const kinds = [done, edited, reordered, todoDeleted, entryDeleted];
 const TODAY = '2026-12-03';
 
 const options: ActivityOptions = {
@@ -56,6 +68,28 @@ describe('kinds', () => {
   });
 });
 
+describe('a kind shared by two Modules', () => {
+  it('is ticked for one Module without touching the other', () => {
+    const f = setKind(NO_FILTERS, todoDeleted, false);
+    expect(kindOn(f, todoDeleted)).toBe(false);
+    expect(kindOn(f, entryDeleted)).toBe(true);
+    expect(activeCount(f)).toBe(1);
+    expect(f.kinds).toEqual({ 'todo:deleted': false });
+  });
+
+  it('asks for the other Module’s kind and not this Module’s', () => {
+    const f = setKind(NO_FILTERS, todoDeleted, false);
+    const asked = toQuery(f, kinds, TODAY).kinds;
+    expect(asked).toContain('journal:deleted');
+    expect(asked).not.toContain('todo:deleted');
+  });
+
+  it('is told apart in the summary line', () => {
+    const f = setKind(NO_FILTERS, entryDeleted, false);
+    expect(summaryParts(f, options)).toEqual(['no Deleted in Journal']);
+  });
+});
+
 describe('the badge and Clear', () => {
   it('counts kinds, devices and sources, not the Module, the date or the search', () => {
     const f: ActivityFilters = {
@@ -63,7 +97,7 @@ describe('the badge and Clear', () => {
       module: 'todo',
       range: 'today',
       words: 'milk',
-      kinds: { reordered: true },
+      kinds: { 'todo:reordered': true },
       devices: ['px'],
       sources: ['widget'],
     };
@@ -74,7 +108,7 @@ describe('the badge and Clear', () => {
   it('clears the Module, kinds, devices and sources but keeps the date and the search', () => {
     const f: ActivityFilters = {
       module: 'todo',
-      kinds: { done: false },
+      kinds: { 'todo:done': false },
       devices: ['px'],
       sources: ['widget'],
       range: '7',
@@ -103,7 +137,12 @@ describe('the question', () => {
 
   it('names the ticked kinds once any was changed, a hidden one included when ticked', () => {
     const f = setKind(setKind(NO_FILTERS, reordered, true), edited, false);
-    expect(toQuery(f, kinds, TODAY).kinds).toEqual(['done', 'reordered']);
+    expect(toQuery(f, kinds, TODAY).kinds).toEqual([
+      'todo:done',
+      'todo:reordered',
+      'todo:deleted',
+      'journal:deleted',
+    ]);
   });
 
   it('carries the Module, devices, sources, search words and days', () => {
@@ -146,7 +185,7 @@ describe('saved filters', () => {
   it('round-trips everything but the search words', () => {
     const f: ActivityFilters = {
       module: 'todo',
-      kinds: { reordered: true },
+      kinds: { 'todo:reordered': true },
       devices: ['px'],
       sources: [],
       range: '7',
@@ -166,13 +205,13 @@ describe('saved filters', () => {
     const f: ActivityFilters = {
       ...NO_FILTERS,
       module: 'notes',
-      kinds: { done: false, nope: true },
+      kinds: { 'todo:done': false, 'todo:nope': true, done: true },
       devices: ['px', 'gone'],
       sources: ['widget', 'old'],
     };
     expect(stillThere(f, options)).toEqual({
       ...NO_FILTERS,
-      kinds: { done: false },
+      kinds: { 'todo:done': false },
       devices: ['px'],
       sources: ['widget'],
     });
@@ -184,7 +223,7 @@ describe('the summary line', () => {
     const f: ActivityFilters = {
       ...NO_FILTERS,
       module: 'todo',
-      kinds: { reordered: true, done: false },
+      kinds: { 'todo:reordered': true, 'todo:done': false },
       devices: ['me'],
     };
     expect(summaryParts(f, options)).toEqual(['Todo', 'with Reordered', 'no Done', 'Mac']);

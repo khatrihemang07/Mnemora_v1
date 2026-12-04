@@ -1,12 +1,14 @@
 <!--
   ItemHistoryPanel: an item's History beside the page on a desktop, in a bottom Sheet on a phone,
   with the item's title (struck through when deleted), how many changes it has and an Open button
-  that takes the person to the item. The parent shows it while an item is picked and calls `onclose`.
+  that takes the person to the item. The parent shows it while an item is picked and calls `onclose`;
+  Escape closes the desktop panel (the phone's Sheet closes itself).
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
   import ArrowUpRight from '~icons/lucide/arrow-up-right';
   import X from '~icons/lucide/x';
+  import { bareKeyFires, overlayOpenIn } from '../bare-key';
   import type { ActivityItem, ActivityRowView } from '../ipc/bindings';
   import type { TimeFormat } from '../time/format';
   import Button from '../ui/Button.svelte';
@@ -16,7 +18,7 @@
   import ItemHistory from './ItemHistory.svelte';
   import { moduleIcon } from './kind-icons';
   import { itemHistoryQuery } from './queries';
-  import { hueOf, moduleLabel } from './rows';
+  import { historySubtitle, hueOf } from './rows';
 
   interface Props {
     item: ActivityItem;
@@ -34,7 +36,19 @@
   const deleted = $derived(latest?.status === 'deleted');
   const Icon = $derived(moduleIcon(item.module));
   const count = $derived(rows.length);
+
+  // Escape closes the side panel, as it closes the phone's Sheet: unless something is being typed,
+  // a dialog or menu is open, or another handler (a drag, a popover) already took the key (ADR 0011).
+  function onkeydown(e: KeyboardEvent) {
+    if (viewport.isPhone) return;
+    if (bareKeyFires(e, 'Escape', { target: e.target, overlayOpen: overlayOpenIn(document) })) {
+      e.preventDefault();
+      onclose();
+    }
+  }
 </script>
+
+<svelte:window {onkeydown} />
 
 {#if viewport.isPhone}
   <Sheet open title="History" {onclose} closable>
@@ -62,7 +76,7 @@
         {latest?.title ?? '…'}
       </p>
       <p class="text-xs text-faint">
-        {moduleLabel(item.module)} · History{#if count > 0} · {count} {count === 1 ? 'change' : 'changes'}{/if}
+        {historySubtitle(item.module, count)}
       </p>
     </div>
     {#if !viewport.isPhone}

@@ -56,6 +56,7 @@
     localDate,
     mergeDays,
     newerThan,
+    sameRows,
     TOP_PX,
     type TimelineItem,
   } from './timeline';
@@ -113,8 +114,10 @@
   const filtered = $derived(isFiltered(filters));
 
   // "↑ N new": rows of the newest page newer than the newest row the list was drawn from.
-  const top = $derived(list.data?.pages[0]?.top ?? null);
-  const fresh = $derived(newerThan(top, head.data));
+  const first = $derived(list.data?.pages[0]);
+  const fresh = $derived(first ? newerThan(first.top, head.data) : 0);
+  // The snapshot no longer matches the newest page: rows were added, or taken away (Undo, a sync).
+  const stale = $derived(!!first && !!head.data && !sameRows(first, head.data));
   let away = $state(false);
   let listRef = $state<ReturnType<typeof VirtualList<TimelineItem>> | null>(null);
 
@@ -125,9 +128,17 @@
     );
     void list.refetch();
   }
+  // An empty list has no scroll position, so nothing is being read.
+  $effect(() => {
+    if (total === 0) away = false;
+  });
   // At the top the new rows slide in at once; scrolled down the pill waits to be asked.
   $effect(() => {
-    if (fresh > 0 && !away) untrack(takeInNew);
+    if (!stale || away) return;
+    untrack(() => {
+      listRef?.releaseAnchor();
+      takeInNew();
+    });
   });
   function viewed(offset: number) {
     away = offset >= TOP_PX;
@@ -160,7 +171,7 @@
     moduleContext.navigate('/sync/conflicts');
   }
 
-  const phone = $state({ search: false, sheet: false });
+  let phone = $state({ search: false, sheet: false });
 </script>
 
 <div class="flex h-full min-h-0 selectable" data-activity>
@@ -192,7 +203,7 @@
           {today}
           weekStart={core.weekStart}
           onchange={change}
-          {phone}
+          bind:phone
         />
       </div>
 
@@ -268,7 +279,7 @@
           >
             {#snippet pinned(item)}
               {#if item.kind === 'day'}
-                <div class="bg-bg">
+                <div class="flow-root bg-bg">
                   <DayHeading name={item.name} small={item.small} count={item.count} first />
                 </div>
               {/if}

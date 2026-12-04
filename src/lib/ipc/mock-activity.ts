@@ -24,6 +24,8 @@ const COMMANDS = ['activity_page', 'activity_options', 'activity_summary'];
 const MIN = 60_000;
 const FAR_FUTURE = 4_102_444_800_000;
 const MAX_PAGE = 200;
+/** Today's sample rows run 08:20 to 10:15: kept behind now, one minute apart per hour of the day. */
+const MINUTES_AHEAD = 11;
 
 export const ME = 'mock-me';
 const ME_NAME = 'Alex’s MacBook Pro';
@@ -80,6 +82,17 @@ export const KINDS: ActivityKind[] = [
 ];
 
 const MODULES = ['journal', 'todo', 'ai', 'settings'];
+
+/** The kinds that show only when named, as `module:kind`. */
+const HIDDEN = new Set(KINDS.filter((k) => k.hidden).map((k) => `${k.module}:${k.kind}`));
+
+/** Whether a query's `kind` names the row's: `done` in every Module, `todo:done` in one (the Rust engine's rule). */
+function namesKind(named: string, row: Pick<ActivityRowView, 'kind' | 'item'>): boolean {
+  const at = named.indexOf(':');
+  return at < 0
+    ? named === row.kind
+    : named.slice(0, at) === row.item.module && named.slice(at + 1) === row.kind;
+}
 
 /** The text the Home card's sentence uses for a Module and kind of row. */
 const PHRASES: [string, string, string, string][] = [
@@ -260,7 +273,6 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
 
   /** The rows a query keeps, newest first. */
   function matching(query: ActivityQuery, zone: string): Held[] | null {
-    const hidden = new Set(KINDS.filter((k) => k.hidden).map((k) => k.kind));
     let from = 0;
     let to = FAR_FUTURE;
     if (query.from) {
@@ -281,7 +293,9 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
     return rows
       .filter((r) => r.at >= from && r.at < to)
       .filter((r) => !query.modules?.length || query.modules.includes(r.item.module))
-      .filter((r) => (kinds ? kinds.includes(r.kind) : !hidden.has(r.kind)))
+      .filter((r) =>
+        kinds ? kinds.some((k) => namesKind(k, r)) : !HIDDEN.has(`${r.item.module}:${r.kind}`),
+      )
       .filter((r) => !query.devices?.length || query.devices.includes(r.device_id))
       .filter(
         (r) =>
@@ -328,8 +342,9 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
 
   function summary(zone: string): ActivitySummary {
     const today = dayIn(now(), zone);
-    const hidden = new Set(KINDS.filter((k) => k.hidden).map((k) => k.kind));
-    const todays = rows.filter((r) => dayIn(r.at, zone) === today && !hidden.has(r.kind));
+    const todays = rows.filter(
+      (r) => dayIn(r.at, zone) === today && !HIDDEN.has(`${r.item.module}:${r.kind}`),
+    );
     const parts: string[] = [];
     for (const [module, name, one, many] of PHRASES) {
       const n = todays.filter((r) => r.item.module === module && r.kind === name).length;
@@ -356,8 +371,8 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
   }
 
   /** A row for something just done on this device: the browser's counterpart of using the app. */
-  function addNow(title = 'Buy oat milk', kindName = 'done'): void {
-    const item: ActivityItem = { module: 'todo', entity: 'task', id: `mock-live-${++tasks}` };
+  function addNow(title = 'Buy oat milk', kindName = 'done', id?: string): void {
+    const item: ActivityItem = { module: 'todo', entity: 'task', id: id ?? `mock-live-${++tasks}` };
     titles.set(item.id, title);
     add(now(), item, kindName, KINDS.find((k) => k.kind === kindName)?.label ?? kindName, {
       status: 'done',
@@ -415,14 +430,16 @@ function seedSample(
 ): void {
   const today = new Date(now());
   const at = (daysAgo: number, time: string) => {
-    const [h, m] = time.split(':').map(Number);
-    return new Date(
+    const [h = 0, m = 0] = time.split(':').map(Number);
+    const wanted = new Date(
       today.getFullYear(),
       today.getMonth(),
       today.getDate() - daysAgo,
       h,
       m,
     ).getTime();
+    // Nothing is made in the future: before 10:15 the rows of today sit a minute apart behind now.
+    return daysAgo === 0 ? Math.min(wanted, now() - (MINUTES_AHEAD - h) * MIN) : wanted;
   };
   const todo = (id: string, title: string): ActivityItem => {
     titles.set(id, title);
@@ -484,6 +501,7 @@ function seedSample(
     entry('e-mon', 'Entry on Mon 30 Nov'),
     'moved',
     'Moved · Tue 1 Dec → Mon 30 Nov',
+    { date: dayOf(at(4, '09:00')) },
   );
   add(
     at(2, '12:30'),
@@ -570,10 +588,10 @@ function seedSample(
   });
   add(
     at(0, '10:15'),
-    entry('e-wed2', 'Forgot to write last night: dinner with Ravi…'),
+    entry('e-wed2', 'Quiet start: dinner with Ravi last night…'),
     'written',
     'Written · 60 words',
-    { excerpt: 'Forgot to write last night: dinner with Ravi…', date: dayOf(at(1, '10:15')) },
+    { excerpt: 'Quiet start: dinner with Ravi last night…', date: dayOf(at(0, '10:15')) },
   );
 }
 

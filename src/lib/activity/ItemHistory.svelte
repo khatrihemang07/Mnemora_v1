@@ -13,7 +13,7 @@
   import Skeleton from '../ui/Skeleton.svelte';
   import { kindIcon } from './kind-icons';
   import { itemHistoryQuery, optionsQuery } from './queries';
-  import { changeParts, hueOf, isConflict, originText, stampText } from './rows';
+  import { changeParts, hueOf, isConflict, smallPrint } from './rows';
 
   interface Props {
     item: ActivityItem;
@@ -40,7 +40,6 @@
       {#each rows as r (r.key)}
         {@const Icon = kindIcon(r.kind)}
         {@const change = changeParts(options.data?.kinds, r)}
-        {@const origin = originText(r)}
         <li
           class="flex items-start gap-3 py-2"
           style="--h: var({hueOf(r.item.module)})"
@@ -66,7 +65,7 @@
             </div>
             {#if r.excerpt}<div class="text-muted italic wrap-anywhere">‘{r.excerpt}’</div>{/if}
             <div class="text-xs text-faint">
-              {stampText(r.at, clock.now, timeFormat)}{#if origin} · {origin}{/if}
+              {smallPrint(r, clock.now, timeFormat)}
             </div>
           </div>
         </li>

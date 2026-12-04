@@ -10,7 +10,7 @@ export type RangePreset = 'any' | 'today' | 'yesterday' | '7' | '30';
 export interface ActivityFilters {
   /** `all`, or one Module's id (the Module chips). */
   module: string;
-  /** Kinds ticked or unticked against their default, by kind name. A kind not here is as it comes: on, unless hidden by default. */
+  /** Kinds ticked or unticked against their default, by `module:kind` (two Modules may both have a "deleted"). A kind not here is as it comes: on, unless hidden by default. */
   kinds: Record<string, boolean>;
   /** Only these devices (by id); none means every device. */
   devices: string[];
@@ -33,15 +33,19 @@ export const NO_FILTERS: ActivityFilters = {
   words: '',
 };
 
+/** What a kind is filed under in `kinds` and named by in the question: its Module and its name. */
+export const kindKey = (kind: Pick<ActivityKind, 'module' | 'kind'>): string =>
+  `${kind.module}:${kind.kind}`;
+
 /** Whether a kind shows: as ticked, or by its default (hidden kinds are off until asked for). */
 export const kindOn = (f: ActivityFilters, kind: ActivityKind): boolean =>
-  f.kinds[kind.kind] ?? !kind.hidden;
+  f.kinds[kindKey(kind)] ?? !kind.hidden;
 
 /** Ticks or unticks a kind. Back at its default it stops being a filter. */
 export function setKind(f: ActivityFilters, kind: ActivityKind, on: boolean): ActivityFilters {
   const kinds = { ...f.kinds };
-  if (on === !kind.hidden) delete kinds[kind.kind];
-  else kinds[kind.kind] = on;
+  if (on === !kind.hidden) delete kinds[kindKey(kind)];
+  else kinds[kindKey(kind)] = on;
   return { ...f, kinds };
 }
 
@@ -109,7 +113,7 @@ export function rangeLabel(range: string, today: string): string {
   }
 }
 
-/** The question Rust is asked. `kinds` is only sent when some kind was ticked or unticked. */
+/** The question Rust is asked. `kinds` (as `module:kind`) is only sent when some kind was ticked or unticked. */
 export function toQuery(f: ActivityFilters, kinds: ActivityKind[], today: string): ActivityQuery {
   const query: ActivityQuery = {
     modules: f.module === MODULE_ALL ? [] : [f.module],
@@ -117,8 +121,7 @@ export function toQuery(f: ActivityFilters, kinds: ActivityKind[], today: string
     sources: f.sources,
     ...rangeDays(f.range, today),
   };
-  if (Object.keys(f.kinds).length > 0)
-    query.kinds = [...new Set(kinds.filter((k) => kindOn(f, k)).map((k) => k.kind))];
+  if (Object.keys(f.kinds).length > 0) query.kinds = kinds.filter((k) => kindOn(f, k)).map(kindKey);
   const words = f.words.trim();
   if (words) query.words = words;
   return query;
@@ -128,9 +131,12 @@ export function toQuery(f: ActivityFilters, kinds: ActivityKind[], today: string
 export function summaryParts(f: ActivityFilters, options: ActivityOptions | undefined): string[] {
   const parts: string[] = [];
   if (f.module !== MODULE_ALL) parts.push(moduleLabel(f.module));
-  for (const [name, on] of Object.entries(f.kinds)) {
-    const label = options?.kinds.find((k) => k.kind === name)?.label ?? name;
-    parts.push(`${on ? 'with' : 'no'} ${label}`);
+  for (const [key, on] of Object.entries(f.kinds)) {
+    const found = options?.kinds.find((k) => kindKey(k) === key);
+    const label = found?.label ?? key;
+    // Two Modules may share a kind's name, so say whose it is unless the page is about one Module.
+    const whose = found && f.module === MODULE_ALL ? ` in ${moduleLabel(found.module)}` : '';
+    parts.push(`${on ? 'with' : 'no'} ${label}${whose}`);
   }
   for (const id of f.devices) parts.push(options?.devices.find((d) => d.id === id)?.name ?? id);
   for (const id of f.sources) parts.push(options?.sources.find((s) => s.id === id)?.label ?? id);
@@ -169,11 +175,11 @@ export function serialize(f: ActivityFilters): string {
 
 /** A filter naming a Module, device or kind that no longer exists would show nothing: it is dropped. */
 export function stillThere(f: ActivityFilters, options: ActivityOptions): ActivityFilters {
-  const kindNames = new Set(options.kinds.map((k) => k.kind));
+  const kindKeys = new Set(options.kinds.map(kindKey));
   return {
     ...f,
     module: f.module === MODULE_ALL || options.modules.includes(f.module) ? f.module : MODULE_ALL,
-    kinds: Object.fromEntries(Object.entries(f.kinds).filter(([k]) => kindNames.has(k))),
+    kinds: Object.fromEntries(Object.entries(f.kinds).filter(([k]) => kindKeys.has(k))),
     devices: f.devices.filter((id) => options.devices.some((d) => d.id === id)),
     sources: f.sources.filter((id) => options.sources.some((s) => s.id === id)),
   };

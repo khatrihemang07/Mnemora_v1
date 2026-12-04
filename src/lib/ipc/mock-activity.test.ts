@@ -6,7 +6,10 @@
 import { describe, expect, it } from 'vitest';
 import type { ActivityQuery, ActivityTimeline } from './bindings';
 import rules from './fixtures/activity-rules.json';
-import { createActivityRowsMock, type Step } from './mock-activity';
+import { createActivityRowsMock, dayIn, type Step } from './mock-activity';
+import { pageDateOf, seedSampleItems } from './mock-activity-seed';
+import { createJournalMock } from './mock-journal';
+import { createTodoMock } from './mock-todo';
 
 interface Page {
   query: ActivityQuery & { item?: unknown };
@@ -67,6 +70,24 @@ describe('the mock beyond the fixtures', () => {
     expect(options.devices.filter((d) => d.this_device)).toHaveLength(1);
   });
 
+  it('names a kind with its Module, or bare for every Module', () => {
+    const mock = createActivityRowsMock();
+    mock.apply({ at: '2026-12-03 10:00', op: 'task_create', title: 'A' });
+    mock.apply({ at: '2026-12-03 10:05', op: 'task_delete', task: 0 });
+    mock.apply({ at: '2026-12-03 10:10', op: 'entry_write', date: '2026-12-03', text: 'Hello' });
+    const kinds = (names: string[]) =>
+      mock
+        .page({ query: { kinds: names }, limit: 50, zone: 'UTC' })
+        .days.flatMap((d) => d.rows.map((r) => `${r.item.module}:${r.kind}`));
+    expect(kinds(['todo:deleted'])).toEqual(['todo:deleted']);
+    expect(kinds(['journal:deleted'])).toEqual([]);
+    expect(kinds(['deleted'])).toEqual(['todo:deleted']);
+    expect(kinds(['journal:written', 'todo:created']).sort()).toEqual([
+      'journal:written',
+      'todo:created',
+    ]);
+  });
+
   it('says what happened today in a sentence', () => {
     const mock = createActivityRowsMock();
     const empty = mock.handle('activity_summary', { zone: 'UTC' }) as { sentence: string };
@@ -82,5 +103,60 @@ describe('the mock beyond the fixtures', () => {
     const page = mock.page({ query: {}, limit: 200, zone: 'UTC' });
     expect(page.days.length).toBeGreaterThan(3);
     expect(page.top).toBe(page.days[0]?.rows[0]?.key);
+  });
+});
+
+describe('the sample week', () => {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const at = (h: number) => new Date(2026, 11, 4, h, 7).getTime();
+  const sample = (now: number) => {
+    const mock = createActivityRowsMock({ sample: true, now: () => now });
+    const todo = createTodoMock();
+    const journal = createJournalMock();
+    seedSampleItems(todo, journal, now);
+    return { mock, todo, journal };
+  };
+
+  it('never has a row after now, so a row made now is the newest', () => {
+    for (const h of [0, 3, 9, 10, 23]) {
+      const now = at(h);
+      const { mock } = sample(now);
+      expect(
+        mock.rows.filter((r) => r.at > now),
+        `at ${h}:07`,
+      ).toEqual([]);
+      const top = mock.page({ query: {}, limit: 1, zone }).top as string;
+      mock.addNow('New');
+      expect((mock.page({ query: {}, limit: 1, zone }).top as string) > top, `at ${h}:07`).toBe(
+        true,
+      );
+    }
+  });
+
+  it('names only Tasks and Entries the Todo and Journal mocks hold, so Open lands on them', () => {
+    const { mock, todo, journal } = sample(at(11));
+    const tasks = new Map(todo.exportDocs().map((d) => [d.id, d.values.title]));
+    const entries = new Map(journal.exportDocs().map((d) => [d.id, d.values]));
+    for (const r of mock.rows) {
+      if (r.status === 'deleted') continue;
+      if (r.item.entity === 'task') expect(tasks.get(r.item.id), r.item.id).toBe(r.title);
+      if (r.item.entity === 'entry') {
+        const entry = entries.get(r.item.id);
+        expect(entry, r.item.id).toBeDefined();
+        expect(String(entry?.body).startsWith(r.title.replace('…', '')), r.item.id).toBe(true);
+        if (r.date) expect(entry?.page_date, r.item.id).toBe(r.date);
+      }
+    }
+  });
+
+  it('writes today as many Entries as the Journal has for today', () => {
+    const now = at(11);
+    const { mock, journal } = sample(now);
+    const written = mock.rows.filter(
+      (r) => r.kind === 'written' && dayIn(r.at, zone) === dayIn(now, zone),
+    );
+    const today = journal.exportDocs().filter((d) => d.values.page_date === pageDateOf(now, 0));
+    expect(written).toHaveLength(today.length);
+    expect(written.every((r) => r.date === pageDateOf(now, 0))).toBe(true);
   });
 });

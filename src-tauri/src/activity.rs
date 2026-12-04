@@ -45,7 +45,8 @@ pub struct ActivityItem {
 pub struct ActivityQuery {
     /// Modules to read; empty is all.
     pub modules: Vec<String>,
-    /// Kinds to keep; none keeps every kind that is not hidden by default.
+    /// Kinds to keep, as `module:kind` (`todo:deleted`) or a bare kind for every Module; none keeps
+    /// every kind that is not hidden by default.
     pub kinds: Option<Vec<String>>,
     /// Devices (by id) to keep; empty is all.
     pub devices: Vec<String>,

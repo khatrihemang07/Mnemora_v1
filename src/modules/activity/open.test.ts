@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { openPathOf } from './open';
 
-const row = (module: string, link: string | null) => ({
+const row = (module: string, link: string | null, entity = 'x', date: string | null = null) => ({
   link,
-  item: { module, entity: 'x', id: 'i' },
+  date,
+  item: { module, entity, id: 'i' },
 });
 
 describe('openPathOf', () => {
@@ -21,5 +22,20 @@ describe('openPathOf', () => {
     expect(openPathOf(row('ai', null), never)).toBe('/ai');
     expect(openPathOf(row('settings', null), never)).toBe('/settings');
     expect(openPathOf(row('unknown', null), never)).toBe('/');
+  });
+
+  it('takes a Journal Entry to its Page and Entry through the Journal’s link handler', () => {
+    const seen: string[] = [];
+    const path = openPathOf(row('journal', null, 'entry', '2026-12-03'), (link) => {
+      seen.push(link);
+      return '/journal';
+    });
+    expect(path).toBe('/journal');
+    expect(seen).toEqual(['mnemora://journal?date=2026-12-03&entry=i']);
+  });
+
+  it('opens just the Journal for an Entry with no Page date', () => {
+    const never = (): '/' => '/';
+    expect(openPathOf(row('journal', null, 'entry', null), never)).toBe('/journal');
   });
 });

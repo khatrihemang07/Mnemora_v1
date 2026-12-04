@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { ActivityRowView } from '../ipc/bindings';
 import {
   changeParts,
+  historySubtitle,
   isConflict,
   kindLabel,
   moduleLabel,
   originText,
+  smallPrint,
   stampText,
   tagsOf,
   timeText,
@@ -125,5 +127,27 @@ describe('a History line’s small print', () => {
     expect(originText(row({ this_device: false, device: 'Phone', source: 'widget' }))).toBe(
       'Phone · widget · via Sync',
     );
+  });
+});
+
+describe('spaced separators', () => {
+  it('puts a space each side of the dot in the panel’s line', () => {
+    expect(historySubtitle('todo', 2)).toBe('Todo · History · 2 changes');
+    expect(historySubtitle('journal', 1)).toBe('Journal · History · 1 change');
+    expect(historySubtitle('ai', 0)).toBe('AI · History');
+  });
+
+  it('puts a space each side of the dot in a History line’s small print', () => {
+    const now = new Date(2026, 11, 4, 12, 30);
+    expect(smallPrint(row({ at: new Date(2026, 11, 4, 9, 40).getTime() }), now, '24h')).toBe(
+      '09:40',
+    );
+    expect(
+      smallPrint(
+        row({ at: new Date(2026, 11, 4, 9, 40).getTime(), this_device: false, device: 'Pixel 8' }),
+        now,
+        '24h',
+      ),
+    ).toBe('09:40 · Pixel 8 · via Sync');
   });
 });

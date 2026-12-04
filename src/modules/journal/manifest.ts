@@ -4,6 +4,7 @@ import PenLine from '~icons/lucide/pen-line';
 import Search from '~icons/lucide/search';
 import { shortcutLabel } from '../../lib/platform';
 import type { ModuleContext, ModuleManifest } from '../../lib/router';
+import { openJournalLink } from './deep-link';
 import { requestCompose, requestGoToDate } from './launcher.svelte';
 import { requestSearch } from './search.svelte';
 
@@ -20,6 +21,8 @@ export const journalManifest: ModuleManifest = {
   accentVar: '--hue-journal',
   routes: [{ path: '/journal', component: () => import('./JournalPage.svelte') }],
   nav: { order: 20 },
+  // Activity's Open: mnemora://journal?date=...&entry=...
+  openLink: openJournalLink,
   homeCard: () => import('./HomeCard.svelte'),
   settingsSection: {
     label: 'Journal',

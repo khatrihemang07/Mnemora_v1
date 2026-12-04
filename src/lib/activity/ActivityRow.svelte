@@ -3,7 +3,7 @@
   (as it was then) in muted text, the time at the right and the tags under it, muted, only the ones
   that are not the default. A deleted item's title is struck through and tagged "deleted"; a Conflict
   row is tinted with a Resolve link. Click or Enter selects it (the page opens that item's History).
-  `nested` is a row inside an expanded burst; `selected` rings the row whose History is open.
+  `nested` is a row inside an expanded burst; `selected` shades the one row whose History is open (the stronger Active shade, so a hovered row never reads as a second selection).
 -->
 <script lang="ts">
   import type { ActivityKind, ActivityRowView } from '../ipc/bindings';
@@ -59,8 +59,8 @@
   data-module={row.item.module}
   aria-pressed={onselect ? selected : undefined}
   class="flex items-start gap-3 rounded-sm px-2 py-2 transition-colors duration-(--dur) ease-out
-    {nested ? 'ml-6' : ''} {onselect ? 'cursor-pointer hover:bg-hover' : ''}
-    {selected ? 'bg-hover' : ''}
+    {nested ? 'ml-6' : ''} {onselect ? 'cursor-pointer' : ''}
+    {selected ? 'bg-active' : onselect ? 'hover:bg-hover' : ''}
     {conflict ? 'bg-[color-mix(in_oklch,var(--warning)_14%,transparent)]' : ''}"
   style="--h: var({hueOf(row.item.module)})"
   onclick={() => onselect?.(row)}

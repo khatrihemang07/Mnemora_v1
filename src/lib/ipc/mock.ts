@@ -77,8 +77,10 @@ import { mockIPC } from '@tauri-apps/api/mocks';
 import type { AppError, DeviceSettings, JsonValue, SettingsChange } from './bindings';
 import { events } from './bindings';
 import { createActivityRowsMock } from './mock-activity';
+import { seedSampleItems } from './mock-activity-seed';
 import { createAiMock } from './mock-ai';
 import { createJournalMock } from './mock-journal';
+import { keep, loadKept } from './mock-persist';
 import { createSyncMock } from './mock-sync';
 import {
   type Event as ActivityLine,
@@ -161,6 +163,8 @@ export async function installMock() {
   const values: Record<string, JsonValue> = Object.fromEntries(
     Object.entries(DEFS).map(([k, d]) => [k, d.default]),
   );
+  // Activity's filters and explainer stay across a reload, as they do on a real device.
+  Object.assign(values, loadKept(localStorage));
   const device: DeviceSettings = {
     sidebar: { width: 248, rail: false, todo_open: null },
     log_level: 'info',
@@ -193,11 +197,17 @@ export async function installMock() {
   };
 
   const todo = createTodoMock((key) => values[key]);
-  // The Activity page's rows: a sample week, made once.
+  // The Activity page's rows: a sample week, made once, about Tasks and Entries the two mocks hold.
+  seedSampleItems(todo, journal, Date.now());
   const timeline = createActivityRowsMock({ sample: true });
   timeline.onchange.current = () => void events.activityChangedEvent.emit();
   (window as unknown as { __activityMock: unknown }).__activityMock = {
-    add: (title?: string, kind?: string) => timeline.addNow(title, kind),
+    // The row is about a real Task of the Todo mock, so Open lands on it.
+    add: (title = 'Buy oat milk', kind?: string) => {
+      const task = todo.handle('todo_task_create', { title, listId: null }) as { id: string };
+      void events.todoChangedEvent.emit();
+      timeline.addNow(title, kind, task.id);
+    },
     empty: () => {
       timeline.reset();
       void events.activityChangedEvent.emit();
@@ -436,6 +446,7 @@ export async function installMock() {
             if (problem) throw err('validation', `${c.key} ${problem}`);
           }
           for (const c of changes) values[c.key] = JSON.parse(JSON.stringify(c.value));
+          keep(localStorage, values);
           // Saving the tabs marks them as edited, like Rust.
           if (changes.some((c) => c.key === 'core.phone_tabs'))
             values['core.phone_tabs_edited'] = true;

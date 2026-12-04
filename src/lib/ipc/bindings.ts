@@ -612,7 +612,10 @@ export type ActivityPage = {
 export type ActivityQuery = {
 	/**  Modules to read; empty is all. */
 	modules?: string[],
-	/**  Kinds to keep; none keeps every kind that is not hidden by default. */
+	/**
+	 *  Kinds to keep, as `module:kind` (`todo:deleted`) or a bare kind for every Module; none keeps
+	 *  every kind that is not hidden by default.
+	 */
 	kinds?: string[] | null,
 	/**  Devices (by id) to keep; empty is all. */
 	devices?: string[],
