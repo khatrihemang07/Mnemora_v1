@@ -4,6 +4,8 @@
 //! nets out undos and applies the filters. The raw log never leaves Rust.
 
 pub mod engine;
+pub mod page;
+pub mod summary;
 pub mod text;
 pub mod tool;
 
@@ -15,6 +17,7 @@ use crate::error::AppResult;
 use crate::hlc;
 
 pub use engine::{Activity, Query};
+pub use page::{Cursor, Page, page};
 
 /// A Task, List or Entry: what a row is about, and what a History shows.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -28,7 +31,7 @@ pub struct ItemRef {
 }
 
 /// Where an item stands now.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "snake_case")]
 pub enum Status {
     /// An open Task.

@@ -320,6 +320,15 @@ impl Module for CoreModule {
         // Set when the tabs are saved from Settings: a saved value without it was only ever
         // pinned by an upgrade, so a Module arriving later may still add its tab.
         reg.register_device(m, "phone_tabs_edited", json!(false), validate::boolean());
+        // The Activity page's filters (JSON text) and whether its first-open explainer was
+        // dismissed: per device, like the page's other looks (#116).
+        reg.register_device(m, "activity_filters", json!(""), validate::text(4000));
+        reg.register_device(
+            m,
+            "activity_explainer_seen",
+            json!(false),
+            validate::boolean(),
+        );
         // Ids of Modules switched off. A list of the exceptions, so a new Module is on by default.
         reg.register(m, "disabled_modules", json!([]), validate::string_list(64));
         // Ids of default-off Modules the user opted into. Enabled = (default on and not in

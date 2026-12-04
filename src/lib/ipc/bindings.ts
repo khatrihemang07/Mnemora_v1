@@ -5,6 +5,15 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 
 /** Commands */
 export const commands = {
+	/**
+	 *  A page of Activity, newest first, in days of the client's `zone`. `cursor` is the previous
+	 *  page's `next`; `limit` is how many rows (at most 200).
+	 */
+	activityPage: (query: ActivityQuery, cursor: string | null, limit: number, zone: string) => typedError<ActivityTimeline, AppError>(__TAURI_INVOKE("activity_page", { query, cursor, limit, zone })),
+	/**  What the filters offer. */
+	activityOptions: () => typedError<ActivityOptions, AppError>(__TAURI_INVOKE("activity_options")),
+	/**  One sentence of what was done today, in the client's `zone`. */
+	activitySummary: (zone: string) => typedError<ActivitySummary, AppError>(__TAURI_INVOKE("activity_summary", { zone })),
 	/**  All Settings values plus the schema (defaults) of every key. */
 	settingsGetAll: () => typedError<SettingsSnapshot, AppError>(__TAURI_INVOKE("settings_get_all")),
 	/**  Saves a batch atomically. Emits `SettingsChangedEvent` on success. */
@@ -496,6 +505,7 @@ export const commands = {
 
 /** Events */
 export const events = {
+	activityChangedEvent: makeEvent<ActivityChangedEvent>("activity-changed-event"),
 	aiChangedEvent: makeEvent<AiChangedEvent>("ai-changed-event"),
 	aiRunEvent: makeEvent<AiRunEvent>("ai-run-event"),
 	journalChangedEvent: makeEvent<JournalChangedEvent>("journal-changed-event"),
@@ -513,6 +523,33 @@ export const events = {
 };
 
 /* Types */
+/**
+ *  Activity gained rows (this device wrote to the change log, or another device's changes were
+ *  applied): the Activity page, the Home card and any open History read again. Sent once per
+ *  burst of writes.
+ */
+export type ActivityChangedEvent = null;
+
+/**  One local day of the page. */
+export type ActivityDay = {
+	/**  `YYYY-MM-DD`. */
+	date: string,
+	/**  `Wed`. */
+	weekday: string,
+	/**  Its rows, newest first. */
+	rows: ActivityRowView[],
+};
+
+/**  A device the filters can name. */
+export type ActivityDevice = {
+	/**  Its id. */
+	id: string,
+	/**  What it is called. */
+	name: string,
+	/**  The one showing this. */
+	this_device: boolean,
+};
+
 /**  Whose events to show. */
 export type ActivityFilter = 
 /**  Every device's. */
@@ -524,10 +561,44 @@ export type ActivityFilter =
 /**  Its id. */
 id: string };
 
+/**  An item: what a row is about. */
+export type ActivityItem = {
+	/**  The owning Module's id. */
+	module: string,
+	/**  The kind of item (`task`, `list`, `entry`). */
+	entity: string,
+	/**  The item's id. */
+	id: string,
+};
+
+/**  A Module the filters can name. */
+export type ActivityKind = {
+	/**  The Module's id. */
+	module: string,
+	/**  The kind's name. */
+	kind: string,
+	/**  What the filter shows. */
+	label: string,
+	/**  Left out unless asked for. */
+	hidden: boolean,
+};
+
 /**  Where a line can take the person. */
 export type ActivityLink = 
 /**  To the Conflicts tab. */
 "conflicts";
+
+/**  What the filters offer. */
+export type ActivityOptions = {
+	/**  Modules that describe Activity, in order. */
+	modules: string[],
+	/**  Every kind, hidden ones too. */
+	kinds: ActivityKind[],
+	/**  This device and the paired ones. */
+	devices: ActivityDevice[],
+	/**  The sources. */
+	sources: ActivitySource[],
+};
 
 /**  A page of the log. */
 export type ActivityPage = {
@@ -535,6 +606,26 @@ export type ActivityPage = {
 	rows: ActivityRow[],
 	/**  Pass this back for the next (older) page; `None` at the end. */
 	next: string | null,
+};
+
+/**  What the Activity page asks for. Every field narrows; none means no narrowing. */
+export type ActivityQuery = {
+	/**  Modules to read; empty is all. */
+	modules?: string[],
+	/**  Kinds to keep; none keeps every kind that is not hidden by default. */
+	kinds?: string[] | null,
+	/**  Devices (by id) to keep; empty is all. */
+	devices?: string[],
+	/**  Sources to keep: `widget`, `quick_add`, `automatic`, `sync`; empty is all. */
+	sources?: string[],
+	/**  Only this item's rows: its History. */
+	item?: ActivityItem | null,
+	/**  Words every row must hold in its line, excerpt or title. */
+	words?: string | null,
+	/**  First day, `YYYY-MM-DD` in the client's zone. */
+	from?: string | null,
+	/**  Last day, `YYYY-MM-DD` in the client's zone. */
+	to?: string | null,
 };
 
 /**  One line of the log. */
@@ -556,6 +647,64 @@ export type ActivityRow = {
 	breakdown: string | null,
 	/**  Where the line leads. */
 	link: ActivityLink | null,
+};
+
+/**  One row of the page, ready to draw. */
+export type ActivityRowView = {
+	/**  A place in the newest-first order that no other row shares; what "N new" compares. */
+	key: string,
+	/**  What it is about. */
+	item: ActivityItem,
+	/**  The Module's kind, such as `done`. */
+	kind: string,
+	/**  When it was done, UTC milliseconds. */
+	at: number,
+	/**  What changed, as it was then. */
+	line: string,
+	/**  A passage of text: an Entry's start or edit, a Comment's snippet. */
+	excerpt: string | null,
+	/**  The item's current title. */
+	title: string,
+	/**  The Page date or Due date it touches, `YYYY-MM-DD`. */
+	date: string | null,
+	/**  Where the item stands now. */
+	status: Status,
+	/**  The device that made it. */
+	device_id: string,
+	/**  What that device is called. */
+	device: string,
+	/**  Made on the device showing this. */
+	this_device: boolean,
+	/**  `widget`, `quick_add` or `automatic`, when it was not typed in the app. */
+	source: string | null,
+	/**  The item existed before the log did: an "Already existed" row. */
+	existed: boolean,
+	/**  Where opening it goes, when it has a place. */
+	link: string | null,
+};
+
+/**  A source the filters can name. */
+export type ActivitySource = {
+	/**  The value a query names. */
+	id: string,
+	/**  What the filter shows. */
+	label: string,
+};
+
+/**  The Home card's sentence. */
+export type ActivitySummary = {
+	/**  "Today: 2 Entries written, 5 Tasks done." */
+	sentence: string,
+};
+
+/**  A page of Activity, newest first. */
+export type ActivityTimeline = {
+	/**  Days, newest first. A day continues on the next page when it was cut. */
+	days: ActivityDay[],
+	/**  Pass this as the cursor for the next page; none at the end. */
+	next: string | null,
+	/**  The newest row of the log under the query (first page only): "N new" counts from it. */
+	top: string | null,
 };
 
 /**
@@ -1418,6 +1567,10 @@ export type LookAndFeel = {
 	phone_tabs?: string[] | null,
 	/**  The tabs were saved from Settings (an upgrade only pins them). */
 	phone_tabs_edited?: boolean | null,
+	/**  The Activity page's filters, as the JSON the page keeps them in. */
+	activity_filters?: string | null,
+	/**  The Activity page's first-open explainer was dismissed on this device. */
+	activity_explainer_seen?: boolean | null,
 };
 
 /**  The Models a Provider offers that match a search, or why it could not be asked. */
@@ -2214,6 +2367,19 @@ export type Span = {
 	/**  Whether it matched the search. */
 	matched: boolean,
 };
+
+/**  Where an item stands now. */
+export type Status = 
+/**  An open Task. */
+"open" | 
+/**  A done Task. */
+"done" | 
+/**  A Task marked Won't do. */
+"wont" | 
+/**  Deleted: its rows stay, marked. */
+"deleted" | 
+/**  Nothing to say (an Entry or a List that exists). */
+"none";
 
 /**  Why a Step's reply ended. */
 export type StopReason = 

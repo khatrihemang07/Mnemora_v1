@@ -311,7 +311,7 @@ fn days_of(lines: &[(&str, Value)]) -> Vec<Value> {
 }
 
 /// `Wed` for `2026-12-02`: the Model is given the weekday, never left to work it out.
-fn weekday_of(day: &str) -> String {
+pub fn weekday_of(day: &str) -> String {
     text::day_text(day)
         .split_once(' ')
         .map_or_else(String::new, |(weekday, _)| weekday.to_owned())

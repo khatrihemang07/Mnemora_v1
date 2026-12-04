@@ -37,10 +37,11 @@ use tempfile::TempDir;
 use crate::state::{AppState, lock};
 use crate::widget::signal::WidgetSignal;
 use crate::{
-    AiChangedEvent, AiRunEvent, JournalChangedEvent, JournalEntryDeletedEvent, LinkOpenedEvent,
-    SettingsChangedEvent, SyncActivityEvent, SyncConflictsEvent, SyncNewConflictsEvent,
-    SyncPairingEvent, SyncPeersEvent, TodoChangedEvent, TodoListsMergedEvent, TodoTaskDeletedEvent,
-    ai, commands, editing, journal, links, modules, settings_store, sync, sync_conflicts, todo,
+    ActivityChangedEvent, AiChangedEvent, AiRunEvent, JournalChangedEvent,
+    JournalEntryDeletedEvent, LinkOpenedEvent, SettingsChangedEvent, SyncActivityEvent,
+    SyncConflictsEvent, SyncNewConflictsEvent, SyncPairingEvent, SyncPeersEvent, TodoChangedEvent,
+    TodoListsMergedEvent, TodoTaskDeletedEvent, activity, ai, commands, editing, journal, links,
+    modules, settings_store, sync, sync_conflicts, todo,
 };
 
 /// The wall clock a [`TestApp`] stamps its change-log records with: the system clock plus a
@@ -146,8 +147,6 @@ impl TestApp {
         let widgets = Arc::new(WidgetSignal::silent());
         crate::widget::signal::follow_settings(&bus, &widgets);
         let sync = SyncRuntime::new();
-        let changes = sync.local_changes();
-        db::on_change_log_write(&conn, move || changes.notify_one()).unwrap();
         let ai = crate::ai::AiRuntime::new(paths.config_dir.join(crate::AI_KEYS_DIR));
         let state = AppState {
             env: Environment::Production,
@@ -175,6 +174,10 @@ impl TestApp {
             .unwrap();
         // Typed events can only be emitted once mounted, as in the real app.
         specta_builder_for!(MockRuntime).mount_events(&app);
+        {
+            let state = app.state::<AppState>();
+            crate::watch_change_log(&lock(&state.db), &state.sync, app.handle().clone()).unwrap();
+        }
         crate::follow_remote(&bus, app.handle().clone(), &widgets);
         // As in `setup`: Settings changes reach the UI as a typed event.
         let handle = app.handle().clone();

@@ -65,6 +65,14 @@ impl Activity {
             .collect()
     }
 
+    /// Every kind with the Module that describes it, hidden ones too, in Module order.
+    pub fn kinds_by_module(&self) -> Vec<(&'static str, KindSpec)> {
+        self.describers
+            .iter()
+            .flat_map(|d| d.kinds().iter().map(|k| (d.module(), *k)))
+            .collect()
+    }
+
     fn describer(&self, module: &str) -> Option<&dyn Describer> {
         self.describers
             .iter()

@@ -12,7 +12,6 @@ use mnemora_ai::{
     Steering,
 };
 use mnemora_core::activity::tool::ActivityTool;
-use mnemora_core::activity::{Activity, Devices};
 use mnemora_core::db::physical_now;
 use mnemora_core::error::{AppError, ErrorCode};
 use mnemora_core::tool::{Tool, is_enabled};
@@ -689,17 +688,11 @@ pub(crate) fn offered_tools_in(
         }
     }
     tools.push(Box::new(ActivityTool));
-    let activity = Activity::new(modules.iter().filter_map(|m| m.activity()).collect());
-    let mut names: Vec<(String, String)> = mnemora_sync::list_peers(conn)?
-        .into_iter()
-        .map(|peer| (peer.id, peer.name))
-        .collect();
-    names.push((mnemora_core::hlc::device_id(conn)?, my_name.to_owned()));
     Ok(mnemora_ai::Toolset {
         tools,
         off,
-        activity,
-        devices: Devices::new(names),
+        activity: crate::activity::engine(modules),
+        devices: crate::activity::device_names(conn, my_name)?,
     })
 }
 
