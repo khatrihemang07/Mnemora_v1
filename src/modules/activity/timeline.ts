@@ -136,6 +136,20 @@ export function withChangedRows<T extends { days: ActivityDay[] }>(
 }
 
 /**
+ * `data` (what the cache holds now) with every row `head` shows differently put as it is there, or
+ * `data` itself when none differs. For a cache update: the pages read while the head arrived may
+ * already be newer than the ones the page last drew, and must never be put back.
+ */
+export function dataWithChangedRows<D extends { pages: { days: ActivityDay[] }[] }>(
+  data: D | undefined,
+  head: { days: ActivityDay[] },
+): D | undefined {
+  if (!data) return data;
+  const pages = withChangedRows(data.pages, head);
+  return pages === data.pages ? data : { ...data, pages };
+}
+
+/**
  * Whether the newest page no longer holds a row the snapshot shows (Empty, Undo, a sync took it
  * away). Rows that only slid off the end of a full page do not count. Gone rows must not stay on
  * screen, so unlike added rows (a pill) they refresh the list even when it is scrolled.

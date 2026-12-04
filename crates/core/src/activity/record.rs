@@ -20,6 +20,7 @@ impl Row {
             at: record.at,
             clock: record.clock,
             record: record.origin.clone(),
+            part: 0,
             undo_of: record.undo_of.clone(),
             line,
             excerpt: None,

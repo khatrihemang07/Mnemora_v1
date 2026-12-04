@@ -15,13 +15,14 @@ const FIRST_WINDOW_MS: i64 = 7 * 24 * 3_600_000;
 const GROWTH: i64 = 4;
 
 /// A row's place in the newest-first order: when it was done, then its clock, device and
-/// sequence. Rows never tie, so a page after a cursor is stable while rows arrive above it.
+/// sequence, then which of its record's rows it is. Rows never tie, so a page after a cursor is stable while rows arrive above it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Cursor {
     at: i64,
     clock: Timestamp,
     device: String,
     seq: i64,
+    part: u16,
 }
 
 impl Cursor {
@@ -32,6 +33,7 @@ impl Cursor {
             clock: row.clock,
             device: row.record.device.clone(),
             seq: row.record.seq,
+            part: row.part,
         }
     }
 
@@ -39,35 +41,38 @@ impl Cursor {
     /// as places.
     pub fn encode(&self) -> String {
         format!(
-            "{:015}.{:015}.{:010}.{}.{:012}",
-            self.at, self.clock.ms, self.clock.counter, self.device, self.seq
+            "{:015}.{:015}.{:010}.{}.{:012}.{:05}",
+            self.at, self.clock.ms, self.clock.counter, self.device, self.seq, self.part
         )
     }
 
     /// Reads what [`encode`](Self::encode) made, or `None` for anything else.
     pub fn decode(text: &str) -> Option<Self> {
-        let mut parts = text.splitn(5, '.');
+        let mut parts = text.splitn(6, '.');
         let at = parts.next()?.parse().ok()?;
         let ms = parts.next()?.parse().ok()?;
         let counter = parts.next()?.parse().ok()?;
         let device = parts.next()?.to_owned();
         let seq = parts.next()?.parse().ok()?;
+        let part = parts.next()?.parse().ok()?;
         Some(Self {
             at,
             clock: Timestamp { ms, counter },
             device,
             seq,
+            part,
         })
     }
 }
 
 impl Ord for Cursor {
     fn cmp(&self, other: &Self) -> Ordering {
-        (self.at, self.clock, &self.device, self.seq).cmp(&(
+        (self.at, self.clock, &self.device, self.seq, self.part).cmp(&(
             other.at,
             other.clock,
             &other.device,
             other.seq,
+            other.part,
         ))
     }
 }
@@ -152,6 +157,7 @@ mod tests {
             clock: Timestamp { ms: at, counter: 0 },
             device: device.into(),
             seq,
+            part: 0,
         }
     }
 
@@ -163,6 +169,18 @@ mod tests {
         assert!(older < newer);
         assert!(older.encode() < newer.encode());
         assert_eq!(Cursor::decode("nonsense"), None);
+    }
+
+    #[test]
+    fn two_rows_of_one_record_have_two_places() {
+        let first = cursor(5, "a", 1);
+        let second = Cursor {
+            part: 1,
+            ..first.clone()
+        };
+        assert!(first < second);
+        assert!(first.encode() < second.encode());
+        assert_eq!(Cursor::decode(&second.encode()), Some(second));
     }
 
     #[test]

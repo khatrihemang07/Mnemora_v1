@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ActivityDay, ActivityRowView } from '../../lib/ipc/bindings';
 import {
+  dataWithChangedRows,
   itemsOf,
   localDate,
   mergeDays,
@@ -173,5 +174,28 @@ describe('withChangedRows', () => {
     const pages = [page(waiting)];
     expect(withChangedRows(pages, page(row('z', T + 1)))).toBe(pages);
     expect(withChangedRows(pages, page(waiting))).toBe(pages);
+  });
+});
+
+describe('dataWithChangedRows', () => {
+  const page = (...rows: ReturnType<typeof row>[]) => ({
+    days: [day('2026-12-03', rows)],
+    next: null,
+  });
+  const waiting = { ...row('b', T), kind: 'conflict', conflict: 'c1', line: 'waiting for you' };
+  const settled = { ...waiting, conflict: null, line: 'Merged both versions' };
+
+  it('corrects the pages the cache holds now, so a list read again is never put back', () => {
+    // The page drew [b]; the list was then read again and holds the new row n above it.
+    const current = { pages: [page(row('n', T + 1), waiting)], pageParams: [null] };
+    const next = dataWithChangedRows(current, page(row('n', T + 1), settled));
+    expect(next?.pages[0]?.days[0]?.rows).toEqual([row('n', T + 1), settled]);
+    expect(next?.pageParams).toBe(current.pageParams);
+  });
+
+  it('returns the same data when nothing differs, and nothing for no data', () => {
+    const current = { pages: [page(waiting)], pageParams: [null] };
+    expect(dataWithChangedRows(current, page(waiting))).toBe(current);
+    expect(dataWithChangedRows(undefined, page(waiting))).toBeUndefined();
   });
 });

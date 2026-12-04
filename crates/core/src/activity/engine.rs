@@ -143,6 +143,7 @@ impl Activity {
             }
             rows.extend(added);
         }
+        number_parts(&mut rows);
         Ok(Some(rows))
     }
 
@@ -253,6 +254,24 @@ impl Activity {
 /// One item's rows without the Undos and what they undid: a toast Undo cancels the change it
 /// reverses. The undone record may be older than the range, so this runs over the item's whole
 /// log.
+/// Numbers the rows one record makes, so no two rows of an item share a place in the log. The
+/// first listed gets the highest number: a newest-first page then lists them in the order the
+/// Module gave them.
+fn number_parts(rows: &mut [Row]) {
+    let mut left: BTreeMap<(String, i64), u16> = BTreeMap::new();
+    for row in rows.iter() {
+        *left
+            .entry((row.record.device.clone(), row.record.seq))
+            .or_insert(0) += 1;
+    }
+    for row in rows {
+        if let Some(n) = left.get_mut(&(row.record.device.clone(), row.record.seq)) {
+            *n -= 1;
+            row.part = *n;
+        }
+    }
+}
+
 fn net_undos(rows: Vec<Row>) -> Vec<Row> {
     let undone: HashSet<RecordRef> = rows.iter().filter_map(|r| r.undo_of.clone()).collect();
     rows.into_iter()
@@ -382,9 +401,11 @@ mod tests {
                 .to_owned();
             Ok(records
                 .into_iter()
-                .map(|r| {
+                .flat_map(|r| {
+                    // A record whose snapshot has `also` makes a second row of its own.
+                    let also = r.snapshot["also"].as_str().map(str::to_owned);
                     let existed = r.backfilled && r.op == "create";
-                    Row {
+                    let row = Row {
                         item: item.clone(),
                         kind: match r.op.as_str() {
                             "create" => "made",
@@ -394,6 +415,7 @@ mod tests {
                         at: r.existed_at.unwrap_or(r.at),
                         clock: r.clock,
                         record: r.origin,
+                        part: 0,
                         undo_of: r.undo_of,
                         line: r.snapshot["line"].as_str().unwrap_or_default().to_owned(),
                         excerpt: r.snapshot["excerpt"].as_str().map(str::to_owned),
@@ -406,7 +428,13 @@ mod tests {
                         backfilled: r.backfilled,
                         link: None,
                         conflict: None,
-                    }
+                    };
+                    let second = also.map(|line| Row {
+                        kind: "changed",
+                        line,
+                        ..row.clone()
+                    });
+                    std::iter::once(row).chain(second)
                 })
                 .collect())
         }
@@ -454,6 +482,7 @@ mod tests {
                     at: rec.record.at,
                     clock: rec.record.clock,
                     record: rec.record.origin,
+                    part: 0,
                     undo_of: None,
                     line: "a note".into(),
                     excerpt: None,
@@ -523,6 +552,26 @@ mod tests {
             params![at],
         )
         .unwrap();
+    }
+
+    #[test]
+    fn the_rows_one_record_makes_each_have_a_place_of_their_own() {
+        let conn = migrated();
+        put(&conn, "a", ChangeOp::Create, "first", 1_000);
+        conn.execute(
+            "UPDATE change_log SET snapshot = json_set(snapshot, '$.also', 'second')",
+            [],
+        )
+        .unwrap();
+        let rows = activity()
+            .rows(&conn, &me(&conn), &query(0, 10_000))
+            .unwrap();
+        assert_eq!(lines(&rows), ["first", "second"]);
+        let places: HashSet<_> = rows
+            .iter()
+            .map(|r| crate::activity::page::Cursor::of(r).encode())
+            .collect();
+        assert_eq!(places.len(), 2, "two rows of one record share a place");
     }
 
     fn query(from: i64, to: i64) -> Query {

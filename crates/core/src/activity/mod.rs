@@ -77,6 +77,10 @@ pub struct Row {
     pub clock: hlc::Timestamp,
     /// The record it comes from.
     pub record: RecordRef,
+    /// Which of the rows one record makes this is, counting down to 0 in the order the Module
+    /// lists them (a question that branched is an "asked" row and a "branched" row of one record).
+    /// It keeps every row's place in the log its own.
+    pub part: u16,
     /// The record it reverses, when it is an Undo.
     pub undo_of: Option<RecordRef>,
     /// What changed, as the person reads it, with the values as they were then.

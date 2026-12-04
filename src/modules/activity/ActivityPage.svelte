@@ -53,6 +53,7 @@
   import { openPathOf } from './open';
   import { activityHeadQuery, activityListQuery } from './queries';
   import {
+    dataWithChangedRows,
     estimate,
     itemsOf,
     localDate,
@@ -142,7 +143,11 @@
   const removed = $derived(!!first && !!head.data && removesRows(first, head.data));
   // At the top the new rows slide in at once; scrolled down the pill waits to be asked, but only
   // for rows that were added.
+  // Every new head result is another chance: a burst of changes makes more than one, and the list
+  // may have been read between two of them, so the snapshot can still be behind the newest page
+  // with `stale` unchanged (still true) after the list was taken in.
   $effect(() => {
+    void head.dataUpdatedAt;
     if (!stale || (away && !removed)) return;
     untrack(() => {
       listRef?.releaseAnchor();
@@ -155,11 +160,12 @@
     const pages = list.data?.pages;
     const newest = head.data;
     if (!pages || !newest) return;
-    const fixed = withChangedRows(pages, newest);
-    if (fixed === pages) return;
+    if (withChangedRows(pages, newest) === pages) return;
+    // Corrected from what the cache holds when this runs, not from `pages`: a list that was just
+    // read again must not be put back to the rows it had.
     untrack(() =>
       client.setQueryData(activityListQuery(query).queryKey, (data: typeof list.data) =>
-        data ? { ...data, pages: fixed } : data,
+        dataWithChangedRows(data, newest),
       ),
     );
   });
