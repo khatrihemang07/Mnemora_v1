@@ -1,11 +1,13 @@
 /**
- * The Activity page's commands for the browser mock (`activity_page`, `activity_item`, `activity_options`,
- * `activity_summary`). It keeps a list of rows, a sample week like docs/design/activity-prototype.html
- * shows, and answers the three commands the way crates/core/src/activity and src-tauri/src/activity.rs
- * do: newest first, local days, a cursor on the last row's place, hidden kinds left out unless named,
- * Undo netted. `apply` makes rows from the steps of fixtures/activity-rules.json, which the Rust
- * commands run too (ADR 0009): change a rule in Rust and mock-activity.test.ts fails until this
- * follows. Dev only.
+ * The Activity page's commands for the browser mock (`activity_page`, `activity_item`,
+ * `activity_options`, `activity_summary`). It keeps a list of rows, a sample week like
+ * docs/design/activity-prototype.html shows, and answers the four commands the way
+ * crates/core/src/activity (engine, page, view, options, summary) does: newest first, local days,
+ * a cursor on the last row's place, hidden kinds left out unless named, Undo netted, each row with
+ * its kind's label and the rest of its line as detail. `apply` makes rows from the steps of
+ * fixtures/activity-rules.json, which the Rust command tests run too
+ * (src-tauri/src/activity_tests.rs, ADR 0009): change a rule in Rust and mock-activity.test.ts
+ * fails until this follows. Dev only.
  */
 import type {
   ActivityDay,
