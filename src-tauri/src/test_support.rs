@@ -430,6 +430,42 @@ impl std::ops::Index<usize> for Cluster {
     }
 }
 
+/// A Task's or Entry's History through `activity_item`: every row of it, newest first, as
+/// `(kind, line)`. An item that does not exist has none; any other error is the error's `code`.
+pub fn history_rows(
+    app: &TestApp,
+    module: &str,
+    entity: &str,
+    id: &Value,
+) -> Result<Vec<(String, String)>, Value> {
+    let page: Value = app
+        .invoke(
+            "activity_item",
+            serde_json::json!({
+                "item": { "module": module, "entity": entity, "id": id },
+                "cursor": null, "limit": 200, "zone": "UTC",
+            }),
+        )
+        .map_err(|e: Value| e["code"].clone())?;
+    Ok(page["days"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|d| d["rows"].as_array().cloned().unwrap_or_default())
+        .map(|r| {
+            (
+                r["kind"].as_str().unwrap_or_default().to_owned(),
+                r["line"].as_str().unwrap_or_default().to_owned(),
+            )
+        })
+        .collect())
+}
+
+/// A Task's History lines, newest first (see [`history_rows`]).
+pub fn task_history(app: &TestApp, id: &Value) -> Vec<(String, String)> {
+    history_rows(app, "todo", "task", id).unwrap()
+}
+
 /// The Tasks of a grouped view's `groups`, flattened in order. Overdue is left out (see
 /// `overdue_of`), so for Today this is what is due today.
 pub fn tasks_of(view: &Value) -> Value {

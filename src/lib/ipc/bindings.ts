@@ -10,6 +10,12 @@ export const commands = {
 	 *  page's `next`; `limit` is how many rows (at most 200).
 	 */
 	activityPage: (query: ActivityQuery, cursor: string | null, limit: number, zone: string) => typedError<ActivityTimeline, AppError>(__TAURI_INVOKE("activity_page", { query, cursor, limit, zone })),
+	/**
+	 *  One Task's or Entry's History: every row of the item, newest first, in days of the client's
+	 *  `zone`. Hidden kinds (reorders) stay out, as they did from the Task sheet's History. An item
+	 *  that does not exist has no rows. `cursor` is the previous page's `next`; `limit` is at most 200.
+	 */
+	activityItem: (item: ActivityItem, cursor: string | null, limit: number, zone: string) => typedError<ActivityTimeline, AppError>(__TAURI_INVOKE("activity_item", { item, cursor, limit, zone })),
 	/**  What the filters offer. */
 	activityOptions: () => typedError<ActivityOptions, AppError>(__TAURI_INVOKE("activity_options")),
 	/**  One sentence of what was done today, in the client's `zone`. */
@@ -280,8 +286,6 @@ export const commands = {
 	todoCommentDelete: (id: string) => typedError<null, AppError>(__TAURI_INVOKE("todo_comment_delete", { id })),
 	/**  Undoes `todo_comment_delete`. */
 	todoCommentRestore: (id: string, undo: boolean | null) => typedError<Comment, AppError>(__TAURI_INVOKE("todo_comment_restore", { id, undo })),
-	/**  A Task's History: readable lines built from the change log, newest first. */
-	todoTaskHistory: (id: string) => typedError<HistoryLine[], AppError>(__TAURI_INVOKE("todo_task_history", { id })),
 	/**
 	 *  Sets an open Task's Due date, time and Repeat, or clears them when all are none. A time
 	 *  without a date means today if it is still ahead and tomorrow otherwise; a Repeat without a date
@@ -1377,19 +1381,6 @@ date: string } |
 bucket: DueBucket } | 
 /**  The Inbox's "No date, in a List". */
 { kind: "no_date_in_list" };
-
-/**  One line of a Task's History. */
-export type HistoryLine = {
-	/**  When it happened: UTC milliseconds. */
-	at: number,
-	/**
-	 *  What kind of change: `create`, `done`, `skip`, `reopen`, `wont`, `delete`, `restore`,
-	 *  `list`, `date`, `time`, `repeat`, `priority`, `title` or `notes`. The UI picks an icon from it.
-	 */
-	kind: string,
-	/**  The readable line. */
-	text: string,
-};
 
 /**  One Entry found by a search. */
 export type Hit = {

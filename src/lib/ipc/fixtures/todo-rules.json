@@ -3812,6 +3812,31 @@
       }
     },
     {
+      "rule": "history.comments",
+      "name": "a Task's History holds its Comments' rows, and history_of picks the Task",
+      "history_of": 1,
+      "steps": [
+        { "op": "create", "title": "other" },
+        { "op": "create", "title": "a" },
+        { "op": "comment_add", "task": 1, "body": "Ring after lunch" },
+        { "op": "priority", "task": 1, "priority": 1 },
+        { "op": "comment_edit", "comment": 0, "body": "Ring before lunch" },
+        { "op": "comment_delete", "comment": 0 },
+        { "op": "comment_restore", "comment": 0 }
+      ],
+      "expect": {
+        "results": ["ok", "ok", "ok", "ok", "ok", "ok", "ok"],
+        "history": [
+          "Comment restored",
+          "Comment deleted",
+          "Comment edited",
+          "Priority P4 → P1",
+          "Commented",
+          "Created"
+        ]
+      }
+    },
+    {
       "rule": "comment.multiline",
       "name": "a comment may hold line breaks",
       "steps": [

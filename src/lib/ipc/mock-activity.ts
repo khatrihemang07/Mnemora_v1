@@ -1,5 +1,5 @@
 /**
- * The Activity page's commands for the browser mock (`activity_page`, `activity_options`,
+ * The Activity page's commands for the browser mock (`activity_page`, `activity_item`, `activity_options`,
  * `activity_summary`). It keeps a list of rows, a sample week like docs/design/activity-prototype.html
  * shows, and answers the three commands the way crates/core/src/activity and src-tauri/src/activity.rs
  * do: newest first, local days, a cursor on the last row's place, hidden kinds left out unless named,
@@ -19,7 +19,7 @@ import type {
   Status,
 } from './bindings';
 
-const COMMANDS = ['activity_page', 'activity_options', 'activity_summary'];
+const COMMANDS = ['activity_page', 'activity_item', 'activity_options', 'activity_summary'];
 
 const MIN = 60_000;
 const FAR_FUTURE = 4_102_444_800_000;
@@ -389,10 +389,20 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
       return plain(rows);
     },
     handles: (cmd: string) => COMMANDS.includes(cmd),
+    /** Whether the mock holds rows of its own about the item (the sample week's). */
+    has: (item: ActivityItem) =>
+      rows.some((r) => r.item.id === item.id && r.item.module === item.module),
     handle(cmd: string, a: Record<string, unknown>) {
       switch (cmd) {
         case 'activity_page':
           return page(a as Parameters<typeof page>[0]);
+        case 'activity_item':
+          return page({
+            query: { item: a.item as ActivityItem },
+            cursor: (a.cursor as string | null) ?? null,
+            limit: a.limit as number,
+            zone: a.zone as string,
+          });
         case 'activity_options':
           return optionsOf();
         default:

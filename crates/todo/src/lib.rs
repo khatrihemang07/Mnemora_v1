@@ -57,7 +57,6 @@ pub use capture::{QuickEdit, parse_text, quick_edit};
 pub use comment::{Comment, MAX_COMMENT_CHARS};
 pub use comment_service::{add_comment, comments, delete_comment, edit_comment, restore_comment};
 pub use error::TodoError;
-pub use history::{HistoryLine, task_history};
 pub use list::{
     AllView, DeleteChoice, ListDeletion, ListDone, ListEntry, ListView, MAX_LIST_NAME_CHARS,
     SidebarView, TodoList,

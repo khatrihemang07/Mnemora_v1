@@ -12,6 +12,7 @@ macro_rules! specta_builder_for {
             .disable_serde_phases()
             .commands(tauri_specta::collect_commands![
                 activity::activity_page,
+                activity::activity_item,
                 activity::activity_options,
                 activity::activity_summary,
                 commands::settings_get_all,
@@ -89,7 +90,6 @@ macro_rules! specta_builder_for {
                 todo::todo_comment_edit,
                 todo::todo_comment_delete,
                 todo::todo_comment_restore,
-                todo::todo_task_history,
                 todo::todo_task_set_when,
                 todo::todo_tasks_restore_when,
                 todo::todo_tasks_move_overdue,
@@ -832,7 +832,7 @@ mod tests {
             "todoCommentEdit",
             "todoCommentDelete",
             "todoCommentRestore",
-            "todoTaskHistory",
+            "activityItem",
             "todoTaskSetWhen",
             "todoTasksRestoreWhen",
             "todoTasksMoveOverdue",

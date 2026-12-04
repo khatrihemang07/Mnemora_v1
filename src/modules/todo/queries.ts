@@ -1,4 +1,5 @@
 import { infiniteQueryOptions, keepPreviousData, queryOptions } from '@tanstack/svelte-query';
+import { HISTORY_ROWS, zoneOf } from '../../lib/activity/queries';
 import {
   type AllView,
   type Comment,
@@ -138,11 +139,19 @@ export const commentsQuery = (taskId: string) =>
     queryFn: () => unwrap(commands.todoComments(taskId)),
   });
 
-/** A Task's History, newest line first. */
+/** A Task's History, newest row first (Activity filtered to the Task). Todo's own key, so any change to a Task refreshes it. */
 export const historyQuery = (taskId: string) =>
   queryOptions({
     queryKey: todoKeys.history(taskId),
-    queryFn: () => unwrap(commands.todoTaskHistory(taskId)),
+    queryFn: () =>
+      unwrap(
+        commands.activityItem(
+          { module: 'todo', entity: 'task', id: taskId },
+          null,
+          HISTORY_ROWS,
+          zoneOf(),
+        ),
+      ),
   });
 
 /**
@@ -200,7 +209,9 @@ export function createTask(task: NewTask): Promise<Task> {
     repeat,
     understood: task.understood ?? null,
   };
-  return unwrap(commands.todoTaskCreate(task.title, task.listId ?? null, when, details, task.source ?? null));
+  return unwrap(
+    commands.todoTaskCreate(task.title, task.listId ?? null, when, details, task.source ?? null),
+  );
 }
 
 /**

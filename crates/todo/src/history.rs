@@ -1,33 +1,29 @@
 //! A Task's History: readable lines built from the change log (ADR 0008). Each record's own
 //! change (its `fields`) is compared with the state the records before it left; what changed becomes a line such as
 //! "Due date Thu 22 Oct → Fri 23 Oct". Title and notes edits arrive as one record per opening of
-//! the sheet (the editing session), so they make one line. Read-only. Lines hold dates, list
-//! names and Priorities, never the Task's own text.
+//! the sheet (the editing session), so they make one line. Read-only. The Todo describer
+//! (`activity.rs`) turns these lines into Activity rows, which is what a Task's History shows.
+//! Lines hold dates, list names and Priorities, never the Task's own text.
 
-use mnemora_core::changelog::{self, Record};
+use mnemora_core::changelog::Record;
 use mnemora_core::error::AppResult;
 use mnemora_core::syncable::wire_fields;
 use rusqlite::Connection;
-use serde::Serialize;
 use serde_json::{Map, Value};
-use specta::Type;
 
-use crate::error::TodoError;
-use crate::service::ENTITY;
+use crate::list_repo;
 use crate::when::epoch_day;
-use crate::{list_repo, repo};
 
-/// One line of a Task's History.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
-pub struct HistoryLine {
+/// One line of a Task's History, as the Todo describer turns it into an Activity row.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct HistoryLine {
     /// When it happened: UTC milliseconds.
-    #[specta(type = u32)]
-    pub at: i64,
+    pub(crate) at: i64,
     /// What kind of change: `create`, `done`, `skip`, `reopen`, `wont`, `delete`, `restore`,
-    /// `list`, `date`, `time`, `repeat`, `priority`, `title` or `notes`. The UI picks an icon from it.
-    pub kind: String,
+    /// `list`, `date`, `time`, `repeat`, `priority`, `title` or `notes`.
+    pub(crate) kind: String,
     /// The readable line.
-    pub text: String,
+    pub(crate) text: String,
 }
 
 const MONTHS: [&str; 12] = [
@@ -369,14 +365,6 @@ fn advance(state: &Value, record: &Record) -> (Value, Value) {
     (next, seen)
 }
 
-/// A Task's History, newest line first.
-pub fn task_history(conn: &Connection, id: &str) -> AppResult<Vec<HistoryLine>> {
-    repo::get(conn, id)?.ok_or(TodoError::TaskNotFound)?;
-    let records = changelog::read(conn, ENTITY, id)?;
-    let batches = lines_by_record(conn, &records)?;
-    Ok(batches.into_iter().rev().flatten().collect())
-}
-
 /// What one record of a Task adds, and the Task as it stood after it.
 pub(crate) struct Step {
     /// The History lines of the record, in reading order.
@@ -387,18 +375,9 @@ pub(crate) struct Step {
     pub(crate) state: Value,
 }
 
-/// The lines each record of one Task adds, as one batch per record in record order (oldest
-/// first). The walk carries the state and the text baseline from record to record, so a line
-/// reads the same whether the whole History is shown or only some of its records (the Tool that
-/// lists changes in a range).
-pub(crate) fn lines_by_record(
-    conn: &Connection,
-    records: &[Record],
-) -> AppResult<Vec<Vec<HistoryLine>>> {
-    Ok(walk(conn, records)?.into_iter().map(|s| s.lines).collect())
-}
-
-/// Replays the records of one Task, oldest first: see `lines_by_record`.
+/// Replays the records of one Task, oldest first. The walk carries the state and the text baseline
+/// from record to record, so a line reads the same whether the whole History is shown or only some
+/// of its records.
 pub(crate) fn walk(conn: &Connection, records: &[Record]) -> AppResult<Vec<Step>> {
     let mut steps: Vec<Step> = Vec::with_capacity(records.len());
     let mut prev: Option<Value> = None;

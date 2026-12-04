@@ -273,6 +273,31 @@ fn days_of(rows: &[Row], devices: &Devices, this_device: &str, zone: &str) -> Ve
     days
 }
 
+/// One page of `q` after `cursor`, in days of `zone`.
+fn read_page(
+    state: &AppState,
+    q: &Query,
+    cursor: Option<&str>,
+    limit: u32,
+    zone: &str,
+) -> Result<ActivityTimeline, AppError> {
+    let after = match cursor {
+        Some(text) => Some(Cursor::decode(text).ok_or_else(|| refused("That page is not known."))?),
+        None => None,
+    };
+    let activity = engine(&state.modules);
+    let conn = lock(&state.db);
+    let this_device = state.device.device_id();
+    let devices = device_names(&conn, &my_name(state))?;
+    let size = usize::try_from(limit.clamp(1, MAX_PAGE)).unwrap_or(1);
+    let found = page(&activity, &conn, &this_device, q, after.as_ref(), size)?;
+    Ok(ActivityTimeline {
+        days: days_of(&found.rows, &devices, &this_device, zone),
+        next: found.next,
+        top: found.top,
+    })
+}
+
 /// A page of Activity, newest first, in days of the client's `zone`. `cursor` is the previous
 /// page's `next`; `limit` is how many rows (at most 200).
 #[tauri::command]
@@ -284,22 +309,28 @@ pub fn activity_page(
     limit: u32,
     zone: String,
 ) -> Result<ActivityTimeline, AppError> {
-    let after = match cursor.as_deref() {
-        Some(text) => Some(Cursor::decode(text).ok_or_else(|| refused("That page is not known."))?),
-        None => None,
+    let q = engine_query(&query, &zone)?;
+    read_page(&state, &q, cursor.as_deref(), limit, &zone)
+}
+
+/// One Task's or Entry's History: every row of the item, newest first, in days of the client's
+/// `zone`. Hidden kinds (reorders) stay out, as they did from the Task sheet's History. An item
+/// that does not exist has no rows. `cursor` is the previous page's `next`; `limit` is at most 200.
+#[tauri::command]
+#[specta::specta]
+pub fn activity_item(
+    state: State<'_, AppState>,
+    item: ActivityItem,
+    cursor: Option<String>,
+    limit: u32,
+    zone: String,
+) -> Result<ActivityTimeline, AppError> {
+    let query = ActivityQuery {
+        item: Some(item),
+        ..ActivityQuery::default()
     };
     let q = engine_query(&query, &zone)?;
-    let activity = engine(&state.modules);
-    let conn = lock(&state.db);
-    let this_device = state.device.device_id();
-    let devices = device_names(&conn, &my_name(&state))?;
-    let size = usize::try_from(limit.clamp(1, MAX_PAGE)).unwrap_or(1);
-    let found = page(&activity, &conn, &this_device, &q, after.as_ref(), size)?;
-    Ok(ActivityTimeline {
-        days: days_of(&found.rows, &devices, &this_device, &zone),
-        next: found.next,
-        top: found.top,
-    })
+    read_page(&state, &q, cursor.as_deref(), limit, &zone)
 }
 
 /// What the filters offer.

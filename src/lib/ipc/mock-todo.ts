@@ -51,6 +51,7 @@ import type {
 } from './bindings';
 import { occurrenceId } from './mock-occurrence';
 import { type Doc, textMerge, textOf } from './mock-sync-merge';
+import { type CommentEvent, type LogRecord, taskTimeline } from './mock-todo-activity';
 import {
   compareTasks,
   groupTasks,
@@ -58,7 +59,6 @@ import {
   sortLists,
   type ViewPrefs,
 } from './mock-todo-arrange';
-import { historyOf, type LogRecord } from './mock-todo-history';
 import { keyAfter, placeKey } from './mock-todo-order';
 import { parseText } from './mock-todo-parse';
 import { searchTasks } from './mock-todo-search';
@@ -298,7 +298,21 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
   const comments: StoredComment[] = [];
   /** The change log, per Task: what History reads (the mock keeps it apart from the Tasks). */
   const logs = new Map<string, LogRecord[]>();
+  /** What happened to each Task's Comments, for History (the mock keeps it apart from the Comments). */
+  const commentLog: (CommentEvent & { taskId: string })[] = [];
   let seq = 0;
+  // An event never reads as earlier than the one before it (an edit is stamped a millisecond ahead).
+  const noteComment = (c: StoredComment, kind: CommentEvent['kind'], at = Date.now()) => {
+    const before = commentLog.reduce((m, e) => Math.max(m, e.at), 0);
+    commentLog.push({
+      taskId: c.task_id,
+      commentId: c.id,
+      kind,
+      at: Math.max(at, before),
+      seq: ++seq,
+      body: c.body,
+    });
+  };
   /** Every op recorded, in order: what a test reads to see what a command logged. */
   const ops: string[] = [];
   /** Mirrors `record_in`: a session keeps one record, and a `create` stays a `create`. */
@@ -431,7 +445,7 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
   };
 
   return {
-    handles: (cmd: string) => cmd.startsWith('todo_'),
+    handles: (cmd: string) => cmd.startsWith('todo_') || cmd === 'activity_item',
 
     /** Whether an `editing_*` call is about a Task (the Journal takes the rest). */
     handlesEditing: (cmd: string, a: Record<string, unknown>) =>
@@ -1458,10 +1472,33 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
           record(task, 'restore');
           return copy(wire(task));
         }
-        case 'todo_task_history': {
-          const task = find(a.id);
-          if (!task) throw missing();
-          return copy(historyOf(logs.get(task.id) ?? [], listLabel));
+        case 'activity_item': {
+          // A Task's History: its lines and its Comments' rows (the mock's zone is UTC).
+          const item = a.item as { module: string; entity: string; id: string };
+          const task = all.find((t) => t.id === item.id);
+          if (item.module !== 'todo' || item.entity !== 'task' || !task) {
+            return { days: [], next: null, top: null };
+          }
+          return taskTimeline(
+            logs.get(task.id) ?? [],
+            commentLog.filter((e) => e.taskId === task.id),
+            listLabel,
+            {
+              item: { module: 'todo', entity: 'task', id: task.id },
+              title: task.title,
+              status: task.deleted
+                ? 'deleted'
+                : task.state === 'done'
+                  ? 'done'
+                  : task.state === 'wont'
+                    ? 'wont'
+                    : 'open',
+              due: task.due_date,
+            },
+            (a.cursor as string | null) ?? null,
+            Math.min(Math.max(Number(a.limit ?? 50), 1), 200),
+            { id: 'mock-me', name: 'Alex’s MacBook Pro' },
+          );
         }
         case 'todo_comments': {
           if (!find(a.taskId)) throw missing();
@@ -1484,6 +1521,7 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
             updated_at: now,
           };
           comments.push(comment);
+          noteComment(comment, 'commented', now);
           return copy(wireComment(comment));
         }
         case 'todo_comment_edit': {
@@ -1494,6 +1532,7 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
             comment.body = body;
             comment.updated_at = Math.max(Date.now(), comment.created_at + 1);
             comment.edited = true;
+            noteComment(comment, 'comment_edited', comment.updated_at);
           }
           return copy(wireComment(comment));
         }
@@ -1501,6 +1540,7 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
           const comment = findComment(a.id);
           if (!comment) throw commentMissing();
           comment.deleted = true;
+          noteComment(comment, 'comment_deleted');
           return null;
         }
         case 'todo_comment_restore': {
@@ -1508,6 +1548,7 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
           if (!comment) throw commentMissing();
           if (!comment.deleted) throw fail('validation', "That comment isn't deleted");
           comment.deleted = false;
+          noteComment(comment, 'restored');
           return copy(wireComment(comment));
         }
         default:

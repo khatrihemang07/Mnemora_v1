@@ -74,7 +74,7 @@
  *                (or `__listMergeMock('Groceries')`)
  */
 import { mockIPC } from '@tauri-apps/api/mocks';
-import type { AppError, DeviceSettings, JsonValue, SettingsChange } from './bindings';
+import type { ActivityItem, AppError, DeviceSettings, JsonValue, SettingsChange } from './bindings';
 import { events } from './bindings';
 import { createActivityRowsMock } from './mock-activity';
 import { seedSampleItems } from './mock-activity-seed';
@@ -508,6 +508,10 @@ export async function installMock() {
         case 'open_log_dir':
           return null;
         default:
+          // A Task the Todo mock holds reads its History from the Todo mock's log, unless the sample
+          // week has rows of its own about it.
+          if (cmd === 'activity_item' && !timeline.has(a.item as ActivityItem))
+            return todo.handle(cmd, a);
           if (timeline.handles(cmd)) return timeline.handle(cmd, a);
           if (activity.handles(cmd)) return activity.handle(cmd, a);
           if (conflicts.handles(cmd)) return conflicts.handle(cmd, a);

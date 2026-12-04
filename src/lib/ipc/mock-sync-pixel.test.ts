@@ -233,8 +233,13 @@ describe('the simulated Pixel 8', () => {
       action: null,
       used: 'Changed to P1',
     });
-    const history = t.todo.handle('todo_task_history', { id: water.id }) as unknown[];
-    expect(JSON.stringify(history)).toContain('priority');
+    const history = t.todo.handle('activity_item', {
+      item: { module: 'todo', entity: 'task', id: water.id },
+      cursor: null,
+      limit: 50,
+      zone: 'UTC',
+    }) as unknown[];
+    expect(JSON.stringify(history)).toContain('Priority');
     expect(() => t.conflicts.handle('sync_resolution_use_other', { id: row?.id })).toThrow();
     // …and the change reaches the phone on the next sync.
     t.pixel.sync();

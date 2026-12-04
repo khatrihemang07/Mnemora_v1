@@ -4,7 +4,7 @@ use mnemora_core::changelog::{self, Mark, Source};
 use mnemora_core::error::AppError;
 use mnemora_todo::{
     AllView, Comment, Completion, DayCount, DeleteChoice, DoneView, DueChange, GroupBy, GroupKey,
-    HistoryLine, InboxView, ListDeletion, ListView, LocalNow, NewTaskDetails, NewWhen, OverdueMove,
+    InboxView, ListDeletion, ListView, LocalNow, NewTaskDetails, NewWhen, OverdueMove,
     ParseRequest, Parsed, QuickEdit, RepeatRule, SidebarView, Task, TaskSearchResults, TaskSort,
     TodayView, TodoCounts, TodoList, UpcomingView,
 };
@@ -412,16 +412,6 @@ pub fn todo_comment_restore(
     changelog::undoing(undo, || {
         mnemora_todo::restore_comment(&mut lock(&state.db), &id)
     })
-}
-
-/// A Task's History: readable lines built from the change log, newest first.
-#[tauri::command]
-#[specta::specta]
-pub fn todo_task_history(
-    state: State<'_, AppState>,
-    id: String,
-) -> Result<Vec<HistoryLine>, AppError> {
-    mnemora_todo::task_history(&lock(&state.db), &id)
 }
 
 /// The sidebar's data: the Inbox's open count, Today's count (due today plus Overdue, with the
@@ -2413,19 +2403,13 @@ mod tests {
         Value::Array(rows.collect())
     }
 
-    /// The lines of one Task's History, newest first; none for a Task that is gone.
+    /// The lines of one Task's History through `activity_item`, newest first; none for a Task
+    /// that is gone.
     fn history_lines(app: &TestApp, id: Option<&Value>) -> Value {
-        let lines: Value = id
-            .and_then(|id| app.invoke("todo_task_history", json!({ "id": id })).ok())
-            .unwrap_or(json!([]));
-        Value::Array(
-            lines
-                .as_array()
-                .unwrap()
-                .iter()
-                .map(|l| l["text"].clone())
-                .collect(),
-        )
+        let lines = id.map_or_else(Vec::new, |id| {
+            crate::test_support::history_rows(app, "todo", "task", id).unwrap_or_default()
+        });
+        Value::Array(lines.into_iter().map(|(_, line)| json!(line)).collect())
     }
 
     const DEFAULT_TODAY: &str = "2026-10-21";

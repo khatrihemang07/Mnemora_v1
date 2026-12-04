@@ -18,6 +18,8 @@ export class JournalNav {
   weekStart = $state<WeekStart>('mon');
   /** The composer's date chip; null means Today. */
   composerDate = $state<string | null>(null);
+  /** The Entry whose History is shown beside the feed (a Sheet on a phone); null when none. */
+  historyEntry = $state<string | null>(null);
   /** The Entry the composer is writing; the feed hides it until the composer finishes. */
   composingId = $state<string | null>(null);
   /** Scrolls to a Page, loading older Pages if needed, and flashes it or one of its Entries. */

@@ -60,37 +60,17 @@ fn update(app: &TestApp, id: &Value, title: &str, notes: &str, session: &str) {
 }
 
 fn history(app: &TestApp, id: &Value) -> Vec<String> {
-    let lines: Value = app
-        .invoke("todo_task_history", json!({ "id": id }))
-        .unwrap();
-    lines
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|l| {
-            format!(
-                "{} {}",
-                l["kind"].as_str().unwrap(),
-                l["text"].as_str().unwrap()
-            )
-        })
+    crate::test_support::task_history(app, id)
+        .into_iter()
+        .map(|(kind, line)| format!("{kind} {line}"))
         .collect()
 }
 
 /// A Task's History as a device reads it, or the error it answers with.
 fn history_seen(app: &TestApp, id: &Value) -> Result<Vec<String>, Value> {
-    let lines: Vec<Value> = app
-        .invoke("todo_task_history", json!({ "id": id }))
-        .map_err(|e: Value| e["code"].clone())?;
-    Ok(lines
-        .iter()
-        .map(|l| {
-            format!(
-                "{} {}",
-                l["kind"].as_str().unwrap(),
-                l["text"].as_str().unwrap()
-            )
-        })
+    Ok(crate::test_support::history_rows(app, "todo", "task", id)?
+        .into_iter()
+        .map(|(kind, line)| format!("{kind} {line}"))
         .collect())
 }
 
@@ -555,7 +535,7 @@ fn a_skip_reads_as_skipped_in_history_on_the_other_device_too() {
         .unwrap();
     c.sync(0, 1);
     let mine = history(&c[0], &t["id"]);
-    assert!(mine[0].starts_with("skip Skipped"), "{mine:?}");
+    assert!(mine[0].starts_with("skipped Skipped"), "{mine:?}");
     assert_eq!(history(&c[1], &t["id"]), mine, "History reads the same");
     // The marker is only on the skip: a later ordinary edit is not a skip.
     c[1].clock().advance(1_000);
@@ -610,7 +590,7 @@ fn history_of_concurrent_edits_reads_the_same_on_three_devices() {
     c.sync(2, 1);
     c.sync_all();
     let lines = history(&c[0], &id);
-    assert!(lines.iter().any(|l| l.starts_with("skip ")), "{lines:?}");
+    assert!(lines.iter().any(|l| l.starts_with("skipped ")), "{lines:?}");
     assert!(
         !lines.iter().any(|l| l.starts_with("done ")),
         "two concurrent Skips never read as Done: {lines:?}"

@@ -15,10 +15,10 @@ export const optionsQuery = queryOptions({
   staleTime: Number.POSITIVE_INFINITY,
 });
 
-/** One item's History: every row of it, newest first (a later slice gives it a command of its own). */
+/** One item's History: every row of it, newest first. */
 export const itemHistoryQuery = (item: ActivityItem) =>
   queryOptions({
     queryKey: ['activity', 'item', item],
-    queryFn: () => unwrap(commands.activityPage({ item }, null, HISTORY_ROWS, zoneOf())),
+    queryFn: () => unwrap(commands.activityItem(item, null, HISTORY_ROWS, zoneOf())),
     staleTime: Number.POSITIVE_INFINITY,
   });

@@ -57,14 +57,9 @@ fn pair(op: &str, entity: &str) -> (String, String) {
 }
 
 fn history(app: &TestApp, task: &Value) -> Vec<String> {
-    let lines: Value = app
-        .invoke("todo_task_history", json!({ "id": task["id"] }))
-        .unwrap();
-    lines
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|l| l["text"].as_str().unwrap().to_owned())
+    crate::test_support::task_history(app, &task["id"])
+        .into_iter()
+        .map(|(_, line)| line)
         .collect()
 }
 

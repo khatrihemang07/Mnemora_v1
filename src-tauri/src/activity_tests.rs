@@ -587,6 +587,198 @@ fn run_rule_case(case: &Value) {
     }
 }
 
+// ------------------------------------------------------------------------ an item's History
+
+/// The raw `activity_item` answer.
+fn item_in(app: &TestApp, entity: &str, id: &str, cursor: Option<&str>, limit: u32) -> Value {
+    let module = if entity == "entry" { "journal" } else { "todo" };
+    app.invoke(
+        "activity_item",
+        json!({
+            "item": { "module": module, "entity": entity, "id": id },
+            "cursor": cursor, "limit": limit, "zone": "UTC",
+        }),
+    )
+    .unwrap()
+}
+
+/// `kind: line` of every row of an item's History, newest first.
+fn story(app: &TestApp, entity: &str, id: &str) -> Vec<String> {
+    rows(&item_in(app, entity, id, None, 100))
+        .iter()
+        .map(|r| {
+            format!(
+                "{}: {}",
+                r["kind"].as_str().unwrap(),
+                r["line"].as_str().unwrap()
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn a_tasks_history_has_the_lines_it_always_had_and_its_comments() {
+    let app = TestApp::new();
+    at(&app, T0);
+    let a = task(&app, "Call HDFC about card");
+    at(&app, T0 + MIN);
+    app.invoke::<Value>("todo_task_set_priority", json!({ "id": a, "priority": 1 }))
+        .unwrap();
+    at(&app, T0 + 2 * MIN);
+    app.invoke::<Value>(
+        "todo_comment_add",
+        json!({ "taskId": a, "body": "Ring after lunch" }),
+    )
+    .unwrap();
+    at(&app, T0 + 3 * MIN);
+    done(&app, &a);
+
+    assert_eq!(
+        story(&app, "task", &a),
+        [
+            "done: Done",
+            "commented: Commented",
+            "priority: Priority P4 → P1",
+            "created: Created"
+        ]
+    );
+    let comment = rows(&item_in(&app, "task", &a, None, 10))
+        .into_iter()
+        .find(|r| r["kind"] == "commented")
+        .unwrap();
+    assert_eq!(comment["excerpt"], "Ring after lunch");
+    assert_eq!(comment["title"], "Call HDFC about card");
+}
+
+#[test]
+fn a_tasks_history_leaves_out_hidden_kinds_and_other_items() {
+    let app = TestApp::new();
+    at(&app, T0);
+    let a = task(&app, "First");
+    task(&app, "Second");
+    let c = task(&app, "Third");
+    at(&app, T0 + MIN);
+    app.invoke::<Value>(
+        "todo_task_reorder",
+        json!({ "id": a, "before": c, "after": null, "target": [{ "kind": "plain" }], "local": local() }),
+    )
+    .unwrap();
+    assert_eq!(story(&app, "task", &a), ["created: Created"]);
+    assert_eq!(story(&app, "task", &c), ["created: Created"]);
+}
+
+#[test]
+fn a_toast_undo_leaves_no_trace_in_the_tasks_history() {
+    let app = TestApp::new();
+    at(&app, T0);
+    let a = task(&app, "Water plants");
+    at(&app, T0 + MIN);
+    done(&app, &a);
+    at(&app, T0 + 2 * MIN);
+    app.invoke::<Value>("todo_task_reopen", json!({ "id": a, "undo": true }))
+        .unwrap();
+    assert_eq!(story(&app, "task", &a), ["created: Created"]);
+}
+
+#[test]
+fn history_rows_carry_the_tags_and_the_other_devices_name() {
+    let c = Cluster::new(2);
+    group(&c);
+    at(&c[0], Cluster::START + MIN);
+    let made: Value = c[0]
+        .invoke(
+            "todo_task_create",
+            json!({ "title": "Typed in the Q box", "source": "quick_add" }),
+        )
+        .unwrap();
+    let id = made["id"].as_str().unwrap().to_owned();
+    at(&c[1], Cluster::START + 2 * MIN);
+    c.sync_all();
+    done(&c[1], &id);
+    c.sync_all();
+
+    let mine = rows(&item_in(&c[0], "task", &id, None, 10));
+    let created = &mine[1];
+    assert_eq!(created["source"], "quick_add");
+    assert_eq!(created["this_device"], true);
+    let ticked = &mine[0];
+    assert_eq!(ticked["kind"], "done");
+    assert_eq!(ticked["this_device"], false);
+    assert_eq!(ticked["device"], "Phone");
+
+    let theirs = rows(&item_in(&c[1], "task", &id, None, 10));
+    assert_eq!(theirs[0]["this_device"], true);
+    assert_eq!(theirs[1]["this_device"], false);
+    assert_eq!(theirs[1]["device"], "Mac");
+}
+
+#[test]
+fn an_items_history_pages_by_cursor() {
+    let app = TestApp::new();
+    at(&app, T0);
+    let a = task(&app, "Pages");
+    for (n, p) in [(1, 1), (2, 2), (3, 3)] {
+        at(&app, T0 + n * MIN);
+        app.invoke::<Value>("todo_task_set_priority", json!({ "id": a, "priority": p }))
+            .unwrap();
+    }
+    let first = item_in(&app, "task", &a, None, 3);
+    assert_eq!(rows(&first).len(), 3);
+    let next = first["next"].as_str().unwrap().to_owned();
+    let second = item_in(&app, "task", &a, Some(&next), 3);
+    assert_eq!(
+        rows(&second)
+            .iter()
+            .map(|r| r["kind"].clone())
+            .collect::<Vec<_>>(),
+        [json!("created")]
+    );
+    assert!(second["next"].is_null());
+}
+
+#[test]
+fn an_entrys_history_is_written_edited_and_moved() {
+    let app = TestApp::new();
+    at(&app, T0);
+    let e = entry(&app, "2026-10-21", "Slept badly, lunch with Anika");
+    // A change within ten minutes of writing is a typo fix; this edit comes later.
+    at(&app, T0 + 30 * MIN);
+    app.invoke::<Value>(
+        "journal_entry_update",
+        json!({ "id": e, "text": "Slept badly, lunch with Anika. Then a long walk.", "sessionId": "s2" }),
+    )
+    .unwrap();
+    at(&app, T0 + 40 * MIN);
+    app.invoke::<Value>(
+        "journal_entry_move",
+        json!({ "id": e, "pageDate": "2026-10-20" }),
+    )
+    .unwrap();
+
+    let kinds: Vec<String> = rows(&item_in(&app, "entry", &e, None, 10))
+        .iter()
+        .map(|r| r["kind"].as_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(kinds, ["moved", "edited", "written"]);
+    let all = rows(&item_in(&app, "entry", &e, None, 10));
+    assert_eq!(all[1]["line"], "+4 words");
+    assert!(all[1]["excerpt"].as_str().unwrap().contains("long walk"));
+}
+
+#[test]
+fn history_of_an_unknown_item_is_empty_and_a_bad_cursor_is_refused() {
+    let app = TestApp::new();
+    assert!(rows(&item_in(&app, "task", "nope", None, 10)).is_empty());
+    let err = app
+        .invoke::<Value>(
+            "activity_item",
+            json!({ "item": { "module": "todo", "entity": "task", "id": "x" },
+                    "cursor": "junk", "limit": 5, "zone": "UTC" }),
+        )
+        .unwrap_err();
+    assert_eq!(err["code"], "validation");
+}
+
 #[test]
 fn the_shared_rules_hold() {
     let rules: Value = serde_json::from_str(RULES).unwrap();
