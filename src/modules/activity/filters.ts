@@ -1,5 +1,5 @@
 import { moduleLabel } from '../../lib/activity/rows';
-import type { ActivityKind, ActivityOptions, ActivityQuery } from '../../lib/ipc/bindings';
+import type { ActivityKind, ActivityOptions, ActivityQuery, ItemRef } from '../../lib/ipc/bindings';
 import { addDays } from '../../lib/ui/calendar';
 import { dayText } from '../../lib/ui/when-grid';
 
@@ -20,6 +20,10 @@ export interface ActivityFilters {
   range: string;
   /** What the search field holds. Not kept between visits. */
   words: string;
+  /** Only this item's rows ("Show only this in the list"). Not kept between visits. */
+  item: ItemRef | null;
+  /** The item's title, for the chip that takes the filter off. */
+  itemTitle: string;
 }
 
 export const MODULE_ALL = 'all';
@@ -31,6 +35,8 @@ export const NO_FILTERS: ActivityFilters = {
   sources: [],
   range: 'any',
   words: '',
+  item: null,
+  itemTitle: '',
 };
 
 /** What a kind is filed under in `kinds` and named by in the question: its Module and its name. */
@@ -62,11 +68,11 @@ export function activeCount(f: ActivityFilters): number {
   return Object.keys(f.kinds).length + f.devices.length + f.sources.length;
 }
 
-/** Whether Clear has anything to clear: the Module, the kinds, the devices or the sources. */
+/** Whether Clear has anything to clear: the Module, the kinds, the devices, the sources or the one item. */
 export const canClear = (f: ActivityFilters): boolean =>
-  f.module !== MODULE_ALL || activeCount(f) > 0;
+  f.module !== MODULE_ALL || activeCount(f) > 0 || f.item !== null;
 
-/** Clear: the Module, kinds, devices and sources go back to how they come; the date and the search stay. */
+/** Clear: the Module, kinds, devices, sources and the one item go back to how they come; the date and the search stay. */
 export const clearFilters = (f: ActivityFilters): ActivityFilters => ({
   ...NO_FILTERS,
   range: f.range,
@@ -124,12 +130,14 @@ export function toQuery(f: ActivityFilters, kinds: ActivityKind[], today: string
   if (Object.keys(f.kinds).length > 0) query.kinds = kinds.filter((k) => kindOn(f, k)).map(kindKey);
   const words = f.words.trim();
   if (words) query.words = words;
+  if (f.item) query.item = f.item;
   return query;
 }
 
 /** What is narrowing the page, in words, for the phone's summary line. */
 export function summaryParts(f: ActivityFilters, options: ActivityOptions | undefined): string[] {
   const parts: string[] = [];
+  if (f.item) parts.push(`only ${f.itemTitle || 'one item'}`);
   if (f.module !== MODULE_ALL) parts.push(moduleLabel(f.module));
   for (const [key, on] of Object.entries(f.kinds)) {
     const found = options?.kinds.find((k) => kindKey(k) === key);
@@ -161,15 +169,17 @@ export function parseSaved(json: unknown): ActivityFilters {
       sources: isStrings(v.sources) ? v.sources : [],
       range: typeof v.range === 'string' ? v.range : 'any',
       words: '',
+      item: null,
+      itemTitle: '',
     };
   } catch {
     return NO_FILTERS;
   }
 }
 
-/** The filters as saved on this device. What was typed in the search field is not kept. */
+/** The filters as saved on this device. What was typed in the search field, and the one item, are not kept. */
 export function serialize(f: ActivityFilters): string {
-  const { words: _words, ...kept } = f;
+  const { words: _words, item: _item, itemTitle: _title, ...kept } = f;
   return JSON.stringify(kept);
 }
 

@@ -93,6 +93,7 @@
       label="Search Activity"
       placeholder="Search Activity"
       type="search"
+      ownClear
       class="pl-8 {typed ? 'pr-8' : ''}"
     />
     {#if typed}
@@ -171,6 +172,19 @@
         >
       {/if}
     </Chip>
+    {#if filters.item}
+      <Chip
+        icon={X}
+        tone="warm"
+        hue="--hue-settings"
+        chevron={false}
+        title="Show everything again"
+        onclick={() => onchange({ ...filters, item: null, itemTitle: '' })}
+        data-item-chip
+      >
+        <span class="max-w-48 truncate">Only {filters.itemTitle || 'this item'}</span>
+      </Chip>
+    {/if}
     {#if canClear(filters)}
       <Button variant="ghost" size="sm" onclick={() => onchange(clearFilters(filters))}>Clear</Button>
     {/if}

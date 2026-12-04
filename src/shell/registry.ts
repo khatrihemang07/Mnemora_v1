@@ -1,3 +1,4 @@
+import { provideActivityModules } from '../lib/activity/modules';
 import { activityManifest } from '../modules/activity/manifest';
 import { aiManifest } from '../modules/ai/manifest';
 import { homeManifest } from '../modules/home/manifest';
@@ -16,3 +17,6 @@ export const modules = [
   syncManifest,
   settingsManifest,
 ];
+
+// What Activity needs of every Module (name, hue, kind glyphs, Restore) comes from the manifests.
+provideActivityModules(modules);

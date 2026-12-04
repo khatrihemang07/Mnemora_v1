@@ -6,14 +6,15 @@
   `nested` is a row inside an expanded burst; `selected` shades the one row whose History is open (the stronger Active shade, so a hovered row never reads as a second selection).
 -->
 <script lang="ts">
-  import type { ActivityKind, ActivityRowView } from '../ipc/bindings';
+  import type { ActivityRowView, ActivitySource } from '../ipc/bindings';
   import type { TimeFormat } from '../time/format';
   import { kindIcon } from './kind-icons';
-  import { changeParts, DOT, hueOf, isConflict, type Tag, tagsOf, timeText } from './rows';
+  import { DOT, hueOf, isConflict, type Tag, tagsOf, timeText } from './rows';
 
   interface Props {
     row: ActivityRowView;
-    kinds: ActivityKind[] | undefined;
+    /** What Rust calls each source, for the tag line. */
+    sources: ActivitySource[] | undefined;
     timeFormat: TimeFormat;
     /** The page is filtered to one Module, so its tag is left out. */
     oneModule?: boolean;
@@ -25,7 +26,7 @@
   }
   let {
     row,
-    kinds,
+    sources,
     timeFormat,
     oneModule = false,
     nested = false,
@@ -34,9 +35,8 @@
     onresolve,
   }: Props = $props();
 
-  const Icon = $derived(kindIcon(row.kind));
-  const change = $derived(changeParts(kinds, row));
-  const tags = $derived(tagsOf(row, { oneModule }));
+  const Icon = $derived(kindIcon(row.item.module, row.kind));
+  const tags = $derived(tagsOf(row, { oneModule, sources }));
   const conflict = $derived(isConflict(row));
   const deleted = $derived(row.status === 'deleted');
 
@@ -81,7 +81,7 @@
       <span class="shrink-0 text-xs text-faint tabular-nums">{timeText(row.at, timeFormat)}</span>
     </div>
     <div class="text-sm text-muted wrap-anywhere" data-activity-change>
-      <span class="font-medium">{change.label}</span>{#if change.rest}<span class="text-faint">{DOT}</span>{change.rest}{/if}
+      <span class="font-medium">{row.label}</span>{#if row.detail}<span class="text-faint">{DOT}</span>{row.detail}{/if}
       {#if row.excerpt}<span class="text-faint">{DOT}</span><span class="italic">‘{row.excerpt}’</span>{/if}
     </div>
     {#if tags.length > 0 || conflict}

@@ -14,6 +14,8 @@ export interface SampleTask {
   id: string;
   title: string;
   state: 'open' | 'done';
+  /** Deleted (the History panel's Restore has something to restore). */
+  deleted?: boolean;
   /** How long before now it was made, in days. */
   daysAgo: number;
 }
@@ -26,6 +28,7 @@ export const SAMPLE_TASKS: SampleTask[] = [
   { id: 'i-hdfc', title: 'Call HDFC about card', state: 'open', daysAgo: 1 },
   { id: 'i-hike', title: 'Plan weekend hike', state: 'open', daysAgo: 2 },
   { id: 'i-milk', title: 'Buy oat milk', state: 'open', daysAgo: 0 },
+  { id: 'i-gym', title: 'Old gym plan', state: 'open', deleted: true, daysAgo: 20 },
 ];
 
 /** An Entry of the sample, on the Page `daysAgo` days back. */
@@ -90,7 +93,7 @@ export function seedSampleItems(todo: DocTarget, journal: DocTarget, now: number
         closed_at: t.state === 'done' ? made : null,
         sort_key: last,
         created_at: made,
-        deleted_at: null,
+        deleted_at: t.deleted ? made : null,
       },
     };
   });

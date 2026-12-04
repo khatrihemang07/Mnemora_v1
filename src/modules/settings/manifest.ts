@@ -7,6 +7,8 @@ export const settingsManifest: ModuleManifest = {
   name: 'Settings',
   icon: Settings,
   accentVar: '--hue-settings',
+  // A changed Setting reads with the gear.
+  activityKinds: { settings: Settings },
   routes: [{ path: '/settings', component: () => import('./SettingsPage.svelte') }],
   nav: { order: 100, placement: 'bottom' },
   required: true,

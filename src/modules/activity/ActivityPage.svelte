@@ -15,6 +15,7 @@
   import SlidersHorizontal from '~icons/lucide/sliders-horizontal';
   import { untrack } from 'svelte';
   import ActivityRow from '../../lib/activity/ActivityRow.svelte';
+  import { activityFocus } from '../../lib/activity/focus.svelte';
   import ItemHistoryPanel from '../../lib/activity/ItemHistoryPanel.svelte';
   import { optionsQuery } from '../../lib/activity/queries';
   import { type ItemRef, type ActivityRowView, commands } from '../../lib/ipc/bindings';
@@ -172,10 +173,27 @@
     picked = same ? null : row.item;
     pickedKey = same ? null : row.key;
   }
+  // "Show only this in the list": the list keeps the item's rows, with a chip to take it off.
+  function showOnly(item: ItemRef, title: string) {
+    change({ ...filters, item, itemTitle: title });
+    picked = null;
+    pickedKey = null;
+  }
   function open(row: ActivityRowView) {
     moduleContext.navigate(openPathOf(row, (link) => routeForLink(link, modules)));
   }
   const resolve = useResolveConflict();
+
+  // "See it in Activity →" from another page: this page shows that one item (on top of the saved
+  // filters, which are neither lost nor changed: they come back when the chip is taken off).
+  $effect(() => {
+    const asked = activityFocus.pending;
+    if (!asked || !ready) return;
+    activityFocus.pending = null;
+    filters = { ...NO_FILTERS, item: asked.item, itemTitle: asked.title };
+    picked = null;
+    pickedKey = null;
+  });
 
   let phone = $state({ search: false, sheet: false });
 </script>
@@ -300,7 +318,6 @@
                 <BurstRow
                   rows={item.rows}
                   open={item.open}
-                  kinds={options.data?.kinds}
                   timeFormat={core.timeFormat}
                   {oneModule}
                   ontoggle={() => {
@@ -312,7 +329,7 @@
               {:else}
                 <ActivityRow
                   row={item.row}
-                  kinds={options.data?.kinds}
+                  sources={options.data?.sources}
                   timeFormat={core.timeFormat}
                   {oneModule}
                   nested={item.nested}
@@ -343,6 +360,7 @@
       }}
       onopen={open}
       onresolve={resolve}
+      onfilter={showOnly}
     />
   {/if}
 </div>

@@ -113,6 +113,8 @@ describe('the badge and Clear', () => {
       sources: ['widget'],
       range: '7',
       words: 'milk',
+      item: null,
+      itemTitle: '',
     };
     expect(canClear(f)).toBe(true);
     const cleared = clearFilters(f);
@@ -190,6 +192,8 @@ describe('saved filters', () => {
       sources: [],
       range: '7',
       words: 'milk',
+      item: null,
+      itemTitle: '',
     };
     expect(parseSaved(serialize(f))).toEqual({ ...f, words: '' });
   });
@@ -227,5 +231,30 @@ describe('the summary line', () => {
       devices: ['me'],
     };
     expect(summaryParts(f, options)).toEqual(['Todo', 'with Reordered', 'no Done', 'Mac']);
+  });
+});
+
+describe('showing only one item', () => {
+  const task = { module: 'todo', entity: 'task', id: 't1' };
+  const only = { ...NO_FILTERS, item: task, itemTitle: 'Pay rent' };
+
+  it('asks Rust for that item alone, without the title', () => {
+    expect(toQuery(only, [], '2026-12-03').item).toEqual(task);
+    expect(toQuery(NO_FILTERS, [], '2026-12-03').item).toBeUndefined();
+  });
+
+  it('counts as a filter that Clear takes off', () => {
+    expect(isFiltered(only)).toBe(true);
+    expect(canClear(only)).toBe(true);
+    expect(clearFilters(only).item).toBeNull();
+  });
+
+  it('is never saved on the device, like the search words', () => {
+    expect(serialize(only)).toBe(serialize(NO_FILTERS));
+    expect(parseSaved(serialize(only)).item).toBeNull();
+  });
+
+  it('says what it narrows to, in the phone’s summary', () => {
+    expect(summaryParts(only, undefined)).toContain('only Pay rent');
   });
 });

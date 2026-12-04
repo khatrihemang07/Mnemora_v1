@@ -2,6 +2,7 @@ import MessageSquare from '~icons/lucide/message-square';
 import Sparkles from '~icons/lucide/sparkles';
 import SquarePen from '~icons/lucide/square-pen';
 import type { ModuleManifest } from '../../lib/router';
+import { aiActivityKinds, aiActivityRestore } from './activity-kinds';
 import { aiRequests } from './ai-requests.svelte';
 import { aiLinkPath } from './links';
 
@@ -12,6 +13,8 @@ export const aiManifest: ModuleManifest = {
   description: 'Ask questions about your Journal and Tasks.',
   icon: Sparkles,
   accentVar: '--hue-ai',
+  activityKinds: aiActivityKinds,
+  activityRestore: aiActivityRestore,
   routes: [{ path: '/ai', component: () => import('./AiPage.svelte') }],
   nav: { order: 40 },
   defaultEnabled: false,

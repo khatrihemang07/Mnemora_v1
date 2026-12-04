@@ -1,7 +1,8 @@
 <!--
   Chip: a small pill button that opens a picker, e.g. the date chip "Today ▾". Shows an optional icon
   before its label and a chevron after. `tone="warm"` tints it with `hue` (a Module hue token name,
-  e.g. `--hue-journal`) to say "not the default". Bind `ref` to anchor a popover to it.
+  e.g. `--hue-journal`) to say "not the default". `chevron={false}` drops the chevron for a chip that
+  takes a filter off (an × icon) rather than opening a picker. Bind `ref` to anchor a popover to it.
 -->
 <script lang="ts">
   import type { Component, Snippet } from 'svelte';
@@ -13,6 +14,7 @@
     tone?: 'plain' | 'warm';
     hue?: string;
     ref?: HTMLButtonElement | null;
+    chevron?: boolean;
     children: Snippet;
   }
   let {
@@ -20,6 +22,7 @@
     tone = 'plain',
     hue = '--accent',
     ref = $bindable(null),
+    chevron = true,
     children,
     class: cls = '',
     ...rest
@@ -40,5 +43,5 @@
 >
   {#if Icon}<Icon class="size-3.5" />{/if}
   {@render children()}
-  <ChevronDown class="size-3 opacity-70" />
+  {#if chevron}<ChevronDown class="size-3 opacity-70" />{/if}
 </button>

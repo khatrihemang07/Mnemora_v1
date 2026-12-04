@@ -6,6 +6,7 @@
   import { createQuery } from '@tanstack/svelte-query';
   import HistoryIcon from '~icons/lucide/history';
   import { kindIcon } from '../../lib/activity/kind-icons';
+  import { optionsQuery } from '../../lib/activity/queries';
   import { DOT, originText } from '../../lib/activity/rows';
   import { todoClock } from './clock.svelte';
   import { stampLabel } from './dates';
@@ -19,6 +20,7 @@
   const EMOJI_ONLY = /^\p{Extended_Pictographic}\uFE0F?$/u;
 
   const history = createQuery(() => historyQuery(taskId));
+  const options = createQuery(() => optionsQuery);
   const lines = $derived(history.data?.days.flatMap((d) => d.rows) ?? []);
   let all = $state(false);
   const shown = $derived(all ? lines : lines.slice(0, 1));
@@ -38,8 +40,8 @@
     {/if}
   </h3>
   {#each shown as line (line.key)}
-    {@const Icon = kindIcon(line.kind)}
-    {@const tags = originText(line)}
+    {@const Icon = kindIcon(line.item.module, line.kind)}
+    {@const tags = originText(line, options.data?.sources)}
     <div class="grid grid-cols-[1.1rem_1fr_auto] items-baseline gap-x-2 px-1 text-[0.78rem] text-muted">
       <Icon class="size-3.5 translate-y-0.5 text-faint" />
       <span class="[overflow-wrap:anywhere]">

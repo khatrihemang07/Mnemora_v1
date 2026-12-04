@@ -1,23 +1,29 @@
 <!--
   ItemHistoryPanel: an item's History beside the page on a desktop, in a bottom Sheet on a phone,
-  with the item's title (struck through when deleted), how many changes it has and an Open button
-  that takes the person to the item. The parent shows it while an item is picked and calls `onclose`;
-  Escape closes the desktop panel (the phone's Sheet closes itself).
+  with the item's title (struck through when deleted), how many changes it has and, under it, what
+  can be done with the item: Open (or Restore, through the owning Module's manifest, when the item
+  is deleted), "Show only this in the list" (the Activity page) or "See it in Activity →" (a Module's
+  own page). The parent shows it while an item is picked and calls `onclose`; Escape closes the
+  desktop panel (the phone's Sheet closes itself). The story pages in: "Show earlier" reads on.
 -->
 <script lang="ts">
-  import { createQuery } from '@tanstack/svelte-query';
+  import { createInfiniteQuery } from '@tanstack/svelte-query';
   import ArrowUpRight from '~icons/lucide/arrow-up-right';
+  import ListFilter from '~icons/lucide/list-filter';
+  import Undo2 from '~icons/lucide/undo-2';
   import X from '~icons/lucide/x';
   import { bareKeyFires, overlayOpenIn } from '../bare-key';
   import type { ItemRef, ActivityRowView } from '../ipc/bindings';
   import type { TimeFormat } from '../time/format';
   import Button from '../ui/Button.svelte';
+  import { notifyError } from '../ui/toast';
   import IconButton from '../ui/IconButton.svelte';
   import Sheet from '../ui/Sheet.svelte';
   import { viewport } from '../viewport.svelte';
   import ItemHistory from './ItemHistory.svelte';
   import { moduleIcon } from './kind-icons';
-  import { itemHistoryQuery } from './queries';
+  import { restorerOf } from './modules';
+  import { historyRows, itemHistoryQuery } from './queries';
   import { panelAsSheet } from './panel-mode';
   import { historySubtitle, hueOf } from './rows';
 
@@ -25,18 +31,36 @@
     item: ItemRef;
     timeFormat: TimeFormat;
     onclose: () => void;
-    /** Open button: the item's place. Not offered for a deleted item. */
+    /** Open button: the item's place. A deleted item offers Restore instead. */
     onopen: (row: ActivityRowView) => void;
     onresolve?: (row: ActivityRowView) => void;
+    /** "Show only this in the list": the Activity page narrows itself to the item. */
+    onfilter?: (item: ItemRef, title: string) => void;
+    /** "See it in Activity →": for a page that is not Activity. */
+    onseeactivity?: (item: ItemRef, title: string) => void;
   }
-  let { item, timeFormat, onclose, onopen, onresolve }: Props = $props();
+  let { item, timeFormat, onclose, onopen, onresolve, onfilter, onseeactivity }: Props = $props();
 
-  const history = createQuery(() => itemHistoryQuery(item));
-  const rows = $derived(history.data?.days.flatMap((d) => d.rows) ?? []);
+  const history = createInfiniteQuery(() => itemHistoryQuery(item));
+  const rows = $derived(historyRows(history.data?.pages));
   const latest = $derived(rows[0]);
   const deleted = $derived(latest?.status === 'deleted');
   const Icon = $derived(moduleIcon(item.module));
   const count = $derived(rows.length);
+  const restore = $derived(restorerOf(item));
+  let restoring = $state(false);
+
+  async function restoreItem() {
+    if (!restore || restoring) return;
+    restoring = true;
+    try {
+      await restore();
+    } catch (e) {
+      notifyError(e instanceof Error ? e.message : 'Could not restore it');
+    } finally {
+      restoring = false;
+    }
+  }
 
   // A Sheet on a phone, and also when the page beside the panel is too narrow for list plus panel.
   let anchor = $state<HTMLElement | null>(null);
@@ -92,21 +116,44 @@
         {latest?.title ?? '…'}
       </p>
       <p class="text-xs text-faint">
-        {historySubtitle(item.module, count)}
+        {historySubtitle(item.module, count, history.hasNextPage)}
       </p>
     </div>
     {#if !asSheet}
       <IconButton icon={X} label="Close History" size="sm" variant="quiet" onclick={onclose} />
     {/if}
   </header>
-  {#if latest && !deleted}
-    <Button variant="primary" size="sm" class="mb-3 self-start" onclick={() => {
-        onopen(latest);
-        if (asSheet) onclose();
-      }}>
-      <ArrowUpRight class="size-3.5" />
-      Open
-    </Button>
+  {#if latest}
+    <div class="mb-3 flex flex-wrap items-center gap-2" data-history-actions>
+      {#if !deleted}
+        <Button variant="primary" size="sm" onclick={() => {
+            onopen(latest);
+            if (asSheet) onclose();
+          }}>
+          <ArrowUpRight class="size-3.5" />
+          Open
+        </Button>
+      {:else if restore}
+        <Button variant="primary" size="sm" disabled={restoring} onclick={() => void restoreItem()}>
+          <Undo2 class="size-3.5" />
+          Restore
+        </Button>
+      {/if}
+      {#if onfilter}
+        <Button variant="ghost" size="sm" onclick={() => {
+            onfilter(item, latest.title);
+            if (asSheet) onclose();
+          }}>
+          <ListFilter class="size-3.5" />
+          Show only this in the list
+        </Button>
+      {/if}
+      {#if onseeactivity}
+        <Button variant="ghost" size="sm" onclick={() => onseeactivity(item, latest.title)}>
+          See it in Activity →
+        </Button>
+      {/if}
+    </div>
   {/if}
   <ItemHistory {item} {timeFormat} {onresolve} />
 {/snippet}

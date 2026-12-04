@@ -1,3 +1,5 @@
+import Check from '~icons/lucide/check';
+import CheckCheck from '~icons/lucide/check-check';
 import GitMerge from '~icons/lucide/git-merge';
 import Plus from '~icons/lucide/plus';
 import RadioTower from '~icons/lucide/radio-tower';
@@ -20,6 +22,8 @@ export const syncManifest: ModuleManifest = {
   description: 'Keep your devices in step, directly over Wi-Fi or Tailscale',
   icon: RadioTower,
   accentVar: '--hue-sync',
+  // Sync's kinds sit on the rows of the Module whose record conflicted.
+  activityKinds: { conflict: GitMerge, conflict_resolved: Check, auto_resolved: CheckCheck },
   // One address per page (Devices, Conflicts, Sync log); the first is the Module's entry.
   routes: [
     { path: '/sync', component: () => import('./DevicesPage.svelte') },

@@ -6,24 +6,23 @@
 <script lang="ts">
   import ChevronRight from '~icons/lucide/chevron-right';
   import { BurstIcon } from '../../lib/activity/kind-icons';
-  import { DOT, hueOf, isConflict, kindLabel, moduleLabel, timeText } from '../../lib/activity/rows';
-  import type { ActivityKind, ActivityRowView } from '../../lib/ipc/bindings';
+  import { DOT, hueOf, isConflict, moduleLabel, timeText } from '../../lib/activity/rows';
+  import type { ActivityRowView } from '../../lib/ipc/bindings';
   import type { TimeFormat } from '../../lib/time/format';
 
   interface Props {
     /** Newest first. */
     rows: ActivityRowView[];
     open: boolean;
-    kinds: ActivityKind[] | undefined;
     timeFormat: TimeFormat;
     oneModule: boolean;
     ontoggle: () => void;
   }
-  let { rows, open, kinds, timeFormat, oneModule, ontoggle }: Props = $props();
+  let { rows, open, timeFormat, oneModule, ontoggle }: Props = $props();
 
   const newest = $derived(rows[0] as ActivityRowView);
   const oldest = $derived(rows[rows.length - 1] as ActivityRowView);
-  const labels = $derived([...new Set(rows.map((r) => kindLabel(kinds, r)))].join(', '));
+  const labels = $derived([...new Set(rows.map((r) => r.label))].join(', '));
   const others = $derived([...new Set(rows.filter((r) => !r.this_device).map((r) => r.device))]);
   const conflict = $derived(rows.some(isConflict));
   const deleted = $derived(newest.status === 'deleted');

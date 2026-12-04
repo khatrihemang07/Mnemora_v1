@@ -1,4 +1,5 @@
 import type { Component } from 'svelte';
+import type { ItemRef } from '../ipc/bindings';
 
 export type RoutePath = `/${string}`;
 export type RouteLoader = () => Promise<{ default: Component }>;
@@ -170,4 +171,15 @@ export interface ModuleManifest {
    * Without it the link goes Home.
    */
   openLink?: (url: URL) => RoutePath;
+  /**
+   * The glyph of each kind of Activity row this Module writes (`done`, `moved`...), by the kind's
+   * name. Activity draws a kind with its own Module's glyph, then any other Module's that names it
+   * (Sync's Conflict kinds sit on every Module's rows), then a generic one.
+   */
+  activityKinds?: Record<string, Component<{ class?: string }>>;
+  /**
+   * How a deleted item of this Module comes back, from its History panel in Activity: the entities
+   * it can restore and the Module's own restore command for one.
+   */
+  activityRestore?: { entities: string[]; run: (item: ItemRef) => Promise<void> };
 }
