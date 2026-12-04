@@ -380,7 +380,7 @@ pub(crate) fn activity_lines(device: &Device, kind: &str) -> Vec<String> {
     let mut cursor: Option<String> = None;
     loop {
         let page: Value = device.call(
-            "sync_activity",
+            "sync_log",
             json!({ "filter": { "kind": "all" }, "cursor": cursor, "limit": 100 }),
         );
         for row in page["rows"].as_array().unwrap() {

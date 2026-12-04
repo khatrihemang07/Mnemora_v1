@@ -90,9 +90,9 @@ async fn a_forgotten_device_is_refused_by_every_member() {
     }
     // Its data stays on it.
     assert!(has(&c, &secret));
-    // Alice wrote it in Activity.
+    // Alice wrote it in the Sync log.
     let forgot: Value = a.call(
-        "sync_activity",
+        "sync_log",
         json!({ "filter": { "kind": "all" }, "cursor": null, "limit": 100 }),
     );
     assert!(
@@ -169,7 +169,7 @@ async fn leaving_stops_syncing_for_good_and_keeps_the_data() {
 /// The lines of Activity that say someone left, as the screen reads them.
 fn left_lines(d: &Device) -> Vec<String> {
     let page: Value = d.call(
-        "sync_activity",
+        "sync_log",
         json!({ "filter": { "kind": "all" }, "cursor": null, "limit": 100 }),
     );
     page["rows"]
@@ -458,7 +458,7 @@ async fn renaming_this_device_is_unique_in_the_group_too() {
     // Each change of this device's own name is in Activity (story 85); a repeat is not.
     a.call::<()>("sync_rename", json!({ "name": "Alicia" }));
     let page: Value = a.call(
-        "sync_activity",
+        "sync_log",
         json!({ "filter": { "kind": "all" }, "cursor": null, "limit": 100 }),
     );
     let renamed = page["rows"]
@@ -501,9 +501,9 @@ async fn a_rename_is_unique_and_reaches_every_device() {
             && c.call::<Value>("sync_get", json!({}))["name"] == "Charlie"
     })
     .await;
-    // The rename is in Activity.
+    // The rename is in the Sync log.
     let page: Value = a.call(
-        "sync_activity",
+        "sync_log",
         json!({ "filter": { "kind": "all" }, "cursor": null, "limit": 100 }),
     );
     let renamed = page["rows"]

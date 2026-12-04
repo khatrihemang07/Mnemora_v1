@@ -1429,7 +1429,7 @@ fn activity_ids(app: &TestApp) -> Vec<String> {
     loop {
         let page: Value = app
             .invoke(
-                "sync_activity",
+                "sync_log",
                 json!({ "filter": { "kind": "all" }, "cursor": cursor, "limit": 100 }),
             )
             .unwrap();
