@@ -10,7 +10,7 @@ use mnemora_core::error::AppResult;
 use mnemora_core::tool::{Calendar, Tool};
 use mnemora_core::util::new_id;
 use mnemora_harness::Cited;
-use mnemora_harness::agent::{self, Event, Forced, MAX_REQUESTS, Outcome, Prompts};
+use mnemora_harness::agent::{self, Event, Forced, MAX_REQUESTS, Outcome, Prompts, Retry};
 use mnemora_harness::{Control, Failure, Message, Provider, ToolProtocol};
 
 use crate::prompt;
@@ -164,9 +164,17 @@ pub fn execute(
         native,
         Context { activity, devices },
     );
+    // The first Step may be retried once, but only when Tools are offered (see `prompt::wants_retry`).
+    let available = toolbox.available();
+    let question = ask.text.clone();
+    let retry = (!available.is_empty()).then(|| Retry {
+        nudge: prompt::NUDGE.to_owned(),
+        when: Box::new(move |reply| prompt::wants_retry(&question, reply)),
+    });
     let prompts = Prompts {
-        open: prompt::system(&ask.local, &toolbox.available(), &off, native),
+        open: prompt::system(&ask.local, &available, &off, native),
         closed: prompt::closed(&ask.local, &off),
+        retry,
     };
     let mut recorder = Recorder {
         db,

@@ -63,7 +63,12 @@ pub fn report_markdown(variant: Variant, setup: &RunSetup, answers: &[Answer]) -
         let _ = writeln!(out, "- Steps (Model requests): {}", answer.steps);
         let _ = writeln!(out, "- Elapsed: {}", seconds(answer.elapsed));
         let note = answer.app_note.as_deref().unwrap_or("none");
-        let _ = writeln!(out, "- App note: {note}\n");
+        let _ = writeln!(out, "- App note: {note}");
+        let _ = writeln!(
+            out,
+            "- Nudge retry: {}\n",
+            if answer.retried { "yes" } else { "no" }
+        );
         if answer.calls.is_empty() {
             let _ = writeln!(out, "Tool calls: none\n");
         } else {

@@ -2,8 +2,11 @@
 //! made through the commands, with the clock frozen so
 //! each change is stamped at the instant the test picks (ADR 0021, ADR 0009). No network.
 
-use mnemora_ai::{INTENT_PARAGRAPH, PERIOD_PARAGRAPH};
-use mnemora_harness::scripted::Reply;
+use std::sync::Arc;
+
+use mnemora_ai::{INTENT_PARAGRAPH, NUDGE, PERIOD_PARAGRAPH};
+use mnemora_harness::Message;
+use mnemora_harness::scripted::{Reply, ScriptedProvider};
 use serde_json::{Value, json};
 
 use crate::ai_tools_tests::{
@@ -548,7 +551,7 @@ fn journal_activity_reads_written_edited_once_per_session_and_deleted_with_their
         results[0]
     );
     // The two saves of one session are one row, and a deleted Entry's rows stay, marked deleted.
-    assert_eq!(rows[2]["status"], "deleted");
+    assert_eq!(rows[2]["status_now"], "deleted");
     assert_eq!(
         rows[1]["excerpt"],
         "Long walk, finally rested. Then tea and cake."
@@ -739,6 +742,143 @@ fn the_system_prompt_holds_the_period_paragraph_right_after_the_intent_paragraph
     );
 }
 
+#[test]
+fn the_system_prompt_carries_the_access_period_range_and_relating_sentences() {
+    let app = TestApp::new();
+    let (_, system) = first_step(&app);
+    for sentence in [
+        "Never say you lack access to the data: for any question about what happened, call activity first.",
+        "\"this week\" runs from the week start to today",
+        "Always state the date range you used",
+        "Go through every row; mention created, done, moved, rescheduled and commented items.",
+        "put each day's Entries beside that day's Task rows",
+    ] {
+        assert!(system.contains(sentence), "{sentence}");
+    }
+}
+
+#[test]
+fn the_tool_description_says_status_now_is_the_state_today_not_at_the_event() {
+    let app = TestApp::new();
+    let provider = native(vec![Reply::text(&["Done."])]);
+    install(&app, &provider);
+    let events = app.ai_events();
+    ask_in(&app, "What changed?", "Europe/London");
+    until_end(&events);
+    let tools = provider.requests()[0].tools.clone();
+    let about = &tools.iter().find(|t| t.name == "activity").unwrap().about;
+    assert!(
+        about.contains(
+            "status_now (the item's state today, not at this event: open, done, wont or deleted)"
+        ),
+        "{about}"
+    );
+}
+
+// ---------------------------------------------------------------- the first-Step retry
+
+/// Runs `question` on a native Provider that plays `replies`; returns the Provider and the Run's
+/// answer text.
+fn run_question(question: &str, replies: Vec<Reply>) -> (Arc<ScriptedProvider>, String, Value) {
+    let app = TestApp::new();
+    let provider = native(replies);
+    install(&app, &provider);
+    let events = app.ai_events();
+    let started = ask_in(&app, question, "Europe/London");
+    until_end(&events);
+    let entries = payloads(&app, started["conversation_id"].as_str().unwrap());
+    let answer = entries
+        .iter()
+        .rev()
+        .find(|p| p["kind"] == "assistant")
+        .map(|p| p["text"].as_str().unwrap_or_default().to_owned())
+        .unwrap_or_default();
+    let corrections = entries
+        .iter()
+        .filter(|p| p["kind"] == "correction")
+        .map(|p| p["text"].clone())
+        .collect();
+    (provider, answer, Value::Array(corrections))
+}
+
+const CLAIM: &str = "I couldn't access the tools.";
+
+#[test]
+fn a_first_step_without_a_tool_call_on_a_period_question_is_retried_once_with_the_nudge() {
+    let (provider, answer, corrections) = run_question(
+        "What did I do last week?",
+        vec![
+            Reply::text(&[CLAIM]),
+            Reply::calls(&[("activity", r#"{"from":"2026-10-18","to":"2026-10-25"}"#)]),
+            Reply::text(&["Here is the week."]),
+        ],
+    );
+    let requests = provider.requests();
+    assert_eq!(requests.len(), 3);
+    // The false claim is dropped from the branch and the nudge follows the question.
+    assert_eq!(
+        requests[1].messages.last(),
+        Some(&Message::Correction(NUDGE.to_owned()))
+    );
+    assert!(
+        requests[1]
+            .messages
+            .iter()
+            .all(|m| !matches!(m, Message::Assistant { .. }))
+    );
+    assert_eq!(answer, "Here is the week.");
+    assert_eq!(corrections, json!([NUDGE]));
+}
+
+#[test]
+fn a_no_access_claim_is_retried_even_when_the_question_names_no_period() {
+    let (provider, _, corrections) = run_question(
+        "Find my passport Task",
+        vec![Reply::text(&[CLAIM]), Reply::text(&["It is open."])],
+    );
+    assert_eq!(provider.requests().len(), 2);
+    assert_eq!(corrections, json!([NUDGE]));
+}
+
+#[test]
+fn a_question_that_names_no_period_and_claims_nothing_is_not_retried() {
+    let (provider, answer, corrections) = run_question(
+        "Find my passport Task",
+        vec![Reply::text(&["It is open."]), Reply::text(&["unused"])],
+    );
+    assert_eq!(provider.requests().len(), 1);
+    assert_eq!(answer, "It is open.");
+    assert_eq!(corrections, json!([]));
+}
+
+#[test]
+fn the_retry_never_happens_twice_in_one_run() {
+    let (provider, answer, corrections) = run_question(
+        "What did I do yesterday?",
+        vec![
+            Reply::text(&[CLAIM]),
+            Reply::text(&["Still no access."]),
+            Reply::text(&["unused"]),
+        ],
+    );
+    assert_eq!(provider.requests().len(), 2);
+    assert_eq!(answer, "Still no access.");
+    assert_eq!(corrections, json!([NUDGE]));
+}
+
+#[test]
+fn a_first_step_that_calls_a_tool_is_never_retried() {
+    let (provider, _, corrections) = run_question(
+        "What did I do yesterday?",
+        vec![
+            Reply::calls(&[("activity", r#"{"from":"2026-10-24","to":"2026-10-24"}"#)]),
+            Reply::text(&[CLAIM]),
+        ],
+    );
+    assert_eq!(provider.requests().len(), 2);
+    assert_eq!(corrections, json!([]));
+}
+
 // ---------------------------------------------------------------- the Tool's output
 
 /// 2026-10-23 12:00 UTC, a day before `YESTERDAY_NOON`.
@@ -778,6 +918,8 @@ fn days_read_newest_first_and_rows_oldest_first_across_modules_with_every_field(
         .map(|d| d["date"].as_str().unwrap())
         .collect();
     assert_eq!(days, ["2026-10-24", "2026-10-23"], "{result}");
+    assert_eq!(result["days"][0]["weekday"], "Sat", "{result}");
+    assert_eq!(result["days"][1]["weekday"], "Fri", "{result}");
     let saturday = result["days"][0]["rows"].as_array().unwrap();
     let kinds: Vec<&str> = saturday
         .iter()
@@ -803,9 +945,9 @@ fn days_read_newest_first_and_rows_oldest_first_across_modules_with_every_field(
         "{result}"
     );
     // Status is how the item stands now: the Task was created open and is done now.
-    assert_eq!(saturday[1]["status"], "done", "{result}");
+    assert_eq!(saturday[1]["status_now"], "done", "{result}");
     assert!(
-        saturday[0].get("status").is_none(),
+        saturday[0].get("status_now").is_none(),
         "an Entry has no status"
     );
     assert_eq!(
@@ -957,7 +1099,7 @@ fn a_deleted_items_rows_stay_with_its_status_deleted() {
     let statuses: Vec<&str> = rows(&result)
         .iter()
         .map(|r| {
-            if r["status"] == "deleted" {
+            if r["status_now"] == "deleted" {
                 "deleted"
             } else {
                 "other"

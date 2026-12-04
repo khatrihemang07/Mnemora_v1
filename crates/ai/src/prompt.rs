@@ -14,7 +14,66 @@ pub const INTENT_PARAGRAPH: &str = "Work out what the person wants before you ca
 /// The paragraph that tells the Model how to answer about a period: read the whole `activity` range,
 /// every batch, then open only the items whose detail it needs. It follows the intent paragraph in
 /// every system prompt, verbatim, so the QA harness can find it in a built prompt.
-pub const PERIOD_PARAGRAPH: &str = "For a period, call activity for the whole range first and read every batch it returns. It lists what was done, day by day, in every Module: Entries written and edited, Tasks created, moved, rescheduled, done and commented on, and questions asked. Then open with todo_read or journal_read only the items whose detail you need. Tell the story day by day, and relate what was written in the Journal to the Tasks touched the same day when they are about the same thing.\n";
+pub const PERIOD_PARAGRAPH: &str = "Never say you lack access to the data: for any question about what happened, call activity first. For a period, call activity for the whole range first and read every batch it returns. It lists what was done, day by day, in every Module: Entries written and edited, Tasks created, moved, rescheduled, done and commented on, and questions asked. \"Last week\" or \"last N days\" means the days ending today (7 for a week); \"this week\" runs from the week start to today. Always state the date range you used (for example \"28 Nov \u{2013} 4 Dec\"). Go through every row; mention created, done, moved, rescheduled and commented items. Then open with todo_read or journal_read only the items whose detail you need. Tell the story day by day. When asked how things relate, put each day's Entries beside that day's Task rows and say what connects them, or that nothing does.\n";
+
+/// Sent when the first Step of a Run made no Tool call and the app thinks it should have (see
+/// [`wants_retry`]).
+pub const NUDGE: &str = "Call activity for the period first; you have access.";
+
+/// Phrases with which a Model claims it cannot reach the data (apostrophes straightened, lower case).
+const NO_ACCESS: [&str; 9] = [
+    "couldn't access",
+    "can't access",
+    "cannot access",
+    "unable to access",
+    "no access",
+    "don't have access",
+    "couldn't retrieve",
+    "can't retrieve",
+    "cannot retrieve",
+];
+
+/// Words that make a question about a period or about what happened (lower case, whole words).
+const TIME_WORDS: [&str; 23] = [
+    "today",
+    "yesterday",
+    "tonight",
+    "week",
+    "weeks",
+    "month",
+    "months",
+    "year",
+    "days",
+    "ago",
+    "recently",
+    "recent",
+    "happened",
+    "monday",
+    "tuesday",
+    "wednesday",
+    "thursday",
+    "friday",
+    "saturday",
+    "sunday",
+    "last",
+    "since",
+    "during",
+];
+
+/// Whether the app retries the first Step once, given it made no Tool call and Tools were offered:
+/// the Model's reply claims it has no access to the data, OR the question holds a time word
+/// ("yesterday", "week", a weekday, "happened", "last", and so on). Deliberately blunt: a needless
+/// nudge costs one Step, and a missed one leaves a wrong "no access" answer.
+pub fn wants_retry(question: &str, reply: &str) -> bool {
+    let reply = reply.to_lowercase().replace('\u{2019}', "'");
+    if NO_ACCESS.iter().any(|claim| reply.contains(claim)) {
+        return true;
+    }
+    question
+        .to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .any(|word| TIME_WORDS.contains(&word))
+}
 
 /// The line that replaces the Tools list in the system prompt of an answer-only Step, when Tools
 /// are withheld.
@@ -93,6 +152,32 @@ mod tests {
             time_zone: "Europe/London".to_owned(),
             week_start: "mon".to_owned(),
         }
+    }
+
+    #[test]
+    fn the_period_paragraph_names_access_range_weekstart_every_row_and_relating() {
+        for sentence in [
+            "Never say you lack access to the data: for any question about what happened, call activity first.",
+            "\"Last week\" or \"last N days\" means the days ending today (7 for a week)",
+            "\"this week\" runs from the week start to today",
+            "Always state the date range you used",
+            "Go through every row; mention created, done, moved, rescheduled and commented items.",
+            "When asked how things relate, put each day's Entries beside that day's Task rows",
+        ] {
+            assert!(PERIOD_PARAGRAPH.contains(sentence), "{sentence}");
+        }
+    }
+
+    #[test]
+    fn a_retry_is_wanted_for_a_time_word_or_a_no_access_claim_only() {
+        assert!(wants_retry("What did I do yesterday?", "Here is a guess."));
+        assert!(wants_retry("Tell me about last week", "ok"));
+        assert!(wants_retry(
+            "Find my passport",
+            "I couldn\u{2019}t access the tools."
+        ));
+        assert!(!wants_retry("Find my passport", "It is open."));
+        assert!(!wants_retry("What changed?", "Done."));
     }
 
     #[test]

@@ -26,7 +26,7 @@ pub const ITEM_ROWS: usize = 30;
 pub const NAME: &str = "activity";
 
 /// The Tool's description, as the Model reads it.
-const ABOUT: &str = "Everything done in a date range across every Module, as one timeline: each row has id, module, kind, at (HH:MM local), line, title, date (the Page or Due date it touched), status (open, done, wont or deleted now), device and source. Rows are grouped by day, newest day first, oldest first within a day. Filter with modules, kinds, id (one item's story) and words. Counts cover the whole range by module and kind. Reorders and settings are left out unless named in kinds. If next_offset is not null, fetch the next batch before summarising.";
+const ABOUT: &str = "Everything done in a date range across every Module, as one timeline: each row has id, module, kind, at (HH:MM local), line, title, date (the Page or Due date it touched), status_now (the item's state today, not at this event: open, done, wont or deleted), device and source. Rows are grouped by day, newest day first, oldest first within a day. Filter with modules, kinds, id (one item's story) and words. Counts cover the whole range by module and kind. Reorders and settings are left out unless named in kinds. If next_offset is not null, fetch the next batch before summarising.";
 
 const PARAMS: &[Param] = &[
     Param {
@@ -268,7 +268,7 @@ fn row_json(row: &Row, time: &str, cx: &ToolCx<'_>) -> Value {
         out.insert("date".into(), json!(date));
     }
     if let Some(status) = status_word(row.status) {
-        out.insert("status".into(), json!(status));
+        out.insert("status_now".into(), json!(status));
     }
     out.insert("device".into(), json!((cx.device_names)(&row.device)));
     if let Some(source) = source_word(row, cx.this_device) {
@@ -306,8 +306,15 @@ fn days_of(lines: &[(&str, Value)]) -> Vec<Value> {
         }
     }
     days.into_iter()
-        .map(|(day, rows)| json!({ "date": day, "rows": rows }))
+        .map(|(day, rows)| json!({ "date": day, "weekday": weekday_of(day), "rows": rows }))
         .collect()
+}
+
+/// `Wed` for `2026-12-02`: the Model is given the weekday, never left to work it out.
+fn weekday_of(day: &str) -> String {
+    text::day_text(day)
+        .split_once(' ')
+        .map_or_else(String::new, |(weekday, _)| weekday.to_owned())
 }
 
 /// The items the rows are about, each once, so the Sources check can see them.
