@@ -10,7 +10,7 @@
   import { countLabel } from '../../lib/count-label';
   import type { TaskGroup, TodoList } from '../../lib/ipc/bindings';
   import DayHeading from '../../lib/ui/DayHeading.svelte';
-  import { dayHeading } from '../../lib/time/day-heading';
+  import { dayLabel } from '../../lib/time/day-heading';
   import { addDefaults, groupHeading, groupTakesTasks } from './arrange';
   import GroupHeader from './GroupHeader.svelte';
   import ListGlyph from './ListGlyph.svelte';
@@ -64,7 +64,7 @@
     aria-label={heading.kind === 'label'
       ? heading.label
       : heading.kind === 'day'
-        ? dayHeading(heading.date, today).title
+        ? dayLabel(heading.date, today)
         : heading.kind === 'list'
           ? (heading.list?.name ?? 'Inbox')
           : 'Tasks'}

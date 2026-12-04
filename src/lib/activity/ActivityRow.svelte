@@ -2,7 +2,7 @@
   ActivityRow: one row of Activity, laid out like a Journal Entry's: on a desktop the time in a 4rem
   left column, then a small icon in the Module's hue before the item's current title, what changed
   (as it was then) in muted text under it, and the tags under that, muted, only the ones that are
-  not the default. On a phone the time sits at the end of the title line. A deleted item's title is struck through and tagged "deleted"; a Conflict
+  not the default. On a phone the time sits above the text, small, as the Journal's Entry does. A deleted item's title is struck through and tagged "deleted"; a Conflict
   row is tinted with a Resolve link. Click or Enter selects it (the page opens that item's History).
   `nested` is a row inside an expanded burst; `selected` shades the one row whose History is open (the stronger Active shade, so a hovered row never reads as a second selection).
 -->
@@ -68,7 +68,7 @@
   onclick={() => onselect?.(row)}
   {onkeydown}
 >
-  <time class="hidden text-xs text-faint tabular-nums desktop:block desktop:pt-[3px]">
+  <time class="text-xs text-faint tabular-nums desktop:pt-[3px]">
     {timeText(row.at, timeFormat)}
   </time>
   <div class="min-w-0">
@@ -79,9 +79,6 @@
       >
         {row.title}
       </span>
-      <time class="shrink-0 text-xs text-faint tabular-nums desktop:hidden">
-        {timeText(row.at, timeFormat)}
-      </time>
     </div>
     <div class="font-content text-sm text-muted wrap-anywhere" data-activity-change>
       <span class="font-medium">{row.label}</span>{#if row.detail}<span class="text-faint">{DOT}</span>{row.detail}{/if}

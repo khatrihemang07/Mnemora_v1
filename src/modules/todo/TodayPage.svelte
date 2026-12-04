@@ -52,7 +52,7 @@
     'cursor-pointer rounded-sm px-1.5 py-0.5 text-xs font-semibold text-hue-todo transition-colors duration-(--dur) ease-out hover:bg-hover';
 </script>
 
-<PageHeader title="Today" icon={VIEW_ICONS.today} hue="--hue-todo">
+<PageHeader title="Today" icon={VIEW_ICONS.today} hue="--hue-todo" moduleActions>
   {#snippet actions()}<TodoActions />{/snippet}
 </PageHeader>
 <div class="page-column">

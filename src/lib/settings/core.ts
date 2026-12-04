@@ -5,9 +5,13 @@ import type { DateFormat, TimeFormat } from '../time/format';
 export type Density = 'comfortable' | 'compact';
 export type TextSize = 's' | 'm' | 'l';
 /** The font of content text across the app; metadata stays in the UI sans. */
-export type Font = 'serif' | 'sans';
+export const FONTS = ['serif', 'sans'] as const;
+export type Font = (typeof FONTS)[number];
+export const FONT_DEFAULT: Font = 'serif';
 /** How wide the centred column of every page is (`--page-width`: 35.5, 42.5 or 53rem). */
-export type PageWidth = 'narrow' | 'default' | 'wide';
+export const PAGE_WIDTHS = ['narrow', 'default', 'wide'] as const;
+export type PageWidth = (typeof PAGE_WIDTHS)[number];
+export const PAGE_WIDTH_DEFAULT: PageWidth = 'default';
 
 /** Typed view of the `core.*` Settings. Rust validates; this only narrows and fills fallbacks. */
 export interface CoreSettings {
@@ -40,8 +44,8 @@ export function readCore(values: Values = {}): CoreSettings {
     theme: pick(values['core.theme'], ['system', 'light', 'dark', 'oled'], 'system'),
     density: pick(values['core.density'], ['comfortable', 'compact'], 'comfortable'),
     textSize: pick(values['core.text_size'], ['s', 'm', 'l'], 'm'),
-    font: pick(values['core.font'], ['serif', 'sans'], 'serif'),
-    pageWidth: pick(values['core.page_width'], ['narrow', 'default', 'wide'], 'default'),
+    font: pick(values['core.font'], FONTS, FONT_DEFAULT),
+    pageWidth: pick(values['core.page_width'], PAGE_WIDTHS, PAGE_WIDTH_DEFAULT),
     reduceMotion: values['core.reduce_motion'] === true,
     displayName: typeof values['core.display_name'] === 'string' ? values['core.display_name'] : '',
     timeFormat: pick(values['core.time_format'], ['24h', '12h'], '24h'),

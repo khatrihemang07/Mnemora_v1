@@ -155,11 +155,13 @@ export interface ModuleManifest {
   phoneBadge?: false;
   /**
    * A button this Module offers in other Modules' top bars, on desktop pages that opt in
-   * (`PageHeader`'s `moduleActions`: Home, the Journal and Activity). Shown while the Module is on,
-   * in nav order and before the page's own actions, and never on the Module's own pages (they
-   * place it themselves).
+   * (`PageHeader`'s `moduleActions`: every page whose top bar shows them). Shown while the Module is
+   * on, in nav order and before the page's own actions. Left out of the Module's own pages unless
+   * `topBarActionOnOwnPage` is set.
    */
   topBarAction?: TopBarActionLoader;
+  /** Also show `topBarAction` on this Module's own pages (default false). */
+  topBarActionOnOwnPage?: boolean;
   /** A card on Home, loaded only when Home renders it. */
   homeCard?: HomeCardLoader;
   /** The Module's own Settings section, appended after the core sections. */

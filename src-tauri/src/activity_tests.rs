@@ -337,6 +337,45 @@ fn hidden_kinds_show_only_when_named() {
 }
 
 #[test]
+fn the_days_with_activity_are_counted_in_one_call_under_the_pages_own_filters() {
+    let app = TestApp::new();
+    app.clock().freeze(T0);
+    let (a, b) = (seed_task(&app, "A", None), seed_task(&app, "B", None));
+    app.clock().advance(60_000);
+    app.invoke::<Value>(
+        "todo_task_reorder",
+        json!({ "id": a, "before": null, "after": b,
+                "target": [{ "kind": "plain" }], "local": local() }),
+    )
+    .unwrap();
+    app.clock().freeze(T0 + 3 * DAY);
+    seed_task(&app, "C", None);
+    let first = local_time::day(T0, "UTC").unwrap();
+    let third = local_time::day(T0 + 3 * DAY, "UTC").unwrap();
+    let counted = |query: Value| -> Vec<(String, u64)> {
+        let days: Vec<Value> = app
+            .invoke("activity_days", json!({ "query": query, "zone": "UTC" }))
+            .unwrap();
+        days.iter()
+            .map(|d| {
+                (
+                    d["date"].as_str().unwrap().to_owned(),
+                    d["count"].as_u64().unwrap(),
+                )
+            })
+            .collect()
+    };
+    // The hidden reorder is not counted, exactly as the page leaves it out.
+    assert_eq!(counted(json!({})), [(first.clone(), 2), (third.clone(), 1)]);
+    // The range and the Module filter narrow it like the page's own query.
+    assert_eq!(
+        counted(json!({ "from": third, "to": third })),
+        [(third.clone(), 1)]
+    );
+    assert!(counted(json!({ "modules": ["journal"] })).is_empty());
+}
+
+#[test]
 fn the_options_offer_the_devices_and_no_sources() {
     let c = crate::sync_address_tests::group(2);
     let options: Value = c[0].invoke("activity_options", json!({})).unwrap();

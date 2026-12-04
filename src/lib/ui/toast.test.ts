@@ -15,7 +15,7 @@ vi.mock('svelte-sonner', () => {
 
 import { notify, notifyAction, notifyError, notifyUndo } from './toast';
 
-const last = () => shown[shown.length - 1]!;
+const last = () => shown[shown.length - 1] as (typeof shown)[number];
 const tasks = (n: number) => `${n} Tasks completed`;
 const opts = (extra = {}) => ({ group: 'complete', many: tasks, ...extra });
 
@@ -33,7 +33,7 @@ describe('one slot', () => {
     notifyAction('c', 'Show', () => {});
     notifyUndo('d', () => {});
     expect(new Set(shown.map((s) => s.opts.id)).size).toBe(1);
-    expect(shown[0]!.opts.id).toBeTruthy();
+    expect(shown[0]?.opts.id).toBeTruthy();
   });
 });
 
@@ -57,15 +57,15 @@ describe('grouping', () => {
     notifyUndo('a', () => order.push('a'), opts());
     notifyUndo('b', () => order.push('b'), opts());
     notifyUndo('c', () => order.push('c'), opts());
-    last().opts.action!.onClick();
+    last().opts.action?.onClick();
     expect(order).toEqual(['c', 'b', 'a']);
-    last().opts.action!.onClick();
+    last().opts.action?.onClick();
     expect(order).toEqual(['c', 'b', 'a']);
   });
 
   it('starts afresh after an Undo', () => {
     notifyUndo('a', () => {}, opts());
-    last().opts.action!.onClick();
+    last().opts.action?.onClick();
     notifyUndo('Completed “B”', () => {}, opts());
     expect(last().message).toBe('Completed “B”');
   });
@@ -74,7 +74,7 @@ describe('grouping', () => {
     const first = vi.fn();
     notifyUndo('a', first, opts());
     notifyUndo('Deleted “B”', () => {}, { group: 'delete', many: (n) => `${n} deleted` });
-    last().opts.action!.onClick();
+    last().opts.action?.onClick();
     expect(first).not.toHaveBeenCalled();
     notifyUndo('c', () => {}, opts());
     expect(last().message).toBe('c');
@@ -100,23 +100,23 @@ describe('grouping', () => {
 
   it('ends the group when the toast auto-closes', () => {
     notifyUndo('a', () => {}, opts());
-    last().opts.onAutoClose!();
+    last().opts.onAutoClose?.();
     notifyUndo('b', () => {}, opts());
     expect(last().message).toBe('b');
   });
 
   it('ends the group when the toast is dismissed', () => {
     notifyUndo('a', () => {}, opts());
-    last().opts.onDismiss!();
+    last().opts.onDismiss?.();
     notifyUndo('b', () => {}, opts());
     expect(last().message).toBe('b');
   });
 
   it('ignores a stale close from a toast already replaced by a newer group', () => {
     notifyUndo('a', () => {}, opts());
-    const stale = last().opts.onAutoClose!;
+    const stale = last().opts.onAutoClose;
     notifyUndo('x', () => {}, { group: 'delete', many: (n) => `${n} deleted` });
-    stale();
+    stale?.();
     notifyUndo('y', () => {}, { group: 'delete', many: (n) => `${n} deleted` });
     expect(last().message).toBe('2 deleted');
   });

@@ -5,7 +5,13 @@ import { notifyError, notifyUndo } from '../../lib/ui/toast';
 import type { RepeatRule } from '../../lib/ui/when-repeat';
 import { viewport } from '../../lib/viewport.svelte';
 import { todoClock } from './clock.svelte';
-import { completedRepeatMessage, movedAllMessage, movedDayLabel, skippedMessage, taskRepeat } from './dates';
+import {
+  completedRepeatMessage,
+  movedAllMessage,
+  movedDayLabel,
+  skippedMessage,
+  taskRepeat,
+} from './dates';
 import type { Neighbours } from './drag-math';
 import { movedMessage } from './lists';
 import { openSteps, tickAllSteps } from './notes';
@@ -82,19 +88,23 @@ export async function completeNow(task: Task, undoNotes?: string): Promise<Task 
   const message = next
     ? completedRepeatMessage(task.title, next, todoClock.today)
     : completedMessage(task.title);
-  notifyUndo(message, () => {
-    reopenTask(done.occurrence?.id ?? task.id, true)
-      .then((reopened) =>
-        // A repeating Task's rewind has put its notes back; a plain one needs them restored.
-        undoNotes !== undefined && !done.occurrence && reopened.notes !== undoNotes
-          ? updateTask(reopened.id, reopened.title, undoNotes, crypto.randomUUID(), true).catch(
-              () => notifyError("Couldn't put the notes back"),
-            )
-          : undefined,
-      )
-      .catch(() => notifyError("Couldn't reopen the Task"))
-      .finally(() => void invalidateTodo());
-  }, tasksGroup('complete', (n) => `${n} Tasks completed`));
+  notifyUndo(
+    message,
+    () => {
+      reopenTask(done.occurrence?.id ?? task.id, true)
+        .then((reopened) =>
+          // A repeating Task's rewind has put its notes back; a plain one needs them restored.
+          undoNotes !== undefined && !done.occurrence && reopened.notes !== undoNotes
+            ? updateTask(reopened.id, reopened.title, undoNotes, crypto.randomUUID(), true).catch(
+                () => notifyError("Couldn't put the notes back"),
+              )
+            : undefined,
+        )
+        .catch(() => notifyError("Couldn't reopen the Task"))
+        .finally(() => void invalidateTodo());
+    },
+    tasksGroup('complete', (n) => `${n} Tasks completed`),
+  );
   return done.task;
 }
 
@@ -121,7 +131,7 @@ export async function moveTaskTo(task: Task, to: TodoList | null): Promise<void>
         .finally(() => void invalidateTodo());
     },
     {
-      group: 'move',
+      group: 'move-list',
       where: to ? `“${to.name}”` : 'the Inbox',
       many: (n, where) => `${n} Tasks moved${where ? ` to ${where}` : ''}`,
     },
@@ -237,7 +247,7 @@ export async function moveAllOverdue(date: string): Promise<void> {
     movedAllMessage(moved.previous.length, date, todoClock.today),
     () => undoWhen(moved.previous, "Couldn't undo the move"),
     {
-      group: 'move',
+      group: 'move-day',
       count: moved.previous.length,
       where: movedDayLabel(date, todoClock.today),
       many: (n, where) => `${n} Tasks moved${where ? ` to ${where}` : ''}`,
@@ -281,11 +291,15 @@ export async function wontDoTask(task: Task): Promise<void> {
     return;
   }
   void invalidateTodo();
-  notifyUndo(wontMessage(task.title), () => {
-    reopenTask(task.id, true)
-      .catch(() => notifyError("Couldn't reopen the Task"))
-      .finally(() => void invalidateTodo());
-  }, tasksGroup('wont', (n) => `${n} Tasks marked Won’t do`));
+  notifyUndo(
+    wontMessage(task.title),
+    () => {
+      reopenTask(task.id, true)
+        .catch(() => notifyError("Couldn't reopen the Task"))
+        .finally(() => void invalidateTodo());
+    },
+    tasksGroup('wont', (n) => `${n} Tasks marked Won’t do`),
+  );
 }
 
 /** Deletes a Task at once; the toast names it and Undo brings it back. Resolves true on success. */
@@ -299,11 +313,15 @@ export async function deleteTaskWithUndo(task: Task): Promise<boolean> {
     return false;
   }
   void invalidateTodo();
-  notifyUndo(deletedMessage(task.title), () => {
-    restoreTask(task.id, true)
-      .catch((e) => notifyError(e instanceof IpcError ? e.message : "Couldn't restore the Task"))
-      .finally(() => void invalidateTodo());
-  }, tasksGroup('delete', (n) => `${n} Tasks deleted`));
+  notifyUndo(
+    deletedMessage(task.title),
+    () => {
+      restoreTask(task.id, true)
+        .catch((e) => notifyError(e instanceof IpcError ? e.message : "Couldn't restore the Task"))
+        .finally(() => void invalidateTodo());
+    },
+    tasksGroup('delete', (n) => `${n} Tasks deleted`),
+  );
   return true;
 }
 

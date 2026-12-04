@@ -114,7 +114,7 @@ export function summaryParts(f: ActivityFilters, options: ActivityOptions | unde
 const isStrings = (v: unknown): v is string[] =>
   Array.isArray(v) && v.every((x) => typeof x === 'string');
 
-/** Reads the saved filters (a Device setting holding JSON); anything unreadable is as it comes. A `sources` value from an older save is ignored. An older save's date is dropped: dates now live in the search view. */
+/** Reads the saved filters (a Device setting holding JSON); anything unreadable is as it comes and fields it does not know (an older save's `sources`) are ignored. An older save's date is dropped: dates now live in the search view. */
 export function parseSaved(json: unknown): ActivityFilters {
   if (typeof json !== 'string' || json === '') return NO_FILTERS;
   try {

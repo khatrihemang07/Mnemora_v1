@@ -1311,10 +1311,8 @@ mod tests {
         let snap: Value = app.invoke("settings_get_all", json!({})).unwrap();
         assert_eq!(snap["values"]["journal.page_summary"], false);
 
-        for (key, bad) in [("journal.page_summary", json!("yes"))] {
-            let err = save_pref(&app, key, bad).unwrap_err();
-            assert_eq!(err["code"], "validation", "{key}");
-        }
+        let err = save_pref(&app, "journal.page_summary", json!("yes")).unwrap_err();
+        assert_eq!(err["code"], "validation", "journal.page_summary");
         let snap: Value = app.invoke("settings_get_all", json!({})).unwrap();
         assert_eq!(snap["values"]["journal.page_summary"], false);
     }

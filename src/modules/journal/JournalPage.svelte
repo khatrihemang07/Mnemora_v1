@@ -7,7 +7,7 @@
   "↓ Upcoming (n)" at the bottom while on Today with future Pages. Every floating pill ("Back to
   results" too, the lowest, with a jump pill stacked above it) sits in the right corner: in the
   gutter beside the text column when the window is wide enough, else inside the column's right
-  edge (`RAIL_OUTSIDE`). A hop to Today from over 2 screens away jumps to one screen short of it
+  edge (`PageRail`). A hop to Today from over 2 screens away jumps to one screen short of it
   first (`hopPlan`), then glides the last screen, so it never ends in a big snap; with reduced
   motion it lands in one instant jump. A finished Entry is scrolled just into view. The header
   calendar button (⌘G) opens the JournalCalendar, and the header also shows other Modules' top-bar
@@ -34,7 +34,6 @@
   import type { Hit } from '../../lib/ipc/bindings';
   import { hasMod, shortcutLabel } from '../../lib/platform';
   import { readCore } from '../../lib/settings/core';
-  import { RAIL_BASE, RAIL_OUTSIDE } from '../../lib/settings/page-width';
   import { interceptBack } from '../../lib/router';
   import { moduleContext } from '../../shell/module-context';
   import { useResolveConflict } from '../../shell/resolve-conflict.svelte';
@@ -43,6 +42,7 @@
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
   import IconButton from '../../lib/ui/IconButton.svelte';
   import PageHeader from '../../lib/ui/PageHeader.svelte';
+  import PageRail from '../../lib/ui/PageRail.svelte';
   import Pill from '../../lib/ui/Pill.svelte';
   import { keyboard } from '../../lib/keyboard.svelte';
   import KeyboardBar from '../../lib/ui/KeyboardBar.svelte';
@@ -584,10 +584,8 @@
       />
     {/if}
     {#if !search.active && (pill || search.parked)}
-      <!-- Every floating pill, in the right corner: see RAIL_OUTSIDE. The overlay never takes clicks. -->
-      <div class="@container pointer-events-none absolute inset-0 z-10 px-(--pad)">
-        <div class="relative page-column h-full">
-          <div class="{RAIL_BASE} {RAIL_OUTSIDE[core.pageWidth]}">
+      <!-- Every floating pill, in the right corner: see PageRail. The overlay never takes clicks. -->
+      <PageRail pageWidth={core.pageWidth}>
             {#if pill?.edge === 'top'}
               <!-- Below the pinned Page header, so the pill never hides the date. -->
               <Pill class="pointer-events-auto mt-[4.25rem]" icon={ArrowUp} onclick={() => void goToToday(true)}>
@@ -625,9 +623,7 @@
                 </Pill>
               {/if}
             </div>
-          </div>
-        </div>
-      </div>
+      </PageRail>
     {/if}
   </div>
   <ComposerDock class={search.active ? 'hidden' : ''} />

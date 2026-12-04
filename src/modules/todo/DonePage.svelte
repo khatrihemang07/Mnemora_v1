@@ -9,7 +9,7 @@
 <script lang="ts">
   import { createInfiniteQuery, createQuery } from '@tanstack/svelte-query';
   import { countLabel } from '../../lib/count-label';
-  import { dayHeading } from '../../lib/time/day-heading';
+  import { dayLabel } from '../../lib/time/day-heading';
   import DayHeading from '../../lib/ui/DayHeading.svelte';
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
   import EmptyState from '../../lib/ui/EmptyState.svelte';
@@ -47,7 +47,7 @@
   });
 </script>
 
-<PageHeader title="Done" icon={VIEW_ICONS.done} hue="--hue-todo">
+<PageHeader title="Done" icon={VIEW_ICONS.done} hue="--hue-todo" moduleActions>
   {#snippet actions()}<TodoActions />{/snippet}
 </PageHeader>
 <div class="page-column">
@@ -67,7 +67,7 @@
     />
   {:else}
     {#each days as day (day.date)}
-      <section aria-label={dayHeading(day.date, todoClock.today).title}>
+      <section aria-label={dayLabel(day.date, todoClock.today)}>
         <DayHeading date={day.date} today={todoClock.today} summary={countLabel(day.tasks.length, 'task')} sticky />
         {#each day.tasks as task (task.id)}
           <TaskRow {task} ontick={tickTask} onuntick={untickTask} list={listOf(task.list_id)} />

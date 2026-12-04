@@ -1,8 +1,8 @@
 <!--
   BurstRow: several changes to one item within ten minutes, folded into one row ("3 changes ·
   Priority, Due date, Moved") that unfolds under itself. Laid out like ActivityRow: the newest time in
-  the 4rem left column on a desktop (the span in its tooltip; a phone shows the span at the end of the
-  title line), a small icon before the title. The tags are the first row's Module and, when
+  the 4rem left column on a desktop (the span in its tooltip), and above the text on a phone, small, as
+  the Journal's Entry does (there the span, since no tooltip shows), a small icon before the title. The tags are the first row's Module and, when
   some change came from another device, that device; a Conflict inside is flagged.
 -->
 <script lang="ts">
@@ -49,8 +49,8 @@
   style="--h: var({hueOf(newest.item.module)})"
   onclick={ontoggle}
 >
-  <time class="hidden text-xs text-faint tabular-nums desktop:block desktop:pt-[3px]" title={span}>
-    {timeText(newest.at, timeFormat)}
+  <time class="text-xs text-faint tabular-nums desktop:pt-[3px]" title={span}>
+    <span class="desktop:hidden">{span}</span><span class="hidden desktop:inline">{timeText(newest.at, timeFormat)}</span>
   </time>
   <div class="min-w-0">
     <div class="flex items-center gap-1.5">
@@ -60,7 +60,6 @@
       >
         {newest.title}
       </span>
-      <span class="shrink-0 text-xs text-faint tabular-nums desktop:hidden">{span}</span>
       <ChevronRight
         class="size-4 shrink-0 text-faint transition-transform duration-(--dur) {open ? 'rotate-90' : ''}"
       />

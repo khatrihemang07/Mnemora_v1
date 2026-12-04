@@ -6,7 +6,7 @@
   import FilePen from '~icons/lucide/file-pen';
   import { commands } from '../../lib/ipc/bindings';
   import { clock } from '../../lib/time/clock.svelte';
-  import { dayHeading } from '../../lib/time/day-heading';
+  import { dayLabel } from '../../lib/time/day-heading';
   import { readCore } from '../../lib/settings/core';
   import { settingsQuery } from '../../lib/settings/queries';
   import Button from '../../lib/ui/Button.svelte';
@@ -73,7 +73,7 @@
     {:else}
       <GroupLabel class="pt-2" data-needs-you>Needs you · {rows.length}</GroupLabel>
       {#each groups as group (group.key)}
-        <section aria-label={dayHeading(group.key, today).title}>
+        <section aria-label={dayLabel(group.key, today)}>
           <DayHeading date={group.key} {today} sticky />
           <ul>
             {#each group.rows as row (row.id)}

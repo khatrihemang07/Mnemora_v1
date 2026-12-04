@@ -36,6 +36,9 @@ export function dayHeading(date: string, today: string): DayHeadingParts {
   };
 }
 
+/** A day's heading as a screen reader's section label: the real date ("Tuesday, 20 October"). */
+export const dayLabel = (date: string, today: string): string => dayHeading(date, today).title;
+
 /** The colour token for a day's badge or chip: Today and Yesterday each have their own, any other day (Tomorrow too) the Journal hue. */
 export function dayHue(date: string, today: string): string {
   if (date === today) return '--day-today';

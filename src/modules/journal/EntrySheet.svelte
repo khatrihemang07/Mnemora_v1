@@ -2,8 +2,8 @@
   EntrySheet: "New entry", a Quick add for the Journal. A centred panel (a bottom sheet on a phone)
   holding the same EntryComposer as the Journal's dock, its date chip on Today. ✓, Enter or ⌘/Ctrl+Enter
   closes it and the toast says where the Entry went ("Entry added to Today") with Open, which shows
-  it in the Journal. Esc or a click outside also saves and closes, without the toast; empty text
-  adds nothing. If a save fails the sheet stays open with the text and the banner. Entries added
+  it in the Journal. Esc or a click outside also saves and closes with the same toast; empty text
+  adds nothing (and no toast). If a save fails the sheet stays open with the text and the banner. Entries added
   here carry no source tag (Activity shows none).
 -->
 <script lang="ts">
@@ -34,14 +34,12 @@
   let composer = $state<ReturnType<typeof EntryComposer> | null>(null);
   let date = $state<string | null>(null);
   let dateOpen = $state(false);
-  /** Esc and a click outside save without the toast. */
-  let quiet = false;
   let closing = false;
 
   async function finished(id: string | null, on: string) {
     newEntry.close();
     await invalidateJournal();
-    if (id && !quiet) {
+    if (id) {
       notifyAction(entryAddedMessage(on, today), 'Open', () => {
         requestReveal(on, id);
         ctx.navigate('/journal');
@@ -53,9 +51,7 @@
   async function dismiss() {
     if (closing) return;
     closing = true;
-    quiet = true;
     await composer?.finish(false);
-    quiet = false;
     closing = false;
   }
 </script>

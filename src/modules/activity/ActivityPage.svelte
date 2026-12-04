@@ -9,7 +9,7 @@
   toggle (⌘F, or /: ActivitySearch, words and a date range, at the top of the column; Esc closes) and
   a calendar (⌘G: days with Activity are dotted; a day loaded is scrolled to, else the feed restarts
   at that day, `anchor`, and a "Today" pill brings it back). The pills ("Today", "N new") share the
-  Journal's rail in the gutter beside the column (`RAIL_OUTSIDE`). The Module chips and Filters are
+  Journal's rail in the gutter beside the column (`PageRail`). The Module chips and Filters are
   one quiet row at the top of the column.
   States: Skeleton rows while loading, "Nothing matches · Clear filters", a first-open explainer card (the first line of the list, so it scrolls away).
 -->
@@ -29,7 +29,6 @@
   import { unwrap } from '../../lib/ipc/unwrap';
   import { hasMod, shortcutLabel } from '../../lib/platform';
   import { readCore } from '../../lib/settings/core';
-  import { RAIL_BASE, RAIL_OUTSIDE } from '../../lib/settings/page-width';
   import { settingsQuery } from '../../lib/settings/queries';
   import { clock } from '../../lib/time/clock.svelte';
   import Button from '../../lib/ui/Button.svelte';
@@ -41,6 +40,7 @@
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
   import IconButton from '../../lib/ui/IconButton.svelte';
   import PageHeader from '../../lib/ui/PageHeader.svelte';
+  import PageRail from '../../lib/ui/PageRail.svelte';
   import Pill from '../../lib/ui/Pill.svelte';
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import VirtualList from '../../lib/ui/VirtualList.svelte';
@@ -330,6 +330,10 @@
   }
 </script>
 
+{#snippet dayHeading(date: string, count: number)}
+  <DayHeading {date} {today} summary={countLabel(count, 'change')} flash={flashDay === date} />
+{/snippet}
+
 {#snippet explainerCard()}
   <div class="mb-2" data-activity-explainer>
     <Card>
@@ -464,14 +468,14 @@
           >
             {#snippet pinned(item)}
               {#if item.kind === 'day'}
-                <DayHeading date={item.date} {today} summary={countLabel(item.count, 'change')} flash={flashDay === item.date} />
+                {@render dayHeading(item.date, item.count)}
               {/if}
             {/snippet}
             {#snippet row(item)}
               {#if item.kind === 'explainer'}
                 {@render explainerCard()}
               {:else if item.kind === 'day'}
-                <DayHeading date={item.date} {today} summary={countLabel(item.count, 'change')} flash={flashDay === item.date} />
+                {@render dayHeading(item.date, item.count)}
               {:else if item.kind === 'burst'}
                 <BurstRow
                   rows={item.rows}
@@ -501,11 +505,9 @@
           </VirtualList>
           {#if away || anchor !== null}
             <!-- Every floating pill, in the right corner: in the gutter beside the column when the
-              window is wide enough, else inside the column's right edge (RAIL_OUTSIDE). The overlay
+              window is wide enough, else inside the column's right edge (PageRail). The overlay
               never takes clicks. "N new" takes the place of "Today": both go to the top. -->
-            <div class="@container pointer-events-none absolute inset-0 z-10 px-(--pad)">
-              <div class="relative page-column h-full">
-                <div class="{RAIL_BASE} {RAIL_OUTSIDE[core.pageWidth]}">
+            <PageRail pageWidth={core.pageWidth}>
                   <!-- Below the pinned day heading, so the pill never hides the date. -->
                   <div class="mt-14 flex flex-col items-[inherit] gap-2">
                     {#if fresh > 0 && away && anchor === null}
@@ -516,9 +518,7 @@
                       <Pill icon={ArrowUp} class="pointer-events-auto" onclick={goToToday}>Today</Pill>
                     {/if}
                   </div>
-                </div>
-              </div>
-            </div>
+            </PageRail>
           {/if}
         {/if}
       </div>

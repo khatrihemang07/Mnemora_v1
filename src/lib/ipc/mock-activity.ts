@@ -1,6 +1,6 @@
 /**
  * The Activity page's commands for the browser mock (`activity_page`, `activity_item`,
- * `activity_options`, `activity_summary`). It keeps a list of rows, a sample week like
+ * `activity_options`, `activity_summary`, `activity_days`). It keeps a list of rows, a sample week like
  * docs/design/activity-prototype.html shows, and answers the four commands the way
  * crates/core/src/activity (engine, page, view, options, summary) does: newest first, local days,
  * a cursor on the last row's place, hidden kinds left out unless named, Undo netted, each row with
@@ -11,6 +11,7 @@
  */
 import type {
   ActivityDay,
+  ActivityDayCount,
   ActivityKind,
   ActivityOptions,
   ActivityQuery,
@@ -21,7 +22,13 @@ import type {
   Status,
 } from './bindings';
 
-const COMMANDS = ['activity_page', 'activity_item', 'activity_options', 'activity_summary'];
+const COMMANDS = [
+  'activity_page',
+  'activity_days',
+  'activity_item',
+  'activity_options',
+  'activity_summary',
+];
 
 const MIN = 60_000;
 const FAR_FUTURE = 4_102_444_800_000;
@@ -387,6 +394,18 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
     };
   }
 
+  /** The days the query keeps rows on, oldest first, with how many: the calendar's dots. */
+  function dayCounts(query: ActivityQuery, zone: string): ActivityDayCount[] {
+    const counts = new Map<string, number>();
+    for (const r of matching(query, zone) ?? []) {
+      const date = dayIn(r.at, zone);
+      if (date) counts.set(date, (counts.get(date) ?? 0) + 1);
+    }
+    return [...counts]
+      .map(([date, count]) => ({ date, count }))
+      .sort((a, b) => (a.date < b.date ? -1 : 1));
+  }
+
   function summary(zone: string, today: string): ActivitySummary {
     const todays = rows.filter(
       (r) => dayIn(r.at, zone) === today && !HIDDEN.has(`${r.item.module}:${r.kind}`),
@@ -436,6 +455,8 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
       switch (cmd) {
         case 'activity_page':
           return page(a as Parameters<typeof page>[0]);
+        case 'activity_days':
+          return dayCounts(a.query as ActivityQuery, String(a.zone ?? 'UTC'));
         case 'activity_item':
           return page({
             query: { item: a.item as ItemRef },

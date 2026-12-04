@@ -2,7 +2,10 @@ import type { CoreSettings } from '../settings/core';
 import { type ResolvedTheme, resolveTheme } from './resolve';
 import { applySystemBars } from './system-bars';
 
-type Appearance = Pick<CoreSettings, 'theme' | 'density' | 'textSize' | 'font' | 'pageWidth' | 'reduceMotion'>;
+type Appearance = Pick<
+  CoreSettings,
+  'theme' | 'density' | 'textSize' | 'font' | 'pageWidth' | 'reduceMotion'
+>;
 
 /** Mirrors what Rust's pre-paint script sets, so live changes and first paint agree. */
 export function applyAppearance(root: HTMLElement, a: Appearance, resolved?: ResolvedTheme) {

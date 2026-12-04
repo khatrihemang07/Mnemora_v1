@@ -4,7 +4,6 @@ import {
   dataWithChangedRows,
   dayIndex,
   daysAround,
-  daysOf,
   itemsOf,
   localDate,
   mergeDays,
@@ -227,21 +226,6 @@ describe('jumping to a day', () => {
     expect(daysAround('2026-12')).toEqual({ from: '2026-11-01', to: '2027-01-31' });
     expect(daysAround('2026-03')).toEqual({ from: '2026-02-01', to: '2026-04-30' });
     expect(daysAround('2028-03').from).toBe('2028-02-01');
-  });
-
-  it('lists the days that have rows, once each', () => {
-    const some = (date: string, n: number) =>
-      day(
-        date,
-        Array.from({ length: n }, (_, i) => row(`${date}${i}`, i)),
-      );
-    expect(
-      daysOf([
-        { days: [some('2026-12-02', 1), some('2026-12-01', 2)] },
-        { days: [some('2026-12-01', 1)] },
-      ]),
-    ).toEqual(['2026-12-02', '2026-12-01']);
-    expect(daysOf([{ days: [some('2026-12-02', 0)] }])).toEqual([]);
   });
 
   it('finds the line of a day heading in the drawn list', () => {

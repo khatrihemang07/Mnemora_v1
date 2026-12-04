@@ -186,15 +186,16 @@ describe('topBarActions', () => {
 
 describe('topBarActions for Quick add', () => {
   const entry = mod('journal', 20, { topBarAction: comp });
-  const task = mod('todo', 30, { topBarAction: comp });
+  const task = mod('todo', 30, { topBarAction: comp, topBarActionOnOwnPage: true });
   const enabled = [task, home, entry];
   it('puts New entry before New task on every page that is neither', () => {
     expect(ids(topBarActions(enabled, '/'))).toEqual(['journal', 'todo']);
     expect(ids(topBarActions(enabled, '/activity'))).toEqual(['journal', 'todo']);
   });
-  it("leaves out the showing Module's own button: no New entry on the Journal, no New task on Todo", () => {
+  it("leaves out the showing Module's own button unless it asks to stay: no New entry on the Journal, New task still on Todo", () => {
     expect(ids(topBarActions(enabled, '/journal'))).toEqual(['todo']);
-    expect(ids(topBarActions(enabled, '/todo'))).toEqual(['journal']);
+    expect(ids(topBarActions(enabled, '/todo'))).toEqual(['journal', 'todo']);
+    expect(ids(topBarActions(enabled, '/todo/inbox'))).toEqual(['journal', 'todo']);
   });
 });
 

@@ -11,6 +11,11 @@ export const commands = {
 	 */
 	activityPage: (query: ActivityQuery, cursor: string | null, limit: number, zone: string) => typedError<ActivityTimeline, AppError>(__TAURI_INVOKE("activity_page", { query, cursor, limit, zone })),
 	/**
+	 *  The days of `query`'s range (its `from` and `to`, in days of `zone`) that have Activity, oldest
+	 *  first, with how many rows each: the calendar's dots. The page's own filters apply.
+	 */
+	activityDays: (query: ActivityQuery, zone: string) => typedError<ActivityDayCount[], AppError>(__TAURI_INVOKE("activity_days", { query, zone })),
+	/**
 	 *  One Task's or Entry's History: every row of the item, newest first, in days of the client's
 	 *  `zone`. Hidden kinds (reorders) stay out, as they did from the Task sheet's History. An item
 	 *  that does not exist has no rows. `cursor` is the previous page's `next`; `limit` is at most 200.
@@ -542,6 +547,14 @@ export type ActivityDay = {
 	weekday: string,
 	/**  Its rows, newest first. */
 	rows: ActivityRowView[],
+};
+
+/**  How many rows one local day holds. */
+export type ActivityDayCount = {
+	/**  `YYYY-MM-DD` in the client's zone. */
+	date: string,
+	/**  Rows that day, as the page would list them. */
+	count: number,
 };
 
 /**  A device the filters can name. */

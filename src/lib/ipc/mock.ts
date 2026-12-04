@@ -74,6 +74,7 @@
  *                (or `__listMergeMock('Groceries')`)
  */
 import { mockIPC } from '@tauri-apps/api/mocks';
+import { FONT_DEFAULT, FONTS, PAGE_WIDTH_DEFAULT, PAGE_WIDTHS } from '../settings/core';
 import type { AppError, DeviceSettings, ItemRef, JsonValue, SettingsChange } from './bindings';
 import { events } from './bindings';
 import { createActivityRowsMock } from './mock-activity';
@@ -117,8 +118,8 @@ const DEFS: Record<string, { default: JsonValue; validate: Validator }> = {
   'core.theme': { default: 'system', validate: oneOf('system', 'light', 'dark', 'oled') },
   'core.density': { default: 'comfortable', validate: oneOf('comfortable', 'compact') },
   'core.text_size': { default: 'm', validate: oneOf('s', 'm', 'l') },
-  'core.font': { default: 'serif', validate: oneOf('serif', 'sans') },
-  'core.page_width': { default: 'default', validate: oneOf('narrow', 'default', 'wide') },
+  'core.font': { default: FONT_DEFAULT, validate: oneOf(...FONTS) },
+  'core.page_width': { default: PAGE_WIDTH_DEFAULT, validate: oneOf(...PAGE_WIDTHS) },
   'core.reduce_motion': { default: false, validate: bool },
   'core.display_name': { default: '', validate: text(60) },
   'core.time_format': { default: '24h', validate: oneOf('24h', '12h') },

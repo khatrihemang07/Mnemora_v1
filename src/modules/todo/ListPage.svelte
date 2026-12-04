@@ -118,7 +118,7 @@
   {/if}
 {/snippet}
 
-<PageHeader title={list?.name ?? 'List'} {heading}>
+<PageHeader title={list?.name ?? 'List'} {heading} moduleActions>
   {#snippet actions()}<TodoActions />{/snippet}
 </PageHeader>
 <EmojiPicker bind:open={emojiOpen} anchor={emojiButton} value={list?.emoji ?? null} onpick={pickEmoji} />

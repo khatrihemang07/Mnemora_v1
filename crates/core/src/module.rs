@@ -253,8 +253,7 @@ impl Module for CoreModule {
         // No editor survives a restart: nothing is held back any more.
         crate::editing::clear(conn)?;
         crate::settings::move_look_and_feel_to_device(conn, device)?;
-        crate::settings::adopt_journal_font(conn, device)?;
-        crate::settings::adopt_journal_width(conn, device)
+        crate::settings::adopt_journal_settings(conn, device)
     }
 
     fn sync_entities(&self) -> &'static [SyncEntity] {

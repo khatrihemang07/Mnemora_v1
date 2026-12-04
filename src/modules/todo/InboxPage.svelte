@@ -32,7 +32,7 @@
   );
 </script>
 
-<PageHeader title="Inbox" icon={VIEW_ICONS.inbox} hue="--hue-todo">
+<PageHeader title="Inbox" icon={VIEW_ICONS.inbox} hue="--hue-todo" moduleActions>
   {#snippet actions()}<TodoActions />{/snippet}
 </PageHeader>
 <div class="page-column">

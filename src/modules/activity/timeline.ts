@@ -181,14 +181,6 @@ export function daysAround(month: string): { from: string; to: string } {
   return { from: `${shiftMonth(month, -1)}-01`, to: addDays(`${shiftMonth(month, 2)}-01`, -1) };
 }
 
-/** The days that have rows in `pages`, newest first, once each. */
-export function daysOf(pages: { days: ActivityDay[] }[]): string[] {
-  const seen = new Set<string>();
-  for (const page of pages)
-    for (const day of page.days) if (day.rows.length > 0) seen.add(day.date);
-  return [...seen];
-}
-
 /** Where a day's heading sits in the drawn list, or -1 when that day is not loaded. */
 export function dayIndex(items: TimelineItem[], date: string): number {
   return items.findIndex((item) => item.kind === 'day' && item.date === date);

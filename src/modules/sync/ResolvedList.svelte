@@ -21,7 +21,7 @@
   import DayHeading from '../../lib/ui/DayHeading.svelte';
   import GroupLabel from '../../lib/ui/GroupLabel.svelte';
   import ListRow from '../../lib/ui/ListRow.svelte';
-  import { dayHeading } from '../../lib/time/day-heading';
+  import { dayLabel } from '../../lib/time/day-heading';
   import { notifyError } from '../../lib/ui/toast';
   import { groupByDay, timeText } from './conflicts';
   import type { TimeFormat } from '../../lib/time/format';
@@ -78,7 +78,7 @@
 
 <GroupLabel data-resolved>Resolved automatically</GroupLabel>
 {#each groups as group (group.key)}
-  <section aria-label={dayHeading(group.key, today).title}>
+  <section aria-label={dayLabel(group.key, today)}>
     <DayHeading date={group.key} {today} sticky />
     <ul>
       {#each group.rows as row (row.id)}
@@ -92,7 +92,7 @@
           <span class="row-span-2 grid size-8 place-items-center rounded-sm {tint(row.module)}">
             <Icon class="size-4" />
           </span>
-          <span class="flex min-w-0 items-center gap-1.5 font-medium">
+          <span class="flex min-w-0 items-center gap-1.5 font-content font-medium">
             {#if row.fresh}
               <span
                 class="size-1.5 shrink-0 rounded-full bg-hue-sync"
@@ -121,7 +121,7 @@
               </Button>
             {/if}
           </span>
-          <span class="col-start-2 text-sm text-muted">
+          <span class="col-start-2 font-content text-sm text-muted">
             {#if row.kind === 'order_prefs'}
               {row.detail} · {timeText(row.at, timeFormat)}
             {:else}

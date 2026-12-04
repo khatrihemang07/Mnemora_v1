@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayHeading, dayHue } from './day-heading';
+import { dayHeading, dayHue, dayLabel } from './day-heading';
 
 describe('dayHeading', () => {
   it('splits the date, the year and the badge', () => {
@@ -41,5 +41,12 @@ describe('dayHue', () => {
     expect(dayHue('2026-10-22', '2026-10-24')).toBe('--hue-journal');
     expect(dayHue('2026-10-25', '2026-10-24')).toBe('--hue-journal');
     expect(dayHue('2026-10-26', '2026-10-24')).toBe('--hue-journal');
+  });
+});
+
+describe('dayLabel', () => {
+  it('is the real date, with no badge or year', () => {
+    expect(dayLabel('2026-10-20', '2026-10-20')).toBe('Tuesday, 20 October');
+    expect(dayLabel('2025-10-20', '2026-10-20')).toBe('Monday, 20 October');
   });
 });

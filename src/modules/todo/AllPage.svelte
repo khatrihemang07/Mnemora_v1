@@ -22,7 +22,7 @@
   const sidebar = useSidebar();
 </script>
 
-<PageHeader title="All" icon={VIEW_ICONS.all} hue="--hue-todo">
+<PageHeader title="All" icon={VIEW_ICONS.all} hue="--hue-todo" moduleActions>
   {#snippet actions()}<TodoActions />{/snippet}
 </PageHeader>
 <div class="page-column">

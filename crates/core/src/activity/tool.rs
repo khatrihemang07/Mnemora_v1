@@ -392,7 +392,7 @@ pub fn weekday_of(day: &str) -> String {
         .map_or_else(String::new, |(weekday, _)| weekday.to_owned())
 }
 
-/// The items the rows are about, each once, so the Sources check can see them.
+/// The items the rows are about, each once: what the AI may cite as Sources (only items a Tool returned).
 fn items_of<'a>(rows: impl Iterator<Item = &'a Row>, activity: &Activity) -> Vec<Item> {
     let mut seen = HashSet::new();
     rows.filter(|r| seen.insert(r.item.id.as_str()))
