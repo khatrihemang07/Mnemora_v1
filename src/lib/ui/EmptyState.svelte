@@ -21,7 +21,7 @@
   >
     <Icon class="size-5" />
   </span>
-  <p class="font-semibold text-ink">{title}</p>
-  {#if description}<p class="max-w-sm text-muted">{description}</p>{/if}
+  <p class="font-content font-(weight:--display-weight) text-ink">{title}</p>
+  {#if description}<p class="max-w-sm font-content text-muted">{description}</p>{/if}
   {#if action}<div class="mt-1">{@render action()}</div>{/if}
 </div>

@@ -35,7 +35,7 @@
       {active === s.id && !isPhone ? 'bg-active font-semibold text-ink' : 'text-ink'}"
   >
     <s.icon class="size-4 text-muted" />
-    <span class="flex-1">{s.label}</span>
+    <span class="flex-1 font-content">{s.label}</span>
     {#if isPhone}<ChevronRight class="size-4 text-faint" />{/if}
   </button>
 {/snippet}

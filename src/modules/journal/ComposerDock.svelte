@@ -229,7 +229,6 @@
         }}
         label="Write a Journal Entry"
         placeholder="Write…"
-        font={editing.font}
         spellcheck={editing.spellcheck}
         slashValues={editing.slashValues}
         maxHeight="12rem"

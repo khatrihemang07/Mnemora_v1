@@ -111,7 +111,6 @@
   editing.slashValues = () => slashValues(new Date(), core.dateFormat, core.timeFormat);
   provideEditing(editing);
   $effect(() => {
-    editing.font = prefs.font;
     editing.spellcheck = device.data?.spellcheck ?? true;
   });
   // The shared clock ticks only while subscribed; `today` is a string, so it changes only at midnight.

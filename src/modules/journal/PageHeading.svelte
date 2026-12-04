@@ -17,12 +17,12 @@
   class="flex items-baseline gap-2.5 bg-bg pt-3 pb-2 {nav.flashPage === page.date ? 'flash-header' : ''}"
 >
   <h2
-    class="font-display text-2xl leading-[1.15]"
+    class="font-content text-2xl leading-[1.15]"
     style="font-weight: var(--display-weight); letter-spacing: var(--display-track)"
   >
     {heading.title}
   </h2>
-  {#if heading.year}<span class="font-display text-lg leading-normal text-faint">{heading.year}</span>{/if}
+  {#if heading.year}<span class="font-content text-lg leading-normal text-faint">{heading.year}</span>{/if}
   {#if heading.badge}
     <span
       style="--badge-hue: var({dayHue(page.date, today)})"

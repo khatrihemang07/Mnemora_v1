@@ -1522,6 +1522,8 @@ export type LookAndFeel = {
 	density?: string | null,
 	/**  `s`, `m` or `l`. */
 	text_size?: string | null,
+	/**  `serif` or `sans`: the font of content text across the app. */
+	font?: string | null,
 	/**  Turn animations off. */
 	reduce_motion?: boolean | null,
 	/**  Ids of the phone tab bar's tabs, in order. */

@@ -3,15 +3,11 @@
  * from the faded syntax marks. Colours come from tokens only.
  */
 .md {
-  --md-font: var(--f-display);
-  font-family: var(--md-font);
+  font-family: var(--f-content);
   font-size: 1rem;
   line-height: 1.65;
   color: var(--ink);
   overflow-wrap: anywhere;
-}
-.md[data-font="sans"] {
-  --md-font: var(--f-ui);
 }
 
 /*
@@ -40,7 +36,7 @@
 }
 /* Heading type, shared with the editor's heading lines. */
 .md-hd {
-  font-family: var(--f-display);
+  font-family: var(--f-content);
   font-weight: var(--display-weight);
   letter-spacing: var(--display-track);
   line-height: 1.25;

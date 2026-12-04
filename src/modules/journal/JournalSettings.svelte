@@ -1,5 +1,5 @@
 <!--
-  JournalSettings: the Journal's section in Settings. Writing font, Text width and Page summaries are
+  JournalSettings: the Journal's section in Settings. Text width and Page summaries are
   Preferences, so they go through the shared draft and its SaveBar like every other Setting.
   Spellcheck is a Device setting (this device only, never synced): like the sidebar layout it is
   saved at once through its own command, not through the draft.
@@ -16,7 +16,7 @@
   import SettingSection from '../../lib/ui/SettingSection.svelte';
   import Switch from '../../lib/ui/Switch.svelte';
   import { notifyError } from '../../lib/ui/toast';
-  import { type JournalFont, type JournalWidth, readJournal } from './settings';
+  import { type JournalWidth, readJournal } from './settings';
 
   // The draft holds unsaved edits, so the controls show what is chosen, saved or not.
   const prefs = $derived(readJournal(d.merged()));
@@ -35,17 +35,6 @@
 </script>
 
 <SettingSection title="Journal">
-  <SettingRow label="Writing font" hint="For reading and writing Entries.">
-    <SegmentedControl
-      label="Writing font"
-      value={prefs.font}
-      options={[
-        { value: 'serif', label: 'Serif' },
-        { value: 'sans', label: 'Sans' },
-      ]}
-      onchange={(v: JournalFont) => d.set('journal.font', v)}
-    />
-  </SettingRow>
   <SettingRow label="Text width" hint="How wide the column of text is. It follows Text size.">
     <SegmentedControl
       label="Text width"

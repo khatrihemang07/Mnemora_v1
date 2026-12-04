@@ -56,12 +56,6 @@ impl Module for JournalModule {
     fn register_settings(&self, reg: &mut SettingsRegistry) {
         reg.register(
             MODULE_ID,
-            "font",
-            json!("serif"),
-            validate::one_of(&["serif", "sans"]),
-        );
-        reg.register(
-            MODULE_ID,
             "width",
             json!("default"),
             validate::one_of(&["narrow", "default", "wide"]),

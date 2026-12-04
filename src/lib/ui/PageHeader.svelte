@@ -46,7 +46,7 @@
       {#if Icon}
         <span class="shrink-0" style={hue ? `color: var(${hue})` : undefined}><Icon class="size-6" /></span>
       {/if}
-      <h1 class="font-display text-2xl" style="font-weight: var(--display-weight)">{title}</h1>
+      <h1 class="font-content text-2xl" style="font-weight: var(--display-weight)">{title}</h1>
       {/if}
       {#if pageHeader.env}<EnvBadge env={pageHeader.env} />{/if}
     </div>

@@ -66,7 +66,7 @@
     <div class="mb-1 flex flex-wrap items-baseline gap-x-3 gap-y-1 px-2">
       <!-- On a phone the page header already shows the large "Today". -->
       <h1
-        class="font-display text-[1.7rem] leading-[1.15] phone:hidden"
+        class="font-content text-[1.7rem] leading-[1.15] phone:hidden"
         style="font-weight: var(--display-weight); letter-spacing: var(--display-track)"
       >
         Today

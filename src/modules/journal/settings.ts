@@ -1,11 +1,9 @@
 import type { JsonValue } from '../../lib/ipc/bindings';
 
-export type JournalFont = 'serif' | 'sans';
 export type JournalWidth = 'narrow' | 'default' | 'wide';
 
 /** Typed view of the `journal.*` Preferences. Rust validates; this only narrows and fills fallbacks. */
 export interface JournalSettings {
-  font: JournalFont;
   width: JournalWidth;
   /** The "N entries · N words" line in Page headers. */
   pageSummary: boolean;
@@ -40,14 +38,11 @@ export const RAIL_OUTSIDE: Record<JournalWidth, string> = {
   wide: '@min-[75rem]:right-auto @min-[75rem]:left-full @min-[75rem]:ml-3 @min-[75rem]:items-start',
 };
 
-const FONTS: readonly JournalFont[] = ['serif', 'sans'];
 const WIDTHS: readonly JournalWidth[] = ['narrow', 'default', 'wide'];
 
 export function readJournal(values: Record<string, JsonValue> = {}): JournalSettings {
-  const font = values['journal.font'];
   const width = values['journal.width'];
   return {
-    font: FONTS.includes(font as JournalFont) ? (font as JournalFont) : 'serif',
     width: WIDTHS.includes(width as JournalWidth) ? (width as JournalWidth) : 'default',
     pageSummary: values['journal.page_summary'] !== false,
   };

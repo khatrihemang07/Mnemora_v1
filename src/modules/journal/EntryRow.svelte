@@ -220,7 +220,6 @@
       <MarkdownView
         source={entry.body}
         class="break-words"
-        font={editing.font}
         ontoggle={(line) => void tickTask(entry, line)}
       />
       {#if edited}

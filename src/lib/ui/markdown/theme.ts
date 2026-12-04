@@ -12,7 +12,7 @@ export const editorTheme = EditorView.theme({
   },
   '&.cm-focused': { outline: 'none' },
   '.cm-scroller': {
-    fontFamily: 'var(--md-font, var(--f-display))',
+    fontFamily: 'var(--f-content)',
     lineHeight: '1.65',
     overflowX: 'hidden',
     overflowY: 'auto',

@@ -75,7 +75,7 @@
     {#if rail && badgeOf?.useBadge}<ModuleBadge manifest={badgeOf} placement="corner" />{/if}
   </span>
   {#if !rail}
-    <span class="min-w-0 flex-1 truncate">{label}</span>
+    <span class="min-w-0 flex-1 truncate font-content">{label}</span>
     {#if badgeOf?.useBadge}<ModuleBadge manifest={badgeOf} placement="inline" />{/if}
     {#if shortcut}<Kbd keys={shortcut} />{/if}
   {/if}

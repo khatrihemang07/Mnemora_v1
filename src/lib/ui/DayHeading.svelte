@@ -16,7 +16,7 @@
 <div
   class="mb-1 flex items-baseline gap-2 border-b border-line px-2 pb-1.5 {first ? 'mt-1' : 'mt-5.5'}"
 >
-  <h2 class="font-display text-lg" style="font-weight: var(--display-weight)">{name}</h2>
+  <h2 class="font-content text-lg" style="font-weight: var(--display-weight)">{name}</h2>
   <small class="text-xs text-faint">{small}</small>
   {#if count !== undefined}
     <small class="ml-auto text-xs text-faint tabular-nums">{count}</small>

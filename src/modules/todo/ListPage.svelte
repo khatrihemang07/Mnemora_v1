@@ -88,7 +88,7 @@
     </button>
     {#if renaming}
       <ListNameField
-        class="min-w-40 font-display text-lg"
+        class="min-w-40 font-content text-lg"
         label="List name"
         value={list.name}
         floating
@@ -100,7 +100,7 @@
       />
     {:else}
       <h1
-        class="min-w-0 truncate font-display text-lg phone:text-2xl"
+        class="min-w-0 truncate font-content text-lg phone:text-2xl"
         style="font-weight: var(--display-weight); letter-spacing: var(--display-track)"
       >
         <button

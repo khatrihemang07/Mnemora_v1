@@ -3,19 +3,17 @@ import { columnWidth, RAIL_GUTTER_REM, RAIL_OUTSIDE, readJournal, WIDTH_REM } fr
 
 describe('readJournal', () => {
   it('uses the defaults when nothing is saved', () => {
-    expect(readJournal()).toEqual({ font: 'serif', width: 'default', pageSummary: true });
+    expect(readJournal()).toEqual({ width: 'default', pageSummary: true });
   });
   it('reads saved values', () => {
     expect(
       readJournal({
-        'journal.font': 'sans',
         'journal.width': 'wide',
         'journal.page_summary': false,
       }),
-    ).toEqual({ font: 'sans', width: 'wide', pageSummary: false });
+    ).toEqual({ width: 'wide', pageSummary: false });
   });
   it('falls back for values it does not know', () => {
-    expect(readJournal({ 'journal.font': 'mono', 'journal.width': 7 }).font).toBe('serif');
     expect(readJournal({ 'journal.width': 7 }).width).toBe('default');
   });
 });

@@ -78,6 +78,8 @@
   --f-mono: "JetBrains Mono Variable", ui-monospace, monospace;
   --display-weight: 560;
   --display-track: -0.01em;
+  /* Content text (titles, bodies, labels): the display serif, or the UI sans when Font is Sans. */
+  --f-content: var(--f-display);
 
   /* Motion (N13-A snappy, exits 30% shorter, N14-B page fade) */
   --dur: 140ms;
@@ -149,6 +151,10 @@
   --line: oklch(22% 0.005 270);
   --line-strong: oklch(36% 0.006 270);
   --elev-card: none;
+}
+
+:root[data-font="sans"] {
+  --f-content: var(--f-ui);
 }
 
 :root[data-density="compact"] {

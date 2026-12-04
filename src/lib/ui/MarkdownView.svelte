@@ -11,13 +11,11 @@
 
   interface Props {
     source: string;
-    /** The body font: the display serif (default) or the UI sans. */
-    font?: 'serif' | 'sans';
     /** Called with the item's 0-based line and its new state when a checkbox is activated. */
     ontoggle?: (line: number, checked: boolean) => void;
     class?: string;
   }
-  let { source, font = 'serif', ontoggle, class: cls = '' }: Props = $props();
+  let { source, ontoggle, class: cls = '' }: Props = $props();
 
   const blocks = $derived(parseMarkdown(source));
 
@@ -106,6 +104,6 @@
   {/each}
 {/snippet}
 
-<div class="md selectable {cls}" data-font={font}>
+<div class="md selectable {cls}">
   {@render body(blocks)}
 </div>

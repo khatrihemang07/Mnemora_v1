@@ -13,7 +13,7 @@ fn pick(values: &BTreeMap<String, Value>, key: &str, fallback: &str) -> String {
 }
 
 /// Window initialization script. It sets `data-theme` (resolved; `system` is decided in JS via
-/// `matchMedia`), `data-theme-pref` (what the user chose), `data-density`, `data-text-size`,
+/// `matchMedia`), `data-theme-pref` (what the user chose), `data-density`, `data-text-size`, `data-font`,
 /// `data-reduce-motion` and `data-env` on `<html>`. Values are embedded as JSON, never
 /// string-concatenated, so a stored value can't break out of the script.
 pub fn script(env: Environment, values: &BTreeMap<String, Value>) -> String {
@@ -21,6 +21,7 @@ pub fn script(env: Environment, values: &BTreeMap<String, Value>) -> String {
         "theme": pick(values, "core.theme", "system"),
         "density": pick(values, "core.density", "comfortable"),
         "textSize": pick(values, "core.text_size", "m"),
+        "font": pick(values, "core.font", "serif"),
         "reduceMotion": values.get("core.reduce_motion").and_then(Value::as_bool).unwrap_or(false),
         "env": env.as_str(),
     });
@@ -37,6 +38,7 @@ pub fn script(env: Environment, values: &BTreeMap<String, Value>) -> String {
     d.dataset.themePref = p.theme;
     d.dataset.density = p.density;
     d.dataset.textSize = p.textSize;
+    d.dataset.font = p.font;
     d.dataset.reduceMotion = String(p.reduceMotion);
     d.dataset.env = p.env;
   }}

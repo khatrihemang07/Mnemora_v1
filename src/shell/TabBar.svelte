@@ -51,7 +51,7 @@
   }
 
   const item =
-    'flex min-h-14 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 text-2xs transition-colors duration-(--dur) ease-out active:scale-[0.96]';
+    'flex min-h-14 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 font-content text-2xs transition-colors duration-(--dur) ease-out active:scale-[0.96]';
 </script>
 
 <nav
@@ -105,7 +105,7 @@
         <a
           href={router.href(e.path)}
           onclick={() => (moreOpen = false)}
-          class="flex h-12 items-center gap-3 rounded-sm px-3 text-ink hover:bg-hover"
+          class="flex h-12 items-center gap-3 rounded-sm px-3 font-content text-ink hover:bg-hover"
         >
           <span style:color="var({e.manifest.accentVar})"><e.manifest.icon class="size-5" /></span>
           {e.manifest.name}

@@ -194,7 +194,7 @@ sequenceDiagram
 
 `register_settings` in `lib.rs` adds three Journal Preferences, validated by the core registry:
 
-- `journal.font`: `serif` (default) or `sans`.
+- The writing font is the app-wide `core.font` (Settings › Appearance › Font); the old `journal.font` is only read once to carry the choice over.
 - `journal.width`: `narrow`, `default` (default) or `wide`.
 - `journal.page_summary`: boolean, default true; shows the "N entries · N words" line in Page headers.
 

@@ -123,7 +123,7 @@
 
 <SyncFrame tab="log" fill>
   <div class="flex h-full min-h-0 flex-col" data-sync-log>
-    <p class="mb-2 shrink-0 text-sm text-muted" data-sync-log-note>
+    <p class="mb-2 shrink-0 font-content text-sm text-muted" data-sync-log-note>
       {SYNC_LOG_NOTE.text}
       <button
         type="button"
@@ -195,7 +195,7 @@
                         />
                       </button>
                       {#if open[r.id]}
-                        <p class="mt-1 text-sm text-muted" data-breakdown>{r.breakdown}</p>
+                        <p class="mt-1 font-content text-sm text-muted" data-breakdown>{r.breakdown}</p>
                       {/if}
                     {:else}
                       {@render sentence(r)}
@@ -225,7 +225,7 @@
 </SyncFrame>
 
 {#snippet sentence(r: SyncLogRow)}
-  <span class="wrap-anywhere">
+  <span class="font-content wrap-anywhere">
     {#each r.text as piece, i (i)}{#if piece.strong}<b class="font-semibold">{piece.text}</b>{:else}{piece.text}{/if}{/each}
     {#if r.on}<span class="text-faint"> · on {r.on}</span>{/if}
   </span>

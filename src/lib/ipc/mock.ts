@@ -117,6 +117,7 @@ const DEFS: Record<string, { default: JsonValue; validate: Validator }> = {
   'core.theme': { default: 'system', validate: oneOf('system', 'light', 'dark', 'oled') },
   'core.density': { default: 'comfortable', validate: oneOf('comfortable', 'compact') },
   'core.text_size': { default: 'm', validate: oneOf('s', 'm', 'l') },
+  'core.font': { default: 'serif', validate: oneOf('serif', 'sans') },
   'core.reduce_motion': { default: false, validate: bool },
   'core.display_name': { default: '', validate: text(60) },
   'core.time_format': { default: '24h', validate: oneOf('24h', '12h') },
@@ -128,7 +129,6 @@ const DEFS: Record<string, { default: JsonValue; validate: Validator }> = {
   'core.activity_explainer_seen': { default: false, validate: bool },
   'core.disabled_modules': { default: [], validate: list(64) },
   'core.enabled_optional_modules': { default: [], validate: list(64) },
-  'journal.font': { default: 'serif', validate: oneOf('serif', 'sans') },
   'journal.width': { default: 'default', validate: oneOf('narrow', 'default', 'wide') },
   'journal.page_summary': { default: true, validate: bool },
   'todo.parse_dates': { default: true, validate: bool },
@@ -147,6 +147,7 @@ const LOOK_KEYS: string[] = [
   'core.theme',
   'core.density',
   'core.text_size',
+  'core.font',
   'core.reduce_motion',
   'core.phone_tabs',
   'core.activity_filters',
@@ -537,6 +538,7 @@ function applyPrePaintAttributes(values: Record<string, JsonValue>) {
   d.themePref = String(values['core.theme']);
   d.density = String(values['core.density']);
   d.textSize = String(values['core.text_size']);
+  d.font = String(values['core.font']);
   d.reduceMotion = String(values['core.reduce_motion']);
   d.env = 'sandbox';
 }

@@ -50,13 +50,13 @@
   <div class="min-w-0 flex-1">
     <div class="flex items-baseline gap-2">
       <span
-        class="min-w-0 flex-1 truncate font-semibold text-ink {deleted ? 'line-through decoration-faint' : ''}"
+        class="min-w-0 flex-1 truncate font-content font-(weight:--display-weight) text-ink {deleted ? 'line-through decoration-faint' : ''}"
       >
         {newest.title}
       </span>
       <span class="shrink-0 text-xs text-faint tabular-nums">{span}</span>
     </div>
-    <div class="text-sm text-muted wrap-anywhere">
+    <div class="font-content text-sm text-muted wrap-anywhere">
       <span class="font-medium">{rows.length} changes</span><span class="text-faint">{DOT}</span>{labels}
     </div>
     {#if !oneModule || others.length > 0 || conflict}

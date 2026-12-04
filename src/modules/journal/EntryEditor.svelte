@@ -159,7 +159,6 @@
       }
     }}
     label="Edit this Entry"
-    font={editing.font}
     spellcheck={editing.spellcheck}
     slashValues={editing.slashValues}
     bare

@@ -53,7 +53,7 @@
     >
       <SquareCheckBig class="size-4" />
     </span>
-    <h2 class="font-semibold text-ink">Todo</h2>
+    <h2 class="font-content font-(weight:--display-weight) text-ink">Todo</h2>
     <div class="ml-auto flex items-center gap-1.5">
       <Button size="sm" variant="secondary" onclick={() => quickAdd.openFloating(todoClock.today)}>
         <Plus class="size-3.5" /> Add
@@ -76,7 +76,7 @@
           />
           <button
             type="button"
-            class="min-w-0 flex-1 cursor-pointer text-left leading-[1.45] [overflow-wrap:anywhere]"
+            class="min-w-0 flex-1 cursor-pointer text-left font-content leading-[1.45] [overflow-wrap:anywhere]"
             onclick={open}
           >
             <MarkdownInline source={task.title} />
@@ -93,7 +93,7 @@
         </div>
       {/each}
       {#if model.nothing}
-        <p class="px-1 py-1.5 text-sm text-faint">{model.nothing}</p>
+        <p class="px-1 py-1.5 font-content text-sm text-faint">{model.nothing}</p>
       {/if}
       {#if footer.overdue || footer.more}
         <p class="px-1 pt-1 text-xs text-faint">

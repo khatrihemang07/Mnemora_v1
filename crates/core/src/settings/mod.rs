@@ -127,6 +127,23 @@ pub fn move_look_and_feel_to_device(conn: &Connection, device: &DeviceStore) -> 
     Ok(())
 }
 
+/// One-time upgrade: the Font setting began as the Journal's Writing font (`journal.font`). A
+/// device that never chose a Font keeps what its Journal showed; a choice already made wins. The
+/// old row stays where it is, unread from then on. Safe to run on every start.
+pub fn adopt_journal_font(conn: &Connection, device: &DeviceStore) -> AppResult<()> {
+    if device.get().look.font.is_some() {
+        return Ok(());
+    }
+    let old = stored(conn, "journal", "font");
+    if let Ok(Some(Value::String(font))) = old
+        && (font == "serif" || font == "sans")
+    {
+        device.update(|d| d.look.font = Some(font))?;
+        tracing::info!("Journal writing font adopted as the app Font");
+    }
+    Ok(())
+}
+
 /// Reads and writes Settings against a registry, announcing changes on the event bus. Device
 /// settings (see [`SettingsRegistry::register_device`]) go to the device file instead of the
 /// database, through the same calls.
@@ -334,6 +351,7 @@ mod tests {
             "core.theme": "system",
             "core.density": "comfortable",
             "core.text_size": "m",
+            "core.font": "serif",
             "core.reduce_motion": false,
             "core.display_name": "",
             "core.time_format": "24h",
@@ -347,7 +365,7 @@ mod tests {
             "core.enabled_optional_modules": []
         });
         assert_eq!(serde_json::to_value(&snap.values).unwrap(), expected);
-        assert_eq!(snap.schema.len(), 14);
+        assert_eq!(snap.schema.len(), 15);
     }
 
     #[test]
@@ -559,7 +577,7 @@ mod tests {
             "invalid falls back"
         );
         assert_eq!(values["core.text_size"], json!("m"));
-        assert_eq!(values.len(), 8, "only Device settings: {values:?}");
+        assert_eq!(values.len(), 9, "only Device settings: {values:?}");
     }
 
     #[test]
@@ -615,6 +633,30 @@ mod tests {
             .collect::<Result<_, _>>()
             .unwrap();
         assert_eq!(left, vec!["week_start"]);
+    }
+
+    #[test]
+    fn the_journal_writing_font_carries_over_once_and_never_overrides_a_choice() {
+        let f = fixture();
+        adopt_journal_font(&f.conn, &f.device).unwrap();
+        assert_eq!(
+            f.device.get().look.font,
+            None,
+            "nothing saved, nothing adopted"
+        );
+        f.conn
+            .execute(
+                "INSERT INTO settings(module, key, value, updated_at) VALUES ('journal','font','\"sans\"',0)",
+                [],
+            )
+            .unwrap();
+        adopt_journal_font(&f.conn, &f.device).unwrap();
+        assert_eq!(f.device.get().look.font.as_deref(), Some("sans"));
+        f.device
+            .update(|d| d.look.font = Some("serif".into()))
+            .unwrap();
+        adopt_journal_font(&f.conn, &f.device).unwrap();
+        assert_eq!(f.device.get().look.font.as_deref(), Some("serif"));
     }
 
     #[test]

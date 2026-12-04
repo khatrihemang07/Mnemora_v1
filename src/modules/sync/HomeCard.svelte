@@ -30,8 +30,8 @@
           <RadioTower class="size-4" />
         </span>
         <div class="min-w-0 flex-1">
-          <h2 class="font-semibold text-ink">Sync</h2>
-          <p class="text-sm text-muted">{homeCardLine(a, clock.now)}</p>
+          <h2 class="font-content font-(weight:--display-weight) text-ink">Sync</h2>
+          <p class="font-content text-sm text-muted">{homeCardLine(a, clock.now)}</p>
         </div>
         <Button size="sm" variant="secondary" onclick={() => ctx.navigate(reviewPath(a))}>
           Review

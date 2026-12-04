@@ -9,7 +9,7 @@ The recorded UI decisions, so the whole app stays consistent. Visual reference: 
 | Vibrance | **S1** calm canvas, vibrant moments (gradient hero from Module hues, accents) |
 | Direction | **D5** Warm Studio: warm neutrals, radii 8/12/16, hairline structure |
 | Accents | **C1** Jewel: brand violet, Home amber, Journal coral, Todo teal, AI violet, Settings slate |
-| Fonts | **F2** Inter (UI), Fraunces (display), JetBrains Mono |
+| Fonts | **F2** Inter (UI), Fraunces (display), JetBrains Mono. Content text uses `font-content` (see Content font) |
 | Icons | **I3** Lucide via `unplugin-icons` (`~icons/lucide/<name>`) |
 | Home | **H1** greeting card + clock tile, side by side on desktop, stacked on phone |
 | App icon | **A4** Memory Spiral, warm amber to coral (`src-tauri/icons/source/app-icon.svg`) |
@@ -59,7 +59,7 @@ Add a new value by adding a semantic token (with light, dark and OLED values), t
 
 ## Themes
 
-- `data-theme` on `<html>` is `light`, `dark` or `oled`; `data-theme-pref` keeps the choice (including `system`). `data-density`, `data-text-size` and `data-reduce-motion` carry the other appearance Settings, and `data-env` carries the Environment.
+- `data-theme` on `<html>` is `light`, `dark` or `oled`; `data-theme-pref` keeps the choice (including `system`). `data-density`, `data-text-size`, `data-font` and `data-reduce-motion` carry the other appearance Settings, and `data-env` carries the Environment.
 - **No flash**: Rust injects the attributes with the window initialization script before first paint (`src-tauri/src/theme_inject.rs`); an inline `<style>` in `index.html` turns them into the page background before `app.css` loads. On load, `applyAppearance` (`src/lib/theme/apply.ts`) keeps the same logic in sync; `system` is re-resolved when the OS theme changes.
 - Dark uses lighter surfaces for elevation, not shadows. True black sets `--bg` and `--side` to pure black and barely lifts surfaces.
 
@@ -68,6 +68,14 @@ Add a new value by adding a semantic token (with light, dark and OLED values), t
 - Comfortable: `--row` 34px, `--pad` 16px, `--gap` 14px. Compact: 28px, 12px, 10px (smaller `--fs`).
 - On phones (under 720px) density is forced to touch sizes: `--row` 44px, `--pad` 16px, `--gap` 14px.
 - Text size S/M/L scales the root font-size (90% / 100% / 112.5%), so everything in `rem` follows.
+
+## Content font
+
+- Content text (what the user reads and writes) uses `font-content`; small metadata (times, counts, chips, tags, kbd, buttons, inputs, small headings and hints) stays in the UI sans (`--f-ui`, the page default).
+- `--f-content` resolves to `--f-display` (Fraunces) by default and to `--f-ui` under `html[data-font="sans"]`. Tailwind exposes it as `font-content`. Prefer `font-content` over `font-display` for anything that should follow the setting; `font-display` is for the brand wordmark only.
+- Content titles that were Inter `font-semibold` use `font-content font-(weight:--display-weight)` (560), as the Journal's day headings do.
+- Content covers: Task titles and notes, Activity row titles and detail lines, Home card titles and bodies, Sync rows and sentences, Settings labels, hints and nav, Dialog and EmptyState text, sidebar and tab labels, command palette rows, error messages, page headings, Markdown.
+- The setting is **Settings › Appearance › Font** (Serif / Sans, default Serif; hint "Text across the app. Times, counts and buttons stay sans."). It is a look-and-feel setting (`core.font`, kept in the device file like Theme and Text size, previewed live before Save). A device that never chose one adopts its old Journal "Writing font" once at start.
 
 ## Motion
 
@@ -112,7 +120,7 @@ All three durations become 0ms under the Reduce motion Setting or the OS prefere
 | `AutoTextarea` | A frameless text field that grows with its text instead of scrolling: a Task's title in the sheet, which may wrap but is one line of text (Enter never inserts a line break; the caller handles it through `onkeydown`). `bind:value`, `label`, `bind:ref`. `multiline` lets Shift+Enter add a line break (comments) |
 | `TaskCheckbox` | The Task's checkbox: a rounded square turned 45° (a diamond) with an upright tick, ticked in the Todo hue. Hover rings the edge in the Todo hue and shows no tick, so an open Task never looks done. `checked`, `label`, `onchange(next)`; `tone` (`plain`, `p1`-`p3` Priority rings, `overdue` tint) sets the edge and fill. The hit area is larger than the diamond, and the diamond carries the focus ring. Tasks only: Checklist items in notes keep the plain square (`MarkdownView`). `wont` (with `checked`) draws a grey diamond holding a ⊗: a Task marked Won't do, never the done colour |
 | `VirtualList` | A long scrolling list (hundreds of rows or an infinite feed). Wraps `@tanstack/svelte-virtual`; rows may vary in height; `onnearend` / `onnearstart` load more below / above; `scrollToIndex(i, smooth?)` / `offsetOf(i)` / `indexAt(offset)` jump to and measure rows (smooth respects reduced motion); rows added or removed above the ones being read never move the view; `isSticky` + `pinned` draw a pinned header overlay (never `position: sticky` inside rows, which misplaces itself in the translated rows) |
-| `MarkdownEditor` | Live Markdown writing: CodeMirror 6, loaded on first use. Marks stay visible but faded; shortcuts, list keys, auto-pairs, slash menu, rich-text paste, ⌘/Ctrl-click links. `value` + `onchange`, `onfinish` (⌘↵, and plain Enter too on desktop, with Shift+Enter the new line; on a phone Return stays a new line; with no `onfinish`, as in Sync's merge box, Enter is a new line), `onescape` (Esc; falls back to `onfinish`; the Journal composer saves and leaves with it), `bare` for a framed parent, `font`, `spellcheck`, `slashValues`; `focus()` / `run()` via `bind:this`. Never import CodeMirror anywhere else. `checklist` draws `- [ ]` / `- [x]` lines as clickable square boxes (Todo's notes; box colour from `--md-cb-hue`); off, as in the Journal, the marker stays faded text |
+| `MarkdownEditor` | Live Markdown writing: CodeMirror 6, loaded on first use. Marks stay visible but faded; shortcuts, list keys, auto-pairs, slash menu, rich-text paste, ⌘/Ctrl-click links. `value` + `onchange`, `onfinish` (⌘↵, and plain Enter too on desktop, with Shift+Enter the new line; on a phone Return stays a new line; with no `onfinish`, as in Sync's merge box, Enter is a new line), `onescape` (Esc; falls back to `onfinish`; the Journal composer saves and leaves with it), `bare` for a framed parent, `spellcheck`, `slashValues`; `focus()` / `run()` via `bind:this`. Never import CodeMirror anywhere else. `checklist` draws `- [ ]` / `- [x]` lines as clickable square boxes (Todo's notes; box colour from `--md-cb-hue`); off, as in the Journal, the marker stays faded text |
 | `MarkdownView` | Read-only Markdown. Same parser and typography as the editor (`markdown.css`: `.md*`), symbols hidden, built from Svelte elements, **never `{@html}`**. Links open externally; checklist rows look like checkboxes; with `ontoggle` the whole row ticks on click (hover tint, ringed box; links and text selections excepted) and the box stays keyboard reachable |
 | `MarkdownInline` | One line of text with inline Markdown shown: bold, italic, code, links and bare URLs, from the Journal's parser, so block syntax (`#`, `- `, `> `, `1.`) stays as the text it is and strikethrough and highlight are not rendered yet. Built from Svelte elements, never `{@html}`; a link opens the system browser without activating whatever contains it. Todo's Task titles and Comments (`parseInlineMarkdown` in `markdown/inline.ts` is unit-tested). Several lines are fine (comments): breaks are kept, block syntax on any line stays text. `marks` (`{ word, title }[]`, from `mark-words.ts`, unit-tested) underline the last whole-word occurrence of each word with a dotted line and a tooltip: the words capture understood in a Task's title. `lit` (a set of folded words) tints every whole word a search matched, in the Todo hue, for the title of a search result (`litPieces` in `mark-words.ts`, unit-tested) |
 | `Menu` | A list of actions beside a button or at a point (right-click, long-press): icon + label + optional shortcut hint, hairline `separatorBefore`, red `danger` item. Controlled (`open`, `anchor` = element or `{x, y}`, `items`, `label`); Bits UI gives arrows, typeahead, Esc and outside-click; dismissing returns focus to the anchor (or `returnFocus`). Entry actions use it; never build ad-hoc popups. An item may carry `iconClass` (a colour for its icon, e.g. the Priority flags), `checked` (a tick at the right edge) and `disabled` (shown but not available yet); shortcut hints are hidden on a phone. `heading` puts a small title above the items for a menu that picks one of several ("Group by", "Sort Lists by") |
@@ -134,7 +142,7 @@ All three durations become 0ms under the Reduce motion Setting or the OS prefere
 
 ## Markdown typography
 
-The editor and the read view share one set of rules in `src/lib/ui/markdown/markdown.css` so that writing and reading line up: body in the display serif by default (`font="sans"` for the UI font), 16px, line-height 1.65; headings 1–3 in the display serif at `--display-weight` (1.35em, 1.18em, 1.05em); blocks 0.55em apart; quotes with a coral bar; highlight from `--warning`; code on `--surface-2`. While editing, every Markdown mark is visible at `--faint`, and the editor reproduces the block gaps (a blank line is 0.55em tall, a block directly followed by another is padded 0.55em), so only the marks themselves move the text.
+The editor and the read view share one set of rules in `src/lib/ui/markdown/markdown.css` so that writing and reading line up: body in the content font (`--f-content`: the display serif, or the UI sans when Font is Sans; there is no per-editor choice), 16px, line-height 1.65; headings 1–3 in the content font at `--display-weight` (1.35em, 1.18em, 1.05em); blocks 0.55em apart; quotes with a coral bar; highlight from `--warning`; code on `--surface-2`. While editing, every Markdown mark is visible at `--faint`, and the editor reproduces the block gaps (a blank line is 0.55em tall, a block directly followed by another is padded 0.55em), so only the marks themselves move the text.
 
 ## Layout
 
@@ -224,7 +232,7 @@ Search lays its results over the page (which stays mounted underneath, inert) th
 - Phone Settings is a list that drills into one section with a Back button.
 - **Module sections**: a Module's `settingsSection` (label, icon, lazy component) is appended after the core sections, on the same draft, Save bar and leave guard, and drills in on phone.
 - **Preferences and Device settings together**: a Module section may mix both. Preferences go through the draft and SaveBar; a Device setting (the Journal's Spellcheck) saves at once through its own command, like the sidebar layout.
-- **Journal section (Z1)**: Writing font (`SegmentedControl` Serif / Sans), Text width (Narrow / Default / Wide, about 60 / 72 / 90 characters, `35.5rem` / `42.5rem` / `53rem` so it scales with Text size and shrinks to fill narrow windows), Page summaries (`Switch`, on) and Spellcheck (`Switch`, on, this device only). Width is set once as `--journal-width` on the Journal and used by the feed, pinned header, composer and search.
+- **Journal section (Z1)**: Text width (Narrow / Default / Wide, about 60 / 72 / 90 characters, `35.5rem` / `42.5rem` / `53rem` so it scales with Text size and shrinks to fill narrow windows), Page summaries (`Switch`, on) and Spellcheck (`Switch`, on, this device only). Width is set once as `--journal-width` on the Journal and used by the feed, pinned header, composer and search.
 - **Modules** section: one `Switch` per Module, bound to `core.disabled_modules` through the draft. Home and Settings are `required` and show a disabled, checked switch.
 
 ## Do

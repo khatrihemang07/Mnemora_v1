@@ -119,7 +119,7 @@
 </script>
 
 {#snippet words(spans: DiffSpan[], tint: string, removed = false)}
-  <p class="font-display leading-relaxed whitespace-pre-wrap">
+  <p class="font-content leading-relaxed whitespace-pre-wrap">
     {#each spans as s}{#if s.changed}<mark class="rounded-[3px] px-px text-ink {tint} {removed ? 'line-through' : ''}">{s.text}</mark>{:else}{s.text}{/if}{/each}
   </p>
 {/snippet}
@@ -160,7 +160,7 @@
         </EmptyState>
       </Card>
     {:else}
-      <h1 class="font-display text-xl font-semibold">{step === 'compare' ? rowTitle(view.row.subject, timeFormat) : 'Edit merged'}</h1>
+      <h1 class="font-content text-xl font-semibold">{step === 'compare' ? rowTitle(view.row.subject, timeFormat) : 'Edit merged'}</h1>
       {#if step === 'compare'}
         <p class="mb-3 text-sm text-muted">
           Both devices rewrote the same sentence. {showingName}’s version shows in the {shownIn(view.row.subject)} for now.
@@ -172,7 +172,7 @@
           {#if showOriginal}
             <section class="overflow-hidden rounded-md border border-line bg-surface" data-side="original">
               <header class="border-b border-line px-3 py-2 text-xs text-muted"><b class="text-ink">Original</b> before both</header>
-              <div class="px-3.5 py-2.5"><p class="font-display leading-relaxed whitespace-pre-wrap">{view.original}</p></div>
+              <div class="px-3.5 py-2.5"><p class="font-content leading-relaxed whitespace-pre-wrap">{view.original}</p></div>
             </section>
           {/if}
           <section class="overflow-hidden rounded-md border border-hue-sync bg-surface" data-side="showing">
@@ -203,7 +203,7 @@
       {:else if step === 'choose'}
         <p class="mb-3 text-xs text-faint"><b class="text-hue-sync">1 Choose for each clash</b> › 2 Polish</p>
         <Card>
-          <div class="font-display leading-relaxed whitespace-pre-wrap">
+          <div class="font-content leading-relaxed whitespace-pre-wrap">
             {#each numbered as { p, n }}
               {#if p.kind === 'agreed'}
                 {p.text}

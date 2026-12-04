@@ -135,7 +135,7 @@
                   </span>
                 {/if}
                 <h1
-                  class="ml-2 truncate font-display text-lg"
+                  class="ml-2 truncate font-content text-lg"
                   style="font-weight: var(--display-weight); letter-spacing: var(--display-track)"
                 >
                   {pageHeader.current?.title}

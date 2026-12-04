@@ -74,13 +74,13 @@
   <div class="min-w-0 flex-1">
     <div class="flex items-baseline gap-2">
       <span
-        class="min-w-0 flex-1 truncate font-semibold text-ink {deleted ? 'line-through decoration-faint' : ''}"
+        class="min-w-0 flex-1 truncate font-content font-(weight:--display-weight) text-ink {deleted ? 'line-through decoration-faint' : ''}"
       >
         {row.title}
       </span>
       <span class="shrink-0 text-xs text-faint tabular-nums">{timeText(row.at, timeFormat)}</span>
     </div>
-    <div class="text-sm text-muted wrap-anywhere" data-activity-change>
+    <div class="font-content text-sm text-muted wrap-anywhere" data-activity-change>
       <span class="font-medium">{row.label}</span>{#if row.detail}<span class="text-faint">{DOT}</span>{row.detail}{/if}
       {#if row.excerpt}<span class="text-faint">{DOT}</span><span class="italic">‘{row.excerpt}’</span>{/if}
     </div>

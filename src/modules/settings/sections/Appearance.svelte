@@ -1,10 +1,10 @@
-<!-- Appearance: theme, density, text size, reduce motion. Theme/density/text size preview live. -->
+<!-- Appearance: theme, density, text size, font, reduce motion. Theme/density/text size preview live. -->
 <script lang="ts">
   import Monitor from '~icons/lucide/monitor';
   import Moon from '~icons/lucide/moon';
   import MoonStar from '~icons/lucide/moon-star';
   import Sun from '~icons/lucide/sun';
-  import type { Density, TextSize } from '../../../lib/settings/core';
+  import type { Density, Font, TextSize } from '../../../lib/settings/core';
   import { settingsDraft as d } from '../../../lib/settings/store.svelte';
   import type { ThemePref } from '../../../lib/theme/resolve';
   import SegmentedControl from '../../../lib/ui/SegmentedControl.svelte';
@@ -48,6 +48,17 @@
         { value: 'l', label: 'Large' },
       ]}
       onchange={(v) => d.set('core.text_size', v)}
+    />
+  </SettingRow>
+  <SettingRow label="Font" hint="Text across the app. Times, counts and buttons stay sans.">
+    <SegmentedControl
+      label="Font"
+      value={d.get('core.font') as Font}
+      options={[
+        { value: 'serif', label: 'Serif' },
+        { value: 'sans', label: 'Sans' },
+      ]}
+      onchange={(v) => d.set('core.font', v)}
     />
   </SettingRow>
   <SettingRow label="Reduce motion" hint="Turns off animations and transitions.">

@@ -67,6 +67,7 @@
 
   --font-sans: var(--f-ui);
   --font-display: var(--f-display);
+  --font-content: var(--f-content);
   --font-mono: var(--f-mono);
 
   --ease-out: var(--ease);

@@ -81,7 +81,7 @@
       />
     {:else if heading.kind === 'day'}
       <div class="mt-5.5 mb-1 flex items-baseline gap-2 border-b border-line px-2 pb-1.5">
-        <h2 class="font-display text-lg" style="font-weight: var(--display-weight)">{heading.name}</h2>
+        <h2 class="font-content text-lg" style="font-weight: var(--display-weight)">{heading.name}</h2>
         <small class="text-xs text-faint">{heading.small}</small>
       </div>
     {:else if heading.kind === 'list'}
