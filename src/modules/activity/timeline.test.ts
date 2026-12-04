@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest';
+import type { ActivityDay, ActivityRowView } from '../../lib/ipc/bindings';
+import { itemsOf, localDate, mergeDays, newerThan } from './timeline';
+
+const MIN = 60_000;
+const row = (key: string, at: number, id = 'a'): ActivityRowView => ({
+  key,
+  item: { module: 'todo', entity: 'task', id },
+  kind: 'done',
+  at,
+  line: 'Done',
+  excerpt: null,
+  title: id,
+  date: null,
+  status: 'open',
+  device_id: 'me',
+  device: 'Mac',
+  this_device: true,
+  source: null,
+  existed: false,
+  link: null,
+});
+const day = (date: string, rows: ActivityRowView[]): ActivityDay => ({
+  date,
+  weekday: 'Wed',
+  rows,
+});
+const T = 1_800_000_000_000;
+
+describe('mergeDays', () => {
+  it('joins a day cut at a page’s end into one day', () => {
+    const merged = mergeDays([
+      { days: [day('2026-12-03', [row('c', T)]), day('2026-12-02', [row('b', T - 1)])] },
+      { days: [day('2026-12-02', [row('a', T - 2)])] },
+    ]);
+    expect(merged.map((d) => [d.date, d.rows.length])).toEqual([
+      ['2026-12-03', 1],
+      ['2026-12-02', 2],
+    ]);
+  });
+});
+
+describe('itemsOf', () => {
+  const today = '2026-12-03';
+
+  it('puts a heading before each day, Today and Yesterday by name', () => {
+    const items = itemsOf(
+      [day('2026-12-03', [row('b', T, 'a')]), day('2026-12-02', [row('a', T - 1, 'b')])],
+      today,
+    );
+    expect(items.map((i) => i.kind)).toEqual(['day', 'row', 'day', 'row']);
+    expect(items[0]).toMatchObject({ name: 'Today', first: true, count: 1 });
+    expect(items[2]).toMatchObject({ name: 'Yesterday', first: false });
+  });
+
+  it('folds a burst and unfolds it when its key is opened', () => {
+    const rows = [row('c', T, 'a'), row('b', T - 3 * MIN, 'a'), row('a', T - 20 * MIN, 'a')];
+    const closed = itemsOf([day('2026-12-03', rows)], today);
+    expect(closed.map((i) => i.kind)).toEqual(['day', 'burst', 'row']);
+    const burst = closed[1];
+    expect(burst).toMatchObject({ kind: 'burst', open: false });
+    const opened = itemsOf([day('2026-12-03', rows)], today, new Set([burst?.key ?? '']));
+    expect(opened.map((i) => i.kind)).toEqual(['day', 'burst', 'row', 'row', 'row']);
+    expect(opened.filter((i) => i.kind === 'row' && i.nested)).toHaveLength(2);
+  });
+
+  it('never folds across days', () => {
+    const items = itemsOf(
+      [day('2026-12-03', [row('b', T, 'a')]), day('2026-12-02', [row('a', T - MIN, 'a')])],
+      today,
+    );
+    expect(items.some((i) => i.kind === 'burst')).toBe(false);
+  });
+});
+
+describe('newerThan', () => {
+  it('counts the rows of the newest page that sort after the row the list was drawn from', () => {
+    const head = { days: [day('2026-12-03', [row('d', T), row('c', T - 1), row('b', T - 2)])] };
+    expect(newerThan('b', head)).toBe(2);
+    expect(newerThan('d', head)).toBe(0);
+  });
+
+  it('counts nothing without a head or a top', () => {
+    expect(newerThan(null, { days: [day('2026-12-03', [row('d', T)])] })).toBe(0);
+    expect(newerThan('a', undefined)).toBe(0);
+  });
+});
+
+describe('localDate', () => {
+  it('reads the local day', () => {
+    expect(localDate(new Date(2026, 11, 3, 23, 59))).toBe('2026-12-03');
+  });
+});

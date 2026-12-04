@@ -94,6 +94,8 @@ export const LOOK_KEYS = [
   'core.reduce_motion',
   'core.phone_tabs',
   'core.phone_tabs_edited',
+  'core.activity_filters',
+  'core.activity_explainer_seen',
 ];
 
 export interface Stamp {

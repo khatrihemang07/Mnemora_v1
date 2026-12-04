@@ -21,6 +21,12 @@
  *        "!" badge, Home card, one Activity line; clears on 'ok'; 'phone' words it for Android).
  *        `__listMergeMock(name?)`; `__journalRemoteMock(text, id?)`.
  *
+ * Activity (mock-activity.ts): open /activity. A sample week like docs/design/activity-prototype.html
+ *   (Today, yesterday, three days ago and one "Already existed" row), on this device and "Pixel 8
+ *   (simulated)". Console: `__activityMock.add('Task title', 'done')` adds a row made now and sends
+ *   the changed event, so the "↑ N new" pill shows when the list is scrolled down (at the top the
+ *   row slides in at once); `__activityMock.empty()` clears every row.
+ *
  * AI (mock-ai.ts documents its trigger words): open /ai. The mock starts with 34 demo Conversations
  *   (the history shows 30 and "Show more" brings the rest) and 3 Saved questions. Keys: A opens AI,
  *   C starts a new Conversation and / focuses the question box (on /ai only); ⌘K has "Ask AI",
@@ -70,6 +76,7 @@
 import { mockIPC } from '@tauri-apps/api/mocks';
 import type { AppError, DeviceSettings, JsonValue, SettingsChange } from './bindings';
 import { events } from './bindings';
+import { createActivityRowsMock } from './mock-activity';
 import { createAiMock } from './mock-ai';
 import { createJournalMock } from './mock-journal';
 import { createSyncMock } from './mock-sync';
@@ -115,6 +122,8 @@ const DEFS: Record<string, { default: JsonValue; validate: Validator }> = {
   'core.week_start': { default: 'mon', validate: oneOf('mon', 'sun') },
   'core.phone_tabs': { default: ['home', 'journal', 'todo'], validate: list(4) },
   'core.phone_tabs_edited': { default: false, validate: bool },
+  'core.activity_filters': { default: '', validate: text(4000) },
+  'core.activity_explainer_seen': { default: false, validate: bool },
   'core.disabled_modules': { default: [], validate: list(64) },
   'core.enabled_optional_modules': { default: [], validate: list(64) },
   'journal.font': { default: 'serif', validate: oneOf('serif', 'sans') },
@@ -138,6 +147,8 @@ const LOOK_KEYS: string[] = [
   'core.text_size',
   'core.reduce_motion',
   'core.phone_tabs',
+  'core.activity_filters',
+  'core.activity_explainer_seen',
 ];
 
 const err = (code: AppError['code'], message: string): AppError => ({
@@ -182,6 +193,16 @@ export async function installMock() {
   };
 
   const todo = createTodoMock((key) => values[key]);
+  // The Activity page's rows: a sample week, made once.
+  const timeline = createActivityRowsMock({ sample: true });
+  timeline.onchange.current = () => void events.activityChangedEvent.emit();
+  (window as unknown as { __activityMock: unknown }).__activityMock = {
+    add: (title?: string, kind?: string) => timeline.addNow(title, kind),
+    empty: () => {
+      timeline.reset();
+      void events.activityChangedEvent.emit();
+    },
+  };
   const ai = createAiMock({ emit: (event) => void events.aiRunEvent.emit(event) });
   todo.onRemoteChange = () => void events.todoChangedEvent.emit();
   // The person typed in a Task's notes while a change for them waited: the typing shows when the
@@ -476,6 +497,7 @@ export async function installMock() {
         case 'open_log_dir':
           return null;
         default:
+          if (timeline.handles(cmd)) return timeline.handle(cmd, a);
           if (activity.handles(cmd)) return activity.handle(cmd, a);
           if (conflicts.handles(cmd)) return conflicts.handle(cmd, a);
           if (sync.handles(cmd)) return sync.handle(cmd, a);

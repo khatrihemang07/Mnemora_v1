@@ -17,6 +17,7 @@ vi.mock('./bindings', () => {
       todoChangedEvent: event('todo'),
       journalChangedEvent: event('journal'),
       aiChangedEvent: event('ai'),
+      activityChangedEvent: event('activity'),
     },
   };
 });
@@ -135,6 +136,35 @@ describe('startEventBridge, the Todo widget', () => {
     stop = await startEventBridge(client);
     handlers.get('ai')?.();
     await vi.waitFor(() => expect(fetched).toEqual(['ai']));
+  });
+
+  it('refreshes Activity queries but leaves a snapshot timeline alone', async () => {
+    const { client, fetched } = setup();
+    const watch = (key: unknown[], name: string, meta?: Record<string, unknown>) => {
+      const query = client.getQueryCache().build(client, {
+        queryKey: key,
+        meta,
+        queryFn: async () => {
+          fetched.push(name);
+          return name;
+        },
+      });
+      query.addObserver({
+        options: query.options,
+        onQueryUpdate: () => {},
+        shouldFetchOnReconnect: () => false,
+        shouldFetchOnWindowFocus: () => false,
+        isActive: () => true,
+        getCurrentQuery: () => query,
+        setOptions: () => {},
+      } as never);
+    };
+    watch(['activity', 'head', {}], 'head');
+    watch(['activity', 'summary'], 'summary');
+    watch(['activity', 'list', {}], 'list', { snapshot: true });
+    stop = await startEventBridge(client);
+    handlers.get('activity')?.();
+    await vi.waitFor(() => expect(fetched.sort()).toEqual(['head', 'summary']));
   });
 
   it('removes the earlier listeners when the Journal one cannot be registered', async () => {

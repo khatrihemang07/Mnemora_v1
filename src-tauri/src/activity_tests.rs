@@ -506,3 +506,91 @@ fn a_page_after_nonsense_is_refused_and_an_unknown_zone_reads_nothing() {
         .map(|p| p["days"].as_array().unwrap().len());
     assert_eq!(zone, Ok(0), "an empty log has no days to misread");
 }
+
+// Shared rule fixtures: the same file runs against the browser mock in
+// src/lib/ipc/mock-activity.test.ts (ADR 0009). Keep `run_rule_case` in step with `run` there.
+const RULES: &str = include_str!("../../src/lib/ipc/fixtures/activity-rules.json");
+
+/// `YYYY-MM-DD HH:MM` (UTC) as milliseconds.
+fn instant(text: &str) -> i64 {
+    let (day, time) = text.split_once(' ').unwrap();
+    let (hour, minute) = time.split_once(':').unwrap();
+    mnemora_core::local_time::day_start(day, "UTC").unwrap()
+        + hour.parse::<i64>().unwrap() * HOUR
+        + minute.parse::<i64>().unwrap() * MIN
+}
+
+fn run_rule_case(case: &Value) {
+    let name = case["name"].as_str().unwrap();
+    let zone = case["zone"].as_str().unwrap();
+    let app = TestApp::new();
+    let mut tasks: Vec<String> = Vec::new();
+    for step in case["steps"].as_array().unwrap() {
+        at(&app, instant(step["at"].as_str().unwrap()));
+        let task = |key: &str| tasks[usize::try_from(step[key].as_u64().unwrap()).unwrap()].clone();
+        match step["op"].as_str().unwrap() {
+            "task_create" => tasks.push(self::task(&app, step["title"].as_str().unwrap())),
+            "task_done" => done(&app, &task("task")),
+            "task_reopen" => {
+                app.invoke::<Value>(
+                    "todo_task_reopen",
+                    json!({ "id": task("task"), "undo": step["undo"].as_bool() }),
+                )
+                .unwrap();
+            }
+            "task_reorder" => {
+                app.invoke::<Value>(
+                    "todo_task_reorder",
+                    json!({
+                        "id": task("task"), "before": task("before_task"), "after": null,
+                        "target": [{ "kind": "plain" }], "local": local()
+                    }),
+                )
+                .unwrap();
+            }
+            "task_delete" => {
+                app.invoke::<()>("todo_task_delete", json!({ "id": task("task") }))
+                    .unwrap();
+            }
+            "entry_write" => {
+                entry(
+                    &app,
+                    step["date"].as_str().unwrap(),
+                    step["text"].as_str().unwrap(),
+                );
+            }
+            other => panic!("{name}: unknown step {other}"),
+        }
+    }
+    let mut next: Option<String> = None;
+    for wanted in case["pages"].as_array().unwrap() {
+        let mut query = wanted["query"].clone();
+        if let Some(of) = query.get("item").and_then(|i| i["task"].as_u64()) {
+            query["item"] = json!({ "module": "todo", "entity": "task", "id": tasks[usize::try_from(of).unwrap()] });
+        }
+        let cursor = (wanted["cursor"] == "previous").then(|| next.clone().unwrap());
+        let limit = u32::try_from(wanted["limit"].as_u64().unwrap()).unwrap();
+        let got = page_in(&app, query, cursor.as_deref(), limit, zone);
+        let expect = &wanted["expect"];
+        assert_eq!(json!(brief(&got)), expect["rows"], "{name}: rows");
+        if !expect["days"].is_null() {
+            let days: Vec<Value> = got["days"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|d| json!([d["date"], d["rows"].as_array().unwrap().len()]))
+                .collect();
+            assert_eq!(json!(days), expect["days"], "{name}: days");
+        }
+        assert_eq!(!got["next"].is_null(), expect["more"], "{name}: more");
+        next = got["next"].as_str().map(str::to_owned);
+    }
+}
+
+#[test]
+fn the_shared_rules_hold() {
+    let rules: Value = serde_json::from_str(RULES).unwrap();
+    for case in rules["cases"].as_array().unwrap() {
+        run_rule_case(case);
+    }
+}

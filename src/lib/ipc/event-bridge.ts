@@ -10,6 +10,9 @@ const JOURNAL_KEY = ['journal'] as const;
 /** The cache key every AI query starts with (see `aiKeys` in the AI Module). */
 const AI_KEY = ['ai'] as const;
 
+/** The cache key every Activity query starts with (see `queries.ts` in the Activity Module). */
+const ACTIVITY_KEY = ['activity'] as const;
+
 /** One place where Rust events become cache invalidations. Returns the unlisten function. */
 export async function startEventBridge(client: QueryClient): Promise<() => void> {
   const unlistenSettings = await events.settingsChangedEvent.listen(() => {
@@ -51,6 +54,24 @@ export async function startEventBridge(client: QueryClient): Promise<() => void>
     unlistenJournal();
     throw error;
   }
+  let unlistenActivity: () => void;
+  try {
+    // A write to the change log here, or another device's changes applied: Activity has new rows.
+    // The timeline itself is a snapshot (`meta.snapshot`): it is told apart so the pages already
+    // read keep their cursors, and the page counts the new rows from its head query instead.
+    unlistenActivity = await events.activityChangedEvent.listen(() => {
+      void client.invalidateQueries({
+        queryKey: ACTIVITY_KEY,
+        predicate: (query) => query.meta?.snapshot !== true,
+      });
+    });
+  } catch (error) {
+    unlistenSettings();
+    unlistenTodo();
+    unlistenJournal();
+    unlistenAi();
+    throw error;
+  }
   // The Todo widget can also write while the app is stopped or its webview is paused, and no
   // event arrives then: coming back to the app refetches Todo.
   const onVisible = () => {
@@ -62,6 +83,7 @@ export async function startEventBridge(client: QueryClient): Promise<() => void>
     unlistenTodo();
     unlistenJournal();
     unlistenAi();
+    unlistenActivity();
     document.removeEventListener('visibilitychange', onVisible);
   };
 }

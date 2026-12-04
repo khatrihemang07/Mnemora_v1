@@ -14,3 +14,6 @@ export const PERSIST_DEBOUNCE_MS = 300;
 export const RAIL_FLYOUT_DELAY_MS = 600;
 /** How long the flyout waits after the pointer leaves it and its icon before closing. */
 export const RAIL_FLYOUT_LEAVE_MS = 250;
+
+/** Typing in a search field reaches the list once it pauses this long. */
+export const SEARCH_DEBOUNCE_MS = 250;

@@ -1,0 +1,93 @@
+import type { ActivityDay, ActivityRowView } from '../../lib/ipc/bindings';
+import { doneHeading } from '../../lib/time/day-heading';
+import { foldBursts } from './fold';
+
+/** One line of the virtual list: a day's heading, a row, or a burst of one item's rows. */
+export type TimelineItem =
+  | {
+      kind: 'day';
+      key: string;
+      date: string;
+      name: string;
+      small: string;
+      count: number;
+      first: boolean;
+    }
+  | { kind: 'row'; key: string; row: ActivityRowView; nested: boolean }
+  | { kind: 'burst'; key: string; rows: ActivityRowView[]; open: boolean };
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** The local `YYYY-MM-DD` of a date. */
+export const localDate = (d: Date): string =>
+  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+/** Pages put side by side: a day that was cut at a page's end continues on the next, as one day. */
+export function mergeDays(pages: { days: ActivityDay[] }[]): ActivityDay[] {
+  const days: ActivityDay[] = [];
+  for (const page of pages) {
+    for (const day of page.days) {
+      const last = days[days.length - 1];
+      if (last && last.date === day.date)
+        days[days.length - 1] = { ...last, rows: [...last.rows, ...day.rows] };
+      else days.push(day);
+    }
+  }
+  return days;
+}
+
+/**
+ * The days as the list draws them: a heading per day (Today, Yesterday, the weekday), then the day's
+ * rows with the bursts folded, and the rows of the bursts in `opened` unfolded under their header.
+ */
+export function itemsOf(
+  days: ActivityDay[],
+  today: string,
+  opened: ReadonlySet<string> = new Set(),
+): TimelineItem[] {
+  const items: TimelineItem[] = [];
+  for (const day of days) {
+    const heading = doneHeading(day.date, today);
+    items.push({
+      kind: 'day',
+      key: `day:${day.date}`,
+      date: day.date,
+      name: heading.name,
+      small: heading.small,
+      count: day.rows.length,
+      first: items.length === 0,
+    });
+    for (const folded of foldBursts(day.rows)) {
+      if (folded.kind === 'row') {
+        items.push({ kind: 'row', key: folded.key, row: folded.row, nested: false });
+        continue;
+      }
+      const open = opened.has(folded.key);
+      items.push({ kind: 'burst', key: folded.key, rows: folded.rows, open });
+      if (open)
+        for (const row of folded.rows) items.push({ kind: 'row', key: row.key, row, nested: true });
+    }
+  }
+  return items;
+}
+
+/** A first guess of an item's height in px (rows are measured once shown). */
+export function estimate(item: TimelineItem): number {
+  if (item.kind === 'day') return item.first ? 36 : 58;
+  if (item.kind === 'burst') return 64;
+  return item.row.excerpt ? 78 : 62;
+}
+
+/** Scrolled this near the top (px) the list takes in new rows at once instead of waiting. */
+export const TOP_PX = 400;
+
+/**
+ * How many rows of the newest page are newer than `top`, the newest row the list was drawn from:
+ * what the "↑ N new" pill says. Rows sort as text by their key, newest last.
+ */
+export function newerThan(top: string | null, head: { days: ActivityDay[] } | undefined): number {
+  if (!head || top === null) return 0;
+  let n = 0;
+  for (const day of head.days) for (const row of day.rows) if (row.key > top) n += 1;
+  return n;
+}

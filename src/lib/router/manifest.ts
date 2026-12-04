@@ -43,6 +43,12 @@ export interface ModuleContext {
 export interface BareKey {
   /** A single letter, either case, or `/` or `?`. */
   key: string;
+  /**
+   * Makes it a two-key chord: this key counts only right after `after` (a single letter), pressed no
+   * more than `CHORD_MS` before: `{ key: 'y', after: 'g' }` is "G then Y" (Activity). A key with
+   * `after` never fires on its own, and the first key keeps whatever it does by itself.
+   */
+  after?: string;
   /** Only when this holds: a key a Module also uses for something else in its own view yields. */
   when?: (ctx: ModuleContext) => boolean;
   run: (ctx: ModuleContext) => void;
