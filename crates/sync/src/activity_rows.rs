@@ -260,7 +260,6 @@ mod tests {
         activity()
             .rows(
                 conn,
-                &me,
                 &Query {
                     from: 0,
                     to: i64::MAX,

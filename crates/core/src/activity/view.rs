@@ -30,8 +30,6 @@ pub struct ActivityQuery {
     pub kinds: Option<Vec<String>>,
     /// Devices (by id) to keep; empty is all.
     pub devices: Vec<String>,
-    /// Sources to keep: `widget`, `quick_add`, `automatic`, `sync`; empty is all.
-    pub sources: Vec<String>,
     /// Only this item's rows: its History.
     pub item: Option<ItemRef>,
     /// Words every row must hold in its line, excerpt or title.
@@ -60,7 +58,6 @@ impl ActivityQuery {
             modules: self.modules.clone(),
             kinds: self.kinds.clone(),
             devices: self.devices.clone(),
-            sources: self.sources.clone(),
             item: self.item.clone(),
             item_id: None,
             words: self.words.clone().filter(|w| !w.trim().is_empty()),
@@ -102,8 +99,6 @@ pub struct ActivityRowView {
     pub device: String,
     /// Made on the device showing this.
     pub this_device: bool,
-    /// `widget`, `quick_add` or `automatic`, when it was not typed in the app.
-    pub source: Option<String>,
     /// The item existed before the log did: an "Already existed" row.
     pub existed: bool,
     /// Where opening it goes, when it has a place.
@@ -168,7 +163,6 @@ fn view(activity: &Activity, row: &Row, devices: &Devices, this_device: &str) ->
         device_id: row.device.clone(),
         device: devices.name_of(&row.device),
         this_device: row.device == this_device,
-        source: row.source.map(|s| s.as_str().to_owned()),
         existed: row.existed,
         link: row.link.clone(),
         conflict: row.conflict.clone(),
@@ -229,7 +223,7 @@ pub fn timeline(
         None => None,
     };
     let size = usize::try_from(req.limit.clamp(1, MAX_PAGE)).unwrap_or(1);
-    let found = page(activity, conn, this_device, req.query, after.as_ref(), size)?;
+    let found = page(activity, conn, req.query, after.as_ref(), size)?;
     Ok(ActivityTimeline {
         days: days_of(activity, &found.rows, devices, this_device, req.zone),
         next: found.next,

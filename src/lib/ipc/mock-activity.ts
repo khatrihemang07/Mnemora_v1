@@ -85,14 +85,6 @@ export const KINDS: ActivityKind[] = [
   ]),
 ];
 
-/** The sources and what a row's tag and the filter call them: Rust's one table (`activity::options::SOURCES`). */
-export const SOURCES = [
-  { id: 'widget', label: 'Widget' },
-  { id: 'quick_add', label: 'Quick add' },
-  { id: 'sync', label: 'Via Sync' },
-  { id: 'automatic', label: 'Automatic' },
-];
-
 const MODULES = ['journal', 'todo', 'ai', 'settings'];
 
 /** The kinds that show only when named, as `module:kind`. */
@@ -243,7 +235,6 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
       device_id: device,
       device: NAMES[device] ?? 'Another device',
       this_device: device === ME,
-      source: null,
       existed: false,
       link: null,
       conflict: null,
@@ -358,11 +349,6 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
         kinds ? kinds.some((k) => namesKind(k, r)) : !HIDDEN.has(`${r.item.module}:${r.kind}`),
       )
       .filter((r) => !query.devices?.length || query.devices.includes(r.device_id))
-      .filter(
-        (r) =>
-          !query.sources?.length ||
-          query.sources.some((s) => (s === 'sync' ? !r.this_device : r.source === s)),
-      )
       .filter((r) => !item || (r.item.id === item.id && r.item.module === item.module))
       .filter((r) => {
         const text = `${r.line} ${r.excerpt ?? ''} ${r.title}`.toLowerCase();
@@ -421,7 +407,6 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
         { id: ME, name: ME_NAME, this_device: true },
         { id: PIXEL, name: PIXEL_NAME, this_device: false },
       ],
-      sources: SOURCES,
     };
   }
 
@@ -565,7 +550,6 @@ function seedSample(
   );
   add(at(2, '08:05'), water, 'skipped', 'Skipped · for Tue 1 Dec · next Thu 3 Dec', {
     status: 'open',
-    source: 'widget',
     device_id: PIXEL,
     ...t(water),
   });
@@ -600,7 +584,6 @@ function seedSample(
   });
   add(at(1, '09:10'), hdfc, 'created', 'Created · as ‘Call bank’ · in Inbox · due Thu 3 Dec', {
     status: 'open',
-    source: 'quick_add',
     device_id: PIXEL,
     ...t(hdfc),
   });
@@ -646,7 +629,7 @@ function seedSample(
     rent,
     'auto_resolved',
     'Due date: kept Fri 4 Dec (Phone), replaced Thu 3 Dec (Mac)',
-    { source: 'automatic', ...t(rent) },
+    t(rent),
   );
   add(at(1, '15:20'), water, 'reordered', 'Reordered · moved up in Today', t(water));
   add(
@@ -670,7 +653,6 @@ function seedSample(
   });
   add(at(0, '08:20'), todo('i-milk', 'Buy oat milk'), 'created', 'Created · in 🛒 Errands', {
     status: 'open',
-    source: 'quick_add',
     device_id: PIXEL,
     ...open('i-milk'),
   });
@@ -680,7 +662,6 @@ function seedSample(
   });
   add(at(0, '09:40'), water, 'done', 'Done · for Thu 3 Dec · next Sat 5 Dec', {
     status: 'open',
-    source: 'widget',
     device_id: PIXEL,
     ...t(water),
   });

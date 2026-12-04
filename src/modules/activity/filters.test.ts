@@ -50,7 +50,6 @@ const options: ActivityOptions = {
     { id: 'me', name: 'Mac', this_device: true },
     { id: 'px', name: 'Phone', this_device: false },
   ],
-  sources: [{ id: 'widget', label: 'Widget' }],
 };
 
 describe('kinds', () => {
@@ -111,7 +110,7 @@ describe('a kind shared by two Modules', () => {
 });
 
 describe('the badge and Clear', () => {
-  it('counts kinds, devices and sources, not the Module, the date or the search', () => {
+  it('counts kinds and devices, not the Module, the date or the search', () => {
     const f: ActivityFilters = {
       ...NO_FILTERS,
       module: 'todo',
@@ -119,18 +118,16 @@ describe('the badge and Clear', () => {
       words: 'milk',
       kinds: { 'todo:reordered': true },
       devices: ['px'],
-      sources: ['widget'],
     };
-    expect(activeCount(f)).toBe(3);
+    expect(activeCount(f)).toBe(2);
     expect(activeCount({ ...NO_FILTERS, module: 'todo', range: RANGE, words: 'x' })).toBe(0);
   });
 
-  it('clears the Module, kinds, devices and sources but keeps the date and the search', () => {
+  it('clears the Module, kinds and devices but keeps the date and the search', () => {
     const f: ActivityFilters = {
       module: 'todo',
       kinds: { 'todo:done': false },
       devices: ['px'],
-      sources: ['widget'],
       range: RANGE,
       words: 'milk',
       item: null,
@@ -153,7 +150,7 @@ describe('the badge and Clear', () => {
 describe('the question', () => {
   it('asks for everything as it comes with no kinds, so hidden kinds stay out', () => {
     const q = toQuery(NO_FILTERS, kinds);
-    expect(q).toEqual({ modules: [], devices: [], sources: [] });
+    expect(q).toEqual({ modules: [], devices: [] });
     expect(q.kinds).toBeUndefined();
   });
 
@@ -167,19 +164,17 @@ describe('the question', () => {
     ]);
   });
 
-  it('carries the Module, devices, sources, search words and days', () => {
+  it('carries the Module, devices, search words and days', () => {
     const f: ActivityFilters = {
       ...NO_FILTERS,
       module: 'todo',
       devices: ['px'],
-      sources: ['sync'],
       words: '  oat milk ',
       range: RANGE,
     };
     expect(toQuery(f, kinds)).toEqual({
       modules: ['todo'],
       devices: ['px'],
-      sources: ['sync'],
       words: 'oat milk',
       from: RANGE.from,
       to: RANGE.to,
@@ -206,7 +201,6 @@ describe('saved filters', () => {
       module: 'todo',
       kinds: { 'todo:reordered': true },
       devices: ['px'],
-      sources: [],
       range: RANGE,
       words: 'milk',
       item: null,
@@ -223,19 +217,24 @@ describe('saved filters', () => {
     expect(parseSaved('{"module":4,"kinds":[1],"devices":"x"}')).toEqual(NO_FILTERS);
   });
 
-  it('drops a Module, kind, device or source that is gone', () => {
+  it('ignores a `sources` value saved by an older version', () => {
+    const saved = parseSaved('{"module":"todo","devices":["px"],"sources":["widget","sync"]}');
+    expect(saved).toEqual({ ...NO_FILTERS, module: 'todo', devices: ['px'] });
+    expect('sources' in saved).toBe(false);
+    expect(serialize(saved)).not.toContain('sources');
+  });
+
+  it('drops a Module, kind or device that is gone', () => {
     const f: ActivityFilters = {
       ...NO_FILTERS,
       module: 'notes',
       kinds: { 'todo:done': false, 'todo:nope': true, done: true },
       devices: ['px', 'gone'],
-      sources: ['widget', 'old'],
     };
     expect(stillThere(f, options)).toEqual({
       ...NO_FILTERS,
       kinds: { 'todo:done': false },
       devices: ['px'],
-      sources: ['widget'],
     });
   });
 });

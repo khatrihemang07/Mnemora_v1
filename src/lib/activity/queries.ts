@@ -16,7 +16,7 @@ export const HISTORY_PAGE = 50;
 /** The time zone Rust cuts days in: this window's own. */
 export const zoneOf = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-/** What the filters offer (Modules, kinds, devices, sources); the kinds also give every row its label. */
+/** What the filters offer (Modules, kinds, devices); the kinds also give every row its label. */
 export const optionsQuery = queryOptions({
   queryKey: ['activity', 'options'],
   queryFn: () => unwrap(commands.activityOptions()),

@@ -10,8 +10,6 @@ export interface ActivityFilters {
   kinds: Record<string, boolean>;
   /** Only these devices (by id); none means every device. */
   devices: string[];
-  /** Only these sources; none means every source. */
-  sources: string[];
   /** The search view's date range (the Journal's range chip). Not kept between visits. */
   range: SearchRange | null;
   /** What the search field holds. Not kept between visits. */
@@ -28,7 +26,6 @@ export const NO_FILTERS: ActivityFilters = {
   module: MODULE_ALL,
   kinds: {},
   devices: [],
-  sources: [],
   range: null,
   words: '',
   item: null,
@@ -57,18 +54,18 @@ export function toggled(list: string[], value: string): string[] {
 }
 
 /**
- * How many things the Filters button counts: kinds that are not as they come, devices and sources
+ * How many things the Filters button counts: kinds that are not as they come, devices
  * that are narrowed to. The Module chips, the date and the search field have their own place.
  */
 export function activeCount(f: ActivityFilters): number {
-  return Object.keys(f.kinds).length + f.devices.length + f.sources.length;
+  return Object.keys(f.kinds).length + f.devices.length;
 }
 
-/** Whether Clear has anything to clear: the Module, the kinds, the devices, the sources or the one item. */
+/** Whether Clear has anything to clear: the Module, the kinds, the devices or the one item. */
 export const canClear = (f: ActivityFilters): boolean =>
   f.module !== MODULE_ALL || activeCount(f) > 0 || f.item !== null;
 
-/** Clear: the Module, kinds, devices, sources and the one item go back to how they come; the search view's words and dates stay. */
+/** Clear: the Module, kinds, devices and the one item go back to how they come; the search view's words and dates stay. */
 export const clearFilters = (f: ActivityFilters): ActivityFilters => ({
   ...NO_FILTERS,
   range: f.range,
@@ -89,7 +86,6 @@ export function toQuery(f: ActivityFilters, kinds: ActivityKind[]): ActivityQuer
   const query: ActivityQuery = {
     modules: f.module === MODULE_ALL ? [] : [f.module],
     devices: f.devices,
-    sources: f.sources,
     ...rangeDays(f.range),
   };
   if (Object.keys(f.kinds).length > 0) query.kinds = kinds.filter((k) => kindOn(f, k)).map(kindKey);
@@ -112,14 +108,13 @@ export function summaryParts(f: ActivityFilters, options: ActivityOptions | unde
     parts.push(`${on ? 'with' : 'no'} ${label}${whose}`);
   }
   for (const id of f.devices) parts.push(options?.devices.find((d) => d.id === id)?.name ?? id);
-  for (const id of f.sources) parts.push(options?.sources.find((s) => s.id === id)?.label ?? id);
   return parts;
 }
 
 const isStrings = (v: unknown): v is string[] =>
   Array.isArray(v) && v.every((x) => typeof x === 'string');
 
-/** Reads the saved filters (a Device setting holding JSON); anything unreadable is as it comes. An older save's date is dropped: dates now live in the search view. */
+/** Reads the saved filters (a Device setting holding JSON); anything unreadable is as it comes. A `sources` value from an older save is ignored. An older save's date is dropped: dates now live in the search view. */
 export function parseSaved(json: unknown): ActivityFilters {
   if (typeof json !== 'string' || json === '') return NO_FILTERS;
   try {
@@ -131,7 +126,6 @@ export function parseSaved(json: unknown): ActivityFilters {
       module: typeof v.module === 'string' ? v.module : MODULE_ALL,
       kinds,
       devices: isStrings(v.devices) ? v.devices : [],
-      sources: isStrings(v.sources) ? v.sources : [],
       range: null,
       words: '',
       item: null,
@@ -156,6 +150,5 @@ export function stillThere(f: ActivityFilters, options: ActivityOptions): Activi
     module: f.module === MODULE_ALL || options.modules.includes(f.module) ? f.module : MODULE_ALL,
     kinds: Object.fromEntries(Object.entries(f.kinds).filter(([k]) => kindKeys.has(k))),
     devices: f.devices.filter((id) => options.devices.some((d) => d.id === id)),
-    sources: f.sources.filter((id) => options.sources.some((s) => s.id === id)),
   };
 }

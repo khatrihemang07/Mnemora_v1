@@ -31,7 +31,6 @@ const row = (key: string, at: number, id = 'a'): ActivityRowView => ({
   device_id: 'me',
   device: 'Mac',
   this_device: true,
-  source: null,
   existed: false,
   link: null,
   conflict: null,
@@ -212,7 +211,7 @@ describe('dataWithChangedRows', () => {
 });
 
 describe('jumping to a day', () => {
-  const base = { modules: [], devices: [], sources: [] };
+  const base = { modules: [], devices: [] };
 
   it('starts the feed at the day: the question ends there', () => {
     expect(withAnchor(base, null)).toBe(base);

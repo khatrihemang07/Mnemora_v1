@@ -7,7 +7,6 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use mnemora_core::activity::{Activity, Devices};
 use mnemora_core::changelog::{self, RecordRef};
-use mnemora_core::hlc;
 use mnemora_core::tool::{Calendar, Item, Tool, ToolCx, check, json_schema};
 use mnemora_harness::{Cited, MAX_PROMPT_BYTES, Reply, ToolDef, ToolHost};
 use rusqlite::Connection;
@@ -150,7 +149,6 @@ impl ToolHost for Toolbox<'_> {
         let observation = format!("e{}", self.observations);
         let output = {
             let conn = lock(self.db);
-            let this_device = hlc::device_id(&conn).unwrap_or_default();
             let names = |device: &str| self.context.devices.name_of(device);
             let running = own_question(&conn, &self.context.question_id);
             tool.run(
@@ -159,7 +157,6 @@ impl ToolHost for Toolbox<'_> {
                 &ToolCx {
                     calendar: &self.calendar,
                     activity: &self.context.activity,
-                    this_device: &this_device,
                     device_names: &names,
                     result_room: room,
                     running: running.as_ref(),

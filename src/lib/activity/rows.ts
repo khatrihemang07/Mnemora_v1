@@ -1,4 +1,4 @@
-import type { ActivityRowView, ActivitySource } from '../ipc/bindings';
+import type { ActivityRowView } from '../ipc/bindings';
 import type { RoutePath } from '../router';
 import { clockParts, type TimeFormat } from '../time/format';
 import { moduleHue, moduleName } from './modules';
@@ -11,32 +11,24 @@ export const moduleLabel = moduleName;
 
 /** One muted word of a row's tag line. */
 export interface Tag {
-  kind: 'module' | 'device' | 'source' | 'existed' | 'deleted';
+  kind: 'module' | 'device' | 'existed' | 'deleted';
   text: string;
 }
 
 export interface TagContext {
   /** The page is filtered to one Module, so every row's Module would only repeat it. */
   oneModule: boolean;
-  /** What Rust calls each source (`activity_options`); a source not in it reads as its id. */
-  sources?: ActivitySource[];
 }
 
 /**
  * The tags a row shows, and only the ones that are not the default: its Module (unless the page is
- * filtered to one), the device when it is not this one, where it came from (widget, Quick add,
- * Automatic, and "via Sync" for what another device made), "Already existed", and "deleted" for a
- * deleted item.
+ * filtered to one), the device when it is not this one, "Already existed", and "deleted" for a deleted
+ * item. How a change was made (Widget, Quick add, Automatic, Sync) is never shown.
  */
 export function tagsOf(row: ActivityRowView, ctx: TagContext): Tag[] {
   const tags: Tag[] = [];
   if (!ctx.oneModule) tags.push({ kind: 'module', text: moduleLabel(row.item.module) });
   if (!row.this_device) tags.push({ kind: 'device', text: row.device });
-  if (row.source) {
-    const named = ctx.sources?.find((s) => s.id === row.source)?.label;
-    tags.push({ kind: 'source', text: named ?? row.source });
-  }
-  if (!row.this_device) tags.push({ kind: 'source', text: 'via Sync' });
   if (row.existed) tags.push({ kind: 'existed', text: 'Already existed' });
   if (row.status === 'deleted') tags.push({ kind: 'deleted', text: 'deleted' });
   return tags;
@@ -71,12 +63,9 @@ export function stampText(ms: number, now: Date, format: TimeFormat): string {
   return `${WEEKDAYS[at.getDay()]} ${at.getDate()} ${MONTHS[at.getMonth()]} ${time}`;
 }
 
-/** Where a row came from, as one muted phrase: "Phone · via Sync", "widget", or nothing for this device. */
-export function originText(row: ActivityRowView, sources?: ActivitySource[]): string {
-  return tagsOf(row, { oneModule: true, sources })
-    .filter((t) => t.kind === 'device' || t.kind === 'source')
-    .map((t) => t.text)
-    .join(' · ');
+/** The device that made a row, when it is another one ("Phone"); nothing for this device. */
+export function originText(row: ActivityRowView): string {
+  return row.this_device ? '' : row.device;
 }
 
 /** The separator between the parts of a muted line. Written out, as a template drops a space beside a block. */
@@ -94,11 +83,6 @@ export function historySubtitle(module: string, count: number, more = false): st
 }
 
 /** A History line's small print: "09:40 · Pixel 8", or just the time for this device. */
-export function smallPrint(
-  row: ActivityRowView,
-  now: Date,
-  format: TimeFormat,
-  sources?: ActivitySource[],
-): string {
-  return [stampText(row.at, now, format), originText(row, sources)].filter(Boolean).join(DOT);
+export function smallPrint(row: ActivityRowView, now: Date, format: TimeFormat): string {
+  return [stampText(row.at, now, format), originText(row)].filter(Boolean).join(DOT);
 }

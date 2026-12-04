@@ -488,7 +488,6 @@
               {:else}
                 <ActivityRow
                   row={item.row}
-                  sources={options.data?.sources}
                   timeFormat={core.timeFormat}
                   {oneModule}
                   nested={item.nested}

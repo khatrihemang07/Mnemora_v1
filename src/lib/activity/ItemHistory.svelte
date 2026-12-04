@@ -65,7 +65,7 @@
             </div>
             {#if r.excerpt}<div class="text-muted italic wrap-anywhere">‘{r.excerpt}’</div>{/if}
             <div class="text-xs text-faint">
-              {smallPrint(r, clock.now, timeFormat, options.data?.sources)}
+              {smallPrint(r, clock.now, timeFormat)}
             </div>
           </div>
         </li>

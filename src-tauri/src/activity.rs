@@ -135,6 +135,6 @@ pub fn activity_summary(
     let activity = engine(&state.modules);
     let conn = lock(&state.db);
     Ok(ActivitySummary {
-        sentence: today_sentence(&activity, &conn, &state.device.device_id(), &zone, &today)?,
+        sentence: today_sentence(&activity, &conn, &zone, &today)?,
     })
 }

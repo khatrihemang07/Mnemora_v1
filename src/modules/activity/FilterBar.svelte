@@ -1,7 +1,7 @@
 <!--
   FilterBar: how the person narrows Activity, as one quiet row at the top of the column. Desktop: the
   Module chips (All · Journal · Todo · …), a Filters chip with a count badge that opens a Popover of
-  kinds, devices and sources (a Clear link beside it while a Module or kind is narrowed). Search and
+  kinds, devices (a Clear link beside it while a Module or kind is narrowed). Search and
   dates are not here: the top bar's search toggle opens the search view (words and a date range), and
   its calendar jumps to a day. Phone: no bar, only a summary line of what is narrowing the page with
   Clear; the header's filter button opens the same panel in a Sheet, with the Module chips inside it.

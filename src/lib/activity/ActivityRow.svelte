@@ -7,7 +7,7 @@
   `nested` is a row inside an expanded burst; `selected` shades the one row whose History is open (the stronger Active shade, so a hovered row never reads as a second selection).
 -->
 <script lang="ts">
-  import type { ActivityRowView, ActivitySource } from '../ipc/bindings';
+  import type { ActivityRowView } from '../ipc/bindings';
   import ListRow from '../ui/ListRow.svelte';
   import type { TimeFormat } from '../time/format';
   import { kindIcon } from './kind-icons';
@@ -15,8 +15,6 @@
 
   interface Props {
     row: ActivityRowView;
-    /** What Rust calls each source, for the tag line. */
-    sources: ActivitySource[] | undefined;
     timeFormat: TimeFormat;
     /** The page is filtered to one Module, so its tag is left out. */
     oneModule?: boolean;
@@ -30,7 +28,6 @@
   }
   let {
     row,
-    sources,
     timeFormat,
     oneModule = false,
     nested = false,
@@ -41,7 +38,7 @@
   }: Props = $props();
 
   const Icon = $derived(kindIcon(row.item.module, row.kind));
-  const tags = $derived(tagsOf(row, { oneModule, sources }));
+  const tags = $derived(tagsOf(row, { oneModule }));
   const conflict = $derived(isConflict(row));
   const deleted = $derived(row.status === 'deleted');
 

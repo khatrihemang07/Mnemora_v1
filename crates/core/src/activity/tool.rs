@@ -43,7 +43,7 @@ pub const ITEM_ROWS: usize = 30;
 pub const NAME: &str = "activity";
 
 /// The Tool's description, as the Model reads it.
-const ABOUT: &str = "Everything done in a date range across every Module, as one timeline: each row has id, module, kind, at (HH:MM local), line, title, date (the Page or Due date it touched), status_now (the item's state today, not at this event: open, done, wont or deleted), device and source. Rows are grouped by day, newest day first, oldest first within a day. Filter with modules, kinds, id (one item's story) and words. Counts cover the whole range by module and kind. Reorders and settings are left out unless named in kinds. Your own Conversations are left out unless modules includes ai. A result holds up to 300 rows; if it starts with NOT COMPLETE, call again with the offset given before summarising. Each day carries its own counts by kind; check your answer covers them.";
+const ABOUT: &str = "Everything done in a date range across every Module, as one timeline: each row has id, module, kind, at (HH:MM local), line, title, date (the Page or Due date it touched), status_now (the item's state today, not at this event: open, done, wont or deleted), and device. Rows are grouped by day, newest day first, oldest first within a day. Filter with modules, kinds, id (one item's story) and words. Counts cover the whole range by module and kind. Reorders and settings are left out unless named in kinds. Your own Conversations are left out unless modules includes ai. A result holds up to 300 rows; if it starts with NOT COMPLETE, call again with the offset given before summarising. Each day carries its own counts by kind; check your answer covers them.";
 
 const PARAMS: &[Param] = &[
     Param {
@@ -149,7 +149,7 @@ impl Tool for ActivityTool {
             words: args.text("words").map(str::to_owned),
             ..Query::default()
         };
-        let Ok(mut rows) = cx.activity.rows(conn, cx.this_device, &query) else {
+        let Ok(mut rows) = cx.activity.rows(conn, &query) else {
             return Output::error("Activity could not be read just now.");
         };
         rows.retain(|r| readable(r, own, cx));
@@ -351,9 +351,6 @@ fn row_json(row: &Row, time: &str, cx: &ToolCx<'_>) -> Value {
         out.insert("status_now".into(), json!(status));
     }
     out.insert("device".into(), json!((cx.device_names)(&row.device)));
-    if let Some(source) = source_word(row, cx.this_device) {
-        out.insert("source".into(), json!(source));
-    }
     Value::Object(out)
 }
 
@@ -364,15 +361,6 @@ fn status_word(status: Status) -> Option<&'static str> {
         Status::Wont => Some("wont"),
         Status::Deleted => Some("deleted"),
         Status::None => None,
-    }
-}
-
-/// Where a row came from: the mark it carries, or `sync` when another device made it.
-fn source_word(row: &Row, this_device: &str) -> Option<&'static str> {
-    match row.source {
-        Some(source) => Some(source.as_str()),
-        None if row.device != this_device => Some("sync"),
-        None => None,
     }
 }
 
@@ -476,7 +464,7 @@ pub fn item_block(
         item: Some(item),
         ..Query::default()
     };
-    let rows = cx.activity.rows(conn, cx.this_device, &query).ok()?;
+    let rows = cx.activity.rows(conn, &query).ok()?;
     let total = rows.len();
     let counts = counts_line(&rows, cx.activity, zone);
     let lines = rows

@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, HashSet};
 use rusqlite::Connection;
 
 use super::{Describer, ItemRef, KindSpec, Lender, Row};
-use crate::changelog::{self, EntityRecord, RecordRef, Source};
+use crate::changelog::{self, EntityRecord, RecordRef};
 use crate::error::AppResult;
 use crate::module::Module;
 use crate::search::{Matcher, query};
@@ -25,9 +25,6 @@ pub struct Query {
     pub kinds: Option<Vec<String>>,
     /// Devices (by id) whose records to keep; empty is all.
     pub devices: Vec<String>,
-    /// Sources to keep: `widget`, `quick_add`, `automatic`, or `sync` (made on another device);
-    /// empty is all.
-    pub sources: Vec<String>,
     /// Only this item's rows: its History.
     pub item: Option<ItemRef>,
     /// Only the rows of the item with this id, found among the range's records (the Module and
@@ -148,8 +145,7 @@ impl Activity {
     }
 
     /// The rows of `q`, oldest first by clock; callers reverse for a newest-first page.
-    /// `this_device` is the device reading: a record from another one is "via Sync".
-    pub fn rows(&self, conn: &Connection, this_device: &str, q: &Query) -> AppResult<Vec<Row>> {
+    pub fn rows(&self, conn: &Connection, q: &Query) -> AppResult<Vec<Row>> {
         let mut rows = Vec::new();
         for item in self.items(conn, q)? {
             if let Some(found) = self.describe(conn, &item)? {
@@ -161,7 +157,7 @@ impl Activity {
         rows.retain(|r| !r.backfilled || r.existed);
         let hidden = self.hidden_kinds();
         let words = q.words.as_deref().map(matchers).filter(|m| !m.is_empty());
-        rows.retain(|r| keep(r, q, this_device, &hidden, words.as_deref()));
+        rows.retain(|r| keep(r, q, &hidden, words.as_deref()));
         rows.sort_by(|a, b| {
             (a.clock, &a.record.device, a.record.seq).cmp(&(
                 b.clock,
@@ -290,7 +286,6 @@ fn matchers(words: &str) -> Vec<Matcher> {
 fn keep(
     row: &Row,
     q: &Query,
-    this_device: &str,
     hidden: &HashSet<(&'static str, &'static str)>,
     words: Option<&[Matcher]>,
 ) -> bool {
@@ -302,7 +297,6 @@ fn keep(
         && (q.modules.is_empty() || q.modules.contains(&row.item.module))
         && q.item_id.as_deref().is_none_or(|id| id == row.item.id)
         && (q.devices.is_empty() || q.devices.contains(&row.device))
-        && (q.sources.is_empty() || q.sources.iter().any(|s| from_source(row, s, this_device)))
         && words.is_none_or(|all| {
             let text = format!(
                 "{} {} {}",
@@ -320,14 +314,6 @@ fn names_kind(kind: &str, row: &Row) -> bool {
     match kind.split_once(':') {
         Some((module, name)) => module == row.item.module && name == row.kind,
         None => kind == row.kind,
-    }
-}
-
-/// Whether the row came from the `source` a filter names.
-fn from_source(row: &Row, source: &str, this_device: &str) -> bool {
-    match source {
-        "sync" => row.device != this_device,
-        other => Source::parse(other).is_some_and(|s| row.source == Some(s)),
     }
 }
 
@@ -352,6 +338,7 @@ mod tests {
     use super::*;
     use crate::activity::text::text_of;
     use crate::activity::{KindSpec, Status};
+    use crate::changelog::Source;
     use crate::changelog::{Change, ChangeOp, EntityRecord, Mark, marked};
     use crate::db::{self, migrate};
     use crate::hlc;
@@ -563,9 +550,7 @@ mod tests {
             [],
         )
         .unwrap();
-        let rows = activity()
-            .rows(&conn, &me(&conn), &query(0, 10_000))
-            .unwrap();
+        let rows = activity().rows(&conn, &query(0, 10_000)).unwrap();
         assert_eq!(lines(&rows), ["first", "second"]);
         let places: HashSet<_> = rows
             .iter()
@@ -603,7 +588,7 @@ mod tests {
             || put(&conn, "a", ChangeOp::Update, "undo", 300),
         );
         put(&conn, "a", ChangeOp::Update, "by hand later", 400);
-        let rows = activity().rows(&conn, &me(&conn), &query(0, 1000)).unwrap();
+        let rows = activity().rows(&conn, &query(0, 1000)).unwrap();
         assert_eq!(lines(&rows), ["made", "by hand later"]);
     }
 
@@ -619,10 +604,9 @@ mod tests {
             },
             || put(&conn, "a", ChangeOp::Update, "undo", 300),
         );
-        let device = me(&conn);
-        let later = activity().rows(&conn, &device, &query(250, 400)).unwrap();
+        let later = activity().rows(&conn, &query(250, 400)).unwrap();
         assert!(later.is_empty(), "{later:?}");
-        let earlier = activity().rows(&conn, &device, &query(0, 250)).unwrap();
+        let earlier = activity().rows(&conn, &query(0, 250)).unwrap();
         assert_eq!(lines(&earlier), ["made"]);
     }
 
@@ -638,14 +622,11 @@ mod tests {
             [],
         )
         .unwrap();
-        let device = me(&conn);
-        let then = activity().rows(&conn, &device, &query(0, 100)).unwrap();
+        let then = activity().rows(&conn, &query(0, 100)).unwrap();
         assert_eq!(lines(&then), ["Already existed"]);
         assert!(then[0].existed && then[0].backfilled);
         assert_eq!(then[0].at, 50);
-        let now = activity()
-            .rows(&conn, &device, &query(4_000, 6_000))
-            .unwrap();
+        let now = activity().rows(&conn, &query(4_000, 6_000)).unwrap();
         assert!(now.is_empty(), "{now:?}");
     }
 
@@ -654,12 +635,11 @@ mod tests {
         let conn = migrated();
         put(&conn, "a", ChangeOp::Create, "made", 100);
         put(&conn, "a", ChangeOp::Tick, "tweak", 200);
-        let device = me(&conn);
-        let plain = activity().rows(&conn, &device, &query(0, 1000)).unwrap();
+        let plain = activity().rows(&conn, &query(0, 1000)).unwrap();
         assert_eq!(lines(&plain), ["made"]);
         let mut named = query(0, 1000);
         named.kinds = Some(vec!["tweaked".into()]);
-        let only = activity().rows(&conn, &device, &named).unwrap();
+        let only = activity().rows(&conn, &named).unwrap();
         assert_eq!(lines(&only), ["tweak"]);
     }
 
@@ -668,11 +648,10 @@ mod tests {
         let conn = migrated();
         put(&conn, "a", ChangeOp::Create, "made", 100);
         put(&conn, "a", ChangeOp::Tick, "tweak", 200);
-        let device = me(&conn);
         let named = |kind: &str| {
             let mut q = query(0, 1000);
             q.kinds = Some(vec![kind.into()]);
-            lines(&activity().rows(&conn, &device, &q).unwrap())
+            lines(&activity().rows(&conn, &q).unwrap())
                 .into_iter()
                 .map(str::to_owned)
                 .collect::<Vec<_>>()
@@ -690,27 +669,23 @@ mod tests {
         put(&conn, "a", ChangeOp::Create, "Bought bread", 100);
         put(&conn, "b", ChangeOp::Create, "Written", 200);
         // The title is matched too.
-        let device = me(&conn);
         let mut by_title = query(0, 1000);
         by_title.words = Some("thing".into());
-        assert_eq!(activity().rows(&conn, &device, &by_title).unwrap().len(), 2);
+        assert_eq!(activity().rows(&conn, &by_title).unwrap().len(), 2);
         let mut q = query(0, 1000);
         q.words = Some("bread".into());
         assert_eq!(
-            lines(&activity().rows(&conn, &device, &q).unwrap()),
+            lines(&activity().rows(&conn, &q).unwrap()),
             ["Bought bread"]
         );
         q.words = Some("written".into());
-        assert_eq!(
-            lines(&activity().rows(&conn, &device, &q).unwrap()),
-            ["Written"]
-        );
+        assert_eq!(lines(&activity().rows(&conn, &q).unwrap()), ["Written"]);
         q.words = Some("bread written".into());
-        assert!(activity().rows(&conn, &device, &q).unwrap().is_empty());
+        assert!(activity().rows(&conn, &q).unwrap().is_empty());
     }
 
     #[test]
-    fn filters_narrow_by_module_device_and_source() {
+    fn filters_narrow_by_module_and_device() {
         let conn = migrated();
         put(&conn, "a", ChangeOp::Create, "typed", 100);
         marked(
@@ -723,37 +698,17 @@ mod tests {
         marked(Mark::AUTOMATIC, || {
             put(&conn, "c", ChangeOp::Create, "by the app", 300);
         });
-        let device = me(&conn);
-        let run = |q: &Query, this: &str| lines_owned(&activity().rows(&conn, this, q).unwrap());
+        let run = |q: &Query| lines_owned(&activity().rows(&conn, q).unwrap());
 
         let mut q = query(0, 1000);
         q.modules = vec!["other".into()];
-        assert!(run(&q, &device).is_empty());
+        assert!(run(&q).is_empty());
 
         q = query(0, 1000);
-        q.devices = vec![device.clone()];
-        assert_eq!(run(&q, &device).len(), 3);
+        q.devices = vec![me(&conn)];
+        assert_eq!(run(&q).len(), 3);
         q.devices = vec!["elsewhere".into()];
-        assert!(run(&q, &device).is_empty());
-
-        q = query(0, 1000);
-        q.sources = vec!["widget".into()];
-        assert_eq!(run(&q, &device), ["from widget"]);
-        q.sources = vec!["automatic".into(), "widget".into()];
-        assert_eq!(run(&q, &device), ["from widget", "by the app"]);
-    }
-
-    #[test]
-    fn a_record_from_another_device_is_via_sync() {
-        let conn = migrated();
-        put(&conn, "a", ChangeOp::Create, "here", 100);
-        let mut q = query(0, 1000);
-        q.sources = vec!["sync".into()];
-        let device = me(&conn);
-        assert!(activity().rows(&conn, &device, &q).unwrap().is_empty());
-        // Read from another device, the same record came from elsewhere.
-        let rows = activity().rows(&conn, "the-other-device", &q).unwrap();
-        assert_eq!(lines(&rows), ["here"]);
+        assert!(run(&q).is_empty());
     }
 
     #[test]
@@ -768,7 +723,7 @@ mod tests {
             entity: "thing".into(),
             id: "a".into(),
         });
-        let rows = activity().rows(&conn, &me(&conn), &q).unwrap();
+        let rows = activity().rows(&conn, &q).unwrap();
         assert_eq!(lines(&rows), ["a made", "a changed"]);
     }
 
@@ -778,7 +733,7 @@ mod tests {
         put(&conn, "a", ChangeOp::Create, "x", 100);
         put(&conn, "b", ChangeOp::Create, "x", 200);
         put(&conn, "a", ChangeOp::Update, "x", 300);
-        let rows = activity().rows(&conn, &me(&conn), &query(0, 1000)).unwrap();
+        let rows = activity().rows(&conn, &query(0, 1000)).unwrap();
         let counts = Activity::counts(&rows);
         assert_eq!(counts[&("demo".to_owned(), "made")], 2);
         assert_eq!(counts[&("demo".to_owned(), "changed")], 1);
@@ -790,7 +745,7 @@ mod tests {
         put(&conn, "a", ChangeOp::Create, "made", 100);
         note(&conn, "n1", "a", 200);
         put(&conn, "a", ChangeOp::Update, "changed", 300);
-        let rows = lending().rows(&conn, &me(&conn), &query(0, 1000)).unwrap();
+        let rows = lending().rows(&conn, &query(0, 1000)).unwrap();
         assert_eq!(lines(&rows), ["made", "a note", "changed"]);
         // The lent row sits under the owning module, with the item's current title.
         assert!(rows.iter().all(|r| r.item.module == "demo"));
@@ -803,17 +758,13 @@ mod tests {
         let conn = migrated();
         put(&conn, "a", ChangeOp::Create, "made", 100);
         note(&conn, "n1", "a", 5_000);
-        let device = me(&conn);
         let mut q = query(4_000, 6_000);
-        let rows = lending().rows(&conn, &device, &q).unwrap();
+        let rows = lending().rows(&conn, &q).unwrap();
         assert_eq!(lines(&rows), ["a note"]);
         q.modules = vec!["demo".into()];
-        assert_eq!(
-            lines(&lending().rows(&conn, &device, &q).unwrap()),
-            ["a note"]
-        );
+        assert_eq!(lines(&lending().rows(&conn, &q).unwrap()), ["a note"]);
         q.modules = vec!["other".into()];
-        assert!(lending().rows(&conn, &device, &q).unwrap().is_empty());
+        assert!(lending().rows(&conn, &q).unwrap().is_empty());
         // An item's History holds the lent rows too.
         let mut history = query(0, 10_000);
         history.item = Some(ItemRef {
@@ -822,7 +773,7 @@ mod tests {
             id: "a".into(),
         });
         assert_eq!(
-            lines(&lending().rows(&conn, &device, &history).unwrap()),
+            lines(&lending().rows(&conn, &history).unwrap()),
             ["made", "a note"]
         );
     }

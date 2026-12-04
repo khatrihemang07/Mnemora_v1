@@ -983,7 +983,7 @@ fn days_read_newest_first_and_rows_oldest_first_across_modules_with_every_field(
         "a Task's date is its Due date"
     );
     assert_eq!(result["days"][1]["rows"][0]["id"], friday_task);
-    // The device is named, this one included, and nothing says "via Sync" or a source here.
+    // The device is named, this one included, and no row has a source.
     let device = saturday[0]["device"].as_str().unwrap();
     assert!(!device.is_empty() && device != "Another device", "{result}");
     assert!(
@@ -1076,7 +1076,7 @@ fn a_reorder_is_left_out_unless_its_kind_is_named() {
 }
 
 #[test]
-fn a_row_from_another_device_names_it_and_a_quick_add_says_where_it_came_from() {
+fn a_row_from_another_device_names_it_and_no_row_says_how_it_was_made() {
     use crate::test_support::Cluster;
 
     let c = Cluster::new(2);
@@ -1119,18 +1119,20 @@ fn a_row_from_another_device_names_it_and_a_quick_add_says_where_it_came_from() 
             .unwrap_or_else(|| panic!("no row for {id}: {result}"))
     };
     let quick_id = quick["id"].clone();
-    // On the device that made them: this device's name, the quick_add mark, no source for typing.
-    assert_eq!(find(&on_a, &quick_id)["source"], "quick_add", "{on_a}");
-    assert!(find(&on_a, &json!(typed)).get("source").is_none(), "{on_a}");
+    // No row says how it was made: not a Quick add, not "sync", on either device.
+    for result in [&on_a, &on_b] {
+        for row in rows(result) {
+            assert!(row.get("source").is_none(), "{result}");
+        }
+    }
+    assert_ne!(find(&on_a, &quick_id)["device"], "Another device");
     assert_ne!(find(&on_a, &json!(typed))["device"], "Another device");
-    // On the other: an unpaired device's name is not known, and a row typed there came via Sync.
+    // On the other: an unpaired device's name is not known.
     assert_eq!(
         find(&on_b, &json!(typed))["device"],
         "Another device",
         "{on_b}"
     );
-    assert_eq!(find(&on_b, &json!(typed))["source"], "sync", "{on_b}");
-    assert_eq!(find(&on_b, &quick_id)["source"], "quick_add", "{on_b}");
 }
 
 #[test]

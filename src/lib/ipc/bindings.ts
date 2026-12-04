@@ -574,8 +574,6 @@ export type ActivityOptions = {
 	kinds: ActivityKind[],
 	/**  This device and the paired ones. */
 	devices: ActivityDevice[],
-	/**  The sources. */
-	sources: ActivitySource[],
 };
 
 /**  What the Activity page asks for. Every field narrows; none means no narrowing. */
@@ -589,8 +587,6 @@ export type ActivityQuery = {
 	kinds?: string[] | null,
 	/**  Devices (by id) to keep; empty is all. */
 	devices?: string[],
-	/**  Sources to keep: `widget`, `quick_add`, `automatic`, `sync`; empty is all. */
-	sources?: string[],
 	/**  Only this item's rows: its History. */
 	item?: ItemRef | null,
 	/**  Words every row must hold in its line, excerpt or title. */
@@ -637,22 +633,12 @@ export type ActivityRowView = {
 	device: string,
 	/**  Made on the device showing this. */
 	this_device: boolean,
-	/**  `widget`, `quick_add` or `automatic`, when it was not typed in the app. */
-	source: string | null,
 	/**  The item existed before the log did: an "Already existed" row. */
 	existed: boolean,
 	/**  Where opening it goes, when it has a place. */
 	link: string | null,
 	/**  The Conflict still waiting for the person, by id: the row is tinted and Resolve opens it. */
 	conflict: string | null,
-};
-
-/**  A source the filters can name, and the word a row's tag shows for it. */
-export type ActivitySource = {
-	/**  The value a query names. */
-	id: string,
-	/**  What the filter and the row's tag show. */
-	label: string,
 };
 
 /**  The Home card's sentence. */

@@ -1,8 +1,8 @@
 <!--
   FiltersPanel: what the Filters button opens (a Popover on a desktop, a Sheet on a phone): Kinds
-  grouped by Module, Devices and Sources, each a tick list. Kinds that are hidden by default
-  (reordered, settings) are there, unticked, with "hidden by default". With no device or source
-  ticked every one shows. `full` adds the Module chips for the phone, which has no bar of its own for them. Clear puts the Module, kinds, devices and sources back
+  grouped by Module, and Devices, each a tick list. Kinds that are hidden by default
+  (reordered, settings) are there, unticked, with "hidden by default". With no device ticked every
+  one shows. `full` adds the Module chips for the phone, which has no bar of its own for them. Clear puts the Module, kinds, devices back
   as they come.
 -->
 <script lang="ts">
@@ -88,20 +88,8 @@
         () => onchange({ ...filters, devices: toggled(filters.devices, d.id) }),
       )}
     {/each}
-  </section>
-
-  <section>
-    <h3 class="mb-1 text-2xs font-semibold tracking-wide text-faint uppercase">Source</h3>
-    {#each options.sources as s (s.id)}
-      {@render tick(
-        filters.sources.includes(s.id),
-        s.label,
-        '',
-        () => onchange({ ...filters, sources: toggled(filters.sources, s.id) }),
-      )}
-    {/each}
     <p class="px-1 pt-1 text-xs text-faint">
-      Tick to show only those; with none ticked every device and source shows.
+      Tick to show only those; with none ticked every device shows.
     </p>
   </section>
 

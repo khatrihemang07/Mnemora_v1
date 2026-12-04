@@ -39,12 +39,11 @@ pub fn sentence(counts: &BTreeMap<(String, &'static str), usize>) -> String {
     }
 }
 
-/// The sentence for `today` (`YYYY-MM-DD`, the client's day in its `zone`): what the device
-/// `this_device` can read of that day.
+/// The sentence for `today` (`YYYY-MM-DD`, the client's day in its `zone`): what can be read of that
+/// day.
 pub fn today_sentence(
     activity: &Activity,
     conn: &Connection,
-    this_device: &str,
     zone: &str,
     today: &str,
 ) -> AppResult<String> {
@@ -55,7 +54,7 @@ pub fn today_sentence(
         ..ActivityQuery::default()
     }
     .to_query(zone)?;
-    let rows = activity.rows(conn, this_device, &q)?;
+    let rows = activity.rows(conn, &q)?;
     Ok(sentence(&Activity::counts(&rows)))
 }
 
