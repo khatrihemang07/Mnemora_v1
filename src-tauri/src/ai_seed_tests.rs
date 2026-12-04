@@ -1,15 +1,15 @@
 //! Tests for the Sandbox seed (`ai_seed.rs`): the Production refusals, the non-fixture refusal,
-//! the database-in-use refusal, and that a seeded folder reads back through the change Tools with
+//! the database-in-use refusal, and that a seeded folder reads back through the activity Tool with
 //! the fixture's counts and seeds nothing twice. The expected values are the literals of
 //! `ai_fixture_tests.rs`, which loads the same fixture on the same clock.
 
+use mnemora_core::activity::Activity;
+use mnemora_core::activity::tool::ActivityTool;
 use mnemora_core::db::{self, Connection};
 use mnemora_core::env::Environment;
 use mnemora_core::module::Module;
 use mnemora_core::paths::AppPaths;
-use mnemora_core::tool::{Calendar, Tool, check};
-use mnemora_journal::JournalModule;
-use mnemora_todo::TodoModule;
+use mnemora_core::tool::{Calendar, Tool, ToolCx, check};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
@@ -34,20 +34,33 @@ fn migrated(paths: &AppPaths) -> Connection {
     conn
 }
 
-/// Runs a change Tool on `conn` with the device in `ZONE`, and returns its body.
-fn tool_body(module: &dyn Module, name: &str, args: &Value, conn: &Connection) -> Value {
-    let tool: Box<dyn Tool> = module
-        .tools()
-        .into_iter()
-        .find(|t| t.spec().name == name)
-        .unwrap();
-    let spec = tool.spec();
-    let args = check(&spec, args).unwrap();
+/// Runs the activity Tool on `conn` with the device in `ZONE`, and returns its body.
+fn tool_body(args: &Value, conn: &Connection) -> Value {
+    let tool = ActivityTool;
+    let args = check(&tool.spec(), args).unwrap();
     let calendar = Calendar {
         today: "2026-10-25".to_owned(),
         time_zone: ZONE.to_owned(),
     };
-    tool.run(conn, &args, &calendar).body
+    let activity = Activity::new(
+        crate::modules()
+            .iter()
+            .filter_map(|m| m.activity())
+            .collect(),
+    );
+    let this_device = mnemora_core::hlc::device_id(conn).unwrap();
+    let names = |_: &str| "This device".to_owned();
+    tool.run(
+        conn,
+        &args,
+        &ToolCx {
+            calendar: &calendar,
+            activity: &activity,
+            this_device: &this_device,
+            device_names: &names,
+        },
+    )
+    .body
 }
 
 /// How many rows the tables that a repeated seed must not touch hold.
@@ -194,7 +207,7 @@ fn refuses_a_database_another_connection_holds_open_for_writing() {
 }
 
 #[test]
-fn seeding_reads_back_the_fixture_counts_through_the_change_tools_and_twice_changes_nothing() {
+fn seeding_reads_back_the_fixture_counts_through_the_activity_tool_and_twice_changes_nothing() {
     let dir = base();
     let paths = AppPaths::resolve(Environment::Sandbox, dir.path(), None);
     let production = ai_seed::production_roots(dir.path());
@@ -217,18 +230,23 @@ fn seeding_reads_back_the_fixture_counts_through_the_change_tools_and_twice_chan
     assert_eq!(counts["journal_entries"], 23, "{counts:?}");
 
     let conn = db::open_existing(&paths.db_file).unwrap().unwrap();
-    let yesterday = json!({ "from": "2026-10-24", "to": "2026-10-24" });
-    let todo = tool_body(&TodoModule, "todo_changes", &yesterday, &conn);
+    let todo = tool_body(
+        &json!({ "from": "2026-10-24", "to": "2026-10-24", "modules": "todo" }),
+        &conn,
+    );
     assert_eq!(
         todo["counts"],
-        json!({ "created": 4, "done": 3, "wont": 1, "skipped": 0, "reopened": 0, "moved": 1, "due": 2, "priority": 1, "edited": 0, "commented": 6, "deleted": 1, "restored": 0, "repeat": 0 }),
+        json!({ "todo": { "created": 4, "done": 3, "wont": 1, "moved": 1, "due": 2, "priority": 1, "commented": 6, "deleted": 1 } }),
         "{todo}"
     );
     assert_eq!(todo["days"][0]["rows"].as_array().map(Vec::len), Some(19));
-    let journal = tool_body(&JournalModule, "journal_changes", &yesterday, &conn);
+    let journal = tool_body(
+        &json!({ "from": "2026-10-24", "to": "2026-10-24", "modules": "journal" }),
+        &conn,
+    );
     assert_eq!(
         journal["counts"],
-        json!({ "written": 3, "edited": 1, "deleted": 1 }),
+        json!({ "journal": { "written": 3, "edited": 1, "deleted": 1 } }),
         "{journal}"
     );
     let before = row_counts(&conn);

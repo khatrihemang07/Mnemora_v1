@@ -5,7 +5,9 @@
 use std::collections::HashMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use mnemora_core::tool::{Calendar, Item, RESULT_CAP, Tool, check, json_schema};
+use mnemora_core::activity::{Activity, Devices};
+use mnemora_core::hlc;
+use mnemora_core::tool::{Calendar, Item, RESULT_CAP, Tool, ToolCx, check, json_schema};
 use mnemora_harness::{Cited, Reply, ToolDef, ToolHost};
 use rusqlite::Connection;
 use serde_json::Value;
@@ -19,12 +21,21 @@ pub const UNSEEN_CITATION: &str = "You cited {id}, but no Tool returned it in th
 /// Bytes a Tool result may take once the observation label is added.
 const RESULT_LIMIT: usize = RESULT_CAP - 512;
 
+/// What the Tools read besides the database: every Module's Activity and the device names.
+pub struct Context {
+    /// Every Module's Activity.
+    pub activity: Activity,
+    /// What the devices are called.
+    pub devices: Devices,
+}
+
 /// The Tools of one Run, over the device's data. Calls run one at a time, each under the database
 /// lock only for its own read.
 pub struct Toolbox<'a> {
     db: &'a Mutex<Connection>,
     tools: Vec<Box<dyn Tool>>,
     calendar: Calendar,
+    context: Context,
     native: bool,
     observations: usize,
     returned: HashMap<String, Source>,
@@ -37,11 +48,13 @@ impl<'a> Toolbox<'a> {
         tools: Vec<Box<dyn Tool>>,
         calendar: Calendar,
         native: bool,
+        context: Context,
     ) -> Self {
         Self {
             db,
             tools,
             calendar,
+            context,
             native,
             observations: 0,
             returned: HashMap::new(),
@@ -118,7 +131,18 @@ impl ToolHost for Toolbox<'_> {
         let observation = format!("e{}", self.observations);
         let output = {
             let conn = lock(self.db);
-            tool.run(&conn, &args, &self.calendar)
+            let this_device = hlc::device_id(&conn).unwrap_or_default();
+            let names = |device: &str| self.context.devices.name_of(device);
+            tool.run(
+                &conn,
+                &args,
+                &ToolCx {
+                    calendar: &self.calendar,
+                    activity: &self.context.activity,
+                    this_device: &this_device,
+                    device_names: &names,
+                },
+            )
         };
         for item in &output.items {
             self.returned.insert(

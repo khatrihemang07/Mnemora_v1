@@ -5,6 +5,7 @@
 
 pub mod engine;
 pub mod text;
+pub mod tool;
 
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
@@ -106,4 +107,31 @@ pub trait Describer: Send + Sync {
     /// Replays the item's whole log, oldest record first, and returns every row of it. A row
     /// reads as it did then; title and status are the item's current.
     fn describe(&self, conn: &Connection, item: &ItemRef) -> AppResult<Vec<Row>>;
+}
+
+/// What a device is called: this one and the paired ones, by device id. Any other device (one
+/// that was unpaired, or whose records only arrived through a relay) reads as "Another device".
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Devices {
+    names: std::collections::HashMap<String, String>,
+}
+
+impl Devices {
+    /// The name every unknown device reads as.
+    pub const UNKNOWN: &'static str = "Another device";
+
+    /// Devices named by `(id, name)` pairs.
+    pub fn new(names: impl IntoIterator<Item = (String, String)>) -> Self {
+        Self {
+            names: names.into_iter().collect(),
+        }
+    }
+
+    /// The name of `device`, or "Another device".
+    pub fn name_of(&self, device: &str) -> String {
+        self.names
+            .get(device)
+            .cloned()
+            .unwrap_or_else(|| Self::UNKNOWN.to_owned())
+    }
 }

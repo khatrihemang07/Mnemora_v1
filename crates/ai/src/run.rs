@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use mnemora_core::activity::{Activity, Devices};
 use mnemora_core::db::{Connection, physical_now};
 use mnemora_core::error::AppResult;
 use mnemora_core::tool::{Calendar, Tool};
@@ -17,7 +18,7 @@ use crate::provider_store;
 use crate::steering::Steering;
 use crate::store::{self, NewRow};
 use crate::title::title_of;
-use crate::tools::{Toolbox, cited_ids};
+use crate::tools::{Context, Toolbox, cited_ids};
 use crate::types::{
     CallRecord, EntryKind, EntryPayload, LocalContext, RunEvent, RunOutcome, Source,
 };
@@ -30,6 +31,10 @@ pub struct Toolset {
     pub tools: Vec<Box<dyn Tool>>,
     /// The Modules turned off that would have offered Tools.
     pub off: Vec<String>,
+    /// Every Module's Activity, switched-off Modules too: what the `activity` Tool reads.
+    pub activity: Activity,
+    /// What the devices are called, for the rows the Tools return.
+    pub devices: Devices,
 }
 
 /// What the person can do to a Run while it answers: stop it, skip its Step, and the notes queued
@@ -135,7 +140,12 @@ pub fn execute(
         entry_id: question_id.to_owned(),
         kind: EntryKind::User,
     });
-    let Toolset { tools, off } = toolset;
+    let Toolset {
+        tools,
+        off,
+        activity,
+        devices,
+    } = toolset;
     let messages = match branch(db, question_id) {
         Ok(messages) => messages,
         Err(error) => {
@@ -152,6 +162,7 @@ pub fn execute(
             time_zone: ask.local.time_zone.clone(),
         },
         native,
+        Context { activity, devices },
     );
     let prompts = Prompts {
         open: prompt::system(&ask.local, &toolbox.available(), &off, native),

@@ -6,6 +6,8 @@ use rusqlite::Connection;
 use serde::Serialize;
 use serde_json::{Map, Number, Value, json};
 
+use crate::activity::Activity;
+
 /// Largest result a Tool may return, in bytes. Lists and reads page below it.
 pub const RESULT_CAP: usize = 16 * 1024;
 
@@ -68,6 +70,19 @@ pub struct Calendar {
     /// The device's IANA time zone, such as "Europe/London". Local days and times are read in it,
     /// not in the machine's zone.
     pub time_zone: String,
+}
+
+/// What a Tool reads besides the database: the calendar, Activity (every Module's describers, the
+/// switched-off ones too) and who the devices are.
+pub struct ToolCx<'a> {
+    /// Today and the zone local days and times are read in.
+    pub calendar: &'a Calendar,
+    /// Every Module's Activity, whether the Module is on or not.
+    pub activity: &'a Activity,
+    /// This device's id: a record from another one came through Sync.
+    pub this_device: &'a str,
+    /// The name of a device by id: this device's, a paired device's, or "Another device".
+    pub device_names: &'a dyn Fn(&str) -> String,
 }
 
 /// Arguments that passed `check`: every key is a parameter and has the kind it declares.
@@ -253,7 +268,7 @@ pub trait Tool: Send + Sync {
     fn spec(&self) -> Spec;
 
     /// Runs it on checked arguments. Never writes.
-    fn run(&self, conn: &Connection, args: &Args, calendar: &Calendar) -> Output;
+    fn run(&self, conn: &Connection, args: &Args, cx: &ToolCx<'_>) -> Output;
 }
 
 /// A count argument (an offset or a limit) as a `usize`, or `default` when it was not sent or is

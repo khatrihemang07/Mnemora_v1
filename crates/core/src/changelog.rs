@@ -730,7 +730,7 @@ pub struct Record {
     pub origin: RecordRef,
 }
 
-/// A stored record with the entity it belongs to, as `read_between` and `read_when` return it.
+/// A stored record with the entity it belongs to, as `read_when` returns it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct EntityRecord {
     /// Kind of entity, e.g. `journal_entry`.
@@ -808,33 +808,8 @@ pub fn read(conn: &Connection, entity: &str, entity_id: &str) -> AppResult<Vec<R
     Ok(out)
 }
 
-/// Every record of `module` made in `[from, to)` (UTC milliseconds), oldest first by clock as
-/// `read` orders them, whatever entity it belongs to. Module Tools use it to find what changed in
-/// a period; a Module then reads the whole history of the entities it finds, since a change only
-/// reads in context. A record whose snapshot cannot be read back is skipped.
-pub fn read_between(
-    conn: &Connection,
-    module: &str,
-    from: i64,
-    to: i64,
-) -> AppResult<Vec<EntityRecord>> {
-    let mut stmt = conn.prepare(&format!(
-        "SELECT {RECORD_COLUMNS} FROM change_log
-         WHERE module = ?1 AND at >= ?2 AND at < ?3
-         ORDER BY hlc_ms, hlc_counter, origin_device, origin_seq"
-    ))?;
-    let rows = stmt.query_map(rusqlite::params![module, from, to], stored)?;
-    let mut out = Vec::new();
-    for row in rows {
-        if let Some(found) = row? {
-            out.push(found);
-        }
-    }
-    Ok(out)
-}
-
 /// Every record made in `[from, to)` (UTC milliseconds) of `modules` (`None`: every Module),
-/// ordered like `read_between`. The range is on when the item existed for a back-filled create
+/// ordered like `read`. The range is on when the item existed for a back-filled create
 /// (`existed_at`) and on `at` for every other record. A record whose snapshot cannot be read
 /// back is skipped.
 pub fn read_when(

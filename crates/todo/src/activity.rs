@@ -77,6 +77,15 @@ fn kind_of(history_kind: &str) -> Option<&'static str> {
     })
 }
 
+/// The Task `id` as Activity names it.
+pub(crate) fn task_item(id: &str) -> ItemRef {
+    ItemRef {
+        module: MODULE_ID.to_owned(),
+        entity: TASK_ITEM.to_owned(),
+        id: id.to_owned(),
+    }
+}
+
 /// Todo's describer.
 pub(crate) struct TodoActivity;
 

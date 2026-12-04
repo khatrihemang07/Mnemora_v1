@@ -1,18 +1,17 @@
 //! The Journal's read-only Tools for the AI (ADR 0002 amendment, ADR 0018): list Entries by date,
-//! read one in full, search with the app's own Search, and say what changed in a range of days.
-//! They never write, skip deleted Entries and return refusals as data.
+//! read one in full (with its Activity) and search with the app's own Search. They never write, skip deleted Entries and return refusals as data.
 
+use mnemora_core::activity::text::preview;
+use mnemora_core::activity::tool::item_block;
 use mnemora_core::batch::{self, Batch, READ_BATCH_BYTES};
 use mnemora_core::local_time;
-use mnemora_core::recent;
 use mnemora_core::search::Span;
-use mnemora_core::tool::{
-    Args, Calendar, Item, Kind, Output, Param, Spec, Tool, count, cut, number,
-};
+use mnemora_core::tool::{Args, Item, Kind, Output, Param, Spec, Tool, ToolCx, count, cut, number};
 use rusqlite::{Connection, OptionalExtension};
 use serde_json::{Value, json};
 
-use crate::{MODULE_ID, changes};
+use crate::MODULE_ID;
+use crate::activity::entry_item;
 
 /// Characters of an Entry's text shown in a list row or a title.
 const PREVIEW_CHARS: usize = 120;
@@ -74,6 +73,15 @@ const READ_PARAMS: &[Param] = &[
         required: false,
         about: "Bytes of the text to skip: the next_offset of the batch before, 0 for the first.",
     },
+    Param {
+        name: "activity_offset",
+        kind: Kind::Integer {
+            min: 0,
+            max: 1_000_000,
+        },
+        required: false,
+        about: "Activity rows to skip, newest first: the activity.next_offset of the result before, 0 for the first.",
+    },
 ];
 
 const SEARCH_PARAMS: &[Param] = &[
@@ -115,29 +123,9 @@ const SEARCH_PARAMS: &[Param] = &[
     },
 ];
 
-/// The changes Tool's parameters: the shared range, paging and limit (`recent`), and the kinds this
-/// Module names.
-const CHANGES_PARAMS: &[Param] = &[
-    recent::FROM,
-    recent::TO,
-    Param {
-        name: "kinds",
-        kind: Kind::Text { max_chars: 60 },
-        required: false,
-        about: "Only these kinds, comma-separated: written, edited, deleted. Counts still cover the whole range.",
-    },
-    recent::OFFSET,
-    recent::LIMIT,
-];
-
 /// The Tools the Journal offers.
 pub(crate) fn all() -> Vec<Box<dyn Tool>> {
-    vec![
-        Box::new(List),
-        Box::new(Read),
-        Box::new(Search),
-        Box::new(Changes),
-    ]
+    vec![Box::new(List), Box::new(Read), Box::new(Search)]
 }
 
 fn plain(spans: &[Span]) -> String {
@@ -168,7 +156,7 @@ fn item(row: &Row) -> Item {
     Item {
         id: row.id.clone(),
         module: MODULE_ID,
-        title: recent::preview(&row.body, PREVIEW_CHARS),
+        title: preview(&row.body, PREVIEW_CHARS),
         date: Some(row.page_date.clone()),
     }
 }
@@ -180,7 +168,7 @@ fn list_json(row: &Row, zone: &str) -> Value {
         "written_at": row.written_at,
         "written_at_local": local_time::minute(row.written_at, zone),
         "word_count": row.word_count,
-        "preview": recent::preview(&row.body, PREVIEW_CHARS),
+        "preview": preview(&row.body, PREVIEW_CHARS),
     })
 }
 
@@ -199,7 +187,7 @@ impl Tool for List {
         }
     }
 
-    fn run(&self, conn: &Connection, args: &Args, calendar: &Calendar) -> Output {
+    fn run(&self, conn: &Connection, args: &Args, cx: &ToolCx<'_>) -> Output {
         let from = args.text("from").unwrap_or("0000-01-01");
         let to = args.text("to").unwrap_or("9999-12-31");
         if from > to {
@@ -234,7 +222,7 @@ impl Tool for List {
             return unreadable();
         };
         rows.truncate(limit);
-        let zone = calendar.time_zone.as_str();
+        let zone = cx.calendar.time_zone.as_str();
         let json_rows: Vec<Value> = rows.iter().map(|row| list_json(row, zone)).collect();
         let Some((body, shown)) =
             batch::page("entries", &json_rows, offset, total, "entries", None)
@@ -259,12 +247,12 @@ impl Tool for Read {
     fn spec(&self) -> Spec {
         Spec {
             name: "journal_read",
-            about: "Read one Journal Entry in full, a batch of its text at a time. Each batch has shown and total (bytes). If next_offset is not null the text is incomplete: fetch the next batch with that offset before summarising. Timestamps are epoch milliseconds (UTC); each has a _local twin, YYYY-MM-DD HH:MM in the device's time zone.",
+            about: "Read one Journal Entry in full, a batch of its text at a time, with its latest Activity (what was done to it: activity has a counts line, days of rows and its own next_offset; pass it as activity_offset for older rows). Each batch has shown and total (bytes). If next_offset is not null the text is incomplete: fetch the next batch with that offset before summarising. Timestamps are epoch milliseconds (UTC); each has a _local twin, YYYY-MM-DD HH:MM in the device's time zone.",
             params: READ_PARAMS,
         }
     }
 
-    fn run(&self, conn: &Connection, args: &Args, calendar: &Calendar) -> Output {
+    fn run(&self, conn: &Connection, args: &Args, cx: &ToolCx<'_>) -> Output {
         let id = args.text("id").unwrap_or_default();
         let offset = count(args.int("offset"), 0);
         let found = conn
@@ -294,7 +282,7 @@ impl Tool for Read {
             "id": row.id,
             "page_date": row.page_date,
             "written_at": row.written_at,
-            "written_at_local": local_time::minute(row.written_at, &calendar.time_zone),
+            "written_at_local": local_time::minute(row.written_at, &cx.calendar.time_zone),
             "word_count": row.word_count,
             "body": page,
         });
@@ -302,6 +290,20 @@ impl Tool for Read {
             fields.extend(
                 Batch::new(start, page.len(), row.body.len()).byte_fields("bytes of the Entry"),
             );
+        }
+        let block = item_block(
+            conn,
+            cx,
+            entry_item(&row.id),
+            count(args.int("activity_offset"), 0),
+        );
+        if let Some(block) = block {
+            let (fitted, _) = batch::fit(block.len(), |shown| {
+                let mut with = body.clone();
+                with["activity"] = block.json(shown);
+                with
+            });
+            body = fitted;
         }
         Output::ok(body, summary, vec![item(&row)])
     }
@@ -318,7 +320,7 @@ impl Tool for Search {
         }
     }
 
-    fn run(&self, conn: &Connection, args: &Args, _calendar: &Calendar) -> Output {
+    fn run(&self, conn: &Connection, args: &Args, _cx: &ToolCx<'_>) -> Output {
         let query = args.text("query").unwrap_or_default();
         let from = args.text("from");
         let to = args.text("to");
@@ -361,28 +363,5 @@ impl Tool for Search {
             })
             .collect();
         Output::ok(body, format!("Searched entries, {total} found"), items)
-    }
-}
-
-struct Changes;
-
-impl Tool for Changes {
-    fn spec(&self) -> Spec {
-        Spec {
-            name: "journal_changes",
-            about: "Entries written, edited or deleted in a date range. Use for questions about a period. Days are local, in the device's time zone: rows are grouped by day, newest day first, and each day's rows oldest first. Each row has id, at (HH:MM, local time), change and title (the Entry's preview; a deleted Entry keeps its preview). A change counts on the day it was made, not on the Entry's Page date. Counts cover the whole range by kind. Each batch has shown (its rows) and total (the rows the query matches). If next_offset is not null the list is incomplete: fetch the next batch with that offset before summarising.",
-            params: CHANGES_PARAMS,
-        }
-    }
-
-    fn run(&self, conn: &Connection, args: &Args, calendar: &Calendar) -> Output {
-        recent::run(
-            args,
-            calendar,
-            MODULE_ID,
-            "Journal",
-            changes::KINDS,
-            |start, end| changes::rows(conn, start, end).map_err(|_| unreadable()),
-        )
     }
 }

@@ -1,17 +1,17 @@
 //! What a QA run switches off: the knobs (`Off`) and the variants that switch on a set of them. The
-//! app's own behaviour is every knob off. `toolset_for` drops the change Tools before a Run;
+//! app's own behaviour is every knob off. `toolset_for` drops the `activity` Tool before a Run;
 //! `provider::strip` removes the final-Step note, the intent paragraph and the paging rule from each
 //! request. The catch-up knob is checked against the copy, which the seed wrote without that day.
 
 use mnemora_ai::Toolset;
 
-/// The change Tools the before variant leaves out. They are the only Tools that differ.
-pub const BEFORE_ONLY_TOOLS: [&str; 2] = ["journal_changes", "todo_changes"];
+/// The Tool the before variant leaves out: the only Tool that differs.
+pub const BEFORE_ONLY_TOOLS: [&str; 1] = ["activity"];
 
 /// The report's variant: which Tools and which prompt the Run is given.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Variant {
-    /// Without `journal_changes` and `todo_changes`, and without the intent paragraph.
+    /// Without the `activity` Tool, and without the intent paragraph.
     Before,
     /// The app's own Tools and prompt.
     After,
@@ -30,7 +30,7 @@ impl Variant {
     pub fn describe(self) -> &'static str {
         match self {
             Self::Before => {
-                "Tools: every Tool the app offers except `journal_changes` and `todo_changes`. \
+                "Tools: every Tool the app offers except the `activity` Tool. \
                  System prompt: without the intent paragraph (\"Work out what the person wants \
                  before you call a Tool\"). The final-Step note is kept."
             }
@@ -60,7 +60,7 @@ pub struct Off {
     pub final_note: bool,
     /// The intent paragraph of the system prompt (`intent`).
     pub intent: bool,
-    /// `journal_changes` and `todo_changes` (`changes`).
+    /// the `activity` Tool (`changes`).
     pub changes: bool,
     /// The paging rule of the system prompt, replaced by the earlier economy sentence (`paging`).
     pub paging: bool,
@@ -100,7 +100,7 @@ impl Off {
         let on: Vec<&str> = [
             (self.final_note, "final-Step note"),
             (self.intent, "intent paragraph"),
-            (self.changes, "journal_changes and todo_changes Tools"),
+            (self.changes, "activity Tool"),
             (
                 self.paging,
                 "economy paging rule (the earlier economy sentence)",
@@ -131,7 +131,7 @@ impl Off {
     }
 }
 
-/// The toolset with the change Tools removed when `off.changes` is set. Every other part is kept as
+/// The toolset with the `activity` Tool removed when `off.changes` is set. Every other part is kept as
 /// it is. The intent paragraph is not here: it is removed from each request (`provider::strip`).
 pub fn toolset_for(off: Off, toolset: Toolset) -> Toolset {
     let tools = if off.changes {
@@ -143,8 +143,5 @@ pub fn toolset_for(off: Off, toolset: Toolset) -> Toolset {
     } else {
         toolset.tools
     };
-    Toolset {
-        tools,
-        off: toolset.off,
-    }
+    Toolset { tools, ..toolset }
 }

@@ -4,7 +4,6 @@
 #![forbid(unsafe_code)]
 
 mod activity;
-mod changes;
 mod entry;
 mod error;
 mod migrations;

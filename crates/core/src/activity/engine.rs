@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, HashSet};
 
 use rusqlite::Connection;
 
-use super::{Describer, ItemRef, Row};
+use super::{Describer, ItemRef, KindSpec, Row};
 use crate::changelog::{self, RecordRef, Source};
 use crate::error::AppResult;
 use crate::search::{Matcher, query};
@@ -29,6 +29,9 @@ pub struct Query {
     pub sources: Vec<String>,
     /// Only this item's rows: its History.
     pub item: Option<ItemRef>,
+    /// Only the rows of the item with this id, found among the range's records (the Module and
+    /// kind of item need not be known).
+    pub item_id: Option<String>,
     /// Words every row must hold in its line, excerpt or title.
     pub words: Option<String>,
 }
@@ -42,6 +45,24 @@ impl Activity {
     /// Activity over the Modules' describers.
     pub fn new(describers: Vec<Box<dyn Describer>>) -> Self {
         Self { describers }
+    }
+
+    /// The static id of a Module that describes Activity.
+    pub fn module_id(&self, module: &str) -> Option<&'static str> {
+        self.describer(module).map(Describer::module)
+    }
+
+    /// The Modules that describe Activity, as the Tool's `modules` argument names them.
+    pub fn modules(&self) -> Vec<&'static str> {
+        self.describers.iter().map(|d| d.module()).collect()
+    }
+
+    /// Every kind any Module describes, hidden ones too, in Module order.
+    pub fn kinds(&self) -> Vec<KindSpec> {
+        self.describers
+            .iter()
+            .flat_map(|d| d.kinds().iter().copied())
+            .collect()
     }
 
     fn describer(&self, module: &str) -> Option<&dyn Describer> {
@@ -104,6 +125,9 @@ impl Activity {
             let Some(item) = self.describers.iter().find_map(|d| d.item_of(record)) else {
                 continue;
             };
+            if q.item_id.as_deref().is_some_and(|id| id != item.id) {
+                continue;
+            }
             if seen.insert(item.clone()) {
                 items.push(item);
             }
@@ -153,6 +177,7 @@ fn keep(
     };
     kind_ok
         && (q.modules.is_empty() || q.modules.contains(&row.item.module))
+        && q.item_id.as_deref().is_none_or(|id| id == row.item.id)
         && (q.devices.is_empty() || q.devices.contains(&row.device))
         && (q.sources.is_empty() || q.sources.iter().any(|s| from_source(row, s, this_device)))
         && words.is_none_or(|all| {

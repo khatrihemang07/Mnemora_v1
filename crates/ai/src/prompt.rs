@@ -11,6 +11,11 @@ pub const INTENT_PARAGRAPH: &str = "Work out what the person wants before you ca
      or an overview, answer in your own words from what the Tools showed; do not paste Entry \
      or Task text that was not asked for.\n";
 
+/// The paragraph that tells the Model how to answer about a period: read the whole `activity` range,
+/// every batch, then open only the items whose detail it needs. It follows the intent paragraph in
+/// every system prompt, verbatim, so the QA harness can find it in a built prompt.
+pub const PERIOD_PARAGRAPH: &str = "For a period, call activity for the whole range first and read every batch it returns. It lists what was done, day by day, in every Module: Entries written and edited, Tasks created, moved, rescheduled, done and commented on, and questions asked. Then open with todo_read or journal_read only the items whose detail you need. Tell the story day by day, and relate what was written in the Journal to the Tasks touched the same day when they are about the same thing.\n";
+
 /// The line that replaces the Tools list in the system prompt of an answer-only Step, when Tools
 /// are withheld.
 const CLOSED_LINE: &str = "Tools are closed for this answer: none can be called now. Answer from the observations already in this Run, and say plainly what they do not show.";
@@ -64,6 +69,7 @@ fn build(local: &LocalContext, tools: &str, off: &[String]) -> String {
          list is incomplete and your answer needs all of it, call the Tool again with the offset it \
          gives. If you stop early, say the answer is incomplete.\n\
          {intent}\
+         {period}\
          Cite the ids of the Entries and Tasks your answer rests on, in square brackets, such as \
          [id]. Cite only items a Tool returned in this Run.\n\
          Answer briefly, in the language of the person's question, in plain Markdown. Do not describe \
@@ -72,5 +78,28 @@ fn build(local: &LocalContext, tools: &str, off: &[String]) -> String {
         today = local.today,
         zone = local.time_zone,
         intent = INTENT_PARAGRAPH,
+        period = PERIOD_PARAGRAPH,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn local() -> LocalContext {
+        LocalContext {
+            today: "2026-10-25".to_owned(),
+            weekday: "Sunday".to_owned(),
+            time_zone: "Europe/London".to_owned(),
+            week_start: "mon".to_owned(),
+        }
+    }
+
+    #[test]
+    fn the_period_paragraph_follows_the_intent_paragraph_in_every_prompt() {
+        let both = format!("{INTENT_PARAGRAPH}{PERIOD_PARAGRAPH}");
+        let tools = ["activity".to_owned()];
+        assert!(system(&local(), &tools, &[], true).contains(&both));
+        assert!(closed(&local(), &[]).contains(&both));
+    }
 }

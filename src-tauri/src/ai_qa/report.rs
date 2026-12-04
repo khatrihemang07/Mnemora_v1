@@ -131,7 +131,7 @@ pub fn summary_markdown(setup: &RunSetup, before: &[Answer], after: &[Answer]) -
     let _ = writeln!(out, "# AI QA: before and after, side by side\n");
     let _ = writeln!(
         out,
-        "Before: every Tool except `journal_changes` and `todo_changes`, and the prompt without the intent paragraph. After: the current code. Both run the same questions on the same copy.\n"
+        "Before: every Tool except the `activity` Tool, and the prompt without the intent paragraph. After: the current code. Both run the same questions on the same copy.\n"
     );
     let _ = writeln!(out, "{}\n", header_lines(setup));
     for (index, (left, right)) in before.iter().zip(after).enumerate() {

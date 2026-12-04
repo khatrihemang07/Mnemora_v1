@@ -50,6 +50,15 @@ const KINDS: &[KindSpec] = &[
     },
 ];
 
+/// The Entry `id` as Activity names it.
+pub(crate) fn entry_item(id: &str) -> ItemRef {
+    ItemRef {
+        module: MODULE_ID.to_owned(),
+        entity: ITEM.to_owned(),
+        id: id.to_owned(),
+    }
+}
+
 /// The Journal's describer.
 pub(crate) struct EntryActivity;
 
