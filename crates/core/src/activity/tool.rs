@@ -57,7 +57,7 @@ const PARAMS: &[Param] = &[
         name: "id",
         kind: Kind::Text { max_chars: 64 },
         required: false,
-        about: "Only the rows of the Entry, Task or List with this id.",
+        about: "Only the rows of the Entry, Task, List, Conversation or Saved question with this id.",
     },
     Param {
         name: "words",
@@ -256,7 +256,10 @@ fn row_json(row: &Row, time: &str, cx: &ToolCx<'_>) -> Value {
     out.insert("module".into(), json!(row.item.module));
     out.insert("kind".into(), json!(row.kind));
     out.insert("at".into(), json!(time));
-    out.insert("line".into(), json!(row.line));
+    out.insert(
+        "line".into(),
+        json!(super::fill_devices(&row.line, cx.device_names)),
+    );
     if let Some(excerpt) = &row.excerpt {
         out.insert("excerpt".into(), json!(excerpt));
     }

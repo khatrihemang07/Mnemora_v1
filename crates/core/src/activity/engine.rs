@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, HashSet};
 use rusqlite::Connection;
 
 use super::{Describer, ItemRef, KindSpec, Row};
-use crate::changelog::{self, RecordRef, Source};
+use crate::changelog::{self, EntityRecord, RecordRef, Source};
 use crate::error::AppResult;
 use crate::search::{Matcher, query};
 
@@ -52,12 +52,13 @@ impl Activity {
         self.describer(module).map(Describer::module)
     }
 
-    /// The Modules that describe Activity, as the Tool's `modules` argument names them.
+    /// The Modules that describe Activity, as the Tool's `modules` argument names them. A
+    /// describer that only lends rows to other Modules (Sync's) is not one.
     pub fn modules(&self) -> Vec<&'static str> {
-        self.describers.iter().map(|d| d.module()).collect()
+        self.owners().map(Describer::module).collect()
     }
 
-    /// Every kind any Module describes, hidden ones too, in Module order.
+    /// Every kind any Module describes, hidden ones too, in Module order, each once.
     pub fn kinds(&self) -> Vec<KindSpec> {
         self.describers
             .iter()
@@ -65,19 +66,66 @@ impl Activity {
             .collect()
     }
 
-    /// Every kind with the Module that describes it, hidden ones too, in Module order.
+    /// Every kind with the Module its rows sit under, hidden ones too, in Module order. A lending
+    /// describer's kinds are listed under each Module it lends to.
     pub fn kinds_by_module(&self) -> Vec<(&'static str, KindSpec)> {
+        let mut kinds: Vec<(&'static str, KindSpec)> = Vec::new();
+        for owner in self.owners() {
+            kinds.extend(owner.kinds().iter().map(|k| (owner.module(), *k)));
+            for lender in self.lenders() {
+                if lender.lends_to().contains(&owner.module()) {
+                    kinds.extend(lender.kinds().iter().map(|k| (owner.module(), *k)));
+                }
+            }
+        }
+        kinds
+    }
+
+    /// The describers that own a Module's items.
+    fn owners(&self) -> impl Iterator<Item = &dyn Describer> {
         self.describers
             .iter()
-            .flat_map(|d| d.kinds().iter().map(|k| (d.module(), *k)))
-            .collect()
+            .map(AsRef::as_ref)
+            .filter(|d| d.lends_to().is_empty())
+    }
+
+    /// The describers that only add rows to other Modules' items.
+    fn lenders(&self) -> impl Iterator<Item = &dyn Describer> {
+        self.describers
+            .iter()
+            .map(AsRef::as_ref)
+            .filter(|d| !d.lends_to().is_empty())
     }
 
     fn describer(&self, module: &str) -> Option<&dyn Describer> {
-        self.describers
-            .iter()
-            .find(|d| d.module() == module)
-            .map(AsRef::as_ref)
+        self.owners().find(|d| d.module() == module)
+    }
+
+    /// Every row of `item`: its Module's own, and the rows lending describers add to it, which
+    /// take the item's current title, status and link from the Module's latest row. The union
+    /// is ordered by clock when the engine sorts the whole result.
+    fn describe(&self, conn: &Connection, item: &ItemRef) -> AppResult<Option<Vec<Row>>> {
+        let Some(owner) = self.describer(&item.module) else {
+            return Ok(None);
+        };
+        let mut rows = owner.describe(conn, item)?;
+        for lender in self.lenders() {
+            let mut added = lender.describe_on(conn, item)?;
+            if let Some(standing) = rows.last() {
+                for row in &mut added {
+                    row.title.clone_from(&standing.title);
+                    row.status = standing.status;
+                    if row.link.is_none() {
+                        row.link.clone_from(&standing.link);
+                    }
+                    if row.date.is_none() {
+                        row.date.clone_from(&standing.date);
+                    }
+                }
+            }
+            rows.extend(added);
+        }
+        Ok(Some(rows))
     }
 
     /// The rows of `q`, oldest first by clock; callers reverse for a newest-first page.
@@ -85,10 +133,9 @@ impl Activity {
     pub fn rows(&self, conn: &Connection, this_device: &str, q: &Query) -> AppResult<Vec<Row>> {
         let mut rows = Vec::new();
         for item in self.items(conn, q)? {
-            let Some(describer) = self.describer(&item.module) else {
-                continue;
-            };
-            rows.extend(net_undos(describer.describe(conn, &item)?));
+            if let Some(found) = self.describe(conn, &item)? {
+                rows.extend(net_undos(found));
+            }
         }
         rows.retain(|r| (q.from..q.to).contains(&r.at));
         // Back-filled changes were not seen when they happened: only the item's existence shows.
@@ -116,10 +163,18 @@ impl Activity {
                 Vec::new()
             });
         }
-        let modules: Vec<&str> = if q.modules.is_empty() {
+        // A lending describer's records are logged under its own Module, so reading only the
+        // Modules named must read those too; and a Module whose records are not logged under its
+        // own id (Settings) cannot be found by id, so then the whole log is read.
+        let by_id = q
+            .modules
+            .iter()
+            .all(|m| self.describer(m).is_none_or(Describer::logs_under_own_id));
+        let lent: Vec<&'static str> = self.lenders().map(Describer::module).collect();
+        let modules: Vec<&str> = if q.modules.is_empty() || !by_id {
             Vec::new()
         } else {
-            q.modules.iter().map(String::as_str).collect()
+            q.modules.iter().map(String::as_str).chain(lent).collect()
         };
         let found = changelog::read_when(
             conn,
@@ -130,9 +185,12 @@ impl Activity {
         let mut seen = HashSet::new();
         let mut items = Vec::new();
         for record in &found {
-            let Some(item) = self.describers.iter().find_map(|d| d.item_of(record)) else {
+            let Some(item) = self.item_of(conn, record)? else {
                 continue;
             };
+            if !q.modules.is_empty() && !q.modules.contains(&item.module) {
+                continue;
+            }
             if q.item_id.as_deref().is_some_and(|id| id != item.id) {
                 continue;
             }
@@ -141,6 +199,26 @@ impl Activity {
             }
         }
         Ok(items)
+    }
+
+    /// The item a record is about: the owning Module's say, or, for a record that is about
+    /// another Module's record (a Conflict), that record's item.
+    fn item_of(&self, conn: &Connection, rec: &EntityRecord) -> AppResult<Option<ItemRef>> {
+        if let Some(item) = self.owners().find_map(|d| d.item_of(rec)) {
+            return Ok(Some(item));
+        }
+        let Some((entity, id)) = self.lenders().find_map(|d| d.target_of(rec)) else {
+            return Ok(None);
+        };
+        let Some(record) = changelog::read(conn, &entity, &id)?.pop() else {
+            return Ok(None);
+        };
+        let target = EntityRecord {
+            entity,
+            entity_id: id,
+            record,
+        };
+        Ok(self.owners().find_map(|d| d.item_of(&target)))
     }
 
     /// The kinds that show only when named, as (Module, kind).
@@ -235,6 +313,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::activity::text::text_of;
     use crate::activity::{KindSpec, Status};
     use crate::changelog::{Change, ChangeOp, EntityRecord, Mark, marked};
     use crate::db::{self, migrate};
@@ -308,6 +387,7 @@ mod tests {
                         existed,
                         backfilled: r.backfilled,
                         link: None,
+                        conflict: None,
                     }
                 })
                 .collect())
@@ -316,6 +396,89 @@ mod tests {
 
     fn activity() -> Activity {
         Activity::new(vec![Box::new(Demo)])
+    }
+
+    /// Adds a `noted` row to the thing a `note` record names (`target` in its snapshot), under
+    /// the module of that thing, as Sync does for a Conflict.
+    struct Lender;
+
+    const LENT: &[KindSpec] = &[KindSpec {
+        name: "noted",
+        label: "Noted",
+        hidden: false,
+    }];
+
+    impl Describer for Lender {
+        fn module(&self) -> &'static str {
+            "lender"
+        }
+        fn kinds(&self) -> &'static [KindSpec] {
+            LENT
+        }
+        fn lends_to(&self) -> &'static [&'static str] {
+            &["demo"]
+        }
+        fn item_of(&self, _rec: &EntityRecord) -> Option<ItemRef> {
+            None
+        }
+        fn target_of(&self, rec: &EntityRecord) -> Option<(String, String)> {
+            (rec.entity == "note")
+                .then(|| text_of(&rec.record.snapshot, "target"))
+                .flatten()
+                .map(|id| ("thing".to_owned(), id.to_owned()))
+        }
+        fn describe(&self, _conn: &Connection, _item: &ItemRef) -> AppResult<Vec<Row>> {
+            Ok(Vec::new())
+        }
+        fn describe_on(&self, conn: &Connection, item: &ItemRef) -> AppResult<Vec<Row>> {
+            let mut rows = Vec::new();
+            for rec in changelog::read_when(conn, Some(&["lender"]), 0, i64::MAX)? {
+                if text_of(&rec.record.snapshot, "target") != Some(item.id.as_str()) {
+                    continue;
+                }
+                rows.push(Row {
+                    item: item.clone(),
+                    kind: "noted",
+                    at: rec.record.at,
+                    clock: rec.record.clock,
+                    record: rec.record.origin,
+                    undo_of: None,
+                    line: "a note".into(),
+                    excerpt: None,
+                    title: String::new(),
+                    date: None,
+                    status: Status::None,
+                    device: rec.record.device,
+                    source: None,
+                    existed: false,
+                    backfilled: false,
+                    link: None,
+                    conflict: Some(rec.entity_id),
+                });
+            }
+            Ok(rows)
+        }
+    }
+
+    fn lending() -> Activity {
+        Activity::new(vec![Box::new(Demo), Box::new(Lender)])
+    }
+
+    /// Records a `note` about thing `target`, logged under the lender's own module.
+    fn note(conn: &Connection, id: &str, target: &str, at: i64) {
+        changelog::record(
+            conn,
+            &Change {
+                module: "lender".into(),
+                entity: "note".into(),
+                entity_id: id.into(),
+                op: ChangeOp::Create,
+                session_id: None,
+                snapshot: json!({"target": target}),
+            },
+        )
+        .unwrap();
+        date_latest(conn, at);
     }
 
     fn migrated() -> Connection {
@@ -558,6 +721,69 @@ mod tests {
         let counts = Activity::counts(&rows);
         assert_eq!(counts[&("demo".to_owned(), "made")], 2);
         assert_eq!(counts[&("demo".to_owned(), "changed")], 1);
+    }
+
+    #[test]
+    fn rows_another_describer_adds_to_an_item_are_unioned_with_its_own_in_clock_order() {
+        let conn = migrated();
+        put(&conn, "a", ChangeOp::Create, "made", 100);
+        note(&conn, "n1", "a", 200);
+        put(&conn, "a", ChangeOp::Update, "changed", 300);
+        let rows = lending().rows(&conn, &me(&conn), &query(0, 1000)).unwrap();
+        assert_eq!(lines(&rows), ["made", "a note", "changed"]);
+        // The lent row sits under the owning module, with the item's current title.
+        assert!(rows.iter().all(|r| r.item.module == "demo"));
+        assert_eq!(rows[1].title, "Thing a");
+        assert_eq!(rows[1].conflict.as_deref(), Some("n1"));
+    }
+
+    #[test]
+    fn an_item_touched_only_by_a_lent_record_is_found_and_the_module_filter_reaches_it() {
+        let conn = migrated();
+        put(&conn, "a", ChangeOp::Create, "made", 100);
+        note(&conn, "n1", "a", 5_000);
+        let device = me(&conn);
+        let mut q = query(4_000, 6_000);
+        let rows = lending().rows(&conn, &device, &q).unwrap();
+        assert_eq!(lines(&rows), ["a note"]);
+        q.modules = vec!["demo".into()];
+        assert_eq!(
+            lines(&lending().rows(&conn, &device, &q).unwrap()),
+            ["a note"]
+        );
+        q.modules = vec!["other".into()];
+        assert!(lending().rows(&conn, &device, &q).unwrap().is_empty());
+        // An item's History holds the lent rows too.
+        let mut history = query(0, 10_000);
+        history.item = Some(ItemRef {
+            module: "demo".into(),
+            entity: "thing".into(),
+            id: "a".into(),
+        });
+        assert_eq!(
+            lines(&lending().rows(&conn, &device, &history).unwrap()),
+            ["made", "a note"]
+        );
+    }
+
+    #[test]
+    fn a_lender_is_not_a_module_of_the_page_and_its_kinds_sit_under_the_modules_it_lends_to() {
+        let engine = lending();
+        assert_eq!(engine.modules(), ["demo"]);
+        let kinds: Vec<(&str, &str)> = engine
+            .kinds_by_module()
+            .into_iter()
+            .map(|(m, k)| (m, k.name))
+            .collect();
+        assert_eq!(
+            kinds,
+            [
+                ("demo", "made"),
+                ("demo", "changed"),
+                ("demo", "tweaked"),
+                ("demo", "noted")
+            ]
+        );
     }
 
     fn lines_owned(rows: &[Row]) -> Vec<String> {

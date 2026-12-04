@@ -119,7 +119,7 @@ fn write_text(conn: &mut Connection, write: &ConflictWrite) -> Result<(), AppErr
     Ok(())
 }
 
-/// The Activity tab: a page of the log, newest first, after `cursor` (the previous page's `next`).
+/// The Sync log tab: a page of the log, newest first, after `cursor` (the previous page's `next`).
 #[tauri::command]
 #[specta::specta]
 pub fn sync_activity(

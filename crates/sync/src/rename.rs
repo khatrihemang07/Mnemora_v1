@@ -30,7 +30,7 @@ pub(crate) const DEVICE: SyncEntity = SyncEntity {
 const TAKEN: &str = "Another of your devices already has that name";
 
 /// The state of `device`'s record as last stored (empty when there is none).
-fn latest(conn: &Connection, device: &str) -> AppResult<Map<String, Value>> {
+pub(crate) fn latest(conn: &Connection, device: &str) -> AppResult<Map<String, Value>> {
     let text: Option<String> = conn
         .query_row(
             "SELECT snapshot FROM change_log WHERE entity = ?1 AND entity_id = ?2

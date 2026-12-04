@@ -206,11 +206,9 @@ describe('default-off Modules', () => {
   });
   it('send a switched-off Module URL home', () => {
     const everything = [home, settings, sync];
-    expect(redirectForDisabled('/sync/activity', everything, enabledModules(everything, []))).toBe(
-      '/',
-    );
+    expect(redirectForDisabled('/sync/log', everything, enabledModules(everything, []))).toBe('/');
     expect(
-      redirectForDisabled('/sync/activity', everything, enabledModules(everything, [], ['sync'])),
+      redirectForDisabled('/sync/log', everything, enabledModules(everything, [], ['sync'])),
     ).toBeNull();
   });
 });

@@ -96,6 +96,8 @@ pub struct ActivityRowView {
     pub existed: bool,
     /// Where opening it goes, when it has a place.
     pub link: Option<String>,
+    /// The Conflict still waiting for the person, by id: the row is tinted and Resolve opens it.
+    pub conflict: Option<String>,
 }
 
 /// One local day of the page.
@@ -173,9 +175,17 @@ pub struct ActivitySummary {
     pub sentence: String,
 }
 
-/// Activity over every Module's describer, switched-off Modules included (ADR 0021).
+/// Activity over every Module's describer, switched-off Modules included (ADR 0021). Core's
+/// (Preferences, the Settings rows) goes last, so Settings reads last among the Modules.
 pub(crate) fn engine(modules: &[Box<dyn Module>]) -> Activity {
-    Activity::new(modules.iter().filter_map(|m| m.activity()).collect())
+    let (core, others): (Vec<_>, Vec<_>) = modules.iter().partition(|m| m.id() == "core");
+    Activity::new(
+        others
+            .into_iter()
+            .chain(core)
+            .filter_map(|m| m.activity())
+            .collect(),
+    )
 }
 
 /// Names for this device and the paired ones.
@@ -239,7 +249,7 @@ fn view(row: &Row, devices: &Devices, this_device: &str) -> ActivityRowView {
         },
         kind: row.kind.to_owned(),
         at: row.at,
-        line: row.line.clone(),
+        line: devices.fill(&row.line),
         excerpt: row.excerpt.clone(),
         title: row.title.clone(),
         date: row.date.clone(),
@@ -250,6 +260,7 @@ fn view(row: &Row, devices: &Devices, this_device: &str) -> ActivityRowView {
         source: row.source.map(|s| s.as_str().to_owned()),
         existed: row.existed,
         link: row.link.clone(),
+        conflict: row.conflict.clone(),
     }
 }
 

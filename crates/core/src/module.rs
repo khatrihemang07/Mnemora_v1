@@ -257,6 +257,10 @@ impl Module for CoreModule {
         crate::settings::sync::backfill(conn, settings)
     }
 
+    fn activity(&self) -> Option<Box<dyn Describer>> {
+        Some(Box::new(crate::settings::activity::SettingsActivity))
+    }
+
     fn apply_remote(&self, conn: &Connection, change: &RemoteChange<'_>) -> AppResult<Applied> {
         match change.entity {
             crate::settings::ENTITY => crate::settings::sync::apply(conn, change),

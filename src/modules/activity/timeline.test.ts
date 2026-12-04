@@ -19,6 +19,7 @@ const row = (key: string, at: number, id = 'a'): ActivityRowView => ({
   source: null,
   existed: false,
   link: null,
+  conflict: null,
 });
 const day = (date: string, rows: ActivityRowView[]): ActivityDay => ({
   date,

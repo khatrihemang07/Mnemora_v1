@@ -120,6 +120,7 @@ impl Describer for EntryActivity {
                     existed: record.backfilled && kind == "written",
                     backfilled: record.backfilled,
                     link: None,
+                    conflict: None,
                 });
             }
         }

@@ -18,7 +18,7 @@ describe('splitPath', () => {
 describe('isWithin', () => {
   it('matches the path itself and the pages below it', () => {
     expect(isWithin('/sync', '/sync')).toBe(true);
-    expect(isWithin('/sync/activity', '/sync')).toBe(true);
+    expect(isWithin('/sync/log', '/sync')).toBe(true);
   });
 
   it('does not match a sibling that merely starts with the same letters', () => {

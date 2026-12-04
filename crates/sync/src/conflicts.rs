@@ -366,7 +366,7 @@ pub(crate) fn resolve(
     }
     if let Some(row) = get(conn, id)? {
         record(conn, &row, ChangeOp::Update)?;
-        // A person's choice is Activity; a closing the engine did on its own is not.
+        // A person's choice is a Sync log line; a closing the engine did on its own is not.
         if matches!(
             resolution,
             Resolution::KeptThis | Resolution::KeptOther | Resolution::Merged

@@ -249,7 +249,7 @@ pub struct Forgotten {
 }
 
 /// Forgets a paired device for the whole group: signs a revocation with this device's key, records
-/// it (so it syncs), drops the device from this device's list and logs it in Activity. One
+/// it (so it syncs), drops the device from this device's list and logs it in the Sync log. One
 /// transaction.
 pub fn forget(
     conn: &mut Connection,

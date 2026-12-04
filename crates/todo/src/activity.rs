@@ -174,6 +174,7 @@ impl Standing {
             existed,
             backfilled: record.backfilled,
             link: self.link.clone(),
+            conflict: None,
         }
     }
 }

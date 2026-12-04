@@ -1,4 +1,4 @@
-//! The Activity tab: a page of the log at a time, newest first, in words. Computed here so the
+//! The Sync log tab: a page of the log at a time, newest first, in words. Computed here so the
 //! screen only draws: sentences are made from the row, from the viewer's side (a session logged
 //! by the other device reads the other way round), and a session's breakdown is a line of counts
 //! with no content.

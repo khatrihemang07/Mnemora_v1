@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { buildRoutes } from '../../lib/router/routes';
+import { activityManifest } from '../activity/manifest';
 import type { ActivityRow } from '../../lib/ipc/bindings';
 import {
+  ACTIVITY_NOTE,
   chipStillThere,
   chipsOf,
   estimate,
@@ -113,5 +116,14 @@ describe('Activity rows', () => {
     expect(estimate({ kind: 'row', key: 'a', row: plain }, true)).toBe(
       estimate({ kind: 'row', key: 'a', row: plain }, false),
     );
+  });
+});
+
+describe('the note on the Sync log', () => {
+  it("points at the app-wide Activity page, which is a real route", () => {
+    expect(`${ACTIVITY_NOTE.text} ${ACTIVITY_NOTE.link}`).toBe(
+      'Changes to your Tasks and Entries are in Activity →',
+    );
+    expect(Object.keys(buildRoutes([activityManifest]))).toContain(ACTIVITY_NOTE.path);
   });
 });

@@ -293,7 +293,7 @@ fn target_words(
 }
 
 /// The unit's name as a person says it.
-fn unit_words(unit: &str) -> String {
+pub(crate) fn unit_words(unit: &str) -> String {
     match unit {
         "priority" => "Priority",
         "when" => "Due date",
@@ -629,6 +629,44 @@ fn row_of(ctx: &Ctx<'_>, r: &Row) -> Result<Option<ResolvedRow>, crate::SyncErro
         }
     }
     Ok(Some(row))
+}
+
+/// One automatic decision as a line of Activity, devices named by `who`: "Due date: kept Fri 23 Oct
+/// (Phone), replaced Thu 22 Oct (Mac)". `None` for the folded "Order & preferences" line, which
+/// is about no one record. Words follow the person's date and time formats, like the view above.
+pub(crate) fn activity_line(
+    conn: &Connection,
+    r: &Row,
+    who: &dyn Fn(&str) -> String,
+) -> Result<Option<String>, crate::SyncError> {
+    let Some(kind) = Kind::parse(&r.kind) else {
+        return Ok(None);
+    };
+    let f = Formats::read(conn)?;
+    Ok(Some(match kind {
+        Kind::Value => format!(
+            "{}: kept {} ({}), replaced {} ({})",
+            unit_words(&r.field),
+            value_words(conn, &r.target, &r.field, &r.kept, f)?,
+            who(&r.kept_device),
+            value_words(conn, &r.target, &r.field, &r.replaced, f)?,
+            who(&r.replaced_device),
+        ),
+        // The fields edited are not named: each device records them for itself, and a line of
+        // Activity reads the same on every device.
+        Kind::DeleteEdit => format!(
+            "Deleted: kept ({}), edits made on {} kept inside it",
+            who(&r.kept_device),
+            who(&r.replaced_device),
+        ),
+        Kind::TaskInbox => format!(
+            "Moved to Inbox: {} was deleted on {}",
+            list_name(conn, &r.extra)?,
+            who(&list_deleter(conn, &r.extra)?),
+        ),
+        Kind::ConflictDeleted => format!("{}: deleted, so nothing was asked", unit_words(&r.field)),
+        Kind::OrderPrefs => return Ok(None),
+    }))
 }
 
 /// Every row of "Resolved automatically", newest first.

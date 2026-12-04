@@ -25,6 +25,7 @@
   import { createInfiniteQuery, createQuery } from '@tanstack/svelte-query';
   import { onDestroy, tick, untrack } from 'svelte';
   import ItemHistoryPanel from '../../lib/activity/ItemHistoryPanel.svelte';
+  import { resolvePathOf } from '../../lib/activity/rows';
   import ArrowDown from '~icons/lucide/arrow-down';
   import ArrowUp from '~icons/lucide/arrow-up';
   import ArrowLeft from '~icons/lucide/arrow-left';
@@ -35,6 +36,7 @@
   import { hasMod, shortcutLabel } from '../../lib/platform';
   import { readCore } from '../../lib/settings/core';
   import { interceptBack } from '../../lib/router';
+  import { moduleContext } from '../../shell/module-context';
   import { deviceQuery, settingsQuery } from '../../lib/settings/queries';
   import EmptyState from '../../lib/ui/EmptyState.svelte';
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
@@ -645,6 +647,7 @@
     item={{ module: 'journal', entity: 'entry', id: nav.historyEntry }}
     {timeFormat}
     onclose={() => (nav.historyEntry = null)}
+    onresolve={(row) => moduleContext.navigate(resolvePathOf(row))}
     onopen={(row) => {
       if (row.date) void nav.scrollTo?.(row.date, row.item.id);
       if (viewport.isPhone) nav.historyEntry = null;

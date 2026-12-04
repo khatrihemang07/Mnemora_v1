@@ -7,6 +7,6 @@ export function splitPath(path: string): { pathname: RoutePath; search: string }
   return { pathname, search: at === -1 ? '' : path.slice(at + 1) };
 }
 
-/** Whether `pathname` is `path` or a page below it (`/sync/activity` is within `/sync`). */
+/** Whether `pathname` is `path` or a page below it (`/sync/log` is within `/sync`). */
 export const isWithin = (pathname: string, path: string): boolean =>
   pathname === path || (path !== '/' && pathname.startsWith(`${path}/`));

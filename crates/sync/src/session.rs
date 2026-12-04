@@ -37,10 +37,10 @@ pub struct SessionStats {
     pub received: usize,
     /// Modules whose data the session changed here.
     pub changed: BTreeSet<String>,
-    /// Activity records the session received. They are not counted in `received` (nor are those
+    /// Sync log records the session received. They are not counted in `received` (nor are those
     /// it sent in `sent`): a sync that moved only those is quiet.
     pub activity: usize,
-    /// This device wrote the session's line in Activity.
+    /// This device wrote the session's line in the Sync log.
     pub logged: bool,
 }
 
@@ -77,7 +77,7 @@ pub struct Session {
     fold: String,
     /// This device's name, for what it logs.
     name: String,
-    /// Records moved by Module and kind (not Activity), both ways, for the Activity breakdown.
+    /// Records moved by Module and kind (not Activity), both ways, for the Sync log breakdown.
     moved: BTreeMap<(String, String), i64>,
 }
 
@@ -167,7 +167,7 @@ impl Session {
         }
     }
 
-    /// Writes the session's line in Activity, if this device is the one that does and the session
+    /// Writes the session's line in the Sync log, if this device is the one that does and the session
     /// moved anything. A failure costs the line, never the session.
     fn log(&mut self, conn: &Connection) {
         let Some((peer, _)) = &self.peer else {

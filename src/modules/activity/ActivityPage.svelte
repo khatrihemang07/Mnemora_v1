@@ -17,6 +17,7 @@
   import ActivityRow from '../../lib/activity/ActivityRow.svelte';
   import ItemHistoryPanel from '../../lib/activity/ItemHistoryPanel.svelte';
   import { optionsQuery } from '../../lib/activity/queries';
+  import { resolvePathOf } from '../../lib/activity/rows';
   import { type ActivityItem, type ActivityRowView, commands } from '../../lib/ipc/bindings';
   import { unwrap } from '../../lib/ipc/unwrap';
   import { readCore } from '../../lib/settings/core';
@@ -167,8 +168,8 @@
   function open(row: ActivityRowView) {
     moduleContext.navigate(openPathOf(row, (link) => routeForLink(link, modules)));
   }
-  function resolve() {
-    moduleContext.navigate('/sync/conflicts');
+  function resolve(row: ActivityRowView) {
+    moduleContext.navigate(resolvePathOf(row));
   }
 
   let phone = $state({ search: false, sheet: false });

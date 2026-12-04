@@ -37,12 +37,12 @@ pub struct Applied {
     pub stored: usize,
     /// Modules whose data visibly changed (Preferences are reported as events instead).
     pub changed: BTreeSet<String>,
-    /// What the Modules report about the records they took: the hook where the Activity log and
+    /// What the Modules report about the records they took: the hook where the Sync log and
     /// Resolved automatically will record List merges, Tasks put in the Inbox and the like.
     pub events: Vec<SyncEvent>,
     /// Order keys and Preferences the batch took, for the session's "Order & preferences" line.
     pub folded: Vec<Folded>,
-    /// The Module and entity of every record stored, for the session's Activity breakdown.
+    /// The Module and entity of every record stored, for the session's Sync log breakdown.
     pub moved: Vec<(String, String)>,
 }
 

@@ -1,5 +1,16 @@
 import type { ActivityFilter, ActivityRow, DevicesView } from '../../lib/ipc/bindings';
+import type { RoutePath } from '../../lib/router';
 import { doneHeading } from '../../lib/time/day-heading';
+
+/**
+ * The note on the Sync log page: this log is what Sync did (sessions, pairing, pauses); what was
+ * done to Tasks and Entries, Conflicts included, is on the app-wide Activity page.
+ */
+export const ACTIVITY_NOTE: { text: string; link: string; path: RoutePath } = {
+  text: 'Changes to your Tasks and Entries are in',
+  link: 'Activity →',
+  path: '/activity',
+};
 
 /** The chip choosing "All": the value `FilterChips` holds. */
 export const CHIP_ALL = 'all';

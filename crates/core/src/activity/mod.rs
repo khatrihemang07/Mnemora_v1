@@ -93,6 +93,8 @@ pub struct Row {
     pub backfilled: bool,
     /// Where opening it goes, when it has a place.
     pub link: Option<String>,
+    /// The Conflict that still waits for the person, by id: where a Resolve link goes.
+    pub conflict: Option<String>,
 }
 
 /// How a Module's records read as Activity.
@@ -110,6 +112,61 @@ pub trait Describer: Send + Sync {
     /// Replays the item's whole log, oldest record first, and returns every row of it. A row
     /// reads as it did then; title and status are the item's current.
     fn describe(&self, conn: &Connection, item: &ItemRef) -> AppResult<Vec<Row>>;
+
+    /// Whether the Module's records are logged under its own id (`change_log.module`). Settings'
+    /// are not: a Preference is logged under the Module that owns the key. The engine reads the
+    /// whole log, not only the Modules named, when one named is not logged under its own id.
+    fn logs_under_own_id(&self) -> bool {
+        true
+    }
+
+    /// For a describer whose records are about other Modules' items (Sync's Conflicts and
+    /// automatic decisions): the Modules its rows sit under. Such a describer has no Module of
+    /// its own on the page; it adds rows to the items of these. Empty for a Module's own.
+    fn lends_to(&self) -> &'static [&'static str] {
+        &[]
+    }
+
+    /// For a lending describer: the record (entity and id) `rec` is about. The engine resolves
+    /// it to an item through the owning Module's `item_of`, so the row lands in that Module.
+    fn target_of(&self, _rec: &EntityRecord) -> Option<(String, String)> {
+        None
+    }
+
+    /// For a lending describer: its rows about `item`, which another Module owns. They read as
+    /// that Module's own rows do; the engine gives them the item's current title, status and
+    /// link. Empty by default.
+    fn describe_on(&self, _conn: &Connection, _item: &ItemRef) -> AppResult<Vec<Row>> {
+        Ok(Vec::new())
+    }
+}
+
+const TOKEN_OPEN: char = '\u{27E6}';
+const TOKEN_CLOSE: char = '\u{27E7}';
+
+/// A device named inside a row's `line`, to be filled with its name when the line is shown. A row
+/// reads the same on every device, but a device's name is not the same everywhere (this device is
+/// named in the device file, the others in the list of paired ones), so a describer puts the
+/// device's id here and the screen or the AI Tool fills in the name (see [`fill_devices`]).
+pub fn device_token(device: &str) -> String {
+    format!("{TOKEN_OPEN}{device}{TOKEN_CLOSE}")
+}
+
+/// `text` with every [`device_token`] replaced by what `name` says that device is called.
+pub fn fill_devices(text: &str, name: &dyn Fn(&str) -> String) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(open) = rest.find(TOKEN_OPEN) {
+        let after = &rest[open + TOKEN_OPEN.len_utf8()..];
+        let Some(close) = after.find(TOKEN_CLOSE) else {
+            break;
+        };
+        out.push_str(&rest[..open]);
+        out.push_str(&name(&after[..close]));
+        rest = &after[close + TOKEN_CLOSE.len_utf8()..];
+    }
+    out.push_str(rest);
+    out
 }
 
 /// What a device is called: this one and the paired ones, by device id. Any other device (one
@@ -136,5 +193,28 @@ impl Devices {
             .get(device)
             .cloned()
             .unwrap_or_else(|| Self::UNKNOWN.to_owned())
+    }
+
+    /// `line` with the devices it names (see [`device_token`]) called what they are called here.
+    pub fn fill(&self, line: &str) -> String {
+        fill_devices(line, &|id| self.name_of(id))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_line_names_the_devices_it_holds_by_their_ids_and_unknown_ones_read_as_another_device() {
+        let devices = Devices::new([("a".to_owned(), "Mac".to_owned())]);
+        let line = format!(
+            "Kept {}’s, replaced {}’s",
+            device_token("a"),
+            device_token("zzz")
+        );
+        assert_eq!(devices.fill(&line), "Kept Mac’s, replaced Another device’s");
+        assert_eq!(devices.fill("no devices here"), "no devices here");
+        assert_eq!(devices.fill("broken ⟦a"), "broken ⟦a");
     }
 }

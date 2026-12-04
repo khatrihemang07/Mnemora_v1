@@ -40,7 +40,7 @@ const kind = (module: string, name: string, label: string, hidden = false): Acti
   hidden,
 });
 
-/** Every kind of the prototype, by Module (Rust describes Journal and Todo so far). */
+/** Every kind of the prototype, by Module. Sync's three sit under each Module a Conflict can be about, as Rust lists them. */
 export const KINDS: ActivityKind[] = [
   kind('journal', 'written', 'Written'),
   kind('journal', 'edited', 'Edited'),
@@ -68,9 +68,6 @@ export const KINDS: ActivityKind[] = [
   kind('todo', 'list_merged', 'Lists merged'),
   kind('todo', 'list_deleted', 'List deleted'),
   kind('todo', 'list_restored', 'List restored'),
-  kind('todo', 'conflict', 'Conflict'),
-  kind('todo', 'conflict_resolved', 'Conflict resolved'),
-  kind('todo', 'auto_resolved', 'Resolved automatically'),
   kind('ai', 'asked', 'Asked'),
   kind('ai', 'conversation_renamed', 'Renamed'),
   kind('ai', 'conversation_deleted', 'Deleted'),
@@ -79,6 +76,11 @@ export const KINDS: ActivityKind[] = [
   kind('ai', 'saved_question_edited', 'Edited a saved question'),
   kind('ai', 'saved_question_removed', 'Removed a saved question'),
   kind('settings', 'settings', 'Setting changed', true),
+  ...['journal', 'todo', 'ai', 'settings'].flatMap((module) => [
+    kind(module, 'conflict', 'Conflict'),
+    kind(module, 'conflict_resolved', 'Conflict resolved'),
+    kind(module, 'auto_resolved', 'Resolved automatically'),
+  ]),
 ];
 
 const MODULES = ['journal', 'todo', 'ai', 'settings'];
@@ -114,13 +116,23 @@ interface Held extends ActivityRowView {
 /** One step of fixtures/activity-rules.json. */
 export interface Step {
   at: string;
-  op: 'task_create' | 'task_done' | 'task_reopen' | 'task_reorder' | 'task_delete' | 'entry_write';
+  op:
+    | 'task_create'
+    | 'task_done'
+    | 'task_reopen'
+    | 'task_reorder'
+    | 'task_delete'
+    | 'entry_write'
+    | 'setting_save'
+    | 'saved_question_add';
   title?: string;
   task?: number;
   before_task?: number;
   undo?: boolean;
   date?: string;
   text?: string;
+  key?: string;
+  value?: string;
 }
 
 const pad = (n: number, width: number) => String(n).padStart(width, '0');
@@ -207,6 +219,7 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
       source: null,
       existed: false,
       link: null,
+      conflict: null,
       ...rest,
       counter: 0,
       seq,
@@ -262,6 +275,27 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
         };
         titles.set(item.id, step.text as string);
         add(at, item, 'written', 'Written', { date: step.date ?? null });
+        break;
+      }
+      case 'setting_save': {
+        // Rust words a Preference ("Week starts on Sunday"); the fixtures use the one it knows best.
+        const item: ActivityItem = {
+          module: 'settings',
+          entity: 'setting',
+          id: step.key as string,
+        };
+        titles.set(item.id, 'Week starts on');
+        add(at, item, 'settings', `Week starts on ${step.value === 'sun' ? 'Sunday' : 'Monday'}`);
+        break;
+      }
+      case 'saved_question_add': {
+        const item: ActivityItem = {
+          module: 'ai',
+          entity: 'saved_question',
+          id: `mock-saved-${rows.length + 1}`,
+        };
+        titles.set(item.id, step.text as string);
+        add(at, item, 'saved_question_added', 'Saved a question', { link: 'mnemora://ai' });
         break;
       }
     }
@@ -498,7 +532,8 @@ function seedSample(
     at(3, '10:00'),
     ai('q-over', 'What is overdue?'),
     'saved_question_added',
-    'Saved the question',
+    'Saved a question',
+    { link: 'mnemora://ai' },
   );
   add(at(2, '08:05'), water, 'skipped', 'Skipped · for Tue 1 Dec · next Thu 3 Dec', {
     status: 'open',
@@ -518,6 +553,7 @@ function seedSample(
     ai('c-rev', 'Week review'),
     'conversation_renamed',
     'Renamed · Summarise my last 7 days → Week review',
+    { link: 'mnemora://ai?conversation=c-rev' },
   );
   add(
     at(2, '17:20'),
@@ -552,32 +588,32 @@ function seedSample(
     ...t(hdfc),
   });
   add(at(1, '14:02'), hdfc, 'edited', 'Edited · Title: Call bank → Call HDFC about card', t(hdfc));
-  add(
-    at(1, '14:05'),
-    hdfc,
-    'conflict',
-    'Conflict · Title edited on both devices · waiting for you',
-    t(hdfc),
-  );
+  add(at(1, '14:05'), hdfc, 'conflict', 'Title edited on both devices · waiting for you', {
+    ...t(hdfc),
+    conflict: 'mock-conflict-notes',
+  });
   add(
     at(1, '14:06'),
     rent,
     'auto_resolved',
-    'Resolved automatically · Due: kept Fri (Phone), replaced Thu (Mac)',
+    'Due date: kept Fri 4 Dec (Phone), replaced Thu 3 Dec (Mac)',
     { source: 'automatic', ...t(rent) },
   );
   add(at(1, '15:20'), water, 'reordered', 'Reordered · moved up in Today', t(water));
   add(
     at(1, '16:00'),
-    { module: 'settings', entity: 'setting', id: 'set-week' },
+    { module: 'settings', entity: 'setting', id: 'core.week_start' },
     'settings',
-    'Setting changed · Sunday → Monday',
+    'Week starts on Monday',
     { title: 'Week starts on' },
   );
   add(at(1, '18:30'), todo('i-gym', 'Old gym plan'), 'deleted', 'Deleted · from Home', {
     status: 'deleted',
   });
-  add(at(1, '19:40'), ai('c-put', 'Which tasks did I put off?'), 'asked', 'Asked · Stopped');
+  add(at(1, '19:40'), ai('c-put', 'Which tasks did I put off?'), 'asked', 'Asked · Stopped', {
+    excerpt: 'Which tasks did I put off?',
+    link: 'mnemora://ai?conversation=c-put',
+  });
   add(at(1, '21:10'), wed1, 'edited', 'Edited · +12 words', {
     excerpt: '…going to bed early tonight…',
     device_id: PIXEL,
@@ -589,7 +625,10 @@ function seedSample(
     device_id: PIXEL,
     ...open('i-milk'),
   });
-  add(at(0, '09:05'), ai('c-week', 'What did I do this week?'), 'asked', 'Asked · Answered');
+  add(at(0, '09:05'), ai('c-week', 'What did I do this week?'), 'asked', 'Asked · Answered', {
+    excerpt: 'What did I do this week?',
+    link: 'mnemora://ai?conversation=c-week',
+  });
   add(at(0, '09:40'), water, 'done', 'Done · for Thu 3 Dec · next Sat 5 Dec', {
     status: 'open',
     source: 'widget',

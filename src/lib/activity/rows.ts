@@ -1,4 +1,5 @@
 import type { ActivityKind, ActivityRowView } from '../ipc/bindings';
+import type { RoutePath } from '../router';
 import { clockParts, type TimeFormat } from '../time/format';
 
 /** The hue token of each Module's rows; any other Module reads in the neutral Settings hue. */
@@ -60,8 +61,13 @@ export function tagsOf(row: ActivityRowView, ctx: TagContext): Tag[] {
   return tags;
 }
 
-/** A row that is a Conflict waiting for the person (Sync raises these on a record's own row). */
-export const isConflict = (row: ActivityRowView): boolean => row.kind === 'conflict';
+/** A row that is a Conflict still waiting for the person (Sync raises these on a record's own row). */
+export const isConflict = (row: Pick<ActivityRowView, 'conflict'>): boolean => row.conflict != null;
+
+/** Where a Conflict row's Resolve link goes: that Conflict's Compare page, or the Conflicts list. */
+export function resolvePathOf(row: Pick<ActivityRowView, 'conflict'>): RoutePath {
+  return row.conflict ? `/sync/conflicts/${encodeURIComponent(row.conflict)}` : '/sync/conflicts';
+}
 
 /** What a kind is called: the Module's own label, or the kind's name when the filter does not know it. */
 export function kindLabel(kinds: ActivityKind[] | undefined, row: ActivityRowView): string {

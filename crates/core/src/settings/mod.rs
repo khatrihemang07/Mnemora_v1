@@ -1,5 +1,6 @@
 //! Typed Settings: a schema registry plus validated, atomic persistence.
 
+pub(crate) mod activity;
 mod schema;
 pub(crate) mod sync;
 

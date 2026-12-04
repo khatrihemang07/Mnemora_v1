@@ -281,6 +281,7 @@ export function taskTimeline(
     source: null,
     existed: false,
     link: `mnemora://todo?view=all&task=${standing.item.id}`,
+    conflict: null,
   });
   // One batch per record, newest first; a record's lines keep their reading order.
   const batches: { at: number; seq: number; rows: Omit<ActivityRowView, 'key'>[] }[] = [];

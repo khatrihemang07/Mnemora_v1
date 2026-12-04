@@ -65,7 +65,7 @@
  *                                                   from `__pixel.scenario('conflict')` and 'resolved'
  *   compare      /sync/conflicts?P, open a row     (Compare)
  *   merged       Compare › Edit merged
- *   activity     /sync/activity?P                  4000 lines; `__pixel.sync()` adds new ones
+ *   activity     /sync/log?P                       4000 lines; `__pixel.sync()` adds new ones
  *   remote       /todo?P on Today, then `__pixel.scenario('remote')`    "Call mum" changes under you
  *   taskSheet    `__pixel.scenario('conflict')`, then open the URL it prints (/todo?task=ID)
  *   remoteDelete `__pixel.scenario('remoteDelete')`, open the Task "Call mum", then `__pixel.sync()`

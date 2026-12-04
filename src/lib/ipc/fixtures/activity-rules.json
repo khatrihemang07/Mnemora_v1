@@ -1,5 +1,5 @@
 {
-  "about": "Rules shared by the Rust commands (src-tauri/src/activity_tests.rs) and the browser mock (src/lib/ipc/mock-activity.test.ts). See ADR 0009. Each case runs `steps` in order on a fresh app with a clock frozen at the step's `at` ('YYYY-MM-DD HH:MM' UTC), then asks `activity_page` for each of `pages` in the case's `zone`. steps: task_create{title}, task_done{task}, task_reopen{task,undo?}, task_reorder{task,before_task}, task_delete{task}, entry_write{date,text}; tasks are referenced by the index of the n-th created. pages: {query, limit, cursor?: 'previous'} where `query` is an ActivityQuery (item: {task: n} names the n-th created Task) and 'previous' continues from the last page's `next`. expect: rows as ['title: kind'] newest first, days as [[date, row count]] (when given) and more (a `next` cursor came back). Keep steps at least a minute apart: rows in one millisecond order by device and sequence, which the mock does not model.",
+  "about": "Rules shared by the Rust commands (src-tauri/src/activity_tests.rs) and the browser mock (src/lib/ipc/mock-activity.test.ts). See ADR 0009. Each case runs `steps` in order on a fresh app with a clock frozen at the step's `at` ('YYYY-MM-DD HH:MM' UTC), then asks `activity_page` for each of `pages` in the case's `zone`. steps: task_create{title}, task_done{task}, task_reopen{task,undo?}, task_reorder{task,before_task}, task_delete{task}, entry_write{date,text}, setting_save{key,value}, saved_question_add{text}; tasks are referenced by the index of the n-th created. pages: {query, limit, cursor?: 'previous'} where `query` is an ActivityQuery (item: {task: n} names the n-th created Task) and 'previous' continues from the last page's `next`. expect: rows as ['title: kind'] newest first, days as [[date, row count]] (when given) and more (a `next` cursor came back). Keep steps at least a minute apart: rows in one millisecond order by device and sequence, which the mock does not model.",
   "cases": [
     {
       "rule": "order.newest_first",
@@ -462,6 +462,93 @@
           "limit": 100,
           "expect": {
             "rows": ["Old gym plan: deleted", "Old gym plan: created"],
+            "more": false
+          }
+        }
+      ]
+    },
+    {
+      "rule": "settings.hidden_unless_named",
+      "name": "a Preference change is a Settings row that shows only when its kind is named",
+      "zone": "UTC",
+      "steps": [
+        {
+          "at": "2026-10-21 10:00",
+          "op": "task_create",
+          "title": "A"
+        },
+        {
+          "at": "2026-10-21 11:00",
+          "op": "setting_save",
+          "key": "core.week_start",
+          "value": "sun"
+        }
+      ],
+      "pages": [
+        {
+          "query": {},
+          "limit": 100,
+          "expect": {
+            "rows": ["A: created"],
+            "more": false
+          }
+        },
+        {
+          "query": { "modules": ["settings"] },
+          "limit": 100,
+          "expect": {
+            "rows": [],
+            "more": false
+          }
+        },
+        {
+          "query": { "kinds": ["settings"] },
+          "limit": 100,
+          "expect": {
+            "rows": ["Week starts on: settings"],
+            "more": false
+          }
+        },
+        {
+          "query": { "modules": ["settings"], "kinds": ["settings"] },
+          "limit": 100,
+          "expect": {
+            "rows": ["Week starts on: settings"],
+            "more": false
+          }
+        }
+      ]
+    },
+    {
+      "rule": "ai.module_rows",
+      "name": "a Saved question is an AI row, found under AI and not under Todo",
+      "zone": "UTC",
+      "steps": [
+        {
+          "at": "2026-10-21 10:00",
+          "op": "saved_question_add",
+          "text": "What is overdue?"
+        },
+        {
+          "at": "2026-10-21 11:00",
+          "op": "task_create",
+          "title": "B"
+        }
+      ],
+      "pages": [
+        {
+          "query": { "modules": ["ai"] },
+          "limit": 100,
+          "expect": {
+            "rows": ["What is overdue?: saved_question_added"],
+            "more": false
+          }
+        },
+        {
+          "query": { "modules": ["todo"] },
+          "limit": 100,
+          "expect": {
+            "rows": ["B: created"],
             "more": false
           }
         }

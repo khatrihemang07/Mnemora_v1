@@ -1,5 +1,6 @@
 <!--
-  ActivityPage: the log of what Sync did, kept forever and shared between devices. Serif day headings
+  The Sync log page (the Sync tab; the file keeps its old name): the log of what Sync did, kept forever and shared between devices.
+  A note under the tabs sends Task and Entry changes to Activity. Serif day headings
   as in Todo's Done, newest first; filter chips (All · This device · each paired device); a session
   opens into its per-Module breakdown (counts, never content). A VirtualList draws the rows and asks
   Rust for the next page of 100 just before the end shows, so years of lines stay smooth. New lines
@@ -33,6 +34,7 @@
   import VirtualList from '../../lib/ui/VirtualList.svelte';
   import { moduleContext } from '../../shell/module-context';
   import {
+    ACTIVITY_NOTE,
     type ActivityItem,
     CHIP_ALL,
     chipsOf,
@@ -119,12 +121,22 @@
   }
 </script>
 
-<SyncFrame tab="activity" fill>
+<SyncFrame tab="log" fill>
   <div class="flex h-full min-h-0 flex-col" data-activity>
+    <p class="mb-2 shrink-0 text-sm text-muted" data-activity-note>
+      {ACTIVITY_NOTE.text}
+      <button
+        type="button"
+        class="cursor-pointer rounded-sm font-medium text-hue-sync underline-offset-2 hover:underline"
+        onclick={() => moduleContext.navigate(ACTIVITY_NOTE.path)}
+      >
+        {ACTIVITY_NOTE.link}
+      </button>
+    </p>
     {#if peers.length > 0}
       <FilterChips
         class="mb-2 shrink-0"
-        label="Whose activity"
+        label="Whose log"
         hue="--hue-sync"
         options={chipsOf(peers)}
         value={chip}
@@ -139,7 +151,7 @@
       <EmptyState
         icon={ArrowLeftRight}
         hue="--hue-sync"
-        title="No activity yet"
+        title="Nothing in the Sync log yet"
         description={chip === CHIP_ALL
           ? 'Each time this device syncs with another, it is listed here.'
           : 'Nothing here for that device yet.'}

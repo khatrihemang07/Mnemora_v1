@@ -70,6 +70,30 @@ describe('the mock beyond the fixtures', () => {
     expect(options.devices.filter((d) => d.this_device)).toHaveLength(1);
   });
 
+  it("offers AI and Settings, and Sync's three kinds under every Module a Conflict can be about", () => {
+    const mock = createActivityRowsMock();
+    const options = mock.handle('activity_options', {}) as import('./bindings').ActivityOptions;
+    expect(options.modules).toEqual(['journal', 'todo', 'ai', 'settings']);
+    const has = (module: string, kind: string) =>
+      options.kinds.find((k) => k.module === module && k.kind === kind);
+    expect(has('settings', 'settings')?.hidden).toBe(true);
+    expect(has('ai', 'asked')?.hidden).toBe(false);
+    for (const module of options.modules)
+      for (const kind of ['conflict', 'conflict_resolved', 'auto_resolved'])
+        expect(has(module, kind), `${module}:${kind}`).toBeDefined();
+    expect(options.kinds.some((k) => k.module === 'sync')).toBe(false);
+  });
+
+  it('tints only a Conflict still waiting, and says which one', () => {
+    const mock = createActivityRowsMock({ sample: true });
+    const found = mock.rows.filter((r) => r.kind === 'conflict');
+    expect(found.length).toBeGreaterThan(0);
+    for (const row of found) {
+      expect(row.item.module).toBe('todo');
+      expect(row.conflict).toBe('mock-conflict-notes');
+    }
+  });
+
   it('names a kind with its Module, or bare for every Module', () => {
     const mock = createActivityRowsMock();
     mock.apply({ at: '2026-12-03 10:00', op: 'task_create', title: 'A' });

@@ -5,6 +5,7 @@
 #![forbid(unsafe_code)]
 
 mod activity;
+mod activity_rows;
 mod activity_view;
 mod address;
 mod addresses;
@@ -46,6 +47,7 @@ pub mod transport;
 mod vector;
 mod wire;
 
+use mnemora_core::activity::Describer;
 use mnemora_core::db::migrate::MigrationReport;
 use mnemora_core::device::DeviceStore;
 use mnemora_core::error::{AppError, AppResult, ErrorCode};
@@ -138,7 +140,7 @@ impl Module for SyncModule {
         migrations::all()
     }
 
-    /// What Sync syncs about itself: Conflicts, Resolved automatically, Activity, who was forgotten
+    /// What Sync syncs about itself: Conflicts, Resolved automatically, the Sync log, who was forgotten
     /// and what the devices are called.
     fn sync_entities(&self) -> &'static [SyncEntity] {
         &[
@@ -164,6 +166,11 @@ impl Module for SyncModule {
                 "Sync does not sync that kind of record",
             )),
         }
+    }
+
+    /// Conflicts and automatic decisions, as rows on the item they are about (not the Sync log).
+    fn activity(&self) -> Option<Box<dyn Describer>> {
+        Some(Box::new(activity_rows::SyncRows))
     }
 
     /// Sync has no Preferences: its choices are Device settings (`DeviceSettings::sync`).

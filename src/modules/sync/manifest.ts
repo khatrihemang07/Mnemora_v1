@@ -20,12 +20,12 @@ export const syncManifest: ModuleManifest = {
   description: 'Keep your devices in step, directly over Wi-Fi or Tailscale',
   icon: RadioTower,
   accentVar: '--hue-sync',
-  // One address per page (Devices, Conflicts, Activity); the first is the Module's entry.
+  // One address per page (Devices, Conflicts, Sync log); the first is the Module's entry.
   routes: [
     { path: '/sync', component: () => import('./DevicesPage.svelte') },
     { path: '/sync/conflicts', component: () => import('./ConflictsPage.svelte') },
     { path: '/sync/conflicts/:id', component: () => import('./ComparePage.svelte') },
-    { path: '/sync/activity', component: () => import('./ActivityPage.svelte') },
+    { path: '/sync/log', component: () => import('./ActivityPage.svelte') },
   ],
   // Beside Settings in the sidebar's bottom group, with no ⌘-digit: the digits keep matching content Modules.
   nav: { order: 90, placement: 'bottom' },

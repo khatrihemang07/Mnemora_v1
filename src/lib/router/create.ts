@@ -1,6 +1,7 @@
 import { createRouter, type Routes } from 'sv-router';
 import type { ModuleManifest, RoutePath } from './manifest';
 import { isWithin, splitPath } from './path';
+import { redirectedPath } from './redirects';
 import { buildRoutes } from './routes';
 import { withViewTransition } from './view-transition';
 
@@ -16,11 +17,18 @@ export function createAppRouter(manifests: ModuleManifest[]) {
     isActive(path: string): boolean;
     route: { pathname: string };
   };
+  // An address typed, bookmarked or reloaded from before a move lands on its new one, replacing
+  // the old entry so Back does not return to it.
+  const landed = redirectedPath(`${router.route.pathname}${window.location.search}`);
+  if (landed) {
+    const { pathname, search } = splitPath(landed);
+    void router.navigate(pathname, { search, replace: true });
+  }
   return {
     // A path may carry a query (`/todo?task=‹id›`). Landing on the page already open with a query
     // swaps the history entry instead of adding one, so Back does not walk through a no-op.
     navigate: (path: RoutePath, options?: { replace?: boolean }) => {
-      const { pathname, search } = splitPath(path);
+      const { pathname, search } = splitPath(redirectedPath(path) ?? path);
       const here = router.route.pathname === pathname;
       if (here && !search) return Promise.resolve();
       const replace = here || options?.replace === true;
@@ -30,7 +38,7 @@ export function createAppRouter(manifests: ModuleManifest[]) {
     },
     href: (path: RoutePath) => router.p(path),
     isActive: (path: RoutePath) => router.isActive(path),
-    // On the path or one of its sub-pages (`/sync` while `/sync/activity` is open).
+    // On the path or one of its sub-pages (`/sync` while `/sync/log` is open).
     isWithin: (path: RoutePath) => isWithin(router.route.pathname, path),
     get pathname() {
       return router.route.pathname;

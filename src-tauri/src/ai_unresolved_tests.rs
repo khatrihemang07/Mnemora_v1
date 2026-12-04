@@ -15,7 +15,7 @@ use crate::test_support::TestApp;
 /// 2026-10-24 12:00 UTC, which is 13:00 in London: the day every test asks about.
 const YESTERDAY_NOON: i64 = 1_792_843_200_000;
 const ZONE: &str = "Europe/London";
-const DAY: &str = r#""from":"2026-10-24","to":"2026-10-24","limit":50"#;
+const DAY: &str = r#""from":"2026-10-24","to":"2026-10-24","modules":"todo","limit":50"#;
 /// The note for the first batch of 130 Tasks created that day, read by `activity` 50 rows at a time (a row is large, so
 /// the default of 100 would be cut by the result cap).
 const CHANGES_NOTE: &str = "Based on the first 50 of 130 changes; the rest was not read.";
@@ -123,7 +123,7 @@ fn four_unresolved_batches_name_three_and_count_the_rest() {
         .map(|from| {
             Reply::calls(&[(
                 "activity",
-                &format!(r#"{{"from":"{from}","to":"2026-10-24","limit":1}}"#),
+                &format!(r#"{{"from":"{from}","to":"2026-10-24","modules":"todo","limit":1}}"#),
             )])
         })
         .collect();

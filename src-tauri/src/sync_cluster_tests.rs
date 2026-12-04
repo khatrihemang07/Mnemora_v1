@@ -59,18 +59,28 @@ fn update(app: &TestApp, id: &Value, title: &str, notes: &str, session: &str) {
     .unwrap();
 }
 
+/// A line with device names made alike: a device reads its own name where another reads "Another
+/// device" (names are not replicated), so only what the line says is compared across devices.
+fn nameless(app: &TestApp, line: &str) -> String {
+    let options: Value = app.invoke("activity_options", json!({})).unwrap();
+    let mut out = line.replace("Another device", "a device");
+    for d in options["devices"].as_array().into_iter().flatten() {
+        if let Some(name) = d["name"].as_str().filter(|n| !n.is_empty()) {
+            out = out.replace(name, "a device");
+        }
+    }
+    out
+}
+
 fn history(app: &TestApp, id: &Value) -> Vec<String> {
-    crate::test_support::task_history(app, id)
-        .into_iter()
-        .map(|(kind, line)| format!("{kind} {line}"))
-        .collect()
+    history_seen(app, id).unwrap()
 }
 
 /// A Task's History as a device reads it, or the error it answers with.
 fn history_seen(app: &TestApp, id: &Value) -> Result<Vec<String>, Value> {
     Ok(crate::test_support::history_rows(app, "todo", "task", id)?
         .into_iter()
-        .map(|(kind, line)| format!("{kind} {line}"))
+        .map(|(kind, line)| format!("{kind} {}", nameless(app, &line)))
         .collect())
 }
 

@@ -14,7 +14,7 @@ use crate::test_support::TestApp;
 /// 2026-10-24 12:00 UTC, which is 13:00 in London: the day every test asks about.
 const YESTERDAY_NOON: i64 = 1_792_843_200_000;
 const ZONE: &str = "Europe/London";
-const DAY: &str = r#""from":"2026-10-24","to":"2026-10-24""#;
+const DAY: &str = r#""from":"2026-10-24","to":"2026-10-24","modules":"todo""#;
 
 /// The body of a Tool result: the JSON after the observation line.
 fn body(result: &str) -> Value {

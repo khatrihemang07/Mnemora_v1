@@ -688,6 +688,8 @@ export type ActivityRowView = {
 	existed: boolean,
 	/**  Where opening it goes, when it has a place. */
 	link: string | null,
+	/**  The Conflict still waiting for the person, by id: the row is tinted and Resolve opens it. */
+	conflict: string | null,
 };
 
 /**  A source the filters can name. */

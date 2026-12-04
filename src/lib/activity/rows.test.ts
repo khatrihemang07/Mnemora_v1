@@ -7,6 +7,7 @@ import {
   kindLabel,
   moduleLabel,
   originText,
+  resolvePathOf,
   smallPrint,
   stampText,
   tagsOf,
@@ -29,6 +30,7 @@ const row = (over: Partial<ActivityRowView> = {}): ActivityRowView => ({
   source: null,
   existed: false,
   link: null,
+  conflict: null,
   ...over,
 });
 
@@ -75,9 +77,15 @@ describe('labels', () => {
     expect(kindLabel(undefined, row())).toBe('done');
   });
 
-  it('knows a Conflict row', () => {
-    expect(isConflict(row({ kind: 'conflict' }))).toBe(true);
+  it('knows a Conflict row by the Conflict it still waits on', () => {
+    expect(isConflict(row({ kind: 'conflict', conflict: 'c1' }))).toBe(true);
+    expect(isConflict(row({ kind: 'conflict', conflict: null }))).toBe(false);
     expect(isConflict(row())).toBe(false);
+  });
+
+  it('sends Resolve to the Compare page of that Conflict', () => {
+    expect(resolvePathOf(row({ conflict: 'abc-1' }))).toBe('/sync/conflicts/abc-1');
+    expect(resolvePathOf(row({ conflict: null }))).toBe('/sync/conflicts');
   });
 
   it('formats a time as the Time format Preference says', () => {

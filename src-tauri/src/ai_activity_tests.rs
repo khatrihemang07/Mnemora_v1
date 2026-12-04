@@ -19,8 +19,36 @@ use crate::test_support::TestApp;
 /// 2026-10-24 12:00 UTC, which is 13:00 in London: the day before the test's "today".
 const YESTERDAY_NOON: i64 = 1_792_843_200_000;
 
-/// The body of a Tool result: the JSON after the observation line, which a refusal may lack.
+/// The body of a Tool result: the JSON after the observation line, which a refusal may lack. The
+/// question that drives the Run is an AI row of its own (`asked`, "no answer yet": the Run is still
+/// going), and these tests are about Journal and Todo rows, so AI rows are taken out, with their
+/// counts. `ai_rows` reads them.
 fn body(result: &str) -> Value {
+    let mut value = full_body(result);
+    let mut removed = 0_u64;
+    if let Some(days) = value["days"].as_array_mut() {
+        for day in days.iter_mut() {
+            if let Some(rows) = day["rows"].as_array_mut() {
+                let before = rows.len();
+                rows.retain(|r| r["module"] != "ai");
+                removed += (before - rows.len()) as u64;
+            }
+        }
+        days.retain(|d| d["rows"].as_array().is_none_or(|r| !r.is_empty()));
+    }
+    if removed > 0 {
+        value["counts"].as_object_mut().map(|c| c.remove("ai"));
+        for key in ["shown", "total"] {
+            if let Some(n) = value[key].as_u64() {
+                value[key] = json!(n - removed);
+            }
+        }
+    }
+    value
+}
+
+/// The body of a Tool result, AI rows included.
+fn full_body(result: &str) -> Value {
     let json = result.find('{').map_or("", |at| &result[at..]);
     serde_json::from_str(json).unwrap_or_else(|_| panic!("not a JSON body: {result}"))
 }
