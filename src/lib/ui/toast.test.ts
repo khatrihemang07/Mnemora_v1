@@ -1,0 +1,147 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+interface Opts {
+  id?: string;
+  duration?: number;
+  action?: { label: string; onClick: () => void };
+  onDismiss?: () => void;
+  onAutoClose?: () => void;
+}
+const { shown } = vi.hoisted(() => ({ shown: [] as { message: string; opts: Opts }[] }));
+vi.mock('svelte-sonner', () => {
+  const show = (message: string, opts: Opts) => void shown.push({ message, opts });
+  return { toast: Object.assign(show, { error: show }) };
+});
+
+import { notify, notifyAction, notifyError, notifyUndo } from './toast';
+
+const last = () => shown[shown.length - 1]!;
+const tasks = (n: number) => `${n} Tasks completed`;
+const opts = (extra = {}) => ({ group: 'complete', many: tasks, ...extra });
+
+beforeEach(() => {
+  shown.length = 0;
+  // Drain any group left by the previous test.
+  notify('reset');
+  shown.length = 0;
+});
+
+describe('one slot', () => {
+  it('gives every toast the same id', () => {
+    notify('a');
+    notifyError('b');
+    notifyAction('c', 'Show', () => {});
+    notifyUndo('d', () => {});
+    expect(new Set(shown.map((s) => s.opts.id)).size).toBe(1);
+    expect(shown[0]!.opts.id).toBeTruthy();
+  });
+});
+
+describe('grouping', () => {
+  it('keeps a single action’s own message', () => {
+    notifyUndo('Completed “A”', () => {}, opts());
+    expect(last().message).toBe('Completed “A”');
+  });
+
+  it('merges the same kind into one counted message, restarting the 5s', () => {
+    notifyUndo('Completed “A”', () => {}, opts());
+    notifyUndo('Completed “B”', () => {}, opts());
+    notifyUndo('Completed “C”', () => {}, opts());
+    expect(last().message).toBe('3 Tasks completed');
+    expect(last().opts.duration).toBe(5000);
+    expect(shown).toHaveLength(3);
+  });
+
+  it('runs every undo newest first, once', () => {
+    const order: string[] = [];
+    notifyUndo('a', () => order.push('a'), opts());
+    notifyUndo('b', () => order.push('b'), opts());
+    notifyUndo('c', () => order.push('c'), opts());
+    last().opts.action!.onClick();
+    expect(order).toEqual(['c', 'b', 'a']);
+    last().opts.action!.onClick();
+    expect(order).toEqual(['c', 'b', 'a']);
+  });
+
+  it('starts afresh after an Undo', () => {
+    notifyUndo('a', () => {}, opts());
+    last().opts.action!.onClick();
+    notifyUndo('Completed “B”', () => {}, opts());
+    expect(last().message).toBe('Completed “B”');
+  });
+
+  it('a different kind replaces the group and drops its Undo', () => {
+    const first = vi.fn();
+    notifyUndo('a', first, opts());
+    notifyUndo('Deleted “B”', () => {}, { group: 'delete', many: (n) => `${n} deleted` });
+    last().opts.action!.onClick();
+    expect(first).not.toHaveBeenCalled();
+    notifyUndo('c', () => {}, opts());
+    expect(last().message).toBe('c');
+  });
+
+  it('an ungrouped Undo resets the group', () => {
+    notifyUndo('a', () => {}, opts());
+    notifyUndo('Conversation deleted', () => {});
+    notifyUndo('b', () => {}, opts());
+    expect(last().message).toBe('b');
+  });
+
+  it.each([
+    ['an error', () => notifyError('boom')],
+    ['a confirmation', () => notify('Copied')],
+    ['an action toast', () => notifyAction('x', 'Show', () => {})],
+  ])('%s resets the group', (_n, reset) => {
+    notifyUndo('a', () => {}, opts());
+    reset();
+    notifyUndo('b', () => {}, opts());
+    expect(last().message).toBe('b');
+  });
+
+  it('ends the group when the toast auto-closes', () => {
+    notifyUndo('a', () => {}, opts());
+    last().opts.onAutoClose!();
+    notifyUndo('b', () => {}, opts());
+    expect(last().message).toBe('b');
+  });
+
+  it('ends the group when the toast is dismissed', () => {
+    notifyUndo('a', () => {}, opts());
+    last().opts.onDismiss!();
+    notifyUndo('b', () => {}, opts());
+    expect(last().message).toBe('b');
+  });
+
+  it('ignores a stale close from a toast already replaced by a newer group', () => {
+    notifyUndo('a', () => {}, opts());
+    const stale = last().opts.onAutoClose!;
+    notifyUndo('x', () => {}, { group: 'delete', many: (n) => `${n} deleted` });
+    stale();
+    notifyUndo('y', () => {}, { group: 'delete', many: (n) => `${n} deleted` });
+    expect(last().message).toBe('2 deleted');
+  });
+});
+
+describe('counts and destinations', () => {
+  const moved = (n: number, where: string | null) =>
+    where ? `${n} Tasks moved to ${where}` : `${n} Tasks moved`;
+
+  it('says where when every action went to the same place', () => {
+    notifyUndo('m', () => {}, { group: 'move', many: moved, where: 'Mon 7 Dec' });
+    notifyUndo('m', () => {}, { group: 'move', many: moved, where: 'Mon 7 Dec' });
+    notifyUndo('m', () => {}, { group: 'move', many: moved, where: 'Mon 7 Dec' });
+    expect(last().message).toBe('3 Tasks moved to Mon 7 Dec');
+  });
+
+  it('leaves the place out when they went to different ones', () => {
+    notifyUndo('m', () => {}, { group: 'move', many: moved, where: 'Mon 7 Dec' });
+    notifyUndo('m', () => {}, { group: 'move', many: moved, where: 'Today' });
+    expect(last().message).toBe('2 Tasks moved');
+  });
+
+  it('counts an action that moved several Tasks at once', () => {
+    notifyUndo('m', () => {}, { group: 'move', many: moved, where: 'Today', count: 3 });
+    notifyUndo('m', () => {}, { group: 'move', many: moved, where: 'Today', count: 2 });
+    expect(last().message).toBe('5 Tasks moved to Today');
+  });
+});

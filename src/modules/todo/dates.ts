@@ -136,10 +136,13 @@ export const skippedMessage = (title: string, next: string, today: string): stri
 
 export { doneHeading } from '../../lib/time/day-heading';
 
+/** A day a Task was moved to, as a toast says it: `Today`, `Mon 7 Dec`. */
+export const movedDayLabel = (date: string, today: string): string =>
+  date === today ? 'Today' : rowDateLabel(date, today);
+
 /** The toast after Move all: `Moved 3 Tasks to Today`. */
 export function movedAllMessage(count: number, date: string, today: string): string {
-  const where = date === today ? 'Today' : rowDateLabel(date, today);
-  return `Moved ${count} ${count === 1 ? 'Task' : 'Tasks'} to ${where}`;
+  return `Moved ${count} ${count === 1 ? 'Task' : 'Tasks'} to ${movedDayLabel(date, today)}`;
 }
 
 /**

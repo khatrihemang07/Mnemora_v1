@@ -69,7 +69,7 @@ export async function deleteEntryWithUndo(
         notifyError("Couldn't restore the Entry");
         void invalidateJournal();
       });
-  });
+  }, { group: 'delete', many: (n) => `${n} Entries deleted` });
 }
 
 /**

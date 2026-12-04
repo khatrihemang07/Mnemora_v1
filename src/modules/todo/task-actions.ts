@@ -5,7 +5,7 @@ import { notifyError, notifyUndo } from '../../lib/ui/toast';
 import type { RepeatRule } from '../../lib/ui/when-repeat';
 import { viewport } from '../../lib/viewport.svelte';
 import { todoClock } from './clock.svelte';
-import { completedRepeatMessage, movedAllMessage, skippedMessage, taskRepeat } from './dates';
+import { completedRepeatMessage, movedAllMessage, movedDayLabel, skippedMessage, taskRepeat } from './dates';
 import type { Neighbours } from './drag-math';
 import { movedMessage } from './lists';
 import { openSteps, tickAllSteps } from './notes';
@@ -94,9 +94,12 @@ export async function completeNow(task: Task, undoNotes?: string): Promise<Task 
       )
       .catch(() => notifyError("Couldn't reopen the Task"))
       .finally(() => void invalidateTodo());
-  });
+  }, tasksGroup('complete', (n) => `${n} Tasks completed`));
   return done.task;
 }
+
+/** Undo toasts of one kind merge: a burst of ticks is one "3 Tasks completed". */
+const tasksGroup = (group: string, many: (n: number) => string) => ({ group, many });
 
 /** Moves a Task to a List (null is the Inbox); Undo puts it back where it was. */
 export async function moveTaskTo(task: Task, to: TodoList | null): Promise<void> {
@@ -110,11 +113,19 @@ export async function moveTaskTo(task: Task, to: TodoList | null): Promise<void>
   } finally {
     void invalidateTodo();
   }
-  notifyUndo(movedMessage(to), () => {
-    moveTask(task.id, from, true)
-      .catch(() => notifyError("Couldn't move the Task back"))
-      .finally(() => void invalidateTodo());
-  });
+  notifyUndo(
+    movedMessage(to),
+    () => {
+      moveTask(task.id, from, true)
+        .catch(() => notifyError("Couldn't move the Task back"))
+        .finally(() => void invalidateTodo());
+    },
+    {
+      group: 'move',
+      where: to ? `“${to.name}”` : 'the Inbox',
+      many: (n, where) => `${n} Tasks moved${where ? ` to ${where}` : ''}`,
+    },
+  );
 }
 
 /**
@@ -203,8 +214,10 @@ export async function skipRepeating(
     void invalidateTodo();
   }
   if (after.due_date === null) return;
-  notifyUndo(skippedMessage(task.title, after.due_date, todoClock.today), () =>
-    undoWhen([before], "Couldn't undo the skip"),
+  notifyUndo(
+    skippedMessage(task.title, after.due_date, todoClock.today),
+    () => undoWhen([before], "Couldn't undo the skip"),
+    tasksGroup('skip', (n) => `${n} repeats skipped`),
   );
 }
 
@@ -220,8 +233,15 @@ export async function moveAllOverdue(date: string): Promise<void> {
     void invalidateTodo();
   }
   if (moved.previous.length === 0) return;
-  notifyUndo(movedAllMessage(moved.previous.length, date, todoClock.today), () =>
-    undoWhen(moved.previous, "Couldn't undo the move"),
+  notifyUndo(
+    movedAllMessage(moved.previous.length, date, todoClock.today),
+    () => undoWhen(moved.previous, "Couldn't undo the move"),
+    {
+      group: 'move',
+      count: moved.previous.length,
+      where: movedDayLabel(date, todoClock.today),
+      many: (n, where) => `${n} Tasks moved${where ? ` to ${where}` : ''}`,
+    },
   );
 }
 
@@ -265,7 +285,7 @@ export async function wontDoTask(task: Task): Promise<void> {
     reopenTask(task.id, true)
       .catch(() => notifyError("Couldn't reopen the Task"))
       .finally(() => void invalidateTodo());
-  });
+  }, tasksGroup('wont', (n) => `${n} Tasks marked Won’t do`));
 }
 
 /** Deletes a Task at once; the toast names it and Undo brings it back. Resolves true on success. */
@@ -283,7 +303,7 @@ export async function deleteTaskWithUndo(task: Task): Promise<boolean> {
     restoreTask(task.id, true)
       .catch((e) => notifyError(e instanceof IpcError ? e.message : "Couldn't restore the Task"))
       .finally(() => void invalidateTodo());
-  });
+  }, tasksGroup('delete', (n) => `${n} Tasks deleted`));
   return true;
 }
 

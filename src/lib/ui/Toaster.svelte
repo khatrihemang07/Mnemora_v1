@@ -1,5 +1,5 @@
 <!--
-  Toaster: the single toast host (N5-A). Bottom-right, up to 3 expanded (fully readable), pauses on hover.
+  Toaster: the single toast host (N5-A). Bottom-right, one toast at a time (a new one replaces it, same-kind Undo toasts merge: see toast.ts), one line with an ellipsis, pauses on hover.
   Lifetimes come from toast.ts: 5s with a button or an error, 2s for a plain confirmation.
   On the phone it sits above the tab bar (above the AI composer too, when one is shown), and moves to the top of the screen while a bottom sheet is
   open: the sheet covers the bottom, and a toast there would sit on its content (a picker's summary
@@ -18,8 +18,7 @@
 
 <Toaster
   position={atTop ? 'top-center' : 'bottom-right'}
-  visibleToasts={3}
-  expand
+  visibleToasts={1}
   duration={MINOR_MS}
   offset={16}
   mobileOffset={{
@@ -56,6 +55,12 @@
   }
   :global(html[data-phone] [data-sonner-toast] [data-button]) {
     pointer-events: auto;
+  }
+  /* One line, cut off with an ellipsis; the content column already shrinks (min-width 0), so the button stays visible. */
+  :global(html [data-sonner-toast] [data-title]) {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
   :global(html [data-sonner-toast][data-styled='true'] [data-button]) {
     background: var(--accent);
