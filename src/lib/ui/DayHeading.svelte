@@ -1,7 +1,7 @@
 <!--
   DayHeading: the heading of a day on every screen that groups by day (Journal, Todo, Activity,
   Sync): the written date in the display font ("Friday, 4 December"), the year when it is not this
-  year, a Today or Yesterday badge and, at the right, an optional `summary` (a count, as text or a
+  year, a Today, Yesterday or Tomorrow badge and, at the right, an optional `summary` (a count, as text or a
   snippet) in faint small digits, then optional `actions` (Todo Today's view options). `summaryDesktopOnly` hides the summary on a phone. `flash` tints it once (the Journal's
   calendar jump). `sticky` pins it to the top of its scroller while its own day scrolls past (a
   plain page; a VirtualList pins through its own `pinned` overlay instead). It has its own

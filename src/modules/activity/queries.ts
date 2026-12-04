@@ -2,6 +2,7 @@ import { infiniteQueryOptions, queryOptions } from '@tanstack/svelte-query';
 import { zoneOf } from '../../lib/activity/queries';
 import { type ActivityQuery, type ActivityTimeline, commands } from '../../lib/ipc/bindings';
 import { unwrap } from '../../lib/ipc/unwrap';
+import { daysAround, daysOf } from './timeline';
 
 /** Rows per page of the timeline: pages are loaded as the list is scrolled. */
 export const ACTIVITY_PAGE = 50;
@@ -51,4 +52,32 @@ export const activityHeadQuery = (query: ActivityQuery) =>
     queryKey: ['activity', 'head', query],
     queryFn: () => unwrap(commands.activityPage(query, null, ACTIVITY_PAGE, zoneOf())),
     staleTime: Number.POSITIVE_INFINITY,
+  });
+
+/** Most pages read for the calendar's dots of one month: a busy month is 200 rows a page. */
+const DAYS_MAX_PAGES = 25;
+
+/**
+ * The days that have Activity in `month` and the month on each side, for the calendar's dots: the
+ * page's own question (Module, kinds, devices) over those days, read page by page. Read again each
+ * time the calendar opens (Activity changes all the time), never kept.
+ */
+export const activityDaysQuery = (query: ActivityQuery, month: string) =>
+  queryOptions({
+    queryKey: ['activity', 'days', { ...query, from: undefined, to: undefined }, month],
+    gcTime: 0,
+    queryFn: async () => {
+      const asked = { ...query, ...daysAround(month) };
+      const days: string[] = [];
+      let cursor: string | null = null;
+      for (let i = 0; i < DAYS_MAX_PAGES; i++) {
+        const page: ActivityTimeline = await unwrap(
+          commands.activityPage(asked, cursor, 200, zoneOf()),
+        );
+        days.push(...daysOf([page]));
+        cursor = page.next;
+        if (cursor === null) break;
+      }
+      return [...new Set(days)];
+    },
   });

@@ -1,7 +1,8 @@
 <!--
-  ActivityRow: one row of Activity, two lines: the item's current title in bold, then what changed
-  (as it was then) in muted text, the time at the right and the tags under it, muted, only the ones
-  that are not the default. A deleted item's title is struck through and tagged "deleted"; a Conflict
+  ActivityRow: one row of Activity, laid out like a Journal Entry's: on a desktop the time in a 4rem
+  left column, then a small icon in the Module's hue before the item's current title, what changed
+  (as it was then) in muted text under it, and the tags under that, muted, only the ones that are
+  not the default. On a phone the time sits at the end of the title line. A deleted item's title is struck through and tagged "deleted"; a Conflict
   row is tinted with a Resolve link. Click or Enter selects it (the page opens that item's History).
   `nested` is a row inside an expanded burst; `selected` shades the one row whose History is open (the stronger Active shade, so a hovered row never reads as a second selection).
 -->
@@ -64,25 +65,26 @@
   aria-pressed={onselect ? selected : undefined}
   {divided}
   interactive={!!onselect && !selected}
-  class="flex items-start gap-3 {onselect ? 'cursor-pointer' : ''} {selected ? 'bg-active' : ''}
+  class="grid gap-0.5 desktop:grid-cols-[4rem_1fr] desktop:gap-x-3.5 {onselect ? 'cursor-pointer' : ''} {selected ? 'bg-active' : ''}
     {conflict ? 'bg-[color-mix(in_oklch,var(--warning)_14%,transparent)]' : ''}"
   style="--h: var({hueOf(row.item.module)})"
   onclick={() => onselect?.(row)}
   {onkeydown}
 >
-  <span
-    class="mt-px grid size-8 shrink-0 place-items-center rounded-sm bg-[color-mix(in_oklch,var(--h)_16%,transparent)] text-(--h)"
-  >
-    <Icon class="size-4" />
-  </span>
-  <div class="min-w-0 flex-1">
-    <div class="flex items-baseline gap-2">
+  <time class="hidden text-xs text-faint tabular-nums desktop:block desktop:pt-[3px]">
+    {timeText(row.at, timeFormat)}
+  </time>
+  <div class="min-w-0">
+    <div class="flex items-center gap-1.5">
+      <Icon class="size-3.5 shrink-0 text-(--h)" />
       <span
         class="min-w-0 flex-1 truncate font-content font-(weight:--display-weight) text-ink {deleted ? 'line-through decoration-faint' : ''}"
       >
         {row.title}
       </span>
-      <span class="shrink-0 text-xs text-faint tabular-nums">{timeText(row.at, timeFormat)}</span>
+      <time class="shrink-0 text-xs text-faint tabular-nums desktop:hidden">
+        {timeText(row.at, timeFormat)}
+      </time>
     </div>
     <div class="font-content text-sm text-muted wrap-anywhere" data-activity-change>
       <span class="font-medium">{row.label}</span>{#if row.detail}<span class="text-faint">{DOT}</span>{row.detail}{/if}

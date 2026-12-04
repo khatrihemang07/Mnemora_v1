@@ -15,13 +15,20 @@ export interface DayHeadingParts {
   title: string;
   /** Only for a day outside `today`'s year. */
   year: string | null;
-  badge: 'Today' | 'Yesterday' | null;
+  badge: 'Today' | 'Yesterday' | 'Tomorrow' | null;
 }
 
 /** The heading of a day on every screen that groups by day: the Journal, Todo, Activity and Sync. */
 export function dayHeading(date: string, today: string): DayHeadingParts {
   const { y, d, part } = dateParts(date);
-  const badge = date === today ? 'Today' : date === addDays(today, -1) ? 'Yesterday' : null;
+  const badge =
+    date === today
+      ? 'Today'
+      : date === addDays(today, -1)
+        ? 'Yesterday'
+        : date === addDays(today, 1)
+          ? 'Tomorrow'
+          : null;
   return {
     title: `${part({ weekday: 'long' })}, ${d} ${part({ month: 'long' })}`,
     year: y === Number(today.slice(0, 4)) ? null : String(y),
@@ -29,7 +36,7 @@ export function dayHeading(date: string, today: string): DayHeadingParts {
   };
 }
 
-/** The colour token for a day's badge or chip: Today and Yesterday each have their own, any other day the Journal hue. */
+/** The colour token for a day's badge or chip: Today and Yesterday each have their own, any other day (Tomorrow too) the Journal hue. */
 export function dayHue(date: string, today: string): string {
   if (date === today) return '--day-today';
   if (date === addDays(today, -1)) return '--day-yesterday';

@@ -2,8 +2,7 @@
   FiltersPanel: what the Filters button opens (a Popover on a desktop, a Sheet on a phone): Kinds
   grouped by Module, Devices and Sources, each a tick list. Kinds that are hidden by default
   (reordered, settings) are there, unticked, with "hidden by default". With no device or source
-  ticked every one shows. `modules` and `dates` add the Module chips and the date choices for the
-  phone, which has no bar of its own for them. Clear puts the Module, kinds, devices and sources back
+  ticked every one shows. `full` adds the Module chips for the phone, which has no bar of its own for them. Clear puts the Module, kinds, devices and sources back
   as they come.
 -->
 <script lang="ts">
@@ -11,9 +10,7 @@
   import { hueOf, moduleLabel } from '../../lib/activity/rows';
   import type { ActivityOptions } from '../../lib/ipc/bindings';
   import Button from '../../lib/ui/Button.svelte';
-  import type { WeekStart } from '../../lib/ui/calendar';
   import FilterChips from '../../lib/ui/FilterChips.svelte';
-  import DatePanel from './DatePanel.svelte';
   import {
     type ActivityFilters,
     activeCount,
@@ -29,14 +26,12 @@
     filters: ActivityFilters;
     options: ActivityOptions;
     onchange: (next: ActivityFilters) => void;
-    /** Show the Module chips and the date choices too (the phone sheet). */
+    /** Show the Module chips too (the phone sheet). */
     full?: boolean;
-    today: string;
-    weekStart: WeekStart;
     /** The sheet's Done button. */
     ondone?: () => void;
   }
-  let { filters, options, onchange, full = false, today, weekStart, ondone }: Props = $props();
+  let { filters, options, onchange, full = false, ondone }: Props = $props();
 
   const groups = $derived(
     options.modules
@@ -109,18 +104,6 @@
       Tick to show only those; with none ticked every device and source shows.
     </p>
   </section>
-
-  {#if full}
-    <section>
-      <h3 class="mb-1.5 text-2xs font-semibold tracking-wide text-faint uppercase">Date</h3>
-      <DatePanel
-        value={filters.range}
-        {today}
-        {weekStart}
-        onpick={(range) => onchange({ ...filters, range })}
-      />
-    </section>
-  {/if}
 
   <div class="sticky bottom-0 flex items-center justify-between gap-2 bg-pop pt-1">
     {#if canClear(filters)}

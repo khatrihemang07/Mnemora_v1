@@ -2,12 +2,16 @@ import { describe, expect, it } from 'vitest';
 import type { ActivityDay, ActivityRowView } from '../../lib/ipc/bindings';
 import {
   dataWithChangedRows,
+  dayIndex,
+  daysAround,
+  daysOf,
   itemsOf,
   localDate,
   mergeDays,
   newerThan,
   removesRows,
   sameRows,
+  withAnchor,
   withChangedRows,
 } from './timeline';
 
@@ -204,5 +208,49 @@ describe('dataWithChangedRows', () => {
     const current = { pages: [page(waiting)], pageParams: [null] };
     expect(dataWithChangedRows(current, page(waiting))).toBe(current);
     expect(dataWithChangedRows(undefined, page(waiting))).toBeUndefined();
+  });
+});
+
+describe('jumping to a day', () => {
+  const base = { modules: [], devices: [], sources: [] };
+
+  it('starts the feed at the day: the question ends there', () => {
+    expect(withAnchor(base, null)).toBe(base);
+    expect(withAnchor(base, '2026-11-20')).toEqual({ ...base, to: '2026-11-20' });
+  });
+
+  it('never reaches past a date range that already ends earlier', () => {
+    expect(withAnchor({ ...base, to: '2026-11-10' }, '2026-11-20').to).toBe('2026-11-10');
+    expect(withAnchor({ ...base, to: '2026-11-30' }, '2026-11-20').to).toBe('2026-11-20');
+  });
+
+  it('reads the month on show and its two neighbours', () => {
+    expect(daysAround('2026-12')).toEqual({ from: '2026-11-01', to: '2027-01-31' });
+    expect(daysAround('2026-03')).toEqual({ from: '2026-02-01', to: '2026-04-30' });
+    expect(daysAround('2028-03').from).toBe('2028-02-01');
+  });
+
+  it('lists the days that have rows, once each', () => {
+    const some = (date: string, n: number) =>
+      day(
+        date,
+        Array.from({ length: n }, (_, i) => row(`${date}${i}`, i)),
+      );
+    expect(
+      daysOf([
+        { days: [some('2026-12-02', 1), some('2026-12-01', 2)] },
+        { days: [some('2026-12-01', 1)] },
+      ]),
+    ).toEqual(['2026-12-02', '2026-12-01']);
+    expect(daysOf([{ days: [some('2026-12-02', 0)] }])).toEqual([]);
+  });
+
+  it('finds the line of a day heading in the drawn list', () => {
+    const items = itemsOf([
+      day('2026-12-02', [row('a', 2 * MIN)]),
+      day('2026-12-01', [row('b', MIN)]),
+    ]);
+    expect(dayIndex(items, '2026-12-01')).toBe(2);
+    expect(dayIndex(items, '2026-11-01')).toBe(-1);
   });
 });

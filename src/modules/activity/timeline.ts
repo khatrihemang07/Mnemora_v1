@@ -1,4 +1,5 @@
-import type { ActivityDay, ActivityRowView } from '../../lib/ipc/bindings';
+import type { ActivityDay, ActivityQuery, ActivityRowView } from '../../lib/ipc/bindings';
+import { addDays, shiftMonth } from '../../lib/ui/calendar';
 import { foldBursts } from './fold';
 
 /** One line of the virtual list: a day's heading, a row, or a burst of one item's rows. */
@@ -163,4 +164,32 @@ export function removesRows(
       if (head.next === null || (oldest !== null && row.key > oldest)) return true;
     }
   return false;
+}
+
+/**
+ * The question for a feed that starts at `anchor` (a day picked in the calendar, `YYYY-MM-DD`): it
+ * ends that day, so only the days from there back are read (like the Journal's window that starts at
+ * a far date). A date range that already ends earlier wins. No anchor: the question as it is.
+ */
+export function withAnchor(query: ActivityQuery, anchor: string | null): ActivityQuery {
+  if (anchor === null) return query;
+  return { ...query, to: query.to && query.to < anchor ? query.to : anchor };
+}
+
+/** The first and last day of `month` (`YYYY-MM`) and the month on each side: what the calendar marks. */
+export function daysAround(month: string): { from: string; to: string } {
+  return { from: `${shiftMonth(month, -1)}-01`, to: addDays(`${shiftMonth(month, 2)}-01`, -1) };
+}
+
+/** The days that have rows in `pages`, newest first, once each. */
+export function daysOf(pages: { days: ActivityDay[] }[]): string[] {
+  const seen = new Set<string>();
+  for (const page of pages)
+    for (const day of page.days) if (day.rows.length > 0) seen.add(day.date);
+  return [...seen];
+}
+
+/** Where a day's heading sits in the drawn list, or -1 when that day is not loaded. */
+export function dayIndex(items: TimelineItem[], date: string): number {
+  return items.findIndex((item) => item.kind === 'day' && item.date === date);
 }

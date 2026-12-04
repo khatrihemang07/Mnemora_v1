@@ -18,12 +18,12 @@
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
   import IconButton from '../../lib/ui/IconButton.svelte';
   import Input from '../../lib/ui/Input.svelte';
+  import SearchRangeChip from '../../lib/ui/SearchRangeChip.svelte';
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import { searchQuery } from './queries';
   import type { JournalSearch } from './search.svelte';
   import { canSearch, hitDomId, moveActive } from './search-state';
-  import SearchRangeChip from './SearchRangeChip.svelte';
-  import SearchResults from './SearchResults.svelte';
+    import SearchResults from './SearchResults.svelte';
 
   interface Props {
     search: JournalSearch;

@@ -5,22 +5,31 @@
   VirtualList draws the rows and asks Rust for the next page just before the end shows. New rows never
   shift what is being read: when the list is at the top they slide in at once, otherwise a "↑ N new"
   pill counts them (the newest page is read again on every change) and takes them in on a click.
+  Rows read like the Journal's Entries (time column, small icon, title). The top bar has a search
+  toggle (⌘F, or /: ActivitySearch, words and a date range, at the top of the column; Esc closes) and
+  a calendar (⌘G: days with Activity are dotted; a day loaded is scrolled to, else the feed restarts
+  at that day, `anchor`, and a "Today" pill brings it back). The pills ("Today", "N new") share the
+  Journal's rail in the gutter beside the column (`RAIL_OUTSIDE`). The Module chips and Filters are
+  one quiet row at the top of the column.
   States: Skeleton rows while loading, "Nothing matches · Clear filters", a first-open explainer card (the first line of the list, so it scrolls away).
 -->
 <script lang="ts">
   import { createInfiniteQuery, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import ArrowUp from '~icons/lucide/arrow-up';
   import History from '~icons/lucide/history';
+  import CalendarDays from '~icons/lucide/calendar-days';
   import Search from '~icons/lucide/search';
   import SlidersHorizontal from '~icons/lucide/sliders-horizontal';
-  import { untrack } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import ActivityRow from '../../lib/activity/ActivityRow.svelte';
   import { activityFocus } from '../../lib/activity/focus.svelte';
   import ItemHistoryPanel from '../../lib/activity/ItemHistoryPanel.svelte';
   import { optionsQuery } from '../../lib/activity/queries';
   import { type ItemRef, type ActivityRowView, commands } from '../../lib/ipc/bindings';
   import { unwrap } from '../../lib/ipc/unwrap';
+  import { hasMod, shortcutLabel } from '../../lib/platform';
   import { readCore } from '../../lib/settings/core';
+  import { RAIL_BASE, RAIL_OUTSIDE } from '../../lib/settings/page-width';
   import { settingsQuery } from '../../lib/settings/queries';
   import { clock } from '../../lib/time/clock.svelte';
   import Button from '../../lib/ui/Button.svelte';
@@ -40,6 +49,8 @@
   import { moduleContext } from '../../shell/module-context';
   import { modules } from '../../shell/registry';
   import { useResolveConflict } from '../../shell/resolve-conflict.svelte';
+  import ActivityCalendar from './ActivityCalendar.svelte';
+  import ActivitySearch from './ActivitySearch.svelte';
   import BurstRow from './BurstRow.svelte';
   import FilterBar from './FilterBar.svelte';
   import {
@@ -52,10 +63,12 @@
     stillThere,
     toQuery,
   } from './filters';
+  import { activityLauncher } from './launcher.svelte';
   import { openPathOf } from './open';
   import { activityHeadQuery, activityListQuery } from './queries';
   import {
     dataWithChangedRows,
+    dayIndex,
     estimate,
     itemsOf,
     localDate,
@@ -65,6 +78,7 @@
     sameRows,
     TOP_PX,
     type TimelineItem,
+    withAnchor,
     withChangedRows,
   } from './timeline';
 
@@ -101,6 +115,7 @@
 
   function change(next: ActivityFilters) {
     filters = next;
+    anchor = null; // another question starts from the newest rows again
     const text = serialize(next);
     // What was typed in the search field is not kept, so a typing pause is not a change to save.
     if (text === saved) return;
@@ -108,7 +123,10 @@
     void commands.settingsSave([{ key: FILTERS_KEY, value: text }]);
   }
 
-  const query = $derived(toQuery(filters, options.data?.kinds ?? [], today));
+  // A day picked in the calendar that is not loaded: the feed restarts at that day.
+  let anchor = $state<string | null>(null);
+  const baseQuery = $derived(toQuery(filters, options.data?.kinds ?? []));
+  const query = $derived(withAnchor(baseQuery, anchor));
   const enabled = $derived(ready && options.isSuccess);
   const list = createInfiniteQuery(() => ({ ...activityListQuery(query), enabled }));
   const head = createQuery(() => ({ ...activityHeadQuery(query), enabled }));
@@ -172,6 +190,7 @@
     );
   });
   function viewed(offset: number) {
+    viewTop = offset;
     away = offset >= TOP_PX;
   }
   function showNew() {
@@ -214,11 +233,101 @@
     if (!asked || !ready) return;
     activityFocus.pending = null;
     filters = { ...NO_FILTERS, item: asked.item, itemTitle: asked.title };
+    anchor = null;
     picked = null;
     pickedKey = null;
   });
 
-  let phone = $state({ search: false, sheet: false });
+  let phone = $state({ sheet: false });
+
+  // Search: the top bar toggle, ⌘F and `/`. Closing drops the words and the range.
+  let searching = $state(false);
+  let searchRef = $state<ReturnType<typeof ActivitySearch> | null>(null);
+  function closeSearch() {
+    searching = false;
+    if (filters.words !== '' || filters.range !== null) change({ ...filters, words: '', range: null });
+  }
+  function toggleSearch() {
+    if (searching) closeSearch();
+    else searching = true;
+  }
+  $effect(() => {
+    if (!activityLauncher.search) return;
+    activityLauncher.search = false;
+    if (untrack(() => searching)) searchRef?.focus();
+    else searching = true;
+  });
+
+  // Dates: the top bar calendar (⌘G) and the Today pill.
+  let calendarOpen = $state(false);
+  let calendarAnchor = $state<HTMLButtonElement | null>(null);
+  let flashDay = $state<string | null>(null);
+  let flashAfterLoad: string | null = null;
+  let flashTimer: ReturnType<typeof setTimeout> | undefined;
+  function flash(date: string) {
+    clearTimeout(flashTimer);
+    flashDay = date;
+    flashTimer = setTimeout(() => (flashDay = null), 1400);
+  }
+  onDestroy(() => clearTimeout(flashTimer));
+
+  /** The day at the top of the view, for the calendar to open on: the nearest heading above it. */
+  let viewTop = $state(0);
+  const dayInView = $derived.by(() => {
+    void viewTop;
+    const at = listRef ? listRef.indexAt(viewTop + 1) : 0;
+    for (let i = Math.min(at, items.length - 1); i >= 0; i -= 1) {
+      const item = items[i];
+      if (item?.kind === 'day') return item.date;
+    }
+    return today;
+  });
+
+  function openCalendar() {
+    calendarOpen = !calendarOpen;
+  }
+  /** Scrolls to a day with Activity: where it is loaded, else the feed restarts at it. */
+  function jumpTo(date: string) {
+    const r = filters.range;
+    // A day outside the date range would show nothing: the range steps aside.
+    if (r && (date < r.from || date > r.to)) filters = { ...filters, range: null };
+    const at = dayIndex(items, date);
+    if (at >= 0 && filters.range === r) {
+      listRef?.scrollToIndex(at);
+      flash(date);
+      return;
+    }
+    if (date === today) {
+      goToToday();
+      return;
+    }
+    flashAfterLoad = date;
+    anchor = date;
+  }
+  // The feed that restarted at a day is in: flash that day's heading.
+  $effect(() => {
+    if (flashAfterLoad === null || !enabled || list.isPending || total === 0) return;
+    const date = flashAfterLoad;
+    flashAfterLoad = null;
+    flash(date);
+  });
+  /** Back to the newest rows, at the top. */
+  function goToToday() {
+    if (anchor !== null) anchor = null;
+    else listRef?.scrollToOffset(0, true);
+  }
+
+  function onkeydown(e: KeyboardEvent) {
+    if (!hasMod(e) || e.shiftKey) return;
+    if (e.code === 'KeyG' || e.key === 'g') {
+      e.preventDefault();
+      openCalendar();
+    } else if (e.code === 'KeyF' || e.key === 'f') {
+      e.preventDefault(); // not the browser's find
+      if (searching) searchRef?.focus();
+      else searching = true;
+    }
+  }
 </script>
 
 {#snippet explainerCard()}
@@ -243,43 +352,62 @@
   </div>
 {/snippet}
 
+<svelte:window {onkeydown} />
+
+{#snippet headerActions()}
+  <IconButton
+    icon={Search}
+    label="Search Activity"
+    shortcut={viewport.isPhone ? undefined : shortcutLabel('F')}
+    aria-pressed={searching}
+    class="phone:size-11"
+    onclick={toggleSearch}
+  />
+  <IconButton
+    bind:ref={calendarAnchor}
+    icon={CalendarDays}
+    label="Go to date"
+    shortcut={viewport.isPhone ? undefined : shortcutLabel('G')}
+    aria-haspopup="dialog"
+    aria-expanded={calendarOpen}
+    class="phone:size-11"
+    onclick={openCalendar}
+  />
+  {#if viewport.isPhone}
+    <IconButton
+      icon={SlidersHorizontal}
+      label="Filters"
+      class="phone:size-11"
+      onclick={() => (phone.sheet = true)}
+    />
+  {/if}
+{/snippet}
+
 <div class="flex h-full min-h-0 selectable" data-activity>
   <div class="flex min-h-0 min-w-0 flex-1 flex-col">
     <!-- Phone shows a large title here; on desktop PageHeader renders nothing and the box collapses. -->
     <div class="shrink-0 px-(--pad) pt-(--pad) empty:hidden">
-    <PageHeader title="Activity" icon={History} hue="--hue-settings">
-      {#snippet actions()}
-        {#if viewport.isPhone}
-          <IconButton
-            icon={Search}
-            label="Search Activity"
-            class="phone:size-11"
-            onclick={() => (phone.search = !phone.search)}
-          />
-          <IconButton
-            icon={SlidersHorizontal}
-            label="Filters"
-            class="phone:size-11"
-            onclick={() => (phone.sheet = true)}
-          />
-        {/if}
-      {/snippet}
-    </PageHeader>
+      <PageHeader title="Activity" icon={History} hue="--hue-settings" actions={headerActions} />
     </div>
 
-    <!-- The filter bar stays in the centred column; the list below scrolls at full width (the
-      scrollbar sits at the window edge) with its own column inside. -->
+    <!-- The search view and the filter row stay in the centred column; the list below scrolls at full
+      width (the scrollbar sits at the window edge) with its own column inside. -->
     <div class="flex min-h-0 flex-1 flex-col">
       <div class="shrink-0 px-(--pad) pb-2 desktop:pt-(--page-top)">
-        <div class="page-column">
-        <FilterBar
-          {filters}
-          options={options.data}
-          {today}
-          weekStart={core.weekStart}
-          onchange={change}
-          bind:phone
-        />
+        <div class="page-column flex flex-col gap-2.5">
+          {#if searching}
+            <ActivitySearch
+              bind:this={searchRef}
+              words={filters.words}
+              range={filters.range}
+              {today}
+              weekStart={core.weekStart}
+              onwords={(words) => change({ ...filters, words })}
+              onrange={(range) => change({ ...filters, range })}
+              onclose={closeSearch}
+            />
+          {/if}
+          <FilterBar {filters} options={options.data} {today} onchange={change} bind:phone />
         </div>
       </div>
 
@@ -289,9 +417,9 @@
         {:else if !enabled || list.isPending}
           <div class="page-column flex flex-col gap-3 px-(--pad) pt-2" data-activity-loading>
             {#each [0, 1, 2, 3, 4, 5] as n (n)}
-              <div class="flex items-start gap-3">
-                <Skeleton class="size-8 shrink-0" />
-                <div class="flex flex-1 flex-col gap-2">
+              <div class="grid gap-2 desktop:grid-cols-[4rem_1fr] desktop:gap-x-3.5">
+                <Skeleton class="hidden h-3 w-10 desktop:block" />
+                <div class="flex flex-col gap-2">
                   <Skeleton class={n % 2 ? 'h-4 w-2/3' : 'h-4 w-1/2'} />
                   <Skeleton class="h-3 w-3/4" />
                 </div>
@@ -307,7 +435,7 @@
               <button
                 type="button"
                 class="cursor-pointer rounded-sm font-semibold text-muted underline-offset-2 hover:underline"
-                onclick={() => change(clearFilters({ ...filters, range: 'any', words: '' }))}
+                onclick={() => change(clearFilters({ ...filters, range: null, words: '' }))}
               >
                 Clear filters
               </button>
@@ -336,14 +464,14 @@
           >
             {#snippet pinned(item)}
               {#if item.kind === 'day'}
-                <DayHeading date={item.date} {today} summary={countLabel(item.count, 'change')} />
+                <DayHeading date={item.date} {today} summary={countLabel(item.count, 'change')} flash={flashDay === item.date} />
               {/if}
             {/snippet}
             {#snippet row(item)}
               {#if item.kind === 'explainer'}
                 {@render explainerCard()}
               {:else if item.kind === 'day'}
-                <DayHeading date={item.date} {today} summary={countLabel(item.count, 'change')} />
+                <DayHeading date={item.date} {today} summary={countLabel(item.count, 'change')} flash={flashDay === item.date} />
               {:else if item.kind === 'burst'}
                 <BurstRow
                   rows={item.rows}
@@ -372,13 +500,24 @@
               {/if}
             {/snippet}
           </VirtualList>
-          {#if fresh > 0 && away}
-            <!-- Inside the column's right edge, not the window's (slice 3c moves it to the gutter rail). -->
-            <div class="pointer-events-none absolute inset-0 z-10 px-(--pad)">
-              <div class="page-column relative h-full">
-                <Pill icon={ArrowUp} class="pointer-events-auto absolute top-2 right-2" onclick={showNew}>
-                  {fresh >= 50 ? '50+' : fresh} new
-                </Pill>
+          {#if away || anchor !== null}
+            <!-- Every floating pill, in the right corner: in the gutter beside the column when the
+              window is wide enough, else inside the column's right edge (RAIL_OUTSIDE). The overlay
+              never takes clicks. "N new" takes the place of "Today": both go to the top. -->
+            <div class="@container pointer-events-none absolute inset-0 z-10 px-(--pad)">
+              <div class="relative page-column h-full">
+                <div class="{RAIL_BASE} {RAIL_OUTSIDE[core.pageWidth]}">
+                  <!-- Below the pinned day heading, so the pill never hides the date. -->
+                  <div class="mt-14 flex flex-col items-[inherit] gap-2">
+                    {#if fresh > 0 && away && anchor === null}
+                      <Pill icon={ArrowUp} class="pointer-events-auto" onclick={showNew}>
+                        {fresh >= 50 ? '50+' : fresh} new
+                      </Pill>
+                    {:else}
+                      <Pill icon={ArrowUp} class="pointer-events-auto" onclick={goToToday}>Today</Pill>
+                    {/if}
+                  </div>
+                </div>
               </div>
             </div>
           {/if}
@@ -401,3 +540,12 @@
     />
   {/if}
 </div>
+<ActivityCalendar
+  bind:open={calendarOpen}
+  anchor={calendarAnchor}
+  {today}
+  weekStart={core.weekStart}
+  highlight={dayInView}
+  query={baseQuery}
+  onshow={jumpTo}
+/>

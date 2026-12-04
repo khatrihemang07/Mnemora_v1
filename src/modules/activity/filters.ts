@@ -1,10 +1,6 @@
 import { moduleLabel } from '../../lib/activity/rows';
 import type { ActivityKind, ActivityOptions, ActivityQuery, ItemRef } from '../../lib/ipc/bindings';
-import { addDays } from '../../lib/ui/calendar';
-import { dayText } from '../../lib/ui/when-grid';
-
-/** The date chip's choices besides one chosen day (`YYYY-MM-DD`). */
-export type RangePreset = 'any' | 'today' | 'yesterday' | '7' | '30';
+import type { SearchRange } from '../../lib/time/search-range';
 
 /** What the Activity page shows, as the person narrowed it. */
 export interface ActivityFilters {
@@ -16,8 +12,8 @@ export interface ActivityFilters {
   devices: string[];
   /** Only these sources; none means every source. */
   sources: string[];
-  /** A preset, or one day `YYYY-MM-DD`. */
-  range: string;
+  /** The search view's date range (the Journal's range chip). Not kept between visits. */
+  range: SearchRange | null;
   /** What the search field holds. Not kept between visits. */
   words: string;
   /** Only this item's rows ("Show only this in the list"). Not kept between visits. */
@@ -33,7 +29,7 @@ export const NO_FILTERS: ActivityFilters = {
   kinds: {},
   devices: [],
   sources: [],
-  range: 'any',
+  range: null,
   words: '',
   item: null,
   itemTitle: '',
@@ -72,7 +68,7 @@ export function activeCount(f: ActivityFilters): number {
 export const canClear = (f: ActivityFilters): boolean =>
   f.module !== MODULE_ALL || activeCount(f) > 0 || f.item !== null;
 
-/** Clear: the Module, kinds, devices, sources and the one item go back to how they come; the date and the search stay. */
+/** Clear: the Module, kinds, devices, sources and the one item go back to how they come; the search view's words and dates stay. */
 export const clearFilters = (f: ActivityFilters): ActivityFilters => ({
   ...NO_FILTERS,
   range: f.range,
@@ -81,51 +77,20 @@ export const clearFilters = (f: ActivityFilters): ActivityFilters => ({
 
 /** Whether anything at all is narrowing the page. */
 export const isFiltered = (f: ActivityFilters): boolean =>
-  canClear(f) || f.range !== 'any' || f.words.trim() !== '';
+  canClear(f) || f.range !== null || f.words.trim() !== '';
 
-/** The first and last day a range covers, `YYYY-MM-DD`, or none for any date. */
-export function rangeDays(range: string, today: string): { from?: string; to?: string } {
-  switch (range) {
-    case 'any':
-      return {};
-    case 'today':
-      return { from: today, to: today };
-    case 'yesterday':
-      return { from: addDays(today, -1), to: addDays(today, -1) };
-    case '7':
-      return { from: addDays(today, -6), to: today };
-    case '30':
-      return { from: addDays(today, -29), to: today };
-    default:
-      return { from: range, to: range };
-  }
-}
-
-/** What the date chip says. */
-export function rangeLabel(range: string, today: string): string {
-  switch (range) {
-    case 'any':
-      return 'Any date';
-    case 'today':
-      return 'Today';
-    case 'yesterday':
-      return 'Yesterday';
-    case '7':
-      return 'Last 7 days';
-    case '30':
-      return 'Last 30 days';
-    default:
-      return dayText(range, today);
-  }
+/** The first and last day a range covers, `YYYY-MM-DD`, or none without a range. */
+export function rangeDays(range: SearchRange | null): { from?: string; to?: string } {
+  return range ? { from: range.from, to: range.to } : {};
 }
 
 /** The question Rust is asked. `kinds` (as `module:kind`) is only sent when some kind was ticked or unticked. */
-export function toQuery(f: ActivityFilters, kinds: ActivityKind[], today: string): ActivityQuery {
+export function toQuery(f: ActivityFilters, kinds: ActivityKind[]): ActivityQuery {
   const query: ActivityQuery = {
     modules: f.module === MODULE_ALL ? [] : [f.module],
     devices: f.devices,
     sources: f.sources,
-    ...rangeDays(f.range, today),
+    ...rangeDays(f.range),
   };
   if (Object.keys(f.kinds).length > 0) query.kinds = kinds.filter((k) => kindOn(f, k)).map(kindKey);
   const words = f.words.trim();
@@ -154,7 +119,7 @@ export function summaryParts(f: ActivityFilters, options: ActivityOptions | unde
 const isStrings = (v: unknown): v is string[] =>
   Array.isArray(v) && v.every((x) => typeof x === 'string');
 
-/** Reads the saved filters (a Device setting holding JSON); anything unreadable is as it comes. */
+/** Reads the saved filters (a Device setting holding JSON); anything unreadable is as it comes. An older save's date is dropped: dates now live in the search view. */
 export function parseSaved(json: unknown): ActivityFilters {
   if (typeof json !== 'string' || json === '') return NO_FILTERS;
   try {
@@ -167,7 +132,7 @@ export function parseSaved(json: unknown): ActivityFilters {
       kinds,
       devices: isStrings(v.devices) ? v.devices : [],
       sources: isStrings(v.sources) ? v.sources : [],
-      range: typeof v.range === 'string' ? v.range : 'any',
+      range: null,
       words: '',
       item: null,
       itemTitle: '',
@@ -177,9 +142,9 @@ export function parseSaved(json: unknown): ActivityFilters {
   }
 }
 
-/** The filters as saved on this device. What was typed in the search field, and the one item, are not kept. */
+/** The filters as saved on this device. What the search view holds (words, date range) and the one item are not kept. */
 export function serialize(f: ActivityFilters): string {
-  const { words: _words, item: _item, itemTitle: _title, ...kept } = f;
+  const { words: _words, range: _range, item: _item, itemTitle: _title, ...kept } = f;
   return JSON.stringify(kept);
 }
 

@@ -26,3 +26,10 @@ export const RAIL_OUTSIDE: Record<PageWidth, string> = {
     '@min-[64.5rem]:right-auto @min-[64.5rem]:left-full @min-[64.5rem]:ml-3 @min-[64.5rem]:items-start',
   wide: '@min-[75rem]:right-auto @min-[75rem]:left-full @min-[75rem]:ml-3 @min-[75rem]:items-start',
 };
+
+/**
+ * The pill rail: one column of floating pills at the column's right edge, inside the column by
+ * default and in the gutter beside it on a wide window (`RAIL_OUTSIDE`). `w-max` keeps a pill from
+ * being squeezed. Used by the Journal and Activity.
+ */
+export const RAIL_BASE = 'absolute inset-y-0 right-0 flex w-max flex-col items-end';

@@ -1,6 +1,8 @@
 <!--
   BurstRow: several changes to one item within ten minutes, folded into one row ("3 changes ·
-  Priority, Due date, Moved") that unfolds under itself. The tags are the first row's Module and, when
+  Priority, Due date, Moved") that unfolds under itself. Laid out like ActivityRow: the newest time in
+  the 4rem left column on a desktop (the span in its tooltip; a phone shows the span at the end of the
+  title line), a small icon before the title. The tags are the first row's Module and, when
   some change came from another device, that device; a Conflict inside is flagged.
 -->
 <script lang="ts">
@@ -42,24 +44,26 @@
   aria-expanded={open}
   data-activity-burst
   {divided}
-  class="flex w-full cursor-pointer items-start gap-3 text-left
+  class="grid w-full cursor-pointer gap-0.5 text-left desktop:grid-cols-[4rem_1fr] desktop:gap-x-3.5
     {conflict ? 'bg-[color-mix(in_oklch,var(--warning)_14%,transparent)]' : ''}"
   style="--h: var({hueOf(newest.item.module)})"
   onclick={ontoggle}
 >
-  <span
-    class="mt-px grid size-8 shrink-0 place-items-center rounded-sm bg-[color-mix(in_oklch,var(--h)_16%,transparent)] text-(--h)"
-  >
-    <BurstIcon class="size-4" />
-  </span>
-  <div class="min-w-0 flex-1">
-    <div class="flex items-baseline gap-2">
+  <time class="hidden text-xs text-faint tabular-nums desktop:block desktop:pt-[3px]" title={span}>
+    {timeText(newest.at, timeFormat)}
+  </time>
+  <div class="min-w-0">
+    <div class="flex items-center gap-1.5">
+      <BurstIcon class="size-3.5 shrink-0 text-(--h)" />
       <span
         class="min-w-0 flex-1 truncate font-content font-(weight:--display-weight) text-ink {deleted ? 'line-through decoration-faint' : ''}"
       >
         {newest.title}
       </span>
-      <span class="shrink-0 text-xs text-faint tabular-nums">{span}</span>
+      <span class="shrink-0 text-xs text-faint tabular-nums desktop:hidden">{span}</span>
+      <ChevronRight
+        class="size-4 shrink-0 text-faint transition-transform duration-(--dur) {open ? 'rotate-90' : ''}"
+      />
     </div>
     <div class="font-content text-sm text-muted wrap-anywhere">
       <span class="font-medium">{rows.length} changes</span><span class="text-faint">{DOT}</span>{labels}
@@ -78,7 +82,4 @@
       </div>
     {/if}
   </div>
-  <ChevronRight
-    class="mt-1 size-4 shrink-0 text-faint transition-transform duration-(--dur) {open ? 'rotate-90' : ''}"
-  />
 </ListRow>

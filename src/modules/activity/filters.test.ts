@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ActivityKind, ActivityOptions } from '../../lib/ipc/bindings';
+import type { SearchRange } from '../../lib/time/search-range';
 import {
   type ActivityFilters,
   activeCount,
@@ -10,7 +11,6 @@ import {
   NO_FILTERS,
   parseSaved,
   rangeDays,
-  rangeLabel,
   serialize,
   setKind,
   stillThere,
@@ -41,6 +41,7 @@ const entryDeleted: ActivityKind = {
 };
 const kinds = [done, edited, reordered, todoDeleted, entryDeleted];
 const TODAY = '2026-12-03';
+const RANGE: SearchRange = { from: '2026-11-27', to: TODAY, preset: 'week' };
 
 const options: ActivityOptions = {
   modules: ['journal', 'todo'],
@@ -82,7 +83,7 @@ describe('hidden by default', () => {
       expect(kindOn(f, settingsKind)).toBe(false);
       expect(kindOn(f, done)).toBe(true);
       expect(activeCount(f)).toBe(0);
-      expect(toQuery(f, [...kinds, settingsKind], TODAY).kinds).toBeUndefined();
+      expect(toQuery(f, [...kinds, settingsKind]).kinds).toBeUndefined();
     }
   });
 });
@@ -98,7 +99,7 @@ describe('a kind shared by two Modules', () => {
 
   it('asks for the other Module’s kind and not this Module’s', () => {
     const f = setKind(NO_FILTERS, todoDeleted, false);
-    const asked = toQuery(f, kinds, TODAY).kinds;
+    const asked = toQuery(f, kinds).kinds;
     expect(asked).toContain('journal:deleted');
     expect(asked).not.toContain('todo:deleted');
   });
@@ -114,14 +115,14 @@ describe('the badge and Clear', () => {
     const f: ActivityFilters = {
       ...NO_FILTERS,
       module: 'todo',
-      range: 'today',
+      range: RANGE,
       words: 'milk',
       kinds: { 'todo:reordered': true },
       devices: ['px'],
       sources: ['widget'],
     };
     expect(activeCount(f)).toBe(3);
-    expect(activeCount({ ...NO_FILTERS, module: 'todo', range: 'today', words: 'x' })).toBe(0);
+    expect(activeCount({ ...NO_FILTERS, module: 'todo', range: RANGE, words: 'x' })).toBe(0);
   });
 
   it('clears the Module, kinds, devices and sources but keeps the date and the search', () => {
@@ -130,14 +131,14 @@ describe('the badge and Clear', () => {
       kinds: { 'todo:done': false },
       devices: ['px'],
       sources: ['widget'],
-      range: '7',
+      range: RANGE,
       words: 'milk',
       item: null,
       itemTitle: '',
     };
     expect(canClear(f)).toBe(true);
     const cleared = clearFilters(f);
-    expect(cleared).toEqual({ ...NO_FILTERS, range: '7', words: 'milk' });
+    expect(cleared).toEqual({ ...NO_FILTERS, range: RANGE, words: 'milk' });
     expect(canClear(cleared)).toBe(false);
     expect(isFiltered(cleared)).toBe(true);
     expect(isFiltered(NO_FILTERS)).toBe(false);
@@ -151,14 +152,14 @@ describe('the badge and Clear', () => {
 
 describe('the question', () => {
   it('asks for everything as it comes with no kinds, so hidden kinds stay out', () => {
-    const q = toQuery(NO_FILTERS, kinds, TODAY);
+    const q = toQuery(NO_FILTERS, kinds);
     expect(q).toEqual({ modules: [], devices: [], sources: [] });
     expect(q.kinds).toBeUndefined();
   });
 
   it('names the ticked kinds once any was changed, a hidden one included when ticked', () => {
     const f = setKind(setKind(NO_FILTERS, reordered, true), edited, false);
-    expect(toQuery(f, kinds, TODAY).kinds).toEqual([
+    expect(toQuery(f, kinds).kinds).toEqual([
       'todo:done',
       'todo:reordered',
       'todo:deleted',
@@ -173,48 +174,46 @@ describe('the question', () => {
       devices: ['px'],
       sources: ['sync'],
       words: '  oat milk ',
-      range: 'yesterday',
+      range: RANGE,
     };
-    expect(toQuery(f, kinds, TODAY)).toEqual({
+    expect(toQuery(f, kinds)).toEqual({
       modules: ['todo'],
       devices: ['px'],
       sources: ['sync'],
       words: 'oat milk',
-      from: '2026-12-02',
-      to: '2026-12-02',
+      from: RANGE.from,
+      to: RANGE.to,
     });
   });
 });
 
 describe('dates', () => {
-  it('turns each preset into days', () => {
-    expect(rangeDays('any', TODAY)).toEqual({});
-    expect(rangeDays('today', TODAY)).toEqual({ from: TODAY, to: TODAY });
-    expect(rangeDays('7', TODAY)).toEqual({ from: '2026-11-27', to: TODAY });
-    expect(rangeDays('30', TODAY)).toEqual({ from: '2026-11-04', to: TODAY });
-    expect(rangeDays('2026-11-30', TODAY)).toEqual({ from: '2026-11-30', to: '2026-11-30' });
+  it('turns the search range into days, and no range into none', () => {
+    expect(rangeDays(null)).toEqual({});
+    expect(rangeDays(RANGE)).toEqual({ from: '2026-11-27', to: TODAY });
   });
 
-  it('labels the chip', () => {
-    expect(rangeLabel('any', TODAY)).toBe('Any date');
-    expect(rangeLabel('30', TODAY)).toBe('Last 30 days');
-    expect(rangeLabel('2026-11-30', TODAY)).toMatch(/Mon 30 Nov/);
+  it('counts a range as narrowing the page, though not as a filter Clear takes off', () => {
+    const f = { ...NO_FILTERS, range: RANGE };
+    expect(isFiltered(f)).toBe(true);
+    expect(canClear(f)).toBe(false);
   });
 });
 
 describe('saved filters', () => {
-  it('round-trips everything but the search words', () => {
+  it('round-trips everything but what the search view holds', () => {
     const f: ActivityFilters = {
       module: 'todo',
       kinds: { 'todo:reordered': true },
       devices: ['px'],
       sources: [],
-      range: '7',
+      range: RANGE,
       words: 'milk',
       item: null,
       itemTitle: '',
     };
-    expect(parseSaved(serialize(f))).toEqual({ ...f, words: '' });
+    expect(parseSaved(serialize(f))).toEqual({ ...f, range: null, words: '' });
+    expect(parseSaved('{"module":"todo","range":"7"}').range).toBeNull();
   });
 
   it('reads nothing, nonsense and the wrong shapes as how it comes', () => {
@@ -258,8 +257,8 @@ describe('showing only one item', () => {
   const only = { ...NO_FILTERS, item: task, itemTitle: 'Pay rent' };
 
   it('asks Rust for that item alone, without the title', () => {
-    expect(toQuery(only, [], '2026-12-03').item).toEqual(task);
-    expect(toQuery(NO_FILTERS, [], '2026-12-03').item).toBeUndefined();
+    expect(toQuery(only, []).item).toEqual(task);
+    expect(toQuery(NO_FILTERS, []).item).toBeUndefined();
   });
 
   it('counts as a filter that Clear takes off', () => {

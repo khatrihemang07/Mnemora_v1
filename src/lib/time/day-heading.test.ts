@@ -19,8 +19,17 @@ describe('dayHeading', () => {
       badge: 'Yesterday',
     });
   });
-  it('treats a future day like any other date', () => {
-    expect(dayHeading('2026-10-21', '2026-10-20').badge).toBeNull();
+  it('badges the day after today Tomorrow, across a month or year too', () => {
+    expect(dayHeading('2026-10-21', '2026-10-20').badge).toBe('Tomorrow');
+    expect(dayHeading('2026-11-01', '2026-10-31').badge).toBe('Tomorrow');
+    expect(dayHeading('2027-01-01', '2026-12-31')).toEqual({
+      title: 'Friday, 1 January',
+      year: '2027',
+      badge: 'Tomorrow',
+    });
+  });
+  it('treats any later future day like any other date', () => {
+    expect(dayHeading('2026-10-22', '2026-10-20').badge).toBeNull();
     expect(dayHeading('2027-01-02', '2026-10-20').year).toBe('2027');
   });
 });
@@ -31,5 +40,6 @@ describe('dayHue', () => {
     expect(dayHue('2026-10-23', '2026-10-24')).toBe('--day-yesterday');
     expect(dayHue('2026-10-22', '2026-10-24')).toBe('--hue-journal');
     expect(dayHue('2026-10-25', '2026-10-24')).toBe('--hue-journal');
+    expect(dayHue('2026-10-26', '2026-10-24')).toBe('--hue-journal');
   });
 });

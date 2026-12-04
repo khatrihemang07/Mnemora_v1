@@ -34,7 +34,7 @@
   import type { Hit } from '../../lib/ipc/bindings';
   import { hasMod, shortcutLabel } from '../../lib/platform';
   import { readCore } from '../../lib/settings/core';
-  import { RAIL_OUTSIDE } from '../../lib/settings/page-width';
+  import { RAIL_BASE, RAIL_OUTSIDE } from '../../lib/settings/page-width';
   import { interceptBack } from '../../lib/router';
   import { moduleContext } from '../../shell/module-context';
   import { useResolveConflict } from '../../shell/resolve-conflict.svelte';
@@ -85,9 +85,6 @@
   const PAGE_ESTIMATE_PX = 70;
   const ENTRY_ESTIMATE_PX = 90;
   const MONTH_ESTIMATE_PX = 52;
-  // The pills live in one rail at the column's right edge: inside the column by default, in the
-  // gutter beside it on a wide window (`RAIL_OUTSIDE`). `w-max` keeps a pill from being squeezed.
-  const RAIL_BASE = 'absolute inset-y-0 right-0 flex w-max flex-col items-end';
   /** Most frames the opening scroll waits for the rows above Today to be measured. */
   const OPEN_SETTLE_FRAMES = 10;
   /** The longest a smooth hop back to Today is waited for before it is corrected (~1s). */
