@@ -436,11 +436,14 @@ fn deleted_items_read_as_deleted_and_stay_out_of_the_lists_and_searches() {
 }
 
 #[test]
-fn the_full_range_is_paged_in_batches_of_100_and_the_journal_fits_in_one() {
+fn the_full_range_is_one_combined_result_up_to_the_cap_and_the_journal_fits_in_one() {
     let (app, _ids) = loaded();
     let whole = format!(r#"{{"from":"{FIRST_DAY}","to":"{TODAY}","modules":"todo","limit":50}}"#);
     let whole_journal = format!(r#"{{"from":"{FIRST_DAY}","to":"{TODAY}","modules":"journal"}}"#);
     let whole_default = format!(r#"{{"from":"{FIRST_DAY}","to":"{TODAY}","modules":"todo"}}"#);
+    // The four results share one Run's prompt budget: the default read of all 195 rows leaves less
+    // than the 16 KB the journal needs, so this call asks for the first 100.
+    let whole_default = whole_default.replace(r#""todo""#, r#""todo","limit":100"#);
     let second_batch = format!(
         r#"{{"from":"{FIRST_DAY}","to":"{TODAY}","modules":"todo","limit":50,"offset":30}}"#
     );
@@ -486,13 +489,10 @@ fn the_full_range_is_paged_in_batches_of_100_and_the_journal_fits_in_one() {
         results[1]
     );
 
-    // The default of 100 rows is over the cap, so the first batch stops where the cap does and says
-    // where the next starts.
-    assert!(results[2].len() < 16 * 1024, "{}", results[2].len());
+    // The first 100 rows are those of the first batches, and the next offset is 100.
     let default = body(&results[2]);
-    let shown = rows_of(&default).len();
-    assert!(shown > 50 && shown < 100, "{}", results[2]);
-    assert_eq!(default["next_offset"], shown, "{}", results[2]);
+    assert_eq!(rows_of(&default).len(), 100, "{}", results[2]);
+    assert_eq!(default["next_offset"], 100, "{}", results[2]);
     assert_eq!(
         rows_of(&default)[..50],
         rows_of(&first)[..],

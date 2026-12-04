@@ -91,10 +91,11 @@ impl Group {
     }
 }
 
-/// The paged fields of a Tool result. The result is the observation line, then its body as JSON on
-/// the next line. None for a result that is not paged, which has no `next_offset`.
+/// The paged fields of a Tool result. The result is an optional lead line, the observation line,
+/// then its body as JSON on the last line. None for a result that is not paged, which has no
+/// `next_offset`.
 fn paged(result: &str) -> Option<Paged> {
-    let (_, json) = result.split_once('\n')?;
+    let (_, json) = result.rsplit_once('\n')?;
     let body: Value = serde_json::from_str(json).ok()?;
     let text = |key: &str| body.get(key).and_then(Value::as_str).map(str::to_owned);
     Some(Paged {

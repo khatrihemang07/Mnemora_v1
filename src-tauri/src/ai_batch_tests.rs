@@ -4,7 +4,6 @@
 //! Tools through the commands, with the clock frozen so every change lands on one local day. No
 //! network.
 
-use mnemora_core::activity::tool::DEFAULT_ROWS;
 use mnemora_harness::scripted::Reply;
 use serde_json::{Value, json};
 
@@ -47,8 +46,8 @@ fn seed_tasks(app: &TestApp, titles: impl Iterator<Item = String>) -> Vec<String
     titles.map(|title| seed_task(app, &title, None)).collect()
 }
 
-/// A row carries its Module, kind, time, line, title, date, status and device, so a full batch of
-/// 100 is over the result cap: the Tool shows as many leading rows as fit and says where the next
+/// A row carries its Module, kind, time, line, title, date, status and device, so a result of 300
+/// rows is over the 48 KB cap: the Tool shows as many leading rows as fit and says where the next
 /// batch starts. These tests ask for 50 rows, which always fit.
 #[test]
 fn a_batch_holds_the_rows_asked_for_and_says_the_list_is_incomplete() {
@@ -79,12 +78,12 @@ fn a_batch_holds_the_rows_asked_for_and_says_the_list_is_incomplete() {
 }
 
 #[test]
-fn the_default_batch_is_cut_to_the_cap_and_following_next_offset_loses_and_repeats_no_row() {
+fn the_default_result_is_cut_to_the_cap_and_following_next_offset_loses_and_repeats_no_row() {
     let app = TestApp::new();
     app.clock().freeze(YESTERDAY_NOON);
-    let seeded = seed_tasks(&app, (0..130).map(|i| format!("Task {i:03}")));
+    let seeded = seed_tasks(&app, (0..320).map(|i| format!("Task {i:03}")));
 
-    // The default is 100 rows, which is over the cap: the first batch stops where the cap does.
+    // The default is 300 rows or 48 KB: 320 Tasks are over it, so the result stops where it does.
     let first = tool_results_in(
         &app,
         ZONE,
@@ -93,10 +92,10 @@ fn the_default_batch_is_cut_to_the_cap_and_following_next_offset_loses_and_repea
             Reply::text(&["Done."]),
         ],
     );
-    assert!(first[0].len() < 16 * 1024, "{}", first[0].len());
+    assert!(first[0].len() <= 48 * 1024, "{}", first[0].len());
     let head = body(&first[0]);
     let shown = rows_of(&head).len();
-    assert!(shown > 0 && shown <= DEFAULT_ROWS, "{}", first[0]);
+    assert!(shown > 100 && shown < 320, "{}", first[0]);
     assert_eq!(head["next_offset"], shown, "{}", first[0]);
 
     let rest = tool_results_in(
@@ -153,11 +152,11 @@ fn a_batch_cut_to_the_result_cap_counts_only_the_rows_it_shows() {
         ],
     );
 
-    assert!(results[0].len() < 16 * 1024, "{}", results[0].len());
+    assert!(results[0].len() <= 48 * 1024, "{}", results[0].len());
     let cut = body(&results[0]);
     let shown = rows_of(&cut).len();
     assert!(
-        shown > 0 && shown < 100,
+        shown > 0 && shown < 130,
         "the cap cut nothing: {}",
         results[0]
     );
@@ -260,8 +259,11 @@ fn the_same_call_with_a_new_offset_is_run_and_not_refused_as_a_repeat() {
         &app,
         ZONE,
         vec![
-            Reply::calls(&[("activity", &format!("{{{DAY}}}"))]),
-            Reply::calls(&[("activity", &format!("{{{DAY},\"offset\":{DEFAULT_ROWS}}}"))]),
+            Reply::calls(&[("activity", &format!("{{{DAY},\"limit\":100}}"))]),
+            Reply::calls(&[(
+                "activity",
+                &format!("{{{DAY},\"limit\":100,\"offset\":100}}"),
+            )]),
             Reply::text(&["Done."]),
         ],
     );

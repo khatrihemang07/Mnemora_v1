@@ -401,7 +401,7 @@ fn counts_cover_each_kind_and_a_kinds_filter_narrows_only_the_rows() {
 }
 
 #[test]
-fn a_long_range_pages_and_a_page_is_cut_to_fit_the_result_cap() {
+fn limit_pages_a_long_range_and_every_row_appears_once_across_the_pages() {
     let app = TestApp::new();
     app.clock().freeze(YESTERDAY_NOON);
     let task = seed_task(&app, "Long diary", None);
@@ -430,10 +430,14 @@ fn a_long_range_pages_and_a_page_is_cut_to_fit_the_result_cap() {
     );
 
     assert!(!first[0].contains("too large"), "{}", first[0]);
-    assert!(first[0].len() < 16 * 1024, "{}", first[0].len());
+    assert!(first[0].len() <= 48 * 1024, "{}", first[0].len());
     let page = body(&first[0]);
     let shown = rows(&page).len();
-    assert!(shown > 0 && shown < 100, "{}", first[0]);
+    assert_eq!(
+        shown, 100,
+        "limit holds the rows of one result: {}",
+        first[0]
+    );
     assert_eq!(page["next_offset"], shown, "{}", first[0]);
     // A day's rows read oldest first: the Task's creation, then its Comments in the order made.
     let page_rows = rows(&page);
@@ -1259,4 +1263,210 @@ fn journal_read_carries_its_activity_and_pages_older_rows_with_activity_offset()
     assert_eq!(older["shown"], 5, "{}", results[1]);
     assert!(older["next_offset"].is_null(), "{}", results[1]);
     assert_eq!(rows(&older)[0]["kind"], "written", "{}", results[1]);
+}
+
+// ---------------------------------------------------------------- auto-fetch, AI rows, hedging
+
+/// A Task with `comments` Comments of 40 words each, all made at `YESTERDAY_NOON`.
+fn diary(app: &TestApp, comments: usize) -> String {
+    app.clock().freeze(YESTERDAY_NOON);
+    let task = seed_task(app, "Long diary", None);
+    for i in 0..comments {
+        let body = format!("Note {i}: {}", "word ".repeat(40));
+        app.invoke::<Value>("todo_comment_add", json!({ "taskId": task, "body": body }))
+            .unwrap();
+    }
+    task
+}
+
+#[test]
+fn one_call_returns_every_row_the_app_can_fetch_under_the_cap_in_one_combined_result() {
+    let app = TestApp::new();
+    diary(&app, 100);
+    let results = tool_results_in(
+        &app,
+        "Europe/London",
+        vec![
+            Reply::calls(&[("activity", r#"{"from":"2026-10-24","to":"2026-10-24"}"#)]),
+            Reply::text(&["Done."]),
+        ],
+    );
+    let result = body(&results[0]);
+    // 101 rows (the Task and its 100 Comments) are over the old 16 KB batch and under 48 KB.
+    assert_eq!(rows(&result).len(), 101, "{}", results[0].len());
+    assert_eq!(result["shown"], 101);
+    assert_eq!(result["total"], 101);
+    assert!(result["next_offset"].is_null());
+    assert!(!results[0].contains("NOT COMPLETE"));
+    assert_eq!(result["days"].as_array().unwrap().len(), 1, "days merged");
+    assert!(results[0].len() > 16 * 1024 && results[0].len() <= 48 * 1024);
+}
+
+#[test]
+fn an_incomplete_result_starts_with_the_not_complete_line_and_the_offset_finishes_it() {
+    let app = TestApp::new();
+    diary(&app, 300);
+    let results = tool_results_in(
+        &app,
+        "Europe/London",
+        vec![
+            Reply::calls(&[("activity", r#"{"from":"2026-10-24","to":"2026-10-24"}"#)]),
+            Reply::text(&["Done."]),
+        ],
+    );
+    let first = &results[0];
+    assert!(first.len() <= 48 * 1024, "{}", first.len());
+    let first_body = body(first);
+    let shown = rows(&first_body).len();
+    assert!(shown > 100 && shown <= 300, "{shown}");
+    let more = 301 - shown;
+    let line = format!("NOT COMPLETE: {more} more, call activity again with offset={shown}");
+    assert!(first.starts_with(&line), "{}", &first[..120]);
+    assert_eq!(first_body["next_offset"], shown);
+    assert_eq!(first_body["total"], 301);
+    // The counts cover the whole range, not the rows shown.
+    assert_eq!(first_body["counts"]["todo"]["commented"], 300);
+
+    let rest = tool_results_in(
+        &app,
+        "Europe/London",
+        vec![
+            Reply::calls(&[(
+                "activity",
+                &format!(r#"{{"from":"2026-10-24","to":"2026-10-24","offset":{shown}}}"#),
+            )]),
+            Reply::text(&["Done."]),
+        ],
+    );
+    assert_eq!(rows(&body(&rest[0])).len(), more, "{}", rest[0].len());
+    assert!(!rest[0].contains("NOT COMPLETE"));
+}
+
+#[test]
+fn results_in_one_run_stay_within_the_prompt_budget() {
+    let app = TestApp::new();
+    diary(&app, 300);
+    let call = ("activity", r#"{"from":"2026-10-24","to":"2026-10-24"}"#);
+    let provider = native(vec![
+        Reply::calls(&[call]),
+        Reply::calls(&[call]),
+        Reply::calls(&[call]),
+        Reply::text(&["Done."]),
+    ]);
+    install(&app, &provider);
+    let events = app.ai_events();
+    let started = ask_in(&app, "What did I close?", "Europe/London");
+    until_end(&events);
+    let entries = payloads(&app, started["conversation_id"].as_str().unwrap());
+    let results: Vec<&str> = entries
+        .iter()
+        .filter(|p| p["kind"] == "tool_result")
+        .map(|p| p["result"].as_str().unwrap())
+        .collect();
+    assert_eq!(results.len(), 3);
+    let total: usize = results.iter().map(|r| r.len()).sum();
+    assert!(total <= 80_000, "{total}");
+    let answer = entries.iter().rev().find(|p| p["kind"] == "assistant");
+    assert_eq!(
+        answer.unwrap()["text"],
+        "Done.",
+        "the Run did not fail as too long"
+    );
+}
+
+#[test]
+fn the_tool_description_names_the_row_cap_the_not_complete_line_and_the_left_out_conversations() {
+    let app = TestApp::new();
+    let provider = native(vec![Reply::text(&["Done."])]);
+    install(&app, &provider);
+    let events = app.ai_events();
+    ask_in(&app, "What changed?", "Europe/London");
+    until_end(&events);
+    let tools = provider.requests()[0].tools.clone();
+    let about = &tools.iter().find(|t| t.name == "activity").unwrap().about;
+    assert!(
+        about.contains(
+            "A result holds up to 300 rows; if it starts with NOT COMPLETE, call again with the offset given before summarising."
+        ),
+        "{about}"
+    );
+    assert!(
+        about.contains("Your own Conversations are left out unless modules includes ai."),
+        "{about}"
+    );
+    assert!(!about.contains("If next_offset is not null"), "{about}");
+}
+
+#[test]
+fn ai_rows_are_left_out_unless_modules_names_ai_or_kinds_names_an_ai_kind() {
+    let app = TestApp::new();
+    app.clock().freeze(YESTERDAY_NOON);
+    seed_task(&app, "Book the dentist", None);
+    let day = r#""from":"2026-10-24","to":"2026-10-24""#;
+    let calls = |extra: &str| ("activity", format!("{{{day}{extra}}}"));
+    let plan = [
+        calls(""),
+        calls(r#","modules":"todo""#),
+        calls(r#","modules":"ai""#),
+        calls(r#","modules":"todo,ai""#),
+        calls(r#","kinds":"asked""#),
+        calls(r#","kinds":"created""#),
+    ];
+    let borrowed: Vec<(&str, &str)> = plan.iter().map(|(n, a)| (*n, a.as_str())).collect();
+    let results = tool_results_in(
+        &app,
+        "Europe/London",
+        vec![Reply::calls(&borrowed), Reply::text(&["Done."])],
+    );
+    let has_ai = |result: &str| {
+        let value = full_body(result);
+        let in_rows = rows(&value).iter().any(|r| r["module"] == "ai");
+        let in_counts = value["counts"].get("ai").is_some();
+        assert_eq!(in_rows, in_counts, "{result}");
+        in_rows
+    };
+    assert!(!has_ai(&results[0]), "default: {}", results[0]);
+    assert!(!has_ai(&results[1]), "modules=todo: {}", results[1]);
+    assert!(has_ai(&results[2]), "modules=ai: {}", results[2]);
+    assert!(has_ai(&results[3]), "modules=todo,ai: {}", results[3]);
+    assert!(has_ai(&results[4]), "kinds=asked: {}", results[4]);
+    assert!(!has_ai(&results[5]), "kinds=created: {}", results[5]);
+    // Its totals leave the Run's own question out too.
+    assert_eq!(full_body(&results[0])["total"], 1, "{}", results[0]);
+}
+
+#[test]
+fn a_zero_call_answer_that_hedges_about_the_data_is_retried_whatever_the_question() {
+    for hedge in [
+        "I couldn't verify any passport updates.",
+        "I can't verify that.",
+        "I don't have anything on it.",
+        "There is no information about it.",
+        "I was unable to find it.",
+        "I'm not able to access it.",
+        "I don't see any passport Task.",
+    ] {
+        let (provider, answer, corrections) = run_question(
+            "Find my passport Task",
+            vec![Reply::text(&[hedge]), Reply::text(&["It is open."])],
+        );
+        assert_eq!(provider.requests().len(), 2, "{hedge}");
+        assert_eq!(answer, "It is open.", "{hedge}");
+        assert_eq!(corrections, json!([NUDGE]), "{hedge}");
+    }
+}
+
+#[test]
+fn a_hedging_answer_is_retried_at_most_once_in_a_run() {
+    let (provider, answer, corrections) = run_question(
+        "Find my passport Task",
+        vec![
+            Reply::text(&["I couldn't verify that."]),
+            Reply::text(&["Still can't verify."]),
+            Reply::text(&["unused"]),
+        ],
+    );
+    assert_eq!(provider.requests().len(), 2);
+    assert_eq!(answer, "Still can't verify.");
+    assert_eq!(corrections, json!([NUDGE]));
 }

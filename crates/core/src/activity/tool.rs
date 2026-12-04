@@ -13,12 +13,29 @@ use super::text::PREVIEW_CHARS;
 use super::{Activity, ItemRef, Query, Row, Status, text};
 use crate::batch::{self, Batch};
 use crate::local_time;
-use crate::tool::{Args, Item, Kind, Output, Param, Spec, Tool, ToolCx, count, cut, number};
+use crate::tool::{
+    Args, Item, Kind, Output, Param, Spec, Tool, ToolCx, body_room, count, cut, number,
+};
 
-/// Rows one batch of the Tool returns by default.
-pub const DEFAULT_ROWS: usize = 100;
-/// The most rows one batch returns.
-pub const MAX_ROWS: i64 = 100;
+/// Rows one result of the Tool holds by default: the app fetches batches itself, following
+/// `next_offset`, until it has this many or [`RESULT_BYTES`] is reached, and gives the Model one
+/// combined result.
+pub const DEFAULT_ROWS: usize = 300;
+/// The most rows one result may hold, whatever `limit` asks.
+pub const MAX_ROWS: i64 = 300;
+/// The most bytes of one result, over [`RESULT_CAP`] (16 KB) because it combines several batches.
+/// Three of these would not fit the Run's prompt budget (`MAX_PROMPT_BYTES`, 100,000 bytes, for the
+/// prompt, the Tool schemas and every Tool result together), so the AI Module hands the Tool the
+/// room that is left in `ToolCx::result_room`, and the cap is the smaller of the two.
+pub const RESULT_BYTES: usize = 48 * 1024;
+/// The least room the Run's prompt budget must have left for a result. Below it the Tool is refused
+/// and the Model answers from what it has read.
+const MIN_ROOM: usize = 4 * 1024;
+/// What the Model reads when the Run has used the room its prompt budget leaves for results.
+const BUDGET_SPENT: &str = "This Run has read as much as it can hold. Answer from what you have already read, and say what is incomplete.";
+/// The Module whose rows the Tool leaves out unless they are asked for: the AI Module's own
+/// Conversations and Saved questions.
+pub const OWN_MODULE: &str = "ai";
 /// Rows of an item's own Activity a read Tool carries.
 pub const ITEM_ROWS: usize = 30;
 
@@ -26,7 +43,7 @@ pub const ITEM_ROWS: usize = 30;
 pub const NAME: &str = "activity";
 
 /// The Tool's description, as the Model reads it.
-const ABOUT: &str = "Everything done in a date range across every Module, as one timeline: each row has id, module, kind, at (HH:MM local), line, title, date (the Page or Due date it touched), status_now (the item's state today, not at this event: open, done, wont or deleted), device and source. Rows are grouped by day, newest day first, oldest first within a day. Filter with modules, kinds, id (one item's story) and words. Counts cover the whole range by module and kind. Reorders and settings are left out unless named in kinds. If next_offset is not null, fetch the next batch before summarising. Each day carries its own counts by kind; check your answer covers them.";
+const ABOUT: &str = "Everything done in a date range across every Module, as one timeline: each row has id, module, kind, at (HH:MM local), line, title, date (the Page or Due date it touched), status_now (the item's state today, not at this event: open, done, wont or deleted), device and source. Rows are grouped by day, newest day first, oldest first within a day. Filter with modules, kinds, id (one item's story) and words. Counts cover the whole range by module and kind. Reorders and settings are left out unless named in kinds. Your own Conversations are left out unless modules includes ai. A result holds up to 300 rows; if it starts with NOT COMPLETE, call again with the offset given before summarising. Each day carries its own counts by kind; check your answer covers them.";
 
 const PARAMS: &[Param] = &[
     Param {
@@ -81,7 +98,7 @@ const PARAMS: &[Param] = &[
             max: MAX_ROWS,
         },
         required: false,
-        about: "Rows in one batch, 100 by default, at most 100.",
+        about: "Rows in one result, 300 by default, at most 300.",
     },
 ];
 
@@ -98,6 +115,9 @@ impl Tool for ActivityTool {
     }
 
     fn run(&self, conn: &Connection, args: &Args, cx: &ToolCx<'_>) -> Output {
+        if cx.result_room < MIN_ROOM {
+            return Output::error(BUDGET_SPENT);
+        }
         let zone = cx.calendar.time_zone.as_str();
         let (from, to) = match bounds(args, zone) {
             Ok(bounds) => bounds,
@@ -118,6 +138,7 @@ impl Tool for ActivityTool {
             .filter(|k| k.hidden)
             .map(|k| k.name)
             .collect();
+        let own = asks_for_own_rows(cx.activity, modules.as_deref(), chosen.as_deref());
         let query = Query {
             from,
             to,
@@ -128,9 +149,12 @@ impl Tool for ActivityTool {
             words: args.text("words").map(str::to_owned),
             ..Query::default()
         };
-        let Ok(rows) = cx.activity.rows(conn, cx.this_device, &query) else {
+        let Ok(mut rows) = cx.activity.rows(conn, cx.this_device, &query) else {
             return Output::error("Activity could not be read just now.");
         };
+        if !own {
+            rows.retain(|r| r.item.module != OWN_MODULE);
+        }
         let counted = |row: &Row| {
             !hidden.contains(row.kind)
                 || chosen
@@ -163,15 +187,22 @@ impl Tool for ActivityTool {
             .map(|(day, time, row)| (day.as_str(), row_json(row, time, cx)))
             .collect();
 
-        let (body, shown) = batch::fit(page.len(), |shown| {
+        // One combined result: as many leading rows as fit the cap, the next batch's worth too.
+        let cap = RESULT_BYTES.min(cx.result_room);
+        let upper = rows_within(&lines, cap);
+        let (body, shown) = batch::fit_within(cap, upper, |shown| {
             let mut body = json!({ "days": days_of(&lines[..shown]), "counts": counts });
             if let Some(fields) = body.as_object_mut() {
                 fields.extend(Batch::new(offset, shown, total).list_fields("changes", None));
             }
             body
         });
+        if shown == 0 && !lines.is_empty() {
+            return Output::error(batch::ROW_TOO_LARGE);
+        }
+        let more = total.saturating_sub(offset + shown);
         let items = items_of(page[..shown].iter().map(|p| p.2), cx.activity);
-        Output::ok(
+        let output = Output::ok(
             body,
             match shown {
                 0 => "Listed activity, none".to_owned(),
@@ -179,7 +210,50 @@ impl Tool for ActivityTool {
             },
             items,
         )
+        .capped(cap);
+        if more > 0 {
+            let next = offset + shown;
+            output.led_by(format!(
+                "NOT COMPLETE: {more} more, call activity again with offset={next}"
+            ))
+        } else {
+            output
+        }
     }
+}
+
+/// Whether the call names the AI Module (`modules`) or one of its kinds (`kinds`), so that its rows
+/// are read.
+fn asks_for_own_rows(
+    activity: &Activity,
+    modules: Option<&[String]>,
+    kinds: Option<&[String]>,
+) -> bool {
+    let named_module = modules.is_some_and(|m| m.iter().any(|x| x == OWN_MODULE));
+    let named_kind = kinds.is_some_and(|chosen| {
+        activity
+            .kinds_by_module()
+            .iter()
+            .filter(|(module, _)| *module == OWN_MODULE)
+            .any(|(_, kind)| chosen.iter().any(|k| k == kind.name))
+    });
+    named_module || named_kind
+}
+
+/// How many leading rows of `lines` their own JSON takes under `cap`, an upper bound for the
+/// batch that also holds the counts and the day groups.
+fn rows_within(lines: &[(&str, Value)], cap: usize) -> usize {
+    let mut room = body_room(cap);
+    let mut kept = 0;
+    for (_, row) in lines {
+        let size = row.to_string().len() + 1;
+        if size > room {
+            break;
+        }
+        room -= size;
+        kept += 1;
+    }
+    kept
 }
 
 /// The instants a `from` and `to` argument cover in `zone`, in UTC milliseconds (end excluded). A

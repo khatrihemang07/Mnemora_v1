@@ -6,7 +6,7 @@
 
 use serde_json::{Map, Value, json};
 
-use crate::tool::{fit_rows, fits, number};
+use crate::tool::{RESULT_CAP, fit_rows, fits_within, number};
 
 /// Bytes of a text one read batch returns (a Task's notes, an Entry's body); the next offset continues it.
 pub const READ_BATCH_BYTES: usize = 8 * 1024;
@@ -113,10 +113,15 @@ pub fn page(
 /// too, so the count steps down until the whole body fits. Returns the body and its count; zero when
 /// even one row does not fit.
 pub fn fit(upper: usize, body: impl Fn(usize) -> Value) -> (Value, usize) {
+    fit_within(RESULT_CAP, upper, body)
+}
+
+/// As [`fit`], for a Tool whose result cap is `cap` bytes.
+pub fn fit_within(cap: usize, upper: usize, body: impl Fn(usize) -> Value) -> (Value, usize) {
     let mut shown = upper;
     loop {
         let built = body(shown);
-        if shown == 0 || fits(&built) {
+        if shown == 0 || fits_within(&built, cap) {
             return (built, shown);
         }
         shown -= 1;

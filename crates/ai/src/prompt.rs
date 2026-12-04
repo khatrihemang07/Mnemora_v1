@@ -33,6 +33,26 @@ const NO_ACCESS: [&str; 9] = [
     "cannot retrieve",
 ];
 
+/// Phrases with which a Model hedges about the data in a reply that called no Tool (apostrophes
+/// straightened, lower case): it could not check, has nothing, or sees nothing. Such a reply is
+/// retried whatever the question was.
+const HEDGES: [&str; 14] = [
+    "couldn't verify",
+    "can't verify",
+    "cannot verify",
+    "unable to verify",
+    "i don't have",
+    "i do not have",
+    "no information",
+    "unable to find",
+    "couldn't find",
+    "can't find",
+    "not able to access",
+    "not able to find",
+    "don't see any",
+    "do not see any",
+];
+
 /// Words that make a question about a period or about what happened (lower case, whole words).
 const TIME_WORDS: [&str; 23] = [
     "today",
@@ -61,12 +81,17 @@ const TIME_WORDS: [&str; 23] = [
 ];
 
 /// Whether the app retries the first Step once, given it made no Tool call and Tools were offered:
-/// the Model's reply claims it has no access to the data, OR the question holds a time word
-/// ("yesterday", "week", a weekday, "happened", "last", and so on). Deliberately blunt: a needless
+/// the Model's reply claims it has no access to the data or hedges about it (see [`HEDGES`]),
+/// whatever the question says, OR the question holds a time word ("yesterday", "week", a weekday,
+/// "happened", "last", and so on). Deliberately blunt: a needless
 /// nudge costs one Step, and a missed one leaves a wrong "no access" answer.
 pub fn wants_retry(question: &str, reply: &str) -> bool {
     let reply = reply.to_lowercase().replace('\u{2019}', "'");
-    if NO_ACCESS.iter().any(|claim| reply.contains(claim)) {
+    if NO_ACCESS
+        .iter()
+        .chain(&HEDGES)
+        .any(|claim| reply.contains(claim))
+    {
         return true;
     }
     question
@@ -178,6 +203,14 @@ mod tests {
             "I couldn\u{2019}t access the tools."
         ));
         assert!(!wants_retry("Find my passport", "It is open."));
+        assert!(wants_retry(
+            "Find my passport",
+            "I couldn\u{2019}t verify any updates."
+        ));
+        assert!(wants_retry(
+            "Find my passport",
+            "I Don't See Any such Task."
+        ));
         assert!(!wants_retry("What changed?", "Done."));
     }
 
