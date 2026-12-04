@@ -505,8 +505,9 @@
               window is wide enough, else inside the column's right edge (PageRail). The overlay
               never takes clicks. "N new" takes the place of "Today": both go to the top. -->
             <PageRail pageWidth={core.pageWidth}>
-                  <!-- Below the pinned day heading, so the pill never hides the date. -->
-                  <div class="mt-14 flex flex-col items-[inherit] gap-2">
+                  <!-- Below the pinned day heading, so the pill never hides the date; on a phone (where the heading
+                    can wrap to two lines) at the bottom of the rail, like the Journal's phone pills. -->
+                  <div class="mt-14 phone:mt-auto phone:mb-8 flex flex-col items-[inherit] gap-2">
                     {#if fresh > 0 && away && anchor === null}
                       <Pill icon={ArrowUp} class="pointer-events-auto" onclick={showNew}>
                         {fresh >= 50 ? '50+' : fresh} new

@@ -35,12 +35,12 @@
       <Button
         variant="ghost"
         size="sm"
-        class="phone:h-11 phone:min-w-11 phone:px-0"
+        class="phone:h-8 phone:min-w-8 phone:px-0"
         disabled={alone}
         aria-label="Sync now"
         onclick={() => void commands.syncNow()}
       >
-        <RefreshCw class="size-3.5 phone:size-5" />
+        <RefreshCw class="size-3.5 phone:size-4" />
         <span class="phone:sr-only">Sync now</span>
       </Button>
     {/snippet}
