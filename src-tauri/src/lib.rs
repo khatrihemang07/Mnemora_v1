@@ -163,6 +163,7 @@ macro_rules! specta_builder_for {
 }
 
 mod activity;
+mod activity_notifier;
 #[cfg(test)]
 mod activity_tests;
 mod ai;
@@ -567,7 +568,7 @@ pub(crate) fn watch_change_log<R: tauri::Runtime>(
     handle: tauri::AppHandle<R>,
 ) -> Result<(), mnemora_core::error::AppError> {
     let changes = sync.local_changes();
-    let activity = activity::Notifier::new(handle);
+    let activity = activity_notifier::Notifier::for_app(handle);
     db::on_change_log_write(conn, move || {
         changes.notify_one();
         activity.notify();

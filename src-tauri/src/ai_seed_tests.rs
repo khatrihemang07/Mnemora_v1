@@ -42,12 +42,7 @@ fn tool_body(args: &Value, conn: &Connection) -> Value {
         today: "2026-10-25".to_owned(),
         time_zone: ZONE.to_owned(),
     };
-    let activity = Activity::new(
-        crate::modules()
-            .iter()
-            .filter_map(|m| m.activity())
-            .collect(),
-    );
+    let activity = Activity::of_modules(&crate::modules());
     let this_device = mnemora_core::hlc::device_id(conn).unwrap();
     let names = |_: &str| "This device".to_owned();
     tool.run(

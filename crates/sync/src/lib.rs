@@ -47,7 +47,7 @@ pub mod transport;
 mod vector;
 mod wire;
 
-use mnemora_core::activity::Describer;
+use mnemora_core::activity::Lender;
 use mnemora_core::db::migrate::MigrationReport;
 use mnemora_core::device::DeviceStore;
 use mnemora_core::error::{AppError, AppResult, ErrorCode};
@@ -169,7 +169,7 @@ impl Module for SyncModule {
     }
 
     /// Conflicts and automatic decisions, as rows on the item they are about (not the Sync log).
-    fn activity(&self) -> Option<Box<dyn Describer>> {
+    fn activity_lender(&self) -> Option<Box<dyn Lender>> {
         Some(Box::new(activity_rows::SyncRows))
     }
 

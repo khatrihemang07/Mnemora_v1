@@ -4,10 +4,13 @@
 //! nets out undos and applies the filters. The raw log never leaves Rust.
 
 pub mod engine;
+pub mod options;
 pub mod page;
+pub mod record;
 pub mod summary;
 pub mod text;
 pub mod tool;
+pub mod view;
 
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
@@ -18,9 +21,10 @@ use crate::hlc;
 
 pub use engine::{Activity, Query};
 pub use page::{Cursor, Page, page};
+pub use record::{ALREADY_EXISTED, Standing, advance, is_deleted};
 
 /// A Task, List or Entry: what a row is about, and what a History shows.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, specta::Type)]
 pub struct ItemRef {
     /// The owning Module's id.
     pub module: String,
@@ -119,26 +123,28 @@ pub trait Describer: Send + Sync {
     fn logs_under_own_id(&self) -> bool {
         true
     }
+}
 
-    /// For a describer whose records are about other Modules' items (Sync's Conflicts and
-    /// automatic decisions): the Modules its rows sit under. Such a describer has no Module of
-    /// its own on the page; it adds rows to the items of these. Empty for a Module's own.
-    fn lends_to(&self) -> &'static [&'static str] {
-        &[]
-    }
+/// How a Module that owns no items of its own adds rows to other Modules' items (Sync's
+/// Conflicts and automatic decisions). It has no Module of its own on the page: it adds rows to
+/// the items of the Modules it lends to, which read as those Modules' own rows do.
+pub trait Lender: Send + Sync {
+    /// The Module's id: what its records are logged under.
+    fn module(&self) -> &'static str;
 
-    /// For a lending describer: the record (entity and id) `rec` is about. The engine resolves
-    /// it to an item through the owning Module's `item_of`, so the row lands in that Module.
-    fn target_of(&self, _rec: &EntityRecord) -> Option<(String, String)> {
-        None
-    }
+    /// Every kind of row it adds. They are listed under each Module it lends to.
+    fn kinds(&self) -> &'static [KindSpec];
 
-    /// For a lending describer: its rows about `item`, which another Module owns. They read as
-    /// that Module's own rows do; the engine gives them the item's current title, status and
-    /// link. Empty by default.
-    fn describe_on(&self, _conn: &Connection, _item: &ItemRef) -> AppResult<Vec<Row>> {
-        Ok(Vec::new())
-    }
+    /// The Modules its rows sit under.
+    fn lends_to(&self) -> &'static [&'static str];
+
+    /// The record (entity and id) `rec` is about. The engine resolves it to an item through the
+    /// owning Module's `item_of`, so the row lands in that Module.
+    fn target_of(&self, rec: &EntityRecord) -> Option<(String, String)>;
+
+    /// Its rows about `item`, which another Module owns. The engine gives them the item's
+    /// current title, status and link.
+    fn describe_on(&self, conn: &Connection, item: &ItemRef) -> AppResult<Vec<Row>>;
 }
 
 const TOKEN_OPEN: char = '\u{27E6}';

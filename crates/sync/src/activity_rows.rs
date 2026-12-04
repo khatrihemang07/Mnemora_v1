@@ -11,7 +11,7 @@
 
 use mnemora_core::activity::device_token;
 use mnemora_core::activity::text::text_of;
-use mnemora_core::activity::{Describer, ItemRef, KindSpec, Row, Status};
+use mnemora_core::activity::{ItemRef, KindSpec, Lender, Row};
 use mnemora_core::changelog::{self, EntityRecord, Record, Source};
 use mnemora_core::error::AppResult;
 use rusqlite::Connection;
@@ -41,7 +41,7 @@ const LENDS_TO: &[&str] = &["journal", "todo", "ai", "settings"];
 /// Sync's describer of Conflicts and automatic decisions.
 pub(crate) struct SyncRows;
 
-impl Describer for SyncRows {
+impl Lender for SyncRows {
     fn module(&self) -> &'static str {
         MODULE_ID
     }
@@ -52,10 +52,6 @@ impl Describer for SyncRows {
 
     fn lends_to(&self) -> &'static [&'static str] {
         LENDS_TO
-    }
-
-    fn item_of(&self, _rec: &EntityRecord) -> Option<ItemRef> {
-        None
     }
 
     fn target_of(&self, rec: &EntityRecord) -> Option<(String, String)> {
@@ -70,10 +66,6 @@ impl Describer for SyncRows {
         let target = text_of(snapshot, "target").filter(|t| !t.is_empty())?;
         let id = text_of(snapshot, "target_id").filter(|t| !t.is_empty())?;
         Some((target.to_owned(), id.to_owned()))
-    }
-
-    fn describe(&self, _conn: &Connection, _item: &ItemRef) -> AppResult<Vec<Row>> {
-        Ok(Vec::new())
     }
 
     fn describe_on(&self, conn: &Connection, item: &ItemRef) -> AppResult<Vec<Row>> {
@@ -95,12 +87,6 @@ fn ids(conn: &Connection, table: &str, target_id: &str) -> AppResult<Vec<String>
     Ok(found.collect::<Result<_, _>>()?)
 }
 
-/// A device as a line names it: its id as a token the screen fills with the name (see
-/// `device_token`), so the row reads the same on every device whatever each one calls the others.
-fn who(device: &str) -> String {
-    device_token(device)
-}
-
 /// A row of `record`, to be filled with the item's standing by the engine.
 fn row(
     item: &ItemRef,
@@ -110,23 +96,8 @@ fn row(
     conflict: Option<String>,
 ) -> Row {
     Row {
-        item: item.clone(),
-        kind,
-        at: record.at,
-        clock: record.clock,
-        record: record.origin.clone(),
-        undo_of: None,
-        line,
-        excerpt: None,
-        title: String::new(),
-        date: None,
-        status: Status::None,
-        device: record.device.clone(),
-        source: record.source.as_deref().and_then(Source::parse),
-        existed: false,
-        backfilled: record.backfilled,
-        link: None,
         conflict,
+        ..Row::of_record(item, record, kind, line)
     }
 }
 
@@ -156,10 +127,10 @@ fn conflict_rows(conn: &Connection, item: &ItemRef, id: &str) -> AppResult<Vec<R
     )];
     let kept = match stored.resolution.as_deref() {
         Some(r) if r == Resolution::KeptThis.as_str() => {
-            Some(format!("Kept {}’s", who(&stored.a_device)))
+            Some(format!("Kept {}’s", device_token(&stored.a_device)))
         }
         Some(r) if r == Resolution::KeptOther.as_str() => {
-            Some(format!("Kept {}’s", who(&stored.b_device)))
+            Some(format!("Kept {}’s", device_token(&stored.b_device)))
         }
         Some(r) if r == Resolution::Merged.as_str() => Some("Merged both versions".to_owned()),
         _ => None,
@@ -194,7 +165,7 @@ fn auto_row(conn: &Connection, item: &ItemRef, id: &str) -> AppResult<Option<Row
     else {
         return Ok(None);
     };
-    let Some(line) = activity_line(conn, &stored, &who)? else {
+    let Some(line) = activity_line(conn, &stored, &device_token)? else {
         return Ok(None);
     };
     let mut made = row(item, &first, "auto_resolved", line, None);
@@ -204,7 +175,7 @@ fn auto_row(conn: &Connection, item: &ItemRef, id: &str) -> AppResult<Option<Row
 
 #[cfg(test)]
 mod tests {
-    use mnemora_core::activity::{Activity, Devices, Query};
+    use mnemora_core::activity::{Activity, Describer, Devices, Query};
     use mnemora_core::changelog::{Change, ChangeOp};
     use mnemora_core::db::{self, migrate};
     use mnemora_core::hlc;
@@ -258,8 +229,8 @@ mod tests {
                 module: "settings",
                 entity: "setting",
             }),
-            Box::new(SyncRows),
         ])
+        .with_lenders(vec![Box::new(SyncRows)])
     }
 
     fn migrated() -> Connection {

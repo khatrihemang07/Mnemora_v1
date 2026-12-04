@@ -7,8 +7,8 @@ use serde_json::Value;
 
 use super::ENTITY;
 use crate::activity::text::excerpt;
-use crate::activity::{Describer, ItemRef, KindSpec, Row, Status};
-use crate::changelog::{self, EntityRecord, Source};
+use crate::activity::{Describer, ItemRef, KindSpec, Row};
+use crate::changelog::{self, EntityRecord};
 use crate::error::AppResult;
 
 /// The Module id Settings rows sit under.
@@ -59,23 +59,8 @@ impl Describer for SettingsActivity {
                 continue;
             }
             rows.push(Row {
-                item: item.clone(),
-                kind: "settings",
-                at: record.at,
-                clock: record.clock,
-                record: record.origin.clone(),
-                undo_of: record.undo_of.clone(),
-                line: line_of(key, &value),
-                excerpt: None,
                 title: title.clone(),
-                date: None,
-                status: Status::None,
-                device: record.device.clone(),
-                source: record.source.as_deref().and_then(Source::parse),
-                existed: false,
-                backfilled: record.backfilled,
-                link: None,
-                conflict: None,
+                ..Row::of_record(item, &record, "settings", line_of(key, &value))
             });
             before = value;
         }
@@ -136,7 +121,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::changelog::{Mark, marked};
+    use crate::changelog::{Mark, Source, marked};
     use crate::db::{self, migrate};
     use crate::module::CoreModule;
     use crate::settings;

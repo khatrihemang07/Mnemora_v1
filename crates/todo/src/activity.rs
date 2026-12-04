@@ -5,11 +5,13 @@
 //! them. Task and Comment text never reaches a log line.
 
 use mnemora_core::activity::text::{EXCERPT_CHARS, excerpt, text_of};
-use mnemora_core::activity::{Describer, ItemRef, KindSpec, Row, Status};
-use mnemora_core::changelog::{self, EntityRecord, Record, Source};
+use mnemora_core::activity::{
+    Describer, ItemRef, KindSpec, Row, Standing, Status, advance, is_deleted,
+};
+use mnemora_core::changelog::{self, EntityRecord, Record};
 use mnemora_core::error::AppResult;
 use rusqlite::Connection;
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 use crate::comment_service::ENTITY as COMMENT;
 use crate::history::{self, Step};
@@ -129,64 +131,10 @@ impl Describer for TodoActivity {
     }
 }
 
-/// What a row takes from the item it is about.
-struct Standing {
-    item: ItemRef,
-    title: String,
-    status: Status,
-    link: Option<String>,
-}
-
-impl Standing {
-    /// The row of one change of a record. A back-filled `create` is "Already existed", dated
-    /// when the item came to exist.
-    fn row(
-        &self,
-        record: &Record,
-        kind: &'static str,
-        line: String,
-        excerpt: Option<String>,
-        date: Option<String>,
-    ) -> Row {
-        let existed = record.backfilled && record.op == "create";
-        Row {
-            item: self.item.clone(),
-            kind,
-            at: if existed {
-                record.existed_at.unwrap_or(record.at)
-            } else {
-                record.at
-            },
-            clock: record.clock,
-            record: record.origin.clone(),
-            undo_of: record.undo_of.clone(),
-            line: if existed {
-                "Already existed".to_owned()
-            } else {
-                line
-            },
-            excerpt,
-            title: self.title.clone(),
-            date,
-            status: self.status,
-            device: record.device.clone(),
-            source: record.source.as_deref().and_then(Source::parse),
-            existed,
-            backfilled: record.backfilled,
-            link: self.link.clone(),
-            conflict: None,
-        }
-    }
-}
-
 /// The occurrence a repeating Task leaves behind on completion. It is created already done, and
 /// its completion is the series' own row (the `tick` on the series), so its creation adds none.
 fn is_occurrence_copy(record: &Record) -> bool {
     record.op == "create" && text_of(&record.snapshot, "repeat_of").is_some()
-}
-
-fn is_deleted(state: &Value) -> bool {
-    state.get("deleted_at").is_some_and(|v| !v.is_null())
 }
 
 fn task_rows(conn: &Connection, item: &ItemRef) -> AppResult<Vec<Row>> {
@@ -238,23 +186,10 @@ fn record_rows(standing: &Standing, record: &Record, step: &Step) -> Vec<Row> {
             Some(standing.row(record, kind, line.text.clone(), None, due.clone()))
         })
         .collect();
-    if rows.is_empty() && step.order_changed && record.source.as_deref() != Some("automatic") {
+    if rows.is_empty() && step.order_changed && !record.is_automatic() {
         rows.push(standing.row(record, "reordered", "Reordered".to_owned(), None, due));
     }
     rows
-}
-
-/// The Comment's state after `record`: its own fields over what came before.
-fn advance(state: &Value, record: &Record) -> Value {
-    let Some(fields) = &record.fields else {
-        return record.snapshot.clone();
-    };
-    let mut next = match state {
-        Value::Object(map) => map.clone(),
-        _ => Map::new(),
-    };
-    next.extend(fields.iter().map(|(k, v)| (k.clone(), v.clone())));
-    Value::Object(next)
 }
 
 /// The rows of one Comment, on its Task.
@@ -330,7 +265,7 @@ fn list_rows(conn: &Connection, item: &ItemRef) -> AppResult<Vec<Row>> {
             }
         } else {
             match (is_deleted(old), is_deleted(new)) {
-                (false, true) if record.source.as_deref() == Some("automatic") => {
+                (false, true) if record.is_automatic() => {
                     push(
                         "list_merged",
                         "Merged into the List of the same name".to_owned(),
@@ -364,7 +299,7 @@ fn list_rows(conn: &Connection, item: &ItemRef) -> AppResult<Vec<Row>> {
 
 #[cfg(test)]
 mod tests {
-    use mnemora_core::changelog::{Mark, marked};
+    use mnemora_core::changelog::{Mark, Source, marked};
     use mnemora_core::db::{self, migrate};
     use mnemora_core::module::CoreModule;
 

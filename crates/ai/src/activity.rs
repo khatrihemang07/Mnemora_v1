@@ -8,12 +8,14 @@
 //! logged and never appear. A question's text is the row's excerpt, never a log line.
 
 use mnemora_core::activity::text::{EXCERPT_CHARS, excerpt, text_of};
-use mnemora_core::activity::{Describer, ItemRef, KindSpec, Row, Status};
-use mnemora_core::changelog::{self, EntityRecord, Record, Source};
+use mnemora_core::activity::{
+    Describer, ItemRef, KindSpec, Row, Standing, Status, advance, is_deleted,
+};
+use mnemora_core::changelog::{self, EntityRecord, Record};
 use mnemora_core::error::AppResult;
 use mnemora_harness::StopReason;
 use rusqlite::Connection;
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 use crate::MODULE_ID;
 use crate::sync::{CONVERSATION, ENTRY, SAVED};
@@ -90,48 +92,6 @@ impl Describer for AiActivity {
     }
 }
 
-/// What a row takes from the item it is about.
-struct Standing {
-    item: ItemRef,
-    title: String,
-    status: Status,
-}
-
-impl Standing {
-    fn row(
-        &self,
-        record: &Record,
-        kind: &'static str,
-        line: String,
-        excerpt: Option<String>,
-    ) -> Row {
-        let existed = record.backfilled && record.op == "create";
-        Row {
-            item: self.item.clone(),
-            kind,
-            at: if existed {
-                record.existed_at.unwrap_or(record.at)
-            } else {
-                record.at
-            },
-            clock: record.clock,
-            record: record.origin.clone(),
-            undo_of: record.undo_of.clone(),
-            line,
-            excerpt,
-            title: self.title.clone(),
-            date: None,
-            status: self.status,
-            device: record.device.clone(),
-            source: record.source.as_deref().and_then(Source::parse),
-            existed,
-            backfilled: record.backfilled,
-            link: Some(link_of(&self.item)),
-            conflict: None,
-        }
-    }
-}
-
 /// Where opening an item goes: the AI page with the Conversation shown (a Saved question has no
 /// page of its own, so it opens the AI page).
 fn link_of(item: &ItemRef) -> String {
@@ -140,24 +100,6 @@ fn link_of(item: &ItemRef) -> String {
     } else {
         "mnemora://ai".to_owned()
     }
-}
-
-fn is_deleted(state: &Value) -> bool {
-    state.get("deleted_at").is_some_and(|v| !v.is_null())
-}
-
-/// The state after `record`: its own fields over what came before, or its snapshot when it has
-/// no fields.
-fn advance(state: &Value, record: &Record) -> Value {
-    let Some(fields) = &record.fields else {
-        return record.snapshot.clone();
-    };
-    let mut next = match state {
-        Value::Object(map) => map.clone(),
-        _ => Map::new(),
-    };
-    next.extend(fields.iter().map(|(k, v)| (k.clone(), v.clone())));
-    Value::Object(next)
 }
 
 /// The states a log goes through, one per record.
@@ -285,6 +227,7 @@ fn conversation_rows(conn: &Connection, item: &ItemRef) -> AppResult<Vec<Row>> {
         } else {
             Status::None
         },
+        link: Some(link_of(item)),
     };
     let mut rows = Vec::new();
     let mut old = &Value::Null;
@@ -298,10 +241,10 @@ fn conversation_rows(conn: &Connection, item: &ItemRef) -> AppResult<Vec<Row>> {
                     excerpt(from, TITLE_QUOTE),
                     excerpt(to, TITLE_QUOTE)
                 );
-                rows.push(standing.row(record, "conversation_renamed", line, None));
+                rows.push(standing.row(record, "conversation_renamed", line, None, None));
             }
             if !is_deleted(old) && is_deleted(new) {
-                rows.push(standing.row(record, "conversation_deleted", "Deleted".to_owned(), None));
+                rows.push(standing.row(record, "conversation_deleted", "Deleted".to_owned(), None, None));
             }
         }
         old = new;
@@ -316,12 +259,13 @@ fn conversation_rows(conn: &Connection, item: &ItemRef) -> AppResult<Vec<Row>> {
         };
         let line = format!("Asked · {}", outcome_of(&all, at).word());
         let quoted = Some(excerpt(text, EXCERPT_CHARS));
-        rows.push(standing.row(&record, "asked", line, quoted));
+        rows.push(standing.row(&record, "asked", line, quoted, None));
         if is_branch(&all, at) {
             rows.push(standing.row(
                 &record,
                 "branched",
                 "Branched · from an earlier answer".to_owned(),
+                None,
                 None,
             ));
         }
@@ -343,6 +287,7 @@ fn saved_rows(conn: &Connection, item: &ItemRef) -> AppResult<Vec<Row>> {
         } else {
             Status::None
         },
+        link: Some(link_of(item)),
     };
     let mut rows = Vec::new();
     let mut old = &Value::Null;
@@ -354,6 +299,7 @@ fn saved_rows(conn: &Connection, item: &ItemRef) -> AppResult<Vec<Row>> {
                     "saved_question_added",
                     "Saved a question".to_owned(),
                     None,
+                    None,
                 ));
             }
         } else {
@@ -363,6 +309,7 @@ fn saved_rows(conn: &Connection, item: &ItemRef) -> AppResult<Vec<Row>> {
                     "saved_question_edited",
                     "Edited a saved question".to_owned(),
                     None,
+                    None,
                 ));
             }
             if !is_deleted(old) && is_deleted(new) {
@@ -370,6 +317,7 @@ fn saved_rows(conn: &Connection, item: &ItemRef) -> AppResult<Vec<Row>> {
                     record,
                     "saved_question_removed",
                     "Removed a saved question".to_owned(),
+                    None,
                     None,
                 ));
             }
@@ -381,7 +329,7 @@ fn saved_rows(conn: &Connection, item: &ItemRef) -> AppResult<Vec<Row>> {
 
 #[cfg(test)]
 mod tests {
-    use mnemora_core::changelog::{Mark, marked};
+    use mnemora_core::changelog::{Mark, Source, marked};
     use mnemora_core::db::{self, migrate};
     use mnemora_core::module::CoreModule;
 
@@ -732,5 +680,38 @@ mod tests {
             .find(|r| r.kind == "conversation_renamed")
             .unwrap();
         assert_eq!(renamed.source, Some(Source::Automatic));
+    }
+
+    #[test]
+    fn a_back_filled_question_and_saved_question_already_existed_when_they_were_made() {
+        let conn = migrated();
+        conversation(&conn, "c", "t");
+        entry(&conn, "c", "q1", None, &ask("one"), 10);
+        let saved = saved::create(&conn, "What is overdue?", 10).unwrap();
+        conn.execute(
+            "UPDATE change_log SET backfilled = 1, existed_at = 1000",
+            [],
+        )
+        .unwrap();
+        let asked = rows_of(&conn, "c");
+        let asked = asked.iter().find(|r| r.kind == "asked").unwrap();
+        assert_eq!(
+            (asked.line.as_str(), asked.existed, asked.at),
+            ("Already existed", true, 1000)
+        );
+        let added = AiActivity
+            .describe(
+                &conn,
+                &ItemRef {
+                    module: MODULE_ID.into(),
+                    entity: SAVED_ITEM.into(),
+                    id: saved.id,
+                },
+            )
+            .unwrap();
+        assert_eq!(
+            (added[0].line.as_str(), added[0].existed, added[0].at),
+            ("Already existed", true, 1000)
+        );
     }
 }

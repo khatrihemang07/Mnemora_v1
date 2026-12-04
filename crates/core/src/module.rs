@@ -4,7 +4,7 @@ use rusqlite::Connection;
 use rusqlite_migration::{M, Migrations};
 use serde_json::json;
 
-use crate::activity::Describer;
+use crate::activity::{Describer, Lender};
 use crate::db::migrate::MigrationReport;
 use crate::device::DeviceStore;
 use crate::error::{AppError, AppResult, ErrorCode};
@@ -76,6 +76,12 @@ pub trait Module: Send + Sync {
     /// How this Module's change-log records read as Activity. None by default: a Module that has
     /// none adds nothing to the Activity page.
     fn activity(&self) -> Option<Box<dyn Describer>> {
+        None
+    }
+
+    /// For a Module that owns no items but adds rows to other Modules' (Sync's Conflicts and
+    /// automatic decisions): how its records read as rows on those items. None by default.
+    fn activity_lender(&self) -> Option<Box<dyn Lender>> {
         None
     }
 

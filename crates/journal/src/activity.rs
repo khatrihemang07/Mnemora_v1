@@ -9,12 +9,14 @@
 use mnemora_core::activity::text::{
     EXCERPT_CHARS, PREVIEW_CHARS, changed_passage, day_text, excerpt, preview, text_of,
 };
-use mnemora_core::activity::{Describer, ItemRef, KindSpec, Row, Status};
-use mnemora_core::changelog::{self, EntityRecord, Record, Source};
+use mnemora_core::activity::{
+    Describer, ItemRef, KindSpec, Row, Standing, Status, advance, is_deleted,
+};
+use mnemora_core::changelog::{self, EntityRecord, Record};
 use mnemora_core::error::AppResult;
 use mnemora_core::search::plain;
 use rusqlite::Connection;
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 use crate::MODULE_ID;
 use crate::service::{EDIT_GRACE_MS, ENTITY};
@@ -96,54 +98,20 @@ impl Describer for EntryActivity {
         } else {
             Status::None
         };
+        let standing = Standing {
+            item: item.clone(),
+            title,
+            status,
+            link: None,
+        };
         let mut rows = Vec::new();
         for (record, (old, new)) in records.iter().zip(&steps) {
             for (kind, line, excerpt, date) in changes(record, old, new) {
-                rows.push(Row {
-                    item: item.clone(),
-                    kind,
-                    at: if record.backfilled {
-                        record.existed_at.unwrap_or(record.at)
-                    } else {
-                        record.at
-                    },
-                    clock: record.clock,
-                    record: record.origin.clone(),
-                    undo_of: record.undo_of.clone(),
-                    line,
-                    excerpt,
-                    title: title.clone(),
-                    date,
-                    status,
-                    device: record.device.clone(),
-                    source: record.source.as_deref().and_then(Source::parse),
-                    existed: record.backfilled && kind == "written",
-                    backfilled: record.backfilled,
-                    link: None,
-                    conflict: None,
-                });
+                rows.push(standing.row(record, kind, line, excerpt, date));
             }
         }
         Ok(rows)
     }
-}
-
-/// The Entry as it stands after `record`: the record's own fields over what came before, or its
-/// snapshot when it has no fields (a record from before Sync).
-fn advance(state: &Value, record: &Record) -> Value {
-    let Some(fields) = &record.fields else {
-        return record.snapshot.clone();
-    };
-    let mut next = match state {
-        Value::Object(map) => map.clone(),
-        _ => Map::new(),
-    };
-    next.extend(fields.iter().map(|(k, v)| (k.clone(), v.clone())));
-    Value::Object(next)
-}
-
-fn is_deleted(state: &Value) -> bool {
-    state.get("deleted_at").is_some_and(|v| !v.is_null())
 }
 
 fn words(state: &Value) -> i64 {
@@ -159,7 +127,7 @@ fn changes(record: &Record, old: &Value, new: &Value) -> Vec<Change> {
     let page = text_of(new, "page_date").map(str::to_owned);
     if old.is_null() {
         return if record.op == "create" {
-            vec![first(record, new, page)]
+            vec![first(new, page)]
         } else {
             Vec::new()
         };
@@ -196,18 +164,14 @@ fn changes(record: &Record, old: &Value, new: &Value) -> Vec<Change> {
 }
 
 /// The row of an Entry's creation, or of its back-filled existence.
-fn first(record: &Record, new: &Value, page: Option<String>) -> Change {
+fn first(new: &Value, page: Option<String>) -> Change {
     let body = text_of(new, "body").unwrap_or_default();
-    let line = if record.backfilled {
-        "Already existed".to_owned()
-    } else {
-        let n = words(new);
-        format!(
-            "Written · Entry on {} Page · {n} {}",
-            day_text(page.as_deref().unwrap_or_default()),
-            if n == 1 { "word" } else { "words" }
-        )
-    };
+    let n = words(new);
+    let line = format!(
+        "Written · Entry on {} Page · {n} {}",
+        day_text(page.as_deref().unwrap_or_default()),
+        if n == 1 { "word" } else { "words" }
+    );
     ("written", line, Some(excerpt(body, EXCERPT_CHARS)), page)
 }
 

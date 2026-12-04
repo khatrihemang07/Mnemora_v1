@@ -5,9 +5,10 @@ use std::collections::{BTreeMap, HashSet};
 
 use rusqlite::Connection;
 
-use super::{Describer, ItemRef, KindSpec, Row};
+use super::{Describer, ItemRef, KindSpec, Lender, Row};
 use crate::changelog::{self, EntityRecord, RecordRef, Source};
 use crate::error::AppResult;
+use crate::module::Module;
 use crate::search::{Matcher, query};
 
 /// What to read. Ranges are UTC milliseconds, end excluded.
@@ -39,12 +40,33 @@ pub struct Query {
 /// Every Module's describer.
 pub struct Activity {
     describers: Vec<Box<dyn Describer>>,
+    lenders: Vec<Box<dyn Lender>>,
 }
 
 impl Activity {
     /// Activity over the Modules' describers.
     pub fn new(describers: Vec<Box<dyn Describer>>) -> Self {
-        Self { describers }
+        Self {
+            describers,
+            lenders: Vec::new(),
+        }
+    }
+
+    /// Adds the Modules that only lend rows to other Modules' items (Sync's).
+    #[must_use]
+    pub fn with_lenders(mut self, lenders: Vec<Box<dyn Lender>>) -> Self {
+        self.lenders = lenders;
+        self
+    }
+
+    /// Activity over every Module's describer and lender, switched-off Modules included (ADR
+    /// 0021). Core's (Preferences, the Settings rows) goes last, so Settings reads last among the
+    /// Modules.
+    pub fn of_modules(modules: &[Box<dyn Module>]) -> Self {
+        let (core, others): (Vec<_>, Vec<_>) = modules.iter().partition(|m| m.id() == "core");
+        let ordered = || others.iter().chain(core.iter());
+        Self::new(ordered().filter_map(|m| m.activity()).collect())
+            .with_lenders(ordered().filter_map(|m| m.activity_lender()).collect())
     }
 
     /// The static id of a Module that describes Activity.
@@ -55,7 +77,7 @@ impl Activity {
     /// The Modules that describe Activity, as the Tool's `modules` argument names them. A
     /// describer that only lends rows to other Modules (Sync's) is not one.
     pub fn modules(&self) -> Vec<&'static str> {
-        self.owners().map(Describer::module).collect()
+        self.describers.iter().map(|d| d.module()).collect()
     }
 
     /// Every kind any Module describes, hidden ones too, in Module order, each once.
@@ -63,16 +85,25 @@ impl Activity {
         self.describers
             .iter()
             .flat_map(|d| d.kinds().iter().copied())
+            .chain(self.lenders.iter().flat_map(|l| l.kinds().iter().copied()))
             .collect()
+    }
+
+    /// What a kind of a Module's rows is called, or the kind's name spaced out when none says.
+    pub fn label_of(&self, module: &str, kind: &str) -> String {
+        self.kinds_by_module()
+            .into_iter()
+            .find(|(m, k)| *m == module && k.name == kind)
+            .map_or_else(|| kind.replace('_', " "), |(_, k)| k.label.to_owned())
     }
 
     /// Every kind with the Module its rows sit under, hidden ones too, in Module order. A lending
     /// describer's kinds are listed under each Module it lends to.
     pub fn kinds_by_module(&self) -> Vec<(&'static str, KindSpec)> {
         let mut kinds: Vec<(&'static str, KindSpec)> = Vec::new();
-        for owner in self.owners() {
+        for owner in &self.describers {
             kinds.extend(owner.kinds().iter().map(|k| (owner.module(), *k)));
-            for lender in self.lenders() {
+            for lender in &self.lenders {
                 if lender.lends_to().contains(&owner.module()) {
                     kinds.extend(lender.kinds().iter().map(|k| (owner.module(), *k)));
                 }
@@ -81,24 +112,11 @@ impl Activity {
         kinds
     }
 
-    /// The describers that own a Module's items.
-    fn owners(&self) -> impl Iterator<Item = &dyn Describer> {
-        self.describers
-            .iter()
-            .map(AsRef::as_ref)
-            .filter(|d| d.lends_to().is_empty())
-    }
-
-    /// The describers that only add rows to other Modules' items.
-    fn lenders(&self) -> impl Iterator<Item = &dyn Describer> {
-        self.describers
-            .iter()
-            .map(AsRef::as_ref)
-            .filter(|d| !d.lends_to().is_empty())
-    }
-
     fn describer(&self, module: &str) -> Option<&dyn Describer> {
-        self.owners().find(|d| d.module() == module)
+        self.describers
+            .iter()
+            .map(AsRef::as_ref)
+            .find(|d| d.module() == module)
     }
 
     /// Every row of `item`: its Module's own, and the rows lending describers add to it, which
@@ -109,7 +127,7 @@ impl Activity {
             return Ok(None);
         };
         let mut rows = owner.describe(conn, item)?;
-        for lender in self.lenders() {
+        for lender in &self.lenders {
             let mut added = lender.describe_on(conn, item)?;
             if let Some(standing) = rows.last() {
                 for row in &mut added {
@@ -170,7 +188,7 @@ impl Activity {
             .modules
             .iter()
             .all(|m| self.describer(m).is_none_or(Describer::logs_under_own_id));
-        let lent: Vec<&'static str> = self.lenders().map(Describer::module).collect();
+        let lent: Vec<&'static str> = self.lenders.iter().map(|l| l.module()).collect();
         let modules: Vec<&str> = if q.modules.is_empty() || !by_id {
             Vec::new()
         } else {
@@ -204,10 +222,10 @@ impl Activity {
     /// The item a record is about: the owning Module's say, or, for a record that is about
     /// another Module's record (a Conflict), that record's item.
     fn item_of(&self, conn: &Connection, rec: &EntityRecord) -> AppResult<Option<ItemRef>> {
-        if let Some(item) = self.owners().find_map(|d| d.item_of(rec)) {
+        if let Some(item) = self.describers.iter().find_map(|d| d.item_of(rec)) {
             return Ok(Some(item));
         }
-        let Some((entity, id)) = self.lenders().find_map(|d| d.target_of(rec)) else {
+        let Some((entity, id)) = self.lenders.iter().find_map(|d| d.target_of(rec)) else {
             return Ok(None);
         };
         let Some(record) = changelog::read(conn, &entity, &id)?.pop() else {
@@ -218,7 +236,7 @@ impl Activity {
             entity_id: id,
             record,
         };
-        Ok(self.owners().find_map(|d| d.item_of(&target)))
+        Ok(self.describers.iter().find_map(|d| d.item_of(&target)))
     }
 
     /// The kinds that show only when named, as (Module, kind).
@@ -400,7 +418,7 @@ mod tests {
 
     /// Adds a `noted` row to the thing a `note` record names (`target` in its snapshot), under
     /// the module of that thing, as Sync does for a Conflict.
-    struct Lender;
+    struct Noter;
 
     const LENT: &[KindSpec] = &[KindSpec {
         name: "noted",
@@ -408,7 +426,7 @@ mod tests {
         hidden: false,
     }];
 
-    impl Describer for Lender {
+    impl Lender for Noter {
         fn module(&self) -> &'static str {
             "lender"
         }
@@ -418,17 +436,11 @@ mod tests {
         fn lends_to(&self) -> &'static [&'static str] {
             &["demo"]
         }
-        fn item_of(&self, _rec: &EntityRecord) -> Option<ItemRef> {
-            None
-        }
         fn target_of(&self, rec: &EntityRecord) -> Option<(String, String)> {
             (rec.entity == "note")
                 .then(|| text_of(&rec.record.snapshot, "target"))
                 .flatten()
                 .map(|id| ("thing".to_owned(), id.to_owned()))
-        }
-        fn describe(&self, _conn: &Connection, _item: &ItemRef) -> AppResult<Vec<Row>> {
-            Ok(Vec::new())
         }
         fn describe_on(&self, conn: &Connection, item: &ItemRef) -> AppResult<Vec<Row>> {
             let mut rows = Vec::new();
@@ -461,7 +473,7 @@ mod tests {
     }
 
     fn lending() -> Activity {
-        Activity::new(vec![Box::new(Demo), Box::new(Lender)])
+        Activity::new(vec![Box::new(Demo)]).with_lenders(vec![Box::new(Noter)])
     }
 
     /// Records a `note` about thing `target`, logged under the lender's own module.
