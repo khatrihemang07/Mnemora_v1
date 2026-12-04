@@ -7,6 +7,7 @@ use serde::Serialize;
 use serde_json::{Map, Number, Value, json};
 
 use crate::activity::Activity;
+use crate::changelog::RecordRef;
 
 /// Largest result a Tool may return, in bytes. Lists and reads page below it.
 pub const RESULT_CAP: usize = 16 * 1024;
@@ -87,6 +88,9 @@ pub struct ToolCx<'a> {
     /// left of the Run's prompt budget (the AI Module works it out). Tools that stay under
     /// [`RESULT_CAP`] ignore it.
     pub result_room: usize,
+    /// The record of the question the running AI Run answers: the Activity Tool never returns its
+    /// rows, whatever the Modules asked for.
+    pub running: Option<&'a RecordRef>,
 }
 
 /// Arguments that passed `check`: every key is a parameter and has the kind it declares.

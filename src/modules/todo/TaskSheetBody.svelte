@@ -356,7 +356,7 @@
           <MarkdownInline source={title} {marks} />
         </div>
       {/if}
-      <IconButton icon={X} label="Close" size="sm" onclick={() => taskSheet.close()} class="-mr-1" />
+      <IconButton icon={X} label="Close" size="sm" onclick={() => taskSheet.close()} class="-mr-1 phone:-my-2 phone:size-11" />
     </div>
 
     <div class="flex flex-wrap gap-1.5">

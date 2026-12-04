@@ -14,6 +14,7 @@ mod prompt;
 mod provider;
 mod provider_store;
 mod run;
+mod running;
 mod saved;
 mod saved_store;
 mod service;

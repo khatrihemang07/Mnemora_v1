@@ -1402,6 +1402,8 @@ fn ai_rows_are_left_out_unless_modules_names_ai_or_kinds_names_an_ai_kind() {
     let app = TestApp::new();
     app.clock().freeze(YESTERDAY_NOON);
     seed_task(&app, "Book the dentist", None);
+    // An earlier, finished question: the only AI row the Run below may see (never its own).
+    tool_results_in(&app, "Europe/London", vec![Reply::text(&["Earlier."])]);
     let day = r#""from":"2026-10-24","to":"2026-10-24""#;
     let calls = |extra: &str| ("activity", format!("{{{day}{extra}}}"));
     let plan = [
@@ -1433,6 +1435,37 @@ fn ai_rows_are_left_out_unless_modules_names_ai_or_kinds_names_an_ai_kind() {
     assert!(!has_ai(&results[5]), "kinds=created: {}", results[5]);
     // Its totals leave the Run's own question out too.
     assert_eq!(full_body(&results[0])["total"], 1, "{}", results[0]);
+}
+
+#[test]
+fn the_run_being_answered_never_sees_its_own_question_even_when_modules_names_ai() {
+    let app = TestApp::new();
+    app.clock().freeze(YESTERDAY_NOON);
+    let day = r#""from":"2026-10-24","to":"2026-10-24","modules":"ai""#;
+    // The only question there is: the Run's own. It is left out, rows and counts.
+    let alone = tool_results_in(
+        &app,
+        "Europe/London",
+        vec![
+            Reply::calls(&[("activity", &format!("{{{day}}}"))]),
+            Reply::text(&["Done."]),
+        ],
+    );
+    let value = full_body(&alone[0]);
+    assert!(rows(&value).is_empty(), "{}", alone[0]);
+    assert_eq!(value["total"], 0, "{}", alone[0]);
+    // A second Run sees the first one's question (finished) and not its own.
+    let next = tool_results_in(
+        &app,
+        "Europe/London",
+        vec![
+            Reply::calls(&[("activity", &format!("{{{day}}}"))]),
+            Reply::text(&["Done."]),
+        ],
+    );
+    let seen = rows(&full_body(&next[0]));
+    assert_eq!(seen.len(), 1, "{}", next[0]);
+    assert_eq!(seen[0]["line"], "Asked \u{b7} Answered", "{}", next[0]);
 }
 
 #[test]

@@ -6,12 +6,14 @@ use std::collections::HashMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use mnemora_core::activity::{Activity, Devices};
+use mnemora_core::changelog::{self, RecordRef};
 use mnemora_core::hlc;
 use mnemora_core::tool::{Calendar, Item, Tool, ToolCx, check, json_schema};
 use mnemora_harness::{Cited, MAX_PROMPT_BYTES, Reply, ToolDef, ToolHost};
 use rusqlite::Connection;
 use serde_json::Value;
 
+use crate::sync::ENTRY;
 use crate::types::Source;
 
 /// What the Model is told when an answer cites an id no Tool returned in this Run.
@@ -28,6 +30,8 @@ pub struct Context {
     pub activity: Activity,
     /// What the devices are called.
     pub devices: Devices,
+    /// The question this Run answers: its own row is never returned by the Activity Tool.
+    pub question_id: String,
 }
 
 /// The Tools of one Run, over the device's data. Calls run one at a time, each under the database
@@ -79,6 +83,15 @@ impl<'a> Toolbox<'a> {
 
 fn lock(db: &Mutex<Connection>) -> MutexGuard<'_, Connection> {
     db.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The record that wrote the question a Run answers, so Activity can leave its rows out.
+fn own_question(conn: &Connection, question_id: &str) -> Option<RecordRef> {
+    changelog::read(conn, ENTRY, question_id)
+        .ok()?
+        .into_iter()
+        .next()
+        .map(|record| record.origin)
 }
 
 fn refused(message: String) -> Reply {
@@ -139,6 +152,7 @@ impl ToolHost for Toolbox<'_> {
             let conn = lock(self.db);
             let this_device = hlc::device_id(&conn).unwrap_or_default();
             let names = |device: &str| self.context.devices.name_of(device);
+            let running = own_question(&conn, &self.context.question_id);
             tool.run(
                 &conn,
                 &args,
@@ -148,6 +162,7 @@ impl ToolHost for Toolbox<'_> {
                     this_device: &this_device,
                     device_names: &names,
                     result_room: room,
+                    running: running.as_ref(),
                 },
             )
         };

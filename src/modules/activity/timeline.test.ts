@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { ActivityDay, ActivityRowView } from '../../lib/ipc/bindings';
-import { itemsOf, localDate, mergeDays, newerThan, removesRows, sameRows } from './timeline';
+import {
+  itemsOf,
+  localDate,
+  mergeDays,
+  newerThan,
+  removesRows,
+  sameRows,
+  withChangedRows,
+} from './timeline';
 
 const MIN = 60_000;
 const row = (key: string, at: number, id = 'a'): ActivityRowView => ({
@@ -143,5 +151,27 @@ describe('itemsOf explainer', () => {
     const items = itemsOf([day('2026-12-03', [row('a', T)])], '2026-12-03', new Set(), true);
     expect(items[0]?.kind).toBe('explainer');
     expect(items[1]).toMatchObject({ kind: 'day', first: true });
+  });
+});
+
+describe('withChangedRows', () => {
+  const page = (...rows: ReturnType<typeof row>[]) => ({
+    days: [day('2026-12-03', rows)],
+    next: null,
+  });
+  const waiting = { ...row('b', T), kind: 'conflict', conflict: 'c1', line: 'waiting for you' };
+  const settled = { ...waiting, conflict: null, line: 'Merged both versions' };
+
+  it('puts a row that changed in place (a Conflict resolved elsewhere) wherever it is read', () => {
+    const pages = [page(row('c', T)), page(waiting)];
+    const next = withChangedRows(pages, page(row('c', T), settled));
+    expect(next[1]?.days[0]?.rows[0]).toEqual(settled);
+    expect(next[0]).toEqual(pages[0]);
+  });
+
+  it('leaves rows the head does not show, and returns the same pages when nothing differs', () => {
+    const pages = [page(waiting)];
+    expect(withChangedRows(pages, page(row('z', T + 1)))).toBe(pages);
+    expect(withChangedRows(pages, page(waiting))).toBe(pages);
   });
 });

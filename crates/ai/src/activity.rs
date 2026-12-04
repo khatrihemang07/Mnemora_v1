@@ -117,6 +117,8 @@ fn states(records: &[Record]) -> Vec<Value> {
 /// How a question ended, read from what follows it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Outcome {
+    /// The Run is still going.
+    Answering,
     Answered,
     Stopped,
     Failed,
@@ -125,6 +127,7 @@ enum Outcome {
 impl Outcome {
     const fn word(self) -> &'static str {
         match self {
+            Self::Answering => "answering",
             Self::Answered => "Answered",
             Self::Stopped => "Stopped",
             Self::Failed => "Failed",
@@ -169,8 +172,11 @@ fn is_question(entry: &Entry) -> bool {
 }
 
 /// How the question at `at` ended: the last answer-bearing entry after it, before the next
-/// question on its way. An answer that was cut short is Stopped; no answer saved is Failed.
+/// question on its way. A question whose Run is still going is Answering. An answer that was cut short is Stopped; no answer saved is Failed.
 fn outcome_of(all: &[Entry], at: usize) -> Outcome {
+    if crate::running::is_answering(&all[at].id) {
+        return Outcome::Answering;
+    }
     let mut last: Option<&EntryPayload> = None;
     let mut frontier = vec![all[at].id.as_str()];
     while let Some(parent) = frontier.pop() {
@@ -465,6 +471,22 @@ mod tests {
             brief(&rows),
             [("asked", "Asked · Stopped"), ("asked", "Asked · Failed")]
         );
+    }
+
+    #[test]
+    fn a_question_whose_run_is_going_reads_answering_until_the_run_ends() {
+        let conn = migrated();
+        conversation(&conn, "c", "t");
+        entry(&conn, "c", "q-going", None, &ask("one"), 10);
+        {
+            let _run = crate::running::mark("q-going");
+            assert_eq!(
+                brief(&rows_of(&conn, "c")),
+                [("asked", "Asked · answering")]
+            );
+        }
+        // The Run ended and saved no answer: it failed.
+        assert_eq!(brief(&rows_of(&conn, "c")), [("asked", "Asked · Failed")]);
     }
 
     #[test]

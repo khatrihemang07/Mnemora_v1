@@ -135,6 +135,7 @@ pub fn execute(
     handles: Handles<'_>,
     emit: &mut dyn FnMut(RunEvent),
 ) {
+    let _answering = crate::running::mark(question_id);
     emit(RunEvent::RunStarted);
     emit(RunEvent::EntrySaved {
         entry_id: question_id.to_owned(),
@@ -162,7 +163,11 @@ pub fn execute(
             time_zone: ask.local.time_zone.clone(),
         },
         native,
-        Context { activity, devices },
+        Context {
+            activity,
+            devices,
+            question_id: question_id.to_owned(),
+        },
     );
     // The first Step may be retried once, but only when Tools are offered (see `prompt::wants_retry`).
     let available = toolbox.available();

@@ -11,6 +11,9 @@ pub const INTENT_PARAGRAPH: &str = "Work out what the person wants before you ca
      or an overview, answer in your own words from what the Tools showed; do not paste Entry \
      or Task text that was not asked for.\n";
 
+/// The rule that the answer follows the language of the question.
+pub const LANGUAGE_RULE: &str = "Answer in the language the question is written in.\n";
+
 /// The paragraph that tells the Model how to answer about a period: read the whole `activity` range,
 /// every batch, then open only the items whose detail it needs. It follows the intent paragraph in
 /// every system prompt, verbatim, so the QA harness can find it in a built prompt.
@@ -154,6 +157,7 @@ fn build(local: &LocalContext, tools: &str, off: &[String]) -> String {
          gives. If you stop early, say the answer is incomplete.\n\
          {intent}\
          {period}\
+         {language}\
          Cite the ids of the Entries and Tasks your answer rests on, in square brackets, such as \
          [id]. Cite only items a Tool returned in this Run.\n\
          Answer briefly, in the language of the person's question, in plain Markdown. Do not describe \
@@ -163,6 +167,7 @@ fn build(local: &LocalContext, tools: &str, off: &[String]) -> String {
         zone = local.time_zone,
         intent = INTENT_PARAGRAPH,
         period = PERIOD_PARAGRAPH,
+        language = LANGUAGE_RULE,
     )
 }
 
@@ -220,5 +225,13 @@ mod tests {
         let tools = ["activity".to_owned()];
         assert!(system(&local(), &tools, &[], true).contains(&both));
         assert!(closed(&local(), &[]).contains(&both));
+    }
+
+    #[test]
+    fn every_prompt_says_to_answer_in_the_language_of_the_question() {
+        let tools = ["activity".to_owned()];
+        for prompt in [system(&local(), &tools, &[], true), closed(&local(), &[])] {
+            assert!(prompt.contains("Answer in the language the question is written in.\n"));
+        }
     }
 }

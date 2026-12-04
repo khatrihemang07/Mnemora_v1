@@ -3,6 +3,8 @@ import { AXIS_LOCK_PX, sheetShouldClose } from '../swipe';
 /** What a pull on a sheet must leave alone: fields and editors keep their own touch behaviour. */
 const OWN_TOUCH =
   'input, textarea, select, [contenteditable="true"], .cm-editor, [data-no-sheet-swipe]';
+/** A tap on a button must stay a tap: a pull that starts on one (even in the top strip) swallows the click once the finger drifts a few pixels. */
+const TAPPABLE = 'button, a[href], [role="button"]';
 /** The strip at the top of a sheet that always pulls it down, whatever is scrolled. */
 const GRIP_PX = 32;
 /** How long the sheet takes to leave or come back after a release. */
@@ -49,7 +51,8 @@ export function sheetSwipe(
     startY = t.clientY;
     startAt = performance.now();
     decided = false;
-    pulling = inGrip || (panel.scrollTop <= 0 && !target.closest(OWN_TOUCH));
+    pulling =
+      !target.closest(TAPPABLE) && (inGrip || (panel.scrollTop <= 0 && !target.closest(OWN_TOUCH)));
   }
 
   function onmove(e: TouchEvent) {

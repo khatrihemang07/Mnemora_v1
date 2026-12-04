@@ -108,6 +108,34 @@ export function sameRows(a: { days: ActivityDay[] }, b: { days: ActivityDay[] })
 }
 
 /**
+ * The pages read so far with every row the newest page (`head`) now shows differently put as it is
+ * there: a Conflict that was resolved on another device, a Task that was done since. Rows keep their
+ * place, so no cursor moves and a scrolled list does not jump. Returns `pages` itself when nothing
+ * differs.
+ */
+export function withChangedRows<T extends { days: ActivityDay[] }>(
+  pages: T[],
+  head: { days: ActivityDay[] },
+): T[] {
+  const now = new Map<string, ActivityRowView>();
+  for (const day of head.days) for (const row of day.rows) now.set(row.key, row);
+  let changed = false;
+  const next = pages.map((page) => ({
+    ...page,
+    days: page.days.map((day) => ({
+      ...day,
+      rows: day.rows.map((row) => {
+        const fresh = now.get(row.key);
+        if (!fresh || JSON.stringify(fresh) === JSON.stringify(row)) return row;
+        changed = true;
+        return fresh;
+      }),
+    })),
+  }));
+  return changed ? next : pages;
+}
+
+/**
  * Whether the newest page no longer holds a row the snapshot shows (Empty, Undo, a sync took it
  * away). Rows that only slid off the end of a full page do not count. Gone rows must not stay on
  * screen, so unlike added rows (a pill) they refresh the list even when it is scrolled.

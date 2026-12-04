@@ -54,6 +54,7 @@ fn tool_body(args: &Value, conn: &Connection) -> Value {
             this_device: &this_device,
             device_names: &names,
             result_room: mnemora_core::tool::RESULT_CAP,
+            running: None,
         },
     )
     .body

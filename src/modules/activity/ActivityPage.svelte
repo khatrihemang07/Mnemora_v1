@@ -62,6 +62,7 @@
     sameRows,
     TOP_PX,
     type TimelineItem,
+    withChangedRows,
   } from './timeline';
 
   const FILTERS_KEY = 'core.activity_filters';
@@ -147,6 +148,20 @@
       listRef?.releaseAnchor();
       takeInNew();
     });
+  });
+  // A row that changed where it stands (a Conflict resolved on another device) is corrected in place
+  // at once, scrolled or not: a stale "waiting for you" must not stay until the page is reopened.
+  $effect(() => {
+    const pages = list.data?.pages;
+    const newest = head.data;
+    if (!pages || !newest) return;
+    const fixed = withChangedRows(pages, newest);
+    if (fixed === pages) return;
+    untrack(() =>
+      client.setQueryData(activityListQuery(query).queryKey, (data: typeof list.data) =>
+        data ? { ...data, pages: fixed } : data,
+      ),
+    );
   });
   function viewed(offset: number) {
     away = offset >= TOP_PX;

@@ -319,6 +319,8 @@ fn start_run<R: Runtime>(
                 let _ = tauri_specta::Event::emit(&announced, &handle);
             },
         );
+        // The question read "answering" until now, and a failed Run writes nothing that would say so.
+        let _ = tauri_specta::Event::emit(&crate::ActivityChangedEvent, &handle);
     });
     Ok(started)
 }

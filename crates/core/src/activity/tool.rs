@@ -152,9 +152,7 @@ impl Tool for ActivityTool {
         let Ok(mut rows) = cx.activity.rows(conn, cx.this_device, &query) else {
             return Output::error("Activity could not be read just now.");
         };
-        if !own {
-            rows.retain(|r| r.item.module != OWN_MODULE);
-        }
+        rows.retain(|r| readable(r, own, cx));
         let counted = |row: &Row| {
             !hidden.contains(row.kind)
                 || chosen
@@ -220,6 +218,11 @@ impl Tool for ActivityTool {
             output
         }
     }
+}
+
+/// Whether a row may be returned: AI rows only when asked for, and never the Run's own question.
+fn readable(row: &Row, own: bool, cx: &ToolCx<'_>) -> bool {
+    (own || row.item.module != OWN_MODULE) && cx.running != Some(&row.record)
 }
 
 /// Whether the call names the AI Module (`modules`) or one of its kinds (`kinds`), so that its rows
