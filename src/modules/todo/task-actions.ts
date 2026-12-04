@@ -87,8 +87,8 @@ export async function completeNow(task: Task, undoNotes?: string): Promise<Task 
       .then((reopened) =>
         // A repeating Task's rewind has put its notes back; a plain one needs them restored.
         undoNotes !== undefined && !done.occurrence && reopened.notes !== undoNotes
-          ? updateTask(reopened.id, reopened.title, undoNotes, crypto.randomUUID(), true).catch(() =>
-              notifyError("Couldn't put the notes back"),
+          ? updateTask(reopened.id, reopened.title, undoNotes, crypto.randomUUID(), true).catch(
+              () => notifyError("Couldn't put the notes back"),
             )
           : undefined,
       )
