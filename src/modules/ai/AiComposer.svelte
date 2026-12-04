@@ -154,13 +154,13 @@
 </script>
 
 {#if editing}
-  <div class="mx-auto flex w-full max-w-[42.5rem] items-center justify-between gap-2 px-2 pb-1">
+  <div class="mx-auto flex w-full max-w-(--page-width) items-center justify-between gap-2 px-2 pb-1">
     <span class="text-xs text-muted">Editing a question</span>
     <Button size="sm" variant="ghost" onclick={cancelEdit}>Cancel</Button>
   </div>
 {/if}
 <form
-  class="mx-auto flex w-full max-w-[42.5rem] flex-col gap-2 rounded-md border border-line bg-surface p-2
+  class="mx-auto flex w-full max-w-(--page-width) flex-col gap-2 rounded-md border border-line bg-surface p-2
     transition-colors duration-(--dur) ease-out focus-within:border-accent"
   onsubmit={(event) => {
     event.preventDefault();

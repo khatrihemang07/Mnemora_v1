@@ -64,8 +64,8 @@
     <nav aria-label="Settings sections" class="w-52 shrink-0 overflow-y-auto border-r border-line p-3">
       {#each sections as s (s.id)}{@render navItem(s, false)}{/each}
     </nav>
-    <div class="selectable min-w-0 flex-1 overflow-y-auto p-6 pb-24">
-      <div class="mx-auto max-w-2xl">{@render children()}</div>
+    <div class="selectable min-w-0 flex-1 overflow-y-auto px-(--pad) pt-(--page-top) pb-24">
+      <div class="page-column">{@render children()}</div>
     </div>
   {/if}
   {@render footer?.()}

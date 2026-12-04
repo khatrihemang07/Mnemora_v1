@@ -110,8 +110,8 @@
 {/snippet}
 
 <div class="flex h-full flex-col bg-bg">
-  <div class="shrink-0 px-(--pad) pt-(--pad) pb-2">
-    <div class="mx-auto flex max-w-3xl items-center gap-2">
+  <div class="shrink-0 px-(--pad) pt-(--page-top) pb-2">
+    <div class="page-column flex items-center gap-2">
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div bind:this={fieldBox} class="relative min-w-0 flex-1" {onkeydown} data-todo-search>
         <Search class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint" />
@@ -152,7 +152,7 @@
     class="selectable min-h-0 flex-1 overflow-y-auto px-(--pad) pb-6"
     onkeydowncapture={onresultkeys}
   >
-    <div class="mx-auto max-w-3xl">
+    <div class="page-column">
       {#if !enabled}
         <EmptyState
           icon={Search}

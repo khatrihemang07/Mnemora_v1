@@ -1305,25 +1305,18 @@ mod tests {
     fn journal_preferences_have_defaults_and_accept_only_allowed_values() {
         let app = TestApp::new();
         let snap: Value = app.invoke("settings_get_all", json!({})).unwrap();
-        assert_eq!(snap["values"]["journal.width"], "default");
         assert_eq!(snap["values"]["journal.page_summary"], true);
 
-        save_pref(&app, "journal.width", json!("wide")).unwrap();
         save_pref(&app, "journal.page_summary", json!(false)).unwrap();
         let snap: Value = app.invoke("settings_get_all", json!({})).unwrap();
-        assert_eq!(snap["values"]["journal.width"], "wide");
         assert_eq!(snap["values"]["journal.page_summary"], false);
 
-        for (key, bad) in [
-            ("journal.width", json!(1)),
-            ("journal.width", json!("huge")),
-            ("journal.page_summary", json!("yes")),
-        ] {
+        for (key, bad) in [("journal.page_summary", json!("yes"))] {
             let err = save_pref(&app, key, bad).unwrap_err();
             assert_eq!(err["code"], "validation", "{key}");
         }
         let snap: Value = app.invoke("settings_get_all", json!({})).unwrap();
-        assert_eq!(snap["values"]["journal.width"], "wide");
+        assert_eq!(snap["values"]["journal.page_summary"], false);
     }
 
     // Shared rule fixtures: the same file runs against the browser mock in

@@ -68,12 +68,12 @@
 </script>
 
 {#if settings.isPending}
-  <div class="flex flex-col gap-3 p-6">
+  <div class="page-column flex flex-col gap-3 px-(--pad) pt-(--page-top) pb-(--pad)">
     <Skeleton class="h-6 w-40" />
     <Skeleton class="h-24 w-full" />
   </div>
 {:else if settings.isError}
-  <div class="p-6"><ErrorBanner error={settings.error} onretry={() => settings.refetch()} /></div>
+  <div class="page-column px-(--pad) pt-(--page-top) pb-(--pad)"><ErrorBanner error={settings.error} onretry={() => settings.refetch()} /></div>
 {:else}
   <SettingsLayout {sections} {active} onselect={(id) => (settingsNav.section = id)}>
     {#if save.error}

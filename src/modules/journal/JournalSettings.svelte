@@ -1,6 +1,6 @@
 <!--
-  JournalSettings: the Journal's section in Settings. Text width and Page summaries are
-  Preferences, so they go through the shared draft and its SaveBar like every other Setting.
+  JournalSettings: the Journal's section in Settings. Page summaries are a
+  Preference, so they go through the shared draft and its SaveBar like every other Setting.
   Spellcheck is a Device setting (this device only, never synced): like the sidebar layout it is
   saved at once through its own command, not through the draft.
 -->
@@ -11,12 +11,11 @@
   import { unwrap } from '../../lib/ipc/unwrap';
   import { deviceQuery } from '../../lib/settings/queries';
   import { settingsDraft as d } from '../../lib/settings/store.svelte';
-  import SegmentedControl from '../../lib/ui/SegmentedControl.svelte';
   import SettingRow from '../../lib/ui/SettingRow.svelte';
   import SettingSection from '../../lib/ui/SettingSection.svelte';
   import Switch from '../../lib/ui/Switch.svelte';
   import { notifyError } from '../../lib/ui/toast';
-  import { type JournalWidth, readJournal } from './settings';
+  import { readJournal } from './settings';
 
   // The draft holds unsaved edits, so the controls show what is chosen, saved or not.
   const prefs = $derived(readJournal(d.merged()));
@@ -35,18 +34,6 @@
 </script>
 
 <SettingSection title="Journal">
-  <SettingRow label="Text width" hint="How wide the column of text is. It follows Text size.">
-    <SegmentedControl
-      label="Text width"
-      value={prefs.width}
-      options={[
-        { value: 'narrow', label: 'Narrow' },
-        { value: 'default', label: 'Default' },
-        { value: 'wide', label: 'Wide' },
-      ]}
-      onchange={(v: JournalWidth) => d.set('journal.width', v)}
-    />
-  </SettingRow>
   <SettingRow label="Page summaries" hint="Show “3 entries · 120 words” in each Page header.">
     <Switch
       label="Page summaries"

@@ -13,3 +13,16 @@ describe('readCore font', () => {
     expect(readCore({ 'core.font': 3 }).font).toBe('serif');
   });
 });
+
+describe('readCore pageWidth', () => {
+  it('defaults to default when nothing is saved', () => {
+    expect(readCore().pageWidth).toBe('default');
+  });
+  it('reads a saved choice', () => {
+    expect(readCore({ 'core.page_width': 'wide' }).pageWidth).toBe('wide');
+  });
+  it('falls back to default for a value it does not know', () => {
+    expect(readCore({ 'core.page_width': 'huge' }).pageWidth).toBe('default');
+    expect(readCore({ 'core.page_width': 3 }).pageWidth).toBe('default');
+  });
+});

@@ -242,7 +242,9 @@
 {/snippet}
 
 <div class="flex h-full min-h-0 selectable" data-activity>
-  <div class="flex min-h-0 min-w-0 flex-1 flex-col p-(--pad)">
+  <div class="flex min-h-0 min-w-0 flex-1 flex-col">
+    <!-- Phone shows a large title here; on desktop PageHeader renders nothing and the box collapses. -->
+    <div class="shrink-0 px-(--pad) pt-(--pad) empty:hidden">
     <PageHeader title="Activity" icon={History} hue="--hue-settings">
       {#snippet actions()}
         {#if viewport.isPhone}
@@ -261,9 +263,13 @@
         {/if}
       {/snippet}
     </PageHeader>
+    </div>
 
-    <div class="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col">
-      <div class="mb-2 shrink-0">
+    <!-- The filter bar stays in the centred column; the list below scrolls at full width (the
+      scrollbar sits at the window edge) with its own column inside. -->
+    <div class="flex min-h-0 flex-1 flex-col">
+      <div class="shrink-0 px-(--pad) pb-2 desktop:pt-(--page-top)">
+        <div class="page-column">
         <FilterBar
           {filters}
           options={options.data}
@@ -272,13 +278,14 @@
           onchange={change}
           bind:phone
         />
+        </div>
       </div>
 
       <div class="relative min-h-0 flex-1">
         {#if list.isError}
-          <ErrorBanner error={list.error} onretry={() => list.refetch()} />
+          <div class="page-column px-(--pad)"><ErrorBanner error={list.error} onretry={() => list.refetch()} /></div>
         {:else if !enabled || list.isPending}
-          <div class="flex flex-col gap-3 px-2 pt-2" data-activity-loading>
+          <div class="page-column flex flex-col gap-3 px-(--pad) pt-2" data-activity-loading>
             {#each [0, 1, 2, 3, 4, 5] as n (n)}
               <div class="flex items-start gap-3">
                 <Skeleton class="size-8 shrink-0" />
@@ -290,6 +297,7 @@
             {/each}
           </div>
         {:else if total === 0}
+          <div class="page-column px-(--pad)">
           {#if explainer}{@render explainerCard()}{/if}
           {#if filtered}
             <div class="flex items-center justify-center gap-2 py-10 text-muted" data-activity-nothing>
@@ -311,6 +319,7 @@
               description="What you do in Mnemora, on every device, shows up here."
             />
           {/if}
+          </div>
         {:else}
           <VirtualList
             bind:this={listRef}
@@ -321,7 +330,8 @@
             nearEnd={20}
             onviewport={viewed}
             isSticky={(item) => item.kind === 'day'}
-            class="h-full"
+            class="h-full px-(--pad)"
+            columnClass="mx-auto max-w-(--page-width)"
           >
             {#snippet pinned(item)}
               {#if item.kind === 'day'}
@@ -362,9 +372,14 @@
             {/snippet}
           </VirtualList>
           {#if fresh > 0 && away}
-            <Pill icon={ArrowUp} class="absolute top-2 right-2 z-10" onclick={showNew}>
-              {fresh >= 50 ? '50+' : fresh} new
-            </Pill>
+            <!-- Inside the column's right edge, not the window's (slice 3c moves it to the gutter rail). -->
+            <div class="pointer-events-none absolute inset-0 z-10 px-(--pad)">
+              <div class="page-column relative h-full">
+                <Pill icon={ArrowUp} class="pointer-events-auto absolute top-2 right-2" onclick={showNew}>
+                  {fresh >= 50 ? '50+' : fresh} new
+                </Pill>
+              </div>
+            </div>
           {/if}
         {/if}
       </div>

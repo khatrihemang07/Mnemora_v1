@@ -123,40 +123,46 @@
 
 <SyncFrame tab="log" fill>
   <div class="flex h-full min-h-0 flex-col" data-sync-log>
-    <p class="mb-2 shrink-0 font-content text-sm text-muted" data-sync-log-note>
-      {SYNC_LOG_NOTE.text}
-      <button
-        type="button"
-        class="cursor-pointer rounded-sm font-medium text-hue-sync underline-offset-2 hover:underline"
-        onclick={() => moduleContext.navigate(SYNC_LOG_NOTE.path)}
-      >
-        {SYNC_LOG_NOTE.link}
-      </button>
-    </p>
-    {#if peers.length > 0}
-      <FilterChips
-        class="mb-2 shrink-0"
-        label="Whose log"
-        hue="--hue-sync"
-        options={chipsOf(peers)}
-        value={chip}
-        onchange={choose}
-      />
-    {/if}
-    {#if syncLog.isError}
-      <ErrorBanner error={syncLog.error} onretry={() => syncLog.refetch()} />
-    {:else if syncLog.isPending}
-      <Skeleton class="h-32 w-full" />
-    {:else if items.length === 0}
-      <EmptyState
-        icon={ArrowLeftRight}
-        hue="--hue-sync"
-        title="Nothing in the Sync log yet"
-        description={chip === CHIP_ALL
-          ? 'Each time this device syncs with another, it is listed here.'
-          : 'Nothing here for that device yet.'}
-      />
-    {:else}
+    <!-- The note, chips and states sit in the centred column; the list below scrolls at full width. -->
+    <div class="shrink-0 px-(--pad)">
+      <div class="page-column">
+        <p class="mb-2 font-content text-sm text-muted" data-sync-log-note>
+          {SYNC_LOG_NOTE.text}
+          <button
+            type="button"
+            class="cursor-pointer rounded-sm font-medium text-hue-sync underline-offset-2 hover:underline"
+            onclick={() => moduleContext.navigate(SYNC_LOG_NOTE.path)}
+          >
+            {SYNC_LOG_NOTE.link}
+          </button>
+        </p>
+        {#if peers.length > 0}
+          <FilterChips
+            class="mb-2"
+            label="Whose log"
+            hue="--hue-sync"
+            options={chipsOf(peers)}
+            value={chip}
+            onchange={choose}
+          />
+        {/if}
+        {#if syncLog.isError}
+          <ErrorBanner error={syncLog.error} onretry={() => syncLog.refetch()} />
+        {:else if syncLog.isPending}
+          <Skeleton class="h-32 w-full" />
+        {:else if items.length === 0}
+          <EmptyState
+            icon={ArrowLeftRight}
+            hue="--hue-sync"
+            title="Nothing in the Sync log yet"
+            description={chip === CHIP_ALL
+              ? 'Each time this device syncs with another, it is listed here.'
+              : 'Nothing here for that device yet.'}
+          />
+        {/if}
+      </div>
+    </div>
+    {#if !syncLog.isError && !syncLog.isPending && items.length > 0}
       <div class="min-h-0 flex-1">
         <VirtualList
           bind:this={list}
@@ -166,7 +172,8 @@
           onnearend={more}
           nearEnd={40}
           onviewport={viewed}
-          class="h-full"
+          class="h-full px-(--pad)"
+          columnClass="mx-auto max-w-(--page-width)"
         >
           {#snippet row(item)}
             {#if item.kind === 'day'}

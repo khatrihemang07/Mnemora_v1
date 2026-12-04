@@ -27,7 +27,10 @@
     hue?: string;
     /** The matching on-colour token name (`--on-hue-sync`). */
     onHue?: string;
-    /** The panel fills the height left (a page that scrolls inside itself, like a `VirtualList`). */
+    /**
+     * The panel fills the height left and the full width (a page that scrolls inside itself, like a
+     * `VirtualList`, so its scrollbar is at the window edge); the tab list stays in the centred column.
+     */
     fill?: boolean;
     children?: Snippet;
   }
@@ -53,7 +56,8 @@
 >
   <!-- The hairline is on the wrapper and the list overlaps it by 1px, so the list never scrolls
     vertically; its padding leaves room for the focus ring that overflow-x would clip. -->
-  <div class="mb-4 border-b border-line">
+  <div class={fill ? 'shrink-0 px-(--pad)' : ''}>
+  <div class="mb-4 border-b border-line {fill ? 'page-column' : ''}">
   <Tabs.List
     bind:ref={list}
     aria-label={label}
@@ -79,6 +83,7 @@
       </Tabs.Trigger>
     {/each}
   </Tabs.List>
+  </div>
   </div>
   {#if children}
     <Tabs.Content {value} class="min-w-0 {fill ? 'flex min-h-0 flex-1 flex-col' : ''}">{@render children()}</Tabs.Content>

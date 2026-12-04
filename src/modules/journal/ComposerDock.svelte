@@ -181,7 +181,7 @@
 </script>
 
 <div class="shrink-0 px-(--pad) pb-(--pad) {cls}">
-  <div class="mx-auto max-w-(--journal-width)">
+  <div class="page-column">
     {#if error !== null}
       <div class="mb-2">
         <ErrorBanner

@@ -91,6 +91,10 @@
   --row: 34px;
   --pad: 16px;
   --gap: 14px;
+  /* The gap under the top bar before a page's first content: the Journal's first heading (pt-3). */
+  --page-top: 0.75rem;
+  /* The centred column of every page; Settings > Appearance > Page width changes it (data-page-width). */
+  --page-width: 42.5rem;
   --fs: 0.9375rem;
 
   --sidebar-bg: var(--side);
@@ -155,6 +159,19 @@
 
 :root[data-font="sans"] {
   --f-content: var(--f-ui);
+}
+
+/* A phone has no top bar, so its title row sits one --pad down. */
+:root[data-phone] {
+  --page-top: var(--pad);
+}
+
+/* One column width for every page (Settings > Appearance > Page width), in rem so it follows Text size. */
+:root[data-page-width="narrow"] {
+  --page-width: 35.5rem;
+}
+:root[data-page-width="wide"] {
+  --page-width: 53rem;
 }
 
 :root[data-density="compact"] {

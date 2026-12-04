@@ -1524,6 +1524,8 @@ export type LookAndFeel = {
 	text_size?: string | null,
 	/**  `serif` or `sans`: the font of content text across the app. */
 	font?: string | null,
+	/**  `narrow`, `default` or `wide`: how wide the centred column of every page is. */
+	page_width?: string | null,
 	/**  Turn animations off. */
 	reduce_motion?: boolean | null,
 	/**  Ids of the phone tab bar's tabs, in order. */

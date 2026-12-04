@@ -145,7 +145,7 @@
   {/each}
 {/snippet}
 
-<div bind:this={thread} class="mx-auto flex w-full max-w-[42.5rem] flex-col gap-8">
+<div bind:this={thread} class="mx-auto flex w-full max-w-(--page-width) flex-col gap-8">
   {#each entries as entry, index (entry.id)}
     {#if entry.payload.kind === 'user'}
       {@const liveHere = runsUnder(answering, entry.id).length + runsUnder(failed, entry.id).length}

@@ -26,8 +26,10 @@
 
 <div
   data-sync
-  class="selectable h-full p-(--pad) {fill ? 'flex flex-col' : 'overflow-y-auto'}"
+  class="selectable h-full {fill ? 'flex flex-col' : 'overflow-y-auto px-(--pad) pt-(--page-top) pb-(--pad)'}"
 >
+  <!-- `fill`: the page scrolls inside itself at full width, so the padding is on the parts, not the frame. -->
+  <div class={fill ? 'shrink-0 px-(--pad) phone:pt-(--page-top) empty:hidden' : 'contents'}>
   <PageHeader title="Sync" icon={RadioTower} hue="--hue-sync">
     {#snippet actions()}
       <Button
@@ -43,7 +45,8 @@
       </Button>
     {/snippet}
   </PageHeader>
-  <div class="mx-auto w-full max-w-3xl {fill ? 'min-h-0 flex-1' : ''}">
+  </div>
+  <div class={fill ? 'min-h-0 flex-1 desktop:pt-(--page-top)' : 'page-column'}>
     <Tabs
       value={tab}
       tabs={tabsWithCounts(attention.data?.conflicts ?? 0)}

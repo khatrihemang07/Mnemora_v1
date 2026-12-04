@@ -34,7 +34,7 @@
 <PageHeader title="Inbox" icon={VIEW_ICONS.inbox} hue="--hue-todo">
   {#snippet actions()}<TodoActions />{/snippet}
 </PageHeader>
-<div class="mx-auto max-w-3xl">
+<div class="page-column">
   {#if inbox.isPending}
     <div class="flex flex-col gap-3 py-2">
       <Skeleton class="h-5 w-64" />

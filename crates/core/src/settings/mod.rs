@@ -144,6 +144,22 @@ pub fn adopt_journal_font(conn: &Connection, device: &DeviceStore) -> AppResult<
     Ok(())
 }
 
+/// One-time upgrade: Page width began as the Journal's Text width (`journal.width`). Same rules as
+/// [`adopt_journal_font`]: a device that never chose one keeps what its Journal showed.
+pub fn adopt_journal_width(conn: &Connection, device: &DeviceStore) -> AppResult<()> {
+    if device.get().look.page_width.is_some() {
+        return Ok(());
+    }
+    let old = stored(conn, "journal", "width");
+    if let Ok(Some(Value::String(width))) = old
+        && (width == "narrow" || width == "default" || width == "wide")
+    {
+        device.update(|d| d.look.page_width = Some(width))?;
+        tracing::info!("Journal text width adopted as the app Page width");
+    }
+    Ok(())
+}
+
 /// Reads and writes Settings against a registry, announcing changes on the event bus. Device
 /// settings (see [`SettingsRegistry::register_device`]) go to the device file instead of the
 /// database, through the same calls.
@@ -352,6 +368,7 @@ mod tests {
             "core.density": "comfortable",
             "core.text_size": "m",
             "core.font": "serif",
+            "core.page_width": "default",
             "core.reduce_motion": false,
             "core.display_name": "",
             "core.time_format": "24h",
@@ -365,7 +382,7 @@ mod tests {
             "core.enabled_optional_modules": []
         });
         assert_eq!(serde_json::to_value(&snap.values).unwrap(), expected);
-        assert_eq!(snap.schema.len(), 15);
+        assert_eq!(snap.schema.len(), 16);
     }
 
     #[test]
@@ -577,7 +594,7 @@ mod tests {
             "invalid falls back"
         );
         assert_eq!(values["core.text_size"], json!("m"));
-        assert_eq!(values.len(), 9, "only Device settings: {values:?}");
+        assert_eq!(values.len(), 10, "only Device settings: {values:?}");
     }
 
     #[test]
@@ -657,6 +674,30 @@ mod tests {
             .unwrap();
         adopt_journal_font(&f.conn, &f.device).unwrap();
         assert_eq!(f.device.get().look.font.as_deref(), Some("serif"));
+    }
+
+    #[test]
+    fn the_journal_text_width_carries_over_once_and_never_overrides_a_choice() {
+        let f = fixture();
+        adopt_journal_width(&f.conn, &f.device).unwrap();
+        assert_eq!(
+            f.device.get().look.page_width,
+            None,
+            "nothing saved, nothing adopted"
+        );
+        f.conn
+            .execute(
+                "INSERT INTO settings(module, key, value, updated_at) VALUES ('journal','width','\"wide\"',0)",
+                [],
+            )
+            .unwrap();
+        adopt_journal_width(&f.conn, &f.device).unwrap();
+        assert_eq!(f.device.get().look.page_width.as_deref(), Some("wide"));
+        f.device
+            .update(|d| d.look.page_width = Some("narrow".into()))
+            .unwrap();
+        adopt_journal_width(&f.conn, &f.device).unwrap();
+        assert_eq!(f.device.get().look.page_width.as_deref(), Some("narrow"));
     }
 
     #[test]

@@ -17,9 +17,8 @@
   search (a "Back to results" pill, ⌘F and Android Back return to it), and every other way out
   clears it. `EntryFocus` (context) is the keyboard ring across Entries: it asks this page to
   scroll an Entry into view and to load older Pages. Requests from outside (⌘N, ⌘K, the Home
-  card) arrive through `launcher`. The Journal Preferences (font, text width, Page summaries) and
-  the spellcheck Device setting are read here and handed down: the width as the `--journal-width`
-  custom property every part of the column uses.
+  card) arrive through `launcher`. The Journal Preference (Page summaries) and the spellcheck Device
+  setting are read here and handed down. The column is as wide as the app-wide `--page-width`.
 -->
 <script lang="ts">
   import { createInfiniteQuery, createQuery } from '@tanstack/svelte-query';
@@ -35,6 +34,7 @@
   import type { Hit } from '../../lib/ipc/bindings';
   import { hasMod, shortcutLabel } from '../../lib/platform';
   import { readCore } from '../../lib/settings/core';
+  import { RAIL_OUTSIDE } from '../../lib/settings/page-width';
   import { interceptBack } from '../../lib/router';
   import { moduleContext } from '../../shell/module-context';
   import { useResolveConflict } from '../../shell/resolve-conflict.svelte';
@@ -74,7 +74,7 @@
   import PageSection from './PageSection.svelte';
   import { pagesQuery } from './queries';
   import { JournalSearch, searchLauncher } from './search.svelte';
-  import { columnWidth, RAIL_OUTSIDE, readJournal } from './settings';
+  import { readJournal } from './settings';
   import SearchView from './SearchView.svelte';
   import { slashValues } from './slash-values';
   import UnsavedEntryDialog from './UnsavedEntryDialog.svelte';
@@ -511,7 +511,7 @@
 {/snippet}
 
 <div class="flex h-full">
-<div class="flex h-full min-w-0 flex-1 flex-col" style:--journal-width={columnWidth(prefs.width)}>
+<div class="flex h-full min-w-0 flex-1 flex-col">
   <!-- Phone shows a large title here; on desktop PageHeader renders nothing and the box collapses. -->
   <div class="shrink-0 px-(--pad) pt-(--pad) empty:hidden">
     <PageHeader title="Journal" actions={headerActions} moduleActions />
@@ -519,19 +519,19 @@
   <div class="relative min-h-0 flex-1">
     <div class="h-full" inert={search.active}>
     {#if pages.isPending}
-      <div class="mx-auto flex max-w-(--journal-width) flex-col gap-3 px-(--pad) py-4">
+      <div class="page-column flex flex-col gap-3 px-(--pad) py-4">
         <Skeleton class="h-6 w-48" />
         <Skeleton class="h-16 w-full" />
       </div>
     {:else if pages.isError}
-      <div class="mx-auto max-w-(--journal-width) px-(--pad) py-4">
+      <div class="page-column px-(--pad) py-4">
         <ErrorBanner
           message="The Journal couldn't load."
           error={pages.error}
           onretry={() => pages.refetch()} />
       </div>
     {:else if feed.length === 0}
-      <div class="mx-auto max-w-(--journal-width) px-(--pad)">
+      <div class="page-column px-(--pad)">
         <EmptyState
           icon={NotebookPen}
           hue="--hue-journal"
@@ -554,7 +554,7 @@
         onviewport={(top, height) => (scrolled = { top, height })}
         isSticky={(item) => item.kind === 'page'}
         class="h-full px-(--pad)"
-        columnClass="mx-auto max-w-(--journal-width)"
+        columnClass="page-column"
       >
         {#snippet pinned(item)}
           {#if item.kind === 'page'}<PageHeading page={item.page} {today} summary={prefs.pageSummary} />{/if}
@@ -592,8 +592,8 @@
     {#if !search.active && (pill || search.parked)}
       <!-- Every floating pill, in the right corner: see RAIL_OUTSIDE. The overlay never takes clicks. -->
       <div class="@container pointer-events-none absolute inset-0 z-10 px-(--pad)">
-        <div class="relative mx-auto h-full max-w-(--journal-width)">
-          <div class="{RAIL_BASE} {RAIL_OUTSIDE[prefs.width]}">
+        <div class="relative page-column h-full">
+          <div class="{RAIL_BASE} {RAIL_OUTSIDE[core.pageWidth]}">
             {#if pill?.edge === 'top'}
               <!-- Below the pinned Page header, so the pill never hides the date. -->
               <Pill class="pointer-events-auto mt-[4.25rem]" icon={ArrowUp} onclick={() => void goToToday(true)}>

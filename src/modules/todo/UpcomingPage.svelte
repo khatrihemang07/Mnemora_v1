@@ -77,7 +77,7 @@
 <PageHeader title="Upcoming" icon={VIEW_ICONS.upcoming} hue="--hue-todo">
   {#snippet actions()}<TodoActions />{/snippet}
 </PageHeader>
-<div class="mx-auto max-w-3xl">
+<div class="page-column">
   <div class="sticky -top-(--pad) z-10 -mt-(--pad) mb-2 bg-bg pt-(--pad) phone:top-14 phone:mt-0 phone:pt-0">
     {#if byDay || view === undefined}
       <WeekStrip
