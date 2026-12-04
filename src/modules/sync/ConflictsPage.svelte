@@ -91,12 +91,12 @@
                   <Icon class="size-4" />
                 </span>
                 <span class="min-w-0 truncate font-content font-medium">{rowTitle(row.subject, timeFormat)}</span>
-                <span class="row-span-2 phone:col-start-2 phone:row-span-1 phone:mt-1.5">
+                <span class="row-span-2 phone:col-start-2 phone:row-span-1 phone:row-start-3 phone:mt-1 phone:justify-self-start">
                   <Button size="sm" onclick={() => moduleContext.navigate(`/sync/conflicts/${row.id}`)}>
                     Compare
                   </Button>
                 </span>
-                <span class="col-start-2 font-content text-sm text-muted">{sidesText(row, timeFormat)}</span>
+                <span class="col-start-2 font-content text-sm text-muted phone:row-start-2">{sidesText(row, timeFormat)}</span>
               </ListRow>
             {/each}
           </ul>

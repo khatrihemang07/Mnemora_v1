@@ -95,7 +95,7 @@
           <span class="flex min-w-0 items-center gap-1.5 font-content font-medium">
             {#if row.fresh}
               <span
-                class="size-1.5 shrink-0 rounded-full bg-hue-sync"
+                class="absolute top-1/2 left-0.5 size-1.5 -translate-y-1/2 rounded-full bg-hue-sync"
                 role="img"
                 aria-label="New since your last visit"
                 data-new
@@ -103,7 +103,7 @@
             {/if}
             <span class="truncate">{row.title}</span>
           </span>
-          <span class="row-span-2 phone:col-start-2 phone:row-span-1 phone:mt-1.5">
+          <span class="row-span-2 phone:col-start-2 phone:row-span-1 phone:row-start-3 phone:mt-1 phone:justify-self-start">
             {#if row.kind === 'order_prefs'}
               <Button size="sm" variant="ghost" onclick={() => (open[row.id] = !open[row.id])}>
                 {open[row.id] ? 'Hide' : 'Show'}
@@ -121,7 +121,7 @@
               </Button>
             {/if}
           </span>
-          <span class="col-start-2 font-content text-sm text-muted">
+          <span class="col-start-2 font-content text-sm text-muted phone:row-start-2">
             {#if row.kind === 'order_prefs'}
               {row.detail} · {timeText(row.at, timeFormat)}
             {:else}
@@ -129,7 +129,7 @@
             {/if}
           </span>
           {#if row.kind === 'order_prefs' && open[row.id]}
-            <ul class="col-start-2 mt-1 text-sm text-muted" data-changes>
+            <ul class="col-start-2 mt-1 text-sm text-muted phone:row-start-4" data-changes>
               {#each row.changes as change, i (i)}
                 <li>{change}</li>
               {/each}

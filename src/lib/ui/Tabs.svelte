@@ -66,7 +66,7 @@
     {#each tabs as t (t.value)}
       <Tabs.Trigger
         value={t.value}
-        class="relative inline-flex h-(--row) min-h-9 shrink-0 cursor-pointer items-center gap-1.5 px-px text-sm whitespace-nowrap text-muted select-none
+        class="relative inline-flex h-(--row) min-h-9 shrink-0 cursor-pointer items-center gap-1.5 px-px font-content text-sm whitespace-nowrap text-muted select-none
           transition-colors duration-(--dur) ease-out hover:text-ink
           after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:origin-left after:scale-x-0 after:rounded-full after:bg-(--tab-hue)
           after:transition-transform after:duration-(--dur) after:ease-out

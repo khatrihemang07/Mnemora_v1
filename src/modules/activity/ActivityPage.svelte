@@ -364,7 +364,6 @@
     label="Search Activity"
     shortcut={viewport.isPhone ? undefined : shortcutLabel('F')}
     aria-pressed={searching}
-    class="phone:size-11"
     onclick={toggleSearch}
   />
   <IconButton
@@ -374,14 +373,12 @@
     shortcut={viewport.isPhone ? undefined : shortcutLabel('G')}
     aria-haspopup="dialog"
     aria-expanded={calendarOpen}
-    class="phone:size-11"
     onclick={openCalendar}
   />
   {#if viewport.isPhone}
     <IconButton
       icon={SlidersHorizontal}
       label="Filters"
-      class="phone:size-11"
       onclick={() => (phone.sheet = true)}
     />
   {/if}

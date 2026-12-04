@@ -44,7 +44,7 @@
   aria-expanded={open}
   data-activity-burst
   {divided}
-  class="grid w-full cursor-pointer gap-0.5 text-left desktop:grid-cols-[4rem_1fr] desktop:gap-x-3.5
+  class="grid w-[calc(100%+1.25rem)] cursor-pointer gap-0.5 text-left desktop:grid-cols-[4rem_1fr] desktop:gap-x-3.5
     {conflict ? 'bg-[color-mix(in_oklch,var(--warning)_14%,transparent)]' : ''}"
   style="--h: var({hueOf(newest.item.module)})"
   onclick={ontoggle}

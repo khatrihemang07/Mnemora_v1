@@ -120,7 +120,7 @@
     >
       {#if on}<Check class="size-3" />{/if}
     </span>
-    <span class="min-w-0 flex-1 truncate text-ink">{label}</span>
+    <span class="min-w-0 flex-1 truncate font-content text-ink">{label}</span>
     {#if note}<span class="shrink-0 text-xs text-faint">{note}</span>{/if}
   </button>
 {/snippet}
