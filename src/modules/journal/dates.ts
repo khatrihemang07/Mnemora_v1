@@ -31,6 +31,11 @@ export function dayLabel(date: string, today: string): string {
   return shortDate(date) + (year !== today.slice(0, 4) ? ` ${year}` : '');
 }
 
+/** The toast after the New entry sheet adds an Entry: "Entry added to Today". */
+export function entryAddedMessage(date: string, today: string): string {
+  return `Entry added to ${chipLabel(date, today)}`;
+}
+
 /** The composer and editor date chip: "Today", "Yesterday" or the short date. */
 export function chipLabel(date: string, today: string): string {
   if (date === today) return 'Today';

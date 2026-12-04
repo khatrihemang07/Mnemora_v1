@@ -387,7 +387,7 @@
   <div class="flex min-h-0 min-w-0 flex-1 flex-col">
     <!-- Phone shows a large title here; on desktop PageHeader renders nothing and the box collapses. -->
     <div class="shrink-0 px-(--pad) pt-(--pad) empty:hidden">
-      <PageHeader title="Activity" icon={History} hue="--hue-settings" actions={headerActions} />
+      <PageHeader title="Activity" icon={History} hue="--hue-settings" actions={headerActions} moduleActions />
     </div>
 
     <!-- The search view and the filter row stay in the centred column; the list below scrolls at full

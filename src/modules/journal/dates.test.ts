@@ -3,6 +3,7 @@ import {
   chipLabel,
   dayLabel,
   editedLabel,
+  entryAddedMessage,
   fullWritten,
   hopPlan,
   jumpPill,
@@ -174,5 +175,14 @@ describe('hopPlan', () => {
   });
   it('does not plan a jump before the view has a height', () => {
     expect(hopPlan(0, 0, 5000, 2)).toEqual({ preJump: null });
+  });
+});
+
+describe('entryAddedMessage', () => {
+  const today = '2026-10-20';
+  it('names the day the Entry went to, as the date chip does', () => {
+    expect(entryAddedMessage('2026-10-20', today)).toBe('Entry added to Today');
+    expect(entryAddedMessage('2026-10-19', today)).toBe('Entry added to Yesterday');
+    expect(entryAddedMessage('2026-10-15', today)).toBe('Entry added to Thu 15 Oct');
   });
 });

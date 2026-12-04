@@ -184,6 +184,20 @@ describe('topBarActions', () => {
   });
 });
 
+describe('topBarActions for Quick add', () => {
+  const entry = mod('journal', 20, { topBarAction: comp });
+  const task = mod('todo', 30, { topBarAction: comp });
+  const enabled = [task, home, entry];
+  it('puts New entry before New task on every page that is neither', () => {
+    expect(ids(topBarActions(enabled, '/'))).toEqual(['journal', 'todo']);
+    expect(ids(topBarActions(enabled, '/activity'))).toEqual(['journal', 'todo']);
+  });
+  it("leaves out the showing Module's own button: no New entry on the Journal, no New task on Todo", () => {
+    expect(ids(topBarActions(enabled, '/journal'))).toEqual(['todo']);
+    expect(ids(topBarActions(enabled, '/todo'))).toEqual(['journal']);
+  });
+});
+
 describe('default-off Modules', () => {
   const sync = mod('sync', 90, { defaultEnabled: false });
   const withSync = [...all, sync];

@@ -4,6 +4,10 @@ Some actions are worth one key: **Q** adds a Todo Task from anywhere, and **N** 
 
 Q is Todo's and N is the Journal's, and neither Module uses the other's key. ⌘N, ⌘1–9 and ⌘, were removed: navigation is bare keys too (H Home, J Journal, T Todo, I Todo Inbox, S Sync, / search of the open page, ? Settings ▸ Shortcuts). A key that a page also uses for itself is given a `when` on its claim: Todo's T yields to the focus ring, whose row keys win, and `/` fires only on the page that searches. The shell listens on the window before the page does, so `defaultPrevented` cannot decide between them. Inside Todo, Q opens the capture box in place on the page that is showing (the first "+ New task" row, so the Task inherits Today, a List or an Upcoming day); anywhere else, and on a Todo page with no such row, it opens the floating Quick add, which adds to the Inbox. The floating box is mounted by the shell for as long as the Module is on (`overlay` in the manifest), so no Module imports another or the shell.
 
+## Amendment (2026-12-04): N opens the New entry sheet in place; J writes once you are on the Journal
+
+N no longer navigates to the Journal. Off the Journal it opens the New entry sheet (the Journal's overlay) over the page you are on, the way Q opens the floating Quick add; on the Journal it focuses the docked composer. J goes to the Journal, and when the Journal is already showing it focuses the composer, so J J from elsewhere does what N did before. The palette's "New journal entry" follows N, and the Home card's Write still opens the Journal on the composer. Both keys keep the rules above: nothing fires while typing, and the open sheet (a dialog) blocks them.
+
 ## Considered Options
 
 - **A modifier on every shortcut (⌘Q, ⌘⇧N)**: rejected; ⌘Q quits the app on macOS and the point of Q is one-handed speed, the way Things and Todoist work.

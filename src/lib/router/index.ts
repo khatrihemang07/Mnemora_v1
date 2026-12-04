@@ -14,6 +14,7 @@ export type {
   NavFlyoutProps,
   NavTree,
   NavTreeProps,
+  OverlayProps,
   PhoneTabActions,
   RouteLoader,
   RoutePath,
