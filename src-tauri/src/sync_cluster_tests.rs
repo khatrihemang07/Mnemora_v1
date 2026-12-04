@@ -1366,6 +1366,21 @@ fn assert_devices_agree(c: &Cluster, seed: u64, ids: &[Value]) {
         }
     }
     assert_addresses_agree(c, seed);
+    // The Activity page, whole: every Module's rows, the same on every device.
+    let page_first = activity_page_rows(&c[0]);
+    for d in 1..3 {
+        let other = activity_page_rows(&c[d]);
+        let diverged = page_first.iter().zip(&other).position(|(a, b)| a != b);
+        assert!(
+            other == page_first,
+            "seed {seed}: device {d} reads another Activity page ({} rows against {}; first \
+             difference at {diverged:?}: {:?} against {:?})",
+            other.len(),
+            page_first.len(),
+            diverged.map(|i| &page_first[i]),
+            diverged.map(|i| &other[i]),
+        );
+    }
     // Resolved automatically (what was decided, and what was changed back) and Activity (every
     // line of the log) are the same on every device.
     let (resolved_first, activity_first) = (resolutions_of(&c[0]), activity_ids(&c[0]));
@@ -1381,6 +1396,70 @@ fn assert_devices_agree(c: &Cluster, seed: u64, ids: &[Value]) {
             "seed {seed}: device {d} has other Activity lines"
         );
     }
+}
+
+/// The whole Activity page of a device: every row of every Module (hidden kinds named, so
+/// reorders and Preference changes count), newest first, cut to what every device agrees on. What
+/// a device is called differs from one device to the next (a device names itself and the others
+/// from its list of paired ones), so rows are compared by device id and the names a line holds are
+/// put back as ids.
+fn activity_page_rows(app: &TestApp) -> Vec<Value> {
+    let options: Value = app.invoke("activity_options", json!({})).unwrap();
+    let names: Vec<(String, String)> = options["devices"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| {
+            (
+                d["name"].as_str().unwrap().to_owned(),
+                d["id"].as_str().unwrap().to_owned(),
+            )
+        })
+        .collect();
+    let kinds: Vec<String> = options["kinds"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|k| {
+            format!(
+                "{}:{}",
+                k["module"].as_str().unwrap(),
+                k["kind"].as_str().unwrap()
+            )
+        })
+        .collect();
+    let mut rows = Vec::new();
+    let mut cursor = Value::Null;
+    loop {
+        let page: Value = app
+            .invoke(
+                "activity_page",
+                json!({ "query": { "kinds": kinds }, "cursor": cursor, "limit": 200, "zone": "UTC" }),
+            )
+            .unwrap();
+        for day in page["days"].as_array().unwrap() {
+            for row in day["rows"].as_array().unwrap() {
+                let mut row = row.clone();
+                let fields = row.as_object_mut().unwrap();
+                fields.remove("this_device");
+                fields.remove("device");
+                for (name, id) in &names {
+                    for key in ["line", "excerpt", "title"] {
+                        if let Some(text) = fields.get(key).and_then(Value::as_str) {
+                            let text = text.replace(name.as_str(), &format!("<{id}>"));
+                            fields.insert(key.to_owned(), json!(text));
+                        }
+                    }
+                }
+                rows.push(row);
+            }
+        }
+        if page["next"].is_null() {
+            break;
+        }
+        cursor = page["next"].clone();
+    }
+    rows
 }
 
 /// The lines of Resolved automatically that are synced (the folded Order and Preferences line is

@@ -7,7 +7,7 @@ use serde_json::Value;
 
 use super::ENTITY;
 use crate::activity::text::excerpt;
-use crate::activity::{Describer, ItemRef, KindSpec, Row};
+use crate::activity::{Describer, ItemRef, KindSpec, Row, advance};
 use crate::changelog::{self, EntityRecord};
 use crate::error::AppResult;
 
@@ -53,8 +53,13 @@ impl Describer for SettingsActivity {
         let title = label_of(key);
         let mut rows = Vec::new();
         let mut before = Value::Null;
+        let mut state = Value::Null;
         for record in changelog::read(conn, ENTITY, &item.id)? {
-            let value = record.snapshot.get("value").cloned().unwrap_or(Value::Null);
+            // The author's value, not the snapshot: a record that lost to a newer write on this
+            // device holds the winner's value in its snapshot, and every device must read the
+            // same rows.
+            state = advance(&state, &record);
+            let value = state.get("value").cloned().unwrap_or(Value::Null);
             if value == before {
                 continue;
             }
@@ -210,5 +215,24 @@ mod tests {
         let mut other = found[0].clone();
         other.entity = "journal_entry".into();
         assert!(SettingsActivity.item_of(&other).is_none());
+    }
+
+    #[test]
+    fn a_row_reads_the_value_its_author_set_not_the_one_a_newer_write_left_in_the_snapshot() {
+        let conn = migrated();
+        save(&conn, "core", "time_format", &json!("12h"));
+        save(&conn, "core", "time_format", &json!("24h"));
+        // What a device holds of a record that lost to a newer write: the winner's value.
+        conn.execute(
+            "UPDATE change_log SET snapshot = json_set(snapshot, '$.value', '24h')
+             WHERE seq = (SELECT MIN(seq) FROM change_log WHERE entity = ?1)",
+            [ENTITY],
+        )
+        .unwrap();
+        let rows = SettingsActivity
+            .describe(&conn, &item("core.time_format"))
+            .unwrap();
+        let lines: Vec<_> = rows.iter().map(|r| r.line.as_str()).collect();
+        assert_eq!(lines, ["Time format 12-hour", "Time format 24-hour"]);
     }
 }
