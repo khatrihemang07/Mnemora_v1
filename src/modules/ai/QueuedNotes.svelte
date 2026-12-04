@@ -20,7 +20,7 @@
 </script>
 
 {#if notes.length > 0}
-  <ul class="mx-auto flex w-full max-w-[42.5rem] flex-col gap-1 pb-2" aria-label="Notes waiting">
+  <ul class="mx-auto flex w-full max-w-(--page-width) flex-col gap-1 pb-2" aria-label="Notes waiting">
     {#each notes as note (note.id)}
       <li class="flex items-center gap-2 rounded-md border border-dashed border-line-strong py-1.5 pr-2 pl-2.5 text-sm text-muted">
         <CornerDownRight class="size-4 shrink-0" />

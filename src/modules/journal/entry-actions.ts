@@ -59,17 +59,21 @@ export async function deleteEntryWithUndo(
     notifyError("Couldn't delete the Entry");
     return;
   }
-  notifyUndo('Entry deleted', () => {
-    restoreEntry(entry.id, true)
-      .then(async () => {
-        await invalidateJournal();
-        onrestored?.();
-      })
-      .catch(() => {
-        notifyError("Couldn't restore the Entry");
-        void invalidateJournal();
-      });
-  });
+  notifyUndo(
+    'Entry deleted',
+    () => {
+      restoreEntry(entry.id, true)
+        .then(async () => {
+          await invalidateJournal();
+          onrestored?.();
+        })
+        .catch(() => {
+          notifyError("Couldn't restore the Entry");
+          void invalidateJournal();
+        });
+    },
+    { group: 'delete', many: (n) => `${n} Entries deleted` },
+  );
 }
 
 /**

@@ -74,6 +74,7 @@
  *                (or `__listMergeMock('Groceries')`)
  */
 import { mockIPC } from '@tauri-apps/api/mocks';
+import { FONT_DEFAULT, FONTS, PAGE_WIDTH_DEFAULT, PAGE_WIDTHS } from '../settings/core';
 import type { AppError, DeviceSettings, ItemRef, JsonValue, SettingsChange } from './bindings';
 import { events } from './bindings';
 import { createActivityRowsMock } from './mock-activity';
@@ -117,6 +118,8 @@ const DEFS: Record<string, { default: JsonValue; validate: Validator }> = {
   'core.theme': { default: 'system', validate: oneOf('system', 'light', 'dark', 'oled') },
   'core.density': { default: 'comfortable', validate: oneOf('comfortable', 'compact') },
   'core.text_size': { default: 'm', validate: oneOf('s', 'm', 'l') },
+  'core.font': { default: FONT_DEFAULT, validate: oneOf(...FONTS) },
+  'core.page_width': { default: PAGE_WIDTH_DEFAULT, validate: oneOf(...PAGE_WIDTHS) },
   'core.reduce_motion': { default: false, validate: bool },
   'core.display_name': { default: '', validate: text(60) },
   'core.time_format': { default: '24h', validate: oneOf('24h', '12h') },
@@ -128,8 +131,6 @@ const DEFS: Record<string, { default: JsonValue; validate: Validator }> = {
   'core.activity_explainer_seen': { default: false, validate: bool },
   'core.disabled_modules': { default: [], validate: list(64) },
   'core.enabled_optional_modules': { default: [], validate: list(64) },
-  'journal.font': { default: 'serif', validate: oneOf('serif', 'sans') },
-  'journal.width': { default: 'default', validate: oneOf('narrow', 'default', 'wide') },
   'journal.page_summary': { default: true, validate: bool },
   'todo.parse_dates': { default: true, validate: bool },
   // How the views group and sort, and what Done Tasks do in a List (crates/todo/src/arrange.rs).
@@ -147,6 +148,8 @@ const LOOK_KEYS: string[] = [
   'core.theme',
   'core.density',
   'core.text_size',
+  'core.font',
+  'core.page_width',
   'core.reduce_motion',
   'core.phone_tabs',
   'core.activity_filters',
@@ -537,6 +540,8 @@ function applyPrePaintAttributes(values: Record<string, JsonValue>) {
   d.themePref = String(values['core.theme']);
   d.density = String(values['core.density']);
   d.textSize = String(values['core.text_size']);
+  d.font = String(values['core.font']);
+  d.pageWidth = String(values['core.page_width']);
   d.reduceMotion = String(values['core.reduce_motion']);
   d.env = 'sandbox';
 }

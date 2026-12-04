@@ -78,6 +78,8 @@
   --f-mono: "JetBrains Mono Variable", ui-monospace, monospace;
   --display-weight: 560;
   --display-track: -0.01em;
+  /* Content text (titles, bodies, labels): the display serif, or the UI sans when Font is Sans. */
+  --f-content: var(--f-display);
 
   /* Motion (N13-A snappy, exits 30% shorter, N14-B page fade) */
   --dur: 140ms;
@@ -89,6 +91,10 @@
   --row: 34px;
   --pad: 16px;
   --gap: 14px;
+  /* The gap under the top bar before a page's first content: the Journal's first heading (pt-3). */
+  --page-top: 0.75rem;
+  /* The centred column of every page; Settings > Appearance > Page width changes it (data-page-width). */
+  --page-width: 42.5rem;
   --fs: 0.9375rem;
 
   --sidebar-bg: var(--side);
@@ -149,6 +155,23 @@
   --line: oklch(22% 0.005 270);
   --line-strong: oklch(36% 0.006 270);
   --elev-card: none;
+}
+
+:root[data-font="sans"] {
+  --f-content: var(--f-ui);
+}
+
+/* A phone has no top bar, so its title row sits one --pad down. */
+:root[data-phone] {
+  --page-top: var(--pad);
+}
+
+/* One column width for every page (Settings > Appearance > Page width), in rem so it follows Text size. */
+:root[data-page-width="narrow"] {
+  --page-width: 35.5rem;
+}
+:root[data-page-width="wide"] {
+  --page-width: 53rem;
 }
 
 :root[data-density="compact"] {

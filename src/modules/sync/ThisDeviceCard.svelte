@@ -30,12 +30,12 @@
     </span>
     <div class="min-w-0">
       <div class="flex flex-wrap items-center gap-2">
-        <span class="min-w-0 font-semibold wrap-anywhere">{device.name}</span>
+        <span class="min-w-0 font-content font-(weight:--display-weight) wrap-anywhere">{device.name}</span>
         <span class="rounded-full border border-line px-2 text-2xs leading-5 font-medium text-muted">This device</span>
       </div>
       <button
         type="button"
-        class="flex items-center gap-1 text-left text-sm text-muted hover:text-ink"
+        class="flex items-center gap-1 text-left font-content text-sm text-muted hover:text-ink"
         aria-expanded={expanded}
         disabled={!summary.listening}
         onclick={() => (expanded = !expanded)}

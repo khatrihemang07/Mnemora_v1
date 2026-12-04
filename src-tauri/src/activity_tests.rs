@@ -258,7 +258,7 @@ fn pages_follow_the_cursor_without_gaps_and_stay_put_when_a_newer_row_arrives() 
 }
 
 #[test]
-fn filters_narrow_by_kind_device_source_and_words() {
+fn filters_narrow_by_kind_device_and_words() {
     let c = crate::sync_address_tests::group(2);
     let (a, b) = (&c[0], &c[1]);
     let (a_id, b_id) = (a.device_id(), b.device_id());
@@ -285,11 +285,9 @@ fn filters_narrow_by_kind_device_source_and_words() {
     let by = |device: &str| briefs(&page(a, &json!({ "devices": [device] })));
     assert_eq!(by(&b_id), ["Slept badly: written"]);
     assert!(by(&a_id).iter().all(|r| !r.contains("Slept")));
-    // Sources: a mark, and "sync" for what another device made.
-    let source = |s: &str| briefs(&page(a, &json!({ "sources": [s] })));
-    assert_eq!(source("quick_add"), ["Call HDFC: created"]);
-    assert_eq!(source("sync"), ["Slept badly: written"]);
-    assert!(source("widget").is_empty());
+    // A `sources` filter from an older client is ignored.
+    let ignored = briefs(&page(a, &json!({ "sources": ["widget"] })));
+    assert_eq!(ignored.len(), 4);
     // Words.
     assert_eq!(
         briefs(&page(a, &json!({ "words": "hdfc call" }))),
@@ -339,7 +337,46 @@ fn hidden_kinds_show_only_when_named() {
 }
 
 #[test]
-fn the_options_offer_the_devices_and_one_table_of_source_labels() {
+fn the_days_with_activity_are_counted_in_one_call_under_the_pages_own_filters() {
+    let app = TestApp::new();
+    app.clock().freeze(T0);
+    let (a, b) = (seed_task(&app, "A", None), seed_task(&app, "B", None));
+    app.clock().advance(60_000);
+    app.invoke::<Value>(
+        "todo_task_reorder",
+        json!({ "id": a, "before": null, "after": b,
+                "target": [{ "kind": "plain" }], "local": local() }),
+    )
+    .unwrap();
+    app.clock().freeze(T0 + 3 * DAY);
+    seed_task(&app, "C", None);
+    let first = local_time::day(T0, "UTC").unwrap();
+    let third = local_time::day(T0 + 3 * DAY, "UTC").unwrap();
+    let counted = |query: Value| -> Vec<(String, u64)> {
+        let days: Vec<Value> = app
+            .invoke("activity_days", json!({ "query": query, "zone": "UTC" }))
+            .unwrap();
+        days.iter()
+            .map(|d| {
+                (
+                    d["date"].as_str().unwrap().to_owned(),
+                    d["count"].as_u64().unwrap(),
+                )
+            })
+            .collect()
+    };
+    // The hidden reorder is not counted, exactly as the page leaves it out.
+    assert_eq!(counted(json!({})), [(first.clone(), 2), (third.clone(), 1)]);
+    // The range and the Module filter narrow it like the page's own query.
+    assert_eq!(
+        counted(json!({ "from": third, "to": third })),
+        [(third.clone(), 1)]
+    );
+    assert!(counted(json!({ "modules": ["journal"] })).is_empty());
+}
+
+#[test]
+fn the_options_offer_the_devices_and_no_sources() {
     let c = crate::sync_address_tests::group(2);
     let options: Value = c[0].invoke("activity_options", json!({})).unwrap();
     let devices: Vec<(String, bool)> = options["devices"]
@@ -357,25 +394,7 @@ fn the_options_offer_the_devices_and_one_table_of_source_labels() {
         devices,
         [("Mac".to_owned(), true), ("Pixel 8".to_owned(), false)]
     );
-    let sources: Vec<(String, String)> = options["sources"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|s| {
-            (
-                s["id"].as_str().unwrap().to_owned(),
-                s["label"].as_str().unwrap().to_owned(),
-            )
-        })
-        .collect();
-    assert_eq!(
-        sources.iter().map(|(_, l)| l.as_str()).collect::<Vec<_>>(),
-        ["Widget", "Quick add", "Via Sync", "Automatic"]
-    );
-    assert_eq!(
-        options["modules"],
-        json!(["journal", "todo", "ai", "settings"])
-    );
+    assert!(options.get("sources").is_none(), "{options}");
 }
 
 /// A page's rows cut to what is the same on every device: not what a device is called.
@@ -408,8 +427,7 @@ fn two_synced_devices_read_the_same_page_and_the_receiver_sees_the_other_devices
     assert_eq!(same_everywhere(&on_a), same_everywhere(&on_b));
     assert_eq!(on_a["top"], on_b["top"]);
 
-    // On the receiver the other device's rows are `this_device: false`, named for the device and
-    // found by the Via Sync source.
+    // On the receiver the other device's rows are `this_device: false`, and named for the device.
     let theirs: Vec<Value> = rows_of(&on_b)
         .into_iter()
         .filter(|r| r["device_id"] == json!(a.device_id()))
@@ -420,17 +438,8 @@ fn two_synced_devices_read_the_same_page_and_the_receiver_sees_the_other_devices
             .iter()
             .all(|r| r["this_device"] == false && r["device"] == "Mac")
     );
-    let via_sync = page(b, &json!({ "sources": ["sync"] }));
-    assert_eq!(
-        briefs(&via_sync),
-        ["Water plants: done", "Water plants: created"]
-    );
-    // And the other way round: the entry is Via Sync on the first device only.
-    assert_eq!(
-        briefs(&page(a, &json!({ "sources": ["sync"] }))),
-        ["Slept badly: written"]
-    );
-    assert!(rows_of(&on_a).iter().all(|r| r["source"].is_null()));
+    // No row carries a source.
+    assert!(rows_of(&on_a).iter().all(|r| r.get("source").is_none()));
 }
 
 #[test]

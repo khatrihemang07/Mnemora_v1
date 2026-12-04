@@ -77,7 +77,7 @@ export function homeCards(enabled: ModuleManifest[]): { id: string; load: HomeCa
 
 /**
  * The top-bar buttons the enabled Modules offer to other Modules' pages (`topBarAction`), in nav
- * order. The Module whose own page is showing is left out: it already has the button in place.
+ * order. The Module whose own page is showing is left out, unless it sets `topBarActionOnOwnPage`.
  */
 export function topBarActions(
   enabled: ModuleManifest[],
@@ -89,7 +89,11 @@ export function topBarActions(
   );
   return [...enabled]
     .sort(byOrder)
-    .flatMap((m) => (m.topBarAction && m.id !== owner ? [{ id: m.id, load: m.topBarAction }] : []));
+    .flatMap((m) =>
+      m.topBarAction && (m.id !== owner || m.topBarActionOnOwnPage)
+        ? [{ id: m.id, load: m.topBarAction }]
+        : [],
+    );
 }
 
 /** Settings sections the enabled Modules add after the core ones. */

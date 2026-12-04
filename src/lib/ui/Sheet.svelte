@@ -78,11 +78,12 @@
     );
   });
 
-  // With the keyboard up the sheet rides on it; otherwise it keeps clear of the navigation bar.
+  // With the keyboard up the sheet rides on it, flush against it (no bottom padding or safe-area);
+  // otherwise it keeps clear of the navigation bar.
   const lift = $derived(viewport.isPhone && keyboard.open ? keyboard.inset : 0);
   const clear = $derived(lift > 0 ? '0px' : 'env(safe-area-inset-bottom)');
   const sheetStyle = $derived(
-    `padding-bottom: ${bare ? clear : `calc(0.75rem + ${clear})`};` +
+    `padding-bottom: ${bare || lift > 0 ? clear : `calc(0.75rem + ${clear})`};` +
       (lift > 0 ? ` bottom: ${lift}px; max-height: calc(90dvh - ${lift}px);` : ''),
   );
 </script>

@@ -100,7 +100,6 @@ pub struct Page {
 pub fn page(
     activity: &Activity,
     conn: &Connection,
-    this_device: &str,
     q: &Query,
     after: Option<&Cursor>,
     limit: usize,
@@ -121,7 +120,7 @@ pub fn page(
                 to: end,
                 ..q.clone()
             };
-            let mut rows = activity.rows(conn, this_device, &window)?;
+            let mut rows = activity.rows(conn, &window)?;
             rows.retain(|r| after.is_none_or(|c| Cursor::of(r) < *c));
             rows.sort_by_key(|r| std::cmp::Reverse(Cursor::of(r)));
             found.extend(rows);

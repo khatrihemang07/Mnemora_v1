@@ -3,7 +3,9 @@
 
 use mnemora_core::activity::options::{ActivityOptions, options};
 use mnemora_core::activity::summary::today_sentence;
-use mnemora_core::activity::view::{ActivityQuery, ActivityTimeline, PageRequest, timeline};
+use mnemora_core::activity::view::{
+    ActivityDayCount, ActivityQuery, ActivityTimeline, PageRequest, day_counts, timeline,
+};
 use mnemora_core::activity::{Activity, Devices, ItemRef};
 use mnemora_core::db::Connection;
 use mnemora_core::error::AppResult;
@@ -84,6 +86,21 @@ pub fn activity_page(
     read_page(&state, &query, cursor.as_deref(), limit, &zone)
 }
 
+/// The days of `query`'s range (its `from` and `to`, in days of `zone`) that have Activity, oldest
+/// first, with how many rows each: the calendar's dots. The page's own filters apply.
+#[tauri::command]
+#[specta::specta]
+pub fn activity_days(
+    state: State<'_, AppState>,
+    query: ActivityQuery,
+    zone: String,
+) -> AppResult<Vec<ActivityDayCount>> {
+    let q = query.to_query(&zone)?;
+    let activity = engine(&state.modules);
+    let conn = lock(&state.db);
+    day_counts(&activity, &conn, &q, &zone)
+}
+
 /// One Task's or Entry's History: every row of the item, newest first, in days of the client's
 /// `zone`. Hidden kinds (reorders) stay out, as they did from the Task sheet's History. An item
 /// that does not exist has no rows. `cursor` is the previous page's `next`; `limit` is at most 200.
@@ -135,6 +152,6 @@ pub fn activity_summary(
     let activity = engine(&state.modules);
     let conn = lock(&state.db);
     Ok(ActivitySummary {
-        sentence: today_sentence(&activity, &conn, &state.device.device_id(), &zone, &today)?,
+        sentence: today_sentence(&activity, &conn, &zone, &today)?,
     })
 }

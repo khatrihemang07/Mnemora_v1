@@ -18,8 +18,10 @@
   import { commands, type ResolvedIcon, type ResolvedRow } from '../../lib/ipc/bindings';
   import { unwrap } from '../../lib/ipc/unwrap';
   import Button from '../../lib/ui/Button.svelte';
-  import Card from '../../lib/ui/Card.svelte';
   import DayHeading from '../../lib/ui/DayHeading.svelte';
+  import GroupLabel from '../../lib/ui/GroupLabel.svelte';
+  import ListRow from '../../lib/ui/ListRow.svelte';
+  import { dayLabel } from '../../lib/time/day-heading';
   import { notifyError } from '../../lib/ui/toast';
   import { groupByDay, timeText } from './conflicts';
   import type { TimeFormat } from '../../lib/time/format';
@@ -27,11 +29,13 @@
   interface Props {
     rows: ResolvedRow[];
     timeFormat: TimeFormat;
+    /** Today, `YYYY-MM-DD`, for the day headings. */
+    today: string;
   }
-  let { rows, timeFormat }: Props = $props();
+  let { rows, timeFormat, today }: Props = $props();
 
   const client = useQueryClient();
-  const groups = $derived(groupByDay(rows, new Date(), (r) => r.at));
+  const groups = $derived(groupByDay(rows, (r) => r.at));
   let open = $state<Record<string, boolean>>({});
   let busy = $state<string | null>(null);
 
@@ -72,27 +76,26 @@
   }
 </script>
 
-<h2 class="px-1 pt-5 pb-1.5 text-2xs font-semibold tracking-wider text-faint uppercase" data-resolved>
-  Resolved automatically
-</h2>
+<GroupLabel data-resolved>Resolved automatically</GroupLabel>
 {#each groups as group (group.key)}
-  <DayHeading name={group.title} small={group.subtitle} />
-  <Card class="mt-2" padded={false}>
+  <section aria-label={dayLabel(group.key, today)}>
+    <DayHeading date={group.key} {today} sticky />
     <ul>
       {#each group.rows as row (row.id)}
         {@const Icon = ICONS[row.icon]}
-        <li
-          class="grid grid-cols-[2rem_1fr_auto] items-center gap-x-3 gap-y-0.5 px-(--pad) py-3 not-first:border-t not-first:border-line phone:grid-cols-[2rem_1fr]"
+        <ListRow
+          as="li"
+          class="grid grid-cols-[2rem_1fr_auto] items-center gap-x-3 gap-y-0.5 phone:grid-cols-[2rem_1fr]"
           data-resolved-row={row.id}
           data-kind={row.kind}
         >
           <span class="row-span-2 grid size-8 place-items-center rounded-sm {tint(row.module)}">
             <Icon class="size-4" />
           </span>
-          <span class="flex min-w-0 items-center gap-1.5 font-medium">
+          <span class="flex min-w-0 items-center gap-1.5 font-content font-medium">
             {#if row.fresh}
               <span
-                class="size-1.5 shrink-0 rounded-full bg-hue-sync"
+                class="absolute top-1/2 left-0.5 size-1.5 -translate-y-1/2 rounded-full bg-hue-sync"
                 role="img"
                 aria-label="New since your last visit"
                 data-new
@@ -100,7 +103,7 @@
             {/if}
             <span class="truncate">{row.title}</span>
           </span>
-          <span class="row-span-2 phone:col-start-2 phone:row-span-1 phone:mt-1.5">
+          <span class="row-span-2 phone:col-start-2 phone:row-span-1 phone:row-start-3 phone:mt-1 phone:justify-self-start">
             {#if row.kind === 'order_prefs'}
               <Button size="sm" variant="ghost" onclick={() => (open[row.id] = !open[row.id])}>
                 {open[row.id] ? 'Hide' : 'Show'}
@@ -118,7 +121,7 @@
               </Button>
             {/if}
           </span>
-          <span class="col-start-2 text-sm text-muted">
+          <span class="col-start-2 font-content text-sm text-muted phone:row-start-2">
             {#if row.kind === 'order_prefs'}
               {row.detail} · {timeText(row.at, timeFormat)}
             {:else}
@@ -126,14 +129,14 @@
             {/if}
           </span>
           {#if row.kind === 'order_prefs' && open[row.id]}
-            <ul class="col-start-2 mt-1 text-sm text-muted" data-changes>
+            <ul class="col-start-2 mt-1 text-sm text-muted phone:row-start-4" data-changes>
               {#each row.changes as change, i (i)}
                 <li>{change}</li>
               {/each}
             </ul>
           {/if}
-        </li>
+        </ListRow>
       {/each}
     </ul>
-  </Card>
+  </section>
 {/each}

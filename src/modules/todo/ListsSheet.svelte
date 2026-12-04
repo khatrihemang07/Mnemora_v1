@@ -143,7 +143,7 @@
   }
 
   const row =
-    'flex h-12 w-full cursor-pointer items-center gap-3 rounded-sm px-3 text-left text-ink transition-colors duration-(--dur) ease-out hover:bg-hover active:bg-hover';
+    'flex h-12 w-full cursor-pointer items-center gap-3 font-content rounded-sm px-3 text-left text-ink transition-colors duration-(--dur) ease-out hover:bg-hover active:bg-hover';
 </script>
 
 <Sheet {open} title="Views and Lists" onclose={() => (open = false)} closable>

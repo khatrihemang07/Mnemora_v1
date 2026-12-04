@@ -145,7 +145,7 @@
   {/each}
 {/snippet}
 
-<div bind:this={thread} class="mx-auto flex w-full max-w-[42.5rem] flex-col gap-8">
+<div bind:this={thread} class="mx-auto flex w-full max-w-(--page-width) flex-col gap-8">
   {#each entries as entry, index (entry.id)}
     {#if entry.payload.kind === 'user'}
       {@const liveHere = runsUnder(answering, entry.id).length + runsUnder(failed, entry.id).length}
@@ -163,7 +163,7 @@
           onpointercancel={cancelHold}
           onpointerleave={cancelHold}
         >
-          <h2 class="min-w-0 font-display text-xl break-words whitespace-pre-wrap text-ink">{entry.payload.text}</h2>
+          <h2 class="min-w-0 font-content text-xl break-words whitespace-pre-wrap text-ink">{entry.payload.text}</h2>
           <div class="flex items-center gap-0.5">
             {#if entry.sibling_count > 1}
               <IconButton

@@ -127,6 +127,47 @@ pub fn move_look_and_feel_to_device(conn: &Connection, device: &DeviceStore) -> 
     Ok(())
 }
 
+/// One-time upgrade: a look-and-feel setting that began as a Journal setting (`journal.font` became
+/// the app Font, `journal.width` the Page width). A device that never chose `new_key` keeps what its
+/// Journal showed, if `old_key`'s saved value is one of `allowed`; a choice already made wins. The
+/// old row stays where it is, unread from then on. Safe to run on every start.
+fn adopt(
+    conn: &Connection,
+    device: &DeviceStore,
+    new_key: &str,
+    old_key: &str,
+    allowed: &[&str],
+) -> AppResult<()> {
+    if device.get().look.get(new_key).is_some() {
+        return Ok(());
+    }
+    if let Ok(Some(Value::String(old))) = stored(conn, "journal", old_key)
+        && allowed.contains(&old.as_str())
+    {
+        device.update(|d| {
+            d.look.set(new_key, &Value::String(old));
+        })?;
+        tracing::info!(
+            new_key,
+            old_key,
+            "Journal setting adopted as the app setting"
+        );
+    }
+    Ok(())
+}
+
+/// The Journal's Writing font and Text width become the app's Font and Page width (see [`adopt`]).
+pub fn adopt_journal_settings(conn: &Connection, device: &DeviceStore) -> AppResult<()> {
+    adopt(conn, device, "font", "font", &["serif", "sans"])?;
+    adopt(
+        conn,
+        device,
+        "page_width",
+        "width",
+        &["narrow", "default", "wide"],
+    )
+}
+
 /// Reads and writes Settings against a registry, announcing changes on the event bus. Device
 /// settings (see [`SettingsRegistry::register_device`]) go to the device file instead of the
 /// database, through the same calls.
@@ -334,6 +375,8 @@ mod tests {
             "core.theme": "system",
             "core.density": "comfortable",
             "core.text_size": "m",
+            "core.font": "serif",
+            "core.page_width": "default",
             "core.reduce_motion": false,
             "core.display_name": "",
             "core.time_format": "24h",
@@ -347,7 +390,7 @@ mod tests {
             "core.enabled_optional_modules": []
         });
         assert_eq!(serde_json::to_value(&snap.values).unwrap(), expected);
-        assert_eq!(snap.schema.len(), 14);
+        assert_eq!(snap.schema.len(), 16);
     }
 
     #[test]
@@ -559,7 +602,7 @@ mod tests {
             "invalid falls back"
         );
         assert_eq!(values["core.text_size"], json!("m"));
-        assert_eq!(values.len(), 8, "only Device settings: {values:?}");
+        assert_eq!(values.len(), 10, "only Device settings: {values:?}");
     }
 
     #[test]
@@ -615,6 +658,47 @@ mod tests {
             .collect::<Result<_, _>>()
             .unwrap();
         assert_eq!(left, vec!["week_start"]);
+    }
+
+    #[test]
+    fn journal_look_settings_carry_over_once_and_never_override_a_choice() {
+        // (new key, old key, an allowed old value, a value that is not allowed)
+        for (new_key, old_key, value, bad) in [
+            ("font", "font", "sans", "mono"),
+            ("page_width", "width", "wide", "huge"),
+        ] {
+            let f = fixture();
+            let saved = |f: &Fixture| f.device.get().look.get(new_key);
+            let put = |f: &Fixture, v: &str| {
+                f.conn
+                    .execute(
+                        "INSERT OR REPLACE INTO settings(module, key, value, updated_at) VALUES ('journal', ?1, ?2, 0)",
+                        rusqlite::params![old_key, format!("\"{v}\"")],
+                    )
+                    .unwrap();
+            };
+            let run = |f: &Fixture| adopt_journal_settings(&f.conn, &f.device).unwrap();
+
+            run(&f);
+            assert_eq!(saved(&f), None, "{new_key}: nothing saved, nothing adopted");
+            put(&f, bad);
+            run(&f);
+            assert_eq!(
+                saved(&f),
+                None,
+                "{new_key}: a value outside the choices is not adopted"
+            );
+            put(&f, value);
+            run(&f);
+            assert_eq!(saved(&f), Some(json!(value)), "{new_key}: adopted");
+            f.device
+                .update(|d| {
+                    d.look.set(new_key, &json!("serif"));
+                })
+                .unwrap();
+            run(&f);
+            assert_eq!(saved(&f), Some(json!("serif")), "{new_key}: a choice wins");
+        }
     }
 
     #[test]

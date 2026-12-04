@@ -11,10 +11,10 @@
 </script>
 
 <section class="mb-6">
-  <h2 class="font-display text-lg" style="font-weight: var(--display-weight); letter-spacing: var(--display-track)">
+  <h2 class="font-content text-lg" style="font-weight: var(--display-weight); letter-spacing: var(--display-track)">
     {title}
   </h2>
-  {#if description}<p class="mt-0.5 text-muted">{description}</p>{/if}
+  {#if description}<p class="mt-0.5 font-content text-muted">{description}</p>{/if}
   <Card padded={false} class="mt-3 divide-y divide-line">
     {@render children()}
   </Card>

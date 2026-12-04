@@ -1,7 +1,7 @@
 <!--
   TaskSheetBody: one Task, open for reading and editing. From the top: the diamond and the title
   (a CaptureBox quick edit: words are read as you type; Enter or leaving saves), the chips List ·
-  When · Priority, the notes in the live Markdown editor (in the Journal's Writing font), Comments
+  When · Priority, the notes in the live Markdown editor (in the app Font), Comments
   with a composer, a History fold (latest line and "Show all"), and a footer with "Created … · Done …"
   and the ⋯ menu. Everything autosaves: title and notes 600 ms after the last keystroke, as one
   editing session per opening, and when the sheet closes. ⌘↑ / ⌘↓ switch to the previous or next Task
@@ -106,7 +106,7 @@
   let knownAt = 0;
   /** The title is shown with its inline Markdown until it is clicked; then CaptureBox edits it. */
   let titleEditing = $state(false);
-  const titleLook = 'min-w-0 flex-1 pt-0.5 text-[1.12rem] leading-[1.35] font-semibold';
+  const titleLook = 'min-w-0 flex-1 pt-0.5 font-content text-[1.12rem] leading-[1.35] font-(weight:--display-weight)';
 
   async function editTitle() {
     // Notes typed just before are saved first, so the title box starts with nothing pending.
@@ -413,7 +413,6 @@
         onfinish={() => taskSheet.close()}
         label="Notes"
         placeholder="Notes (Markdown). - [ ] adds a checklist item"
-        font={todoPrefs.notesFont}
         bare
         checklist
         class="min-h-20 text-[0.95rem] leading-[1.6]"

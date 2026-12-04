@@ -1,19 +1,9 @@
-//! What the Activity page's filters offer: Modules, kinds, devices and sources. The one table of
-//! what a source is called lives here; the window reads its labels from the options.
+//! What the Activity page's filters offer: Modules, kinds and devices.
 
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
 use super::{Activity, Devices};
-
-/// The sources a query can name, and what each reads as: `sync` is a row another device made, the
-/// rest are what a record's `source` mark says (see `changelog::Source`).
-pub const SOURCES: &[(&str, &str)] = &[
-    ("widget", "Widget"),
-    ("quick_add", "Quick add"),
-    ("sync", "Via Sync"),
-    ("automatic", "Automatic"),
-];
 
 /// A kind of row the filters can name.
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
@@ -39,15 +29,6 @@ pub struct ActivityDevice {
     pub this_device: bool,
 }
 
-/// A source the filters can name, and the word a row's tag shows for it.
-#[derive(Debug, Clone, Serialize, Deserialize, Type)]
-pub struct ActivitySource {
-    /// The value a query names.
-    pub id: String,
-    /// What the filter and the row's tag show.
-    pub label: String,
-}
-
 /// What the filters offer.
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct ActivityOptions {
@@ -57,8 +38,6 @@ pub struct ActivityOptions {
     pub kinds: Vec<ActivityKind>,
     /// This device and the paired ones.
     pub devices: Vec<ActivityDevice>,
-    /// The sources.
-    pub sources: Vec<ActivitySource>,
 }
 
 /// This device and the paired ones (`peers` as `(id, name)`), this one first.
@@ -105,13 +84,6 @@ pub fn options(
             })
             .collect(),
         devices: device_list(this_id, my_name, peers),
-        sources: SOURCES
-            .iter()
-            .map(|(id, label)| ActivitySource {
-                id: (*id).to_owned(),
-                label: (*label).to_owned(),
-            })
-            .collect(),
     }
 }
 
@@ -145,11 +117,5 @@ mod tests {
     fn the_names_of_devices_put_this_one_last_so_its_own_name_wins() {
         let peers = vec![("a".to_owned(), "stale".to_owned())];
         assert_eq!(Devices::of("a", "Mac", &peers).name_of("a"), "Mac");
-    }
-
-    #[test]
-    fn sources_are_offered_in_one_order_with_their_labels() {
-        let ids: Vec<_> = SOURCES.iter().map(|(id, _)| *id).collect();
-        assert_eq!(ids, ["widget", "quick_add", "sync", "automatic"]);
     }
 }

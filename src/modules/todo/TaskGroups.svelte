@@ -7,8 +7,12 @@
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import { countLabel } from '../../lib/count-label';
   import type { TaskGroup, TodoList } from '../../lib/ipc/bindings';
+  import DayHeading from '../../lib/ui/DayHeading.svelte';
+  import { dayLabel } from '../../lib/time/day-heading';
   import { addDefaults, groupHeading, groupTakesTasks } from './arrange';
+  import GroupLabel from '../../lib/ui/GroupLabel.svelte';
   import GroupHeader from './GroupHeader.svelte';
   import ListGlyph from './ListGlyph.svelte';
   import { todoNav } from './nav.svelte';
@@ -61,7 +65,7 @@
     aria-label={heading.kind === 'label'
       ? heading.label
       : heading.kind === 'day'
-        ? heading.name
+        ? dayLabel(heading.date, today)
         : heading.kind === 'list'
           ? (heading.list?.name ?? 'Inbox')
           : 'Tasks'}
@@ -80,26 +84,24 @@
         actions={group.key.kind === 'overdue' ? overdueActions : undefined}
       />
     {:else if heading.kind === 'day'}
-      <div class="mt-5.5 mb-1 flex items-baseline gap-2 border-b border-line px-2 pb-1.5">
-        <h2 class="font-display text-lg" style="font-weight: var(--display-weight)">{heading.name}</h2>
-        <small class="text-xs text-faint">{heading.small}</small>
-      </div>
+      <DayHeading date={heading.date} {today} summary={countLabel(group.tasks.length, 'task')} />
     {:else if heading.kind === 'list'}
-      <button
-        type="button"
-        onclick={() => todoNav.go(heading.list ? listView(heading.list.id) : smartView('inbox'))}
-        class="mt-4.5 mb-0.5 flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1 text-xs font-medium text-faint transition-colors
-          duration-(--dur) ease-out hover:bg-hover hover:text-ink"
-      >
-        {#if heading.list}
-          <ListGlyph emoji={heading.list.emoji} />
-          {heading.list.name}
-        {:else}
-          <span class="grid size-[1.15rem] place-items-center"><InboxIcon class="size-4" /></span>
-          Inbox
-        {/if}
-        <span class="tabular-nums">{group.tasks.length}</span>
-      </button>
+      <GroupLabel>
+        <button
+          type="button"
+          onclick={() => todoNav.go(heading.list ? listView(heading.list.id) : smartView('inbox'))}
+          class="flex cursor-pointer items-center gap-1.5 rounded-sm tracking-[inherit] uppercase transition-colors duration-(--dur) ease-out hover:text-ink"
+        >
+          {#if heading.list}
+            <ListGlyph emoji={heading.list.emoji} />
+            {heading.list.name}
+          {:else}
+            <InboxIcon class="size-3" />
+            Inbox
+          {/if}
+          <span class="font-medium tabular-nums">{group.tasks.length}</span>
+        </button>
+      </GroupLabel>
     {/if}
 
     {#each group.tasks as task (task.id)}

@@ -91,6 +91,8 @@ export const LOOK_KEYS = [
   'core.theme',
   'core.density',
   'core.text_size',
+  'core.font',
+  'core.page_width',
   'core.reduce_motion',
   'core.phone_tabs',
   'core.phone_tabs_edited',

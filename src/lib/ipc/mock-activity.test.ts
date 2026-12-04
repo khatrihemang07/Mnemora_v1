@@ -157,6 +157,23 @@ describe('the mock beyond the fixtures', () => {
     expect(elsewhere.sentence).toBe('Today so far: nothing yet.');
   });
 
+  it("counts the days that have rows under the page's own filters", () => {
+    const mock = createActivityRowsMock();
+    mock.apply({ at: '2026-12-01 10:00', op: 'task_create', title: 'A' });
+    mock.apply({ at: '2026-12-01 10:05', op: 'task_done', task: 0 });
+    mock.apply({ at: '2026-12-03 10:00', op: 'entry_write', date: '2026-12-03', text: 'Hello' });
+    const days = (query: object) =>
+      mock.handle('activity_days', { query, zone: 'UTC' }) as { date: string; count: number }[];
+    expect(days({})).toEqual([
+      { date: '2026-12-01', count: 2 },
+      { date: '2026-12-03', count: 1 },
+    ]);
+    expect(days({ from: '2026-12-02', to: '2026-12-31' })).toEqual([
+      { date: '2026-12-03', count: 1 },
+    ]);
+    expect(days({ modules: ['todo'] })).toEqual([{ date: '2026-12-01', count: 2 }]);
+  });
+
   it('gives every row its kind label and the rest of its line as detail', () => {
     const mock = createActivityRowsMock();
     mock.apply({ at: '2026-12-03 10:00', op: 'task_create', title: 'A' });

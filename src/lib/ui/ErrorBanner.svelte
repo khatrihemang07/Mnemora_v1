@@ -41,7 +41,7 @@
   class="flex flex-wrap items-center gap-3 rounded-md border border-danger bg-danger-soft px-4 py-3 text-ink"
 >
   <AlertCircle class="size-4 shrink-0 text-danger" />
-  <span class="min-w-0 flex-1">{message}</span>
+  <span class="min-w-0 flex-1 font-content">{message}</span>
   <span class="flex gap-2">
     {#if onretry}<Button size="sm" onclick={onretry}>Retry</Button>{/if}
     {#if copyable}<Button size="sm" variant="ghost" onclick={copy}>Copy details</Button>{/if}

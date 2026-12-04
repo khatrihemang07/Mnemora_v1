@@ -28,8 +28,6 @@
     /** The accessible name. */
     label: string;
     placeholder?: string;
-    /** The body font: the display serif (default) or the UI sans. */
-    font?: 'serif' | 'sans';
     spellcheck?: boolean;
     bare?: boolean;
     /** Checklist items are clickable square boxes instead of faded `- [ ]` text. */
@@ -48,7 +46,6 @@
     onfocuschange,
     label,
     placeholder = 'Write…',
-    font = 'serif',
     spellcheck = true,
     bare = false,
     checklist = false,
@@ -182,7 +179,7 @@
   });
 </script>
 
-<div class="md min-w-0 {cls}" data-font={font} style:--md-max-height={maxHeight}>
+<div class="md min-w-0 {cls}" style:--md-max-height={maxHeight}>
   <div bind:this={host} class="scroll-my-16"></div>
   {#if !ctrl}
     <!-- Until CodeMirror has loaded: the same box, so nothing jumps when it arrives. -->

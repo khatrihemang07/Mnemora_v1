@@ -45,18 +45,18 @@
 <Card>
   <LocalNetworkBanner device={devices.data?.this_device} class="mb-3" />
   <MobileDataBanner device={devices.data?.this_device} focusNext="[data-pair-device]" class="mb-3" />
-  <h2 class="font-display text-xl" style="font-weight: var(--display-weight); letter-spacing: var(--display-track)">
+  <h2 class="font-content text-xl" style="font-weight: var(--display-weight); letter-spacing: var(--display-track)">
     Keep your devices in step
   </h2>
   <ul class="mt-2.5 flex flex-col">
     {#each lines as l (l.text)}
       <li class="flex items-start gap-2.5 border-line py-2 not-first:border-t">
         <l.icon class="mt-0.5 size-4 shrink-0 text-faint" />
-        <span>{l.text}</span>
+        <span class="font-content">{l.text}</span>
       </li>
     {/each}
   </ul>
-  <div class="mt-4 text-sm text-muted">This device’s name</div>
+  <div class="mt-4 font-content text-sm text-muted">This device’s name</div>
   <DeviceNameField class="mt-1" />
   <div class="mt-4 flex flex-wrap items-center gap-2">
     <Button variant="primary" data-pair-device onclick={() => void pairing.start('show')}><Plus class="size-4" /> Pair a device</Button>

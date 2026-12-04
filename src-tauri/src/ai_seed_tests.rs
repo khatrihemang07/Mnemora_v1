@@ -43,7 +43,6 @@ fn tool_body(args: &Value, conn: &Connection) -> Value {
         time_zone: ZONE.to_owned(),
     };
     let activity = Activity::of_modules(&crate::modules());
-    let this_device = mnemora_core::hlc::device_id(conn).unwrap();
     let names = |_: &str| "This device".to_owned();
     tool.run(
         conn,
@@ -51,7 +50,6 @@ fn tool_body(args: &Value, conn: &Connection) -> Value {
         &ToolCx {
             calendar: &calendar,
             activity: &activity,
-            this_device: &this_device,
             device_names: &names,
             result_room: mnemora_core::tool::RESULT_CAP,
             running: None,

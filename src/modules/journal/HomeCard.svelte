@@ -38,7 +38,7 @@
     >
       <NotebookPen class="size-4" />
     </span>
-    <h2 class="font-semibold text-ink">Journal</h2>
+    <h2 class="font-content font-(weight:--display-weight) text-ink">Journal</h2>
     <Button size="sm" variant="primary" class="ml-auto" onclick={write}>
       <PenLine class="size-3.5" /> Write
     </Button>
@@ -49,13 +49,13 @@
     {#if text.quote}
       <p
         data-user-text
-        class="mt-3 line-clamp-3 font-display text-lg leading-snug text-ink"
+        class="mt-3 line-clamp-3 font-content text-lg leading-snug text-ink"
         style="font-weight: var(--display-weight)"
       >
         {text.quote}
       </p>
     {/if}
-    <p class="{text.quote ? 'mt-2 text-sm' : 'mt-3'} text-muted">{text.meta}</p>
+    <p class="font-content {text.quote ? 'mt-2 text-sm' : 'mt-3'} text-muted">{text.meta}</p>
   {:else}
     <Skeleton class="mt-3 h-12 w-full" />
   {/if}

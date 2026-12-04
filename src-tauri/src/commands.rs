@@ -225,6 +225,8 @@ mod tests {
             ("core.theme", json!("oled")),
             ("core.density", json!("compact")),
             ("core.text_size", json!("l")),
+            ("core.font", json!("sans")),
+            ("core.page_width", json!("wide")),
             ("core.reduce_motion", json!(true)),
             ("core.phone_tabs", json!(["home", "settings"])),
         ]

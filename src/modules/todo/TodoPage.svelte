@@ -271,7 +271,7 @@
   <div
     bind:this={scroller}
     data-task-scope="view"
-    class="selectable h-full overflow-y-auto p-(--pad) phone:pb-24 phone:[scrollbar-width:none]"
+    class="selectable h-full overflow-y-auto px-(--pad) pt-(--page-top) pb-(--pad) phone:pb-24 phone:[scrollbar-width:none]"
     inert={todoSearch.active}
     aria-hidden={todoSearch.active}
     onpointerdown={swipeStart}

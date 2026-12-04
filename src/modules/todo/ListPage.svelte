@@ -7,6 +7,7 @@
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
+  import EmptyLine from '../../lib/ui/EmptyLine.svelte';
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
   import EmojiPicker from '../../lib/ui/EmojiPicker.svelte';
   import PageHeader from '../../lib/ui/PageHeader.svelte';
@@ -88,7 +89,7 @@
     </button>
     {#if renaming}
       <ListNameField
-        class="min-w-40 font-display text-lg"
+        class="min-w-40 font-content text-lg"
         label="List name"
         value={list.name}
         floating
@@ -100,7 +101,7 @@
       />
     {:else}
       <h1
-        class="min-w-0 truncate font-display text-lg phone:text-2xl"
+        class="min-w-0 truncate font-content text-lg"
         style="font-weight: var(--display-weight); letter-spacing: var(--display-track)"
       >
         <button
@@ -117,11 +118,11 @@
   {/if}
 {/snippet}
 
-<PageHeader title={list?.name ?? 'List'} {heading}>
+<PageHeader title={list?.name ?? 'List'} {heading} moduleActions>
   {#snippet actions()}<TodoActions />{/snippet}
 </PageHeader>
 <EmojiPicker bind:open={emojiOpen} anchor={emojiButton} value={list?.emoji ?? null} onpick={pickEmoji} />
-<div class="mx-auto max-w-3xl">
+<div class="page-column">
   {#if page.isPending}
     <div class="flex flex-col gap-3 py-2">
       <Skeleton class="h-5 w-64" />
@@ -145,7 +146,7 @@
       arrangeable={canDrag(page.data.list.task_sort)}
     />
     {#if page.data.groups.every((g) => g.tasks.length === 0)}
-      <p class="px-2 pt-1 text-sm text-faint">No Tasks in this List yet.</p>
+      <EmptyLine>No Tasks in this List yet. Press Q to add one.</EmptyLine>
     {/if}
     <ListDoneSection done={page.data.done} />
   {/if}

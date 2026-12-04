@@ -7,7 +7,7 @@
   "↓ Upcoming (n)" at the bottom while on Today with future Pages. Every floating pill ("Back to
   results" too, the lowest, with a jump pill stacked above it) sits in the right corner: in the
   gutter beside the text column when the window is wide enough, else inside the column's right
-  edge (`RAIL_OUTSIDE`). A hop to Today from over 2 screens away jumps to one screen short of it
+  edge (`PageRail`). A hop to Today from over 2 screens away jumps to one screen short of it
   first (`hopPlan`), then glides the last screen, so it never ends in a big snap; with reduced
   motion it lands in one instant jump. A finished Entry is scrolled just into view. The header
   calendar button (⌘G) opens the JournalCalendar, and the header also shows other Modules' top-bar
@@ -17,9 +17,8 @@
   search (a "Back to results" pill, ⌘F and Android Back return to it), and every other way out
   clears it. `EntryFocus` (context) is the keyboard ring across Entries: it asks this page to
   scroll an Entry into view and to load older Pages. Requests from outside (⌘N, ⌘K, the Home
-  card) arrive through `launcher`. The Journal Preferences (font, text width, Page summaries) and
-  the spellcheck Device setting are read here and handed down: the width as the `--journal-width`
-  custom property every part of the column uses.
+  card) arrive through `launcher`. The Journal Preference (Page summaries) and the spellcheck Device
+  setting are read here and handed down. The column is as wide as the app-wide `--page-width`.
 -->
 <script lang="ts">
   import { createInfiniteQuery, createQuery } from '@tanstack/svelte-query';
@@ -43,6 +42,7 @@
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
   import IconButton from '../../lib/ui/IconButton.svelte';
   import PageHeader from '../../lib/ui/PageHeader.svelte';
+  import PageRail from '../../lib/ui/PageRail.svelte';
   import Pill from '../../lib/ui/Pill.svelte';
   import { keyboard } from '../../lib/keyboard.svelte';
   import KeyboardBar from '../../lib/ui/KeyboardBar.svelte';
@@ -70,11 +70,12 @@
   import JournalDeleteFollower from './JournalDeleteFollower.svelte';
   import { launcher, type JournalRequest } from './launcher.svelte';
   import { JournalNav, provideNav } from './navigation.svelte';
+  import GroupLabel from '../../lib/ui/GroupLabel.svelte';
   import PageHeading from './PageHeading.svelte';
   import PageSection from './PageSection.svelte';
   import { pagesQuery } from './queries';
   import { JournalSearch, searchLauncher } from './search.svelte';
-  import { columnWidth, RAIL_OUTSIDE, readJournal } from './settings';
+  import { readJournal } from './settings';
   import SearchView from './SearchView.svelte';
   import { slashValues } from './slash-values';
   import UnsavedEntryDialog from './UnsavedEntryDialog.svelte';
@@ -84,9 +85,6 @@
   const PAGE_ESTIMATE_PX = 70;
   const ENTRY_ESTIMATE_PX = 90;
   const MONTH_ESTIMATE_PX = 52;
-  // The pills live in one rail at the column's right edge: inside the column by default, in the
-  // gutter beside it on a wide window (`RAIL_OUTSIDE`). `w-max` keeps a pill from being squeezed.
-  const RAIL_BASE = 'absolute inset-y-0 right-0 flex w-max flex-col items-end';
   /** Most frames the opening scroll waits for the rows above Today to be measured. */
   const OPEN_SETTLE_FRAMES = 10;
   /** The longest a smooth hop back to Today is waited for before it is corrected (~1s). */
@@ -111,7 +109,6 @@
   editing.slashValues = () => slashValues(new Date(), core.dateFormat, core.timeFormat);
   provideEditing(editing);
   $effect(() => {
-    editing.font = prefs.font;
     editing.spellcheck = device.data?.spellcheck ?? true;
   });
   // The shared clock ticks only while subscribed; `today` is a string, so it changes only at midnight.
@@ -512,7 +509,7 @@
 {/snippet}
 
 <div class="flex h-full">
-<div class="flex h-full min-w-0 flex-1 flex-col" style:--journal-width={columnWidth(prefs.width)}>
+<div class="flex h-full min-w-0 flex-1 flex-col">
   <!-- Phone shows a large title here; on desktop PageHeader renders nothing and the box collapses. -->
   <div class="shrink-0 px-(--pad) pt-(--pad) empty:hidden">
     <PageHeader title="Journal" actions={headerActions} moduleActions />
@@ -520,19 +517,19 @@
   <div class="relative min-h-0 flex-1">
     <div class="h-full" inert={search.active}>
     {#if pages.isPending}
-      <div class="mx-auto flex max-w-(--journal-width) flex-col gap-3 px-(--pad) py-4">
+      <div class="page-column flex flex-col gap-3 px-(--pad) py-4">
         <Skeleton class="h-6 w-48" />
         <Skeleton class="h-16 w-full" />
       </div>
     {:else if pages.isError}
-      <div class="mx-auto max-w-(--journal-width) px-(--pad) py-4">
+      <div class="page-column px-(--pad) py-4">
         <ErrorBanner
           message="The Journal couldn't load."
           error={pages.error}
           onretry={() => pages.refetch()} />
       </div>
     {:else if feed.length === 0}
-      <div class="mx-auto max-w-(--journal-width) px-(--pad)">
+      <div class="page-column px-(--pad)">
         <EmptyState
           icon={NotebookPen}
           hue="--hue-journal"
@@ -555,18 +552,14 @@
         onviewport={(top, height) => (scrolled = { top, height })}
         isSticky={(item) => item.kind === 'page'}
         class="h-full px-(--pad)"
-        columnClass="mx-auto max-w-(--journal-width)"
+        columnClass="page-column"
       >
         {#snippet pinned(item)}
           {#if item.kind === 'page'}<PageHeading page={item.page} {today} summary={prefs.pageSummary} />{/if}
         {/snippet}
         {#snippet row(item)}
           {#if item.kind === 'month'}
-            <div
-              class="flex items-center gap-2.5 pt-7 pb-1 text-2xs font-semibold tracking-[0.08em] text-faint uppercase after:h-px after:flex-1 after:bg-line"
-            >
-              {item.label}
-            </div>
+            <GroupLabel>{item.label}</GroupLabel>
           {:else}
             <PageSection page={item.page} {today} {timeFormat} summary={prefs.pageSummary} />
           {/if}
@@ -591,10 +584,8 @@
       />
     {/if}
     {#if !search.active && (pill || search.parked)}
-      <!-- Every floating pill, in the right corner: see RAIL_OUTSIDE. The overlay never takes clicks. -->
-      <div class="@container pointer-events-none absolute inset-0 z-10 px-(--pad)">
-        <div class="relative mx-auto h-full max-w-(--journal-width)">
-          <div class="{RAIL_BASE} {RAIL_OUTSIDE[prefs.width]}">
+      <!-- Every floating pill, in the right corner: see PageRail. The overlay never takes clicks. -->
+      <PageRail pageWidth={core.pageWidth}>
             {#if pill?.edge === 'top'}
               <!-- Below the pinned Page header, so the pill never hides the date. -->
               <Pill class="pointer-events-auto mt-[4.25rem]" icon={ArrowUp} onclick={() => void goToToday(true)}>
@@ -632,9 +623,7 @@
                 </Pill>
               {/if}
             </div>
-          </div>
-        </div>
-      </div>
+      </PageRail>
     {/if}
   </div>
   <ComposerDock class={search.active ? 'hidden' : ''} />

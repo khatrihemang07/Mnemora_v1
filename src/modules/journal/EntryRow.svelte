@@ -24,6 +24,7 @@
   import type { TimeFormat } from '../../lib/time/format';
   import DatePicker from '../../lib/ui/DatePicker.svelte';
   import IconButton from '../../lib/ui/IconButton.svelte';
+  import ListRow from '../../lib/ui/ListRow.svelte';
   import Menu, { type MenuAnchor, type MenuItem } from '../../lib/ui/Menu.svelte';
   import MarkdownView from '../../lib/ui/MarkdownView.svelte';
   import { viewport } from '../../lib/viewport.svelte';
@@ -183,22 +184,24 @@
   const pickerDays = useMarkedDays(() => ({ month: pickerMonth, open: moveOpen }));
 </script>
 
-<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -- the row is the click-to-edit target; Enter on it opens the editor from the keyboard -->
-<article
-  bind:this={row}
-  tabindex="0"
+<!-- The row is the click-to-edit target; Enter on it opens the editor from the keyboard. -->
+<ListRow
+  as="article"
+  bind:ref={row}
+  tabindex={0}
   aria-label="Entry at {time}"
   aria-keyshortcuts={viewport.isPhone ? undefined : 'ArrowUp ArrowDown Enter Backspace Delete M C'}
-  class="group relative -mx-2.5 grid scroll-mt-20 scroll-mb-8 gap-0.5 rounded-md px-2.5 py-2 transition-[opacity,background-color,box-shadow] duration-(--dur) ease-out desktop:grid-cols-[4rem_1fr] desktop:gap-x-3.5 [&+&]:before:absolute [&+&]:before:inset-x-2.5 [&+&]:before:top-0 [&+&]:before:h-px [&+&]:before:bg-line
-    {open ? 'bg-surface shadow-pop' : 'cursor-text hover:bg-hover focus-visible:bg-hover'} {dimmed ? 'opacity-35' : ''}
+  interactive={!open}
+  class="group grid scroll-mt-20 scroll-mb-8 gap-0.5 desktop:grid-cols-[4rem_1fr] desktop:gap-x-3.5
+    {open ? 'bg-surface shadow-pop' : 'cursor-text'} {dimmed ? 'opacity-35' : ''}
     {editing.arrived === entry.id ? 'slide-in' : ''} {nav.flashEntry === entry.id ? 'flash' : ''}"
   data-entry-id={entry.id}
   onclick={onrowclick}
   onkeydown={onrowkeydown}
   onfocus={() => focus.send({ type: 'focus', id: entry.id })}
   {oncontextmenu}
-  onpointerdown={(e) => touchLike(e) && !open && press.start(e.clientX, e.clientY)}
-  onpointermove={(e) => touchLike(e) && press.move(e.clientX, e.clientY)}
+  onpointerdown={(e: PointerEvent) => touchLike(e) && !open && press.start(e.clientX, e.clientY)}
+  onpointermove={(e: PointerEvent) => touchLike(e) && press.move(e.clientX, e.clientY)}
   onpointerup={() => press.cancel()}
   onpointercancel={() => press.cancel()}
   onanimationend={() => {
@@ -220,7 +223,6 @@
       <MarkdownView
         source={entry.body}
         class="break-words"
-        font={editing.font}
         ontoggle={(line) => void tickTask(entry, line)}
       />
       {#if edited}
@@ -242,7 +244,7 @@
       onclick={(e) => openMenu(e.currentTarget)}
     />
   {/if}
-</article>
+</ListRow>
 <Menu bind:open={menuOpen} anchor={menuAnchor} items={actions} label="Entry actions" returnFocus={row} />
 <DatePicker
   bind:open={moveOpen}

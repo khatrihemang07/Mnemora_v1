@@ -17,10 +17,10 @@
   style="background: linear-gradient(125deg, var(--hero-from) 0%, var(--hero-via) 48%, var(--hero-to) 100%)"
 >
   <h1
-    class="font-display text-3xl leading-tight"
+    class="font-content text-3xl leading-tight"
     style="font-weight: var(--display-weight); letter-spacing: var(--display-track)"
   >
     {greetingText(now, name)}
   </h1>
-  <p class="mt-1 text-hero-ink-muted">{formatDate(now, dateFormat)}</p>
+  <p class="mt-1 font-content text-hero-ink-muted">{formatDate(now, dateFormat)}</p>
 </section>

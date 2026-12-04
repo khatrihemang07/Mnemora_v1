@@ -7,6 +7,14 @@
 @custom-variant phone (&:where([data-phone] *));
 @custom-variant desktop (&:where(:root:not([data-phone]) *));
 
+/* The centred column every page's content sits in. The scroller around it stays full width, so the
+   scrollbar is at the window edge; side padding (`px-(--pad)`) goes on the scroller, not here. */
+@utility page-column {
+  margin-inline: auto;
+  width: 100%;
+  max-width: var(--page-width);
+}
+
 /* Remove Tailwind's default palette and scales so only semantic tokens are usable. */
 @theme {
   --color-*: initial;
@@ -67,6 +75,7 @@
 
   --font-sans: var(--f-ui);
   --font-display: var(--f-display);
+  --font-content: var(--f-content);
   --font-mono: var(--f-mono);
 
   --ease-out: var(--ease);

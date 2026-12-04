@@ -1,6 +1,5 @@
 import type { DevicesView, SyncLogFilter, SyncLogRow } from '../../lib/ipc/bindings';
 import type { RoutePath } from '../../lib/router';
-import { doneHeading } from '../../lib/time/day-heading';
 
 /**
  * The note on the Sync log page: this log is what Sync did (sessions, pairing, pauses); what was
@@ -42,39 +41,35 @@ export function chipStillThere(chip: string, peers: { id: string }[]): string {
 
 /** One line of the virtual list: a day's heading, or a row of the log. */
 export type SyncLogItem =
-  | { kind: 'day'; key: string; title: string; subtitle: string; first: boolean }
-  | { kind: 'row'; key: string; row: SyncLogRow };
+  | { kind: 'day'; key: string; date: string; count: number }
+  /** `divided`: another row of the same day is above, so a hairline separates them (ListRow). */
+  | { kind: 'row'; key: string; row: SyncLogRow; divided: boolean };
 
 const pad = (n: number) => String(n).padStart(2, '0');
-const localDate = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+/** The local `YYYY-MM-DD` of a date. */
+export const localDate = (d: Date) =>
+  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
 /** The rows (newest first) as heading + rows per local day, flattened for the virtual list. */
-export function itemsOf(rows: SyncLogRow[], now: Date = new Date()): SyncLogItem[] {
+export function itemsOf(rows: SyncLogRow[]): SyncLogItem[] {
   const items: SyncLogItem[] = [];
-  const today = localDate(now);
   const days = new Map<string, SyncLogRow[]>();
   for (const row of [...rows].sort((x, y) => y.at - x.at)) {
     const day = localDate(new Date(row.at));
     days.set(day, [...(days.get(day) ?? []), row]);
   }
   for (const [day, group] of days) {
-    // The very function Done uses, so the two screens read alike.
-    const heading = doneHeading(day, today);
-    items.push({
-      kind: 'day',
-      key: `day:${day}`,
-      title: heading.name,
-      subtitle: heading.small,
-      first: items.length === 0,
-    });
-    for (const row of group) items.push({ kind: 'row', key: row.id, row });
+    items.push({ kind: 'day', key: `day:${day}`, date: day, count: group.length });
+    for (const [i, row] of group.entries()) {
+      items.push({ kind: 'row', key: row.id, row, divided: i > 0 });
+    }
   }
   return items;
 }
 
 /** A first guess of an item's height in px (rows are measured once shown). */
 export function estimate(item: SyncLogItem, open: boolean): number {
-  if (item.kind === 'day') return item.first ? 36 : 58;
+  if (item.kind === 'day') return 48;
   return item.row.breakdown && open ? 78 : 52;
 }
 

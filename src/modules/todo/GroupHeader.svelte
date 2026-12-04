@@ -1,6 +1,6 @@
 <!--
-  GroupHeader: the small uppercase label over a group of Tasks, with its count and, at the right,
-  the group's actions (Overdue's "Move all"). `tone="danger"` is the red Overdue look. A Priority
+  GroupHeader: the GroupLabel (small uppercase label and hairline) over a group of Tasks, with its
+  count and, at the right, the group's actions (Overdue's "Move all"). `tone="danger"` is the red Overdue look. A Priority
   group (`priority` 1 to 3) wears the flag of that Priority; `icon="calendar-off"` marks the Inbox's
   "No date, in a List".
 -->
@@ -8,6 +8,7 @@
   import type { Snippet } from 'svelte';
   import CalendarOff from '~icons/lucide/calendar-off';
   import Flag from '~icons/lucide/flag';
+  import GroupLabel from '../../lib/ui/GroupLabel.svelte';
 
   interface Props {
     label: string;
@@ -22,13 +23,9 @@
   const FLAG: Record<number, string> = { 1: 'text-danger', 2: 'text-warning', 3: 'text-accent' };
 </script>
 
-<div
-  class="mt-4.5 mb-0.5 flex items-center gap-2 px-2 text-2xs font-semibold tracking-[0.07em] uppercase
-    {tone === 'danger' ? 'text-danger' : 'text-muted'}"
->
+<GroupLabel {tone} {actions}>
   {#if priority !== undefined}<Flag class="-mr-0.5 size-3 {FLAG[priority] ?? ''}" />{/if}
   {#if icon === 'calendar-off'}<CalendarOff class="-mr-0.5 size-3" />{/if}
   <h2 class="contents">{label}</h2>
-  <span class="font-medium text-faint tabular-nums">{count}</span>
-  {#if actions}<div class="ml-auto flex items-center gap-0.5 tracking-normal normal-case">{@render actions()}</div>{/if}
-</div>
+  <span class="font-medium tabular-nums">{count}</span>
+</GroupLabel>

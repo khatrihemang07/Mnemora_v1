@@ -9,13 +9,14 @@
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
+  import DayHeading from '../../lib/ui/DayHeading.svelte';
+  import EmptyLine from '../../lib/ui/EmptyLine.svelte';
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
   import Kbd from '../../lib/ui/Kbd.svelte';
   import PageHeader from '../../lib/ui/PageHeader.svelte';
   import TodoActions from './TodoActions.svelte';
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import { todoClock } from './clock.svelte';
-  import { longDate } from './dates';
   import { GROUP_OPTIONS, GROUP_PREF_KEYS, groupTakesTasks } from './arrange';
   import GroupHeader from './GroupHeader.svelte';
   import NewTaskRow from './NewTaskRow.svelte';
@@ -51,10 +52,10 @@
     'cursor-pointer rounded-sm px-1.5 py-0.5 text-xs font-semibold text-hue-todo transition-colors duration-(--dur) ease-out hover:bg-hover';
 </script>
 
-<PageHeader title="Today" icon={VIEW_ICONS.today} hue="--hue-todo">
+<PageHeader title="Today" icon={VIEW_ICONS.today} hue="--hue-todo" moduleActions>
   {#snippet actions()}<TodoActions />{/snippet}
 </PageHeader>
-<div class="mx-auto max-w-3xl">
+<div class="page-column">
   {#if today.isPending}
     <div class="flex flex-col gap-3 py-2">
       <Skeleton class="h-5 w-64" />
@@ -63,37 +64,32 @@
   {:else if today.isError}
     <ErrorBanner message="Today couldn't load." error={today.error} onretry={() => today.refetch()} />
   {:else if view}
-    <div class="mb-1 flex flex-wrap items-baseline gap-x-3 gap-y-1 px-2">
-      <!-- On a phone the page header already shows the large "Today". -->
-      <h1
-        class="font-display text-[1.7rem] leading-[1.15] phone:hidden"
-        style="font-weight: var(--display-weight); letter-spacing: var(--display-track)"
-      >
-        Today
-      </h1>
-      <p class="text-sm text-faint">{longDate(todoClock.today)}</p>
-      {#if view.total > 0}
-        <div class="ml-auto flex items-center gap-2 self-center text-xs text-muted">
-          <div
-            class="h-1.5 w-24 overflow-hidden rounded-full bg-line"
-            role="progressbar"
-            aria-label="Done today"
-            aria-valuemin={0}
-            aria-valuemax={view.total}
-            aria-valuenow={done}
-          >
-            <div class="h-full rounded-full bg-hue-todo transition-[width] duration-(--dur) ease-out" style="width: {percent}%"></div>
-          </div>
-          <span class="tabular-nums">{done} of {view.total} done</span>
-        </div>
-      {/if}
-      <ViewOptions
-        class="self-center {view.total > 0 ? '' : 'ml-auto'}"
-        groupBy={view.group_by}
-        groupOptions={GROUP_OPTIONS.today}
-        ongroup={(next) => void savePreference(GROUP_PREF_KEYS.today, next)}
-      />
-    </div>
+    <DayHeading date={todoClock.today} today={todoClock.today}>
+      {#snippet summary()}
+        {#if view.total > 0}
+          <span class="flex items-center gap-2 text-muted">
+            <span
+              class="h-1.5 w-24 overflow-hidden rounded-full bg-line"
+              role="progressbar"
+              aria-label="Done today"
+              aria-valuemin={0}
+              aria-valuemax={view.total}
+              aria-valuenow={done}
+            >
+              <span class="block h-full rounded-full bg-hue-todo transition-[width] duration-(--dur) ease-out" style="width: {percent}%"></span>
+            </span>
+            <span>{done} of {view.total} done</span>
+          </span>
+        {/if}
+      {/snippet}
+      {#snippet actions()}
+        <ViewOptions
+          groupBy={view.group_by}
+          groupOptions={GROUP_OPTIONS.today}
+          ongroup={(next) => void savePreference(GROUP_PREF_KEYS.today, next)}
+        />
+      {/snippet}
+    </DayHeading>
 
     <TaskGroups
       groups={view.groups}
@@ -116,14 +112,14 @@
       <NewTaskRow date={todoClock.today} />
     {/if}
     {#if dueToday === 0 && overdue === null}
-      <p class="px-2 pt-2 pb-1 text-sm text-faint">
+      <EmptyLine>
         Nothing due today.
         {done > 0 ? `You finished ${done} today.` : 'Enjoy the space, or plan something.'}
-      </p>
+      </EmptyLine>
       {#if firstRun}
-        <p class="px-2 pb-1 text-sm text-faint" data-first-run>
+        <EmptyLine data-first-run>
           Try: <span class="text-muted">Call mum tomorrow 6pm p2</span>. Press <Kbd keys="Q" /> to add a Task from anywhere.
-        </p>
+        </EmptyLine>
       {/if}
     {/if}
 

@@ -464,7 +464,7 @@ Settings that affect Todo are read in one place and exposed as reactive state.
 | Preference | Read by | Default |
 |---|---|---|
 | General: week start, time format (via `readCore`) | `followCoreSettings` → `todoPrefs.weekStart`, `todoPrefs.timeFormat` | from core settings |
-| `journal.font` | `followCoreSettings` → `todoPrefs.notesFont` (Todo shares the Journal's writing font) | serif |
+| `core.font` | read by `--f-content` (notes follow the app-wide Font) | serif |
 | `todo.parse_dates` (`PARSE_DATES_PREF`) | `followCoreSettings` → `todoPrefs.parseDates`, and `readTodo` | on |
 | `todo.done_in_lists` | `readTodo` → `doneInLists` | `today_shown` |
 | `todo.group_*`, `todo.inbox_sort`, `todo.lists_sort` | `arrange.ts` constants, saved through `savePreference` | per table in section 6 |

@@ -539,7 +539,7 @@
     </div>
   {/if}
 
-  <div bind:this={scroller} class="min-h-0 flex-1 overflow-y-auto px-4 pt-6 pb-10">
+  <div bind:this={scroller} class="min-h-0 flex-1 overflow-y-auto px-(--pad) pt-(--page-top) pb-10">
     {#if conversation.isError && conversationId}
       <ErrorBanner error={conversation.error} onretry={() => void conversation.refetch()} />
     {:else if firstRun && blank}
@@ -576,7 +576,7 @@
       {/key}
     {/if}
   </div>
-  <div bind:this={dock} class="px-4 pb-4">
+  <div bind:this={dock} class="px-(--pad) pb-(--pad)">
     <QueuedNotes notes={queued} onsendnow={(note) => void sendNow(note)} onremove={(note) => void takeBack(note)} />
     <AiComposer
       {busy}

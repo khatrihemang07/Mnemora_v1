@@ -5,6 +5,7 @@
 <script lang="ts">
   import type { Page } from '../../lib/ipc/bindings';
   import type { TimeFormat } from '../../lib/time/format';
+  import EmptyLine from '../../lib/ui/EmptyLine.svelte';
   import EntryRow from './EntryRow.svelte';
   import PageHeading from './PageHeading.svelte';
 
@@ -19,7 +20,7 @@
 <section>
   <PageHeading {page} {today} {summary} />
   {#if page.entries.length === 0}
-    <p class="pt-1.5 pb-0.5 text-sm leading-normal text-faint">Nothing yet today. The box below is ready.</p>
+    <EmptyLine>Nothing yet today. The box below is ready.</EmptyLine>
   {:else}
     <div>
       {#each page.entries as entry (entry.id)}

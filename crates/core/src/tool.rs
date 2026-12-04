@@ -80,8 +80,6 @@ pub struct ToolCx<'a> {
     pub calendar: &'a Calendar,
     /// Every Module's Activity, whether the Module is on or not.
     pub activity: &'a Activity,
-    /// This device's id: a record from another one came through Sync.
-    pub this_device: &'a str,
     /// The name of a device by id: this device's, a paired device's, or "Another device".
     pub device_names: &'a dyn Fn(&str) -> String,
     /// The most bytes a result that asks for more than [`RESULT_CAP`] may take in this Run: what is

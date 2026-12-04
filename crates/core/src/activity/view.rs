@@ -30,8 +30,6 @@ pub struct ActivityQuery {
     pub kinds: Option<Vec<String>>,
     /// Devices (by id) to keep; empty is all.
     pub devices: Vec<String>,
-    /// Sources to keep: `widget`, `quick_add`, `automatic`, `sync`; empty is all.
-    pub sources: Vec<String>,
     /// Only this item's rows: its History.
     pub item: Option<ItemRef>,
     /// Words every row must hold in its line, excerpt or title.
@@ -60,7 +58,6 @@ impl ActivityQuery {
             modules: self.modules.clone(),
             kinds: self.kinds.clone(),
             devices: self.devices.clone(),
-            sources: self.sources.clone(),
             item: self.item.clone(),
             item_id: None,
             words: self.words.clone().filter(|w| !w.trim().is_empty()),
@@ -102,8 +99,6 @@ pub struct ActivityRowView {
     pub device: String,
     /// Made on the device showing this.
     pub this_device: bool,
-    /// `widget`, `quick_add` or `automatic`, when it was not typed in the app.
-    pub source: Option<String>,
     /// The item existed before the log did: an "Already existed" row.
     pub existed: bool,
     /// Where opening it goes, when it has a place.
@@ -168,7 +163,6 @@ fn view(activity: &Activity, row: &Row, devices: &Devices, this_device: &str) ->
         device_id: row.device.clone(),
         device: devices.name_of(&row.device),
         this_device: row.device == this_device,
-        source: row.source.map(|s| s.as_str().to_owned()),
         existed: row.existed,
         link: row.link.clone(),
         conflict: row.conflict.clone(),
@@ -202,6 +196,43 @@ pub fn days_of(
     days
 }
 
+/// How many rows one local day holds.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct ActivityDayCount {
+    /// `YYYY-MM-DD` in the client's zone.
+    pub date: String,
+    /// Rows that day, as the page would list them.
+    pub count: u32,
+}
+
+/// The days of `q`'s range that have rows, oldest first, with how many: the calendar's dots. It
+/// reads the same rows the page lists (hidden kinds out, undos netted, the same filters) in one
+/// pass, so a day is marked exactly when the page has something to show on it.
+pub fn day_counts(
+    activity: &Activity,
+    conn: &Connection,
+    q: &Query,
+    zone: &str,
+) -> AppResult<Vec<ActivityDayCount>> {
+    let rows = activity.rows(conn, q)?;
+    Ok(tally_days(rows.iter().map(|r| r.at), zone))
+}
+
+/// Instants (UTC ms) counted per local day of `zone`, oldest day first; one whose day cannot be
+/// read in `zone` is left out.
+fn tally_days(instants: impl IntoIterator<Item = i64>, zone: &str) -> Vec<ActivityDayCount> {
+    let mut counts: std::collections::BTreeMap<String, u32> = std::collections::BTreeMap::new();
+    for at in instants {
+        if let Some(date) = local_time::day(at, zone) {
+            *counts.entry(date).or_default() += 1;
+        }
+    }
+    counts
+        .into_iter()
+        .map(|(date, count)| ActivityDayCount { date, count })
+        .collect()
+}
+
 /// Which page of Activity to read.
 #[derive(Debug, Clone, Copy)]
 pub struct PageRequest<'a> {
@@ -229,7 +260,7 @@ pub fn timeline(
         None => None,
     };
     let size = usize::try_from(req.limit.clamp(1, MAX_PAGE)).unwrap_or(1);
-    let found = page(activity, conn, this_device, req.query, after.as_ref(), size)?;
+    let found = page(activity, conn, req.query, after.as_ref(), size)?;
     Ok(ActivityTimeline {
         days: days_of(activity, &found.rows, devices, this_device, req.zone),
         next: found.next,
@@ -240,6 +271,36 @@ pub fn timeline(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn instants_are_counted_per_local_day_of_the_zone() {
+        // 2026-10-21 23:30 UTC and 2026-10-22 00:30 UTC: one day in UTC+0 apart, one day in UTC+2.
+        let late = local_time::day_start("2026-10-21", "UTC").unwrap() + 23 * 3_600_000 + 1_800_000;
+        let early = late + 3_600_000;
+        let utc = tally_days([late, early, early], "UTC");
+        assert_eq!(
+            utc,
+            [
+                ActivityDayCount {
+                    date: "2026-10-21".into(),
+                    count: 1
+                },
+                ActivityDayCount {
+                    date: "2026-10-22".into(),
+                    count: 2
+                },
+            ]
+        );
+        let ahead = tally_days([late, early], "Europe/Berlin");
+        assert_eq!(
+            ahead,
+            [ActivityDayCount {
+                date: "2026-10-22".into(),
+                count: 2
+            }]
+        );
+        assert!(tally_days([], "UTC").is_empty());
+    }
 
     #[test]
     fn a_line_that_starts_with_its_label_is_cut_after_it_and_any_other_is_all_detail() {

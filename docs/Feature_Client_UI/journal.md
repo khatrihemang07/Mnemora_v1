@@ -192,13 +192,13 @@ sequenceDiagram
 
 ## Settings
 
-`register_settings` in `lib.rs` adds three Journal Preferences, validated by the core registry:
+`register_settings` in `lib.rs` adds Journal Preferences, validated by the core registry:
 
-- `journal.font`: `serif` (default) or `sans`.
-- `journal.width`: `narrow`, `default` (default) or `wide`.
+- The writing font is the app-wide `core.font` (Settings › Appearance › Font); the old `journal.font` is only read once to carry the choice over.
+- The column width is the app-wide `core.page_width` (Settings › Appearance › Page width; `--page-width`); the old `journal.width` is only read once to carry the choice over.
 - `journal.page_summary`: boolean, default true; shows the "N entries · N words" line in Page headers.
 
-The client reads them through `readJournal` and `columnWidth` in `src/modules/journal/settings.ts`, which narrow values and fall back to defaults. Column widths are in rem (about 60, 72 and 90 characters of body text).
+The client reads `journal.page_summary` through `readJournal` in `src/modules/journal/settings.ts`, which narrows values and falls back to defaults. Page widths are in rem (about 60, 72 and 90 characters of body text), in `src/lib/settings/page-width.ts`.
 
 `on_startup` runs `upgrade::keep_existing_phone_tabs`, so an upgrade keeps the Journal in the phone tab bar where the person had it.
 
@@ -223,7 +223,7 @@ The feed is a TanStack infinite query (`pagesQuery` in `queries.ts`) over `journ
 - `buildFeed` inserts Today as an empty Page once the window reaches it, keeps future Pages below Today, and places a month divider before the first Page of each newer month, never at the top.
 - `openIndex` is Today's row (Today's header at the top of the view), or the first row when Today is not loaded.
 - `pageAt` reads which Page a row belongs to, for the date-jump and header.
-- `upcomingCount` counts future Pages, and `upcomingIndex` is where "Upcoming" scrolls to. `jumpPill` in `dates.ts` picks the one jump pill and the edge it sits at: "↓ Today" at the bottom more than a screen above Today, "↑ Today" at the top more than a screen past the end of Today's Page, "↓ Upcoming (n)" at the bottom while the first future Page is still below the visible bottom. Every pill sits in the right corner in one rail inside a `@container` overlay: in the gutter right of the column when the feed area is wide enough (per text width, `RAIL_OUTSIDE`), else inside the column's right edge; "Back to results" is lowest and a jump pill stacks above it. `hopPlan` decides a hop to Today: more than 2 viewport heights away it returns an instant pre-jump target one screen short of Today on the side the view comes from (`VirtualList.scrollToOffset`), then the glide covers one screen. The opening scroll repeats until Today's offset is stable, since rows above it are only estimated until measured.
+- `upcomingCount` counts future Pages, and `upcomingIndex` is where "Upcoming" scrolls to. `jumpPill` in `dates.ts` picks the one jump pill and the edge it sits at: "↓ Today" at the bottom more than a screen above Today, "↑ Today" at the top more than a screen past the end of Today's Page, "↓ Upcoming (n)" at the bottom while the first future Page is still below the visible bottom. Every pill sits in the right corner in one rail inside a `@container` overlay: in the gutter right of the column when the feed area is wide enough (per Page width, `RAIL_OUTSIDE`), else inside the column's right edge; "Back to results" is lowest and a jump pill stacks above it. `hopPlan` decides a hop to Today: more than 2 viewport heights away it returns an instant pre-jump target one screen short of Today on the side the view comes from (`VirtualList.scrollToOffset`), then the glide covers one screen. The opening scroll repeats until Today's offset is stable, since rows above it are only estimated until measured.
 
 Cache edits avoid refetching while the user is typing. `patchEntry` replaces one Entry in every cached window after an inline save; `removeCachedEntry` takes an Entry out at once on delete, dropping a Page that becomes empty. `invalidateJournal` is used only once the composer is finished, so the feed never jumps mid-write.
 

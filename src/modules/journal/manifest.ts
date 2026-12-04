@@ -6,14 +6,12 @@ import { shortcutLabel } from '../../lib/platform';
 import type { ModuleContext, ModuleManifest } from '../../lib/router';
 import { journalActivityKinds, journalActivityRestore } from './activity-kinds';
 import { openJournalLink } from './deep-link';
-import { requestCompose, requestGoToDate } from './launcher.svelte';
+import { requestGoToDate } from './launcher.svelte';
+import { newEntry, openJournal } from './new-entry.svelte';
 import { requestSearch } from './search.svelte';
 
-/** N, "New journal entry" and the Home card's Write: Today, composer focused, from anywhere. */
-function compose(ctx: ModuleContext) {
-  requestCompose();
-  ctx.navigate('/journal');
-}
+/** N and "New journal entry": the New entry sheet in place, or the docked composer on the Journal. */
+const newEntryHere = (ctx: ModuleContext) => newEntry.request(ctx.isActive('/journal'));
 
 export const journalManifest: ModuleManifest = {
   id: 'journal',
@@ -27,15 +25,21 @@ export const journalManifest: ModuleManifest = {
   activityKinds: journalActivityKinds,
   activityRestore: journalActivityRestore,
   homeCard: () => import('./HomeCard.svelte'),
+  // "New entry N" in the top bar of pages that opt in (Home, Todo, Activity): opens the New entry sheet.
+  topBarAction: () => import('./NewEntryButton.svelte'),
+  overlay: () => import('./EntrySheetHost.svelte'),
+  // Held on the phone's Journal tab, the sheet opens from any page (the phone's N).
+  phoneTab: { onLongPress: () => newEntry.request(false) },
   settingsSection: {
     label: 'Journal',
     icon: NotebookPen,
     component: () => import('./JournalSettings.svelte'),
   },
-  // N starts an Entry from anywhere (ADR 0011). / searches the Journal while it is on screen.
+  // N starts an Entry from anywhere (ADR 0011): the sheet in place, the composer on the Journal.
+  // J opens the Journal, and on it the composer. / searches the Journal while it is on screen.
   bareKeys: [
-    { key: 'n', run: compose },
-    { key: 'j', run: (ctx) => ctx.navigate('/journal') },
+    { key: 'n', run: newEntryHere },
+    { key: 'j', run: openJournal },
     { key: '/', when: (ctx) => ctx.isActive('/journal'), run: () => requestSearch('') },
   ],
   paletteActions: [
@@ -44,7 +48,7 @@ export const journalManifest: ModuleManifest = {
       label: 'New journal entry',
       icon: PenLine,
       shortcut: 'N',
-      run: compose,
+      run: newEntryHere,
     },
     {
       id: 'search',

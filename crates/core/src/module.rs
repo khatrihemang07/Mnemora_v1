@@ -252,7 +252,8 @@ impl Module for CoreModule {
         crate::hlc::set_device_id(conn, &device.device_id())?;
         // No editor survives a restart: nothing is held back any more.
         crate::editing::clear(conn)?;
-        crate::settings::move_look_and_feel_to_device(conn, device)
+        crate::settings::move_look_and_feel_to_device(conn, device)?;
+        crate::settings::adopt_journal_settings(conn, device)
     }
 
     fn sync_entities(&self) -> &'static [SyncEntity] {
@@ -296,6 +297,18 @@ impl Module for CoreModule {
             "text_size",
             json!("m"),
             validate::one_of(&["s", "m", "l"]),
+        );
+        reg.register_device(
+            m,
+            "font",
+            json!("serif"),
+            validate::one_of(&["serif", "sans"]),
+        );
+        reg.register_device(
+            m,
+            "page_width",
+            json!("default"),
+            validate::one_of(&["narrow", "default", "wide"]),
         );
         reg.register_device(m, "reduce_motion", json!(false), validate::boolean());
         // Empty means "use the OS first name".

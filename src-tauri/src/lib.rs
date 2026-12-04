@@ -12,6 +12,7 @@ macro_rules! specta_builder_for {
             .disable_serde_phases()
             .commands(tauri_specta::collect_commands![
                 activity::activity_page,
+                activity::activity_days,
                 activity::activity_item,
                 activity::activity_options,
                 activity::activity_summary,

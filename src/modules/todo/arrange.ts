@@ -9,7 +9,7 @@ import type {
   TaskSort,
   TodoList,
 } from '../../lib/ipc/bindings';
-import { dayHeading, nextText } from './dates';
+import { nextText } from './dates';
 import { PRIORITY_NAMES } from './tasks';
 
 /** A choice in a Group by or Sort menu. */
@@ -127,7 +127,7 @@ export type GroupHeading =
       priority?: number;
       icon?: 'calendar-off';
     }
-  | { kind: 'day'; name: string; small: string }
+  | { kind: 'day'; date: string }
   | { kind: 'list'; list: TodoList | null };
 
 const DUE_LABELS: Record<DueBucket, string> = {
@@ -168,7 +168,7 @@ export function groupHeading(
       if (key.date === ctx.today) {
         return ctx.showToday ? { kind: 'label', label: 'Today', tone: 'plain' } : { kind: 'none' };
       }
-      return { kind: 'day', ...dayHeading(key.date, ctx.today) };
+      return { kind: 'day', date: key.date };
     case 'due':
       return {
         kind: 'label',

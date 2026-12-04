@@ -49,9 +49,9 @@
       }}
       class="fixed top-1/2 left-1/2 {overSheet ? 'z-70' : 'z-50'} w-[min(92vw,26rem)] -translate-x-1/2 -translate-y-1/2 rounded-md bg-pop p-5 shadow-pop"
     >
-      <Dialog.Title class="text-base font-semibold text-ink">{title}</Dialog.Title>
+      <Dialog.Title class="font-content text-base font-(weight:--display-weight) text-ink">{title}</Dialog.Title>
       {#if description}
-        <Dialog.Description class="mt-1.5 text-muted">{description}</Dialog.Description>
+        <Dialog.Description class="mt-1.5 font-content text-muted">{description}</Dialog.Description>
       {/if}
       {#if children}<div class="mt-4">{@render children()}</div>{/if}
       <div class="mt-5 flex flex-wrap justify-end gap-2">{@render actions()}</div>

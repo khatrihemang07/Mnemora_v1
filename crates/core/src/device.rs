@@ -75,6 +75,10 @@ pub struct LookAndFeel {
     pub density: Option<String>,
     /// `s`, `m` or `l`.
     pub text_size: Option<String>,
+    /// `serif` or `sans`: the font of content text across the app.
+    pub font: Option<String>,
+    /// `narrow`, `default` or `wide`: how wide the centred column of every page is.
+    pub page_width: Option<String>,
     /// Turn animations off.
     pub reduce_motion: Option<bool>,
     /// Ids of the phone tab bar's tabs, in order.
@@ -88,10 +92,12 @@ pub struct LookAndFeel {
 }
 
 /// The `core` keys that live in [`LookAndFeel`] instead of the `settings` table.
-pub const LOOK_KEYS: [&str; 8] = [
+pub const LOOK_KEYS: [&str; 10] = [
     "theme",
     "density",
     "text_size",
+    "font",
+    "page_width",
     "reduce_motion",
     "phone_tabs",
     "phone_tabs_edited",
@@ -106,6 +112,8 @@ impl LookAndFeel {
             "theme" => self.theme.as_ref().map(|v| json!(v)),
             "density" => self.density.as_ref().map(|v| json!(v)),
             "text_size" => self.text_size.as_ref().map(|v| json!(v)),
+            "font" => self.font.as_ref().map(|v| json!(v)),
+            "page_width" => self.page_width.as_ref().map(|v| json!(v)),
             "reduce_motion" => self.reduce_motion.map(|v| json!(v)),
             "phone_tabs" => self.phone_tabs.as_ref().map(|v| json!(v)),
             "phone_tabs_edited" => self.phone_tabs_edited.map(|v| json!(v)),
@@ -123,6 +131,8 @@ impl LookAndFeel {
             "theme" => text().map(|v| self.theme = Some(v)).is_some(),
             "density" => text().map(|v| self.density = Some(v)).is_some(),
             "text_size" => text().map(|v| self.text_size = Some(v)).is_some(),
+            "font" => text().map(|v| self.font = Some(v)).is_some(),
+            "page_width" => text().map(|v| self.page_width = Some(v)).is_some(),
             "reduce_motion" => value
                 .as_bool()
                 .map(|v| self.reduce_motion = Some(v))

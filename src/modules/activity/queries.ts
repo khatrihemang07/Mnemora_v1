@@ -2,6 +2,7 @@ import { infiniteQueryOptions, queryOptions } from '@tanstack/svelte-query';
 import { zoneOf } from '../../lib/activity/queries';
 import { type ActivityQuery, type ActivityTimeline, commands } from '../../lib/ipc/bindings';
 import { unwrap } from '../../lib/ipc/unwrap';
+import { daysAround } from './timeline';
 
 /** Rows per page of the timeline: pages are loaded as the list is scrolled. */
 export const ACTIVITY_PAGE = 50;
@@ -51,4 +52,21 @@ export const activityHeadQuery = (query: ActivityQuery) =>
     queryKey: ['activity', 'head', query],
     queryFn: () => unwrap(commands.activityPage(query, null, ACTIVITY_PAGE, zoneOf())),
     staleTime: Number.POSITIVE_INFINITY,
+  });
+
+/**
+ * The days that have Activity in `month` and the month on each side, for the calendar's dots: one
+ * backend call under the page's own question (Module, kinds, devices) over those days. Read again
+ * each time the calendar opens (Activity changes all the time), never kept.
+ */
+export const activityDaysQuery = (query: ActivityQuery, month: string) =>
+  queryOptions({
+    queryKey: ['activity', 'days', { ...query, from: undefined, to: undefined }, month],
+    gcTime: 0,
+    queryFn: async () => {
+      const counted = await unwrap(
+        commands.activityDays({ ...query, ...daysAround(month) }, zoneOf()),
+      );
+      return counted.map((d) => d.date);
+    },
   });

@@ -7,8 +7,8 @@
   long-press on a phone) holds Open, Quick edit (E: the row becomes the capture box), When…, Priority…, Move to list…,
   Won't do (Skip to ‹date› on a repeating Task: it moves on and records no occurrence) and Delete. The
   keys (E, D, T, M, 1 to 4, Space, ⇧Space, ↵, ⌫) act on the focused row only, never on one the
-  pointer merely rests on (see task-keymap.ts). The focus ring (taskFocus) tints and rings the
-  row it is on. In search results `lit` tints the matched words of the title and `snippet` shows the
+  pointer merely rests on (see task-keymap.ts). The keyboard selection (taskFocus) gives the
+  row it is on the ListRow's active look: the hover tint and the focus outline. In search results `lit` tints the matched words of the title and `snippet` shows the
   note or Comment line that matched, in place of the first line of the notes. A done occurrence shows "↻ occurrence";
   a Won't do Task shows ⊗ and "Won't do" with the time. `hideDate` leaves the date out where the
   group already says it (Today, an Upcoming day). `list` shows the Task's List at the right, for
@@ -35,6 +35,7 @@
   import Trash2 from '~icons/lucide/trash-2';
   import type { SnippetSource, Span, Task, TodoList } from '../../lib/ipc/bindings';
   import IconButton from '../../lib/ui/IconButton.svelte';
+  import ListRow from '../../lib/ui/ListRow.svelte';
   import MarkdownInline from '../../lib/ui/MarkdownInline.svelte';
   import Menu, { type MenuAnchor, type MenuItem } from '../../lib/ui/Menu.svelte';
   import TaskCheckbox from '../../lib/ui/TaskCheckbox.svelte';
@@ -275,7 +276,7 @@
     onsaved={() => quickEditing.stop()}
   />
 {:else}
-<div class="swipe relative phone:overflow-hidden phone:rounded-sm">
+<ListRow padded={false} active={ringed} class="swipe phone:overflow-hidden">
   {#if touch.dx !== 0}
     <!-- What the slide reveals: Done on the left (Reopen for a closed Task), When on the right. -->
     <div
@@ -311,11 +312,10 @@
   onpointercancel={() => touch.cancel()}
   style:transform={touch.dx !== 0 ? `translateX(${touch.dx}px)` : undefined}
   style:transition-property={touch.following ? 'background-color' : undefined}
-  class="group grid grid-cols-[26px_1fr_auto] items-start gap-x-2 rounded-sm px-2 py-[7px] transition-[background-color,transform] duration-(--dur) ease-out
-    hover:bg-hover phone:grid-cols-[30px_1fr_auto] phone:px-1.5 phone:py-2.5 phone:touch-pan-y phone:select-none phone:[-webkit-touch-callout:none]
+  class="group grid grid-cols-[26px_1fr_auto] items-start gap-x-2 rounded-md px-2.5 py-2 transition-[background-color,transform] duration-(--dur) ease-out
+    phone:grid-cols-[30px_1fr_auto] phone:py-2.5 phone:touch-pan-y phone:select-none phone:[-webkit-touch-callout:none]
     {touch.dx !== 0 ? 'bg-bg' : ''}
-    {touch.lifted ? 'bg-hover shadow-card' : ''} {drag.draggedId === task.id ? 'opacity-40' : ''}
-    {ringed ? 'bg-hover outline-[1.5px] outline-accent shadow-[0_0_0_3px_var(--ring)]' : ''}"
+    {touch.lifted ? 'bg-hover shadow-card' : ''} {drag.draggedId === task.id ? 'opacity-40' : ''}"
 >
   <TaskCheckbox
     checked={!isOpen}
@@ -335,7 +335,7 @@
     onclick={(e) => !window.getSelection()?.toString() && !(e.target as Element).closest('a') && openSheet()}
   >
     <span
-      class="leading-[1.45] [overflow-wrap:anywhere] {isOpen ? '' : wont ? 'text-faint line-through' : 'text-muted line-through'}"
+      class="font-content leading-[1.45] [overflow-wrap:anywhere] {isOpen ? '' : wont ? 'text-faint line-through' : 'text-muted line-through'}"
     >
       <MarkdownInline source={task.title} {marks} {lit} />
     </span>
@@ -427,7 +427,7 @@
     />
   </div>
 </div>
-</div>
+</ListRow>
 {/if}
 
 <Menu bind:open={menuOpen} anchor={menuAnchor} {items} label="Task actions" returnFocus={row} />

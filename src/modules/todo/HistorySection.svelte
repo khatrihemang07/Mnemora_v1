@@ -41,7 +41,7 @@
   </h3>
   {#each shown as line (line.key)}
     {@const Icon = kindIcon(line.item.module, line.kind)}
-    {@const tags = originText(line, options.data?.sources)}
+    {@const tags = originText(line)}
     <div class="grid grid-cols-[1.1rem_1fr_auto] items-baseline gap-x-2 px-1 text-[0.78rem] text-muted">
       <Icon class="size-3.5 translate-y-0.5 text-faint" />
       <span class="[overflow-wrap:anywhere]">

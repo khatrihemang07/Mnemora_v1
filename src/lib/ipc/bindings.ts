@@ -11,6 +11,11 @@ export const commands = {
 	 */
 	activityPage: (query: ActivityQuery, cursor: string | null, limit: number, zone: string) => typedError<ActivityTimeline, AppError>(__TAURI_INVOKE("activity_page", { query, cursor, limit, zone })),
 	/**
+	 *  The days of `query`'s range (its `from` and `to`, in days of `zone`) that have Activity, oldest
+	 *  first, with how many rows each: the calendar's dots. The page's own filters apply.
+	 */
+	activityDays: (query: ActivityQuery, zone: string) => typedError<ActivityDayCount[], AppError>(__TAURI_INVOKE("activity_days", { query, zone })),
+	/**
 	 *  One Task's or Entry's History: every row of the item, newest first, in days of the client's
 	 *  `zone`. Hidden kinds (reorders) stay out, as they did from the Task sheet's History. An item
 	 *  that does not exist has no rows. `cursor` is the previous page's `next`; `limit` is at most 200.
@@ -544,6 +549,14 @@ export type ActivityDay = {
 	rows: ActivityRowView[],
 };
 
+/**  How many rows one local day holds. */
+export type ActivityDayCount = {
+	/**  `YYYY-MM-DD` in the client's zone. */
+	date: string,
+	/**  Rows that day, as the page would list them. */
+	count: number,
+};
+
 /**  A device the filters can name. */
 export type ActivityDevice = {
 	/**  Its id. */
@@ -574,8 +587,6 @@ export type ActivityOptions = {
 	kinds: ActivityKind[],
 	/**  This device and the paired ones. */
 	devices: ActivityDevice[],
-	/**  The sources. */
-	sources: ActivitySource[],
 };
 
 /**  What the Activity page asks for. Every field narrows; none means no narrowing. */
@@ -589,8 +600,6 @@ export type ActivityQuery = {
 	kinds?: string[] | null,
 	/**  Devices (by id) to keep; empty is all. */
 	devices?: string[],
-	/**  Sources to keep: `widget`, `quick_add`, `automatic`, `sync`; empty is all. */
-	sources?: string[],
 	/**  Only this item's rows: its History. */
 	item?: ItemRef | null,
 	/**  Words every row must hold in its line, excerpt or title. */
@@ -637,22 +646,12 @@ export type ActivityRowView = {
 	device: string,
 	/**  Made on the device showing this. */
 	this_device: boolean,
-	/**  `widget`, `quick_add` or `automatic`, when it was not typed in the app. */
-	source: string | null,
 	/**  The item existed before the log did: an "Already existed" row. */
 	existed: boolean,
 	/**  Where opening it goes, when it has a place. */
 	link: string | null,
 	/**  The Conflict still waiting for the person, by id: the row is tinted and Resolve opens it. */
 	conflict: string | null,
-};
-
-/**  A source the filters can name, and the word a row's tag shows for it. */
-export type ActivitySource = {
-	/**  The value a query names. */
-	id: string,
-	/**  What the filter and the row's tag show. */
-	label: string,
 };
 
 /**  The Home card's sentence. */
@@ -1522,6 +1521,10 @@ export type LookAndFeel = {
 	density?: string | null,
 	/**  `s`, `m` or `l`. */
 	text_size?: string | null,
+	/**  `serif` or `sans`: the font of content text across the app. */
+	font?: string | null,
+	/**  `narrow`, `default` or `wide`: how wide the centred column of every page is. */
+	page_width?: string | null,
 	/**  Turn animations off. */
 	reduce_motion?: boolean | null,
 	/**  Ids of the phone tab bar's tabs, in order. */

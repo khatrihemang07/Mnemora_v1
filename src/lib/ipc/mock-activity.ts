@@ -1,6 +1,6 @@
 /**
  * The Activity page's commands for the browser mock (`activity_page`, `activity_item`,
- * `activity_options`, `activity_summary`). It keeps a list of rows, a sample week like
+ * `activity_options`, `activity_summary`, `activity_days`). It keeps a list of rows, a sample week like
  * docs/design/activity-prototype.html shows, and answers the four commands the way
  * crates/core/src/activity (engine, page, view, options, summary) does: newest first, local days,
  * a cursor on the last row's place, hidden kinds left out unless named, Undo netted, each row with
@@ -11,6 +11,7 @@
  */
 import type {
   ActivityDay,
+  ActivityDayCount,
   ActivityKind,
   ActivityOptions,
   ActivityQuery,
@@ -21,7 +22,13 @@ import type {
   Status,
 } from './bindings';
 
-const COMMANDS = ['activity_page', 'activity_item', 'activity_options', 'activity_summary'];
+const COMMANDS = [
+  'activity_page',
+  'activity_days',
+  'activity_item',
+  'activity_options',
+  'activity_summary',
+];
 
 const MIN = 60_000;
 const FAR_FUTURE = 4_102_444_800_000;
@@ -83,14 +90,6 @@ export const KINDS: ActivityKind[] = [
     kind(module, 'conflict_resolved', 'Conflict resolved'),
     kind(module, 'auto_resolved', 'Resolved automatically'),
   ]),
-];
-
-/** The sources and what a row's tag and the filter call them: Rust's one table (`activity::options::SOURCES`). */
-export const SOURCES = [
-  { id: 'widget', label: 'Widget' },
-  { id: 'quick_add', label: 'Quick add' },
-  { id: 'sync', label: 'Via Sync' },
-  { id: 'automatic', label: 'Automatic' },
 ];
 
 const MODULES = ['journal', 'todo', 'ai', 'settings'];
@@ -243,7 +242,6 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
       device_id: device,
       device: NAMES[device] ?? 'Another device',
       this_device: device === ME,
-      source: null,
       existed: false,
       link: null,
       conflict: null,
@@ -358,11 +356,6 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
         kinds ? kinds.some((k) => namesKind(k, r)) : !HIDDEN.has(`${r.item.module}:${r.kind}`),
       )
       .filter((r) => !query.devices?.length || query.devices.includes(r.device_id))
-      .filter(
-        (r) =>
-          !query.sources?.length ||
-          query.sources.some((s) => (s === 'sync' ? !r.this_device : r.source === s)),
-      )
       .filter((r) => !item || (r.item.id === item.id && r.item.module === item.module))
       .filter((r) => {
         const text = `${r.line} ${r.excerpt ?? ''} ${r.title}`.toLowerCase();
@@ -401,6 +394,18 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
     };
   }
 
+  /** The days the query keeps rows on, oldest first, with how many: the calendar's dots. */
+  function dayCounts(query: ActivityQuery, zone: string): ActivityDayCount[] {
+    const counts = new Map<string, number>();
+    for (const r of matching(query, zone) ?? []) {
+      const date = dayIn(r.at, zone);
+      if (date) counts.set(date, (counts.get(date) ?? 0) + 1);
+    }
+    return [...counts]
+      .map(([date, count]) => ({ date, count }))
+      .sort((a, b) => (a.date < b.date ? -1 : 1));
+  }
+
   function summary(zone: string, today: string): ActivitySummary {
     const todays = rows.filter(
       (r) => dayIn(r.at, zone) === today && !HIDDEN.has(`${r.item.module}:${r.kind}`),
@@ -421,7 +426,6 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
         { id: ME, name: ME_NAME, this_device: true },
         { id: PIXEL, name: PIXEL_NAME, this_device: false },
       ],
-      sources: SOURCES,
     };
   }
 
@@ -451,6 +455,8 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
       switch (cmd) {
         case 'activity_page':
           return page(a as Parameters<typeof page>[0]);
+        case 'activity_days':
+          return dayCounts(a.query as ActivityQuery, String(a.zone ?? 'UTC'));
         case 'activity_item':
           return page({
             query: { item: a.item as ItemRef },
@@ -565,7 +571,6 @@ function seedSample(
   );
   add(at(2, '08:05'), water, 'skipped', 'Skipped · for Tue 1 Dec · next Thu 3 Dec', {
     status: 'open',
-    source: 'widget',
     device_id: PIXEL,
     ...t(water),
   });
@@ -600,7 +605,6 @@ function seedSample(
   });
   add(at(1, '09:10'), hdfc, 'created', 'Created · as ‘Call bank’ · in Inbox · due Thu 3 Dec', {
     status: 'open',
-    source: 'quick_add',
     device_id: PIXEL,
     ...t(hdfc),
   });
@@ -646,7 +650,7 @@ function seedSample(
     rent,
     'auto_resolved',
     'Due date: kept Fri 4 Dec (Phone), replaced Thu 3 Dec (Mac)',
-    { source: 'automatic', ...t(rent) },
+    t(rent),
   );
   add(at(1, '15:20'), water, 'reordered', 'Reordered · moved up in Today', t(water));
   add(
@@ -670,7 +674,6 @@ function seedSample(
   });
   add(at(0, '08:20'), todo('i-milk', 'Buy oat milk'), 'created', 'Created · in 🛒 Errands', {
     status: 'open',
-    source: 'quick_add',
     device_id: PIXEL,
     ...open('i-milk'),
   });
@@ -680,7 +683,6 @@ function seedSample(
   });
   add(at(0, '09:40'), water, 'done', 'Done · for Thu 3 Dec · next Sat 5 Dec', {
     status: 'open',
-    source: 'widget',
     device_id: PIXEL,
     ...t(water),
   });

@@ -106,15 +106,11 @@ describe('group headings', () => {
     });
   });
 
-  it("name today's own group only under Overdue, and later days with their date", () => {
+  it("name today's own group only under Overdue, and later days as a day heading", () => {
     const today: GroupKey = { kind: 'day', date: TODAY };
     expect(at(today)).toEqual({ kind: 'none' });
     expect(at(today, true)).toMatchObject({ label: 'Today' });
-    expect(at({ kind: 'day', date: '2026-10-22' })).toEqual({
-      kind: 'day',
-      name: 'Tomorrow',
-      small: '22 Oct',
-    });
+    expect(at({ kind: 'day', date: '2026-10-22' })).toEqual({ kind: 'day', date: '2026-10-22' });
   });
 });
 

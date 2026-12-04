@@ -23,13 +23,17 @@
   import Unlink from '~icons/lucide/unlink';
   import UserPlus from '~icons/lucide/user-plus';
   import WifiOff from '~icons/lucide/wifi-off';
+  import { clock } from '../../lib/time/clock.svelte';
   import { readCore } from '../../lib/settings/core';
   import { settingsQuery } from '../../lib/settings/queries';
   import type { SyncLogRow } from '../../lib/ipc/bindings';
+  import { countLabel } from '../../lib/count-label';
   import DayHeading from '../../lib/ui/DayHeading.svelte';
   import EmptyState from '../../lib/ui/EmptyState.svelte';
+  import EmptyLine from '../../lib/ui/EmptyLine.svelte';
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
   import FilterChips from '../../lib/ui/FilterChips.svelte';
+  import ListRow from '../../lib/ui/ListRow.svelte';
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import VirtualList from '../../lib/ui/VirtualList.svelte';
   import { moduleContext } from '../../shell/module-context';
@@ -43,6 +47,7 @@
     expandable,
     filterOf,
     itemsOf,
+    localDate,
     TOP_PX,
   } from './sync-log';
   import { timeText } from './conflicts';
@@ -59,6 +64,8 @@
   const syncLog = createInfiniteQuery(() => syncLogQuery(filter));
   const rows = $derived(syncLog.data?.pages.flatMap((p) => p.rows) ?? []);
   const items = $derived(itemsOf(rows));
+  const today = $derived(localDate(clock.now));
+  $effect(() => clock.subscribe());
 
   const settings = createQuery(() => settingsQuery);
   const timeFormat = $derived(readCore(settings.data?.values).timeFormat);
@@ -123,40 +130,46 @@
 
 <SyncFrame tab="log" fill>
   <div class="flex h-full min-h-0 flex-col" data-sync-log>
-    <p class="mb-2 shrink-0 text-sm text-muted" data-sync-log-note>
-      {SYNC_LOG_NOTE.text}
-      <button
-        type="button"
-        class="cursor-pointer rounded-sm font-medium text-hue-sync underline-offset-2 hover:underline"
-        onclick={() => moduleContext.navigate(SYNC_LOG_NOTE.path)}
-      >
-        {SYNC_LOG_NOTE.link}
-      </button>
-    </p>
-    {#if peers.length > 0}
-      <FilterChips
-        class="mb-2 shrink-0"
-        label="Whose log"
-        hue="--hue-sync"
-        options={chipsOf(peers)}
-        value={chip}
-        onchange={choose}
-      />
-    {/if}
-    {#if syncLog.isError}
-      <ErrorBanner error={syncLog.error} onretry={() => syncLog.refetch()} />
-    {:else if syncLog.isPending}
-      <Skeleton class="h-32 w-full" />
-    {:else if items.length === 0}
-      <EmptyState
-        icon={ArrowLeftRight}
-        hue="--hue-sync"
-        title="Nothing in the Sync log yet"
-        description={chip === CHIP_ALL
-          ? 'Each time this device syncs with another, it is listed here.'
-          : 'Nothing here for that device yet.'}
-      />
-    {:else}
+    <!-- The note, chips and states sit in the centred column; the list below scrolls at full width. -->
+    <div class="shrink-0 overflow-y-hidden px-(--pad) [scrollbar-gutter:stable]">
+      <div class="page-column">
+        <p class="mb-2 font-content text-sm text-muted" data-sync-log-note>
+          {SYNC_LOG_NOTE.text}
+          <button
+            type="button"
+            class="cursor-pointer rounded-sm font-medium text-hue-sync underline-offset-2 hover:underline"
+            onclick={() => moduleContext.navigate(SYNC_LOG_NOTE.path)}
+          >
+            {SYNC_LOG_NOTE.link}
+          </button>
+        </p>
+        {#if peers.length > 0}
+          <FilterChips
+            class="mb-2"
+            label="Whose log"
+            hue="--hue-sync"
+            options={chipsOf(peers)}
+            value={chip}
+            onchange={choose}
+          />
+        {/if}
+        {#if syncLog.isError}
+          <ErrorBanner error={syncLog.error} onretry={() => syncLog.refetch()} />
+        {:else if syncLog.isPending}
+          <Skeleton class="h-32 w-full" />
+        {:else if items.length === 0 && chip === CHIP_ALL}
+          <EmptyState
+            icon={ArrowLeftRight}
+            hue="--hue-sync"
+            title="Nothing in the Sync log yet"
+            description="Each time this device syncs with another, it is listed here."
+          />
+        {:else if items.length === 0}
+          <EmptyLine>Nothing here for that device yet. Pick All to see every device.</EmptyLine>
+        {/if}
+      </div>
+    </div>
+    {#if !syncLog.isError && !syncLog.isPending && items.length > 0}
       <div class="min-h-0 flex-1">
         <VirtualList
           bind:this={list}
@@ -166,16 +179,20 @@
           onnearend={more}
           nearEnd={40}
           onviewport={viewed}
-          class="h-full"
+          isSticky={(item) => item.kind === 'day'}
+          class="h-full px-(--pad)"
+          columnClass="page-column"
         >
+          {#snippet pinned(item)}
+            {#if item.kind === 'day'}{@render dayHeading(item.date, item.count)}{/if}
+          {/snippet}
           {#snippet row(item)}
             {#if item.kind === 'day'}
-              <DayHeading name={item.title} small={item.subtitle} first={item.first} />
+              {@render dayHeading(item.date, item.count)}
             {:else}
               {@const r = item.row}
               {@const Icon = iconOf(r)}
-              <div class="border-b border-line" data-sync-log-row={r.id} data-kind={r.kind}>
-                <div class="flex items-start gap-3 px-2 py-2.5">
+              <ListRow divided={item.divided} data-sync-log-row={r.id} data-kind={r.kind} class="flex items-start gap-3">
                   <span
                     class="mt-px grid size-8 shrink-0 place-items-center rounded-sm bg-hue-sync-soft text-hue-sync"
                   >
@@ -195,7 +212,7 @@
                         />
                       </button>
                       {#if open[r.id]}
-                        <p class="mt-1 text-sm text-muted" data-breakdown>{r.breakdown}</p>
+                        <p class="mt-1 font-content text-sm text-muted" data-breakdown>{r.breakdown}</p>
                       {/if}
                     {:else}
                       {@render sentence(r)}
@@ -214,8 +231,7 @@
                   <span class="shrink-0 pt-1 text-sm text-faint tabular-nums">
                     {timeText(r.at, timeFormat)}
                   </span>
-                </div>
-              </div>
+              </ListRow>
             {/if}
           {/snippet}
         </VirtualList>
@@ -224,8 +240,12 @@
   </div>
 </SyncFrame>
 
+{#snippet dayHeading(date: string, count: number)}
+  <DayHeading {date} {today} summary={countLabel(count, 'event')} />
+{/snippet}
+
 {#snippet sentence(r: SyncLogRow)}
-  <span class="wrap-anywhere">
+  <span class="font-content wrap-anywhere">
     {#each r.text as piece, i (i)}{#if piece.strong}<b class="font-semibold">{piece.text}</b>{:else}{piece.text}{/if}{/each}
     {#if r.on}<span class="text-faint"> · on {r.on}</span>{/if}
   </span>

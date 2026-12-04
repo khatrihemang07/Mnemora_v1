@@ -618,7 +618,6 @@ mod tests {
         let newest: i64 = conn
             .query_row("SELECT MAX(at) FROM change_log", [], |r| r.get(0))
             .unwrap();
-        let device = mnemora_core::hlc::device_id(&conn).unwrap();
         let activity = Activity::new(vec![Box::new(TodoActivity)]);
 
         let page = Query {
@@ -627,7 +626,7 @@ mod tests {
             ..Query::default()
         };
         let started = Instant::now();
-        let rows = activity.rows(&conn, &device, &page).unwrap();
+        let rows = activity.rows(&conn, &page).unwrap();
         let took = started.elapsed();
         eprintln!(
             "page of {} rows from {records} records: {took:?}",
@@ -642,7 +641,7 @@ mod tests {
             ..Query::default()
         };
         let started = Instant::now();
-        let rows = activity.rows(&conn, &device, &all).unwrap();
+        let rows = activity.rows(&conn, &all).unwrap();
         eprintln!("whole log, {} rows: {:?}", rows.len(), started.elapsed());
     }
 }

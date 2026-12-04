@@ -281,7 +281,6 @@ export function taskTimeline(
     device_id: device.id,
     device: device.name,
     this_device: true,
-    source: null,
     existed: false,
     link: `mnemora://todo?view=all&task=${standing.item.id}`,
     conflict: null,

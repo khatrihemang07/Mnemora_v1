@@ -2,12 +2,15 @@ import { describe, expect, it } from 'vitest';
 import type { ActivityDay, ActivityRowView } from '../../lib/ipc/bindings';
 import {
   dataWithChangedRows,
+  dayIndex,
+  daysAround,
   itemsOf,
   localDate,
   mergeDays,
   newerThan,
   removesRows,
   sameRows,
+  withAnchor,
   withChangedRows,
 } from './timeline';
 
@@ -27,7 +30,6 @@ const row = (key: string, at: number, id = 'a'): ActivityRowView => ({
   device_id: 'me',
   device: 'Mac',
   this_device: true,
-  source: null,
   existed: false,
   link: null,
   conflict: null,
@@ -53,34 +55,41 @@ describe('mergeDays', () => {
 });
 
 describe('itemsOf', () => {
-  const today = '2026-12-03';
-
-  it('puts a heading before each day, Today and Yesterday by name', () => {
-    const items = itemsOf(
-      [day('2026-12-03', [row('b', T, 'a')]), day('2026-12-02', [row('a', T - 1, 'b')])],
-      today,
-    );
+  it('puts a heading before each day', () => {
+    const items = itemsOf([
+      day('2026-12-03', [row('b', T, 'a')]),
+      day('2026-12-02', [row('a', T - 1, 'b')]),
+    ]);
     expect(items.map((i) => i.kind)).toEqual(['day', 'row', 'day', 'row']);
-    expect(items[0]).toMatchObject({ name: 'Today', first: true, count: 1 });
-    expect(items[2]).toMatchObject({ name: 'Yesterday', first: false });
+    expect(items[0]).toMatchObject({ date: '2026-12-03', count: 1 });
+    expect(items[2]).toMatchObject({ date: '2026-12-02' });
+  });
+
+  it('puts a hairline between rows of one day, never above the first row of a day', () => {
+    const items = itemsOf([
+      day('2026-12-03', [row('c', T, 'a'), row('b', T - 3 * MIN, 'b')]),
+      day('2026-12-02', [row('a', T - 60 * MIN, 'c')]),
+    ]);
+    const rows = items.filter((i) => i.kind === 'row');
+    expect(rows.map((i) => i.kind === 'row' && i.divided)).toEqual([false, true, false]);
   });
 
   it('folds a burst and unfolds it when its key is opened', () => {
     const rows = [row('c', T, 'a'), row('b', T - 3 * MIN, 'a'), row('a', T - 20 * MIN, 'a')];
-    const closed = itemsOf([day('2026-12-03', rows)], today);
+    const closed = itemsOf([day('2026-12-03', rows)]);
     expect(closed.map((i) => i.kind)).toEqual(['day', 'burst', 'row']);
     const burst = closed[1];
     expect(burst).toMatchObject({ kind: 'burst', open: false });
-    const opened = itemsOf([day('2026-12-03', rows)], today, new Set([burst?.key ?? '']));
+    const opened = itemsOf([day('2026-12-03', rows)], new Set([burst?.key ?? '']));
     expect(opened.map((i) => i.kind)).toEqual(['day', 'burst', 'row', 'row', 'row']);
     expect(opened.filter((i) => i.kind === 'row' && i.nested)).toHaveLength(2);
   });
 
   it('never folds across days', () => {
-    const items = itemsOf(
-      [day('2026-12-03', [row('b', T, 'a')]), day('2026-12-02', [row('a', T - MIN, 'a')])],
-      today,
-    );
+    const items = itemsOf([
+      day('2026-12-03', [row('b', T, 'a')]),
+      day('2026-12-02', [row('a', T - MIN, 'a')]),
+    ]);
     expect(items.some((i) => i.kind === 'burst')).toBe(false);
   });
 });
@@ -149,9 +158,9 @@ describe('removesRows', () => {
 
 describe('itemsOf explainer', () => {
   it('puts the explainer first and the first day after it', () => {
-    const items = itemsOf([day('2026-12-03', [row('a', T)])], '2026-12-03', new Set(), true);
+    const items = itemsOf([day('2026-12-03', [row('a', T)])], new Set(), true);
     expect(items[0]?.kind).toBe('explainer');
-    expect(items[1]).toMatchObject({ kind: 'day', first: true });
+    expect(items[1]).toMatchObject({ kind: 'day' });
   });
 });
 
@@ -197,5 +206,34 @@ describe('dataWithChangedRows', () => {
     const current = { pages: [page(waiting)], pageParams: [null] };
     expect(dataWithChangedRows(current, page(waiting))).toBe(current);
     expect(dataWithChangedRows(undefined, page(waiting))).toBeUndefined();
+  });
+});
+
+describe('jumping to a day', () => {
+  const base = { modules: [], devices: [] };
+
+  it('starts the feed at the day: the question ends there', () => {
+    expect(withAnchor(base, null)).toBe(base);
+    expect(withAnchor(base, '2026-11-20')).toEqual({ ...base, to: '2026-11-20' });
+  });
+
+  it('never reaches past a date range that already ends earlier', () => {
+    expect(withAnchor({ ...base, to: '2026-11-10' }, '2026-11-20').to).toBe('2026-11-10');
+    expect(withAnchor({ ...base, to: '2026-11-30' }, '2026-11-20').to).toBe('2026-11-20');
+  });
+
+  it('reads the month on show and its two neighbours', () => {
+    expect(daysAround('2026-12')).toEqual({ from: '2026-11-01', to: '2027-01-31' });
+    expect(daysAround('2026-03')).toEqual({ from: '2026-02-01', to: '2026-04-30' });
+    expect(daysAround('2028-03').from).toBe('2028-02-01');
+  });
+
+  it('finds the line of a day heading in the drawn list', () => {
+    const items = itemsOf([
+      day('2026-12-02', [row('a', 2 * MIN)]),
+      day('2026-12-01', [row('b', MIN)]),
+    ]);
+    expect(dayIndex(items, '2026-12-01')).toBe(2);
+    expect(dayIndex(items, '2026-11-01')).toBe(-1);
   });
 });

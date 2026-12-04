@@ -5,6 +5,7 @@ import type { Task } from '../../lib/ipc/bindings';
 // is tested (ADR 0006: no DOM, so the Undo callback is read out of the toast).
 const undos: Array<() => void> = [];
 const calls: string[] = [];
+const groups: string[] = [];
 let reopened: Partial<Task> = {};
 
 vi.mock('./queries', () => ({
@@ -20,8 +21,8 @@ vi.mock('./queries', () => ({
   invalidateTodo: vi.fn(async () => {}),
   removeCachedTask: vi.fn(),
   deleteTask: vi.fn(),
-  moveOverdue: vi.fn(),
-  moveTask: vi.fn(),
+  moveOverdue: vi.fn(async () => ({ previous: [{ id: 't1' }] })),
+  moveTask: vi.fn(async () => {}),
   reorderTask: vi.fn(),
   restoreTask: vi.fn(),
   restoreWhen: vi.fn(),
@@ -32,7 +33,10 @@ vi.mock('./queries', () => ({
 }));
 vi.mock('../../lib/ui/toast', () => ({
   notifyError: vi.fn((m: string) => calls.push(`error ${m}`)),
-  notifyUndo: vi.fn((_m: string, undo: () => void) => undos.push(undo)),
+  notifyUndo: vi.fn((_m: string, undo: () => void, opts?: { group?: string }) => {
+    undos.push(undo);
+    if (opts?.group) groups.push(opts.group);
+  }),
 }));
 vi.mock('../../lib/viewport.svelte', () => ({ viewport: { isPhone: false } }));
 vi.mock('../../lib/haptic', () => ({ lightTick: vi.fn() }));
@@ -40,7 +44,7 @@ vi.mock('./clock.svelte', () => ({ todoClock: { today: '2026-10-21' } }));
 vi.mock('./prefs.svelte', () => ({ todoPrefs: {} }));
 vi.mock('./steps-prompt.svelte', () => ({ stepsPrompt: { ask: vi.fn() } }));
 
-import { tickAllAndComplete } from './task-actions';
+import { moveAllOverdue, moveTaskTo, tickAllAndComplete } from './task-actions';
 
 const task = (notes: string): Task =>
   ({ id: 't1', title: 'Pack', notes, state: 'open', repeat_freq: null }) as Task;
@@ -48,6 +52,7 @@ const task = (notes: string): Task =>
 beforeEach(() => {
   undos.length = 0;
   calls.length = 0;
+  groups.length = 0;
 });
 
 describe('Undo after "Tick all and complete"', () => {
@@ -61,5 +66,14 @@ describe('Undo after "Tick all and complete"', () => {
     await vi.waitFor(() =>
       expect(calls).toEqual(['reopen t1', `update t1 Pack ${JSON.stringify(original)}`]),
     );
+  });
+});
+
+describe('Undo toast groups for moves', () => {
+  it('keeps moving Tasks to a List and moving Tasks to a day in separate groups', async () => {
+    await moveTaskTo({ id: 't1', list_id: null } as Task, { id: 'l1', name: 'Work' } as never);
+    await moveAllOverdue('2026-10-21');
+    expect(groups).toHaveLength(2);
+    expect(new Set(groups).size).toBe(2);
   });
 });

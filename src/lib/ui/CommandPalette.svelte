@@ -100,7 +100,7 @@
                     class="flex h-9 cursor-pointer items-center gap-2.5 rounded-sm px-2.5 text-ink select-none data-selected:bg-hover"
                   >
                     {#if item.icon}<item.icon class="size-4 text-muted" />{/if}
-                    <span class="min-w-0 truncate">{label}</span>
+                    <span class="min-w-0 truncate font-content">{label}</span>
                     <span class="flex-1"></span>
                     {#if previewOf(item)}
                       <span class="shrink-0 text-xs text-muted" data-preview>{previewOf(item)}</span>

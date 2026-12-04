@@ -10,6 +10,11 @@ export interface HomeCardProps {
 }
 export type HomeCardLoader = () => Promise<{ default: Component<HomeCardProps> }>;
 
+/** What the shell gives a Module's overlay: the context, so a sheet can navigate (Open in a toast). */
+export interface OverlayProps {
+  ctx: ModuleContext;
+}
+
 /** What the shell gives a Module's top-bar button: `ctx.isActive` says whether its own page is showing. */
 export interface TopBarActionProps {
   ctx: ModuleContext;
@@ -150,10 +155,13 @@ export interface ModuleManifest {
   phoneBadge?: false;
   /**
    * A button this Module offers in other Modules' top bars, on desktop pages that opt in
-   * (`PageHeader`'s `moduleActions`; the Journal does). Shown while the Module is on, before the
-   * page's own actions, and never on the Module's own pages (they place it themselves).
+   * (`PageHeader`'s `moduleActions`: every page whose top bar shows them). Shown while the Module is
+   * on, in nav order and before the page's own actions. Left out of the Module's own pages unless
+   * `topBarActionOnOwnPage` is set.
    */
   topBarAction?: TopBarActionLoader;
+  /** Also show `topBarAction` on this Module's own pages (default false). */
+  topBarActionOnOwnPage?: boolean;
   /** A card on Home, loaded only when Home renders it. */
   homeCard?: HomeCardLoader;
   /** The Module's own Settings section, appended after the core sections. */
@@ -164,7 +172,7 @@ export interface ModuleManifest {
   /** Bare single-key shortcuts that work anywhere in the app. */
   bareKeys?: BareKey[];
   /** A component the shell mounts for as long as the Module is on (a floating box a key opens). */
-  overlay?: () => Promise<{ default: Component }>;
+  overlay?: () => Promise<{ default: Component<OverlayProps> | Component }>;
   /**
    * A link that opens the app on this Module (`mnemora://‹id›?...`, from the Todo widget). It sets
    * whatever the link names and returns the path to go to, with a query if the page takes one.

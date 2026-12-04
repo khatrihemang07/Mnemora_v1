@@ -29,18 +29,11 @@ const row = (over: Partial<ActivityRowView> = {}): ActivityRowView => ({
   device_id: 'me',
   device: 'Mac',
   this_device: true,
-  source: null,
   existed: false,
   link: null,
   conflict: null,
   ...over,
 });
-
-const SOURCES = [
-  { id: 'widget', label: 'Widget' },
-  { id: 'quick_add', label: 'Quick add' },
-  { id: 'automatic', label: 'Automatic' },
-];
 
 const icon = (() => null) as never;
 beforeEach(() => {
@@ -60,23 +53,14 @@ describe('tagsOf', () => {
     expect(tagsOf(row(), { oneModule: true })).toEqual([]);
   });
 
-  it('names another device and says it came via Sync', () => {
+  it('names another device and nothing else', () => {
     const tags = tagsOf(row({ this_device: false, device: 'Pixel 8' }), { oneModule: true });
-    expect(tags.map((t) => t.text)).toEqual(['Pixel 8', 'via Sync']);
+    expect(tags.map((t) => t.text)).toEqual(['Pixel 8']);
   });
 
-  it('words each source', () => {
-    const texts = (source: string) =>
-      tagsOf(row({ source }), { oneModule: true, sources: SOURCES }).map((t) => t.text);
-    expect(texts('widget')).toEqual(['Widget']);
-    expect(texts('quick_add')).toEqual(['Quick add']);
-    expect(texts('automatic')).toEqual(['Automatic']);
-  });
-
-  it('shows a source Rust named that this window has no label for as the source itself', () => {
-    expect(tagsOf(row({ source: 'imported' }), { oneModule: true }).map((t) => t.text)).toEqual([
-      'imported',
-    ]);
+  it('never shows how a change was made, even when the row carries a source', () => {
+    const withSource = { ...row(), source: 'widget' } as ActivityRowView;
+    expect(tagsOf(withSource, { oneModule: true })).toEqual([]);
   });
 
   it('marks a row that already existed and a deleted item', () => {
@@ -124,11 +108,9 @@ describe('a History line’s small print', () => {
     expect(stampText(new Date(2026, 11, 2, 14, 2).getTime(), now, '24h')).toBe('Wed 2 Dec 14:02');
   });
 
-  it('names the device and source only when they are not the default', () => {
+  it('names the device only when they are not the default', () => {
     expect(originText(row())).toBe('');
-    expect(
-      originText(row({ this_device: false, device: 'Phone', source: 'widget' }), SOURCES),
-    ).toBe('Phone · Widget · via Sync');
+    expect(originText(row({ this_device: false, device: 'Phone' }))).toBe('Phone');
   });
 });
 
@@ -151,6 +133,6 @@ describe('spaced separators', () => {
         now,
         '24h',
       ),
-    ).toBe('09:40 · Pixel 8 · via Sync');
+    ).toBe('09:40 · Pixel 8');
   });
 });
