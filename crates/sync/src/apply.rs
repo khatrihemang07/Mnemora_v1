@@ -17,7 +17,6 @@ use mnemora_core::util::now_ms;
 use rusqlite::{Connection, Transaction, TransactionBehavior};
 use serde_json::{Map, Value};
 
-use crate::activity;
 use crate::clocks;
 use crate::conflicts;
 use crate::error::SyncError;
@@ -26,6 +25,7 @@ use crate::merge::{Verdict, decide};
 use crate::pause::MAX_AHEAD_MS;
 use crate::registry::Registry;
 use crate::resolutions::{self, Folded, Unit};
+use crate::sync_log;
 use crate::texts;
 use crate::vector;
 use crate::wire::WireRecord;
@@ -259,7 +259,7 @@ pub fn apply_batch(
     // A delete made here since may have replaced the one a line was made for.
     resolutions::settle_local(&tx, registry, me)?;
     resolutions::refresh_delete_edits(&tx, registry)?;
-    activity::note_events(&tx, &applied.events)?;
+    sync_log::note_events(&tx, &applied.events)?;
     tx.commit()?;
     Ok(applied)
 }

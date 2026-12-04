@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ConflictList, Task } from './bindings';
 import { createJournalMock } from './mock-journal';
-import { createActivityMock } from './mock-sync-activity';
 import { createConflictsMock } from './mock-sync-conflicts';
+import { createSyncLogMock } from './mock-sync-log';
 import { breakdown, createPixelMock } from './mock-sync-pixel';
 import type { Formats } from './mock-sync-words';
 import { createTodoMock } from './mock-todo';
@@ -15,16 +15,16 @@ function setup(formats?: () => Formats) {
     undefined,
     Date.now,
     () => true,
-    (line) => activity.add(line),
+    (line) => syncLog.add(line),
   );
-  const activity = createActivityMock(0, Date.now(), (id) => conflicts.isOpen(id));
+  const syncLog = createSyncLogMock(0, Date.now(), (id) => conflicts.isOpen(id));
   const announce = {
     todoChanged: vi.fn(),
     journalChanged: vi.fn(),
     listsMerged: vi.fn(),
     taskDeleted: vi.fn(),
     entryDeleted: vi.fn(),
-    activityChanged: vi.fn(),
+    syncLogChanged: vi.fn(),
     settingsChanged: vi.fn(),
     newConflicts: vi.fn(),
   };
@@ -45,7 +45,7 @@ function setup(formats?: () => Formats) {
     },
     command: (cmd, a) => (todo.handles(cmd) ? todo.handle(cmd, a) : journal.handle(cmd, a)),
     conflicts,
-    activity,
+    syncLog,
     myName: () => 'Mac',
     formats,
     announce,
@@ -64,7 +64,7 @@ function setup(formats?: () => Formats) {
         local: { today: '2026-10-22', now: '10:00', offset_min: 0 },
       }) as { groups: { tasks: Task[] }[] }
     ).groups.flatMap((g) => g.tasks.map((t) => t.title));
-  return { todo, journal, conflicts, activity, announce, prefs, pixel, lists, titles };
+  return { todo, journal, conflicts, syncLog, announce, prefs, pixel, lists, titles };
 }
 
 describe('the simulated Pixel 8', () => {
@@ -77,7 +77,7 @@ describe('the simulated Pixel 8', () => {
     expect(found).toMatchObject({ in: 1, out: 0, conflicts: 0 });
     expect(t.titles()).toEqual(['Call mum at 6']);
     expect(t.announce.todoChanged).toHaveBeenCalled();
-    expect(t.announce.activityChanged).toHaveBeenCalled();
+    expect(t.announce.syncLogChanged).toHaveBeenCalled();
   });
 
   it('sends this device’s edits to the phone and merges edits to different words', () => {
@@ -156,7 +156,7 @@ describe('the simulated Pixel 8', () => {
     t.pixel.scenario('conflict');
     const lines = () =>
       (
-        t.activity.handle('sync_activity', {
+        t.syncLog.handle('sync_log', {
           filter: { kind: 'all' },
           cursor: null,
           limit: 200,
@@ -185,7 +185,7 @@ describe('the simulated Pixel 8', () => {
     t.pixel.scenario('conflict');
     const rows = () =>
       (
-        t.activity.handle('sync_activity', {
+        t.syncLog.handle('sync_log', {
           filter: { kind: 'all' },
           cursor: null,
           limit: 50,

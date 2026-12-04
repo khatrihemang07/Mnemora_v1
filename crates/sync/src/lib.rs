@@ -4,9 +4,7 @@
 
 #![forbid(unsafe_code)]
 
-mod activity;
 mod activity_rows;
-mod activity_view;
 mod address;
 mod addresses;
 mod apply;
@@ -41,6 +39,8 @@ mod runtime;
 mod session;
 mod state;
 mod stream;
+mod sync_log;
+mod sync_log_view;
 mod textmerge;
 mod texts;
 pub mod transport;
@@ -57,14 +57,6 @@ use mnemora_core::syncable::{Applied, RemoteChange, SyncEntity};
 use rusqlite::Connection;
 use rusqlite_migration::Migrations;
 
-pub use activity::{
-    Kind as ActivityKind, Local, Why, log_failed, log_forgot, log_left, log_local_network_blocked,
-    log_paused, log_renamed, log_resumed,
-};
-pub use activity_view::{
-    ActivityFilter, ActivityLink, ActivityPage, ActivityRow, Piece, Viewer as ActivityViewer,
-    page as activity_page,
-};
 pub use address::{Address, AddressError};
 pub use addresses::{is_tailscale, local as local_addresses, shareable as shareable_address};
 pub use attention::{Attention, LastSynced, UNSEEN_DAYS, UnseenDevice, attention};
@@ -115,6 +107,14 @@ pub use runtime::{RuntimeProbe, SyncRuntime};
 pub use session::{Endpoint, Session, SessionStats, pump};
 pub use state::{SyncOption, SyncState, current, rename, set_enabled, set_option};
 pub use stream::{BATCH_BYTES, BATCH_RECORDS};
+pub use sync_log::{
+    Kind as SyncLogKind, Local, Why, log_failed, log_forgot, log_left, log_local_network_blocked,
+    log_paused, log_renamed, log_resumed,
+};
+pub use sync_log_view::{
+    Piece, SyncLogFilter, SyncLogLink, SyncLogPage, SyncLogRow, Viewer as SyncLogViewer,
+    page as sync_log_page,
+};
 pub use textmerge::DiffSpan;
 pub use tokio::sync::Notify;
 pub use transport::Transport;
@@ -146,7 +146,7 @@ impl Module for SyncModule {
         &[
             conflicts::CONFLICT,
             resolutions::RESOLUTION,
-            activity::ACTIVITY,
+            sync_log::SYNC_LOG,
             revoke::REVOCATION,
             rename::DEVICE,
             introduce::INTRODUCTION,
@@ -157,7 +157,7 @@ impl Module for SyncModule {
         match change.entity {
             conflicts::ENTITY => conflicts::apply(conn, change),
             resolutions::ENTITY => resolutions::apply(conn, change),
-            activity::ENTITY => activity::apply(conn, change),
+            sync_log::ENTITY => sync_log::apply(conn, change),
             revoke::ENTITY => revoke::apply(conn, change),
             rename::ENTITY => rename::apply(conn, change),
             introduce::ENTITY => introduce::apply(conn, change),

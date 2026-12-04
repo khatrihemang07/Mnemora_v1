@@ -131,14 +131,27 @@ describe('the mock beyond the fixtures', () => {
     ]);
   });
 
-  it('says what happened today in a sentence', () => {
+  it('says what happened on the day the client names, in a sentence', () => {
     const mock = createActivityRowsMock();
-    const empty = mock.handle('activity_summary', { zone: 'UTC' }) as { sentence: string };
-    expect(empty.sentence).toBe('Nothing yet today.');
+    const today = dayIn(Date.now(), 'UTC') as string;
+    const sentence = () =>
+      (mock.handle('activity_summary', { zone: 'UTC', today }) as { sentence: string }).sentence;
+    expect(sentence()).toBe('Today so far: nothing yet.');
     mock.addNow('A', 'done');
     mock.addNow('B', 'done');
-    const some = mock.handle('activity_summary', { zone: 'UTC' }) as { sentence: string };
-    expect(some.sentence).toBe('Today: 2 Tasks done.');
+    expect(sentence()).toBe('Today so far: 2 Tasks done.');
+    const elsewhere = mock.handle('activity_summary', { zone: 'UTC', today: '2001-01-01' }) as {
+      sentence: string;
+    };
+    expect(elsewhere.sentence).toBe('Today so far: nothing yet.');
+  });
+
+  it('gives every row its kind label and the rest of its line as detail', () => {
+    const mock = createActivityRowsMock();
+    mock.apply({ at: '2026-12-03 10:00', op: 'task_create', title: 'A' });
+    const row = mock.rows[0];
+    expect(row?.label).toBe('Created');
+    expect(row?.detail === '' || row?.line.startsWith('Created')).toBe(true);
   });
 
   it('seeds a sample week with rows on several days', () => {

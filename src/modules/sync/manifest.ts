@@ -25,7 +25,7 @@ export const syncManifest: ModuleManifest = {
     { path: '/sync', component: () => import('./DevicesPage.svelte') },
     { path: '/sync/conflicts', component: () => import('./ConflictsPage.svelte') },
     { path: '/sync/conflicts/:id', component: () => import('./ComparePage.svelte') },
-    { path: '/sync/log', component: () => import('./ActivityPage.svelte') },
+    { path: '/sync/log', component: () => import('./SyncLogPage.svelte') },
   ],
   // Beside Settings in the sidebar's bottom group, with no ⌘-digit: the digits keep matching content Modules.
   nav: { order: 90, placement: 'bottom' },

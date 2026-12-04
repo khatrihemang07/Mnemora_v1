@@ -16,9 +16,9 @@ import type {
   SyncOption,
   SyncState,
 } from './bindings';
-import { type Event, lineNow } from './mock-sync-activity';
 import { createDeviceMock } from './mock-sync-devices';
 import { createLiveMock, type PairedBase } from './mock-sync-live';
+import { type Event, lineNow } from './mock-sync-log';
 import {
   createPairingMock,
   defaultPairingFlags,

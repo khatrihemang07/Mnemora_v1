@@ -74,7 +74,7 @@
  *                (or `__listMergeMock('Groceries')`)
  */
 import { mockIPC } from '@tauri-apps/api/mocks';
-import type { ActivityItem, AppError, DeviceSettings, JsonValue, SettingsChange } from './bindings';
+import type { AppError, DeviceSettings, ItemRef, JsonValue, SettingsChange } from './bindings';
 import { events } from './bindings';
 import { createActivityRowsMock } from './mock-activity';
 import { seedSampleItems } from './mock-activity-seed';
@@ -82,13 +82,13 @@ import { createAiMock } from './mock-ai';
 import { createJournalMock } from './mock-journal';
 import { keep, loadKept } from './mock-persist';
 import { createSyncMock } from './mock-sync';
+import { createConflictsMock } from './mock-sync-conflicts';
 import {
   type Event as ActivityLine,
-  createActivityMock,
+  createSyncLogMock,
   lineNow,
   subjectWords,
-} from './mock-sync-activity';
-import { createConflictsMock } from './mock-sync-conflicts';
+} from './mock-sync-log';
 import type { Json } from './mock-sync-merge';
 import { defaultPairingFlags, type PairingFlags } from './mock-sync-pairing';
 import { createPixelMock } from './mock-sync-pixel';
@@ -318,17 +318,15 @@ export async function installMock() {
   const codeSeconds = Number(query.get('paircode') ?? 0);
   if (codeSeconds > 0) pairFlags.lifeMs = codeSeconds * 1000;
   (window as unknown as { __syncMock: PairingFlags }).__syncMock = pairFlags;
-  // Thousands of lines to scroll: `?activity=20000` for more. It shows on the Activity tab with a
+  // Thousands of lines to scroll: `?activity=20000` for more. It shows on the Sync log tab with a
   // paired device (`?paired=2`).
-  // The Review link on an Activity line follows the Conflict: gone once it is resolved.
-  const activity = createActivityMock(
-    Number(query.get('activity') ?? 0) || 4000,
-    Date.now(),
-    (id) => conflicts.isOpen(id),
+  // The Review link on a Sync log line follows the Conflict: gone once it is resolved.
+  const syncLog = createSyncLogMock(Number(query.get('activity') ?? 0) || 4000, Date.now(), (id) =>
+    conflicts.isOpen(id),
   );
   function logActivity(line: ActivityLine) {
-    activity.add(line);
-    void events.syncActivityEvent.emit();
+    syncLog.add(line);
+    void events.syncLogEvent.emit();
   }
   // The sample Conflicts and Resolved rows exist only once a device is paired.
   const conflicts = createConflictsMock(
@@ -403,7 +401,7 @@ export async function installMock() {
         ? todo.handle(cmd, a)
         : journal.handle(cmd, a),
     conflicts,
-    activity,
+    syncLog,
     myName: () => (device.sync?.name as string | null) ?? 'Alex’s MacBook Pro',
     announce: {
       todoChanged: () => void events.todoChangedEvent.emit(),
@@ -411,7 +409,7 @@ export async function installMock() {
       listsMerged: (e) => void events.todoListsMergedEvent.emit(e),
       taskDeleted: (e) => void events.todoTaskDeletedEvent.emit(e),
       entryDeleted: (e) => void events.journalEntryDeletedEvent.emit(e),
-      activityChanged: () => void events.syncActivityEvent.emit(),
+      syncLogChanged: () => void events.syncLogEvent.emit(),
       settingsChanged: (module, keys) => void events.settingsChangedEvent.emit({ module, keys }),
       newConflicts: (count, name) => {
         if ((device.sync as { toast_conflicts?: boolean } | undefined)?.toast_conflicts)
@@ -510,10 +508,10 @@ export async function installMock() {
         default:
           // A Task the Todo mock holds reads its History from the Todo mock's log, unless the sample
           // week has rows of its own about it.
-          if (cmd === 'activity_item' && !timeline.has(a.item as ActivityItem))
+          if (cmd === 'activity_item' && !timeline.has(a.item as ItemRef))
             return todo.handle(cmd, a);
           if (timeline.handles(cmd)) return timeline.handle(cmd, a);
-          if (activity.handles(cmd)) return activity.handle(cmd, a);
+          if (syncLog.handles(cmd)) return syncLog.handle(cmd, a);
           if (conflicts.handles(cmd)) return conflicts.handle(cmd, a);
           if (sync.handles(cmd)) return sync.handle(cmd, a);
           if (todo.handles(cmd) || todo.handlesEditing(cmd, a)) return todo.handle(cmd, a);

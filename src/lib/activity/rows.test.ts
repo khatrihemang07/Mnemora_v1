@@ -19,6 +19,8 @@ const row = (over: Partial<ActivityRowView> = {}): ActivityRowView => ({
   item: { module: 'todo', entity: 'task', id: 't1' },
   kind: 'done',
   at: 0,
+  label: 'Done',
+  detail: '',
   line: 'Done',
   excerpt: null,
   title: 'Water plants',

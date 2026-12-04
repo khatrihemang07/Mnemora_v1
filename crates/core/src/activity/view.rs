@@ -243,7 +243,10 @@ mod tests {
 
     #[test]
     fn a_line_that_starts_with_its_label_is_cut_after_it_and_any_other_is_all_detail() {
-        assert_eq!(detail_of("Moved", "Moved 📥 Inbox → 💼 Work"), "📥 Inbox → 💼 Work");
+        assert_eq!(
+            detail_of("Moved", "Moved 📥 Inbox → 💼 Work"),
+            "📥 Inbox → 💼 Work"
+        );
         assert_eq!(
             detail_of("Written", "Written · Entry on Wed 2 Dec Page · 4 words"),
             "Entry on Wed 2 Dec Page · 4 words"

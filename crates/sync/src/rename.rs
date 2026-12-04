@@ -117,7 +117,7 @@ pub fn rename_peer(
     }
     settle(&tx, device, &name)?;
     record(&tx, device, json!({ "name": name }))?;
-    crate::activity::log_renamed(&tx, device, &old, &name)?;
+    crate::sync_log::log_renamed(&tx, device, &old, &name)?;
     tx.commit()?;
     Ok(name)
 }

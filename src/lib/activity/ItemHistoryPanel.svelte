@@ -9,7 +9,7 @@
   import ArrowUpRight from '~icons/lucide/arrow-up-right';
   import X from '~icons/lucide/x';
   import { bareKeyFires, overlayOpenIn } from '../bare-key';
-  import type { ActivityItem, ActivityRowView } from '../ipc/bindings';
+  import type { ItemRef, ActivityRowView } from '../ipc/bindings';
   import type { TimeFormat } from '../time/format';
   import Button from '../ui/Button.svelte';
   import IconButton from '../ui/IconButton.svelte';
@@ -22,7 +22,7 @@
   import { historySubtitle, hueOf } from './rows';
 
   interface Props {
-    item: ActivityItem;
+    item: ItemRef;
     timeFormat: TimeFormat;
     onclose: () => void;
     /** Open button: the item's place. Not offered for a deleted item. */

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ConflictRow } from './bindings';
-import { type Event, describe as lineOf } from './mock-sync-activity';
 import { createConflictsMock, diffSpans } from './mock-sync-conflicts';
+import { type Event, describe as lineOf } from './mock-sync-log';
 
 describe('conflicts mock', () => {
   it('marks the words each text has that the other lacks', () => {

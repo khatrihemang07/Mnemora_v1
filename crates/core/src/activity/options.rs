@@ -134,7 +134,10 @@ mod tests {
             ("a".to_owned(), "stale".to_owned()),
         ];
         let list = device_list("a", "Mac", &peers);
-        let names: Vec<_> = list.iter().map(|d| (d.id.as_str(), d.name.as_str(), d.this_device)).collect();
+        let names: Vec<_> = list
+            .iter()
+            .map(|d| (d.id.as_str(), d.name.as_str(), d.this_device))
+            .collect();
         assert_eq!(names, [("a", "Mac", true), ("b", "Phone", false)]);
     }
 

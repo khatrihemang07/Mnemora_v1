@@ -15,7 +15,7 @@ import type {
   DiffSpan,
   ResolvedRow,
 } from './bindings';
-import { type Event, lineNow, subjectWords } from './mock-sync-activity';
+import { type Event, lineNow, subjectWords } from './mock-sync-log';
 import { type Piece, textMerge } from './mock-sync-merge';
 
 export interface Sample {
@@ -193,7 +193,7 @@ function draftOf(pieces: ClashPiece[], choices: ClashChoice[]): string {
     .join('');
 }
 
-/** "an Entry’s text", "a Task’s notes": the Conflict as Activity names it (activity_view.rs `conflict_subject`). */
+/** "an Entry’s text", "a Task’s notes": the Conflict as Activity names it (sync_log_view.rs `conflict_subject`). */
 function subjectOfRow(subject: ConflictRow['subject']): string {
   if (subject.kind === 'entry') return subjectWords('entry', 'text');
   if (subject.kind === 'task') return subjectWords('task', subject.field);

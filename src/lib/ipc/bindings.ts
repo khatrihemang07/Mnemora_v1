@@ -15,11 +15,11 @@ export const commands = {
 	 *  `zone`. Hidden kinds (reorders) stay out, as they did from the Task sheet's History. An item
 	 *  that does not exist has no rows. `cursor` is the previous page's `next`; `limit` is at most 200.
 	 */
-	activityItem: (item: ActivityItem, cursor: string | null, limit: number, zone: string) => typedError<ActivityTimeline, AppError>(__TAURI_INVOKE("activity_item", { item, cursor, limit, zone })),
+	activityItem: (item: ItemRef, cursor: string | null, limit: number, zone: string) => typedError<ActivityTimeline, AppError>(__TAURI_INVOKE("activity_item", { item, cursor, limit, zone })),
 	/**  What the filters offer. */
 	activityOptions: () => typedError<ActivityOptions, AppError>(__TAURI_INVOKE("activity_options")),
-	/**  One sentence of what was done today, in the client's `zone`. */
-	activitySummary: (zone: string) => typedError<ActivitySummary, AppError>(__TAURI_INVOKE("activity_summary", { zone })),
+	/**  One sentence of what was done on `today` (`YYYY-MM-DD`), in the client's `zone`. */
+	activitySummary: (zone: string, today: string) => typedError<ActivitySummary, AppError>(__TAURI_INVOKE("activity_summary", { zone, today })),
 	/**  All Settings values plus the schema (defaults) of every key. */
 	settingsGetAll: () => typedError<SettingsSnapshot, AppError>(__TAURI_INVOKE("settings_get_all")),
 	/**  Saves a batch atomically. Emits `SettingsChangedEvent` on success. */
@@ -495,8 +495,8 @@ export const commands = {
 	syncConflictResolve: (id: string, choice: ConflictChoice) => typedError<null, AppError>(__TAURI_INVOKE("sync_conflict_resolve", { id, choice })),
 	/**  What needs attention now: the Home card, the sidebar badge and the palette hint read this. */
 	syncAttention: () => typedError<Attention, AppError>(__TAURI_INVOKE("sync_attention")),
-	/**  The Activity tab: a page of the log, newest first, after `cursor` (the previous page's `next`). */
-	syncActivity: (filter: ActivityFilter, cursor: string | null, limit: number) => typedError<ActivityPage, AppError>(__TAURI_INVOKE("sync_activity", { filter, cursor, limit })),
+	/**  The Sync log tab: a page of the log, newest first, after `cursor` (the previous page's `next`). */
+	syncLog: (filter: SyncLogFilter, cursor: string | null, limit: number) => typedError<SyncLogPage, AppError>(__TAURI_INVOKE("sync_log", { filter, cursor, limit })),
 	/**
 	 *  "Use ‹other› instead": writes the value that gave way as an ordinary new edit through the
 	 *  owning Module (so it validates, reads as a normal History line and syncs like any change),
@@ -516,8 +516,8 @@ export const events = {
 	journalEntryDeletedEvent: makeEvent<JournalEntryDeletedEvent>("journal-entry-deleted-event"),
 	linkOpenedEvent: makeEvent<LinkOpenedEvent>("link-opened-event"),
 	settingsChangedEvent: makeEvent<SettingsChangedEvent>("settings-changed-event"),
-	syncActivityEvent: makeEvent<SyncActivityEvent>("sync-activity-event"),
 	syncConflictsEvent: makeEvent<SyncConflictsEvent>("sync-conflicts-event"),
+	syncLogEvent: makeEvent<SyncLogEvent>("sync-log-event"),
 	syncNewConflictsEvent: makeEvent<SyncNewConflictsEvent>("sync-new-conflicts-event"),
 	syncPairingEvent: makeEvent<SyncPairingEvent>("sync-pairing-event"),
 	syncPeersEvent: makeEvent<SyncPeersEvent>("sync-peers-event"),
@@ -554,28 +554,7 @@ export type ActivityDevice = {
 	this_device: boolean,
 };
 
-/**  Whose events to show. */
-export type ActivityFilter = 
-/**  Every device's. */
-{ kind: "all" } | 
-/**  Those this device took part in. */
-{ kind: "this_device" } | 
-/**  Those the given device took part in. */
-{ kind: "device"; 
-/**  Its id. */
-id: string };
-
-/**  An item: what a row is about. */
-export type ActivityItem = {
-	/**  The owning Module's id. */
-	module: string,
-	/**  The kind of item (`task`, `list`, `entry`). */
-	entity: string,
-	/**  The item's id. */
-	id: string,
-};
-
-/**  A Module the filters can name. */
+/**  A kind of row the filters can name. */
 export type ActivityKind = {
 	/**  The Module's id. */
 	module: string,
@@ -587,11 +566,6 @@ export type ActivityKind = {
 	hidden: boolean,
 };
 
-/**  Where a line can take the person. */
-export type ActivityLink = 
-/**  To the Conflicts tab. */
-"conflicts";
-
 /**  What the filters offer. */
 export type ActivityOptions = {
 	/**  Modules that describe Activity, in order. */
@@ -602,14 +576,6 @@ export type ActivityOptions = {
 	devices: ActivityDevice[],
 	/**  The sources. */
 	sources: ActivitySource[],
-};
-
-/**  A page of the log. */
-export type ActivityPage = {
-	/**  Newest first. */
-	rows: ActivityRow[],
-	/**  Pass this back for the next (older) page; `None` at the end. */
-	next: string | null,
 };
 
 /**  What the Activity page asks for. Every field narrows; none means no narrowing. */
@@ -626,7 +592,7 @@ export type ActivityQuery = {
 	/**  Sources to keep: `widget`, `quick_add`, `automatic`, `sync`; empty is all. */
 	sources?: string[],
 	/**  Only this item's rows: its History. */
-	item?: ActivityItem | null,
+	item?: ItemRef | null,
 	/**  Words every row must hold in its line, excerpt or title. */
 	words?: string | null,
 	/**  First day, `YYYY-MM-DD` in the client's zone. */
@@ -635,38 +601,27 @@ export type ActivityQuery = {
 	to?: string | null,
 };
 
-/**  One line of the log. */
-export type ActivityRow = {
-	/**  Its id. */
-	id: string,
-	/**  What kind of event: picks the icon. */
-	kind: string,
-	/**  The sentence. */
-	text: Piece[],
-	/**
-	 *  The device it happened on, when that is neither this one nor the one the sentence names:
-	 *  "· on Pixel 8".
-	 */
-	on: string | null,
-	/**  When: UTC milliseconds. Rows group by the local day of this. */
-	at: number,
-	/**  A session's per-Module breakdown ("Todo: 9 Tasks, 1 List · Journal: 2 Entries"). */
-	breakdown: string | null,
-	/**  Where the line leads. */
-	link: ActivityLink | null,
-};
-
 /**  One row of the page, ready to draw. */
 export type ActivityRowView = {
 	/**  A place in the newest-first order that no other row shares; what "N new" compares. */
 	key: string,
 	/**  What it is about. */
-	item: ActivityItem,
+	item: ItemRef,
 	/**  The Module's kind, such as `done`. */
 	kind: string,
+	/**  The kind's short label, such as "Moved": the bold start of the row's second line. */
+	label: string,
+	/**
+	 *  The rest of the change line after the label, such as "Inbox → Work"; empty when the label
+	 *  says it all.
+	 */
+	detail: string,
 	/**  When it was done, UTC milliseconds. */
 	at: number,
-	/**  What changed, as it was then. */
+	/**
+	 *  What changed, as it was then, in one piece (the label and detail together, as the AI reads
+	 *  it).
+	 */
 	line: string,
 	/**  A passage of text: an Entry's start or edit, a Comment's snippet. */
 	excerpt: string | null,
@@ -692,17 +647,17 @@ export type ActivityRowView = {
 	conflict: string | null,
 };
 
-/**  A source the filters can name. */
+/**  A source the filters can name, and the word a row's tag shows for it. */
 export type ActivitySource = {
 	/**  The value a query names. */
 	id: string,
-	/**  What the filter shows. */
+	/**  What the filter and the row's tag show. */
 	label: string,
 };
 
 /**  The Home card's sentence. */
 export type ActivitySummary = {
-	/**  "Today: 2 Entries written, 5 Tasks done." */
+	/**  "Today so far: 2 Entries written, 5 Tasks done." */
 	sentence: string,
 };
 
@@ -1411,6 +1366,16 @@ export type InboxView = {
 	sort: TaskSort,
 	/**  Groups of Tasks with no List, then "No date, in a List" when there are such Tasks. */
 	groups: TaskGroup[],
+};
+
+/**  A Task, List or Entry: what a row is about, and what a History shows. */
+export type ItemRef = {
+	/**  The owning Module's id. */
+	module: string,
+	/**  The kind of item the Module names it by, such as `task`, `list` or `entry`. */
+	entity: string,
+	/**  The item's id: what a Source is cited by. */
+	id: string,
 };
 
 /**
@@ -2389,12 +2354,6 @@ export type StopReason =
  */
 "aborted";
 
-/**
- *  Activity gained lines (a session was logged, or a line arrived from another device): the
- *  Activity tab reads its first page again.
- */
-export type SyncActivityEvent = null;
-
 /**  Sync raised, received or settled a Conflict: the Conflicts tab and Compare are stale. */
 export type SyncConflictsEvent = null;
 
@@ -2419,6 +2378,57 @@ export type SyncDevice = {
 	 *  say so at once while the phone stays calm.
 	 */
 	toast_conflicts?: boolean,
+};
+
+/**
+ *  The Sync log gained lines (a session was logged, or a line arrived from another device): the
+ *  Sync log tab reads its first page again.
+ */
+export type SyncLogEvent = null;
+
+/**  Whose events to show. */
+export type SyncLogFilter = 
+/**  Every device's. */
+{ kind: "all" } | 
+/**  Those this device took part in. */
+{ kind: "this_device" } | 
+/**  Those the given device took part in. */
+{ kind: "device"; 
+/**  Its id. */
+id: string };
+
+/**  Where a line can take the person. */
+export type SyncLogLink = 
+/**  To the Conflicts tab. */
+"conflicts";
+
+/**  A page of the log. */
+export type SyncLogPage = {
+	/**  Newest first. */
+	rows: SyncLogRow[],
+	/**  Pass this back for the next (older) page; `None` at the end. */
+	next: string | null,
+};
+
+/**  One line of the log. */
+export type SyncLogRow = {
+	/**  Its id. */
+	id: string,
+	/**  What kind of event: picks the icon. */
+	kind: string,
+	/**  The sentence. */
+	text: Piece[],
+	/**
+	 *  The device it happened on, when that is neither this one nor the one the sentence names:
+	 *  "· on Pixel 8".
+	 */
+	on: string | null,
+	/**  When: UTC milliseconds. Rows group by the local day of this. */
+	at: number,
+	/**  A session's per-Module breakdown ("Todo: 9 Tasks, 1 List · Journal: 2 Entries"). */
+	breakdown: string | null,
+	/**  Where the line leads. */
+	link: SyncLogLink | null,
 };
 
 /**

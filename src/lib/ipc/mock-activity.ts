@@ -9,13 +9,13 @@
  */
 import type {
   ActivityDay,
-  ActivityItem,
   ActivityKind,
   ActivityOptions,
   ActivityQuery,
   ActivityRowView,
   ActivitySummary,
   ActivityTimeline,
+  ItemRef,
   Status,
 } from './bindings';
 
@@ -54,7 +54,7 @@ export const KINDS: ActivityKind[] = [
   kind('todo', 'skipped', 'Skipped'),
   kind('todo', 'reopened', 'Reopened'),
   kind('todo', 'moved', 'Moved'),
-  kind('todo', 'due', 'Due'),
+  kind('todo', 'due', 'Due date'),
   kind('todo', 'priority', 'Priority'),
   kind('todo', 'repeat', 'Repeat'),
   kind('todo', 'commented', 'Commented'),
@@ -65,7 +65,7 @@ export const KINDS: ActivityKind[] = [
   kind('todo', 'reordered', 'Reordered', true),
   kind('todo', 'list_created', 'List created'),
   kind('todo', 'list_renamed', 'List renamed'),
-  kind('todo', 'list_merged', 'Lists merged'),
+  kind('todo', 'list_merged', 'List merged'),
   kind('todo', 'list_deleted', 'List deleted'),
   kind('todo', 'list_restored', 'List restored'),
   kind('ai', 'asked', 'Asked'),
@@ -81,6 +81,14 @@ export const KINDS: ActivityKind[] = [
     kind(module, 'conflict_resolved', 'Conflict resolved'),
     kind(module, 'auto_resolved', 'Resolved automatically'),
   ]),
+];
+
+/** The sources and what a row's tag and the filter call them: Rust's one table (`activity::options::SOURCES`). */
+export const SOURCES = [
+  { id: 'widget', label: 'Widget' },
+  { id: 'quick_add', label: 'Quick add' },
+  { id: 'sync', label: 'Via Sync' },
+  { id: 'automatic', label: 'Automatic' },
 ];
 
 const MODULES = ['journal', 'todo', 'ai', 'settings'];
@@ -100,9 +108,23 @@ function namesKind(named: string, row: Pick<ActivityRowView, 'kind' | 'item'>): 
 const PHRASES: [string, string, string, string][] = [
   ['journal', 'written', '{} Entry written', '{} Entries written'],
   ['todo', 'done', '{} Task done', '{} Tasks done'],
-  ['todo', 'created', '{} Task added', '{} Tasks added'],
+  ['todo', 'created', '{} added', '{} added'],
   ['ai', 'asked', '{} question asked', '{} questions asked'],
 ];
+
+/** What a kind of a Module's rows is called, or its name spaced out (Rust `Activity::label_of`). */
+export function labelOf(module: string, name: string): string {
+  return (
+    KINDS.find((k) => k.module === module && k.kind === name)?.label ?? name.replaceAll('_', ' ')
+  );
+}
+
+/** The part of a line after its kind's label, or all of it (Rust `view::detail_of`). */
+export function detailOf(label: string, line: string): string {
+  return line.toLowerCase().startsWith(label.toLowerCase())
+    ? line.slice(label.length).replace(/^[\s·:]+/, '')
+    : line;
+}
 
 /** A row the mock holds: what the page shows, with its place in the log. */
 interface Held extends ActivityRowView {
@@ -190,23 +212,26 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
   let seq = 0;
   let tasks = 0;
   /** Task item ids by the step index that made them. */
-  const created: ActivityItem[] = [];
+  const created: ItemRef[] = [];
   const titles = new Map<string, string>();
   const onchange: { current: () => void } = { current: () => {} };
 
   function add(
     at: number,
-    item: ActivityItem,
+    item: ItemRef,
     kindName: string,
     line: string,
     rest: Partial<ActivityRowView> = {},
   ): Held {
     const device = rest.device_id ?? ME;
     seq += 1;
+    const label = labelOf(item.module, kindName);
     const row: Held = {
       key: keyOf(at, at, 0, device, seq),
       item,
       kind: kindName,
+      label,
+      detail: detailOf(label, line),
       at,
       line,
       excerpt: null,
@@ -228,7 +253,7 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
     return row;
   }
 
-  const taskItem = (n: number): ActivityItem => created[n] as ActivityItem;
+  const taskItem = (n: number): ItemRef => created[n] as ItemRef;
 
   /** Makes a row of the fixtures' steps, with the labels Rust gives them. */
   function apply(step: Step): void {
@@ -242,7 +267,7 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
     };
     switch (step.op) {
       case 'task_create': {
-        const item: ActivityItem = { module: 'todo', entity: 'task', id: `mock-task-${++tasks}` };
+        const item: ItemRef = { module: 'todo', entity: 'task', id: `mock-task-${++tasks}` };
         created.push(item);
         titles.set(item.id, step.title as string);
         add(at, item, 'created', 'Created', { status: 'open', link: linkOf(item) });
@@ -268,7 +293,7 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
         forTask('deleted', 'deleted');
         break;
       case 'entry_write': {
-        const item: ActivityItem = {
+        const item: ItemRef = {
           module: 'journal',
           entity: 'entry',
           id: `mock-entry-${rows.length + 1}`,
@@ -279,7 +304,7 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
       }
       case 'setting_save': {
         // Rust words a Preference ("Week starts on Sunday"); the fixtures use the one it knows best.
-        const item: ActivityItem = {
+        const item: ItemRef = {
           module: 'settings',
           entity: 'setting',
           id: step.key as string,
@@ -289,7 +314,7 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
         break;
       }
       case 'saved_question_add': {
-        const item: ActivityItem = {
+        const item: ItemRef = {
           module: 'ai',
           entity: 'saved_question',
           id: `mock-saved-${rows.length + 1}`,
@@ -301,7 +326,7 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
     }
   }
 
-  function itemOf(query: ActivityQuery): ActivityItem | null {
+  function itemOf(query: ActivityQuery): ItemRef | null {
     return query.item ?? null;
   }
 
@@ -374,8 +399,7 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
     };
   }
 
-  function summary(zone: string): ActivitySummary {
-    const today = dayIn(now(), zone);
+  function summary(zone: string, today: string): ActivitySummary {
     const todays = rows.filter(
       (r) => dayIn(r.at, zone) === today && !HIDDEN.has(`${r.item.module}:${r.kind}`),
     );
@@ -384,7 +408,7 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
       const n = todays.filter((r) => r.item.module === module && r.kind === name).length;
       if (n > 0) parts.push((n === 1 ? one : many).replace('{}', String(n)));
     }
-    return { sentence: parts.length ? `Today: ${parts.join(', ')}.` : 'Nothing yet today.' };
+    return { sentence: `Today so far: ${parts.length ? `${parts.join(', ')}.` : 'nothing yet.'}` };
   }
 
   function optionsOf(): ActivityOptions {
@@ -395,18 +419,13 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
         { id: ME, name: ME_NAME, this_device: true },
         { id: PIXEL, name: PIXEL_NAME, this_device: false },
       ],
-      sources: [
-        { id: 'widget', label: 'Widget' },
-        { id: 'quick_add', label: 'Quick add' },
-        { id: 'sync', label: 'Via Sync' },
-        { id: 'automatic', label: 'Automatic' },
-      ],
+      sources: SOURCES,
     };
   }
 
   /** A row for something just done on this device: the browser's counterpart of using the app. */
   function addNow(title = 'Buy oat milk', kindName = 'done', id?: string): void {
-    const item: ActivityItem = { module: 'todo', entity: 'task', id: id ?? `mock-live-${++tasks}` };
+    const item: ItemRef = { module: 'todo', entity: 'task', id: id ?? `mock-live-${++tasks}` };
     titles.set(item.id, title);
     add(now(), item, kindName, KINDS.find((k) => k.kind === kindName)?.label ?? kindName, {
       status: 'done',
@@ -424,7 +443,7 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
     },
     handles: (cmd: string) => COMMANDS.includes(cmd),
     /** Whether the mock holds rows of its own about the item (the sample week's). */
-    has: (item: ActivityItem) =>
+    has: (item: ItemRef) =>
       rows.some((r) => r.item.id === item.id && r.item.module === item.module),
     handle(cmd: string, a: Record<string, unknown>) {
       switch (cmd) {
@@ -432,7 +451,7 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
           return page(a as Parameters<typeof page>[0]);
         case 'activity_item':
           return page({
-            query: { item: a.item as ActivityItem },
+            query: { item: a.item as ItemRef },
             cursor: (a.cursor as string | null) ?? null,
             limit: a.limit as number,
             zone: a.zone as string,
@@ -440,7 +459,7 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
         case 'activity_options':
           return optionsOf();
         default:
-          return summary(String(a.zone ?? 'UTC'));
+          return summary(String(a.zone ?? 'UTC'), String(a.today ?? ''));
       }
     },
     apply,
@@ -454,7 +473,7 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
   };
 }
 
-const linkOf = (item: ActivityItem): string => `mnemora://todo?view=all&task=${item.id}`;
+const linkOf = (item: ItemRef): string => `mnemora://todo?view=all&task=${item.id}`;
 
 function validation(message: string) {
   return { code: 'validation', message, details: null };
@@ -464,7 +483,7 @@ function validation(message: string) {
 function seedSample(
   add: (
     at: number,
-    item: ActivityItem,
+    item: ItemRef,
     kind: string,
     line: string,
     rest?: Partial<ActivityRowView>,
@@ -485,19 +504,19 @@ function seedSample(
     // Nothing is made in the future: before 10:15 the rows of today sit a minute apart behind now.
     return daysAgo === 0 ? Math.min(wanted, now() - (MINUTES_AHEAD - h) * MIN) : wanted;
   };
-  const todo = (id: string, title: string): ActivityItem => {
+  const todo = (id: string, title: string): ItemRef => {
     titles.set(id, title);
     return { module: 'todo', entity: 'task', id };
   };
-  const list = (id: string, title: string): ActivityItem => {
+  const list = (id: string, title: string): ItemRef => {
     titles.set(id, title);
     return { module: 'todo', entity: 'list', id };
   };
-  const entry = (id: string, title: string): ActivityItem => {
+  const entry = (id: string, title: string): ItemRef => {
     titles.set(id, title);
     return { module: 'journal', entity: 'entry', id };
   };
-  const ai = (id: string, title: string): ActivityItem => {
+  const ai = (id: string, title: string): ItemRef => {
     titles.set(id, title);
     return { module: 'ai', entity: 'conversation', id };
   };
@@ -507,7 +526,7 @@ function seedSample(
   const hike = todo('i-hike', 'Plan weekend hike');
   const wed1 = entry('e-wed1', 'Slept badly, lunch with Anika…');
   const open = (id: string) => ({ link: linkOf(todo(id, titles.get(id) ?? id)) });
-  const t = (item: ActivityItem) => ({ link: linkOf(item) });
+  const t = (item: ItemRef) => ({ link: linkOf(item) });
 
   add(at(120, '16:12'), todo('i-pass', 'Renew passport'), 'created', 'Created · in Inbox', {
     status: 'done',

@@ -24,7 +24,9 @@ pub use page::{Cursor, Page, page};
 pub use record::{ALREADY_EXISTED, Standing, advance, is_deleted};
 
 /// A Task, List or Entry: what a row is about, and what a History shows.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, specta::Type)]
+#[derive(
+    Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, specta::Type,
+)]
 pub struct ItemRef {
     /// The owning Module's id.
     pub module: String,

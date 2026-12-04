@@ -3,9 +3,7 @@
 
 use mnemora_core::activity::options::{ActivityOptions, options};
 use mnemora_core::activity::summary::today_sentence;
-use mnemora_core::activity::view::{
-    ActivityQuery, ActivityTimeline, PageRequest, timeline,
-};
+use mnemora_core::activity::view::{ActivityQuery, ActivityTimeline, PageRequest, timeline};
 use mnemora_core::activity::{Activity, Devices, ItemRef};
 use mnemora_core::db::Connection;
 use mnemora_core::error::AppResult;

@@ -1,21 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import type { ActivityFilter, ActivityPage } from './bindings';
-import { createActivityMock } from './mock-sync-activity';
+import type { SyncLogFilter, SyncLogPage } from './bindings';
+import { createSyncLogMock } from './mock-sync-log';
 
 const NOW = new Date(2026, 9, 21, 12, 0).getTime();
-const mock = () => createActivityMock(1200, NOW);
+const mock = () => createSyncLogMock(1200, NOW);
 const page = (
   m: ReturnType<typeof mock>,
-  filter: ActivityFilter,
+  filter: SyncLogFilter,
   cursor: string | null,
   limit = 100,
-) => m.handle('sync_activity', { filter, cursor, limit }) as ActivityPage;
+) => m.handle('sync_log', { filter, cursor, limit }) as SyncLogPage;
 
-function everything(m: ReturnType<typeof mock>, filter: ActivityFilter) {
+function everything(m: ReturnType<typeof mock>, filter: SyncLogFilter) {
   const rows = [];
   let cursor: string | null = null;
   do {
-    const p: ActivityPage = page(m, filter, cursor);
+    const p: SyncLogPage = page(m, filter, cursor);
     rows.push(...p.rows);
     cursor = p.next;
   } while (cursor);
@@ -57,7 +57,7 @@ describe('the Activity mock', () => {
 
   it('offers Review only while the Conflict waits', () => {
     const open = new Set(['mock-conflict-notes', 'mock-conflict-entry']);
-    const m = createActivityMock(1200, NOW, (id) => open.has(id));
+    const m = createSyncLogMock(1200, NOW, (id) => open.has(id));
     const links = () =>
       everything(m, { kind: 'all' })
         .filter((r) => r.link === 'conflicts')

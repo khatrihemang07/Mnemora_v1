@@ -244,7 +244,13 @@ fn conversation_rows(conn: &Connection, item: &ItemRef) -> AppResult<Vec<Row>> {
                 rows.push(standing.row(record, "conversation_renamed", line, None, None));
             }
             if !is_deleted(old) && is_deleted(new) {
-                rows.push(standing.row(record, "conversation_deleted", "Deleted".to_owned(), None, None));
+                rows.push(standing.row(
+                    record,
+                    "conversation_deleted",
+                    "Deleted".to_owned(),
+                    None,
+                    None,
+                ));
             }
         }
         old = new;

@@ -138,7 +138,7 @@ macro_rules! specta_builder_for {
                 sync_conflicts::sync_conflict_draft,
                 sync_conflicts::sync_conflict_resolve,
                 sync_conflicts::sync_attention,
-                sync_conflicts::sync_activity,
+                sync_conflicts::sync_log,
                 sync_conflicts::sync_resolution_use_other,
                 sync_conflicts::sync_resolutions_visited,
             ])
@@ -151,7 +151,7 @@ macro_rules! specta_builder_for {
                 SyncPairingEvent,
                 SyncPeersEvent,
                 SyncConflictsEvent,
-                SyncActivityEvent,
+                SyncLogEvent,
                 ActivityChangedEvent,
                 SyncNewConflictsEvent,
                 TodoListsMergedEvent,
@@ -387,10 +387,10 @@ pub struct SyncPeersEvent;
 #[derive(Debug, Clone, Serialize, Deserialize, Type, Event)]
 pub struct SyncConflictsEvent;
 
-/// Activity gained lines (a session was logged, or a line arrived from another device): the
-/// Activity tab reads its first page again.
+/// The Sync log gained lines (a session was logged, or a line arrived from another device): the
+/// Sync log tab reads its first page again.
 #[derive(Debug, Clone, Serialize, Deserialize, Type, Event)]
-pub struct SyncActivityEvent;
+pub struct SyncLogEvent;
 
 /// Activity gained rows (this device wrote to the change log, or another device's changes were
 /// applied): the Activity page, the Home card and any open History read again. Sent once per
@@ -448,7 +448,7 @@ fn announce_remote_change<R: tauri::Runtime>(handle: &tauri::AppHandle<R>, modul
         mnemora_sync::MODULE_ID => SyncConflictsEvent
             .emit(handle)
             .and_then(|()| SyncPeersEvent.emit(handle))
-            .and_then(|()| SyncActivityEvent.emit(handle)),
+            .and_then(|()| SyncLogEvent.emit(handle)),
         _ => Ok(()),
     };
     if let Err(e) = sent {

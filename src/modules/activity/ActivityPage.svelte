@@ -17,7 +17,7 @@
   import ActivityRow from '../../lib/activity/ActivityRow.svelte';
   import ItemHistoryPanel from '../../lib/activity/ItemHistoryPanel.svelte';
   import { optionsQuery } from '../../lib/activity/queries';
-  import { type ActivityItem, type ActivityRowView, commands } from '../../lib/ipc/bindings';
+  import { type ItemRef, type ActivityRowView, commands } from '../../lib/ipc/bindings';
   import { unwrap } from '../../lib/ipc/unwrap';
   import { readCore } from '../../lib/settings/core';
   import { settingsQuery } from '../../lib/settings/queries';
@@ -164,7 +164,7 @@
   }
 
   // History beside the list, for the item of the row that was clicked.
-  let picked = $state<ActivityItem | null>(null);
+  let picked = $state<ItemRef | null>(null);
   // The row that was clicked is the one that shades: two rows of one item show the same History.
   let pickedKey = $state<string | null>(null);
   function select(row: ActivityRowView) {

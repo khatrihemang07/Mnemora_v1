@@ -38,8 +38,8 @@ use crate::state::{AppState, lock};
 use crate::widget::signal::WidgetSignal;
 use crate::{
     ActivityChangedEvent, AiChangedEvent, AiRunEvent, JournalChangedEvent,
-    JournalEntryDeletedEvent, LinkOpenedEvent, SettingsChangedEvent, SyncActivityEvent,
-    SyncConflictsEvent, SyncNewConflictsEvent, SyncPairingEvent, SyncPeersEvent, TodoChangedEvent,
+    JournalEntryDeletedEvent, LinkOpenedEvent, SettingsChangedEvent, SyncConflictsEvent,
+    SyncLogEvent, SyncNewConflictsEvent, SyncPairingEvent, SyncPeersEvent, TodoChangedEvent,
     TodoListsMergedEvent, TodoTaskDeletedEvent, activity, ai, commands, editing, journal, links,
     modules, settings_store, sync, sync_conflicts, todo,
 };

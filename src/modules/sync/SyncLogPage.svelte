@@ -25,7 +25,7 @@
   import WifiOff from '~icons/lucide/wifi-off';
   import { readCore } from '../../lib/settings/core';
   import { settingsQuery } from '../../lib/settings/queries';
-  import type { ActivityRow } from '../../lib/ipc/bindings';
+  import type { SyncLogRow } from '../../lib/ipc/bindings';
   import DayHeading from '../../lib/ui/DayHeading.svelte';
   import EmptyState from '../../lib/ui/EmptyState.svelte';
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
@@ -34,8 +34,8 @@
   import VirtualList from '../../lib/ui/VirtualList.svelte';
   import { moduleContext } from '../../shell/module-context';
   import {
-    ACTIVITY_NOTE,
-    type ActivityItem,
+    SYNC_LOG_NOTE,
+    type SyncLogItem,
     CHIP_ALL,
     chipsOf,
     chipStillThere,
@@ -44,9 +44,9 @@
     filterOf,
     itemsOf,
     TOP_PX,
-  } from './activity';
+  } from './sync-log';
   import { timeText } from './conflicts';
-  import { activityQuery, devicesQuery, watchActivity, whileMounted } from './queries';
+  import { syncLogQuery, devicesQuery, watchSyncLog, whileMounted } from './queries';
   import SyncFrame from './SyncFrame.svelte';
 
   const devices = createQuery(() => devicesQuery);
@@ -56,8 +56,8 @@
   const chip = $derived(chipStillThere(picked, peers));
   const filter = $derived(filterOf(chip));
 
-  const activity = createInfiniteQuery(() => activityQuery(filter));
-  const rows = $derived(activity.data?.pages.flatMap((p) => p.rows) ?? []);
+  const syncLog = createInfiniteQuery(() => syncLogQuery(filter));
+  const rows = $derived(syncLog.data?.pages.flatMap((p) => p.rows) ?? []);
   const items = $derived(itemsOf(rows));
 
   const settings = createQuery(() => settingsQuery);
@@ -65,7 +65,7 @@
   const client = useQueryClient();
 
   let open = $state<Record<string, boolean>>({});
-  let list = $state<ReturnType<typeof VirtualList<ActivityItem>> | null>(null);
+  let list = $state<ReturnType<typeof VirtualList<SyncLogItem>> | null>(null);
   let atTop = true;
   let stale = false;
 
@@ -84,13 +84,13 @@
     conflict_resolved: Check,
     lists_merged: Combine,
   };
-  const iconOf = (row: ActivityRow) => ICONS[row.kind] ?? ArrowLeftRight;
+  const iconOf = (row: SyncLogRow) => ICONS[row.kind] ?? ArrowLeftRight;
 
   /** Starts over from the newest page, so new lines show without reloading every page scrolled past. */
   function takeInNew() {
     stale = false;
-    const key = ['sync', 'activity'];
-    client.setQueryData([...key, filter], (data: typeof activity.data) =>
+    const key = ['sync', 'log'];
+    client.setQueryData([...key, filter], (data: typeof syncLog.data) =>
       data ? { pages: data.pages.slice(0, 1), pageParams: data.pageParams.slice(0, 1) } : data,
     );
     void client.invalidateQueries({ queryKey: key });
@@ -98,7 +98,7 @@
 
   $effect(() =>
     whileMounted(() =>
-      watchActivity(() => {
+      watchSyncLog(() => {
         if (atTop) takeInNew();
         else stale = true;
       }),
@@ -111,7 +111,7 @@
   }
 
   function more() {
-    if (activity.hasNextPage && !activity.isFetchingNextPage) void activity.fetchNextPage();
+    if (syncLog.hasNextPage && !syncLog.isFetchingNextPage) void syncLog.fetchNextPage();
   }
 
   function choose(next: string) {
@@ -122,15 +122,15 @@
 </script>
 
 <SyncFrame tab="log" fill>
-  <div class="flex h-full min-h-0 flex-col" data-activity>
-    <p class="mb-2 shrink-0 text-sm text-muted" data-activity-note>
-      {ACTIVITY_NOTE.text}
+  <div class="flex h-full min-h-0 flex-col" data-sync-log>
+    <p class="mb-2 shrink-0 text-sm text-muted" data-sync-log-note>
+      {SYNC_LOG_NOTE.text}
       <button
         type="button"
         class="cursor-pointer rounded-sm font-medium text-hue-sync underline-offset-2 hover:underline"
-        onclick={() => moduleContext.navigate(ACTIVITY_NOTE.path)}
+        onclick={() => moduleContext.navigate(SYNC_LOG_NOTE.path)}
       >
-        {ACTIVITY_NOTE.link}
+        {SYNC_LOG_NOTE.link}
       </button>
     </p>
     {#if peers.length > 0}
@@ -143,9 +143,9 @@
         onchange={choose}
       />
     {/if}
-    {#if activity.isError}
-      <ErrorBanner error={activity.error} onretry={() => activity.refetch()} />
-    {:else if activity.isPending}
+    {#if syncLog.isError}
+      <ErrorBanner error={syncLog.error} onretry={() => syncLog.refetch()} />
+    {:else if syncLog.isPending}
       <Skeleton class="h-32 w-full" />
     {:else if items.length === 0}
       <EmptyState
@@ -174,7 +174,7 @@
             {:else}
               {@const r = item.row}
               {@const Icon = iconOf(r)}
-              <div class="border-b border-line" data-activity-row={r.id} data-kind={r.kind}>
+              <div class="border-b border-line" data-sync-log-row={r.id} data-kind={r.kind}>
                 <div class="flex items-start gap-3 px-2 py-2.5">
                   <span
                     class="mt-px grid size-8 shrink-0 place-items-center rounded-sm bg-hue-sync-soft text-hue-sync"
@@ -224,7 +224,7 @@
   </div>
 </SyncFrame>
 
-{#snippet sentence(r: ActivityRow)}
+{#snippet sentence(r: SyncLogRow)}
   <span class="wrap-anywhere">
     {#each r.text as piece, i (i)}{#if piece.strong}<b class="font-semibold">{piece.text}</b>{:else}{piece.text}{/if}{/each}
     {#if r.on}<span class="text-faint"> · on {r.on}</span>{/if}

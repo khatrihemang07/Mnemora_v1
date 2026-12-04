@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/svelte-query';
-import { type ActivityItem, commands } from '../ipc/bindings';
+import { commands, type ItemRef } from '../ipc/bindings';
 import { unwrap } from '../ipc/unwrap';
 
 /** The most rows of one item's History a panel reads at once. */
@@ -16,7 +16,7 @@ export const optionsQuery = queryOptions({
 });
 
 /** One item's History: every row of it, newest first. */
-export const itemHistoryQuery = (item: ActivityItem) =>
+export const itemHistoryQuery = (item: ItemRef) =>
   queryOptions({
     queryKey: ['activity', 'item', item],
     queryFn: () => unwrap(commands.activityItem(item, null, HISTORY_ROWS, zoneOf())),

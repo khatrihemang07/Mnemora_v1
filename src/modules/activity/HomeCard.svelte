@@ -1,5 +1,5 @@
 <!--
-  HomeCard: Activity on Home, one sentence of what was done today ("Today: 2 Entries written, 5 Tasks
+  HomeCard: Activity on Home, one sentence of what was done today ("Today so far: 2 Entries written, 5 Tasks
   done, 1 question asked."), or a gentle line when nothing was, and an Open button.
 -->
 <script lang="ts">
@@ -12,7 +12,7 @@
 
   let { ctx }: HomeCardProps = $props();
 
-  const summary = createQuery(() => summaryQuery);
+  const summary = createQuery(() => summaryQuery());
 </script>
 
 <section data-home-activity>

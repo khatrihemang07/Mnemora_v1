@@ -17,13 +17,13 @@ use mnemora_core::events::{
 use mnemora_core::syncable::SyncEvent;
 use rusqlite::Connection;
 
-use crate::activity::{self, Local, Part};
 use crate::apply::apply_batch;
 use crate::error::SyncError;
 use crate::peers;
 use crate::registry::Registry;
 use crate::resolutions;
 use crate::stream::{Cursor, next_batch, pending};
+use crate::sync_log::{self, Local, Part};
 use crate::transport::Transport;
 use crate::vector;
 use crate::wire::{Message, Vector};
@@ -39,7 +39,7 @@ pub struct SessionStats {
     pub changed: BTreeSet<String>,
     /// Sync log records the session received. They are not counted in `received` (nor are those
     /// it sent in `sent`): a sync that moved only those is quiet.
-    pub activity: usize,
+    pub sync_log: usize,
     /// This device wrote the session's line in the Sync log.
     pub logged: bool,
 }
@@ -188,7 +188,7 @@ impl Session {
         };
         let n_in = i64::try_from(self.stats.received).unwrap_or(i64::MAX);
         let n_out = i64::try_from(self.stats.sent).unwrap_or(i64::MAX);
-        match activity::log_session(conn, local, peer, n_in, n_out, parts) {
+        match sync_log::log_session(conn, local, peer, n_in, n_out, parts) {
             Ok(made) => {
                 if made {
                     self.stats.logged = true;
@@ -231,8 +231,8 @@ impl Session {
                 }
                 let applied = apply_batch(conn, &self.registry, &self.me, records)?;
                 for (module, entity) in &applied.moved {
-                    if entity == activity::ENTITY {
-                        self.stats.activity += 1;
+                    if entity == sync_log::ENTITY {
+                        self.stats.sync_log += 1;
                     } else {
                         self.stats.received += 1;
                         *self
@@ -378,7 +378,7 @@ impl Session {
             &mut self.cursor,
         )?;
         for record in &records {
-            if record.entity != activity::ENTITY {
+            if record.entity != sync_log::ENTITY {
                 self.stats.sent += 1;
                 *self
                     .moved

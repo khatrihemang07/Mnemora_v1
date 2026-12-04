@@ -3,8 +3,10 @@
 //! the rest is the app-wide Activity page (`activity_rows` hands Sync's Conflict and automatic
 //! decision rows to it).
 //!
-//! A row is `sync_activity` and travels as the change-log entity `sync_activity`; it is written
-//! once and never changes. Each event is logged by ONE device, or has an id both devices derive
+//! A row is `sync_activity` and travels as the change-log entity `sync_activity`. Those two names
+//! predate the rename of this log from "Activity" to "Sync log" and stay as they are: the entity
+//! name is on the wire, so renaming it would stop other devices from understanding the rows, and
+//! the table name follows it. A row is written once and never changes. Each event is logged by ONE device, or has an id both devices derive
 //! alike, so it appears once on every device:
 //!
 //! * Events two devices both live through (a session, pairing, a pause, a lost connection) are
@@ -37,7 +39,7 @@ use crate::error::SyncError;
 pub const ENTITY: &str = "sync_activity";
 
 /// All fixed at creation: nothing about an event changes afterwards.
-pub(crate) const ACTIVITY: SyncEntity = SyncEntity {
+pub(crate) const SYNC_LOG: SyncEntity = SyncEntity {
     name: ENTITY,
     fields: &[
         SyncField::value("kind"),
@@ -286,7 +288,7 @@ pub(crate) fn log(conn: &Connection, row: &Row) -> Result<bool, SyncError> {
             snapshot: json_of(row),
         },
     )?;
-    tracing::debug!(target: "sync", kind = %row.kind, "activity logged");
+    tracing::debug!(target: "sync", kind = %row.kind, "sync log row logged");
     Ok(true)
 }
 
@@ -667,7 +669,7 @@ pub(crate) fn apply(conn: &Connection, change: &RemoteChange<'_>) -> AppResult<A
         })
     })();
     let Some(row) = made else {
-        tracing::debug!(target: "sync", "an activity record without its creation, kept for relay only");
+        tracing::debug!(target: "sync", "a Sync log record without its creation, kept for relay only");
         return Ok(Applied {
             snapshot: Value::Object(f.clone()),
             changed: false,

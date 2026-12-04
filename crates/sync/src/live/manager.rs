@@ -24,13 +24,13 @@ use super::tie::replaces;
 use super::{Host, Pace, blocking};
 use rusqlite::Connection;
 
-use crate::activity::{self, Local, Why};
 use crate::discovery::{Browsing, Candidate, Discovery};
 use crate::error::SyncError;
 use crate::local_network::LocalNetwork;
 use crate::net::{Established, NetConfig};
 use crate::pause::Pause;
 use crate::peer_state::{self, Route};
+use crate::sync_log::{self, Local, Why};
 use crate::{peers, revoke};
 
 /// A running Sync's connections. Dropping it stops them all.
@@ -435,7 +435,7 @@ impl Supervisor {
     async fn local_network_changed(&mut self) {
         self.shared.host.status_changed();
         if self.local.blocked() {
-            self.note(activity::log_local_network_blocked).await;
+            self.note(sync_log::log_local_network_blocked).await;
         }
     }
 
@@ -711,7 +711,7 @@ impl Supervisor {
                 if mid_sync {
                     let peer = id_of_peer.to_owned();
                     self.note(move |conn, local| {
-                        activity::log_failed(conn, local, &peer, Why::Lost)
+                        sync_log::log_failed(conn, local, &peer, Why::Lost)
                     })
                     .await;
                 }
@@ -747,10 +747,10 @@ impl Supervisor {
                 Pause::Update { .. } => Why::Update,
                 Pause::Clock { .. } | Pause::Stamped { .. } => Why::Clock,
             };
-            self.note(move |conn, local| activity::log_paused(conn, local, &peer, why))
+            self.note(move |conn, local| sync_log::log_paused(conn, local, &peer, why))
                 .await;
         } else {
-            self.note(move |conn, local| activity::log_resumed(conn, local, &peer))
+            self.note(move |conn, local| sync_log::log_resumed(conn, local, &peer))
                 .await;
         }
     }
@@ -774,7 +774,7 @@ impl Supervisor {
         })
         .await;
         match made {
-            Ok(true) => self.shared.host.activity_changed(),
+            Ok(true) => self.shared.host.sync_log_changed(),
             Ok(false) => {}
             Err(e) => tracing::warn!(target: "sync", error = %e, "could not log to Activity"),
         }

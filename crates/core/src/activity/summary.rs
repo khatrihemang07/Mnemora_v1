@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 
 use rusqlite::Connection;
 
-use super::view::ActivityQuery;
 use super::Activity;
+use super::view::ActivityQuery;
 use crate::error::AppResult;
 
 /// What a Module and kind of row reads as in the sentence: a singular and a plural phrase with

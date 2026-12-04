@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
-  import type { ActivityItem, ActivityRowView } from '../ipc/bindings';
+  import type { ItemRef, ActivityRowView } from '../ipc/bindings';
   import { clock } from '../time/clock.svelte';
   import type { TimeFormat } from '../time/format';
   import ErrorBanner from '../ui/ErrorBanner.svelte';
@@ -16,7 +16,7 @@
   import { changeParts, DOT, hueOf, isConflict, smallPrint } from './rows';
 
   interface Props {
-    item: ActivityItem;
+    item: ItemRef;
     timeFormat: TimeFormat;
     onresolve?: (row: ActivityRowView) => void;
   }

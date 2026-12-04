@@ -8,6 +8,8 @@ const row = (key: string, at: number, id = 'a'): ActivityRowView => ({
   item: { module: 'todo', entity: 'task', id },
   kind: 'done',
   at,
+  label: 'Done',
+  detail: '',
   line: 'Done',
   excerpt: null,
   title: id,

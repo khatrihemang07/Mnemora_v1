@@ -17,7 +17,7 @@ use tauri::{AppHandle, Manager, Runtime, State};
 use tauri_specta::Event;
 
 use crate::state::{AppState, lock};
-use crate::{SyncActivityEvent, SyncPairingEvent, SyncPeersEvent};
+use crate::{SyncLogEvent, SyncPairingEvent, SyncPeersEvent};
 
 /// Sync's state for this device: on or off, its name and options, and how many devices are paired.
 #[tauri::command]
@@ -577,8 +577,8 @@ impl<R: Runtime> Host for AppHost<R> {
         }
     }
 
-    fn activity_changed(&self) {
-        if let Err(e) = SyncActivityEvent.emit(&self.app) {
+    fn sync_log_changed(&self) {
+        if let Err(e) = SyncLogEvent.emit(&self.app) {
             tracing::warn!(target: "sync", error = %e, "could not emit the Activity change");
         }
     }

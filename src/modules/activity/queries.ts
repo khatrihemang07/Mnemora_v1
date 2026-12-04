@@ -6,12 +6,26 @@ import { unwrap } from '../../lib/ipc/unwrap';
 /** Rows per page of the timeline: pages are loaded as the list is scrolled. */
 export const ACTIVITY_PAGE = 50;
 
-/** The Home card's sentence. Read again whenever Activity changes. */
-export const summaryQuery = queryOptions({
-  queryKey: ['activity', 'summary'],
-  queryFn: () => unwrap(commands.activitySummary(zoneOf())),
-  staleTime: Number.POSITIVE_INFINITY,
-});
+/** Today as `YYYY-MM-DD` in `zone`: the day the Home card's sentence is about. */
+export function todayIn(zone: string, now: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: zone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now);
+}
+
+/** The Home card's sentence. Read again whenever Activity changes, and on a new day. */
+export const summaryQuery = () => {
+  const zone = zoneOf();
+  const today = todayIn(zone);
+  return queryOptions({
+    queryKey: ['activity', 'summary', today],
+    queryFn: () => unwrap(commands.activitySummary(zone, today)),
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+};
 
 /**
  * The timeline for one question, newest first, a page at a time. It is a snapshot: new rows never

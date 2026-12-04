@@ -1,12 +1,12 @@
 /**
  * Activity for the browser mock: a long synced log (thousands of lines, default 4000, `?activity=N`
  * for another size) so scrolling and paging can be judged by eye. It mirrors crates/sync/src/
- * activity_view.rs: newest first, cursor `at:id`, the same sentences, filters by device, and a
+ * sync_log_view.rs: newest first, cursor `at:id`, the same sentences, filters by device, and a
  * session logged by the other device reading the other way round. Made once, from a fixed seed.
  */
-import type { ActivityFilter, ActivityPage, ActivityRow, AppError, Piece } from './bindings';
+import type { AppError, Piece, SyncLogFilter, SyncLogPage, SyncLogRow } from './bindings';
 
-const COMMANDS = ['sync_activity'];
+const COMMANDS = ['sync_log'];
 
 const ME = 'mock-me';
 const ME_NAME = 'Alex’s MacBook Pro';
@@ -194,7 +194,7 @@ export function describe(
   e: Event,
   viewer: string,
   isOpen: (conflict: string) => boolean = () => false,
-): ActivityRow {
+): SyncLogRow {
   const name = (id: string) =>
     NAMES.get(id) ?? (id === e.peer ? e.extra.peer_name : undefined) ?? 'another device';
   const aboutMe = e.peer === viewer;
@@ -232,7 +232,7 @@ export function describe(
       ];
       break;
     case 'left':
-      // Plain on the device that left; the others name it (Rust: activity_view.rs).
+      // Plain on the device that left; the others name it (Rust: sync_log_view.rs).
       text =
         e.device === viewer
           ? [piece('Left the group')]
@@ -269,7 +269,7 @@ export function describe(
   };
 }
 
-function involves(e: Event, filter: ActivityFilter, viewer: string): boolean {
+function involves(e: Event, filter: SyncLogFilter, viewer: string): boolean {
   if (filter.kind === 'all') return true;
   const id = filter.kind === 'this_device' ? viewer : filter.id;
   return e.device === id || e.peer === id;
@@ -280,7 +280,7 @@ const invalid = (message: string): AppError => ({ code: 'validation', message, d
 /** Sorted newest first, ties by id descending (the Rust order). */
 const newestFirst = (a: Event, b: Event) => b.at - a.at || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
 
-export function createActivityMock(
+export function createSyncLogMock(
   count = 4000,
   now = Date.now(),
   isOpen: (conflict: string) => boolean = () => true,
@@ -296,8 +296,8 @@ export function createActivityMock(
     },
     handles: (cmd: string) => COMMANDS.includes(cmd),
     handle(cmd: string, a: Record<string, unknown>): unknown {
-      if (cmd !== 'sync_activity') return undefined;
-      const filter = a.filter as ActivityFilter;
+      if (cmd !== 'sync_log') return undefined;
+      const filter = a.filter as SyncLogFilter;
       const cursor = a.cursor as string | null;
       const limit = Math.min(200, Math.max(1, Number(a.limit) || 1));
       let start = 0;
@@ -320,7 +320,7 @@ export function createActivityMock(
       return {
         rows: page.map((e) => describe(e, ME, isOpen)),
         next: matching.length > limit && last ? `${last.at}:${last.id}` : null,
-      } satisfies ActivityPage;
+      } satisfies SyncLogPage;
     },
   };
 }

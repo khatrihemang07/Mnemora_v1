@@ -286,9 +286,9 @@ pub fn forget(
         store(&tx, &row)?;
         record(&tx, &row, previous.is_some())?;
     }
-    crate::activity::log_forgot(
+    crate::sync_log::log_forgot(
         &tx,
-        crate::activity::Local {
+        crate::sync_log::Local {
             device: &me,
             name: my_name,
         },
@@ -327,9 +327,9 @@ pub fn leave(
     }
     .signed(identity)?;
     record(&tx, &row, previous.is_some())?;
-    crate::activity::log_left(
+    crate::sync_log::log_left(
         &tx,
-        crate::activity::Local {
+        crate::sync_log::Local {
             device: &me,
             name: my_name,
         },

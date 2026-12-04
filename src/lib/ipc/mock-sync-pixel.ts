@@ -27,8 +27,8 @@ import type {
   TodoListsMergedEvent,
   TodoTaskDeletedEvent,
 } from './bindings';
-import { subjectWords } from './mock-sync-activity';
 import type { Sample } from './mock-sync-conflicts';
+import { subjectWords } from './mock-sync-log';
 import { type Doc, fold, type Outcome, type TextClash, type ValueClash } from './mock-sync-merge';
 import { capture, createIds, createReplica, perform, syncReplicas } from './mock-sync-replica';
 import {
@@ -54,7 +54,7 @@ export interface PixelPorts {
     raise(sample: Sample): boolean;
     addResolved(rows: ResolvedRow[], uses?: Map<string, () => void>): void;
   };
-  activity: { add(...events: ActivityEvent[]): void };
+  syncLog: { add(...events: ActivityEvent[]): void };
   /** This device's name in Sync. */
   myName(): string;
   /** How dates and times are written (the Date and Time format Preferences); long and 24 hour by default. */
@@ -65,7 +65,7 @@ export interface PixelPorts {
     listsMerged(e: TodoListsMergedEvent): void;
     taskDeleted(e: TodoTaskDeletedEvent): void;
     entryDeleted(e: JournalEntryDeletedEvent): void;
-    activityChanged(): void;
+    syncLogChanged(): void;
     settingsChanged(module: string, keys: string[]): void;
     newConflicts(count: number, device: string): void;
   };
@@ -618,8 +618,8 @@ export function createPixelMock(ports: PixelPorts) {
     );
     if (rows.length) ports.conflicts.addResolved(rows, uses);
     if (events.length) {
-      ports.activity.add(...events);
-      ports.announce.activityChanged();
+      ports.syncLog.add(...events);
+      ports.announce.syncLogChanged();
     }
     if (todoChanged) ports.announce.todoChanged();
     if (journalChanged) ports.announce.journalChanged();

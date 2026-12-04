@@ -6,7 +6,8 @@
  */
 
 import { repeatLabel } from '../ui/when-repeat';
-import type { ActivityDay, ActivityItem, ActivityRowView, ActivityTimeline } from './bindings';
+import type { ActivityDay, ActivityRowView, ActivityTimeline, ItemRef } from './bindings';
+import { detailOf, labelOf } from './mock-activity';
 
 /** One line of a Task's History, before it is a row. */
 interface HistoryLine {
@@ -240,7 +241,7 @@ function dayOf(ms: number): string {
 
 /** The Task an answer is about, as it stands now. */
 export interface TaskStanding {
-  item: ActivityItem;
+  item: ItemRef;
   title: string;
   status: ActivityRowView['status'];
   /** The Task's current Due date. */
@@ -269,6 +270,8 @@ export function taskTimeline(
   ): Omit<ActivityRowView, 'key'> => ({
     item: standing.item,
     kind,
+    label: labelOf(standing.item.module, kind),
+    detail: detailOf(labelOf(standing.item.module, kind), line),
     at,
     line,
     excerpt,
