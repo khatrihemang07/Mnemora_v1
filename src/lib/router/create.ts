@@ -18,13 +18,11 @@ export function createAppRouter(manifests: ModuleManifest[]) {
     route: { pathname: string };
   };
   // An address typed, bookmarked or reloaded from before a move lands on its new one, replacing
-  // the old entry so Back does not return to it. sv-router reads the address in a microtask, so
-  // the address is taken from the window and the redirect runs after it has.
+  // the old entry so Back does not return to it. The address is rewritten in place, before the
+  // router reads it: `<Router>` starts its own navigation to the address it finds on mount, and a
+  // `router.navigate` racing it aborts that one and then awaits itself ("Chaining cycle").
   const landed = redirectedPath(`${window.location.pathname}${window.location.search}`);
-  if (landed) {
-    const { pathname, search } = splitPath(landed);
-    queueMicrotask(() => void router.navigate(pathname, { search, replace: true }));
-  }
+  if (landed) window.history.replaceState(window.history.state, '', landed);
   return {
     // A path may carry a query (`/todo?task=‹id›`). Landing on the page already open with a query
     // swaps the history entry instead of adding one, so Back does not walk through a no-op.

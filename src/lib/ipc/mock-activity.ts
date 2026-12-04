@@ -467,6 +467,12 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
     apply,
     page,
     addNow,
+    /** The item was restored (from the History panel): its rows read open again and a Restored row is added. */
+    restored(item: ItemRef): void {
+      for (const row of rows) if (row.item.id === item.id) row.status = 'open';
+      add(now(), item, 'restored', 'Restored', { status: 'open', link: linkOf(item) });
+      onchange.current();
+    },
     reset() {
       rows = [];
     },

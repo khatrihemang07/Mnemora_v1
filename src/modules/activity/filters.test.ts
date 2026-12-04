@@ -68,6 +68,25 @@ describe('kinds', () => {
   });
 });
 
+describe('hidden by default', () => {
+  const settingsKind: ActivityKind = {
+    module: 'settings',
+    kind: 'settings',
+    label: 'Setting changed',
+    hidden: true,
+  };
+
+  it('starts unticked and counts as no active filter, also for a value saved before the keys existed', () => {
+    for (const f of [NO_FILTERS, parseSaved(JSON.stringify({ module: 'all', devices: [] }))]) {
+      expect(kindOn(f, reordered)).toBe(false);
+      expect(kindOn(f, settingsKind)).toBe(false);
+      expect(kindOn(f, done)).toBe(true);
+      expect(activeCount(f)).toBe(0);
+      expect(toQuery(f, [...kinds, settingsKind], TODAY).kinds).toBeUndefined();
+    }
+  });
+});
+
 describe('a kind shared by two Modules', () => {
   it('is ticked for one Module without touching the other', () => {
     const f = setKind(NO_FILTERS, todoDeleted, false);

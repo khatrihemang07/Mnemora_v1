@@ -113,6 +113,17 @@ describe('the mock beyond the fixtures', () => {
       expect(kinds.has(kind), kind).toBe(true);
   });
 
+  it('reads a restored item as open again, with a Restored row', () => {
+    const mock = createActivityRowsMock();
+    mock.apply({ at: '2026-12-03 10:00', op: 'task_create', title: 'A' });
+    mock.apply({ at: '2026-12-03 10:05', op: 'task_delete', task: 0 });
+    const item = mock.task(0);
+    expect(mock.rows.every((r) => r.status === 'deleted')).toBe(true);
+    mock.restored(item);
+    expect(mock.rows.every((r) => r.status === 'open')).toBe(true);
+    expect(mock.rows.at(-1)?.kind).toBe('restored');
+  });
+
   it('names a kind with its Module, or bare for every Module', () => {
     const mock = createActivityRowsMock();
     mock.apply({ at: '2026-12-03 10:00', op: 'task_create', title: 'A' });

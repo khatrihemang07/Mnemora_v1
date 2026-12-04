@@ -7,7 +7,7 @@
   desktop panel (the phone's Sheet closes itself). The story pages in: "Show earlier" reads on.
 -->
 <script lang="ts">
-  import { createInfiniteQuery } from '@tanstack/svelte-query';
+  import { createInfiniteQuery, useQueryClient } from '@tanstack/svelte-query';
   import ArrowUpRight from '~icons/lucide/arrow-up-right';
   import ListFilter from '~icons/lucide/list-filter';
   import Undo2 from '~icons/lucide/undo-2';
@@ -41,6 +41,7 @@
   }
   let { item, timeFormat, onclose, onopen, onresolve, onfilter, onseeactivity }: Props = $props();
 
+  const client = useQueryClient();
   const history = createInfiniteQuery(() => itemHistoryQuery(item));
   const rows = $derived(historyRows(history.data?.pages));
   const latest = $derived(rows[0]);
@@ -55,6 +56,8 @@
     restoring = true;
     try {
       await restore();
+      // The item is no longer deleted: its History (status, Open) and the list read again.
+      await client.invalidateQueries({ queryKey: ['activity'] });
     } catch (e) {
       notifyError(e instanceof Error ? e.message : 'Could not restore it');
     } finally {

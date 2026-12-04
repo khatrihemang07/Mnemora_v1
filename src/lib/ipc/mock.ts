@@ -510,6 +510,12 @@ export async function installMock() {
           // week has rows of its own about it.
           if (cmd === 'activity_item' && !timeline.has(a.item as ItemRef))
             return todo.handle(cmd, a);
+          if (cmd === 'todo_task_restore') {
+            const restored = todo.handle(cmd, a);
+            const item: ItemRef = { module: 'todo', entity: 'task', id: String(a.id) };
+            if (timeline.has(item)) timeline.restored(item);
+            return restored;
+          }
           if (timeline.handles(cmd)) return timeline.handle(cmd, a);
           if (syncLog.handles(cmd)) return syncLog.handle(cmd, a);
           if (conflicts.handles(cmd)) return conflicts.handle(cmd, a);
