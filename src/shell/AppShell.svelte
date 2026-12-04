@@ -112,7 +112,8 @@
           <Sidebar />
         {/snippet}
         {#snippet main()}
-          <div class="flex h-full min-w-0 flex-col">
+          <!-- @container: the top-bar buttons collapse to icons when this column is narrow. -->
+          <div class="@container flex h-full min-w-0 flex-col">
             <TitleBar controls bar>
               <div class="pl-2 {isMac && shell.layout.rail ? 'pl-4' : ''}">
                 <IconButton

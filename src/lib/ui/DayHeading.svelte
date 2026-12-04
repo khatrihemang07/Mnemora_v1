@@ -58,7 +58,7 @@
   {#if summary || actions}
     <div class="ml-auto flex items-center gap-3">
       {#if summary}
-        <span class="text-xs text-faint tabular-nums {summaryDesktopOnly ? 'hidden desktop:block' : ''}">
+        <span class="shrink-0 whitespace-nowrap text-xs text-faint tabular-nums {summaryDesktopOnly ? 'hidden desktop:block' : ''}">
           {#if typeof summary === 'string'}{summary}{:else}{@render summary()}{/if}
         </span>
       {/if}

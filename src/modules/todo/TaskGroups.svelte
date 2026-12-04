@@ -12,6 +12,7 @@
   import DayHeading from '../../lib/ui/DayHeading.svelte';
   import { dayLabel } from '../../lib/time/day-heading';
   import { addDefaults, groupHeading, groupTakesTasks } from './arrange';
+  import GroupLabel from '../../lib/ui/GroupLabel.svelte';
   import GroupHeader from './GroupHeader.svelte';
   import ListGlyph from './ListGlyph.svelte';
   import { todoNav } from './nav.svelte';
@@ -85,21 +86,22 @@
     {:else if heading.kind === 'day'}
       <DayHeading date={heading.date} {today} summary={countLabel(group.tasks.length, 'task')} />
     {:else if heading.kind === 'list'}
-      <button
-        type="button"
-        onclick={() => todoNav.go(heading.list ? listView(heading.list.id) : smartView('inbox'))}
-        class="mt-4.5 mb-0.5 flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1 text-xs font-medium text-faint transition-colors
-          duration-(--dur) ease-out hover:bg-hover hover:text-ink"
-      >
-        {#if heading.list}
-          <ListGlyph emoji={heading.list.emoji} />
-          {heading.list.name}
-        {:else}
-          <span class="grid size-[1.15rem] place-items-center"><InboxIcon class="size-4" /></span>
-          Inbox
-        {/if}
-        <span class="tabular-nums">{group.tasks.length}</span>
-      </button>
+      <GroupLabel>
+        <button
+          type="button"
+          onclick={() => todoNav.go(heading.list ? listView(heading.list.id) : smartView('inbox'))}
+          class="flex cursor-pointer items-center gap-1.5 rounded-sm tracking-[inherit] uppercase transition-colors duration-(--dur) ease-out hover:text-ink"
+        >
+          {#if heading.list}
+            <ListGlyph emoji={heading.list.emoji} />
+            {heading.list.name}
+          {:else}
+            <InboxIcon class="size-3" />
+            Inbox
+          {/if}
+          <span class="font-medium tabular-nums">{group.tasks.length}</span>
+        </button>
+      </GroupLabel>
     {/if}
 
     {#each group.tasks as task (task.id)}

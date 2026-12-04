@@ -397,7 +397,7 @@
     <!-- The search view and the filter row stay in the centred column; the list below scrolls at full
       width (the scrollbar sits at the window edge) with its own column inside. -->
     <div class="flex min-h-0 flex-1 flex-col">
-      <div class="shrink-0 px-(--pad) pb-2 desktop:pt-(--page-top)">
+      <div class="shrink-0 overflow-y-hidden px-(--pad) pb-2 [scrollbar-gutter:stable] desktop:pt-(--page-top)">
         <div class="page-column flex flex-col gap-2.5">
           {#if searching}
             <ActivitySearch

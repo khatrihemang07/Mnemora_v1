@@ -41,7 +41,7 @@ export function chipStillThere(chip: string, peers: { id: string }[]): string {
 
 /** One line of the virtual list: a day's heading, or a row of the log. */
 export type SyncLogItem =
-  | { kind: 'day'; key: string; date: string }
+  | { kind: 'day'; key: string; date: string; count: number }
   /** `divided`: another row of the same day is above, so a hairline separates them (ListRow). */
   | { kind: 'row'; key: string; row: SyncLogRow; divided: boolean };
 
@@ -59,7 +59,7 @@ export function itemsOf(rows: SyncLogRow[]): SyncLogItem[] {
     days.set(day, [...(days.get(day) ?? []), row]);
   }
   for (const [day, group] of days) {
-    items.push({ kind: 'day', key: `day:${day}`, date: day });
+    items.push({ kind: 'day', key: `day:${day}`, date: day, count: group.length });
     for (const [i, row] of group.entries()) {
       items.push({ kind: 'row', key: row.id, row, divided: i > 0 });
     }

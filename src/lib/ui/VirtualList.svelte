@@ -134,7 +134,25 @@
       const item = items[i];
       return item !== undefined && isSticky(item);
     };
-    return pinnedRow(rows, scrollTop, sticky, pinnedHeight);
+    // The sticky rows around the view come from every row's measured (or estimated) start, not just
+    // the rendered ones: a heading far above the view (a day with many rows) is no longer rendered.
+    const cache = instance?.measurementsCache ?? [];
+    const seen = rows.find((r) => r.start + r.size > scrollTop) ?? rows[0];
+    if (!seen) return null;
+    const near: { index: number; start: number }[] = [];
+    for (let i = seen.index; i >= 0; i -= 1) {
+      const m = cache[i];
+      if (!m || !sticky(i)) continue;
+      near.push({ index: i, start: m.start });
+      if (m.start <= scrollTop) break;
+    }
+    for (let i = seen.index + 1; i < cache.length; i += 1) {
+      const m = cache[i];
+      if (!m || !sticky(i)) continue;
+      near.push({ index: i, start: m.start });
+      break;
+    }
+    return pinnedRow(near, scrollTop, () => true, pinnedHeight);
   });
 
   function reported() {
@@ -220,7 +238,7 @@
   <div
     bind:this={scroller}
     bind:offsetWidth={outerWidth}
-    class="overflow-y-auto {cls}"
+    class="overflow-y-auto [scrollbar-gutter:stable] {cls}"
     onscroll={reported}
   >
     <div class="relative {columnClass}" style="height: {total}px">

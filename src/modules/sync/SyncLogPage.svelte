@@ -27,6 +27,7 @@
   import { readCore } from '../../lib/settings/core';
   import { settingsQuery } from '../../lib/settings/queries';
   import type { SyncLogRow } from '../../lib/ipc/bindings';
+  import { countLabel } from '../../lib/count-label';
   import DayHeading from '../../lib/ui/DayHeading.svelte';
   import EmptyState from '../../lib/ui/EmptyState.svelte';
   import EmptyLine from '../../lib/ui/EmptyLine.svelte';
@@ -130,7 +131,7 @@
 <SyncFrame tab="log" fill>
   <div class="flex h-full min-h-0 flex-col" data-sync-log>
     <!-- The note, chips and states sit in the centred column; the list below scrolls at full width. -->
-    <div class="shrink-0 px-(--pad)">
+    <div class="shrink-0 overflow-y-hidden px-(--pad) [scrollbar-gutter:stable]">
       <div class="page-column">
         <p class="mb-2 font-content text-sm text-muted" data-sync-log-note>
           {SYNC_LOG_NOTE.text}
@@ -183,11 +184,11 @@
           columnClass="page-column"
         >
           {#snippet pinned(item)}
-            {#if item.kind === 'day'}<DayHeading date={item.date} {today} />{/if}
+            {#if item.kind === 'day'}{@render dayHeading(item.date, item.count)}{/if}
           {/snippet}
           {#snippet row(item)}
             {#if item.kind === 'day'}
-              <DayHeading date={item.date} {today} />
+              {@render dayHeading(item.date, item.count)}
             {:else}
               {@const r = item.row}
               {@const Icon = iconOf(r)}
@@ -238,6 +239,10 @@
     {/if}
   </div>
 </SyncFrame>
+
+{#snippet dayHeading(date: string, count: number)}
+  <DayHeading {date} {today} summary={countLabel(count, 'event')} />
+{/snippet}
 
 {#snippet sentence(r: SyncLogRow)}
   <span class="font-content wrap-anywhere">
