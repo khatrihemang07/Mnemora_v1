@@ -5,7 +5,7 @@
   VirtualList draws the rows and asks Rust for the next page just before the end shows. New rows never
   shift what is being read: when the list is at the top they slide in at once, otherwise a "↑ N new"
   pill counts them (the newest page is read again on every change) and takes them in on a click.
-  States: Skeleton rows while loading, "Nothing matches · Clear filters", a first-open explainer card.
+  States: Skeleton rows while loading, "Nothing matches · Clear filters", a first-open explainer card (the first line of the list, so it scrolls away).
 -->
 <script lang="ts">
   import { createInfiniteQuery, createQuery, useQueryClient } from '@tanstack/svelte-query';
@@ -17,7 +17,6 @@
   import ActivityRow from '../../lib/activity/ActivityRow.svelte';
   import ItemHistoryPanel from '../../lib/activity/ItemHistoryPanel.svelte';
   import { optionsQuery } from '../../lib/activity/queries';
-  import { resolvePathOf } from '../../lib/activity/rows';
   import { type ActivityItem, type ActivityRowView, commands } from '../../lib/ipc/bindings';
   import { unwrap } from '../../lib/ipc/unwrap';
   import { readCore } from '../../lib/settings/core';
@@ -37,6 +36,7 @@
   import { routeForLink } from '../../shell/deep-links';
   import { moduleContext } from '../../shell/module-context';
   import { modules } from '../../shell/registry';
+  import { useResolveConflict } from '../../shell/resolve-conflict.svelte';
   import BurstRow from './BurstRow.svelte';
   import FilterBar from './FilterBar.svelte';
   import {
@@ -57,6 +57,7 @@
     localDate,
     mergeDays,
     newerThan,
+    removesRows,
     sameRows,
     TOP_PX,
     type TimelineItem,
@@ -109,7 +110,9 @@
 
   const days = $derived(mergeDays(list.data?.pages ?? []));
   let opened = $state<Set<string>>(new Set());
-  const items = $derived(itemsOf(days, today, opened));
+  // The first-open explainer, dismissed for good on this device. It is the list's first line.
+  const explainer = $derived(settings.isSuccess && settings.data.values[EXPLAINER_KEY] !== true);
+  const items = $derived(itemsOf(days, today, opened, explainer));
   const total = $derived(days.reduce((n, d) => n + d.rows.length, 0));
   const oneModule = $derived(filters.module !== 'all');
   const filtered = $derived(isFiltered(filters));
@@ -133,9 +136,12 @@
   $effect(() => {
     if (total === 0) away = false;
   });
-  // At the top the new rows slide in at once; scrolled down the pill waits to be asked.
+  // Rows taken away (Empty, Undo, a sync) never stay on screen.
+  const removed = $derived(!!first && !!head.data && removesRows(first, head.data));
+  // At the top the new rows slide in at once; scrolled down the pill waits to be asked, but only
+  // for rows that were added.
   $effect(() => {
-    if (!stale || away) return;
+    if (!stale || (away && !removed)) return;
     untrack(() => {
       listRef?.releaseAnchor();
       takeInNew();
@@ -153,27 +159,48 @@
     if (list.hasNextPage && !list.isFetchingNextPage) void list.fetchNextPage();
   }
 
-  // The first-open explainer, dismissed for good on this device.
-  const explainer = $derived(settings.isSuccess && settings.data.values[EXPLAINER_KEY] !== true);
   function dismissExplainer() {
     void commands.settingsSave([{ key: EXPLAINER_KEY, value: true }]);
   }
 
   // History beside the list, for the item of the row that was clicked.
   let picked = $state<ActivityItem | null>(null);
-  const pickedKey = $derived(picked ? `${picked.module}:${picked.id}` : null);
+  // The row that was clicked is the one that shades: two rows of one item show the same History.
+  let pickedKey = $state<string | null>(null);
   function select(row: ActivityRowView) {
-    picked = picked && picked.id === row.item.id && picked.module === row.item.module ? null : row.item;
+    const same = pickedKey === row.key;
+    picked = same ? null : row.item;
+    pickedKey = same ? null : row.key;
   }
   function open(row: ActivityRowView) {
     moduleContext.navigate(openPathOf(row, (link) => routeForLink(link, modules)));
   }
-  function resolve(row: ActivityRowView) {
-    moduleContext.navigate(resolvePathOf(row));
-  }
+  const resolve = useResolveConflict();
 
   let phone = $state({ search: false, sheet: false });
 </script>
+
+{#snippet explainerCard()}
+  <div class="mb-2" data-activity-explainer>
+    <Card>
+      <div class="flex items-start gap-3">
+        <span
+          class="grid size-8 shrink-0 place-items-center rounded-sm bg-[color-mix(in_oklch,var(--hue-settings)_16%,transparent)] text-hue-settings"
+        >
+          <History class="size-4" />
+        </span>
+        <div class="min-w-0 flex-1">
+          <p class="font-semibold text-ink">This is your Activity</p>
+          <p class="mb-2 text-sm text-muted">
+            Everything you do in Mnemora, on every device, newest first. Tasks and Entries you had
+            before today show once, on the day they were made, marked “Already existed”.
+          </p>
+          <Button size="sm" onclick={dismissExplainer}>Got it</Button>
+        </div>
+      </div>
+    </Card>
+  </div>
+{/snippet}
 
 <div class="flex h-full min-h-0 selectable" data-activity>
   <div class="flex min-h-0 min-w-0 flex-1 flex-col p-(--pad)">
@@ -208,28 +235,6 @@
         />
       </div>
 
-      {#if explainer}
-        <div class="mb-2 shrink-0" data-activity-explainer>
-          <Card>
-            <div class="flex items-start gap-3">
-              <span
-                class="grid size-8 shrink-0 place-items-center rounded-sm bg-[color-mix(in_oklch,var(--hue-settings)_16%,transparent)] text-hue-settings"
-              >
-                <History class="size-4" />
-              </span>
-              <div class="min-w-0 flex-1">
-                <p class="font-semibold text-ink">This is your Activity</p>
-                <p class="mb-2 text-sm text-muted">
-                  Everything you do in Mnemora, on every device, newest first. Tasks and Entries you
-                  had before today show once, on the day they were made, marked “Already existed”.
-                </p>
-                <Button size="sm" onclick={dismissExplainer}>Got it</Button>
-              </div>
-            </div>
-          </Card>
-        </div>
-      {/if}
-
       <div class="relative min-h-0 flex-1">
         {#if list.isError}
           <ErrorBanner error={list.error} onretry={() => list.refetch()} />
@@ -246,6 +251,7 @@
             {/each}
           </div>
         {:else if total === 0}
+          {#if explainer}{@render explainerCard()}{/if}
           {#if filtered}
             <div class="flex items-center justify-center gap-2 py-10 text-muted" data-activity-nothing>
               <span>Nothing matches</span>
@@ -286,7 +292,9 @@
               {/if}
             {/snippet}
             {#snippet row(item)}
-              {#if item.kind === 'day'}
+              {#if item.kind === 'explainer'}
+                {@render explainerCard()}
+              {:else if item.kind === 'day'}
                 <DayHeading name={item.name} small={item.small} count={item.count} first={item.first} />
               {:else if item.kind === 'burst'}
                 <BurstRow
@@ -308,7 +316,7 @@
                   timeFormat={core.timeFormat}
                   {oneModule}
                   nested={item.nested}
-                  selected={pickedKey === `${item.row.item.module}:${item.row.item.id}`}
+                  selected={pickedKey === item.row.key}
                   onselect={select}
                   onresolve={resolve}
                 />
@@ -329,7 +337,10 @@
     <ItemHistoryPanel
       item={picked}
       timeFormat={core.timeFormat}
-      onclose={() => (picked = null)}
+      onclose={() => {
+        picked = null;
+        pickedKey = null;
+      }}
       onopen={open}
       onresolve={resolve}
     />

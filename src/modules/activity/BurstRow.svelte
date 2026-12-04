@@ -6,7 +6,7 @@
 <script lang="ts">
   import ChevronRight from '~icons/lucide/chevron-right';
   import { BurstIcon } from '../../lib/activity/kind-icons';
-  import { hueOf, isConflict, kindLabel, moduleLabel, timeText } from '../../lib/activity/rows';
+  import { DOT, hueOf, isConflict, kindLabel, moduleLabel, timeText } from '../../lib/activity/rows';
   import type { ActivityKind, ActivityRowView } from '../../lib/ipc/bindings';
   import type { TimeFormat } from '../../lib/time/format';
 
@@ -58,7 +58,7 @@
       <span class="shrink-0 text-xs text-faint tabular-nums">{span}</span>
     </div>
     <div class="text-sm text-muted wrap-anywhere">
-      <span class="font-medium">{rows.length} changes</span><span class="text-faint"> · </span>{labels}
+      <span class="font-medium">{rows.length} changes</span><span class="text-faint">{DOT}</span>{labels}
     </div>
     {#if !oneModule || others.length > 0 || conflict}
       <div class="mt-0.5 flex flex-wrap gap-x-1.5 text-xs text-faint">

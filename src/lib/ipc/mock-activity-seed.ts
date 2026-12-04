@@ -24,6 +24,7 @@ export const SAMPLE_TASKS: SampleTask[] = [
   { id: 'i-water', title: 'Water plants', state: 'open', daysAgo: 30 },
   { id: 'i-pass2', title: 'Renew passport', state: 'done', daysAgo: 2 },
   { id: 'i-hdfc', title: 'Call HDFC about card', state: 'open', daysAgo: 1 },
+  { id: 'i-hike', title: 'Plan weekend hike', state: 'open', daysAgo: 2 },
   { id: 'i-milk', title: 'Buy oat milk', state: 'open', daysAgo: 0 },
 ];
 

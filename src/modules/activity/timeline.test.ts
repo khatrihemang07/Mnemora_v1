@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ActivityDay, ActivityRowView } from '../../lib/ipc/bindings';
-import { itemsOf, localDate, mergeDays, newerThan, sameRows } from './timeline';
+import { itemsOf, localDate, mergeDays, newerThan, removesRows, sameRows } from './timeline';
 
 const MIN = 60_000;
 const row = (key: string, at: number, id = 'a'): ActivityRowView => ({
@@ -105,5 +105,41 @@ describe('sameRows', () => {
 describe('localDate', () => {
   it('reads the local day', () => {
     expect(localDate(new Date(2026, 11, 3, 23, 59))).toBe('2026-12-03');
+  });
+});
+
+describe('removesRows', () => {
+  const page = (next: string | null, ...rows: ReturnType<typeof row>[]) => ({
+    days: rows.length ? [day('2026-12-03', rows)] : [],
+    next,
+  });
+
+  it('is true when the head is empty or lost a row inside its range', () => {
+    expect(removesRows(page(null, row('b', T), row('a', T)), page(null))).toBe(true);
+    expect(
+      removesRows(
+        page('x', row('c', T), row('b', T), row('a', T)),
+        page('x', row('c', T), row('a', T)),
+      ),
+    ).toBe(true);
+  });
+
+  it('is false for added rows, and for rows that only slid off the end of a full page', () => {
+    expect(removesRows(page(null, row('b', T)), page(null, row('c', T), row('b', T)))).toBe(false);
+    expect(
+      removesRows(page('x', row('b', T), row('a', T)), page('x', row('c', T), row('b', T))),
+    ).toBe(false);
+  });
+
+  it('is false for the same rows', () => {
+    expect(removesRows(page(null, row('b', T)), page(null, row('b', T)))).toBe(false);
+  });
+});
+
+describe('itemsOf explainer', () => {
+  it('puts the explainer first and the first day after it', () => {
+    const items = itemsOf([day('2026-12-03', [row('a', T)])], '2026-12-03', new Set(), true);
+    expect(items[0]?.kind).toBe('explainer');
+    expect(items[1]).toMatchObject({ kind: 'day', first: true });
   });
 });

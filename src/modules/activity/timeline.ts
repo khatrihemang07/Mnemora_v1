@@ -14,7 +14,9 @@ export type TimelineItem =
       first: boolean;
     }
   | { kind: 'row'; key: string; row: ActivityRowView; nested: boolean }
-  | { kind: 'burst'; key: string; rows: ActivityRowView[]; open: boolean };
+  | { kind: 'burst'; key: string; rows: ActivityRowView[]; open: boolean }
+  /** The first-open explainer card, the first line of the list so it scrolls away with it. */
+  | { kind: 'explainer'; key: string };
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -44,8 +46,10 @@ export function itemsOf(
   days: ActivityDay[],
   today: string,
   opened: ReadonlySet<string> = new Set(),
+  explainer = false,
 ): TimelineItem[] {
   const items: TimelineItem[] = [];
+  if (explainer) items.push({ kind: 'explainer', key: 'explainer' });
   for (const day of days) {
     const heading = doneHeading(day.date, today);
     items.push({
@@ -55,7 +59,7 @@ export function itemsOf(
       name: heading.name,
       small: heading.small,
       count: day.rows.length,
-      first: items.length === 0,
+      first: items.length === (explainer ? 1 : 0),
     });
     for (const folded of foldBursts(day.rows)) {
       if (folded.kind === 'row') {
@@ -75,6 +79,7 @@ export function itemsOf(
 export function estimate(item: TimelineItem): number {
   if (item.kind === 'day') return item.first ? 36 : 58;
   if (item.kind === 'burst') return 64;
+  if (item.kind === 'explainer') return 140;
   return item.row.excerpt ? 78 : 62;
 }
 
@@ -100,4 +105,28 @@ export function newerThan(top: string | null, head: { days: ActivityDay[] } | un
  */
 export function sameRows(a: { days: ActivityDay[] }, b: { days: ActivityDay[] }): boolean {
   return JSON.stringify(a.days) === JSON.stringify(b.days);
+}
+
+/**
+ * Whether the newest page no longer holds a row the snapshot shows (Empty, Undo, a sync took it
+ * away). Rows that only slid off the end of a full page do not count. Gone rows must not stay on
+ * screen, so unlike added rows (a pill) they refresh the list even when it is scrolled.
+ */
+export function removesRows(
+  snapshot: { days: ActivityDay[] },
+  head: { days: ActivityDay[]; next: string | null },
+): boolean {
+  const kept = new Set<string>();
+  let oldest: string | null = null;
+  for (const day of head.days)
+    for (const row of day.rows) {
+      kept.add(row.key);
+      if (oldest === null || row.key < oldest) oldest = row.key;
+    }
+  for (const day of snapshot.days)
+    for (const row of day.rows) {
+      if (kept.has(row.key)) continue;
+      if (head.next === null || (oldest !== null && row.key > oldest)) return true;
+    }
+  return false;
 }

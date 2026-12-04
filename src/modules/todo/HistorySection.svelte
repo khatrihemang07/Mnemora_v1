@@ -6,7 +6,7 @@
   import { createQuery } from '@tanstack/svelte-query';
   import HistoryIcon from '~icons/lucide/history';
   import { kindIcon } from '../../lib/activity/kind-icons';
-  import { originText } from '../../lib/activity/rows';
+  import { DOT, originText } from '../../lib/activity/rows';
   import { todoClock } from './clock.svelte';
   import { stampLabel } from './dates';
   import { todoPrefs } from './prefs.svelte';
@@ -43,7 +43,7 @@
     <div class="grid grid-cols-[1.1rem_1fr_auto] items-baseline gap-x-2 px-1 text-[0.78rem] text-muted">
       <Icon class="size-3.5 translate-y-0.5 text-faint" />
       <span class="[overflow-wrap:anywhere]">
-        {#each line.line.split(EMOJI) as part, i (i)}{#if EMOJI_ONLY.test(part)}<span class="mr-[0.22em]">{part}</span>{:else}{part}{/if}{/each}{#if tags}<span class="text-faint"> · {tags}</span>{/if}
+        {#each line.line.split(EMOJI) as part, i (i)}{#if EMOJI_ONLY.test(part)}<span class="mr-[0.22em]">{part}</span>{:else}{part}{/if}{/each}{#if tags}<span class="text-faint">{DOT}{tags}</span>{/if}
       </span>
       <small class="text-[0.72rem] whitespace-nowrap text-faint">
         {stampLabel(line.at, todoClock.today, todoPrefs.timeFormat)}

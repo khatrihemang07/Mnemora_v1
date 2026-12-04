@@ -18,11 +18,12 @@ export function createAppRouter(manifests: ModuleManifest[]) {
     route: { pathname: string };
   };
   // An address typed, bookmarked or reloaded from before a move lands on its new one, replacing
-  // the old entry so Back does not return to it.
-  const landed = redirectedPath(`${router.route.pathname}${window.location.search}`);
+  // the old entry so Back does not return to it. sv-router reads the address in a microtask, so
+  // the address is taken from the window and the redirect runs after it has.
+  const landed = redirectedPath(`${window.location.pathname}${window.location.search}`);
   if (landed) {
     const { pathname, search } = splitPath(landed);
-    void router.navigate(pathname, { search, replace: true });
+    queueMicrotask(() => void router.navigate(pathname, { search, replace: true }));
   }
   return {
     // A path may carry a query (`/todo?task=‹id›`). Landing on the page already open with a query

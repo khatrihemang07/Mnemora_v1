@@ -12,7 +12,7 @@
   import Search from '~icons/lucide/search';
   import SlidersHorizontal from '~icons/lucide/sliders-horizontal';
   import X from '~icons/lucide/x';
-  import { moduleLabel } from '../../lib/activity/rows';
+  import { DOT, moduleLabel } from '../../lib/activity/rows';
   import type { ActivityOptions } from '../../lib/ipc/bindings';
   import { SEARCH_DEBOUNCE_MS } from '../../lib/timing';
   import Button from '../../lib/ui/Button.svelte';
@@ -85,7 +85,7 @@
 </script>
 
 {#snippet search()}
-  <div class="relative min-w-0 flex-1 desktop:ml-auto desktop:max-w-56 desktop:min-w-20">
+  <div class="relative min-w-0 flex-1 desktop:ml-auto desktop:max-w-56 desktop:min-w-44">
     <Search class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-faint" />
     <Input
       bind:ref={searchField}
@@ -117,7 +117,7 @@
     {#if summary || dateOn}
       <div class="flex items-center justify-between gap-2 text-xs text-muted" data-filter-summary>
         <span class="min-w-0 truncate">
-          {summary}{#if summary && dateOn} · {/if}{#if dateOn}{rangeLabel(filters.range, today)}{/if}
+          {summary}{#if summary && dateOn}{DOT}{/if}{#if dateOn}{rangeLabel(filters.range, today)}{/if}
         </span>
         {#if canClear(filters)}
           <button

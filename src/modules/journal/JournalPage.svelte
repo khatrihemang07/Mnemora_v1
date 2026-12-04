@@ -25,7 +25,6 @@
   import { createInfiniteQuery, createQuery } from '@tanstack/svelte-query';
   import { onDestroy, tick, untrack } from 'svelte';
   import ItemHistoryPanel from '../../lib/activity/ItemHistoryPanel.svelte';
-  import { resolvePathOf } from '../../lib/activity/rows';
   import ArrowDown from '~icons/lucide/arrow-down';
   import ArrowUp from '~icons/lucide/arrow-up';
   import ArrowLeft from '~icons/lucide/arrow-left';
@@ -36,7 +35,7 @@
   import { hasMod, shortcutLabel } from '../../lib/platform';
   import { readCore } from '../../lib/settings/core';
   import { interceptBack } from '../../lib/router';
-  import { moduleContext } from '../../shell/module-context';
+  import { useResolveConflict } from '../../shell/resolve-conflict.svelte';
   import { deviceQuery, settingsQuery } from '../../lib/settings/queries';
   import EmptyState from '../../lib/ui/EmptyState.svelte';
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
@@ -79,6 +78,7 @@
   import UnsavedEntryDialog from './UnsavedEntryDialog.svelte';
 
   /** Guesses before a row is measured: a header plus a couple of Entries. */
+  const resolveConflict = useResolveConflict();
   const PAGE_ESTIMATE_PX = 70;
   const ENTRY_ESTIMATE_PX = 90;
   const MONTH_ESTIMATE_PX = 52;
@@ -647,7 +647,7 @@
     item={{ module: 'journal', entity: 'entry', id: nav.historyEntry }}
     {timeFormat}
     onclose={() => (nav.historyEntry = null)}
-    onresolve={(row) => moduleContext.navigate(resolvePathOf(row))}
+    onresolve={resolveConflict}
     onopen={(row) => {
       if (row.date) void nav.scrollTo?.(row.date, row.item.id);
       if (viewport.isPhone) nav.historyEntry = null;

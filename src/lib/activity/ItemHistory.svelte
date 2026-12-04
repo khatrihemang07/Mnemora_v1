@@ -13,7 +13,7 @@
   import Skeleton from '../ui/Skeleton.svelte';
   import { kindIcon } from './kind-icons';
   import { itemHistoryQuery, optionsQuery } from './queries';
-  import { changeParts, hueOf, isConflict, smallPrint } from './rows';
+  import { changeParts, DOT, hueOf, isConflict, smallPrint } from './rows';
 
   interface Props {
     item: ActivityItem;
@@ -52,7 +52,7 @@
           </span>
           <div class="min-w-0 flex-1 text-sm">
             <div class="wrap-anywhere">
-              <span class="font-semibold text-ink">{change.label}</span>{#if change.rest}<span class="text-faint"> · </span><span class="text-muted">{change.rest}</span>{/if}
+              <span class="font-semibold text-ink">{change.label}</span>{#if change.rest}<span class="text-faint">{DOT}</span><span class="text-muted">{change.rest}</span>{/if}
               {#if isConflict(r)}
                 <button
                   type="button"

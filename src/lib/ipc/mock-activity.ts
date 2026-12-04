@@ -504,6 +504,7 @@ function seedSample(
   const water = todo('i-water', 'Water plants');
   const hdfc = todo('i-hdfc', 'Call HDFC about card');
   const rent = todo('i-rent', 'Pay rent');
+  const hike = todo('i-hike', 'Plan weekend hike');
   const wed1 = entry('e-wed1', 'Slept badly, lunch with Anika…');
   const open = (id: string) => ({ link: linkOf(todo(id, titles.get(id) ?? id)) });
   const t = (item: ActivityItem) => ({ link: linkOf(item) });
@@ -588,10 +589,31 @@ function seedSample(
     ...t(hdfc),
   });
   add(at(1, '14:02'), hdfc, 'edited', 'Edited · Title: Call bank → Call HDFC about card', t(hdfc));
-  add(at(1, '14:05'), hdfc, 'conflict', 'Title edited on both devices · waiting for you', {
-    ...t(hdfc),
+  // The Sync mock's open Conflict of the Task "Plan weekend hike" (mock-sync-conflicts.ts).
+  add(at(2, '10:30'), hike, 'created', 'Created · in Inbox', { status: 'open', ...t(hike) });
+  add(at(1, '14:05'), hike, 'conflict', 'Notes edited on both devices · waiting for you', {
+    ...t(hike),
     conflict: 'mock-conflict-notes',
   });
+  add(
+    at(1, '14:30'),
+    rent,
+    'conflict_resolved',
+    'Conflict resolved · Notes: kept Phone’s text',
+    t(rent),
+  );
+  add(at(2, '14:20'), ai('c-old', 'Old brainstorm'), 'conversation_deleted', 'Deleted', {
+    status: 'deleted',
+  });
+  add(
+    at(0, '09:50'),
+    ai('c-branch', 'Week review, shorter'),
+    'branched',
+    'Branched · from Week review',
+    {
+      link: 'mnemora://ai?conversation=c-branch',
+    },
+  );
   add(
     at(1, '14:06'),
     rent,

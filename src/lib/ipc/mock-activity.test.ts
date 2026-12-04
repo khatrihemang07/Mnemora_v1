@@ -9,6 +9,7 @@ import rules from './fixtures/activity-rules.json';
 import { createActivityRowsMock, dayIn, type Step } from './mock-activity';
 import { pageDateOf, seedSampleItems } from './mock-activity-seed';
 import { createJournalMock } from './mock-journal';
+import { createConflictsMock } from './mock-sync-conflicts';
 import { createTodoMock } from './mock-todo';
 
 interface Page {
@@ -92,6 +93,24 @@ describe('the mock beyond the fixtures', () => {
       expect(row.item.module).toBe('todo');
       expect(row.conflict).toBe('mock-conflict-notes');
     }
+  });
+
+  it('points a Conflict row at the Conflict of the same Task in the Sync mock', () => {
+    const rows = createActivityRowsMock({ sample: true }).rows.filter((r) => r.conflict);
+    const sync = createConflictsMock().handle('sync_conflicts', {}) as {
+      needs_you: { id: string; subject: { kind: string; title?: string } }[];
+    };
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) {
+      const found = sync.needs_you.find((c) => c.id === row.conflict);
+      expect(found?.subject.title).toBe(row.title);
+    }
+  });
+
+  it('has a deleted Conversation, a branched one and a resolved Conflict in the sample', () => {
+    const kinds = new Set(createActivityRowsMock({ sample: true }).rows.map((r) => r.kind));
+    for (const kind of ['conversation_deleted', 'branched', 'conflict_resolved'])
+      expect(kinds.has(kind), kind).toBe(true);
   });
 
   it('names a kind with its Module, or bare for every Module', () => {

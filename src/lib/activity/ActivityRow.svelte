@@ -9,7 +9,7 @@
   import type { ActivityKind, ActivityRowView } from '../ipc/bindings';
   import type { TimeFormat } from '../time/format';
   import { kindIcon } from './kind-icons';
-  import { changeParts, hueOf, isConflict, type Tag, tagsOf, timeText } from './rows';
+  import { changeParts, DOT, hueOf, isConflict, type Tag, tagsOf, timeText } from './rows';
 
   interface Props {
     row: ActivityRowView;
@@ -81,8 +81,8 @@
       <span class="shrink-0 text-xs text-faint tabular-nums">{timeText(row.at, timeFormat)}</span>
     </div>
     <div class="text-sm text-muted wrap-anywhere" data-activity-change>
-      <span class="font-medium">{change.label}</span>{#if change.rest}<span class="text-faint"> · </span>{change.rest}{/if}
-      {#if row.excerpt}<span class="text-faint"> · </span><span class="italic">‘{row.excerpt}’</span>{/if}
+      <span class="font-medium">{change.label}</span>{#if change.rest}<span class="text-faint">{DOT}</span>{change.rest}{/if}
+      {#if row.excerpt}<span class="text-faint">{DOT}</span><span class="italic">‘{row.excerpt}’</span>{/if}
     </div>
     {#if tags.length > 0 || conflict}
       <div class="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-faint" data-activity-tags>

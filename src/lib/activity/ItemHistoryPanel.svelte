@@ -18,6 +18,7 @@
   import ItemHistory from './ItemHistory.svelte';
   import { moduleIcon } from './kind-icons';
   import { itemHistoryQuery } from './queries';
+  import { panelAsSheet } from './panel-mode';
   import { historySubtitle, hueOf } from './rows';
 
   interface Props {
@@ -37,10 +38,24 @@
   const Icon = $derived(moduleIcon(item.module));
   const count = $derived(rows.length);
 
+  // A Sheet on a phone, and also when the page beside the panel is too narrow for list plus panel.
+  let anchor = $state<HTMLElement | null>(null);
+  let hostWidth = $state(0);
+  $effect(() => {
+    const host = anchor?.parentElement;
+    if (!host) return;
+    const measure = () => (hostWidth = host.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(host);
+    return () => observer.disconnect();
+  });
+  const asSheet = $derived(panelAsSheet(hostWidth, viewport.isPhone));
+
   // Escape closes the side panel, as it closes the phone's Sheet: unless something is being typed,
   // a dialog or menu is open, or another handler (a drag, a popover) already took the key (ADR 0011).
   function onkeydown(e: KeyboardEvent) {
-    if (viewport.isPhone) return;
+    if (asSheet) return;
     if (bareKeyFires(e, 'Escape', { target: e.target, overlayOpen: overlayOpenIn(document) })) {
       e.preventDefault();
       onclose();
@@ -50,7 +65,8 @@
 
 <svelte:window {onkeydown} />
 
-{#if viewport.isPhone}
+<span class="hidden" bind:this={anchor} aria-hidden="true"></span>
+{#if asSheet}
   <Sheet open title="History" {onclose} closable>
     {@render body()}
   </Sheet>
@@ -79,12 +95,15 @@
         {historySubtitle(item.module, count)}
       </p>
     </div>
-    {#if !viewport.isPhone}
+    {#if !asSheet}
       <IconButton icon={X} label="Close History" size="sm" variant="quiet" onclick={onclose} />
     {/if}
   </header>
   {#if latest && !deleted}
-    <Button variant="primary" size="sm" class="mb-3 self-start" onclick={() => onopen(latest)}>
+    <Button variant="primary" size="sm" class="mb-3 self-start" onclick={() => {
+        onopen(latest);
+        if (asSheet) onclose();
+      }}>
       <ArrowUpRight class="size-3.5" />
       Open
     </Button>
