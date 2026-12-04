@@ -11,7 +11,14 @@ describe('redirectedPath', () => {
   });
 
   it('leaves every other address alone, the new Activity page included', () => {
-    for (const path of ['/activity', '/sync', '/sync/log', '/sync/conflicts', '/sync/activity/x', '/']) {
+    for (const path of [
+      '/activity',
+      '/sync',
+      '/sync/log',
+      '/sync/conflicts',
+      '/sync/activity/x',
+      '/',
+    ]) {
       expect(redirectedPath(path)).toBeNull();
     }
   });

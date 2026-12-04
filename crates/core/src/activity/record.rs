@@ -64,7 +64,7 @@ impl Standing {
         let mut row = Row::of_record(&self.item, record, kind, line);
         if existed {
             row.at = record.existed_at.unwrap_or(record.at);
-            row.line = ALREADY_EXISTED.to_owned();
+            ALREADY_EXISTED.clone_into(&mut row.line);
         }
         row.existed = existed;
         row.excerpt = excerpt;

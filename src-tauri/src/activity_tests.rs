@@ -97,7 +97,9 @@ fn reopen(app: &TestApp, id: &str, undo: bool) {
 fn apply(app: &TestApp, step: &Value, tasks: &mut Vec<String>) {
     let at = step["at"].as_str().unwrap();
     app.clock().freeze(ms_of(at));
-    let task = |step: &Value, key: &str| tasks[step[key].as_u64().unwrap() as usize].clone();
+    let task = |step: &Value, key: &str| {
+        tasks[usize::try_from(step[key].as_u64().unwrap()).unwrap()].clone()
+    };
     match step["op"].as_str().unwrap() {
         "task_create" => tasks.push(seed_task(app, step["title"].as_str().unwrap(), None)),
         "task_done" => complete(app, &task(step, "task")),
@@ -150,7 +152,7 @@ fn run_rule_case(case: &Value) {
     for wanted in case["pages"].as_array().unwrap() {
         let mut query = wanted["query"].clone();
         if let Some(n) = query["item"]["task"].as_u64() {
-            query["item"] = json!({ "module": "todo", "entity": "task", "id": tasks[n as usize] });
+            query["item"] = json!({ "module": "todo", "entity": "task", "id": tasks[usize::try_from(n).unwrap()] });
         }
         let cursor = (wanted["cursor"] == "previous").then(|| next.clone().unwrap());
         let got = page_in(
