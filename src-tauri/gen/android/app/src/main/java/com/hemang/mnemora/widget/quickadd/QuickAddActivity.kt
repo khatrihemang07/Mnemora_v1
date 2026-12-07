@@ -197,8 +197,8 @@ class QuickAddActivity : Activity() {
             highlightColor = Palette.withAlpha(palette.todo, 0.3f)
             setHighlight(Palette.withAlpha(palette.todo, 0.2f))
             textCursorDrawable = GradientDrawable().apply { setColor(palette.todo); setSize(dp(2), 0) }
-            // One line, no suggestions or auto-correct: the words are read by Rust, not the keyboard.
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            // One line. The keyboard may suggest and correct; capture words are still read by Rust from the final text.
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT
             setSingleLine(true)
             setHorizontallyScrolling(true)
             imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI
@@ -232,7 +232,7 @@ class QuickAddActivity : Activity() {
             setTextColor(palette.muted)
             setHintTextColor(palette.faint)
             hint = getString(R.string.widget_quick_add_notes_hint)
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT
             minLines = 2
             gravity = Gravity.TOP
             setPadding(0, dp(8), 0, dp(4))

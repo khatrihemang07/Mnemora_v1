@@ -1,16 +1,37 @@
-<!-- General: display name and date/time formats. -->
+<!--
+  General: display name, date/time formats and Spellcheck. Spellcheck is a Device setting (this device
+  only, never synced): like the sidebar layout it is saved at once through its own command, not
+  through the draft.
+-->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
-  import { appInfoQuery } from '../../../lib/settings/queries';
+  import { commands } from '../../../lib/ipc/bindings';
+  import { queryClient } from '../../../lib/ipc/query-client';
+  import { unwrap } from '../../../lib/ipc/unwrap';
+  import { appInfoQuery, deviceQuery } from '../../../lib/settings/queries';
+  import { useSpellcheck } from '../../../lib/settings/spellcheck';
   import { settingsDraft as d } from '../../../lib/settings/store.svelte';
   import type { DateFormat, TimeFormat } from '../../../lib/time/format';
   import Input from '../../../lib/ui/Input.svelte';
   import SegmentedControl from '../../../lib/ui/SegmentedControl.svelte';
   import SettingRow from '../../../lib/ui/SettingRow.svelte';
   import SettingSection from '../../../lib/ui/SettingSection.svelte';
+  import Switch from '../../../lib/ui/Switch.svelte';
+  import { notifyError } from '../../../lib/ui/toast';
 
   const info = createQuery(() => appInfoQuery);
+  const spellcheck = useSpellcheck();
   const name = $derived(String(d.get('core.display_name') ?? ''));
+
+  async function setSpellcheck(enabled: boolean) {
+    try {
+      await unwrap(commands.deviceSetSpellcheck(enabled));
+    } catch (e) {
+      notifyError(e instanceof Error ? e.message : 'Could not change spellcheck');
+    }
+    // The device query never goes stale by itself, so ask for the new value.
+    await queryClient.invalidateQueries({ queryKey: deviceQuery.queryKey });
+  }
 </script>
 
 <SettingSection title="General">
@@ -59,5 +80,11 @@
       ]}
       onchange={(v) => d.set('core.week_start', v)}
     />
+  </SettingRow>
+  <SettingRow
+    label="Spellcheck"
+    hint="Underline misspelled words in every text field. This device only."
+  >
+    <Switch label="Spellcheck" checked={spellcheck.on} onchange={(on) => void setSpellcheck(on)} />
   </SettingRow>
 </SettingSection>

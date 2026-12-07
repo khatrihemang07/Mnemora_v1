@@ -33,6 +33,7 @@
   import StickyNote from '~icons/lucide/sticky-note';
   import Undo2 from '~icons/lucide/undo-2';
   import X from '~icons/lucide/x';
+  import { useSpellcheck } from '../../lib/settings/spellcheck';
   import type { Parsed, ParseSpan, Task } from '../../lib/ipc/bindings';
   import { IpcError } from '../../lib/ipc/unwrap';
   import Chip from '../../lib/ui/Chip.svelte';
@@ -133,6 +134,7 @@
     class: cls = '',
   }: Props = $props();
 
+  const spellcheck = useSpellcheck();
   const editing = $derived(mode === 'edit' && task !== null);
   // The mirror and the field share one type setting, so the highlights line up with the text.
   const fieldType = $derived(titleOnly ? cls : 'py-[3px] leading-[1.45]');
@@ -624,8 +626,8 @@
         label={editing ? 'Task title' : placeholder}
         {placeholder}
         maxlength={MAX_TITLE}
-        autocomplete="off"
-        spellcheck={false}
+        autocorrect="on"
+        spellcheck={spellcheck.on}
         role="combobox"
         aria-expanded={suggestions.length > 0}
         aria-controls="capture-lists"

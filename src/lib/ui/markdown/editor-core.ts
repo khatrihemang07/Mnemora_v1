@@ -88,6 +88,20 @@ export interface EditorController {
 const SAFE_HREF = /^(https?:|mailto:|tel:)/i;
 const isMacLike = () => /mac|iphone|ipad/i.test(navigator.platform || navigator.userAgent);
 
+/** Attributes on the editable element. CodeMirror turns autocorrect and writing suggestions off by default; the keyboard should decide. */
+export function contentAttrs(
+  opts: Pick<EditorOptions, 'label' | 'spellcheck' | 'bare'>,
+): Record<string, string> {
+  return {
+    'aria-label': opts.label,
+    spellcheck: String(opts.spellcheck),
+    autocapitalize: 'sentences',
+    autocorrect: 'on',
+    writingsuggestions: 'true',
+    ...(opts.bare ? { 'data-bare': 'true' } : {}),
+  };
+}
+
 export function createEditor(opts: EditorOptions): EditorController {
   const mac = isMacLike();
   let slash: { pos: number; query: string; index: number } | null = null;
@@ -358,12 +372,7 @@ export function createEditor(opts: EditorOptions): EditorController {
     markdownDecorations,
     ...(opts.checklist ? [checklistBoxes] : []),
     EditorView.lineWrapping,
-    EditorView.contentAttributes.of({
-      'aria-label': opts.label,
-      spellcheck: String(opts.spellcheck),
-      autocapitalize: 'sentences',
-      ...(opts.bare ? { 'data-bare': 'true' } : {}),
-    }),
+    EditorView.contentAttributes.of(contentAttrs(opts)),
     placeholder(opts.placeholder),
     editorTheme,
     Prec.highest(keys),

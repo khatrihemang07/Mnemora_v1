@@ -25,6 +25,7 @@
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
   import IconButton from '../../lib/ui/IconButton.svelte';
   import MarkdownInline from '../../lib/ui/MarkdownInline.svelte';
+  import { useSpellcheck } from '../../lib/settings/spellcheck';
   import MarkdownEditor from '../../lib/ui/MarkdownEditor.svelte';
   import Menu, { type MenuItem } from '../../lib/ui/Menu.svelte';
   import Skeleton from '../../lib/ui/Skeleton.svelte';
@@ -120,6 +121,7 @@
     titleEditing = false;
     void letGo('title');
   }
+  const spellcheck = useSpellcheck();
   let editor = $state<ReturnType<typeof MarkdownEditor> | null>(null);
 
   function begin(t: Task) {
@@ -401,6 +403,7 @@
     >
       <MarkdownEditor
         bind:this={editor}
+        spellcheck={spellcheck.on}
         value={notes}
         onchange={(text) => {
           hold.take('notes');

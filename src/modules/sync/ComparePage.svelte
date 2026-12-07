@@ -18,6 +18,7 @@
   import Card from '../../lib/ui/Card.svelte';
   import EmptyState from '../../lib/ui/EmptyState.svelte';
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
+  import { useSpellcheck } from '../../lib/settings/spellcheck';
   import MarkdownEditor from '../../lib/ui/MarkdownEditor.svelte';
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import Switch from '../../lib/ui/Switch.svelte';
@@ -29,6 +30,7 @@
   import { conflictQuery, watchConflicts } from './queries';
   import SyncFrame from './SyncFrame.svelte';
 
+  const spellcheck = useSpellcheck();
   const id = $derived(conflictIdOf(router.pathname) ?? '');
   const conflict = createQuery(() => conflictQuery(id));
   const view = $derived(conflict.data ?? null);
@@ -247,7 +249,7 @@
       {:else}
         <p class="mb-3 text-xs text-faint">1 Choose for each clash › <b class="text-hue-sync">2 Polish</b></p>
         <Card class="min-h-40">
-          <MarkdownEditor label="Merged text" value={draft} onchange={(t) => (flow.draft = t)} bare />
+          <MarkdownEditor label="Merged text" spellcheck={spellcheck.on} value={draft} onchange={(t) => (flow.draft = t)} bare />
         </Card>
         <div class="mt-3 flex flex-wrap gap-1.5">
           <Button

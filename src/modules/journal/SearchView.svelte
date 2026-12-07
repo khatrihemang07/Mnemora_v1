@@ -11,6 +11,7 @@
   import Search from '~icons/lucide/search';
   import SearchX from '~icons/lucide/search-x';
   import X from '~icons/lucide/x';
+  import { useSpellcheck } from '../../lib/settings/spellcheck';
   import type { Hit } from '../../lib/ipc/bindings';
   import type { TimeFormat } from '../../lib/time/format';
   import type { WeekStart } from '../../lib/ui/calendar';
@@ -38,6 +39,7 @@
   }
   let { search, today, weekStart, timeFormat, onopen, onclose, class: cls = '' }: Props = $props();
 
+  const spellcheck = useSpellcheck();
   const LIST_ID = 'journal-search-results';
 
   let fieldBox = $state<HTMLElement | null>(null);
@@ -126,9 +128,9 @@
           aria-expanded={flat.length > 0}
           aria-controls={LIST_ID}
           aria-activedescendant={activeHit ? hitDomId(LIST_ID, activeHit) : undefined}
-          autocomplete="off"
+          autocorrect="on"
           autocapitalize="off"
-          spellcheck={false}
+          spellcheck={spellcheck.on}
           enterkeyhint="search"
           style="padding-inline: 2.25rem"
         />

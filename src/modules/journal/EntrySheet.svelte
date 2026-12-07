@@ -11,7 +11,8 @@
   import { onDestroy } from 'svelte';
   import type { ModuleContext } from '../../lib/router';
   import { readCore } from '../../lib/settings/core';
-  import { deviceQuery, settingsQuery } from '../../lib/settings/queries';
+  import { settingsQuery } from '../../lib/settings/queries';
+  import { useSpellcheck } from '../../lib/settings/spellcheck';
   import { clock } from '../../lib/time/clock.svelte';
   import Sheet from '../../lib/ui/Sheet.svelte';
   import { notifyAction } from '../../lib/ui/toast';
@@ -25,7 +26,7 @@
   let { ctx }: { ctx: ModuleContext } = $props();
 
   const settings = createQuery(() => settingsQuery);
-  const device = createQuery(() => deviceQuery);
+  const spellcheck = useSpellcheck();
   const core = $derived(readCore(settings.data?.values));
   // Subscribed here, not in an effect, so `clock.now` is fresh before `today` is first read.
   onDestroy(clock.subscribe());
@@ -70,7 +71,7 @@
     bind:dateOpen
     {today}
     weekStart={core.weekStart}
-    spellcheck={device.data?.spellcheck ?? true}
+    spellcheck={spellcheck.on}
     slashValues={() => slashValues(new Date(), core.dateFormat, core.timeFormat)}
     autofocus
     refocus={false}

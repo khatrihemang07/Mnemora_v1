@@ -13,6 +13,7 @@
   import { onMount } from 'svelte';
   import Search from '~icons/lucide/search';
   import X from '~icons/lucide/x';
+  import { useSpellcheck } from '../../lib/settings/spellcheck';
   import type { TaskHit } from '../../lib/ipc/bindings';
   import { interceptBack } from '../../lib/router';
   import { viewport } from '../../lib/viewport.svelte';
@@ -34,6 +35,7 @@
   import { tickTask, untickTask } from './task-actions';
   import TaskRow from './TaskRow.svelte';
 
+  const spellcheck = useSpellcheck();
   const sidebar = useSidebar();
   const lists = $derived(sidebar.lists);
 
@@ -121,9 +123,9 @@
           oninput={(e) => todoSearch.setQuery(e.currentTarget.value)}
           label="Search tasks"
           placeholder={viewport.isPhone ? 'Search tasks' : 'Search tasks, notes and comments'}
-          autocomplete="off"
+          autocorrect="on"
           autocapitalize="off"
-          spellcheck={false}
+          spellcheck={spellcheck.on}
           enterkeyhint="search"
           style="padding-inline: 2.25rem"
         />
