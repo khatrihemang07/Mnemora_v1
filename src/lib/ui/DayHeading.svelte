@@ -39,6 +39,7 @@
 <header
   class="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 bg-bg pt-3 pb-2 {sticky ? 'sticky top-0 z-10' : ''} {flash ? 'flash-header' : ''} {cls}"
   data-day-heading={date}
+  data-view-swipe
 >
   <h2
     class="font-content text-2xl leading-[1.15] whitespace-nowrap"
@@ -56,7 +57,7 @@
     </span>
   {/if}
   {#if summary || actions}
-    <div class="ml-auto flex items-center gap-3">
+    <div data-no-view-swipe class="ml-auto flex items-center gap-3">
       {#if summary}
         <span class="shrink-0 whitespace-nowrap text-xs text-faint tabular-nums {summaryDesktopOnly ? 'hidden desktop:block' : ''}">
           {#if typeof summary === 'string'}{summary}{:else}{@render summary()}{/if}

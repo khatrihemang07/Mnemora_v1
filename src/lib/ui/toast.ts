@@ -1,5 +1,7 @@
 import { toast } from 'svelte-sonner';
 
+type SwipeDirection = 'top' | 'right' | 'bottom' | 'left';
+
 /** Lifetimes in ms: a toast with a button, and every error, stays for Important. */
 export const IMPORTANT_MS = 5000;
 /** A plain confirmation or notice, and a copy or open-folder failure, stays for Minor. */
@@ -93,3 +95,13 @@ export const notifyUndo = (message: string, onUndo: () => void, opts: UndoOption
   };
   show(toast, text, { duration: IMPORTANT_MS, action: { label: 'Undo', onClick: run } }, group);
 };
+
+/**
+ * The ways a phone's toast can be swiped away: sideways, or towards the edge it sits at (down at
+ * the bottom, up at the top while a sheet is open). The desktop keeps sonner's own mouse drag.
+ */
+export const toastSwipeDirections = (
+  isPhone: boolean,
+  atTop: boolean,
+): SwipeDirection[] | undefined =>
+  isPhone ? ['left', 'right', atTop ? 'top' : 'bottom'] : undefined;

@@ -46,15 +46,27 @@ export function activeSegment(view: TodoView): SmartViewId | 'more' {
   return view.kind === 'smart' && PHONE_SEGMENTS.includes(view.id) ? view.id : 'more';
 }
 
+/** What a swipe walks through: the three segments, then All, Done and the Lists (`listIds` in the Lists sort). */
+const swipeOrder = (listIds: readonly string[]): TodoView[] => [
+  ...PHONE_SEGMENTS.map(smartView),
+  smartView('all'),
+  smartView('done'),
+  ...listIds.map(listView),
+];
+
 /**
- * The view a swipe on the title or segment bar moves to: the next (`1`) or previous (`-1`) of the
- * three segments. It stops at the ends, and does nothing from a view that is not a segment.
+ * The view a swipe on the phone's title, segment bar, group headers or empty space moves to: the
+ * next (`1`) or previous (`-1`) along Today, Upcoming, Inbox, All, Done and then each List. It
+ * stops at both ends, and does nothing from a List that no longer exists.
  */
-export function swipedView(view: TodoView, step: -1 | 1): TodoView | null {
-  if (view.kind !== 'smart') return null;
-  const at = PHONE_SEGMENTS.indexOf(view.id);
-  const to = PHONE_SEGMENTS[at + step];
-  return at === -1 || to === undefined ? null : smartView(to);
+export function swipedView(
+  view: TodoView,
+  step: -1 | 1,
+  listIds: readonly string[] = [],
+): TodoView | null {
+  const order = swipeOrder(listIds);
+  const at = order.findIndex((v) => sameView(v, view));
+  return at === -1 ? null : (order[at + step] ?? null);
 }
 
 /**

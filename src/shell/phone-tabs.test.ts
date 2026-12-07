@@ -3,7 +3,9 @@ import {
   activeModuleId,
   isMoreActive,
   MAX_TABS,
+  moduleWalk,
   moveTab,
+  swipedModule,
   toggleTab,
   visibleTabs,
 } from './phone-tabs';
@@ -62,5 +64,44 @@ describe('isMoreActive', () => {
   it('is off for pinned Modules and unknown routes', () => {
     expect(isMoreActive('home', ['home'])).toBe(false);
     expect(isMoreActive(undefined, ['home'])).toBe(false);
+  });
+});
+
+describe('moduleWalk', () => {
+  const entries = ['home', 'journal', 'todo', 'ai', 'activity', 'sync', 'settings'];
+  it('lists the tabs in their stored order, then the More Modules in nav order, Settings last', () => {
+    expect(moduleWalk(['todo', 'home'], entries)).toEqual([
+      'todo',
+      'home',
+      'journal',
+      'ai',
+      'activity',
+      'sync',
+      'settings',
+    ]);
+  });
+  it('leaves Sync out when it is not an entry, and a Settings tab stays where it was put', () => {
+    expect(moduleWalk(['settings', 'home'], ['home', 'todo', 'settings'])).toEqual([
+      'settings',
+      'home',
+      'todo',
+    ]);
+  });
+  it('drops tabs that are not entries', () => {
+    expect(moduleWalk(['gone', 'home'], ['home', 'todo'])).toEqual(['home', 'todo']);
+  });
+});
+
+describe('swipedModule', () => {
+  const walk = ['home', 'todo', 'journal'];
+  it('moves one Module along the walk', () => {
+    expect(swipedModule(walk, 'todo', 1)).toBe('journal');
+    expect(swipedModule(walk, 'todo', -1)).toBe('home');
+  });
+  it('stops at both ends and when the active Module is unknown', () => {
+    expect(swipedModule(walk, 'journal', 1)).toBeNull();
+    expect(swipedModule(walk, 'home', -1)).toBeNull();
+    expect(swipedModule(walk, undefined, 1)).toBeNull();
+    expect(swipedModule(walk, 'other', 1)).toBeNull();
   });
 });

@@ -36,3 +36,28 @@ export function activeModuleId(
 /** "More" lights up when the current Module (Settings included) isn't pinned to a tab. */
 export const isMoreActive = (activeId: string | undefined, tabIds: string[]) =>
   activeId !== undefined && !tabIds.includes(activeId);
+
+/**
+ * The Modules a flick on the phone tab bar walks through: the tabs in their stored order, then the
+ * More Modules in nav order, Settings last. `entryIds` are the enabled Modules in nav order, so
+ * Sync is there only when it is enabled.
+ */
+export function moduleWalk(tabIds: string[], entryIds: string[]): string[] {
+  const tabs = tabIds.filter((id) => entryIds.includes(id));
+  const more = entryIds.filter((id) => !tabs.includes(id));
+  const settingsLast = [
+    ...more.filter((id) => id !== 'settings'),
+    ...more.filter((id) => id === 'settings'),
+  ];
+  return [...tabs, ...settingsLast];
+}
+
+/** The Module one flick away (`1` is the next), or null at either end or from an unknown Module. */
+export function swipedModule(
+  walk: string[],
+  activeId: string | undefined,
+  step: -1 | 1,
+): string | null {
+  const at = activeId === undefined ? -1 : walk.indexOf(activeId);
+  return at === -1 ? null : (walk[at + step] ?? null);
+}

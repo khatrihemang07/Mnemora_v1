@@ -2,6 +2,7 @@ import { createRouter, type Routes } from 'sv-router';
 import type { ModuleManifest, RoutePath } from './manifest';
 import { isWithin, splitPath } from './path';
 import { redirectedPath } from './redirects';
+import { routeSlide } from './route-slide.svelte';
 import { buildRoutes } from './routes';
 import { withViewTransition } from './view-transition';
 
@@ -26,11 +27,16 @@ export function createAppRouter(manifests: ModuleManifest[]) {
   return {
     // A path may carry a query (`/todo?task=‹id›`). Landing on the page already open with a query
     // swaps the history entry instead of adding one, so Back does not walk through a no-op.
-    navigate: (path: RoutePath, options?: { replace?: boolean }) => {
+    navigate: (path: RoutePath, options?: { replace?: boolean; slide?: 'next' | 'prev' }) => {
       const { pathname, search } = splitPath(redirectedPath(path) ?? path);
       const here = router.route.pathname === pathname;
       if (here && !search) return Promise.resolve();
       const replace = here || options?.replace === true;
+      // A swiped change slides in from the swiped side (RouterOutlet); the fade transition is skipped.
+      routeSlide.dir = options?.slide ?? null;
+      if (options?.slide) {
+        return router.navigate(pathname, search || replace ? { search, replace } : undefined);
+      }
       return withViewTransition(() =>
         router.navigate(pathname, search || replace ? { search, replace } : undefined),
       );

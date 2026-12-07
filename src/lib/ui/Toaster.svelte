@@ -4,21 +4,56 @@
   On the phone it sits above the tab bar (above the AI composer too, when one is shown), and moves to the top of the screen while a bottom sheet is
   open: the sheet covers the bottom, and a toast there would sit on its content (a picker's summary
   line, a comment box). The top is the scrim, which the toast and its Undo can use freely.
+  On the phone a toast swipes away sideways or towards its own edge (down at the bottom, up at the top); a tap on it neither pauses nor extends it. A swipe ends the Undo group as a timeout does (toast.ts).
 -->
 <script lang="ts">
   import { Toaster } from 'svelte-sonner';
   import { viewport } from '../viewport.svelte';
   import { openSheets, phoneBottom, phoneFab } from './sheet-open.svelte';
-  import { MINOR_MS } from './toast';
+  import { MINOR_MS, toastSwipeDirections } from './toast';
 
   const atTop = $derived(viewport.isPhone && openSheets.count > 0);
   /** How far up from the bottom a phone's toasts sit: above a page's own bottom when it has one. */
   const lift = $derived(phoneBottom.px > 0 ? phoneBottom.px : phoneFab.shown ? 144 : 72);
+
+  // A tap on a phone is followed by emulated mouse events, and sonner pauses a toast for as long as
+  // it thinks a mouse hovers it: that would hold the toast up for good. Swallow them before sonner
+  // sees them. (Touch pointer events still reach it, so a swipe works; a tap only pauses for its
+  // own length and the toast keeps the time it had left.)
+  $effect(() => {
+    if (!viewport.isPhone) return;
+    const swallow = (e: Event) => {
+      if (e.target instanceof Element && e.target.closest('[data-sonner-toaster]')) e.stopPropagation();
+    };
+    const types = ['mouseenter', 'mousemove', 'mouseleave'] as const;
+    for (const t of types) document.addEventListener(t, swallow, true);
+
+    // Sonner pauses on pointerdown and resumes only on pointerup. A touch that ends in
+    // pointercancel (edge-back, notification shade) or a hidden app would leave the toast paused
+    // for good, so finish the press for it with a pointerup of our own.
+    const release = (on: Element | null) =>
+      (on?.closest('[data-sonner-toaster]') ? on : document.querySelector('[data-sonner-toaster]'))?.dispatchEvent(
+        new PointerEvent('pointerup', { bubbles: true }),
+      );
+    const cancelled = (e: Event) => e.target instanceof Element && e.target.closest('[data-sonner-toaster]') && release(e.target);
+    const away = () => release(null);
+    const hidden = () => document.visibilityState === 'hidden' && away();
+    document.addEventListener('pointercancel', cancelled, true);
+    document.addEventListener('visibilitychange', hidden);
+    window.addEventListener('blur', away);
+    return () => {
+      for (const t of types) document.removeEventListener(t, swallow, true);
+      document.removeEventListener('pointercancel', cancelled, true);
+      document.removeEventListener('visibilitychange', hidden);
+      window.removeEventListener('blur', away);
+    };
+  });
 </script>
 
 <Toaster
   position={atTop ? 'top-center' : 'bottom-right'}
   visibleToasts={1}
+  swipeDirections={toastSwipeDirections(viewport.isPhone, atTop)}
   duration={MINOR_MS}
   offset={16}
   mobileOffset={{
@@ -47,13 +82,6 @@
   }
   /* A modal (the Task sheet) turns pointer events off on the page; a toast with Undo must stay clickable. */
   :global(html [data-sonner-toast]) {
-    pointer-events: auto;
-  }
-  /* On a phone a tap on the toast's body (which would pause and so extend it) goes through; only its button takes taps. */
-  :global(html[data-phone] [data-sonner-toast]) {
-    pointer-events: none;
-  }
-  :global(html[data-phone] [data-sonner-toast] [data-button]) {
     pointer-events: auto;
   }
   /* One line, cut off with an ellipsis; the content column already shrinks (min-width 0), so the button stays visible. */
