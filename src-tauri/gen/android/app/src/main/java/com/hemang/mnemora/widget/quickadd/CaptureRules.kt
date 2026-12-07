@@ -23,6 +23,23 @@ data class WordRef(val kind: String, val key: String)
 /** Where a word ends in the text. */
 data class SpanEnd(val key: String, val end: Int)
 
+/** A recognised word as ⌫ sees it: its kind, key and place. */
+data class StreakSpan(val kind: String, val key: String, val start: Int, val end: Int)
+
+/**
+ * A run of ⌫ is on: every ⌫ deletes, and the word the first one kept as text ([word]: its kind and
+ * where it starts, as its text shrinks) stays plain. Typing, or moving the caret away, ends it.
+ */
+data class DeleteStreak(val word: StreakWord? = null)
+
+data class StreakWord(val kind: String, val start: Int)
+
+/** What the user has decided, and the run of ⌫ that is on. */
+data class BackspaceState(val words: CaptureWords, val streak: DeleteStreak?)
+
+/** What one ⌫ did: the new state, and whether it deletes a character. */
+data class BackspaceResult(val state: BackspaceState, val deletes: Boolean)
+
 /** A recognised word's place in the text: [start] up to, not including, [end]. */
 data class TextSpan(val start: Int, val end: Int)
 
@@ -107,6 +124,53 @@ object CaptureRules {
         return spans.firstOrNull {
             it.end == caret || (it.end == caret - 1 && text.getOrNull(caret - 1) == ' ')
         }?.key
+    }
+
+    /**
+     * What one ⌫ at the caret does. Right after typing, a recognised word the caret follows (or
+     * follows with one space between) is kept as text and nothing is deleted. After a deletion (a
+     * run), it deletes and the run goes on.
+     */
+    fun pressBackspace(
+        state: BackspaceState,
+        text: String,
+        selectionStart: Int,
+        selectionEnd: Int,
+        spans: List<StreakSpan>,
+    ): BackspaceResult {
+        val key = backspaceTarget(text, selectionStart, selectionEnd, spans.map { SpanEnd(it.key, it.end) }, state.streak != null)
+        val hit = key?.let { k -> spans.firstOrNull { it.key == k } }
+        if (hit != null) {
+            val next = BackspaceState(ignoreWord(state.words, hit.key), DeleteStreak(StreakWord(hit.kind, hit.start)))
+            return BackspaceResult(next, false)
+        }
+        return BackspaceResult(state.copy(streak = state.streak ?: DeleteStreak()), true)
+    }
+
+    /**
+     * A composing keyboard deletes by swapping the word it is composing: the edit is a ⌫ only when
+     * [after] is [before] with exactly one character gone right before [caret]. A shorter
+     * suggestion swapped in is not.
+     */
+    fun isBackspaceEdit(before: String, caret: Int, after: String): Boolean {
+        for (n in 1..2) {
+            val from = caret - n
+            if (from < 0 || caret > before.length) continue
+            // Two units are one character only as a surrogate pair.
+            if (n == 2 && !(before[from].isHighSurrogate() && before[from + 1].isLowSurrogate())) continue
+            if (after == before.substring(0, from) + before.substring(caret)) return true
+        }
+        return false
+    }
+
+    /**
+     * While a run of ⌫ shrinks a word kept as text, the shrunk word has a new key: keep it as text
+     * too. It is the word of the same kind that starts in the same place.
+     */
+    fun carryStreak(words: CaptureWords, streak: DeleteStreak?, known: List<StreakSpan>): CaptureWords {
+        val w = streak?.word ?: return words
+        return known.filter { it.kind == w.kind && it.start == w.start }
+            .fold(words) { acc, s -> ignoreWord(acc, s.key) }
     }
 
     // --- #List suggestions -----------------------------------------------------------------------

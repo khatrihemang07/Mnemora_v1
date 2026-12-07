@@ -5,15 +5,19 @@ import {
   applySuggestion,
   backspaceTarget,
   type CaptureWords,
+  carryStreak,
+  type DeleteStreak,
   foldTag,
   type HashQuery,
   hashQuery,
   ignoreKinds,
   ignoreWord,
+  isBackspaceEdit,
   listSuggestions,
   markSegments,
   pasteParts,
   preferWord,
+  pressBackspace,
   pruneWords,
   recogniseAgain,
   type Suggestion,
@@ -74,6 +78,49 @@ describe('capture-ui fixture, against the TypeScript helpers', () => {
           justUnrecognised: just_unrecognised,
         }),
       ).toBe(expected);
+    },
+  );
+
+  it.each(fixture.backspace_sequence)('backspace sequence: $name', (c) => {
+    type Spans = Pick<ParseSpan, 'kind' | 'key' | 'start' | 'end'>[];
+    let text = c.text;
+    let state = {
+      words: { ignored: [], prefer: {} } as CaptureWords,
+      streak: null as DeleteStreak | null,
+    };
+    // What the parser answers: the words not kept as text; a kept word's shrunk form is carried over.
+    const settle = (all: Spans): string[] => {
+      state = { ...state, words: carryStreak(state.words, state.streak, all) };
+      state = { ...state, words: pruneWords(state.words, all as ParseSpan[]) };
+      return all.filter((s) => !state.words.ignored.includes(s.key)).map((s) => s.key);
+    };
+    expect(settle(c.spans), 'start').toEqual(c.recognised);
+    let spans: Spans = c.spans;
+    for (const step of c.steps) {
+      if (step.do === 'backspace') {
+        const shown = spans.filter((s) => !state.words.ignored.includes(s.key));
+        const r = pressBackspace(state, {
+          text,
+          selectionStart: text.length,
+          selectionEnd: text.length,
+          spans: shown,
+        });
+        state = { words: r.words, streak: r.streak };
+        if (r.deletes) text = text.slice(0, -1);
+      } else {
+        text += (step as { char?: string }).char ?? '';
+        state = { ...state, streak: null };
+      }
+      spans = step.spans;
+      expect(text, step.do).toBe(step.text);
+      expect(settle(spans), `${step.do} -> ${step.text}`).toEqual(step.recognised);
+    }
+  });
+
+  it.each(fixture.back_delete_edit)(
+    'back delete edit: $name',
+    ({ before, caret, after, expected }) => {
+      expect(isBackspaceEdit(before, caret, after)).toBe(expected);
     },
   );
 

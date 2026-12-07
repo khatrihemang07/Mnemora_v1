@@ -6,16 +6,20 @@ import {
   backspaceTarget,
   type CaptureBase,
   type CaptureHand,
+  carryStreak,
+  type DeleteStreak,
   foldTag,
   hashQuery,
   ignoreKinds,
   ignoreWord,
+  isBackspaceEdit,
   listSuggestions,
   markSegments,
   NO_WORDS,
   pasteIntoTitle,
   pasteParts,
   preferWord,
+  pressBackspace,
   pruneWords,
   recogniseAgain,
   resolveFields,
@@ -491,5 +495,132 @@ describe('the highlight behind the field', () => {
 
   it('ignores a span that no longer fits the text', () => {
     expect(markSegments('hi', [{ start: 0, end: 9 }])).toEqual([{ text: 'hi', mark: false }]);
+  });
+});
+
+describe('⌫ in a run: intent, not blink', () => {
+  type Spans = Pick<ParseSpan, 'kind' | 'key' | 'start' | 'end'>[];
+
+  /** A stand-in for the parser: `#w…` is the List "Work" by prefix, "tomorrow" is a date. */
+  function read(text: string): Spans {
+    const out: Spans = [];
+    const tag = /#(w\w*)$/i.exec(text);
+    if (tag && 'work'.startsWith((tag[1] as string).toLowerCase())) {
+      const start = tag.index;
+      out.push({ kind: 'list', key: `list:${tag[0].toLowerCase()}:1`, start, end: text.length });
+    }
+    const at = text.indexOf('tomorrow');
+    if (at >= 0) out.push({ kind: 'date', key: 'date:tomorrow:1', start: at, end: at + 8 });
+    return out;
+  }
+
+  /** The box: a caret at the end of the text, the parser, and what is decided about words. */
+  function box(initial: string) {
+    let text = initial;
+    let words = NO_WORDS;
+    let streak: DeleteStreak | null = null;
+    const settle = () => {
+      const all = read(text);
+      const seen = () => all.filter((s) => !words.ignored.includes(s.key));
+      const carried = carryStreak(words, streak, all);
+      if (carried !== words) words = carried;
+      words = pruneWords(words, all as ParseSpan[]);
+      return seen().map((s) => s.key);
+    };
+    settle();
+    return {
+      get text() {
+        return text;
+      },
+      backspace() {
+        const shown = read(text).filter((s) => !words.ignored.includes(s.key));
+        const r = pressBackspace(
+          { words, streak },
+          { text, selectionStart: text.length, selectionEnd: text.length, spans: shown },
+        );
+        words = r.words;
+        streak = r.streak;
+        if (r.deletes) text = text.slice(0, -1);
+        return settle();
+      },
+      type(c: string) {
+        text += c;
+        streak = null;
+        return settle();
+      },
+    };
+  }
+
+  it('keeps #Work as text, then deletes, and the shrinking word stays plain', () => {
+    const b = box('Call Bob #Work');
+    expect(b.backspace()).toEqual([]);
+    expect(b.text).toBe('Call Bob #Work');
+    expect(b.backspace()).toEqual([]);
+    expect(b.text).toBe('Call Bob #Wor');
+    expect(b.backspace()).toEqual([]);
+    expect(b.backspace()).toEqual([]);
+    expect(b.text).toBe('Call Bob #W');
+  });
+
+  it('reads the word again once a character is typed', () => {
+    const b = box('Call Bob #Work');
+    for (let i = 0; i < 3; i++) b.backspace();
+    expect(b.text).toBe('Call Bob #Wo');
+    expect(b.type('r')).toEqual(['list:#wor:1']);
+  });
+
+  it('does the same for a date word', () => {
+    const b = box('Pay rent tomorrow');
+    expect(b.backspace()).toEqual([]);
+    expect(b.text).toBe('Pay rent tomorrow');
+    expect(b.backspace()).toEqual([]);
+    expect(b.text).toBe('Pay rent tomorro');
+    expect(b.type('w')).toEqual(['date:tomorrow:1']);
+  });
+
+  it('un-recognises again after typing, not after a deletion', () => {
+    const b = box('Pay rent tomorrow');
+    b.backspace();
+    b.backspace();
+    b.type('w');
+    expect(b.backspace()).toEqual([]);
+    expect(b.text).toBe('Pay rent tomorrow');
+  });
+
+  it('a run of deletions through spaces goes on deleting', () => {
+    const b = box('Pay rent tomorrow x');
+    expect(b.backspace()).toEqual(['date:tomorrow:1']);
+    expect(b.text).toBe('Pay rent tomorrow ');
+    expect(b.backspace()).toEqual(['date:tomorrow:1']);
+    expect(b.text).toBe('Pay rent tomorrow');
+  });
+
+  it('carries the decision over to the word at the same place and kind only', () => {
+    const streak: DeleteStreak = { word: { kind: 'list', start: 9 } };
+    const known = [
+      { kind: 'list', key: 'list:#wor:1', start: 9, end: 13 },
+      { kind: 'list', key: 'list:#x:1', start: 20, end: 22 },
+      { kind: 'date', key: 'date:today:1', start: 9, end: 14 },
+    ];
+    expect(carryStreak(NO_WORDS, streak, known).ignored).toEqual(['list:#wor:1']);
+    expect(carryStreak(NO_WORDS, null, known)).toBe(NO_WORDS);
+  });
+});
+
+describe("isBackspaceEdit: a composing keyboard's ⌫", () => {
+  it('is one character gone right before the old caret', () => {
+    expect(isBackspaceEdit('Call #Work', 10, 'Call #Wor')).toBe(true);
+    expect(isBackspaceEdit('Call #Work', 6, 'Call Work')).toBe(true);
+    expect(isBackspaceEdit('a😀', 3, 'a')).toBe(true);
+  });
+
+  it('is not a swapped suggestion, typing, a selection, or nothing', () => {
+    expect(isBackspaceEdit('Call #Work', 10, 'Call #Wo')).toBe(false);
+    expect(isBackspaceEdit('Call #Work', 10, 'Call #Wirk')).toBe(false);
+    expect(isBackspaceEdit('Call #Work', 10, 'Call #Works')).toBe(false);
+    expect(isBackspaceEdit('Call #Work', 10, 'Call #Work')).toBe(false);
+    expect(isBackspaceEdit('Call #Work', 4, 'Call #Work')).toBe(false);
+    expect(isBackspaceEdit('Call #Work', 5, 'Call Work')).toBe(false);
+    expect(isBackspaceEdit('', 0, '')).toBe(false);
   });
 });

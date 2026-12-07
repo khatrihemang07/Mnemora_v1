@@ -81,13 +81,13 @@ export interface BackspaceInput {
   selectionEnd: number;
   /** The words that won, for this very text. */
   spans: Pick<ParseSpan, 'key' | 'end'>[];
-  /** The last ⌫ just un-recognised a word: this one deletes. */
+  /** The last edit was a deletion (a run of ⌫ is on): this ⌫ deletes. */
   justUnrecognised: boolean;
 }
 
 /**
  * The word ⌫ should keep as text instead of deleting a character: the caret is right after it, or
- * after the one space that follows it. The first ⌫ un-recognises; the second deletes as usual.
+ * after the one space that follows it, and the last edit was not a deletion.
  */
 export function backspaceTarget(i: BackspaceInput): string | null {
   if (i.justUnrecognised || i.selectionStart !== i.selectionEnd) return null;
@@ -96,6 +96,74 @@ export function backspaceTarget(i: BackspaceInput): string | null {
     (s) => s.end === caret || (s.end === caret - 1 && i.text[caret - 1] === ' '),
   );
   return hit?.key ?? null;
+}
+
+/**
+ * A run of ⌫ is on: every ⌫ deletes, and the word the first one kept as text (by kind and where
+ * it starts, as its text shrinks) stays plain. Typing, or moving the caret away, ends the run.
+ */
+export interface DeleteStreak {
+  word: { kind: string; start: number } | null;
+}
+
+export interface BackspaceState {
+  words: CaptureWords;
+  streak: DeleteStreak | null;
+}
+
+type BackspaceSpan = Pick<ParseSpan, 'kind' | 'key' | 'start' | 'end'>;
+
+/**
+ * What one ⌫ at the caret does. Typing before it: a recognised word the caret follows is kept as
+ * text and nothing is deleted. After a deletion (the run), it deletes and the run goes on.
+ */
+export function pressBackspace(
+  state: BackspaceState,
+  i: Omit<BackspaceInput, 'justUnrecognised' | 'spans'> & { spans: BackspaceSpan[] },
+): BackspaceState & { deletes: boolean } {
+  const key = backspaceTarget({ ...i, justUnrecognised: state.streak !== null });
+  const hit = key === null ? undefined : i.spans.find((s) => s.key === key);
+  if (hit) {
+    return {
+      words: ignoreWord(state.words, hit.key),
+      streak: { word: { kind: hit.kind, start: hit.start } },
+      deletes: false,
+    };
+  }
+  return { ...state, streak: state.streak ?? { word: null }, deletes: true };
+}
+
+/**
+ * A composing keyboard (Android) deletes by swapping the word it is composing: the edit is a ⌫ only
+ * when the new text is the old one with exactly one character gone right before the old caret. A
+ * shorter suggestion swapped in is not.
+ */
+export function isBackspaceEdit(before: string, caret: number, after: string): boolean {
+  for (const n of [1, 2]) {
+    const from = caret - n;
+    if (from < 0 || caret > before.length) continue;
+    const gone = before.slice(from, caret);
+    // Two units are one character only as a surrogate pair.
+    if (n === 2 && !/^[\uD800-\uDBFF][\uDC00-\uDFFF]$/.test(gone)) continue;
+    if (after === before.slice(0, from) + before.slice(caret)) return true;
+  }
+  return false;
+}
+
+/**
+ * While a run of ⌫ shrinks a word kept as text, the shrunk word has a new key: keep it as text too.
+ * The word is the one of the same kind that starts in the same place.
+ */
+export function carryStreak(
+  words: CaptureWords,
+  streak: DeleteStreak | null,
+  known: BackspaceSpan[],
+): CaptureWords {
+  const w = streak?.word;
+  if (!w) return words;
+  return known
+    .filter((s) => s.kind === w.kind && s.start === w.start)
+    .reduce((acc, s) => ignoreWord(acc, s.key), words);
 }
 
 // --- #List suggestions -----------------------------------------------------------------------------
