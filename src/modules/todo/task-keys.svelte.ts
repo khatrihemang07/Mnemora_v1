@@ -49,7 +49,8 @@ export function inSheetScope(target: EventTarget | null): boolean {
   return !overlay || overlay.querySelector('[data-task-sheet]') !== null;
 }
 
-const OVERLAYS = '[role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"]';
+const OVERLAYS =
+  '[role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"], [data-popover-content][data-state="open"]';
 
 /**
  * Whether a menu, picker or Dialog is open (ADR 0011). With the Task sheet open, the sheet is itself

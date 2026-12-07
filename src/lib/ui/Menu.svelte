@@ -48,7 +48,11 @@
     label: string;
     /** A small title above the items, for a menu that picks one of several. */
     heading?: string;
-    side?: 'top' | 'bottom';
+    side?: 'top' | 'bottom' | 'right' | 'left';
+    /** Least distance kept from the window edge. */
+    edge?: number;
+    /** Positions the menu against this element (to its `side`) while `anchor` still says where focus returns. */
+    beside?: HTMLElement | null;
     /** Where focus goes on dismissal when the anchor is a point rather than an element. */
     returnFocus?: HTMLElement | null;
   }
@@ -59,6 +63,8 @@
     label,
     heading,
     side = 'bottom',
+    edge = 8,
+    beside = null,
     returnFocus = null,
   }: Props = $props();
 
@@ -86,14 +92,15 @@
 
   // Bits positions against anything that can measure itself; a point is a zero-size rectangle.
   const measurable = $derived(
-    anchor === null
+    beside ??
+      (anchor === null
       ? null
       : anchor instanceof HTMLElement
         ? anchor
         : {
             getBoundingClientRect: () =>
               DOMRect.fromRect({ x: anchor.x, y: anchor.y, width: 0, height: 0 }),
-          },
+          }),
   );
 
   function onCloseAutoFocus(e: Event) {
@@ -110,8 +117,9 @@
       {side}
       align="start"
       sideOffset={4}
-      collisionPadding={8}
+      collisionPadding={edge}
       aria-label={label}
+      data-bare
       {onCloseAutoFocus}
       onInteractOutside={(e) => !settled && e.preventDefault()}
       class="z-50 min-w-48 rounded-md bg-pop p-1.25 text-sm leading-normal shadow-pop outline-none"

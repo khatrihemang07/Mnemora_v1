@@ -95,8 +95,4 @@ export const todoManifest: ModuleManifest = {
     icon: SquareCheckBig,
     component: () => import('./TodoSettings.svelte'),
   },
-  navTree: {
-    tree: () => import('./TodoTree.svelte'),
-    flyout: () => import('./TodoFlyout.svelte'),
-  },
 };

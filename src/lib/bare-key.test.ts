@@ -95,6 +95,13 @@ describe('overlayOpenIn', () => {
       };
       expect(overlayOpenIn(doc), role).toBe(true);
     }
+    // Bits' popover panel carries no role: its open content marker counts.
+    expect(
+      overlayOpenIn({
+        querySelector: (s: string) =>
+          s.includes('[data-popover-content][data-state="open"]') ? {} : null,
+      }),
+    ).toBe(true);
     expect(overlayOpenIn({ querySelector: () => null })).toBe(false);
   });
 });

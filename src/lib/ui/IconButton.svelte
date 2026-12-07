@@ -16,6 +16,8 @@
     tooltipSide?: 'top' | 'right' | 'bottom' | 'left';
     /** Bind to anchor a popover to the button. */
     ref?: HTMLButtonElement | null;
+    /** `false`: no hover tooltip (a button inside a panel, where the tooltip would eat the first Esc). */
+    tooltip?: boolean;
   }
   let {
     icon: Icon,
@@ -26,6 +28,7 @@
     size = 'md',
     tooltipSide = 'bottom',
     ref = $bindable(null),
+    tooltip = true,
     class: cls = '',
     ...rest
   }: Props = $props();
@@ -46,19 +49,27 @@
   const glyph = $derived(size === 'xs' ? 'size-3.5' : 'size-4');
 </script>
 
-<Tooltip {label} {shortcut} side={tooltipSide}>
-  {#snippet trigger({ props })}
-    <button
-      bind:this={ref}
-      type="button"
-      {...props}
-      style={variant === 'solid' ? `--icon-hue: var(${hue})` : undefined}
-      {...rest}
-      aria-label={label}
-      class="inline-flex items-center justify-center {variant === 'solid' ? '' : 'hover:text-ink hover:bg-hover'} cursor-pointer select-none
-        transition-[transform,background-color,color] duration-(--dur) ease-out active:scale-[0.96] disabled:opacity-50 {dim} {look} {cls}"
-    >
-      <Icon class={glyph} />
-    </button>
-  {/snippet}
-</Tooltip>
+{#snippet button(props: Record<string, unknown>)}
+  <button
+    bind:this={ref}
+    type="button"
+    {...props}
+    style={variant === 'solid' ? `--icon-hue: var(${hue})` : undefined}
+    {...rest}
+    aria-label={label}
+    class="inline-flex items-center justify-center {variant === 'solid' ? '' : 'hover:text-ink hover:bg-hover'} cursor-pointer select-none
+      transition-[transform,background-color,color] duration-(--dur) ease-out active:scale-[0.96] disabled:opacity-50 {dim} {look} {cls}"
+  >
+    <Icon class={glyph} />
+  </button>
+{/snippet}
+
+{#if tooltip}
+  <Tooltip {label} {shortcut} side={tooltipSide}>
+    {#snippet trigger({ props })}
+      {@render button(props)}
+    {/snippet}
+  </Tooltip>
+{:else}
+  {@render button({})}
+{/if}

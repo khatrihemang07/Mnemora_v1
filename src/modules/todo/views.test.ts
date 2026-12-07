@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  activeDesktopSegment,
   activeSegment,
   addPlaceFor,
   DEFAULT_VIEW,
+  desktopViewWalk,
+  listsMenuState,
   listView,
   SMART_VIEWS,
   sameView,
@@ -126,5 +129,71 @@ describe('visibleOn', () => {
     expect(visibleOn(listView('a'), t(null, 'b'), today)).toBe(false);
     expect(visibleOn(smartView('all'), t('2026-12-01', 'b'), today)).toBe(true);
     expect(visibleOn(smartView('done'), t(null), today)).toBe(false);
+  });
+});
+
+describe('the Mac view walk', () => {
+  it('runs Inbox, Today, Upcoming, All, Done, then the Lists in order', () => {
+    expect(desktopViewWalk(['a', 'b'])).toEqual([
+      smartView('inbox'),
+      smartView('today'),
+      smartView('upcoming'),
+      smartView('all'),
+      smartView('done'),
+      listView('a'),
+      listView('b'),
+    ]);
+  });
+
+  it('is what swipedView follows on the desktop, stopping at both ends', () => {
+    const lists = ['a'];
+    expect(swipedView(smartView('inbox'), 1, lists, 'desktop')).toEqual(smartView('today'));
+    expect(swipedView(smartView('today'), -1, lists, 'desktop')).toEqual(smartView('inbox'));
+    expect(swipedView(smartView('done'), 1, lists, 'desktop')).toEqual(listView('a'));
+    expect(swipedView(smartView('inbox'), -1, lists, 'desktop')).toBeNull();
+    expect(swipedView(listView('a'), 1, lists, 'desktop')).toBeNull();
+    expect(swipedView(listView('gone'), 1, lists, 'desktop')).toBeNull();
+  });
+
+  it('keeps the phone order by default', () => {
+    expect(swipedView(smartView('today'), 1, [])).toEqual(smartView('upcoming'));
+  });
+});
+
+describe('the desktop bar', () => {
+  const lists = [
+    { id: 'h', name: 'Home', emoji: '🏠' },
+    { id: 'w', name: 'Work', emoji: null },
+  ];
+
+  it('lights the segment of a smart view and leaves the Lists button plain', () => {
+    expect(activeDesktopSegment(smartView('upcoming'))).toBe('upcoming');
+    expect(listsMenuState(smartView('upcoming'), lists)).toEqual({
+      active: false,
+      label: 'Lists',
+      emoji: null,
+    });
+  });
+
+  it('lights no segment and shows the open List on the button', () => {
+    expect(activeDesktopSegment(listView('h'))).toBeNull();
+    expect(listsMenuState(listView('h'), lists)).toEqual({
+      active: true,
+      label: 'Home',
+      emoji: '🏠',
+    });
+    expect(listsMenuState(listView('w'), lists)).toEqual({
+      active: true,
+      label: 'Work',
+      emoji: null,
+    });
+  });
+
+  it('falls back to plain "Lists" for a List that is gone', () => {
+    expect(listsMenuState(listView('x'), lists)).toEqual({
+      active: false,
+      label: 'Lists',
+      emoji: null,
+    });
   });
 });

@@ -33,8 +33,6 @@ export const commands = {
 	deviceGet: () => __TAURI_INVOKE<DeviceSettings>("device_get"),
 	/**  Remembers the sidebar layout. Width is clamped to the allowed range. */
 	deviceSetSidebar: (width: number, rail: boolean) => typedError<null, AppError>(__TAURI_INVOKE("device_set_sidebar", { width, rail })),
-	/**  Remembers whether Todo's views and Lists are unfolded under "Todo" in the sidebar. */
-	deviceSetTodoOpen: (open: boolean) => typedError<null, AppError>(__TAURI_INVOKE("device_set_todo_open", { open })),
 	/**  Changes the log level immediately and remembers it. */
 	deviceSetLogLevel: (level: string) => typedError<null, AppError>(__TAURI_INVOKE("device_set_log_level", { level })),
 	/**  Turns spellcheck in every text field on or off, and remembers it on this device. */
@@ -2280,12 +2278,6 @@ export type SidebarState = {
 	width?: number,
 	/**  Collapsed to the icon rail. */
 	rail?: boolean,
-	/**
-	 *  The Todo views and Lists under "Todo" are unfolded. Entering and leaving Todo set it;
-	 *  clicking the Todo row or its chevron flips it; it is restored as left. None: never chosen,
-	 *  so the tree follows the page (unfolded when the app opens in Todo).
-	 */
-	todo_open?: boolean | null,
 };
 
 /**  What the sidebar shows: the Inbox count and every List, first to last. */

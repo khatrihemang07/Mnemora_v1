@@ -169,7 +169,7 @@ export async function installMock() {
   // Activity's filters and explainer stay across a reload, as they do on a real device.
   Object.assign(values, loadKept(localStorage));
   const device: DeviceSettings = {
-    sidebar: { width: 248, rail: false, todo_open: null },
+    sidebar: { width: 248, rail: false },
     log_level: 'info',
     spellcheck: true,
     look: {},
@@ -476,9 +476,6 @@ export async function installMock() {
             width: Math.min(360, Math.max(200, a.width as number)),
             rail: a.rail as boolean,
           };
-          return null;
-        case 'device_set_todo_open':
-          device.sidebar = { ...device.sidebar, todo_open: a.open === true };
           return null;
         case 'device_set_log_level': {
           const level = String(a.level).toLowerCase();

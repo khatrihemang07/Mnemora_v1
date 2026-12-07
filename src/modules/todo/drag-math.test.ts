@@ -4,6 +4,7 @@ import {
   insertIndex,
   isSamePlace,
   neighboursAt,
+  pointInBox,
   type RowBox,
   stepNeighbours,
 } from './drag-math';
@@ -72,5 +73,18 @@ describe('scrolling while dragging', () => {
     expect(Math.abs(autoScrollSpeed(30, 0, 600))).toBeLessThan(
       Math.abs(autoScrollSpeed(5, 0, 600)),
     );
+  });
+});
+
+describe('pointInBox', () => {
+  const box = { left: 100, right: 500, top: 50, bottom: 450 };
+  it('is true inside the box and on its edges', () => {
+    expect(pointInBox(300, 200, box)).toBe(true);
+    expect(pointInBox(100, 50, box)).toBe(true);
+  });
+  it('is false over the bar above, beside or below it', () => {
+    expect(pointInBox(300, 20, box)).toBe(false);
+    expect(pointInBox(50, 200, box)).toBe(false);
+    expect(pointInBox(300, 460, box)).toBe(false);
   });
 });

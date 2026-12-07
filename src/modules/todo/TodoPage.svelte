@@ -1,12 +1,16 @@
 <!--
   TodoPage: Todo's single route. The view (Inbox, Today, Upcoming, All, Done or a List) is held in
-  Todo's own state, set from the sidebar tree; this shows the one that is current. Search (the top
+  Todo's own state, set from the desktop bar (or the phone's segments); this shows the one that is current. Search (the top
   bar's button, ⌘F, or ⌘K) lays its results over the view, which stays mounted underneath. The open
   Task's sheet (`?task=‹id›`) and the "steps still open" question live here too, and so does the
   desktop key map: every key goes through the one reducer in task-keymap.ts, which says what it
   means for the Task with the focus ring or the open sheet's Task (never the one under the pointer); the
   keys stay out of text fields, menus and Dialogs. Tasks are dragged by their rows (see
   drag.svelte.ts); the layer that floats above the page while one is held lives here.
+  On the desktop the bar under the title (`TodoBar`: the segments and the "Lists ▾" menu) sits above
+  the scroller, so it stays put and can take a dragged Task from anywhere in a long view; a
+  horizontal wheel swipe (trackpad, Magic Mouse, Shift+scroll) over the page walks the views in the
+  bar's order, Lists last, stopping at both ends (the sidebar's wheel changes Module instead).
   On a phone this is also where the chrome lives: the segments pinned under the large title, the
   Lists sheet behind ☰, the swipe that walks Today, Upcoming, Inbox, All, Done and then each List
   (from the title, the segment bar, a group header or empty space; rows keep their own sideways
@@ -20,6 +24,7 @@
   import { lightTick } from '../../lib/haptic';
   import { keyboard } from '../../lib/keyboard.svelte';
   import { viewSwipeStep } from '../../lib/swipe';
+  import { wheelNav } from '../../lib/wheel-nav';
   import { addDays } from '../../lib/ui/calendar';
   import { phoneFab } from '../../lib/ui/sheet-open.svelte';
   import { pageHeader } from '../../lib/ui/page-header.svelte';
@@ -56,6 +61,7 @@
   import TaskSheet from './TaskSheet.svelte';
   import { taskSheet } from './task-sheet.svelte';
   import TodayPage from './TodayPage.svelte';
+  import TodoBar from './TodoBar.svelte';
   import TodoSearch from './TodoSearch.svelte';
   import UpcomingPage from './UpcomingPage.svelte';
   import { addPlaceFor, smartView, swipedView } from './views';
@@ -146,6 +152,13 @@
     lightTick();
     todoNav.swipeTo(next, step);
   };
+
+  /** A wheel swipe over the page: one view along the Mac's walk, sliding in from that side. */
+  function wheelStep(step: -1 | 1) {
+    const listIds = (sidebar.data?.lists ?? []).map((l) => l.list.id);
+    const next = swipedView(todoNav.view, step, listIds, 'desktop');
+    if (next) todoNav.swipeTo(next, step);
+  }
 
   /** The + button: the capture box in a bottom sheet, for the place this view stands for. */
   function addHere() {
@@ -280,11 +293,20 @@
   <PhoneSegments onmore={() => (listsOpen = true)} moreOpen={listsOpen} />
 {/snippet}
 
-<div class="relative h-full">
+<div
+  class="relative flex h-full flex-col"
+  use:wheelNav={{ area: 'todo', onstep: wheelStep, enabled: () => !viewport.isPhone && !todoSearch.active }}
+>
+  {#if !viewport.isPhone}
+    <div class="shrink-0 px-(--pad) pt-(--page-top)" inert={todoSearch.active}>
+      <div class="page-column"><TodoBar /></div>
+    </div>
+  {/if}
   <div
     bind:this={scroller}
     data-task-scope="view"
-    class="selectable h-full overflow-y-auto px-(--pad) pt-(--page-top) pb-(--pad) phone:pb-24 phone:[scrollbar-width:none]"
+    data-wheel-pass
+    class="selectable min-h-0 flex-1 overflow-y-auto px-(--pad) pb-(--pad) phone:pt-(--page-top) phone:pb-24 phone:[scrollbar-width:none]"
     inert={todoSearch.active}
     aria-hidden={todoSearch.active}
     style:touch-action="pan-y"

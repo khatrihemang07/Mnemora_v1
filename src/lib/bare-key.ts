@@ -49,10 +49,11 @@ export function bareKeyFires(e: BareKeyEvent, key: string, scene: BareKeyScene):
   return !scene.overlayOpen && !isTypingTarget(scene.target);
 }
 
-/** Whether anything modal is open in `doc`: a Dialog, an alert Dialog, a menu or a listbox. */
+/** Whether anything modal is open in `doc`: a Dialog, an alert Dialog, a menu, a listbox or an open popover. */
 export const overlayOpenIn = (doc: Pick<Document, 'querySelector'>): boolean =>
-  doc.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]') !==
-  null;
+  doc.querySelector(
+    '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [data-popover-content][data-state="open"]',
+  ) !== null;
 
 /** A chord ends when its second key is slower than this (Todo's G chord uses the same). */
 export const CHORD_MS = 1500;
