@@ -24,7 +24,7 @@
   import { viewport } from '../lib/viewport.svelte';
   import { useEnabledModules } from './enabled.svelte';
   import { moduleMemory } from './module-memory.svelte';
-  import { activeModuleId, moduleWalk } from './phone-tabs';
+  import { activeModuleId, moduleWalk, visibleTabs } from './phone-tabs';
   import { router } from './router';
 
   interface Props {
@@ -42,8 +42,10 @@
   const settings = createQuery(() => settingsQuery);
   const enabled = useEnabledModules();
   const entries = $derived(navEntries(enabled.list));
-  const tabIds = $derived(readCore(settings.data?.values).phoneTabs);
-  const walk = $derived(moduleWalk(tabIds, entries.map((e) => e.id)));
+  const ids = $derived(entries.map((e) => e.id));
+  // The same tabs the bar shows (unknown Modules dropped, at most four), so the walk matches it.
+  const tabIds = $derived(visibleTabs(readCore(settings.data?.values).phoneTabs, ids));
+  const walk = $derived(moduleWalk(tabIds, ids));
   const currentId = $derived(activeModuleId(router.pathname, entries));
   const at = $derived(currentId === undefined ? -1 : walk.indexOf(currentId));
   const entryOf = (id: string | undefined): NavEntry | undefined => entries.find((e) => e.id === id);
@@ -54,6 +56,8 @@
   /** The pages in the track, each fixed to a side (-1 left, 0 centre, 1 right). Null while idle: just the current page. */
   let shown = $state<{ id: string; side: -1 | 0 | 1 }[] | null>(null);
   const slots = $derived(shown ?? [{ id: currentId ?? '', side: 0 as const }]);
+  /** The idle centre page is always live, even when no Module owns the path (it then draws the router's address). */
+  const isLive = (id: string) => id === currentId || (currentId === undefined && id === '');
 
   /** Where a neighbour's page stands while it is previewed: its Module's last place. */
   function previewAddress(id: string) {
@@ -83,6 +87,10 @@
   let raf = 0;
   let clickGuardUntil = 0;
 
+  /** The easing token, read like `--dur` so Reduce motion and theme changes reach the settle. */
+  const settleEasing = () =>
+    getComputedStyle(document.documentElement).getPropertyValue('--ease').trim() || 'ease-out';
+
   const settleMs = () =>
     (Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dur')) || 0) *
     SETTLE_DURS;
@@ -104,7 +112,7 @@
     if (ms > 0 && x !== offset) {
       const a = track.animate(
         [{ transform: `translate3d(${offset}px,0,0)` }, { transform: `translate3d(${x}px,0,0)` }],
-        { duration: ms, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', fill: 'forwards' },
+        { duration: ms, easing: settleEasing(), fill: 'forwards' },
       );
       try {
         await a.finished;
@@ -175,6 +183,8 @@
   }
 
   function onpointerdown(e: PointerEvent) {
+    // A first finger starts afresh: an id whose release was never seen must not outlive it.
+    if (e.isPrimary) down.clear();
     down.add(e.pointerId);
     if (down.size > 1) return abort();
     if (e.pointerType !== 'touch' || !viewport.isPhone || settling) return;
@@ -215,6 +225,11 @@
     if (e.pointerId === pointer) abort();
   }
 
+  /** Releases anywhere (even outside the pager, or after capture moved) keep `down` honest. */
+  function onwindowrelease(e: PointerEvent) {
+    down.delete(e.pointerId);
+  }
+
   function onclickcapture(e: MouseEvent) {
     if (performance.now() >= clickGuardUntil) return;
     e.preventDefault();
@@ -234,7 +249,7 @@
   });
 </script>
 
-<svelte:window {onpopstate} />
+<svelte:window {onpopstate} onpointerupcapture={onwindowrelease} onpointercancelcapture={onwindowrelease} />
 
 <div
   bind:this={wrapper}
@@ -249,7 +264,7 @@
   <main class="flex min-h-0 flex-1 flex-col overflow-x-clip pt-[env(safe-area-inset-top)]">
     <div bind:this={track} class="relative min-h-0 flex-1">
       {#each slots as s (s.id)}
-        {@const live = s.id === currentId}
+        {@const live = isLive(s.id)}
         {@const addr = live ? null : previewAddress(s.id)}
         {@const pathname = addr ? addr.pathname : router.pathname}
         <div
@@ -263,7 +278,7 @@
             {@const fade = untrack(() => live)}
             <div class="h-full {fade ? 'route-fade' : ''}">
               <PageView
-                moduleId={s.id}
+                moduleId={s.id || undefined}
                 {pathname}
                 search={addr ? addr.search : router.search}
                 active={live}

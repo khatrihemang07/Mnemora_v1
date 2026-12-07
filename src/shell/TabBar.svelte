@@ -7,6 +7,7 @@
   import Ellipsis from '~icons/lucide/ellipsis';
   import { navEntries, type PhoneTabActions } from '../lib/router';
   import { LongPress } from '../lib/long-press';
+  import { claimGesture } from '../lib/pager-guard';
   import { readCore } from '../lib/settings/core';
   import { settingsQuery } from '../lib/settings/queries';
   import Sheet from '../lib/ui/Sheet.svelte';
@@ -35,9 +36,11 @@
   // A long-press on a tab runs the Module's action; the tap that ends it must not also navigate.
   let held = false;
   let pressing: PhoneTabActions | undefined;
+  let pressedEl: Element | null = null;
   const press = new LongPress({
     onpress: () => {
       held = true;
+      claimGesture(pressedEl);
       pressing?.onLongPress?.(moduleContext);
     },
   });
@@ -74,6 +77,7 @@
         held = false;
         if (!e.manifest.phoneTab?.onLongPress || !touchLike(ev)) return;
         pressing = e.manifest.phoneTab;
+        pressedEl = ev.currentTarget as Element;
         press.start(ev.clientX, ev.clientY);
       }}
       onpointermove={(ev) => press.move(ev.clientX, ev.clientY)}

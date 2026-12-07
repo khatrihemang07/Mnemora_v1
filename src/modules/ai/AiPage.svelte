@@ -186,9 +186,16 @@
     else newConversation();
   });
 
+  // Runs seen before this page came on screen are not in the saved Conversation's live state any
+  // more. A neighbour mounted by the pager becomes active without a remount, so this follows the flag.
+  let wasActive = false;
+  $effect(() => {
+    const now = slot.active;
+    if (now && !wasActive) liveRuns.clear();
+    wasActive = now;
+  });
+
   onMount(() => {
-    // Runs seen before this page opened are not in the saved Conversation's live state any more.
-    if (slot.active) liveRuns.clear();
     let stopListening: (() => void) | undefined;
     let disposed = false;
     void events.aiRunEvent

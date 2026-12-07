@@ -21,6 +21,7 @@
   import type { Entry } from '../../lib/ipc/bindings';
   import { tick } from 'svelte';
   import { LongPress } from '../../lib/long-press';
+  import { claimGesture } from '../../lib/pager-guard';
   import type { TimeFormat } from '../../lib/time/format';
   import DatePicker from '../../lib/ui/DatePicker.svelte';
   import IconButton from '../../lib/ui/IconButton.svelte';
@@ -130,7 +131,12 @@
   }
 
   // Where the platform has no context menu for touch, a long-press stands in for it.
-  const press = new LongPress({ onpress: (x, y) => openMenu({ x, y }) });
+  const press = new LongPress({
+    onpress: (x, y) => {
+      claimGesture(row);
+      openMenu({ x, y });
+    },
+  });
   const touchLike = (e: PointerEvent) => e.pointerType === 'touch' || e.pointerType === 'pen';
 
   /** Links and checkboxes keep their own click; so does selecting text with the mouse. */

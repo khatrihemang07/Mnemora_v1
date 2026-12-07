@@ -23,6 +23,7 @@
   import { stepsByQuestion, withoutCitations } from './activity';
   import type { BannerAction } from './failure-banner';
   import FailureBanner from './FailureBanner.svelte';
+  import { claimGesture } from '../../lib/pager-guard';
   import { LONG_PRESS_MS, type Point, pressMovedTooFar } from './long-press';
   import { type LiveRun, runsUnder, unplacedRuns } from './run-state';
   import { saveQuestion } from './saved-actions';
@@ -76,10 +77,12 @@
     if (!viewport.isPhone) return;
     cancelHold();
     const start = { x: event.clientX, y: event.clientY };
+    const from = event.currentTarget instanceof Element ? event.currentTarget : null;
     hold = {
       id,
       start,
       timer: setTimeout(() => {
+        claimGesture(from);
         revealed = id;
         hold = null;
       }, LONG_PRESS_MS),

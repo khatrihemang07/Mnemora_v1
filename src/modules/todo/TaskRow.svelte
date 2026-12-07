@@ -43,7 +43,7 @@
   import { nextDue, repeatLabel } from '../../lib/ui/when-repeat';
   import { createQuery } from '@tanstack/svelte-query';
   import CaptureBox from './CaptureBox.svelte';
-  import { GESTURE_CLAIMED } from '../../lib/pager-guard';
+  import { claimGesture } from '../../lib/pager-guard';
   import { todoClock } from './clock.svelte';
   import { closedTime, isOverdue, nextText, rowDateLabel, taskRepeat, timePassed } from './dates';
   import ListGlyph from './ListGlyph.svelte';
@@ -257,7 +257,7 @@
   const touch = new RowTouch({
     onhold: (e) => {
       // A lifted row's release is the menu or the drop, never a Module swipe: tell the pager.
-      row?.dispatchEvent(new CustomEvent(GESTURE_CLAIMED, { bubbles: true }));
+      claimGesture(row);
       drag.armTouch(e, task, () => openMenu({ x: e.clientX, y: e.clientY }), draggable && isOpen);
     },
   });
