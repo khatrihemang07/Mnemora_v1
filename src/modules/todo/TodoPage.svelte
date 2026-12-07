@@ -23,7 +23,7 @@
   import { keyboard } from '../../lib/keyboard.svelte';
   import { addDays } from '../../lib/ui/calendar';
   import { phoneFab } from '../../lib/ui/sheet-open.svelte';
-  import { pageHeader } from '../../lib/ui/page-header.svelte';
+  import { usePageSlot } from '../../lib/router';
   import { viewport } from '../../lib/viewport.svelte';
   import { clock } from '../../lib/time/clock.svelte';
   import { createQuery } from '@tanstack/svelte-query';
@@ -66,6 +66,7 @@
   // from it, so midnight rolls them over without any polling of ours.
   onDestroy(clock.subscribe());
   followCoreSettings();
+  const slot = usePageSlot();
 
   const view = $derived(todoNav.view);
 
@@ -97,7 +98,7 @@
   // The segments sit under each page's large title, so the title row asks for them (see PageHeader).
   $effect(() => {
     if (!viewport.isPhone || todoSearch.active) return;
-    return pageHeader.setPhoneBar(segments);
+    return slot.setPhoneBar(segments);
   });
 
   // Toasts keep clear of the + button while it shows.

@@ -18,6 +18,9 @@ export type {
   TopBarActionLoader,
   TopBarActionProps,
 } from './manifest';
-export { default as RouterOutlet } from './RouterOutlet.svelte';
+export { cachedPage, loadPage } from './page-cache';
+export { PageSlot, providePageSlot, usePageSlot } from './page-slot.svelte';
+export { default as PageView } from './PageView.svelte';
+export { default as RouterRoot } from './RouterRoot.svelte';
 export type { NavEntry } from './routes';
 export { buildRoutes, navEntries } from './routes';

@@ -16,6 +16,7 @@ export const aiManifest: ModuleManifest = {
   activityKinds: aiActivityKinds,
   activityRestore: aiActivityRestore,
   routes: [{ path: '/ai', component: () => import('./AiPage.svelte') }],
+  resumeParams: ['conversation'],
   nav: { order: 40 },
   defaultEnabled: false,
   // A row of Activity opens its Conversation: mnemora://ai?conversation=‹id›.

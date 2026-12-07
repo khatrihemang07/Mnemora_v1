@@ -6,7 +6,7 @@
   import { createQuery } from '@tanstack/svelte-query';
   import PanelLeft from '~icons/lucide/panel-left';
   import Search from '~icons/lucide/search';
-  import { RouterOutlet } from '../lib/router';
+  import { navEntries, PageView, RouterRoot } from '../lib/router';
   import { moduleContext } from './module-context';
   import {
     bareKeyFires,
@@ -32,6 +32,7 @@
   import ModuleOverlays from './ModuleOverlays.svelte';
   import { modules } from './registry';
   import { router } from './router';
+  import { activeModuleId } from './phone-tabs';
   import Sidebar from './Sidebar.svelte';
   import { paletteItemsFor, runShortcut } from './shell-commands';
   import { shell } from './shell-state.svelte';
@@ -53,6 +54,8 @@
   const moduleActions = $derived(
     pageHeader.current?.moduleActions ? topBarActions(enabled.list, router.pathname) : [],
   );
+
+  const moduleId = $derived(activeModuleId(router.pathname, navEntries(enabled.list)));
 
   // A disabled Module's URL (bookmark, history, a switch-off elsewhere) falls back to Home.
   $effect(() => {
@@ -90,13 +93,18 @@
 <svelte:window onkeydown={onKeydown} />
 
 <TooltipProvider>
+  <RouterRoot />
   <div
     class="flex h-full flex-col bg-bg text-ink {viewport.isPhone ? 'pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]' : ''}"
     style:padding-bottom={viewport.isPhone && keyboard.open ? `${keyboard.inset}px` : undefined}
   >
     {#if viewport.isPhone}
       <main class="min-h-0 flex-1 pt-[env(safe-area-inset-top)]">
-        <RouterOutlet pathname={router.pathname} />
+        {#key router.pathname}
+  <div class="h-full route-fade">
+    <PageView {moduleId} pathname={router.pathname} search={router.search} active />
+  </div>
+{/key}
       </main>
       {#if !keyboard.open}<TabBar />{/if}
     {:else if shell.layoutReady}
@@ -162,7 +170,11 @@
               {/snippet}
             </TitleBar>
             <main class="min-h-0 flex-1">
-              <RouterOutlet pathname={router.pathname} />
+              {#key router.pathname}
+  <div class="h-full route-fade">
+    <PageView {moduleId} pathname={router.pathname} search={router.search} active />
+  </div>
+{/key}
             </main>
           </div>
         {/snippet}

@@ -1,0 +1,68 @@
+import { getContext, setContext, type Snippet } from 'svelte';
+import { urlParam } from './url-param';
+
+const KEY = Symbol('page-slot');
+
+export interface PageSlotSource {
+  moduleId: () => string | undefined;
+  /** Whether this page is the one on screen (a neighbour mid-drag is not). */
+  active: () => boolean;
+  pathname: () => string;
+  /** The page's query, without the `?`. */
+  search: () => string;
+}
+
+/**
+ * What one page knows about the place it is drawn in. The Module pager can hold a neighbour's page
+ * beside the current one, so a page asks its slot, never the router, for its own address, and
+ * gates app-wide effects (the header, the + button, back guards) on `active`.
+ */
+export class PageSlot {
+  /** A bar the page pins under its large title on a phone (Todo's view segments). */
+  phoneBar = $state.raw<Snippet | null>(null);
+
+  constructor(private readonly source: PageSlotSource) {}
+
+  get moduleId(): string | undefined {
+    return this.source.moduleId();
+  }
+  get active(): boolean {
+    return this.source.active();
+  }
+  get pathname(): string {
+    return this.source.pathname();
+  }
+  get search(): string {
+    return this.source.search();
+  }
+
+  /** One query parameter of this page's own address; reactive. */
+  param(name: string): string | null {
+    return new URLSearchParams(this.search).get(name);
+  }
+
+  /** Pin `bar` under the phone title until the returned function runs. */
+  setPhoneBar(bar: Snippet): () => void {
+    this.phoneBar = bar;
+    return () => {
+      if (this.phoneBar === bar) this.phoneBar = null;
+    };
+  }
+}
+
+export function providePageSlot(slot: PageSlot): void {
+  setContext(KEY, slot);
+}
+
+/** Outside a page (tests, overlays): always active, reading the router's own address. */
+const detached = new PageSlot({
+  moduleId: () => undefined,
+  active: () => true,
+  pathname: () => window.location.pathname,
+  search: () => urlParam.toString(),
+});
+
+/** The slot of the page this component belongs to. Call during component setup. */
+export function usePageSlot(): PageSlot {
+  return getContext<PageSlot | undefined>(KEY) ?? detached;
+}
