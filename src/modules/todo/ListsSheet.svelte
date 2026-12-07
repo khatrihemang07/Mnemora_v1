@@ -19,6 +19,7 @@
   import type { ListEntry } from '../../lib/ipc/bindings';
   import { lightTick } from '../../lib/haptic';
   import { LongPress } from '../../lib/long-press';
+  import { useSpellcheck } from '../../lib/settings/spellcheck';
   import EmojiPicker from '../../lib/ui/EmojiPicker.svelte';
   import IconButton from '../../lib/ui/IconButton.svelte';
   import Menu, { type MenuAnchor, type MenuItem } from '../../lib/ui/Menu.svelte';
@@ -64,6 +65,7 @@
   let menuOpen = $state(false);
   let renaming = $state<string | null>(null);
   let emojiFor = $state<ListEntry | null>(null);
+  const spellcheck = useSpellcheck();
   let emojiOpen = $state(false);
   let deleting = $state<ListEntry | null>(null);
 
@@ -236,6 +238,7 @@
 <Menu bind:open={menuOpen} anchor={menu?.anchor ?? null} {items} label="List actions" />
 <Menu bind:open={sortOpen} anchor={sortButton} items={sortItems} label="Sort Lists" heading="Sort Lists by" />
 <EmojiPicker
+  spellcheck={spellcheck.on}
   bind:open={emojiOpen}
   anchor={null}
   value={emojiFor?.list.emoji ?? null}

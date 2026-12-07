@@ -246,8 +246,9 @@ Search lays its results over the page (which stays mounted underneath, inert) th
 - **Data folder**: changing it from the UI is deferred.
 - Phone Settings is a list that drills into one section with a Back button.
 - **Module sections**: a Module's `settingsSection` (label, icon, lazy component) is appended after the core sections, on the same draft, Save bar and leave guard, and drills in on phone.
-- **Preferences and Device settings together**: a Module section may mix both. Preferences go through the draft and SaveBar; a Device setting (the Journal's Spellcheck) saves at once through its own command, like the sidebar layout.
-- **Journal section (Z1)**: Page summaries (`Switch`, on) and Spellcheck (`Switch`, on, this device only). The column width is the app-wide Page width (see Page layout).
+- **Preferences and Device settings together**: a Module section may mix both. Preferences go through the draft and SaveBar; a Device setting (Spellcheck, in General) saves at once through its own command, like the sidebar layout.
+- **Journal section (Z1)**: Page summaries (`Switch`, on). The column width is the app-wide Page width (see Page layout).
+- **Spellcheck** (General, `Switch`, on, this device only): red underlines in every text field. Text fields keep keyboard suggestions and autocorrect on, except code boxes, the List name field and When fields. Never add `autocomplete="off"` to a text field that should suggest: Chromium turns it into no-suggestions on Android.
 - **Modules** section: one `Switch` per Module, bound to `core.disabled_modules` through the draft. Home and Settings are `required` and show a disabled, checked switch.
 
 ## Do

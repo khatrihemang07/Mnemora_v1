@@ -8,6 +8,7 @@
   import { onMount, untrack } from 'svelte';
   import Search from '~icons/lucide/search';
   import X from '~icons/lucide/x';
+  import { useSpellcheck } from '../../lib/settings/spellcheck';
   import { SEARCH_DEBOUNCE_MS } from '../../lib/timing';
   import type { SearchRange } from '../../lib/time/search-range';
   import type { WeekStart } from '../../lib/ui/calendar';
@@ -28,6 +29,7 @@
   }
   let { words, range, today, weekStart, onwords, onrange, onclose }: Props = $props();
 
+  const spellcheck = useSpellcheck();
   let fieldBox = $state<HTMLElement | null>(null);
   let typed = $state(untrack(() => words));
 
@@ -75,9 +77,9 @@
       bind:value={typed}
       label="Search Activity"
       placeholder="Search Activity"
-      autocomplete="off"
+      autocorrect="on"
       autocapitalize="off"
-      spellcheck={false}
+      spellcheck={spellcheck.on}
       enterkeyhint="search"
       style="padding-inline: 2.25rem"
     />

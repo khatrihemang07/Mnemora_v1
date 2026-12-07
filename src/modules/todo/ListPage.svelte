@@ -9,6 +9,7 @@
   import { createQuery } from '@tanstack/svelte-query';
   import EmptyLine from '../../lib/ui/EmptyLine.svelte';
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
+  import { useSpellcheck } from '../../lib/settings/spellcheck';
   import EmojiPicker from '../../lib/ui/EmojiPicker.svelte';
   import PageHeader from '../../lib/ui/PageHeader.svelte';
   import { canDrag, GROUP_OPTIONS } from './arrange';
@@ -46,6 +47,7 @@
   });
 
   let renaming = $state(false);
+  const spellcheck = useSpellcheck();
   let emojiOpen = $state(false);
   let emojiButton = $state<HTMLButtonElement | null>(null);
   let titleButton = $state<HTMLButtonElement | null>(null);
@@ -121,7 +123,7 @@
 <PageHeader title={list?.name ?? 'List'} {heading} moduleActions>
   {#snippet actions()}<TodoActions />{/snippet}
 </PageHeader>
-<EmojiPicker bind:open={emojiOpen} anchor={emojiButton} value={list?.emoji ?? null} onpick={pickEmoji} />
+<EmojiPicker spellcheck={spellcheck.on} bind:open={emojiOpen} anchor={emojiButton} value={list?.emoji ?? null} onpick={pickEmoji} />
 <div class="page-column">
   {#if page.isPending}
     <div class="flex flex-col gap-3 py-2">

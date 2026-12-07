@@ -84,7 +84,7 @@ pub fn device_set_log_level(state: State<'_, AppState>, level: String) -> Result
     state.device.update(|d| d.log_level = level)
 }
 
-/// Turns spellcheck in every text editor on or off, and remembers it on this device.
+/// Turns spellcheck in every text field on or off, and remembers it on this device.
 #[tauri::command]
 #[specta::specta]
 pub fn device_set_spellcheck(state: State<'_, AppState>, enabled: bool) -> Result<(), AppError> {

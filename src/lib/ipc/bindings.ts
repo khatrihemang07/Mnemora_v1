@@ -37,7 +37,7 @@ export const commands = {
 	deviceSetTodoOpen: (open: boolean) => typedError<null, AppError>(__TAURI_INVOKE("device_set_todo_open", { open })),
 	/**  Changes the log level immediately and remembers it. */
 	deviceSetLogLevel: (level: string) => typedError<null, AppError>(__TAURI_INVOKE("device_set_log_level", { level })),
-	/**  Turns spellcheck in every text editor on or off, and remembers it on this device. */
+	/**  Turns spellcheck in every text field on or off, and remembers it on this device. */
 	deviceSetSpellcheck: (enabled: boolean) => typedError<null, AppError>(__TAURI_INVOKE("device_set_spellcheck", { enabled })),
 	/**  Version, environment, folders and the OS account's first name. */
 	appInfo: () => __TAURI_INVOKE<AppInfo>("app_info"),
@@ -1059,7 +1059,7 @@ export type DeviceSettings = {
 	sidebar?: SidebarState,
 	/**  `tracing` level: error, warn, info, debug or trace. */
 	log_level?: string,
-	/**  Spellcheck in every text editor. Per device: input methods and dictionaries differ. */
+	/**  Spellcheck in every text field. Per device: input methods and dictionaries differ. */
 	spellcheck?: boolean,
 	/**  Theme, density, text size, reduce motion and phone tabs. */
 	look?: LookAndFeel,

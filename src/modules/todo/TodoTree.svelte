@@ -18,6 +18,7 @@
   import Trash2 from '~icons/lucide/trash-2';
   import type { ListEntry } from '../../lib/ipc/bindings';
   import type { NavTreeProps } from '../../lib/router';
+  import { useSpellcheck } from '../../lib/settings/spellcheck';
   import EmojiPicker from '../../lib/ui/EmojiPicker.svelte';
   import IconButton from '../../lib/ui/IconButton.svelte';
   import Menu, { type MenuAnchor, type MenuItem } from '../../lib/ui/Menu.svelte';
@@ -63,6 +64,7 @@
   let menu = $state<{ entry: ListEntry; anchor: MenuAnchor } | null>(null);
   let menuOpen = $state(false);
   let emojiFor = $state<ListEntry | null>(null);
+  const spellcheck = useSpellcheck();
   let emojiOpen = $state(false);
   let deleting = $state<ListEntry | null>(null);
   const rows = $state<Record<string, HTMLButtonElement | null>>({});
@@ -218,6 +220,7 @@
 <DragLayer kind="list" />
 
 <EmojiPicker
+  spellcheck={spellcheck.on}
   bind:open={emojiOpen}
   anchor={emojiFor ? (rows[emojiFor.list.id] ?? null) : null}
   value={emojiFor?.list.emoji ?? null}

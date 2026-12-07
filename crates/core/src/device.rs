@@ -211,7 +211,7 @@ pub struct DeviceSettings {
     pub sidebar: SidebarState,
     /// `tracing` level: error, warn, info, debug or trace.
     pub log_level: String,
-    /// Spellcheck in every text editor. Per device: input methods and dictionaries differ.
+    /// Spellcheck in every text field. Per device: input methods and dictionaries differ.
     pub spellcheck: bool,
     /// Theme, density, text size, reduce motion and phone tabs.
     pub look: LookAndFeel,

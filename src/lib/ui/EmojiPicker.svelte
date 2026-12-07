@@ -20,6 +20,8 @@
     title?: string;
     /** Where focus goes when the popover closes; the anchor by default. */
     restoreFocus?: () => void;
+    /** Red underlines in the search box; the caller passes the Device setting. */
+    spellcheck?: boolean;
   }
   let {
     open = $bindable(),
@@ -28,6 +30,7 @@
     onpick,
     title = 'Choose an emoji',
     restoreFocus,
+    spellcheck = true,
   }: Props = $props();
 
   let typed = $state('');
@@ -67,7 +70,9 @@
       bind:value={typed}
       label="Type or paste any emoji"
       placeholder="Type or paste any emoji"
-      autocomplete="off"
+      autocorrect="on"
+      autocapitalize="off"
+      {spellcheck}
       oninput={onTyped}
     />
     {#if value}

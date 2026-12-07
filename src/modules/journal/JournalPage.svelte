@@ -37,7 +37,8 @@
   import { interceptBack } from '../../lib/router';
   import { moduleContext } from '../../shell/module-context';
   import { useResolveConflict } from '../../shell/resolve-conflict.svelte';
-  import { deviceQuery, settingsQuery } from '../../lib/settings/queries';
+  import { settingsQuery } from '../../lib/settings/queries';
+  import { useSpellcheck } from '../../lib/settings/spellcheck';
   import EmptyState from '../../lib/ui/EmptyState.svelte';
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
   import IconButton from '../../lib/ui/IconButton.svelte';
@@ -102,14 +103,14 @@
   const core = $derived(readCore(settings.data?.values));
   const timeFormat = $derived(core.timeFormat);
   const prefs = $derived(readJournal(settings.data?.values));
-  const device = createQuery(() => deviceQuery);
+  const spellcheck = useSpellcheck();
 
   // Which Entry is open for editing, which editor the phone bar drives, and the slash menu formats.
   const editing = new Editing();
   editing.slashValues = () => slashValues(new Date(), core.dateFormat, core.timeFormat);
   provideEditing(editing);
   $effect(() => {
-    editing.spellcheck = device.data?.spellcheck ?? true;
+    editing.spellcheck = spellcheck.on;
   });
   // The shared clock ticks only while subscribed; `today` is a string, so it changes only at midnight.
   // Subscribed here, not in an effect, so `clock.now` is fresh before `today` is first read.
