@@ -14,7 +14,7 @@ All files live under `src/lib/` (the framework-free and Svelte-rune helpers shar
 |---|---|---|
 | Bare single keys (e.g. `Q`, later `N`) | `src/lib/bare-key.ts` | Should a letter shortcut fire right now? |
 | Press-and-hold | `src/lib/long-press.ts` | Has a touch rested long enough, without drifting? |
-| Swipes on rows, views and sheets | `src/lib/swipe.ts` | Which way did the finger go, and does it commit? |
+| Swipes on views and sheets | `src/lib/swipe.ts` | Which way did the finger go, and does it change view? |
 | On-screen keyboard | `src/lib/keyboard.svelte.ts` | How tall is the keyboard right now? |
 | Phone vs desktop layout | `src/lib/viewport.svelte.ts` | Is this a phone-sized window or a mobile OS? |
 | OS detection and labels | `src/lib/platform.ts` | Which OS, and what does ⌘ / Ctrl look like? |
@@ -124,15 +124,13 @@ All gesture thresholds are constants in one place:
 | Constant | Value | Used for |
 |---|---|---|
 | `AXIS_LOCK_PX` | 8 | Dead zone before the direction is decided |
-| `ROW_COMMIT_PX` | 72 | Sideways row swipe that commits |
-| `FLICK_MIN_PX` / `FLICK_PX_PER_MS` | 40 / 0.6 | Quick flick that commits short of the full distance |
-| `VIEW_SWIPE_PX` / `VIEW_SWIPE_MAX_DY_PX` | 60 / 45 | Swipe on the title or segment bar to change view |
+| `VIEW_SWIPE_PX` / `VIEW_SWIPE_MAX_DY_PX` | 60 / 45 | Swipe on the title, segment bar or a Task row to change view |
 | `SHEET_CLOSE_PX` | 110 | Pull-down that closes a sheet |
 
 Exports:
 
 - `viewSwipeStep(dx, dy)` (the listed component) returns `-1` (previous view, swiped right), `1` (next view, swiped left), or `0`. It requires the horizontal travel to be at least 60 px and the vertical drift to be at most 45 px.
-- Same file, not in the listed component set: `lockAxis` decides whether a gesture is sideways (`x`) or vertical (`y`, left to the browser to scroll); `rowOffset` gives the visual position of a dragged row (free up to 72 px, then resisted at 35 %, and locked towards a side that has no action); `rowSwipeOutcome` returns `'right'`, `'left'` or `null` on release; `sheetShouldClose` closes a sheet at 110 px or on a fast flick of at least 40 px.
+- Same file, not in the listed component set: `lockAxis` decides whether a gesture is sideways (`x`) or vertical (`y`, left to the browser to scroll); `sheetShouldClose` closes a sheet at 110 px or on a fast flick of at least 40 px.
 
 ```mermaid
 flowchart LR
@@ -140,9 +138,7 @@ flowchart LR
     Lock -- no --> Wait[Undecided]
     Lock -- yes --> Axis{Clearly sideways?}
     Axis -- no --> Scroll[Browser scrolls]
-    Axis -- yes --> Row{Row or view?}
-    Row -- row --> RowOut[rowSwipeOutcome: commit at 72 px or flick]
-    Row -- view --> ViewOut[viewSwipeStep: 60 px, max 45 px drift]
+    Axis -- yes --> ViewOut[viewSwipeStep: 60 px, max 45 px drift]
 ```
 
 ### 4. On-screen keyboard (`keyboard.svelte.ts`)

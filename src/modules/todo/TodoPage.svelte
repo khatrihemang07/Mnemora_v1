@@ -127,16 +127,20 @@
     untrack(() => scroller?.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' }));
   });
 
-  /** Where a sideways swipe on the title, segment bar, group header or empty space began. */
+  /** Where a sideways swipe on the title, segment bar, group header, a Task row or empty space began. */
   let swipeFrom: { x: number; y: number; id: number } | null = null;
-  /** Empty space: the scroller's own padding, the slide wrapper and a page's column, never a row. */
+  /** Controls inside a row keep their own touches: a swipe never starts on them. */
+  const ROW_CONTROLS = 'button, a, input, textarea, select, [role="checkbox"], [data-no-drag]';
+  /** Empty space: the scroller's own padding, the slide wrapper and a page's column. */
   const emptySpace = (t: Element) => t === scroller || t.matches('[data-view-slide], .page-column');
   const swipeStart = (e: PointerEvent) => {
     swipeFrom = null;
     if (e.pointerType === 'mouse' || !viewport.isPhone) return;
     const target = e.target as Element;
-    if (target.closest('[data-task-row], [data-no-view-swipe]')) return;
-    if (target.closest('[data-view-swipe]') || emptySpace(target)) {
+    if (target.closest('[data-no-view-swipe]')) return;
+    const inRow = target.closest('[data-task-row]') !== null;
+    if (inRow && target.closest(ROW_CONTROLS)) return;
+    if (inRow || target.closest('[data-view-swipe]') || emptySpace(target)) {
       swipeFrom = { x: e.clientX, y: e.clientY, id: e.pointerId };
     }
   };
