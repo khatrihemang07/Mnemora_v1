@@ -368,23 +368,19 @@ The desktop key map is one pure function, `reduceKey(state, event, scene, now)` 
 
 ## 9. Touch gestures
 
-`RowTouch` (in `row-touch.svelte.ts`) handles a finger on a Task row. It is attached to touch and pen only; mouse input is ignored.
+`RowTouch` (in `row-touch.svelte.ts`) handles a finger on a Task row. It is attached to touch and pen only; mouse input is ignored. It only reads the hold: a row has no sideways swipe of its own.
 
 ```mermaid
 flowchart TD
     D[pointer down on row] --> H{Hold long enough?}
     H -- yes, not moved --> LIFT[lifted = true<br/>onhold: menu on release<br/>or drag on move]
     H -- no --> M{Move}
-    M -- horizontal --> SW[row follows finger<br/>rowOffset]
-    M -- vertical --> SC[row stays put: page scrolls]
-    SW --> UP{Release}
-    UP -- swipe right --> R[onright: complete]
-    UP -- swipe left --> L[onleft: open When]
-    UP -- short --> NONE[no action]
+    M -- horizontal --> SW[hold cancelled, row untouched:<br/>TodoPage reads it as a view swipe]
+    M -- vertical --> SC[hold cancelled: page scrolls]
 ```
 
-- Swiping right completes the Task, and swiping left opens the When picker. `sides()` is read at the start of each touch, so only sides with something to do can be swiped.
-- A finished gesture (a swipe or a lifted hold) sets a short click guard (350 ms), so the click the browser sends afterwards does not open the Task.
+- A sideways swipe on a row changes the Todo view, exactly like one on the title (`swipeStart` in `TodoPage.svelte`; it refuses starts on the row's checkbox, buttons and `data-no-drag` controls). Completing uses the checkbox; When is in the Task sheet and the hold menu.
+- A finished gesture (a sideways swipe or a lifted hold) sets a short click guard (350 ms), so the click the browser sends afterwards does not open the Task. A lifted row's release does not reach the view swipe.
 - `RowTouch` hands a held finger to `DragController.armTouch`, so the same hold-then-move logic serves both dragging and the row menu.
 
 ---
@@ -489,7 +485,7 @@ Settings that affect Todo are read in one place and exposed as reactive state.
 | `prefs.svelte.ts`, `settings.ts` | Reactive preferences and typed settings |
 | `sidebar.svelte.ts` | Lists by id for chips and headings |
 | `drag.svelte.ts`, `drag-math` | Pointer drag of Tasks and Lists |
-| `row-touch.svelte.ts` | Touch swipe and hold on rows |
+| `row-touch.svelte.ts` | Touch hold on rows |
 | `task-keymap.ts` | Pure key reducer and focus ring rules |
 | `task-keys.svelte.ts` | Registry of mounted rows, sheet key scope |
 | `notes.ts` | Checklist counts, Tick all, note preview |

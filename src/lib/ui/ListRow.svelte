@@ -6,8 +6,8 @@
   and never across a heading (which is not a row). A virtual list wraps each row in its own box, so
   there pass `divided` (true: a hairline above this row; false: none) instead. `active` is the
   keyboard-selected row (Todo's ring, Activity's open History): the hover tint plus the same outline
-  focus shows. `padded={false}` leaves the inset padding to a child (a row that slides over a
-  backdrop). `interactive={false}` drops the hover tint (a row held open). `as` picks the element;
+  focus shows. `padded={false}` leaves the inset padding to a child (a row that pads
+  itself). `interactive={false}` drops the hover tint (a row held open). `as` picks the element;
   every other attribute (role, data-*, handlers, aria-*, class) passes through, and `ref` binds it.
 -->
 <script lang="ts">

@@ -42,8 +42,8 @@
   import { formatHm } from '../../lib/ui/when-time';
   import { nextDue, repeatLabel } from '../../lib/ui/when-repeat';
   import { createQuery } from '@tanstack/svelte-query';
-  import Undo2 from '~icons/lucide/undo-2';
   import CaptureBox from './CaptureBox.svelte';
+  import { ROW_LIFTED } from './row-touch.svelte';
   import { todoClock } from './clock.svelte';
   import { closedTime, isOverdue, nextText, rowDateLabel, taskRepeat, timePassed } from './dates';
   import ListGlyph from './ListGlyph.svelte';
@@ -252,14 +252,14 @@
     openMenu(e.clientX === 0 && e.clientY === 0 && row ? row : { x: e.clientX, y: e.clientY });
   }
 
-  // A finger: slide right to complete (or reopen), left for When; hold to lift the row, then lift
-  // the finger for the menu or move it to drag the row into place.
+  // A finger: hold to lift the row, then lift the finger for the menu or move it to drag the row
+  // into place. A sideways swipe is not the row's: it changes the Todo view (TodoPage).
   const touch = new RowTouch({
-    sides: () => ({ right: true, left: isOpen }),
-    onright: () => (isOpen ? ontick(task) : onuntick?.(task)),
-    onleft: () => (whenOpen = true),
-    onhold: (e) =>
-      drag.armTouch(e, task, () => openMenu({ x: e.clientX, y: e.clientY }), draggable && isOpen),
+    onhold: (e) => {
+      // A lifted row's release is the menu or the drop, never a view swipe: tell the page.
+      row?.dispatchEvent(new CustomEvent(ROW_LIFTED, { bubbles: true }));
+      drag.armTouch(e, task, () => openMenu({ x: e.clientX, y: e.clientY }), draggable && isOpen);
+    },
   });
   const touchLike = (e: PointerEvent) => e.pointerType === 'touch' || e.pointerType === 'pen';
 
@@ -276,21 +276,7 @@
     onsaved={() => quickEditing.stop()}
   />
 {:else}
-<ListRow padded={false} active={ringed} class="swipe phone:overflow-hidden">
-  {#if touch.dx !== 0}
-    <!-- What the slide reveals: Done on the left (Reopen for a closed Task), When on the right. -->
-    <div
-      aria-hidden="true"
-      class="absolute inset-y-0 flex w-1/2 items-center gap-1.5 px-4 text-sm font-semibold
-        {touch.dx > 0 ? 'left-0 bg-hue-todo text-on-accent' : 'right-0 justify-end bg-warning text-on-warning'}"
-    >
-      {#if touch.dx > 0}
-        {#if isOpen}<Check class="size-5" />Done{:else}<Undo2 class="size-5" />Reopen{/if}
-      {:else}
-        When<Calendar class="size-5" />
-      {/if}
-    </div>
-  {/if}
+<ListRow padded={false} active={ringed}>
 <div
   bind:this={row}
   role="presentation"
@@ -310,11 +296,8 @@
   onpointermove={(e) => touchLike(e) && touch.move(e)}
   onpointerup={(e) => touchLike(e) && touch.up(e)}
   onpointercancel={() => touch.cancel()}
-  style:transform={touch.dx !== 0 ? `translateX(${touch.dx}px)` : undefined}
-  style:transition-property={touch.following ? 'background-color' : undefined}
-  class="group grid grid-cols-[26px_1fr_auto] items-start gap-x-2 rounded-md px-2.5 py-2 transition-[background-color,transform] duration-(--dur) ease-out
+  class="group grid grid-cols-[26px_1fr_auto] items-start gap-x-2 rounded-md px-2.5 py-2 transition-[background-color] duration-(--dur) ease-out
     phone:grid-cols-[30px_1fr_auto] phone:py-2.5 phone:touch-pan-y phone:select-none phone:[-webkit-touch-callout:none]
-    {touch.dx !== 0 ? 'bg-bg' : ''}
     {touch.lifted ? 'bg-hover shadow-card' : ''} {drag.draggedId === task.id ? 'opacity-40' : ''}"
 >
   <TaskCheckbox
