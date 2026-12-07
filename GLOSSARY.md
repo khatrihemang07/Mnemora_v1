@@ -114,7 +114,7 @@ The compact picker that sets a Task's Due date, time and Repeat: a typed field, 
 _Avoid_: Date picker (that is the Journal's), scheduler
 
 **Capture box**:
-The one box that adds or edits a Task in place: "+ New task", Q, the phone sheet and Quick edit all use it. As you type it recognises dates, weekdays, times, Repeats, `#List` and `p1`–`p4`, highlights those words and says how each was read ("tomorrow → Thu 22 Oct"). The words stay in the title. Property chips (List, When, Priority, Notes) set the rest by hand.
+The one box that adds or edits a Task in place: "+ New task", Q, the phone sheet and Quick edit all use it. As you type it recognises dates, weekdays, times, Repeats, `#List` and `p1`–`p4`, highlights those words and says how each was read ("tomorrow → Thu 22 Oct"). The words stay in the title. ⌫ right after a recognised word you just typed keeps it as text; the next ⌫ presses delete. Property chips (List, When, Priority, Notes) set the rest by hand.
 _Avoid_: Composer (that is the Journal's), add form, quick entry
 
 **Recognised word**:
@@ -122,7 +122,7 @@ A word or phrase in a Task's title that capture read as a date, time, Repeat, Li
 _Avoid_: Token, entity, tag
 
 **Kept as text**:
-A recognised word the user turned back into plain text (× on its chip, ⌫ right after it, or quotes). A "kept as text ↺" chip reads it again.
+A recognised word the user turned back into plain text (× on its chip, ⌫ right after typing it, or quotes). A "kept as text ↺" chip reads it again. After that first ⌫ every further ⌫ in a row deletes, and the shrinking word stays plain until you type or move the caret away.
 _Avoid_: Ignored, escaped, dismissed
 
 **Quick add**:

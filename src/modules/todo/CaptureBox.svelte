@@ -3,9 +3,10 @@
   view, or floating as Quick add anywhere) and Quick edit all use it, so there is one thing to
   learn. As you type it reads dates, weekdays, times, Repeats, #List and p1-p4 (Rust does the
   reading, see `parseCapture`): recognised words are highlighted in the text, and "word → meaning"
-  chips below say how each was read. × on a chip, or ⌫ right after the word, keeps it as text, and
-  a "kept as text ↺" chip reads it again; a faint "use instead" chip swaps in an earlier word that
-  lost to a later one of the same kind. Property chips (List, When, Priority, Notes) set the rest
+  chips below say how each was read. × on a chip, or ⌫ right after the word (when the last edit was
+  typing), keeps it as text, and a "kept as text ↺" chip reads it again. Every further ⌫ in a row
+  deletes, and the shrinking word stays plain until you type or move the caret away; a faint "use
+  instead" chip swaps in an earlier word that lost to a later one of the same kind. Property chips (List, When, Priority, Notes) set the rest
   by hand; a chip you use turns the typed words of its kind into text, so the two never fight.
   # shows matching Lists (↑ ↓ move, Enter or Tab accept: Enter never adds while they show) and an
   unknown #Name offers "New list" and is made when the Task is added. ⇧↵ drops into notes (⌫ on
@@ -45,12 +46,14 @@
   import { todoClock } from './clock.svelte';
   import {
     applySuggestion,
-    backspaceTarget,
+    carryStreak,
+    type DeleteStreak,
     type CaptureBase,
     type CaptureHand,
     type CaptureWords,
     hashQuery,
     ignoreKinds,
+    isBackspaceEdit,
     ignoreWord,
     listSuggestions,
     markSegments,
@@ -59,6 +62,7 @@
     pasteIntoTitle,
     pasteParts,
     preferWord,
+    pressBackspace,
     pruneWords,
     recogniseAgain,
     resolveFields,
@@ -157,7 +161,14 @@
   let dismissedAt = $state<number | null>(null);
   let busy = $state(false);
   let cancelled = false;
-  let justUnrecognised = false;
+  // A run of ⌫ (see `pressBackspace`): null while the last edit was typing or a caret move.
+  let streak: DeleteStreak | null = null;
+  // Where the caret was left by the run's last deletion; a different caret ends the run.
+  let streakCaret = 0;
+  // A deletion is on its way (beforeinput seen, input not yet): its caret move is not the user's.
+  let deleting = false;
+  // A keyboard that composes words (Android) edits by composition, which cannot be cancelled.
+  let composing: { text: string; start: number; end: number; spans: ParseSpan[] } | null = null;
 
   let root = $state<HTMLElement | null>(null);
   let input = $state<HTMLInputElement | null>(null);
@@ -202,10 +213,17 @@
     parseCapture(typed, decided, frozen)
       .then((p) => {
         if (mine !== sequence) return;
+        // Decisions about words that are gone from the text are forgotten.
+        const all = [...p.spans, ...p.alternatives, ...p.ignored];
+        // A word kept as text by ⌫ shrinks into a new key: keep it as text, and read again.
+        const carried = carryStreak(decided, streak, all);
+        if (carried !== decided) {
+          words = carried;
+          return;
+        }
         parsed = p;
         parsedFor = typed;
-        // Decisions about words that are gone from the text are forgotten.
-        words = pruneWords(decided, [...p.spans, ...p.alternatives, ...p.ignored]);
+        words = pruneWords(decided, all);
       })
       .catch(() => {
         if (mine === sequence) parsed = null;
@@ -248,6 +266,7 @@
 
   function accept(s: Suggestion | undefined) {
     if (!s || !hash) return;
+    streak = null;
     const next = applySuggestion(text, hash, s);
     text = next.text;
     void tick().then(() => {
@@ -281,6 +300,8 @@
     input?.focus();
   }
   function readAgain(key: string) {
+    // Reading a word again also ends a run of ⌫, which would keep it as text on the next parse.
+    streak = null;
     words = recogniseAgain(words, key);
     input?.focus();
   }
@@ -373,6 +394,7 @@
       notes = '';
       notesOpen = false;
       words = NO_WORDS;
+      streak = null;
       hand = {};
       parsed = null;
       await invalidateTodo();
@@ -471,7 +493,88 @@
   // --- Keys, paste, focus ------------------------------------------------------------------------
   function syncCaret() {
     caret = input?.selectionStart ?? 0;
+    // Moving the caret out of the place the last ⌫ left it ends the run.
+    if (streak && !deleting && (input?.selectionStart !== streakCaret || input?.selectionEnd !== streakCaret)) {
+      streak = null;
+    }
     if (mirror && input) mirror.scrollLeft = input.scrollLeft;
+  }
+
+  /** ⌫ is read from `beforeinput`, which also fires for a phone keyboard that sends no key. */
+  function onbeforeinput(e: InputEvent) {
+    if (!input) return;
+    const snapshot = {
+      text,
+      start: input.selectionStart ?? 0,
+      end: input.selectionEnd ?? 0,
+      spans: parsed && parsedFor === text ? parsed.spans : [],
+    };
+    composing = null;
+    deleting = false;
+    if (/^delete.*Backward$/.test(e.inputType)) {
+      // Nothing to delete (caret at the start): not an edit, so nothing changes.
+      if (snapshot.start === 0 && snapshot.end === 0) return;
+      deleting = true;
+      if (e.inputType === 'deleteContentBackward') {
+        const r = pressBackspace(
+          { words, streak },
+          {
+            text: snapshot.text,
+            selectionStart: snapshot.start,
+            selectionEnd: snapshot.end,
+            spans: snapshot.spans,
+          },
+        );
+        words = r.words;
+        streak = r.streak;
+        if (!r.deletes && e.cancelable) {
+          e.preventDefault();
+          deleting = false;
+          streakCaret = snapshot.start;
+        }
+        // A deletion that cannot be cancelled still keeps the word as text: it shrinks plain.
+      } else {
+        // Word and line deletions go on the run too; they un-recognise nothing.
+        streak ??= { word: null };
+      }
+    } else if (e.inputType === 'insertCompositionText' || e.inputType === 'deleteCompositionText') {
+      composing = snapshot;
+    } else {
+      streak = null;
+    }
+  }
+
+  function oninput() {
+    if (composing) {
+      // The keyboard edits the word it is composing: one character gone right before the caret is
+      // a ⌫; a shorter suggestion swapped in, or anything else, is typing.
+      const before = composing;
+      composing = null;
+      const now = input?.value ?? '';
+      if (before.start === before.end && isBackspaceEdit(before.text, before.start, now)) {
+        const r = pressBackspace(
+          { words, streak },
+          {
+            text: before.text,
+            selectionStart: before.start,
+            selectionEnd: before.end,
+            spans: before.spans,
+          },
+        );
+        words = r.words;
+        streak = r.streak;
+        deleting = true;
+      } else streak = null;
+    }
+    if (deleting || streak) streakCaret = input?.selectionStart ?? 0;
+    deleting = false;
+    syncCaret();
+  }
+
+  /** Safety net: no deletion is on its way once a key is released. */
+  function onkeyup() {
+    deleting = false;
+    syncCaret();
   }
 
   function onkeydown(e: KeyboardEvent) {
@@ -501,22 +604,6 @@
       cancel();
       return;
     }
-    if (e.key === 'Backspace' && input) {
-      const target = backspaceTarget({
-        text,
-        selectionStart: input.selectionStart ?? 0,
-        selectionEnd: input.selectionEnd ?? 0,
-        spans: parsed && parsedFor === text ? parsed.spans : [],
-        justUnrecognised,
-      });
-      if (target) {
-        e.preventDefault();
-        words = ignoreWord(words, target);
-        justUnrecognised = true;
-        return;
-      }
-    }
-    if (!['Shift', 'Meta', 'Control', 'Alt'].includes(e.key)) justUnrecognised = false;
   }
 
   function onnoteskeydown(e: KeyboardEvent) {
@@ -539,6 +626,7 @@
       const got = pasteIntoTitle(text, from, input.selectionEnd ?? text.length, pasted);
       if (!got) return;
       e.preventDefault();
+      streak = null;
       text = got.text;
       void tick().then(() => {
         input?.setSelectionRange(got.caret, got.caret);
@@ -551,6 +639,7 @@
     e.preventDefault();
     const start = input.selectionStart ?? text.length;
     const end = input.selectionEnd ?? text.length;
+    streak = null;
     text = `${text.slice(0, start)}${parts.title}${text.slice(end)}`.slice(0, MAX_TITLE);
     if (parts.notes) {
       notes = notes ? `${notes}\n${parts.notes}` : parts.notes;
@@ -635,8 +724,9 @@
         class="relative {fieldType}"
         {onkeydown}
         {onpaste}
-        oninput={syncCaret}
-        onkeyup={syncCaret}
+        {onbeforeinput}
+        {oninput}
+        {onkeyup}
         onclick={syncCaret}
         onselect={syncCaret}
         onscroll={syncCaret}

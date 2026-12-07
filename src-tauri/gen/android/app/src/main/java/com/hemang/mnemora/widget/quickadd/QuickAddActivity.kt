@@ -66,8 +66,14 @@ class QuickAddActivity : Activity() {
     private var words = CaptureWords()
     private var hand = QuickHand()
     private var notesOpen = false
-    private var justUnrecognised = false
-    private var vetoed = false
+    /** A run of ⌫ is on (see [CaptureRules.pressBackspace]); null while the last edit was typing. */
+    private var streak: DeleteStreak? = null
+
+    /** Where the caret was left by the run's last deletion; a different caret ends the run. */
+    private var streakCaret = 0
+
+    /** A deletion is passing through the field: its caret move is not the user's. */
+    private var deleting = false
     private var busy = false
     private var dismissedHashAt: Int? = null
     private var picker = Picker.NONE
@@ -203,7 +209,7 @@ class QuickAddActivity : Activity() {
             setHorizontallyScrolling(true)
             imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI
             filters = arrayOf(pasteFilter(), backspaceFilter(), InputFilter.LengthFilter(CaptureRules.MAX_TITLE))
-            onCaretMoved = { showSuggestions() }
+            onCaretMoved = { caretMoved() }
             onBack = { goBack(); true }
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -354,6 +360,17 @@ class QuickAddActivity : Activity() {
 
     private fun onReading(reply: QuickResult<Reading>, text: String) {
         val got = (reply as? QuickResult.Ok)?.value
+        if (got != null) {
+            val all = got.spans + got.alternatives + got.ignored
+            // A word kept as text by ⌫ shrinks into a new key: keep it as text and read again,
+            // before anything is drawn, so the shrunk word never flashes as recognised.
+            val carried = CaptureRules.carryStreak(words, streak, all.map { StreakSpan(it.kind, it.key, it.start, it.end) })
+            if (carried != words) {
+                words = carried
+                requestReading()
+                return
+            }
+        }
         reading = got
         readingFor = text
         if (got != null) {
@@ -374,11 +391,25 @@ class QuickAddActivity : Activity() {
     // --- Typing ------------------------------------------------------------------------------------
 
     private fun textChanged() {
-        if (vetoed) vetoed = false else justUnrecognised = false
+        // A deletion keeps the run of ⌫ going; anything else is typing, which ends it.
+        if (deleting) {
+            deleting = false
+            streakCaret = field.selectionStart
+        } else {
+            streak = null
+        }
         dismissedHashAt = dismissedHashAt?.takeIf { hashAtCaret()?.start == it }
         updateAddButton()
         showSuggestions()
         requestReading()
+    }
+
+    /** The caret moved: out of the place the run's last ⌫ left it, the run ends. */
+    private fun caretMoved() {
+        if (streak != null && !deleting && (field.selectionStart != streakCaret || field.selectionEnd != streakCaret)) {
+            streak = null
+        }
+        showSuggestions()
     }
 
     private fun updateAddButton() {
@@ -427,28 +458,42 @@ class QuickAddActivity : Activity() {
         parts.title
     }
 
-    /** ⌫ right after a recognised word keeps it as text instead of deleting a letter. */
+    /**
+     * ⌫ right after typing, with the caret after a recognised word, keeps the word as text instead
+     * of deleting a letter. Every further ⌫ in a row deletes, and the shrinking word stays plain.
+     */
     private fun backspaceFilter() = InputFilter { source, start, end, dest, dstart, dend ->
-        val now = reading
-        if (source.subSequence(start, end).isNotEmpty() || dend - dstart != 1 || now == null) return@InputFilter null
+        val inserted = source.subSequence(start, end)
         val text = dest.toString()
-        if (text != readingFor || Selection.getSelectionStart(dest) != dend || Selection.getSelectionEnd(dest) != dend) {
-            return@InputFilter null
-        }
-        val target = CaptureRules.backspaceTarget(
-            text, dend, dend, now.spans.map { SpanEnd(it.key, it.end) }, justUnrecognised,
-        ) ?: return@InputFilter null
-        vetoed = true
-        justUnrecognised = true
-        words = CaptureRules.ignoreWord(words, target)
+        val caret = Selection.getSelectionStart(dest)
+        val collapsed = caret == Selection.getSelectionEnd(dest)
+        val pureDelete = inserted.isEmpty() && dend > dstart
+        // A composing keyboard (Gboard) deletes by swapping the word it composes for a shorter one.
+        val shrinks = !pureDelete && inserted.isNotEmpty() && collapsed &&
+            CaptureRules.isBackspaceEdit(text, caret, text.substring(0, dstart) + inserted + text.substring(dend))
+        if (!pureDelete && !shrinks) return@InputFilter null
+        deleting = true
+        val now = reading
+        val atCaret = shrinks || (dend - dstart == 1 && collapsed && caret == dend)
+        val fresh = now != null && text == readingFor && atCaret
+        val spans = if (fresh) now!!.spans.map { StreakSpan(it.kind, it.key, it.start, it.end) } else emptyList()
+        val caretFrom = if (atCaret) caret else dstart
+        val caretTo = if (atCaret) caret else dend
+        val r = CaptureRules.pressBackspace(BackspaceState(words, streak), text, caretFrom, caretTo, spans)
+        streak = r.state.streak
+        if (r.deletes) return@InputFilter null
+        words = r.state.words
         // At once, so a second ⌫ before Rust answers deletes as usual.
-        val word = now.spans.first { it.key == target }
+        val kept = r.state.streak?.word!!
+        val word = now!!.spans.first { it.kind == kept.kind && it.start == kept.start }
         reading = now.copy(spans = now.spans - word, ignored = now.ignored + word)
         main.post {
             field.setMarks(reading?.spans.orEmpty().map { TextSpan(it.start, it.end) }, readingFor)
-            field.setSelection(minOf(dend, field.text.length))
+            streakCaret = minOf(caretTo, field.text.length)
+            field.setSelection(streakCaret)
             renderChips()
         }
+        // Nothing is deleted: the field keeps the text it had in the replaced stretch.
         dest.subSequence(dstart, dend)
     }
 
@@ -600,6 +645,8 @@ class QuickAddActivity : Activity() {
             chipsBox.addView(
                 chip("“${s.word}” kept as text ↺", 0, palette.faint, line, dashed = true).apply {
                     setOnClickListener {
+                        // Reading it again ends a run of ⌫, which would keep it as text again.
+                        streak = null
                         words = CaptureRules.recogniseAgain(words, s.key)
                         requestReading()
                     }
