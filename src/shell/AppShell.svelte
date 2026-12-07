@@ -32,6 +32,7 @@
   import { useEnabledModules } from './enabled.svelte';
   import ModuleOverlays from './ModuleOverlays.svelte';
   import { modules } from './registry';
+  import PagePager from './PagePager.svelte';
   import { moduleMemory } from './module-memory.svelte';
   import { router } from './router';
   import { activeModuleId } from './phone-tabs';
@@ -114,14 +115,11 @@
     style:padding-bottom={viewport.isPhone && keyboard.open ? `${keyboard.inset}px` : undefined}
   >
     {#if viewport.isPhone}
-      <main class="min-h-0 flex-1 pt-[env(safe-area-inset-top)]">
-        {#key router.pathname}
-  <div class="h-full route-fade">
-    <PageView {moduleId} pathname={router.pathname} search={router.search} active scroll={scrollStore} />
-  </div>
-{/key}
-      </main>
-      {#if !keyboard.open}<TabBar />{/if}
+      <PagePager scroll={scrollStore}>
+        {#snippet bar()}
+          {#if !keyboard.open}<div data-pager-bar class="shrink-0"><TabBar /></div>{/if}
+        {/snippet}
+      </PagePager>
     {:else if shell.layoutReady}
       <ResizablePanes
         width={shownWidth(shell.layout)}
@@ -186,10 +184,10 @@
             </TitleBar>
             <main class="min-h-0 flex-1">
               {#key router.pathname}
-  <div class="h-full route-fade">
-    <PageView {moduleId} pathname={router.pathname} search={router.search} active scroll={scrollStore} />
-  </div>
-{/key}
+                <div class="h-full route-fade">
+                  <PageView {moduleId} pathname={router.pathname} search={router.search} active scroll={scrollStore} />
+                </div>
+              {/key}
             </main>
           </div>
         {/snippet}

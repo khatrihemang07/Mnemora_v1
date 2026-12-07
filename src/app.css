@@ -260,6 +260,17 @@ body[data-dragging] * {
   }
 }
 
+/*
+ * The Module pager (PagePager) reads horizontal drags itself, so the browser must only take the
+ * vertical ones: on the page slots and on their vertical scrollers (the nearest scroller decides).
+ * Sideways scrollers (.overflow-x-auto) keep theirs, and the pager steps aside for them.
+ */
+[data-phone] [data-pager-slot],
+[data-phone] [data-pager-slot] .overflow-y-auto,
+[data-phone] [data-pager-bar] {
+  touch-action: pan-y;
+}
+
 /* A phone never selects the words of controls, rows or headers on a long-press (no handles, no Copy bar). */
 :root[data-phone]
 :is(

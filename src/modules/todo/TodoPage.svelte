@@ -103,7 +103,7 @@
 
   // Toasts keep clear of the + button while it shows.
   $effect(() => {
-    phoneFab.shown = viewport.isPhone && !todoSearch.active && !keyboard.open;
+    phoneFab.shown = slot.active && viewport.isPhone && !todoSearch.active && !keyboard.open;
     return () => {
       phoneFab.shown = false;
     };

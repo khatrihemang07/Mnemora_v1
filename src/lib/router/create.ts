@@ -1,9 +1,9 @@
-import type { Component } from 'svelte';
 import { createRouter, type Routes, searchParams } from 'sv-router';
+import type { Component } from 'svelte';
 import type { ModuleManifest, RoutePath } from './manifest';
+import { loadPage, registerRoutes } from './page-cache';
 import { isWithin, splitPath } from './path';
 import { redirectedPath } from './redirects';
-import { loadPage, registerRoutes } from './page-cache';
 import { buildRoutes } from './routes';
 import { withViewTransition } from './view-transition';
 
@@ -54,7 +54,8 @@ export function createAppRouter(manifests: ModuleManifest[]) {
       const here = router.route.pathname === pathname;
       if (here && !search) return Promise.resolve();
       const replace = here || options?.replace === true;
-      const go = () => router.navigate(pathname, search || replace ? { search, replace } : undefined);
+      const go = () =>
+        router.navigate(pathname, search || replace ? { search, replace } : undefined);
       return options?.instant ? go() : withViewTransition(go);
     },
     href: (path: RoutePath) => router.p(path),

@@ -13,7 +13,11 @@ const RESTORE_FRAMES = 30;
  * scroller back to its saved position when it appears or when its key changes (Todo's view). A
  * key with nothing saved starts at the top once it has changed. Returns the cleanup.
  */
-export function watchScrollers(host: HTMLElement, moduleId: string, store: PageScrollStore): () => void {
+export function watchScrollers(
+  host: HTMLElement,
+  moduleId: string,
+  store: PageScrollStore,
+): () => void {
   const seen = new WeakMap<Element, string>();
   let restoring = 0;
   /** Bumped when the person touches the page: a restore still waiting for content gives up. */

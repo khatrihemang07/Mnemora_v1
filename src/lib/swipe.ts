@@ -133,7 +133,13 @@ export function createPagerGesture(o: {
       const velocity = releaseVelocity(samples);
       reset();
       if (!start || !locked) return 0;
-      return pagerRelease({ dx: x - start.x, velocity, width: o.width, hasPrev: o.hasPrev, hasNext: o.hasNext });
+      return pagerRelease({
+        dx: x - start.x,
+        velocity,
+        width: o.width,
+        hasPrev: o.hasPrev,
+        hasNext: o.hasNext,
+      });
     },
     cancel: reset,
   };

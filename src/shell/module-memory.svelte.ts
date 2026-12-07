@@ -1,5 +1,5 @@
-import { matchRoute } from '../lib/router/page-cache';
 import type { NavEntry, RoutePath } from '../lib/router';
+import { matchRoute } from '../lib/router/page-cache';
 import {
   type RouteMemory,
   recordRoute,
@@ -18,7 +18,12 @@ class ModuleMemory {
   routes = $state.raw<RouteMemory>({});
   #scroll: ScrollMemory = {};
 
-  record(moduleId: string | undefined, pathname: string, search: string, resume: readonly string[]) {
+  record(
+    moduleId: string | undefined,
+    pathname: string,
+    search: string,
+    resume: readonly string[],
+  ) {
     const next = recordRoute(this.routes, moduleId, pathname, search, resume);
     if (next !== this.routes) this.routes = next;
   }

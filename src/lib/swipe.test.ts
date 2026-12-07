@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   createPagerGesture,
+  lockAxis,
   PAGER_EDGE_PX,
   PAGER_FLICK_MIN_PX,
   pagerOffset,
   pagerRelease,
   releaseVelocity,
-  lockAxis,
   sheetShouldClose,
 } from './swipe';
 
@@ -64,7 +64,12 @@ describe('releaseVelocity', () => {
   it('is zero for one sample or no elapsed time', () => {
     expect(releaseVelocity([{ x: 0, t: 0 }])).toBe(0);
     expect(releaseVelocity([])).toBe(0);
-    expect(releaseVelocity([{ x: 0, t: 5 }, { x: 9, t: 5 }])).toBe(0);
+    expect(
+      releaseVelocity([
+        { x: 0, t: 5 },
+        { x: 9, t: 5 },
+      ]),
+    ).toBe(0);
   });
 });
 

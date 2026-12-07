@@ -1,4 +1,4 @@
-import { getContext, setContext, type Snippet } from 'svelte';
+import { getContext, type Snippet, setContext } from 'svelte';
 import { urlParam } from './url-param';
 
 const KEY = Symbol('page-slot');
