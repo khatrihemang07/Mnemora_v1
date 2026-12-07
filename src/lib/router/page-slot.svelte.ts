@@ -10,6 +10,8 @@ export interface PageSlotSource {
   pathname: () => string;
   /** The page's query, without the `?`. */
   search: () => string;
+  /** Where the page's scroller `key` was left, if it was (see `PageScrollStore`). */
+  savedScroll?: (key: string) => number | null;
 }
 
 /**
@@ -34,6 +36,15 @@ export class PageSlot {
   }
   get search(): string {
     return this.source.search();
+  }
+
+  /**
+   * Whether this Module remembers a scroll position for `key`. A page with a default landing (the
+   * Journal on Today) asks at setup, before its own scrolling is recorded, and leaves the landing
+   * to the restore when it does.
+   */
+  remembers(key: string): boolean {
+    return (this.source.savedScroll?.(key) ?? null) !== null;
   }
 
   /** One query parameter of this page's own address; reactive. */

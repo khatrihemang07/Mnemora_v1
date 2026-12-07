@@ -23,3 +23,10 @@ export const requestGoToDate = () => {
 export const requestReveal = (date: string, entry: string | null) => {
   launcher.reveal = { date, entry };
 };
+
+/**
+ * Whether the Journal opens on Today by itself. A return visit leaves the feed where it was left
+ * (the shell restores it); the first visit, or any explicit request (new entry, a reveal), lands.
+ */
+export const landsOnOpen = (remembered: boolean, requested: boolean): boolean =>
+  !remembered || requested;

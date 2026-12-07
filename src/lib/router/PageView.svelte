@@ -28,6 +28,7 @@
       active: () => active,
       pathname: () => pathname,
       search: () => search,
+      savedScroll: (key) => (moduleId !== undefined && scroll ? scroll.get(moduleId, key) : null),
     }),
   );
 
