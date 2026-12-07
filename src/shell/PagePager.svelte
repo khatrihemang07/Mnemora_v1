@@ -200,6 +200,10 @@
 
   function onpointermove(e: PointerEvent) {
     if (!gesture || e.pointerId !== pointer) return;
+    // A slow frame (the neighbour mounting) merges several moves into one event: feed them all, so
+    // the release speed sees the real trail rather than two samples.
+    const trail = e.getCoalescedEvents?.() ?? [];
+    for (const c of trail.slice(0, -1)) gesture.move(c.clientX, c.clientY, c.timeStamp);
     const r = gesture.move(e.clientX, e.clientY, e.timeStamp);
     if (r.phase === 'vertical') return reset();
     if (r.phase !== 'locked') return;

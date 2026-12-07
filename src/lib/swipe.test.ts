@@ -137,6 +137,36 @@ describe('createPagerGesture', () => {
     expect(g.up(160, 300, 50)).toBe(-1);
   });
 
+  it('commits a quick stroke that eases off at the end (average speed counts)', () => {
+    const g = make();
+    // 37px in 100ms, decelerating: the last 80ms alone are slower than a flick.
+    g.down(255, 300, 0);
+    for (const [x, t] of [
+      [245, 20],
+      [234, 50],
+      [227, 67],
+      [222, 82],
+    ] as const) {
+      g.move(x, 300, t);
+    }
+    expect(g.up(218, 300, 100)).toBe(1);
+  });
+
+  it('commits a flick whose lift carries no further travel', () => {
+    const g = make();
+    g.down(300, 300, 0);
+    g.move(270, 300, 40);
+    expect(g.up(270, 300, 45)).toBe(1);
+  });
+
+  it('springs back a drag that is slow overall even with few samples', () => {
+    const g = make();
+    g.down(300, 300, 0);
+    g.move(296, 300, 10);
+    g.move(262, 300, 130);
+    expect(g.up(262, 300, 135)).toBe(0);
+  });
+
   it('springs back a slow short drag', () => {
     const g = make();
     g.down(100, 300, 0);

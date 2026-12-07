@@ -51,13 +51,26 @@ export interface PagerSample {
   t: number;
 }
 
-/** Speed in px per ms (signed) over the last `PAGER_VELOCITY_WINDOW_MS` of `samples`; 0 when unknown. */
+function speedBetween(first: PagerSample | undefined, last: PagerSample | undefined): number {
+  if (!first || !last || last.t === first.t) return 0;
+  return (last.x - first.x) / (last.t - first.t);
+}
+
+/**
+ * Release speed in px per ms (signed): the faster of the last `PAGER_VELOCITY_WINDOW_MS` and the
+ * whole drag's average, 0 when unknown. A quick stroke that eases off before the lift (or that a
+ * slow frame left with few samples at the end) still reads as the flick it was; a slow drag stays
+ * slow on both counts.
+ */
 export function releaseVelocity(samples: readonly PagerSample[]): number {
   const last = samples[samples.length - 1];
   if (!last) return 0;
-  const first = samples.find((s) => s.t >= last.t - PAGER_VELOCITY_WINDOW_MS);
-  if (!first || last.t === first.t) return 0;
-  return (last.x - first.x) / (last.t - first.t);
+  const windowed = speedBetween(
+    samples.find((s) => s.t >= last.t - PAGER_VELOCITY_WINDOW_MS),
+    last,
+  );
+  const average = speedBetween(samples[0], last);
+  return Math.abs(average) > Math.abs(windowed) ? average : windowed;
 }
 
 /**
@@ -122,8 +135,8 @@ export function createPagerGesture(o: {
       const dx = x - from.x;
       axis ??= lockAxis(dx, y - from.y);
       if (axis === 'y') return { phase: 'vertical', offset: 0 };
-      if (axis === null) return { phase: 'pending', offset: 0 };
       samples.push({ x, t });
+      if (axis === null) return { phase: 'pending', offset: 0 };
       return { phase: 'locked', offset: pagerOffset(dx, o.width, o.hasPrev, o.hasNext) };
     },
     up(x, _y, t) {
