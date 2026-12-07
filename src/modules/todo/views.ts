@@ -2,7 +2,7 @@
 export type SmartViewId = 'inbox' | 'today' | 'upcoming' | 'all' | 'done';
 export type TodoView = { kind: 'smart'; id: SmartViewId } | { kind: 'list'; id: string };
 
-/** The views under "Todo" in the sidebar, in order. */
+/** The views in the desktop bar, in order. */
 export const SMART_VIEWS: readonly { id: SmartViewId; label: string }[] = [
   { id: 'inbox', label: 'Inbox' },
   { id: 'today', label: 'Today' },
@@ -11,7 +11,7 @@ export const SMART_VIEWS: readonly { id: SmartViewId; label: string }[] = [
   { id: 'done', label: 'Done' },
 ];
 
-/** The count beside a view in the sidebar: Inbox and Today have one, and Today's is red while anything is Overdue. */
+/** The count beside a view in the bar and the phone's Lists: Inbox and Today have one, and Today's is red while anything is Overdue. */
 export function viewCount(
   sidebar: { inbox_count: number; today_count: number; overdue_count: number } | undefined,
   id: SmartViewId,
@@ -46,27 +46,49 @@ export function activeSegment(view: TodoView): SmartViewId | 'more' {
   return view.kind === 'smart' && PHONE_SEGMENTS.includes(view.id) ? view.id : 'more';
 }
 
-/** What a swipe walks through: the three segments, then All, Done and the Lists (`listIds` in the Lists sort). */
-const swipeOrder = (listIds: readonly string[]): TodoView[] => [
+/** What a swipe walks through on the phone: the three segments, then All, Done and the Lists (`listIds` in the Lists sort). */
+const phoneWalk = (listIds: readonly string[]): TodoView[] => [
   ...PHONE_SEGMENTS.map(smartView),
   smartView('all'),
   smartView('done'),
   ...listIds.map(listView),
 ];
 
+/** What a wheel swipe walks through on the Mac: the five segments in bar order, then each List in the Lists sort. */
+export const desktopViewWalk = (listIds: readonly string[]): TodoView[] => [
+  ...SMART_VIEWS.map((v) => smartView(v.id)),
+  ...listIds.map(listView),
+];
+
 /**
- * The view a swipe on the phone's title, segment bar, group headers or empty space moves to: the
- * next (`1`) or previous (`-1`) along Today, Upcoming, Inbox, All, Done and then each List. It
- * stops at both ends, and does nothing from a List that no longer exists.
+ * The view a swipe moves to: the next (`1`) or previous (`-1`) along the phone's walk (Today,
+ * Upcoming, Inbox, All, Done, then each List) or, for `'desktop'`, the Mac's (`desktopViewWalk`).
+ * It stops at both ends, and does nothing from a List that no longer exists.
  */
 export function swipedView(
   view: TodoView,
   step: -1 | 1,
   listIds: readonly string[] = [],
+  layout: 'phone' | 'desktop' = 'phone',
 ): TodoView | null {
-  const order = swipeOrder(listIds);
+  const order = layout === 'desktop' ? desktopViewWalk(listIds) : phoneWalk(listIds);
   const at = order.findIndex((v) => sameView(v, view));
   return at === -1 ? null : (order[at + step] ?? null);
+}
+
+/** The desktop bar's lit segment: the smart view that is open, none while a List is. */
+export const activeDesktopSegment = (view: TodoView): SmartViewId | null =>
+  view.kind === 'smart' ? view.id : null;
+
+/** The desktop "Lists ▾" button: it names the open List and is lit while one is open. */
+export function listsMenuState(
+  view: TodoView,
+  lists: readonly { id: string; name: string; emoji: string | null }[],
+): { active: boolean; label: string; emoji: string | null } {
+  const open = view.kind === 'list' ? lists.find((l) => l.id === view.id) : undefined;
+  return open
+    ? { active: true, label: open.name, emoji: open.emoji }
+    : { active: false, label: 'Lists', emoji: null };
 }
 
 /**

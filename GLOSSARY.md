@@ -152,7 +152,7 @@ How a view splits its open Tasks into groups: Today by Priority or List, Upcomin
 _Avoid_: Filter, section
 
 **Sort**:
-How Tasks are ordered inside each group on a List page or the Inbox: Manual, Due date, Priority, Title or Recently added. Grouping happens first. Dragging is off while a sort other than Manual is on, and Manual brings back the drag order untouched. The Lists in the sidebar have their own sort: Manual, Name A–Z or Z–A, Most open or Oldest first.
+How Tasks are ordered inside each group on a List page or the Inbox: Manual, Due date, Priority, Title or Recently added. Grouping happens first. Dragging is off while a sort other than Manual is on, and Manual brings back the drag order untouched. The Lists have their own sort: Manual, Name A–Z or Z–A, Most open or Oldest first.
 _Avoid_: Order by
 
 **Manual order**:
@@ -179,7 +179,7 @@ The Android home-screen widget that shows one Todo view (Today, Upcoming, Inbox,
 _Avoid_: Widget (alone), home card, launcher card
 
 **Todo badge**:
-The count beside Todo in the sidebar and on the phone tab bar: Tasks due today plus Overdue ones, red while anything is Overdue, hidden at zero. The Inbox and Today counts under Todo are separate.
+The count beside Todo in the sidebar and on the phone tab bar: Tasks due today plus Overdue ones, red while anything is Overdue, hidden at zero. The Inbox and Today counts on Todo's own page are separate.
 _Avoid_: Notification count, unread
 
 ### Sync

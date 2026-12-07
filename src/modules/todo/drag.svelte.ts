@@ -6,11 +6,12 @@ import {
   isSamePlace,
   type Neighbours,
   neighboursAt,
+  pointInBox,
   type RowBox,
   stepNeighbours,
 } from './drag-math';
 import { placeList } from './list-actions';
-import { dropTaskOnSidebar, placeTask } from './task-actions';
+import { dropTaskOnTarget, placeTask } from './task-actions';
 
 /** How far the pointer travels before a press becomes a drag. */
 const DRAG_SLOP_PX = 5;
@@ -25,7 +26,7 @@ type Item = { kind: 'task'; task: Task } | { kind: 'list'; list: TodoList };
 /** Where it would land if released now. */
 type Drop =
   | { kind: 'place'; groupEl: HTMLElement; place: Neighbours; adopt: GroupKey[]; same: boolean }
-  | { kind: 'sidebar'; target: string }
+  | { kind: 'target'; target: string }
   | { kind: 'list-place'; place: Neighbours; same: boolean };
 
 /** The line that shows where a drop would land: viewport coordinates. */
@@ -36,26 +37,30 @@ export interface DropLine {
 }
 
 /**
- * Dragging Tasks (and Lists in the sidebar) by pointer. A press on a row becomes a drag after a few
- * pixels; a floating label follows the pointer, a line shows the place, and a sidebar List or the
- * Inbox or Today lights up when the pointer is over it. Releasing drops: between two neighbours of
- * the manual order, into the group under the pointer (which adopts its day, Priority or List), or
- * on the sidebar. Esc cancels. Nothing here knows how a view is laid out beyond the `data-*`
+ * Dragging Tasks (and Lists in the Lists menu) by pointer. A press on a row becomes a drag after a
+ * few pixels; a floating label follows the pointer, a line shows the place, and the Inbox or Today
+ * segment or a List in the Lists menu lights up when the pointer is over it. Releasing drops:
+ * between two neighbours of the manual order, into the group under the pointer (which adopts its
+ * day, Priority or List), or on a target. Esc cancels. Nothing here knows how a view is laid out beyond the `data-*`
  * markers its markup carries:
  *
  * - `data-task-group` + `data-adopt` (JSON `GroupKey[]`) on a group's container; `data-drag="off"`
  *   while the group is sorted; `data-task-row="‹id›"` on its rows; `data-group-end` where its
  *   "+ New task" row sits.
- * - `data-drop-nav` (`inbox`, `today` or `list:‹id›`) on a sidebar row that takes Tasks.
- * - `data-list-tree` on the sidebar's Lists, `data-list-row="‹id›"` on each draggable List.
+ * - `data-drop-nav` (`inbox`, `today` or `list:‹id›`) on a bar segment or a Lists menu row that takes Tasks.
+ * - `data-drag-hover` (any name) on something that reacts to a held Task resting on it (the
+ *   "Lists ▾" button opens its menu); `hover` carries that name while the pointer is over it.
+ * - `data-list-tree` on the Lists menu's Lists, `data-list-row="‹id›"` on each draggable List.
  */
 class DragController {
   item = $state.raw<Item | null>(null);
   x = $state(0);
   y = $state(0);
   line = $state.raw<DropLine | null>(null);
-  /** The sidebar target under the pointer: `inbox`, `today` or `list:‹id›`. */
+  /** The drop target under the pointer: `inbox`, `today` or `list:‹id›`. */
   nav = $state<string | null>(null);
+  /** The `data-drag-hover` area under the pointer while a Task is held, or null. */
+  hover = $state<string | null>(null);
   /** What a drop here would change about the Task, in words. */
   summary = $state<string | null>(null);
 
@@ -163,7 +168,8 @@ class DragController {
   #loop = (): void => {
     this.#frame = requestAnimationFrame(() => {
       const box = this.#scroller?.getBoundingClientRect();
-      if (this.#scroller && box) {
+      // Only while the pointer is over the page itself: not on the bar above it, a target or a menu.
+      if (this.#scroller && box && this.#overScroller(box)) {
         const speed = autoScrollSpeed(this.y, box.top, box.bottom);
         if (speed !== 0) {
           this.#scroller.scrollTop += speed;
@@ -174,10 +180,23 @@ class DragController {
     });
   };
 
+  /** The pointer is inside the scroller's box and the topmost thing there belongs to it. */
+  #overScroller(box: DOMRect): boolean {
+    if (this.nav !== null || this.hover !== null || !pointInBox(this.x, this.y, box)) return false;
+    const top = document.elementFromPoint(this.x, this.y);
+    return top !== null && (this.#scroller?.contains(top) ?? false);
+  }
+
   #resolve(): void {
     if (!this.item) return;
     const hits = document.elementsFromPoint(this.x, this.y);
     this.nav = null;
+    // Only a held Task rests on things (a List being reordered does not open the menu again).
+    this.hover =
+      this.item.kind !== 'task'
+        ? null
+        : (hits.find((el): el is HTMLElement => el instanceof HTMLElement && !!el.dataset.dragHover)
+            ?.dataset.dragHover ?? null);
     this.line = null;
     this.summary = null;
     this.#drop = null;
@@ -190,8 +209,8 @@ class DragController {
     );
     if (nav?.dataset.dropNav) {
       this.nav = nav.dataset.dropNav;
-      this.#drop = { kind: 'sidebar', target: nav.dataset.dropNav };
-      this.summary = this.#sidebarSummary(nav.dataset.dropNav);
+      this.#drop = { kind: 'target', target: nav.dataset.dropNav };
+      this.summary = this.#targetSummary(nav.dataset.dropNav);
       return;
     }
     this.#resolveTask(this.item.task);
@@ -263,7 +282,7 @@ class DragController {
     };
   }
 
-  #sidebarSummary(target: string): string | null {
+  #targetSummary(target: string): string | null {
     if (this.item?.kind !== 'task') return null;
     if (target === 'today') return 'Today';
     if (target === 'inbox') return '📥 Inbox';
@@ -285,13 +304,13 @@ class DragController {
       void placeList(item.list.id, drop.place.before, drop.place.after);
     } else if (item.kind === 'task' && drop.kind === 'place' && !drop.same) {
       void placeTask(item.task, { ...drop.place, adopt: drop.adopt });
-    } else if (item.kind === 'task' && drop.kind === 'sidebar') {
+    } else if (item.kind === 'task' && drop.kind === 'target') {
       const target = drop.target;
-      if (target === 'inbox') void dropTaskOnSidebar(item.task, { kind: 'inbox' });
-      else if (target === 'today') void dropTaskOnSidebar(item.task, { kind: 'today' });
+      if (target === 'inbox') void dropTaskOnTarget(item.task, { kind: 'inbox' });
+      else if (target === 'today') void dropTaskOnTarget(item.task, { kind: 'today' });
       else {
         const list = this.context.lists.get(target.slice('list:'.length));
-        if (list) void dropTaskOnSidebar(item.task, { kind: 'list', list });
+        if (list) void dropTaskOnTarget(item.task, { kind: 'list', list });
       }
     }
   };
@@ -320,6 +339,7 @@ class DragController {
     this.item = null;
     this.line = null;
     this.nav = null;
+    this.hover = null;
     this.summary = null;
     this.#drop = null;
     this.#pending = null;

@@ -22,6 +22,8 @@
     /** Names the panel for screen readers. */
     label: string;
     side?: 'top' | 'right' | 'bottom';
+    /** Least distance kept from the window edge. */
+    edge?: number;
     align?: 'start' | 'center' | 'end';
     focus?: string;
     /** Takes over focus on dismissal (e.g. into an editor) instead of the anchor. */
@@ -38,6 +40,7 @@
     anchor,
     label,
     side = 'bottom',
+    edge = 8,
     align = 'start',
     focus,
     restoreFocus,
@@ -80,7 +83,7 @@
       {side}
       {align}
       sideOffset={6}
-      collisionPadding={8}
+      collisionPadding={edge}
       aria-label={label}
       data-editor-popup
       {onOpenAutoFocus}

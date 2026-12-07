@@ -49,6 +49,15 @@ export function isSamePlace(ids: readonly string[], id: string, at: Neighbours):
   return (ids[from - 1] ?? null) === at.before && (ids[from + 1] ?? null) === at.after;
 }
 
+/** Whether a point is inside a box (client coordinates): auto-scroll only counts while the pointer is over the scroller. */
+export function pointInBox(
+  x: number,
+  y: number,
+  box: { left: number; right: number; top: number; bottom: number },
+): boolean {
+  return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+}
+
 /** Which way, and how fast, to scroll while dragging near the edge of a scroller (px per frame). */
 export function autoScrollSpeed(
   y: number,

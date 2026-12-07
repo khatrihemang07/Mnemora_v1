@@ -345,8 +345,8 @@ export async function placeTask(task: Task, to: Placement): Promise<void> {
   }
 }
 
-/** Dropping a Task on the sidebar: a List (or the Inbox) moves it there, Today dates it today. All with Undo. */
-export async function dropTaskOnSidebar(
+/** Dropping a Task on a bar segment or a List in the Lists menu: a List (or the Inbox) moves it there, Today dates it today. All with Undo. */
+export async function dropTaskOnTarget(
   task: Task,
   target: { kind: 'inbox' } | { kind: 'today' } | { kind: 'list'; list: TodoList },
 ): Promise<void> {

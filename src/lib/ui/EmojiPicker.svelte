@@ -22,6 +22,9 @@
     restoreFocus?: () => void;
     /** Red underlines in the search box; the caller passes the Device setting. */
     spellcheck?: boolean;
+    /** Which side of the anchor the popover opens on, and how far it stays from the window edge. */
+    side?: 'top' | 'right' | 'bottom';
+    edge?: number;
   }
   let {
     open = $bindable(),
@@ -31,6 +34,8 @@
     title = 'Choose an emoji',
     restoreFocus,
     spellcheck = true,
+    side = 'bottom',
+    edge = 8,
   }: Props = $props();
 
   let typed = $state('');
@@ -90,5 +95,5 @@
 {#if viewport.isPhone}
   <Sheet {open} {title} onclose={() => (open = false)} {restoreFocus} closable>{@render body()}</Sheet>
 {:else}
-  <Popover bind:open {anchor} label={title} {restoreFocus}>{@render body()}</Popover>
+  <Popover bind:open {anchor} label={title} {restoreFocus} {side} {edge}>{@render body()}</Popover>
 {/if}
