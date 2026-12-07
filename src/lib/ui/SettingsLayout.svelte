@@ -42,7 +42,7 @@
 
 <div class="relative flex h-full min-h-0">
   {#if viewport.isPhone}
-    <div class="selectable h-full w-full overflow-y-auto p-(--pad) pb-24">
+    <div data-page-scroller="settings:{active ?? ''}" class="selectable h-full w-full overflow-y-auto p-(--pad) pb-24">
       {#if current}
         <button
           type="button"
@@ -64,7 +64,7 @@
     <nav aria-label="Settings sections" class="w-52 shrink-0 overflow-y-auto border-r border-line p-3">
       {#each sections as s (s.id)}{@render navItem(s, false)}{/each}
     </nav>
-    <div class="selectable min-w-0 flex-1 overflow-y-auto px-(--pad) pt-(--page-top) pb-24">
+    <div data-page-scroller="settings:{active ?? ''}" class="selectable min-w-0 flex-1 overflow-y-auto px-(--pad) pt-(--page-top) pb-24">
       <div class="page-column">{@render children()}</div>
     </div>
   {/if}

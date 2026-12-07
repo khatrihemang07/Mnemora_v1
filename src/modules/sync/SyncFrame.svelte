@@ -26,6 +26,7 @@
 
 <div
   data-sync
+  data-page-scroller={fill ? undefined : `sync:${tab}`}
   class="selectable h-full {fill ? 'flex flex-col' : 'overflow-y-auto px-(--pad) pt-(--page-top) pb-(--pad)'}"
 >
   <!-- `fill`: the page scrolls inside itself at full width, so the padding is on the parts, not the frame. -->
