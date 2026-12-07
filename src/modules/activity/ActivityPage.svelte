@@ -453,6 +453,7 @@
         {:else}
           <VirtualList
             bind:this={listRef}
+            scrollKey="activity"
             {items}
             getKey={(item) => item.key}
             estimateSize={(item) => estimate(item)}

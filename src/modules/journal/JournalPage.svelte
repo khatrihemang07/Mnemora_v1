@@ -545,6 +545,7 @@
     {:else}
       <VirtualList
         bind:this={list}
+        scrollKey="journal"
         items={feed}
         getKey={(item) => item.key}
         estimateSize={estimate}

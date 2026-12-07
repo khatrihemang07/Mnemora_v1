@@ -14,6 +14,7 @@
   import { activeModuleId, isMoreActive, visibleTabs } from './phone-tabs';
   import { useEnabledModules } from './enabled.svelte';
   import { moduleContext } from './module-context';
+  import { moduleMemory } from './module-memory.svelte';
   import { router } from './router';
 
   const settings = createQuery(() => settingsQuery);
@@ -24,7 +25,11 @@
   const tabIds = $derived(visibleTabs(readCore(settings.data?.values).phoneTabs, ids));
   const tabs = $derived(tabIds.flatMap((id) => entries.filter((e) => e.id === id)));
   const more = $derived(entries.filter((e) => !tabIds.includes(e.id)));
-  const moreActive = $derived(isMoreActive(activeModuleId(router.pathname, entries), tabIds));
+  const activeId = $derived(activeModuleId(router.pathname, entries));
+  const moreActive = $derived(isMoreActive(activeId, tabIds));
+  /** A tab or More item returns to where its Module was last; the active one goes to its root. */
+  const target = (e: (typeof entries)[number]) =>
+    router.href(e.id === activeId ? e.path : moduleMemory.resume(e));
   let moreOpen = $state(false);
 
   // A long-press on a tab runs the Module's action; the tap that ends it must not also navigate.
@@ -59,9 +64,9 @@
   class="flex shrink-0 border-t border-line bg-side pb-[env(safe-area-inset-bottom)]"
 >
   {#each tabs as e (e.id)}
-    {@const active = router.isActive(e.path)}
+    {@const active = activeId === e.id}
     <a
-      href={router.href(e.path)}
+      href={target(e)}
       aria-current={active ? 'page' : undefined}
       class="{item} {active ? 'font-semibold text-ink' : 'text-muted'} [-webkit-touch-callout:none]"
       onclick={(ev) => onTabClick(ev, e.manifest.phoneTab, active)}
@@ -103,7 +108,7 @@
     {#each more as e (e.id)}
       <li>
         <a
-          href={router.href(e.path)}
+          href={target(e)}
           onclick={() => (moreOpen = false)}
           class="flex h-12 items-center gap-3 rounded-sm px-3 font-content text-ink hover:bg-hover"
         >

@@ -37,6 +37,8 @@
     pinned?: Snippet<[T]>;
     class?: string;
     columnClass?: string;
+    /** Marks the scroller `data-page-scroller` so the page's scroll position is remembered per Module (see PageView). */
+    scrollKey?: string;
   }
   let {
     items,
@@ -52,6 +54,7 @@
     pinned,
     class: cls = '',
     columnClass = '',
+    scrollKey,
   }: Props = $props();
 
   let scroller = $state<HTMLDivElement | null>(null);
@@ -238,6 +241,7 @@
   <div
     bind:this={scroller}
     bind:offsetWidth={outerWidth}
+    data-page-scroller={scrollKey}
     class="overflow-y-auto [scrollbar-gutter:stable] {cls}"
     onscroll={reported}
   >

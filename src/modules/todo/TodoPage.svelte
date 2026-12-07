@@ -263,6 +263,7 @@
   <div
     bind:this={scroller}
     data-task-scope="view"
+    data-page-scroller="todo:{view.kind}:{view.id}"
     class="selectable min-h-0 flex-1 overflow-y-auto px-(--pad) pb-(--pad) phone:pt-(--page-top) phone:pb-24 phone:[scrollbar-width:none]"
     inert={todoSearch.active}
     aria-hidden={todoSearch.active}

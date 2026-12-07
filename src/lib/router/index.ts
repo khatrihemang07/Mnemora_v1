@@ -20,6 +20,7 @@ export type {
 } from './manifest';
 export { cachedPage, loadPage } from './page-cache';
 export { PageSlot, providePageSlot, usePageSlot } from './page-slot.svelte';
+export type { PageScrollStore } from './page-scroll';
 export { default as PageView } from './PageView.svelte';
 export { default as RouterRoot } from './RouterRoot.svelte';
 export type { NavEntry } from './routes';

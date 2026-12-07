@@ -3,6 +3,7 @@
   Wires the app-wide effects (appearance, sidebar persistence, shortcuts) from small modules.
 -->
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { createQuery } from '@tanstack/svelte-query';
   import PanelLeft from '~icons/lucide/panel-left';
   import Search from '~icons/lucide/search';
@@ -31,6 +32,7 @@
   import { useEnabledModules } from './enabled.svelte';
   import ModuleOverlays from './ModuleOverlays.svelte';
   import { modules } from './registry';
+  import { moduleMemory } from './module-memory.svelte';
   import { router } from './router';
   import { activeModuleId } from './phone-tabs';
   import Sidebar from './Sidebar.svelte';
@@ -56,6 +58,19 @@
   );
 
   const moduleId = $derived(activeModuleId(router.pathname, navEntries(enabled.list)));
+
+  // Each Module's last place, for a swipe or a tap back to it (module-memory.svelte.ts).
+  $effect(() => {
+    const id = moduleId;
+    const [pathname, search] = [router.pathname, router.search];
+    untrack(() =>
+      moduleMemory.record(id, pathname, search, modules.find((m) => m.id === id)?.resumeParams ?? []),
+    );
+  });
+  const scrollStore = {
+    get: (id: string, key: string) => moduleMemory.scrollFor(id, key),
+    set: (id: string, key: string, top: number) => moduleMemory.saveScroll(id, key, top),
+  };
 
   // A disabled Module's URL (bookmark, history, a switch-off elsewhere) falls back to Home.
   $effect(() => {
@@ -102,7 +117,7 @@
       <main class="min-h-0 flex-1 pt-[env(safe-area-inset-top)]">
         {#key router.pathname}
   <div class="h-full route-fade">
-    <PageView {moduleId} pathname={router.pathname} search={router.search} active />
+    <PageView {moduleId} pathname={router.pathname} search={router.search} active scroll={scrollStore} />
   </div>
 {/key}
       </main>
@@ -172,7 +187,7 @@
             <main class="min-h-0 flex-1">
               {#key router.pathname}
   <div class="h-full route-fade">
-    <PageView {moduleId} pathname={router.pathname} search={router.search} active />
+    <PageView {moduleId} pathname={router.pathname} search={router.search} active scroll={scrollStore} />
   </div>
 {/key}
             </main>

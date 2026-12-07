@@ -5,6 +5,8 @@
 -->
 <script lang="ts">
   import { cachedPage, loadPage } from './page-cache';
+  import { watchScrollers } from './page-scroll';
+  import type { PageScrollStore } from './page-scroll';
   import { PageSlot, providePageSlot } from './page-slot.svelte';
 
   interface Props {
@@ -12,8 +14,10 @@
     pathname: string;
     search: string;
     active: boolean;
+    /** Where the Module's scroll position is kept; none means the page's scrollers are not restored. */
+    scroll?: PageScrollStore;
   }
-  let { moduleId, pathname, search, active }: Props = $props();
+  let { moduleId, pathname, search, active, scroll }: Props = $props();
 
   providePageSlot(
     new PageSlot({
@@ -41,6 +45,13 @@
       stale = true;
     };
   });
+
+  let host = $state<HTMLElement | null>(null);
+  // A scroller the page marks `data-page-scroller="<key>"` is put back where it was left.
+  $effect(() => {
+    if (host && scroll && moduleId !== undefined) return watchScrollers(host, moduleId, scroll);
+  });
 </script>
 
-{#if Page}<Page />{/if}
+<!-- `contents`: no box of its own, so the page lays out as if it were the slot's child. -->
+<div bind:this={host} class="contents">{#if Page}<Page />{/if}</div>
