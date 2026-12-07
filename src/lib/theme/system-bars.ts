@@ -15,6 +15,8 @@ export interface AndroidBridge {
   requestLocalNetworkOnce?: () => void;
   /** Opens the app's page in the system settings. */
   openAppSettings?: () => void;
+  /** A light haptic tick from the view, which plays even when the ringer is silent. */
+  tick?: () => void;
 }
 
 const HEX_DIGITS = 2;
