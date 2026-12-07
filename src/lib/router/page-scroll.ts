@@ -8,6 +8,32 @@ const SCROLLER = '[data-page-scroller]';
 /** A restore is retried each frame this many times while the content is still arriving. */
 const RESTORE_FRAMES = 30;
 
+/** One scroller being put back: `step` runs each frame until it says `done` or `abandoned`. */
+export type RestoreStep = () => 'again' | 'done' | 'abandoned';
+
+/**
+ * Puts `el` back at `want`, retrying while its content is still arriving. It steps aside the moment
+ * the scroll position is not the one it left: the page landing itself (Journal on Today, a reveal)
+ * always wins over a restore.
+ */
+export function createRestore(
+  el: { scrollTop: number; isConnected: boolean },
+  want: number,
+  frames: number,
+): RestoreStep {
+  let tries = 0;
+  /** Where the last write left the scroller (the browser clamps it to the content). */
+  let left: number | null = null;
+  return () => {
+    if (!el.isConnected) return 'abandoned';
+    if (left !== null && Math.abs(el.scrollTop - left) >= 1) return 'abandoned';
+    el.scrollTop = want;
+    left = el.scrollTop;
+    tries++;
+    return Math.abs(left - want) < 2 || tries >= frames ? 'done' : 'again';
+  };
+}
+
 /**
  * Records the scroll position of every `[data-page-scroller="<key>"]` inside `host`, and puts a
  * scroller back to its saved position when it appears or when its key changes (Todo's view). A
@@ -26,21 +52,16 @@ export function watchScrollers(
 
   function restore(el: Element, want: number) {
     const mine = touched;
-    let tries = 0;
+    const attempt = createRestore(el, want, RESTORE_FRAMES);
     restoring++;
     const step = () => {
-      if (touched !== mine || !el.isConnected) {
-        restoring--;
+      const result = touched !== mine ? 'abandoned' : attempt();
+      if (result === 'again') {
+        frame = requestAnimationFrame(step);
         return;
       }
-      el.scrollTop = want;
-      tries++;
-      if (Math.abs(el.scrollTop - want) < 2 || tries >= RESTORE_FRAMES) {
-        // The scroll event this causes arrives after the frame.
-        frame = requestAnimationFrame(() => restoring--);
-        return;
-      }
-      frame = requestAnimationFrame(step);
+      // The scroll event the last write causes arrives after the frame.
+      frame = requestAnimationFrame(() => restoring--);
     };
     step();
   }
