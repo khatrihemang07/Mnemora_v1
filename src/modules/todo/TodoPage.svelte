@@ -9,8 +9,7 @@
   drag.svelte.ts); the layer that floats above the page while one is held lives here.
   On the desktop the bar under the title (`TodoBar`: the segments and the "Lists ▾" menu) sits above
   the scroller, so it stays put and can take a dragged Task from anywhere in a long view; a
-  horizontal wheel swipe (trackpad, Magic Mouse, Shift+scroll) over the page walks the views in the
-  bar's order, Lists last, stopping at both ends (the sidebar's wheel changes Module instead).
+  wheel only scrolls.
   On a phone this is also where the chrome lives: the segments pinned under the large title, the
   Lists sheet behind ☰, the swipe that walks Today, Upcoming, Inbox, All, Done and then each List
   (from the title, the segment bar, a group header or empty space; rows keep their own sideways
@@ -25,7 +24,6 @@
   import { keyboard } from '../../lib/keyboard.svelte';
   import { viewSwipeStep } from '../../lib/swipe';
   import { ROW_LIFTED } from './row-touch.svelte';
-  import { wheelNav } from '../../lib/wheel-nav';
   import { addDays } from '../../lib/ui/calendar';
   import { phoneFab } from '../../lib/ui/sheet-open.svelte';
   import { pageHeader } from '../../lib/ui/page-header.svelte';
@@ -166,13 +164,6 @@
     todoNav.swipeTo(next, step);
   };
 
-  /** A wheel swipe over the page: one view along the Mac's walk, sliding in from that side. */
-  function wheelStep(step: -1 | 1) {
-    const listIds = (sidebar.data?.lists ?? []).map((l) => l.list.id);
-    const next = swipedView(todoNav.view, step, listIds, 'desktop');
-    if (next) todoNav.swipeTo(next, step);
-  }
-
   /** The + button: the capture box in a bottom sheet, for the place this view stands for. */
   function addHere() {
     const today = todoClock.today;
@@ -306,10 +297,7 @@
   <PhoneSegments onmore={() => (listsOpen = true)} moreOpen={listsOpen} />
 {/snippet}
 
-<div
-  class="relative flex h-full flex-col"
-  use:wheelNav={{ area: 'todo', onstep: wheelStep, enabled: () => !viewport.isPhone && !todoSearch.active }}
->
+<div class="relative flex h-full flex-col">
   {#if !viewport.isPhone}
     <div class="shrink-0 px-(--pad) pt-(--page-top)" inert={todoSearch.active}>
       <div class="page-column"><TodoBar /></div>
@@ -318,7 +306,6 @@
   <div
     bind:this={scroller}
     data-task-scope="view"
-    data-wheel-pass
     class="selectable min-h-0 flex-1 overflow-y-auto px-(--pad) pb-(--pad) phone:pt-(--page-top) phone:pb-24 phone:[scrollbar-width:none]"
     inert={todoSearch.active}
     aria-hidden={todoSearch.active}

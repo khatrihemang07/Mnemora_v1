@@ -1,14 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  createWheelStepper,
   lockAxis,
   sheetShouldClose,
   viewSwipeStep,
-  WHEEL_QUIET_MS,
-  WHEEL_STEP_PX,
-  wheelAxis,
-  wheelDeltas,
-  wheelTarget,
 } from './swipe';
 
 describe('lockAxis', () => {
@@ -42,114 +36,5 @@ describe('sheetShouldClose', () => {
   it('stays on a short slow pull', () => {
     expect(sheetShouldClose(60, 600)).toBe(false);
     expect(sheetShouldClose(10, 5)).toBe(false);
-  });
-});
-
-describe('wheelDeltas', () => {
-  it('takes deltaX as horizontal and deltaY as vertical', () => {
-    expect(wheelDeltas({ deltaX: 12, deltaY: -3, shiftKey: false })).toEqual({ x: 12, y: -3 });
-  });
-
-  it('reads Shift+scroll reported as deltaY as horizontal', () => {
-    expect(wheelDeltas({ deltaX: 0, deltaY: 40, shiftKey: true })).toEqual({ x: 40, y: 0 });
-  });
-
-  it('keeps a deltaX the browser already swapped for Shift', () => {
-    expect(wheelDeltas({ deltaX: 40, deltaY: 0, shiftKey: true })).toEqual({ x: 40, y: 0 });
-  });
-});
-
-describe('wheelAxis', () => {
-  it('picks the larger delta and none for zero', () => {
-    expect(wheelAxis({ x: 9, y: 2 })).toBe('x');
-    expect(wheelAxis({ x: -1, y: 5 })).toBe('y');
-    expect(wheelAxis({ x: 0, y: 0 })).toBeNull();
-  });
-});
-
-describe('wheelTarget', () => {
-  it('changes Module over the sidebar on either axis', () => {
-    expect(wheelTarget('sidebar', 'x')).toBe('module');
-    expect(wheelTarget('sidebar', 'y')).toBe('module');
-  });
-
-  it('leaves vertical scroll to a sidebar column that can scroll, but still switches Module sideways', () => {
-    expect(wheelTarget('sidebar', 'y', true)).toBeNull();
-    expect(wheelTarget('sidebar', 'x', true)).toBe('module');
-    expect(wheelTarget('todo', 'x', true)).toBe('view');
-  });
-
-  it('changes view over Todo on a horizontal swipe only', () => {
-    expect(wheelTarget('todo', 'x')).toBe('view');
-    expect(wheelTarget('todo', 'y')).toBeNull();
-  });
-
-  it('does nothing elsewhere or without an axis', () => {
-    expect(wheelTarget('other', 'x')).toBeNull();
-    expect(wheelTarget('other', 'y')).toBeNull();
-    expect(wheelTarget('sidebar', null)).toBeNull();
-  });
-});
-
-describe('createWheelStepper', () => {
-  const make = () => {
-    let t = 1000;
-    const stepper = createWheelStepper({
-      threshold: WHEEL_STEP_PX,
-      quietMs: WHEEL_QUIET_MS,
-      now: () => t,
-    });
-    return {
-      push: (d: number, after = 10) => {
-        t += after;
-        return stepper.push(d);
-      },
-      wait: (ms: number) => {
-        t += ms;
-      },
-    };
-  };
-
-  it('stays quiet below the threshold', () => {
-    const w = make();
-    expect(w.push(20)).toBe(0);
-    expect(w.push(20)).toBe(0);
-  });
-
-  it('steps once the gesture passes the threshold: positive is next, negative previous', () => {
-    const a = make();
-    expect(a.push(30)).toBe(0);
-    expect(a.push(40)).toBe(1);
-    const b = make();
-    expect(b.push(-30)).toBe(0);
-    expect(b.push(-40)).toBe(-1);
-  });
-
-  it('gives one step for a whole momentum tail', () => {
-    const w = make();
-    const steps = [80, 120, 90, 60, 30, 10, 4, 2].map((d) => w.push(d, 16));
-    expect(steps.filter((s) => s !== 0)).toEqual([1]);
-  });
-
-  it('allows the next step after a quiet period', () => {
-    const w = make();
-    expect(w.push(100)).toBe(1);
-    expect(w.push(100, WHEEL_QUIET_MS - 1)).toBe(0);
-    w.wait(WHEEL_QUIET_MS);
-    expect(w.push(100, 0)).toBe(1);
-  });
-
-  it('forgets a short nudge once the quiet period passes', () => {
-    const w = make();
-    expect(w.push(40)).toBe(0);
-    w.wait(WHEEL_QUIET_MS);
-    expect(w.push(40, 0)).toBe(0);
-  });
-
-  it('restarts the count when the direction flips before a step', () => {
-    const w = make();
-    expect(w.push(50)).toBe(0);
-    expect(w.push(-50)).toBe(0);
-    expect(w.push(-20)).toBe(-1);
   });
 });
