@@ -24,6 +24,7 @@
   import { lightTick } from '../../lib/haptic';
   import { keyboard } from '../../lib/keyboard.svelte';
   import { viewSwipeStep } from '../../lib/swipe';
+  import { ROW_LIFTED } from './row-touch.svelte';
   import { wheelNav } from '../../lib/wheel-nav';
   import { addDays } from '../../lib/ui/calendar';
   import { phoneFab } from '../../lib/ui/sheet-open.svelte';
@@ -144,6 +145,14 @@
       swipeFrom = { x: e.clientX, y: e.clientY, id: e.pointerId };
     }
   };
+  // A held Task row lifted: this touch is a menu or a drag now, not a view swipe.
+  $effect(() => {
+    const el = scroller;
+    if (!el) return;
+    const forget = () => (swipeFrom = null);
+    el.addEventListener(ROW_LIFTED, forget);
+    return () => el.removeEventListener(ROW_LIFTED, forget);
+  });
   const swipeEnd = (e: PointerEvent) => {
     const from = swipeFrom;
     swipeFrom = null;

@@ -1,11 +1,13 @@
 import { lightTick } from '../../lib/haptic';
 import { LongPress } from '../../lib/long-press';
-import { lockAxis } from '../../lib/swipe';
+import { lockAxis, viewSwipeStep } from '../../lib/swipe';
 
 /** Controls inside a row that keep their own taps: a touch that starts on one is not a gesture. */
 const OWN_TAPS = 'button:not([role="checkbox"]), a, input, textarea, [data-no-drag]';
 /** The click a finished gesture would leave behind is swallowed for this long. */
 const CLICK_GUARD_MS = 350;
+/** Fired (bubbling) from a Task row when a hold lifts it: its release is not a view swipe. */
+export const ROW_LIFTED = 'todorowlifted';
 
 export interface RowTouchOptions {
   /** The finger has rested long enough: pick the row up. `ontap` runs if it is lifted unmoved. */
@@ -69,8 +71,13 @@ export class RowTouch {
 
   up(e: PointerEvent): void {
     if (e.pointerId !== this.#pointer) return;
-    // A swipe that became a view change, or a lifted hold, leaves a click behind: swallow it.
-    if (this.lifted || this.#axis === 'x') this.#quietUntil = performance.now() + CLICK_GUARD_MS;
+    // A lifted hold, or a sideways move far enough to be a view swipe, leaves a click behind:
+    // swallow it. A tap that only drifts a little still opens the Task.
+    const swiped =
+      this.#from !== null &&
+      this.#axis === 'x' &&
+      viewSwipeStep(e.clientX - this.#from.x, e.clientY - this.#from.y) !== 0;
+    if (this.lifted || swiped) this.#quietUntil = performance.now() + CLICK_GUARD_MS;
     this.#reset();
   }
 

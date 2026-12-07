@@ -43,6 +43,7 @@
   import { nextDue, repeatLabel } from '../../lib/ui/when-repeat';
   import { createQuery } from '@tanstack/svelte-query';
   import CaptureBox from './CaptureBox.svelte';
+  import { ROW_LIFTED } from './row-touch.svelte';
   import { todoClock } from './clock.svelte';
   import { closedTime, isOverdue, nextText, rowDateLabel, taskRepeat, timePassed } from './dates';
   import ListGlyph from './ListGlyph.svelte';
@@ -254,8 +255,11 @@
   // A finger: hold to lift the row, then lift the finger for the menu or move it to drag the row
   // into place. A sideways swipe is not the row's: it changes the Todo view (TodoPage).
   const touch = new RowTouch({
-    onhold: (e) =>
-      drag.armTouch(e, task, () => openMenu({ x: e.clientX, y: e.clientY }), draggable && isOpen),
+    onhold: (e) => {
+      // A lifted row's release is the menu or the drop, never a view swipe: tell the page.
+      row?.dispatchEvent(new CustomEvent(ROW_LIFTED, { bubbles: true }));
+      drag.armTouch(e, task, () => openMenu({ x: e.clientX, y: e.clientY }), draggable && isOpen);
+    },
   });
   const touchLike = (e: PointerEvent) => e.pointerType === 'touch' || e.pointerType === 'pen';
 
@@ -290,13 +294,7 @@
     } else touch.down(e);
   }}
   onpointermove={(e) => touchLike(e) && touch.move(e)}
-  onpointerup={(e) => {
-    if (!touchLike(e)) return;
-    // A lifted row's release is the menu or the drop, never a view swipe.
-    const wasLifted = touch.lifted;
-    touch.up(e);
-    if (wasLifted) e.stopPropagation();
-  }}
+  onpointerup={(e) => touchLike(e) && touch.up(e)}
   onpointercancel={() => touch.cancel()}
   class="group grid grid-cols-[26px_1fr_auto] items-start gap-x-2 rounded-md px-2.5 py-2 transition-[background-color] duration-(--dur) ease-out
     phone:grid-cols-[30px_1fr_auto] phone:py-2.5 phone:touch-pan-y phone:select-none phone:[-webkit-touch-callout:none]
