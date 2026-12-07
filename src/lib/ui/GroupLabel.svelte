@@ -19,10 +19,9 @@
 
 <div
   {...rest}
-  data-view-swipe
   class="flex items-center gap-2.5 pt-7 pb-1 text-2xs font-semibold tracking-[0.08em] uppercase after:h-px after:flex-1 after:bg-line
     {tone === 'danger' ? 'text-danger' : 'text-faint'} {cls}"
 >
   {@render children()}
-  {#if actions}<div data-no-view-swipe class="order-last flex items-center gap-0.5 tracking-normal normal-case">{@render actions()}</div>{/if}
+  {#if actions}<div class="order-last flex items-center gap-0.5 tracking-normal normal-case">{@render actions()}</div>{/if}
 </div>

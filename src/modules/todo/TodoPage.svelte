@@ -20,10 +20,7 @@
   import { onDestroy, untrack } from 'svelte';
   import Plus from '~icons/lucide/plus';
   import type { Task } from '../../lib/ipc/bindings';
-  import { lightTick } from '../../lib/haptic';
   import { keyboard } from '../../lib/keyboard.svelte';
-  import { viewSwipeStep } from '../../lib/swipe';
-  import { ROW_LIFTED } from './row-touch.svelte';
   import { addDays } from '../../lib/ui/calendar';
   import { phoneFab } from '../../lib/ui/sheet-open.svelte';
   import { pageHeader } from '../../lib/ui/page-header.svelte';
@@ -63,15 +60,12 @@
   import TodoBar from './TodoBar.svelte';
   import TodoSearch from './TodoSearch.svelte';
   import UpcomingPage from './UpcomingPage.svelte';
-  import { addPlaceFor, smartView, swipedView } from './views';
+  import { addPlaceFor, smartView } from './views';
 
   // The shared clock ticks only while someone is subscribed; the views read the day and the minute
   // from it, so midnight rolls them over without any polling of ours.
   onDestroy(clock.subscribe());
   followCoreSettings();
-
-  // A slide left from an earlier swipe must not replay when the page mounts again (the route slides then).
-  todoNav.slide = null;
 
   const view = $derived(todoNav.view);
 
@@ -125,44 +119,6 @@
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     untrack(() => scroller?.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' }));
   });
-
-  /** Where a sideways swipe on the title, segment bar, group header, a Task row or empty space began. */
-  let swipeFrom: { x: number; y: number; id: number } | null = null;
-  /** Controls inside a row keep their own touches: a swipe never starts on them. */
-  const ROW_CONTROLS = 'button, a, input, textarea, select, [role="checkbox"], [data-no-drag]';
-  /** Empty space: the scroller's own padding, the slide wrapper and a page's column. */
-  const emptySpace = (t: Element) => t === scroller || t.matches('[data-view-slide], .page-column');
-  const swipeStart = (e: PointerEvent) => {
-    swipeFrom = null;
-    if (e.pointerType === 'mouse' || !viewport.isPhone) return;
-    const target = e.target as Element;
-    if (target.closest('[data-no-view-swipe]')) return;
-    const inRow = target.closest('[data-task-row]') !== null;
-    if (inRow && target.closest(ROW_CONTROLS)) return;
-    if (inRow || target.closest('[data-view-swipe]') || emptySpace(target)) {
-      swipeFrom = { x: e.clientX, y: e.clientY, id: e.pointerId };
-    }
-  };
-  // A held Task row lifted: this touch is a menu or a drag now, not a view swipe.
-  $effect(() => {
-    const el = scroller;
-    if (!el) return;
-    const forget = () => (swipeFrom = null);
-    el.addEventListener(ROW_LIFTED, forget);
-    return () => el.removeEventListener(ROW_LIFTED, forget);
-  });
-  const swipeEnd = (e: PointerEvent) => {
-    const from = swipeFrom;
-    swipeFrom = null;
-    if (!from || from.id !== e.pointerId) return;
-    const step = viewSwipeStep(e.clientX - from.x, e.clientY - from.y);
-    if (step === 0) return;
-    const listIds = (sidebar.data?.lists ?? []).map((l) => l.list.id);
-    const next = swipedView(todoNav.view, step, listIds);
-    if (!next) return;
-    lightTick();
-    todoNav.swipeTo(next, step);
-  };
 
   /** The + button: the capture box in a bottom sheet, for the place this view stands for. */
   function addHere() {
@@ -310,26 +266,21 @@
     inert={todoSearch.active}
     aria-hidden={todoSearch.active}
     style:touch-action="pan-y"
-    onpointerdown={swipeStart}
-    onpointerup={swipeEnd}
-    onpointercancel={() => (swipeFrom = null)}
   >
     {#key `${view.kind}:${view.id}`}
-      <div data-view-slide class={todoNav.slide === 'next' ? 'view-slide-next' : todoNav.slide === 'prev' ? 'view-slide-prev' : ''}>
-        {#if view.kind === 'list'}
-          <ListPage id={view.id} />
-        {:else if view.id === 'inbox'}
-          <InboxPage />
-        {:else if view.id === 'all'}
-          <AllPage />
-        {:else if view.id === 'today'}
-          <TodayPage />
-        {:else if view.id === 'upcoming'}
-          <UpcomingPage />
-        {:else}
-          <DonePage />
-        {/if}
-      </div>
+      {#if view.kind === 'list'}
+        <ListPage id={view.id} />
+      {:else if view.id === 'inbox'}
+        <InboxPage />
+      {:else if view.id === 'all'}
+        <AllPage />
+      {:else if view.id === 'today'}
+        <TodayPage />
+      {:else if view.id === 'upcoming'}
+        <UpcomingPage />
+      {:else}
+        <DonePage />
+      {/if}
     {/key}
   </div>
   {#if todoSearch.active}

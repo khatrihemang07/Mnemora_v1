@@ -20,3 +20,6 @@ export function scrollsSideways(el: Element, root: Element): boolean {
   }
   return false;
 }
+
+/** Fired (bubbling) by a gesture that takes the touch over (a held Task row lifting): the pager lets go. */
+export const GESTURE_CLAIMED = 'gestureclaimed';

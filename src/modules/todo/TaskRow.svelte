@@ -43,7 +43,7 @@
   import { nextDue, repeatLabel } from '../../lib/ui/when-repeat';
   import { createQuery } from '@tanstack/svelte-query';
   import CaptureBox from './CaptureBox.svelte';
-  import { ROW_LIFTED } from './row-touch.svelte';
+  import { GESTURE_CLAIMED } from '../../lib/pager-guard';
   import { todoClock } from './clock.svelte';
   import { closedTime, isOverdue, nextText, rowDateLabel, taskRepeat, timePassed } from './dates';
   import ListGlyph from './ListGlyph.svelte';
@@ -253,11 +253,11 @@
   }
 
   // A finger: hold to lift the row, then lift the finger for the menu or move it to drag the row
-  // into place. A sideways swipe is not the row's: it changes the Todo view (TodoPage).
+  // into place. A sideways swipe is not the row's: it belongs to the Module pager.
   const touch = new RowTouch({
     onhold: (e) => {
-      // A lifted row's release is the menu or the drop, never a view swipe: tell the page.
-      row?.dispatchEvent(new CustomEvent(ROW_LIFTED, { bubbles: true }));
+      // A lifted row's release is the menu or the drop, never a Module swipe: tell the pager.
+      row?.dispatchEvent(new CustomEvent(GESTURE_CLAIMED, { bubbles: true }));
       drag.armTouch(e, task, () => openMenu({ x: e.clientX, y: e.clientY }), draggable && isOpen);
     },
   });

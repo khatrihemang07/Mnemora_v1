@@ -9,7 +9,6 @@ import {
   SMART_VIEWS,
   sameView,
   smartView,
-  swipedView,
   viewAfterListGone,
   viewCount,
   viewLabel,
@@ -65,26 +64,6 @@ describe('phone views', () => {
     expect(activeSegment(smartView('all'))).toBe('more');
     expect(activeSegment(smartView('done'))).toBe('more');
     expect(activeSegment(listView('a'))).toBe('more');
-  });
-
-  it('walks Today, Upcoming, Inbox, All, Done, then the Lists, and stops at both ends', () => {
-    const lists = ['a', 'b'];
-    expect(swipedView(smartView('today'), 1, lists)).toEqual(smartView('upcoming'));
-    expect(swipedView(smartView('upcoming'), 1, lists)).toEqual(smartView('inbox'));
-    expect(swipedView(smartView('inbox'), 1, lists)).toEqual(smartView('all'));
-    expect(swipedView(smartView('all'), 1, lists)).toEqual(smartView('done'));
-    expect(swipedView(smartView('done'), 1, lists)).toEqual(listView('a'));
-    expect(swipedView(listView('a'), 1, lists)).toEqual(listView('b'));
-    expect(swipedView(listView('b'), 1, lists)).toBeNull();
-    expect(swipedView(smartView('today'), -1, lists)).toBeNull();
-    expect(swipedView(listView('a'), -1, lists)).toEqual(smartView('done'));
-    expect(swipedView(smartView('all'), -1, lists)).toEqual(smartView('inbox'));
-  });
-
-  it('stops at Done when there are no Lists, and never leaves the walk from a List that is gone', () => {
-    expect(swipedView(smartView('done'), 1, [])).toBeNull();
-    expect(swipedView(listView('gone'), -1, ['a'])).toBeNull();
-    expect(swipedView(smartView('done'), 1)).toBeNull();
   });
 
   it('adds into the place the view stands for', () => {
