@@ -51,7 +51,7 @@
       {#if pageHeader.env}<EnvBadge env={pageHeader.env} />{/if}
     </div>
     <!-- One group, so several actions sit together on the right rather than spread out. -->
-    {#if actions}<div class="flex items-center gap-1">{@render actions()}</div>{/if}
+    {#if actions}<div data-no-view-swipe class="flex items-center gap-1">{@render actions()}</div>{/if}
   </div>
   {#if pageHeader.phoneBar}{@render pageHeader.phoneBar()}{/if}
 {/if}

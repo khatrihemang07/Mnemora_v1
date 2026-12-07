@@ -13,7 +13,7 @@ vi.mock('svelte-sonner', () => {
   return { toast: Object.assign(show, { error: show }) };
 });
 
-import { notify, notifyAction, notifyError, notifyUndo } from './toast';
+import { notify, notifyAction, notifyError, notifyUndo, toastSwipeDirections } from './toast';
 
 const last = () => shown[shown.length - 1] as (typeof shown)[number];
 const tasks = (n: number) => `${n} Tasks completed`;
@@ -143,5 +143,16 @@ describe('counts and destinations', () => {
     notifyUndo('m', () => {}, { group: 'move', many: moved, where: 'Today', count: 3 });
     notifyUndo('m', () => {}, { group: 'move', many: moved, where: 'Today', count: 2 });
     expect(last().message).toBe('5 Tasks moved to Today');
+  });
+});
+
+describe('toastSwipeDirections', () => {
+  it('leaves the desktop to sonner own mouse drag', () => {
+    expect(toastSwipeDirections(false, false)).toBeUndefined();
+    expect(toastSwipeDirections(false, true)).toBeUndefined();
+  });
+  it('lets a phone toast go sideways or towards its own edge', () => {
+    expect(toastSwipeDirections(true, false)).toEqual(['left', 'right', 'bottom']);
+    expect(toastSwipeDirections(true, true)).toEqual(['left', 'right', 'top']);
   });
 });

@@ -26,6 +26,7 @@
 <GroupLabel {tone} {actions}>
   {#if priority !== undefined}<Flag class="-mr-0.5 size-3 {FLAG[priority] ?? ''}" />{/if}
   {#if icon === 'calendar-off'}<CalendarOff class="-mr-0.5 size-3" />{/if}
-  <h2 class="contents">{label}</h2>
+  <!-- Not display:contents: a touch on its text would start a native pan and cancel the view swipe. -->
+  <h2 class="inline">{label}</h2>
   <span class="font-medium tabular-nums">{count}</span>
 </GroupLabel>
