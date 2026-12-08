@@ -28,16 +28,18 @@ export interface ScrollBox {
 
 const scrollable = (overflow: string) => overflow === 'auto' || overflow === 'scroll';
 
+/** Sideways overflow below this many px is incidental (a border, a rounding), not content to scroll. */
+const INCIDENTAL_X_PX = 4;
+
 /**
  * Whether this element scrolls sideways on its own. Setting `overflow-y: auto` makes the browser
- * compute `overflow-x: auto` too, so a vertical scroller alone does not count: it must really
- * overflow sideways, and not be a page scroller or a box that is scrolling up and down.
+ * compute `overflow-x: auto` too, so a vertical scroller alone does not count: it must meaningfully
+ * overflow sideways (a code block or table that scrolls both ways does), and not be a page scroller.
+ * An author-asked strip (`explicitX`) counts at any real overflow.
  */
 export function isSidewaysScroller(b: ScrollBox): boolean {
-  if (b.pageScroller || !scrollable(b.overflowX) || b.scrollWidth - b.clientWidth <= 1)
-    return false;
-  if (b.explicitX) return true;
-  return !(scrollable(b.overflowY) && b.scrollHeight - b.clientHeight > 1);
+  if (b.pageScroller || !scrollable(b.overflowX)) return false;
+  return b.scrollWidth - b.clientWidth > (b.explicitX ? 1 : INCIDENTAL_X_PX);
 }
 
 const EXPLICIT_X = '[data-scroll-x], .overflow-x-auto, .overflow-x-scroll';

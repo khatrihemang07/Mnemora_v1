@@ -16,6 +16,10 @@ const box = (over: Partial<ScrollBox> = {}): ScrollBox => ({
 describe('isSidewaysScroller', () => {
   it('ignores a vertical scroller whose overflow-x merely computed to auto', () => {
     expect(isSidewaysScroller(box({ scrollHeight: 900 }))).toBe(false);
+    expect(isSidewaysScroller(box({ scrollHeight: 900, scrollWidth: 103 }))).toBe(false);
+  });
+  it('counts a box that scrolls both ways when it really overflows sideways', () => {
+    expect(isSidewaysScroller(box({ scrollHeight: 900, scrollWidth: 300 }))).toBe(true);
   });
   it('ignores a page scroller even when something inside is wider', () => {
     expect(isSidewaysScroller(box({ scrollWidth: 300, pageScroller: true }))).toBe(false);
