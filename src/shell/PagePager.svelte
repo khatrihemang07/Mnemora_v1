@@ -25,7 +25,7 @@
   import { viewport } from '../lib/viewport.svelte';
   import { useEnabledModules } from './enabled.svelte';
   import { moduleMemory } from './module-memory.svelte';
-  import { armOrder, byWalkOrder, withinReach } from './pager-slots';
+  import { armOrder, byWalkOrder, settleMount, withinReach } from './pager-slots';
   import { activeModuleId, moduleWalk, visibleTabs } from './phone-tabs';
   import { router } from './router';
 
@@ -206,6 +206,37 @@
     offset = x;
   }
 
+  /** Every page in the window that is mounted: the armed ones and those in the frozen track. */
+  const mountedIds = () => [...new Set([...untrack(() => armed), ...(shown ?? []).map((s) => s.id)])];
+
+  const frame = () => new Promise<void>((done) => requestAnimationFrame(() => done()));
+
+  /**
+   * Mounts `id` into the frozen track while the settle `a` runs, ignoring the touch hold-off: two frames
+   * in, so the slide has started. Skipped if a touch caught the settle or it ended meanwhile.
+   */
+  async function mountDuringSettle(id: string, a: Animation) {
+    const entry = entryOf(id);
+    if (!entry) return;
+    const side = walk.indexOf(id) - at;
+    await frame();
+    await frame();
+    if (anim !== a || a.playState !== 'running' || !shown || down.size > 0) return;
+    if (!(await loadPage(splitPath(moduleMemory.resume(entry)).pathname))) return;
+    if (anim !== a || a.playState !== 'running' || !shown || down.size > 0) return;
+    shown = [...shown, { id, side }];
+  }
+
+  /** Reduce motion: no settle to hide a mount in, so it is mounted right after the promote. */
+  async function mountAfterPromote(id: string) {
+    const entry = entryOf(id);
+    if (!entry) return;
+    await frame();
+    if (!(await loadPage(splitPath(moduleMemory.resume(entry)).pathname))) return;
+    if (locked || settling || pending || down.size > 0 || armed.includes(id)) return;
+    armed = [...armed, id];
+  }
+
   /** Back to idle: the current page alone, no transform. */
   function rest() {
     cancelAnimationFrame(raf);
@@ -266,7 +297,12 @@
     lastStep = step;
     settling = true;
     lightTick();
-    await slideTo(step === 1 ? -track.clientWidth : track.clientWidth);
+    const sliding = slideTo(step === 1 ? -track.clientWidth : track.clientWidth);
+    // The settle runs on the compositor, so the page the window is missing is mounted under it: the
+    // slide keeps moving while the main thread is busy, and no drag is in progress.
+    const refill = settleMount(walk, currentId ?? '', step, mountedIds());
+    if (refill !== undefined && anim) void mountDuringSettle(refill, anim);
+    await sliding;
     await router.navigate(moduleMemory.resume(target) as RoutePath, { instant: true });
     if (activeModuleId(router.pathname, entries) !== target.id) {
       // A leave guard (unsaved Settings) said no: the page we left comes back.
@@ -282,6 +318,7 @@
       flushSync(() => (shown = null));
       track.style.transform = '';
       offset = 0;
+      if (refill !== undefined && !armed.includes(refill) && settleMs() === 0) void mountAfterPromote(refill);
     }
     endSettle();
   }

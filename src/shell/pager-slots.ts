@@ -50,3 +50,23 @@ export function withinReach(
     return i !== -1 && Math.abs(i - at) <= REACH;
   });
 }
+
+/**
+ * The one page to mount while a commit settles: of the two pages beyond the page being slid to, in the
+ * direction of travel, the nearer one that is not `mounted` yet (the one a distance away only if the
+ * window fell behind), else undefined. `currentId` is the page being left.
+ */
+export function settleMount(
+  walk: readonly string[],
+  currentId: string,
+  step: -1 | 1,
+  mounted: readonly string[],
+): string | undefined {
+  const at = walk.indexOf(currentId);
+  if (at === -1) return undefined;
+  for (let d = 2; d <= REACH + 1; d++) {
+    const id = walk[at + step * d];
+    if (id !== undefined && !mounted.includes(id)) return id;
+  }
+  return undefined;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { armOrder, byWalkOrder, withinReach } from './pager-slots';
+import { armOrder, byWalkOrder, settleMount, withinReach } from './pager-slots';
 
 describe('byWalkOrder', () => {
   it('puts the pages in walk order, whichever is current', () => {
@@ -75,5 +75,35 @@ describe('withinReach', () => {
 
   it('drops everything when the current page is not in the walk', () => {
     expect(withinReach(walk, 'nowhere', ['journal'])).toEqual([]);
+  });
+});
+
+describe('settleMount', () => {
+  const walk = ['home', 'journal', 'todo', 'activity', 'settings', 'more'];
+
+  it('mounts the page that becomes two away in the direction of travel', () => {
+    // Committing from todo to activity on: the window around activity is journal..more.
+    const mounted = ['journal', 'todo', 'activity', 'settings'];
+    expect(settleMount(walk, 'todo', 1, mounted)).toBe('more');
+    expect(
+      settleMount(walk, 'activity', -1, ['todo', 'activity', 'settings', 'journal', 'more']),
+    ).toBe('home');
+  });
+
+  it('mounts a missing page one away from the new current page first', () => {
+    // todo -> activity with settings not mounted yet: it will be next to the screen.
+    expect(settleMount(walk, 'todo', 1, ['journal', 'todo', 'activity'])).toBe('settings');
+  });
+
+  it('is nothing when the window already holds what the direction needs', () => {
+    expect(
+      settleMount(walk, 'todo', 1, ['journal', 'todo', 'activity', 'settings', 'more']),
+    ).toBeUndefined();
+  });
+
+  it('is nothing at the end of the walk, or when there is no page to go to', () => {
+    expect(settleMount(walk, 'settings', 1, ['activity', 'settings', 'more'])).toBeUndefined();
+    expect(settleMount(walk, 'more', 1, ['more'])).toBeUndefined();
+    expect(settleMount(walk, 'nowhere', 1, [])).toBeUndefined();
   });
 });
