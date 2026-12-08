@@ -118,6 +118,7 @@
     const reduce =
       document.documentElement.dataset.reduceMotion === 'true' ||
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    slot.landed();
     untrack(() => scroller?.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' }));
   });
 

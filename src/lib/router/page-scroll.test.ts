@@ -41,14 +41,26 @@ describe('createRestore', () => {
     expect(el.scrollTop).toBe(400);
   });
 
-  it('lets the page land itself: a scroll it did not cause ends the restore', () => {
+  it('lets the page land itself: an interruption ends the restore', () => {
     const el = scroller(100);
-    const step = createRestore(el, 400, 30);
+    let landed = false;
+    const step = createRestore(el, 400, 30, () => landed);
     expect(step()).toBe('again');
     el.scrollTop = 40; // the page's own landing
+    landed = true;
     el.max = 1000;
     expect(step()).toBe('abandoned');
     expect(el.scrollTop).toBe(40);
+  });
+
+  it('keeps going when the list re-anchors the scroll position by itself', () => {
+    const el = scroller(100);
+    const step = createRestore(el, 400, 30, () => false);
+    expect(step()).toBe('again');
+    el.scrollTop = 60; // a prepend or a measure moved it; nobody landed
+    el.max = 1000;
+    expect(step()).toBe('done');
+    expect(el.scrollTop).toBe(400);
   });
 
   it('gives up for a scroller that left the page', () => {

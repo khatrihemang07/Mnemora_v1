@@ -22,15 +22,14 @@
   }
   let { moduleId, pathname, search, active, scroll }: Props = $props();
 
-  providePageSlot(
-    new PageSlot({
+  const slot = new PageSlot({
       moduleId: () => moduleId,
       active: () => active,
       pathname: () => pathname,
       search: () => search,
       savedScroll: (key) => (moduleId !== undefined && scroll ? scroll.get(moduleId, key) : null),
-    }),
-  );
+  });
+  providePageSlot(slot);
 
   // The router warms the cache before it changes address, but a neighbour's page, or the first one
   // at start-up, may still be on its way.
@@ -59,7 +58,7 @@
   let host = $state<HTMLElement | null>(null);
   // A scroller the page marks `data-page-scroller="<key>"` is put back where it was left.
   $effect(() => {
-    if (host && scroll && moduleId !== undefined) return watchScrollers(host, moduleId, scroll);
+    if (host && scroll && moduleId !== undefined) return watchScrollers(host, moduleId, scroll, () => slot.landingCount);
   });
 </script>
 

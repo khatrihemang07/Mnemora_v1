@@ -239,6 +239,7 @@
    * Today's offset and that offset stops changing (a few frames).
    */
   async function landOnToday() {
+    slot.landed();
     let before = Number.NaN;
     for (let i = 0; i < OPEN_SETTLE_FRAMES; i++) {
       list?.scrollToIndex(open);
@@ -459,6 +460,7 @@
 
   /** Jumps to a loaded Page, flashes its header or the Entry on it. */
   async function land(date: string, entryId?: string) {
+    slot.landed();
     const index = pageIndex(feed, date);
     if (index < 0 || !list) return;
     list.scrollToIndex(index);

@@ -47,6 +47,21 @@ export class PageSlot {
     return (this.source.savedScroll?.(key) ?? null) !== null;
   }
 
+  private landings = 0;
+
+  /** How many times the page has put its own scroll position somewhere on purpose. */
+  get landingCount(): number {
+    return this.landings;
+  }
+
+  /**
+   * The page is landing its scroller itself (Journal on Today, a reveal, a jump): a restore of the
+   * remembered position still running steps aside. Call it where the page scrolls on purpose.
+   */
+  landed(): void {
+    this.landings++;
+  }
+
   /** One query parameter of this page's own address; reactive. */
   param(name: string): string | null {
     return new URLSearchParams(this.search).get(name);

@@ -12,56 +12,66 @@ const RESTORE_FRAMES = 30;
 export type RestoreStep = () => 'again' | 'done' | 'abandoned';
 
 /**
- * Puts `el` back at `want`, retrying while its content is still arriving. It steps aside the moment
- * the scroll position is not the one it left: the page landing itself (Journal on Today, a reveal)
- * always wins over a restore.
+ * Puts `el` back at `want`, retrying while its content is still arriving. It steps aside when
+ * `interrupted` says so: the page landing itself (Journal on Today, a reveal; see `PageSlot.landed`)
+ * or the person touching the page always wins over a restore. A scroll position that moved by
+ * itself (a list re-anchoring when rows measure, a clamp on short content) is not an interruption.
  */
 export function createRestore(
   el: { scrollTop: number; isConnected: boolean },
   want: number,
   frames: number,
+  interrupted: () => boolean = () => false,
 ): RestoreStep {
   let tries = 0;
-  /** Where the last write left the scroller (the browser clamps it to the content). */
-  let left: number | null = null;
   return () => {
-    if (!el.isConnected) return 'abandoned';
-    if (left !== null && Math.abs(el.scrollTop - left) >= 1) return 'abandoned';
+    if (!el.isConnected || interrupted()) return 'abandoned';
     el.scrollTop = want;
-    left = el.scrollTop;
     tries++;
-    return Math.abs(left - want) < 2 || tries >= frames ? 'done' : 'again';
+    return Math.abs(el.scrollTop - want) < 2 || tries >= frames ? 'done' : 'again';
   };
 }
 
 /**
  * Records the scroll position of every `[data-page-scroller="<key>"]` inside `host`, and puts a
  * scroller back to its saved position when it appears or when its key changes (Todo's view). A
- * key with nothing saved starts at the top once it has changed. Returns the cleanup.
+ * key with nothing saved starts at the top once it has changed. `landings` counts the page's own
+ * explicit landings; one during a restore ends it. Returns the cleanup.
  */
 export function watchScrollers(
   host: HTMLElement,
   moduleId: string,
   store: PageScrollStore,
+  landings: () => number = () => 0,
 ): () => void {
   const seen = new WeakMap<Element, string>();
   let restoring = 0;
   /** Bumped when the person touches the page: a restore still waiting for content gives up. */
   let touched = 0;
-  let frame = 0;
+  /** One frame handle per running restore, so cleanup cancels them all. */
+  const frames = new Set<number>();
+  const later = (f: () => void) => {
+    const handle = requestAnimationFrame(() => {
+      frames.delete(handle);
+      f();
+    });
+    frames.add(handle);
+  };
 
   function restore(el: Element, want: number) {
-    const mine = touched;
-    const attempt = createRestore(el, want, RESTORE_FRAMES);
+    const mineTouch = touched;
+    const mineLanding = landings();
+    const attempt = createRestore(
+      el,
+      want,
+      RESTORE_FRAMES,
+      () => touched !== mineTouch || landings() !== mineLanding,
+    );
     restoring++;
     const step = () => {
-      const result = touched !== mine ? 'abandoned' : attempt();
-      if (result === 'again') {
-        frame = requestAnimationFrame(step);
-        return;
-      }
+      if (attempt() === 'again') return later(step);
       // The scroll event the last write causes arrives after the frame.
-      frame = requestAnimationFrame(() => restoring--);
+      later(() => restoring--);
     };
     step();
   }
@@ -100,7 +110,8 @@ export function watchScrollers(
 
   return () => {
     observer.disconnect();
-    cancelAnimationFrame(frame);
+    for (const handle of frames) cancelAnimationFrame(handle);
+    frames.clear();
     host.removeEventListener('scroll', onscroll, { capture: true });
     host.removeEventListener('pointerdown', ontouch, { capture: true });
     host.removeEventListener('wheel', ontouch, { capture: true });

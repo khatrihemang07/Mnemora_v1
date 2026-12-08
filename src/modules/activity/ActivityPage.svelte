@@ -28,6 +28,7 @@
   import { type ItemRef, type ActivityRowView, commands } from '../../lib/ipc/bindings';
   import { unwrap } from '../../lib/ipc/unwrap';
   import { hasMod, shortcutLabel } from '../../lib/platform';
+  import { usePageSlot } from '../../lib/router';
   import { readCore } from '../../lib/settings/core';
   import { settingsQuery } from '../../lib/settings/queries';
   import { clock } from '../../lib/time/clock.svelte';
@@ -286,6 +287,7 @@
   function openCalendar() {
     calendarOpen = !calendarOpen;
   }
+  const slot = usePageSlot();
   /** Scrolls to a day with Activity: where it is loaded, else the feed restarts at it. */
   function jumpTo(date: string) {
     const r = filters.range;
@@ -293,6 +295,7 @@
     if (r && (date < r.from || date > r.to)) filters = { ...filters, range: null };
     const at = dayIndex(items, date);
     if (at >= 0 && filters.range === r) {
+      slot.landed();
       listRef?.scrollToIndex(at);
       flash(date);
       return;
