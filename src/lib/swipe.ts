@@ -58,7 +58,7 @@ function speedBetween(first: PagerSample | undefined, last: PagerSample | undefi
 
 /**
  * Release speed in px per ms (signed): the faster of the last `PAGER_VELOCITY_WINDOW_MS` and the
- * whole drag's average, 0 when unknown. A quick stroke that eases off before the lift (or that a
+ * whole drag's average when it points the same way, 0 when unknown. A quick stroke that eases off before the lift (or that a
  * slow frame left with few samples at the end) still reads as the flick it was; a slow drag stays
  * slow on both counts.
  */
@@ -70,6 +70,8 @@ export function releaseVelocity(samples: readonly PagerSample[]): number {
     last,
   );
   const average = speedBetween(samples[0], last);
+  // A reversal (the average points the old way, the finger now the other) follows the finger.
+  if (windowed !== 0 && Math.sign(average) !== Math.sign(windowed)) return windowed;
   return Math.abs(average) > Math.abs(windowed) ? average : windowed;
 }
 

@@ -61,6 +61,15 @@ describe('releaseVelocity', () => {
     ];
     expect(releaseVelocity(samples)).toBeCloseTo(1);
   });
+  it('follows the finger after a reversal, never the old direction', () => {
+    const samples = [
+      { x: 0, t: 0 },
+      { x: 200, t: 100 },
+      { x: 175, t: 330 },
+      { x: 150, t: 400 },
+    ];
+    expect(releaseVelocity(samples)).toBeLessThan(0);
+  });
   it('is zero for one sample or no elapsed time', () => {
     expect(releaseVelocity([{ x: 0, t: 0 }])).toBe(0);
     expect(releaseVelocity([])).toBe(0);
