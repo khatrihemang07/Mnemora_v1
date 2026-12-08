@@ -78,6 +78,38 @@
    * idle (nearest first), pruned to the same window.
    */
   let armed = $state<string[]>([]);
+  /**
+   * How long an armed page keeps its layout after it mounts. Its first landing and measuring (the
+   * Journal on Today, a list sizing its rows) need real layout; only then may a page two away be
+   * skipped with `content-visibility: hidden`.
+   */
+  const LAYOUT_GRACE_MS = 1500;
+  /** Armed pages whose first layout is done: those two or more away may now be hidden. */
+  let laidOut = $state<string[]>([]);
+  const layoutTimers = new Map<string, number>();
+  $effect(() => {
+    const now = [...armed];
+    untrack(() => {
+      const pruned = laidOut.filter((id) => now.includes(id));
+      if (pruned.length !== laidOut.length) laidOut = pruned;
+      for (const [id, timer] of layoutTimers) {
+        if (now.includes(id)) continue;
+        clearTimeout(timer);
+        layoutTimers.delete(id);
+      }
+      for (const id of now) {
+        if (laidOut.includes(id) || layoutTimers.has(id)) continue;
+        layoutTimers.set(
+          id,
+          window.setTimeout(() => {
+            layoutTimers.delete(id);
+            laidOut = [...new Set([...laidOut, id])];
+          }, LAYOUT_GRACE_MS),
+        );
+      }
+    });
+  });
+  $effect(() => () => layoutTimers.forEach(clearTimeout));
   const idleSlots = $derived.by(() => {
     const centre = { id: currentId ?? '', side: 0 };
     if (at === -1) return [centre];
@@ -108,6 +140,8 @@
     let timer = 0;
     let idleHandle = 0;
     let stopped = false;
+    /** Pages that failed to load this round: skipped so one bad page does not stop the rest. */
+    const failedIds = new Set<string>();
     const idle = (f: () => void) => {
       if (!window.requestIdleCallback) {
         timer = window.setTimeout(f, 200);
@@ -127,12 +161,15 @@
       const keep = new Set(wanted);
       const kept = untrack(() => armed).filter((id) => keep.has(id));
       if (kept.length !== untrack(() => armed).length) armed = kept;
-      const missingId = wanted.find((id) => !kept.includes(id));
+      const missingId = wanted.find((id) => !kept.includes(id) && !failedIds.has(id));
       const missing = entryOf(missingId);
       if (!missing) return;
       const ok = await loadPage(splitPath(moduleMemory.resume(missing)).pathname);
       if (stopped) return;
-      if (!ok) return;
+      if (!ok) {
+        failedIds.add(missing.id);
+        return later(0);
+      }
       armed = [...untrack(() => armed), missing.id];
       later(0);
     }
@@ -227,7 +264,7 @@
     shown = [...shown, { id, side }];
   }
 
-  /** Reduce motion: no settle to hide a mount in, so it is mounted right after the promote. */
+  /** No settle carried the mount (Reduce motion, or the slide was skipped): it is mounted right after the promote. */
   async function mountAfterPromote(id: string) {
     const entry = entryOf(id);
     if (!entry) return;
@@ -318,7 +355,7 @@
       flushSync(() => (shown = null));
       track.style.transform = '';
       offset = 0;
-      if (refill !== undefined && !armed.includes(refill) && settleMs() === 0) void mountAfterPromote(refill);
+      if (refill !== undefined && !armed.includes(refill)) void mountAfterPromote(refill);
     }
     endSettle();
   }
@@ -448,7 +485,7 @@
           data-pager-slot={s.id}
           class="absolute top-0 h-full w-full"
           style:left={s.side === 0 ? undefined : `${s.side * 100}%`}
-          style:content-visibility={Math.abs(s.side) >= 2 ? 'hidden' : undefined}
+          style:content-visibility={Math.abs(s.side) >= 2 && laidOut.includes(s.id) ? 'hidden' : undefined}
           inert={!live}
           aria-hidden={live ? undefined : true}
         >
