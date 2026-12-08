@@ -186,14 +186,10 @@
     else newConversation();
   });
 
-  // Runs seen before this page came on screen are not in the saved Conversation's live state any
-  // more. A neighbour mounted by the pager becomes active without a remount, so this follows the flag.
-  let wasActive = false;
-  $effect(() => {
-    const now = slot.active;
-    if (now && !wasActive) liveRuns.clear();
-    wasActive = now;
-  });
+  // The store outlives the page: runs seen before this page mounted (while it was away from the
+  // pager's window) are not in the saved Conversation's live state any more. From here on the page
+  // listens the whole time it is mounted, neighbour or not, so nothing is cleared on activation.
+  liveRuns.clear();
 
   onMount(() => {
     let stopListening: (() => void) | undefined;
