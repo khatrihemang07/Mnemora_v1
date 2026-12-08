@@ -67,7 +67,8 @@
   <p id="{id}-summary" class="mb-2 text-xs text-faint">No exact matches</p>
 {/if}
 
-<div role="listbox" {id} aria-label="Search results" aria-describedby="{id}-summary">
+<!-- data-inline-list: in-page results, not a popup, so bare keys (J, N, H, T…) still fire beside them. -->
+<div role="listbox" data-inline-list {id} aria-label="Search results" aria-describedby="{id}-summary">
   {#each exactGroups as g (g.date)}
     {@render group(g.date, g.label, g.hits, g.start)}
   {/each}
