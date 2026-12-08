@@ -365,7 +365,7 @@
     if (!viewport.isPhone) void tick().then(() => nav.focusComposer?.());
   }
 
-  /** A launcher request taken once the page is up: ⌘N / the Home card's Write, or ⌘K's Go to date. */
+  /** A launcher request taken once the page is up: J / N and ⌘K's New entry (focus the composer in place), the Home card's Write (lands on Today), or ⌘K's Go to date. */
   async function takeRequest(request: JournalRequest) {
     if (request === 'go-to-date') {
       setTimeout(() => {
@@ -377,7 +377,8 @@
     if (search.active || search.parked) search.close();
     await editing.finisher?.();
     await tick();
-    await goToToday();
+    // Only a request from another page (Home's Write) lands on Today; J and N stay where you are.
+    if (request === 'compose') await goToToday();
     // The palette gives focus back as it closes; take it again once it has.
     setTimeout(() => nav.compose?.(), PALETTE_CLOSE_MS);
   }
