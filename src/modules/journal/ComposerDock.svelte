@@ -66,7 +66,7 @@
   }
 </script>
 
-<div class="shrink-0 px-(--pad) pb-(--pad) {cls}">
+<div class="shrink-0 overflow-y-hidden px-(--pad) pb-(--pad) [scrollbar-gutter:stable] {cls}">
   <div class="page-column">
     <EntryComposer
       bind:this={composer}

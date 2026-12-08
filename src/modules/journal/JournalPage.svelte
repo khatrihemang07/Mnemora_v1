@@ -94,6 +94,8 @@
   const FAR_HOP_SCREENS = 2;
   /** The command palette finishes handing focus back within this long of closing. */
   const PALETTE_CLOSE_MS = 80;
+  /** The room the feed keeps after its last row: the composer fade plus one `--pad`, measured. */
+  let feedEnd = $state(0);
 
   // Where the feed window starts: null is the newest Pages (the Journal opens on Today); a date is a
   // jump to a far date, which loads only the Pages around it (older below, newer above).
@@ -554,6 +556,7 @@
         isSticky={(item) => item.kind === 'page'}
         class="h-full px-(--pad)"
         columnClass="page-column"
+        paddingEnd={feedEnd}
       >
         {#snippet pinned(item)}
           {#if item.kind === 'page'}<PageHeading page={item.page} {today} summary={prefs.pageSummary} />{/if}
@@ -567,8 +570,15 @@
         {/snippet}
       </VirtualList>
       <!-- The feed fades out above the composer instead of ending on a hard edge. -->
+      <!-- Its height (h-6) is the first term of the feed's end space: keep it in step with the probe below. -->
       <div
         class="pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-linear-to-t from-bg to-transparent"
+      ></div>
+      <!-- Measures the feed's end space in px (the fade's h-6 plus one --pad, which differs on a phone). -->
+      <div
+        aria-hidden="true"
+        class="pointer-events-none invisible absolute h-[calc(1.5rem+var(--pad))] w-0"
+        bind:clientHeight={feedEnd}
       ></div>
     {/if}
     </div>

@@ -37,6 +37,8 @@
     pinned?: Snippet<[T]>;
     class?: string;
     columnClass?: string;
+    /** Room in px kept after the last row, so it can scroll clear of something docked over the end (a fade, a box). */
+    paddingEnd?: number;
   }
   let {
     items,
@@ -52,6 +54,7 @@
     pinned,
     class: cls = '',
     columnClass = '',
+    paddingEnd = 0,
   }: Props = $props();
 
   let scroller = $state<HTMLDivElement | null>(null);
@@ -85,6 +88,7 @@
       return item === undefined ? i : getKey(item, i);
     },
     overscan: 4,
+    paddingEnd,
   });
 
   const virtualizer = createVirtualizer<HTMLDivElement, HTMLElement>(untrack(options));
@@ -105,6 +109,7 @@
     void items;
     void estimateSize;
     void getKey;
+    void paddingEnd;
     get(virtualizer).setOptions(options());
     untrack(holdAnchor);
   });
