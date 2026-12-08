@@ -104,6 +104,19 @@ describe('overlayOpenIn', () => {
     ).toBe(true);
     expect(overlayOpenIn({ querySelector: () => null })).toBe(false);
   });
+
+  it('does not count an inline listbox (data-inline-list), but still counts a plain one', () => {
+    // A fake page: the selector decides whether each listbox is matched.
+    const page = (inline: boolean) => ({
+      querySelector: (s: string) => {
+        if (!s.includes('[role="listbox"]')) return null;
+        const skipsInline = s.includes('[role="listbox"]:not([data-inline-list])');
+        return inline && skipsInline ? null : {};
+      },
+    });
+    expect(overlayOpenIn(page(true))).toBe(false);
+    expect(overlayOpenIn(page(false))).toBe(true);
+  });
 });
 
 describe('a chord', () => {

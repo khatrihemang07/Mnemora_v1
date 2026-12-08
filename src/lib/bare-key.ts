@@ -49,10 +49,14 @@ export function bareKeyFires(e: BareKeyEvent, key: string, scene: BareKeyScene):
   return !scene.overlayOpen && !isTypingTarget(scene.target);
 }
 
-/** Whether anything modal is open in `doc`: a Dialog, an alert Dialog, a menu, a listbox or an open popover. */
+/**
+ * Whether anything modal is open in `doc`: a Dialog, an alert Dialog, a menu, a listbox or an open
+ * popover. A listbox that is part of the page, not a popup over it (the Journal's search results),
+ * opts out with a `data-inline-list` attribute, so bare keys keep working beside it.
+ */
 export const overlayOpenIn = (doc: Pick<Document, 'querySelector'>): boolean =>
   doc.querySelector(
-    '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [data-popover-content][data-state="open"]',
+    '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]:not([data-inline-list]), [data-popover-content][data-state="open"]',
   ) !== null;
 
 /** A chord ends when its second key is slower than this (Todo's G chord uses the same). */

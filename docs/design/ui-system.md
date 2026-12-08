@@ -16,7 +16,7 @@ The recorded UI decisions, so the whole app stays consistent. Visual reference: 
 | Navigation | Desktop sidebar; phone 4 user-chosen tabs + More, no centre "+" |
 | Themes | Light, Dark, System, True black (OLED) |
 | Density | Comfortable or Compact; the phone always uses touch sizes |
-| Shortcuts | ⌘K palette, ⌘\ sidebar, ⌘F and ⌘G on their pages. Navigation and capture are bare keys: N new Journal Entry (the New entry sheet; on the Journal, its composer where you are), Q Todo quick add, H Home, J Journal (on the Journal, its composer where you are: J J from elsewhere writes), T Todo, I Todo Inbox, S Sync, / search, ? Settings ▸ Shortcuts; they fire only when nothing is being typed or open, see ADR 0011 |
+| Shortcuts | ⌘K palette, ⌘\ sidebar, ⌘F and ⌘G on their pages. Navigation and capture are bare keys: N new Journal Entry (the New entry sheet; on the Journal, its composer where you are), Q Todo quick add, H Home, J Journal (on the Journal, its composer where you are: J J from elsewhere writes), T Todo, I Todo Inbox, S Sync, / search, ? Settings ▸ Shortcuts; they fire only when nothing is being typed or open (a popup listbox, dialog or menu counts as open; the Journal's in-page search results do not, so with results showing the bare keys work too: J and N close search and focus the composer), see ADR 0011 |
 
 | Detail | Pick | Value |
 |---|---|---|
