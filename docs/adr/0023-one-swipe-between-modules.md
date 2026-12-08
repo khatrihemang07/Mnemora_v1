@@ -17,6 +17,8 @@ The Mac has no wheel or trackpad navigation any more, over the sidebar or over T
 - `navigate(path, { instant: true })` skips the View Transition; the pager uses it because it has already slid the page in. The `slide` option, `route-slide.svelte.ts` and the `.view-slide-*` keyframes are gone. The desktop keeps its fade and View Transition.
 - The gesture maths (offset, rubber band, release velocity, commit rule, axis lock) is pure and unit-tested in `src/lib/swipe.ts`, as are the page cache and the Module memory; `PagePager` and `pager-guard` only choose when a drag may start and move the pixels.
 - The moving track has no transform while idle, so `position: fixed` children keep working. `touch-action: pan-y` sits on the page slots and their vertical scrollers (`app.css`); pointer capture is not used.
+- The two neighbours' pages are pre-mounted, off-screen and inert, one at a time while the browser is idle after a navigation or settle (`armed` in `PagePager`), so a drag never mounts a page: measured on a device, mounting one at the lock cost a 70-110 ms main-thread task and a dropped-frame hitch. A drag that beats the idle mount still mounts the neighbour at the lock. After a commit the page we left stays mounted as a neighbour and idle time prunes the far one. The track gets `will-change: transform` only while it is frozen for a drag or settle.
+- The settle duration is read from `--dur` as a CSS time (`.14s`); it was once parsed as milliseconds, which made the settle about 0.3 ms, an instant jump.
 - Supersedes the wheel paragraph and the "wheel accumulator" consequence of [ADR 0022](0022-todo-navigation-leaves-the-desktop-sidebar.md).
 
 ## Considered Options

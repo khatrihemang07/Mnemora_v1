@@ -17,6 +17,7 @@
   import type { RoutePath } from '../lib/router';
   import { loadPage } from '../lib/router/page-cache';
   import { splitPath } from '../lib/router/path';
+  import { cssTimeMs } from '../lib/css-time';
   import { GESTURE_CLAIMED, pagerBlocked } from '../lib/pager-guard';
   import { readCore } from '../lib/settings/core';
   import { settingsQuery } from '../lib/settings/queries';
@@ -53,9 +54,27 @@
   const prev = $derived(neighbour(-1));
   const next = $derived(neighbour(1));
 
-  /** The pages in the track, each fixed to a side (-1 left, 0 centre, 1 right). Null while idle: just the current page. */
-  let shown = $state<{ id: string; side: -1 | 0 | 1 }[] | null>(null);
-  const slots = $derived(shown ?? [{ id: currentId ?? '', side: 0 as const }]);
+  /** How long after a settle the neighbours are (re)mounted: the page has to be at rest first. */
+  const ARM_DELAY_MS = 350;
+
+  /** The pages in the track, each fixed to a side (-1 left, 0 centre, 1 right, ...). Null while idle. */
+  let shown = $state<{ id: string; side: number }[] | null>(null);
+  /**
+   * Neighbour Modules whose page is already mounted, off-screen and inert, so a drag finds it ready
+   * and never mounts anything. Filled one page at a time while the browser is idle, pruned to the
+   * two neighbours the same way.
+   */
+  let armed = $state<string[]>([]);
+  const idleSlots = $derived.by(() => {
+    const centre = { id: currentId ?? '', side: 0 };
+    if (at === -1) return [centre];
+    const rest = armed.flatMap((id) => {
+      const i = walk.indexOf(id);
+      return i === -1 || id === currentId ? [] : [{ id, side: i - at }];
+    });
+    return [centre, ...rest];
+  });
+  const slots = $derived(shown ?? idleSlots);
   /** The idle centre page is always live, even when no Module owns the path (it then draws the router's address). */
   const isLive = (id: string) => id === currentId || (currentId === undefined && id === '');
 
@@ -65,15 +84,41 @@
     return splitPath(entry ? moduleMemory.resume(entry) : '/');
   }
 
-  // The neighbours' JS arrives while the browser is idle, so a drag finds their pages ready.
+  // The neighbours' pages are mounted while the browser is idle (code first, then one page per
+  // step), so a drag finds them ready: mounting one inside the drag stalls its first frames.
   $effect(() => {
-    const paths = [prev, next].flatMap((e) => (e ? [moduleMemory.resume(e)] : []));
-    const idle = window.requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 200));
-    const cancel = window.cancelIdleCallback ?? window.clearTimeout;
-    const handle = idle(() => {
-      for (const p of paths) void loadPage(splitPath(p).pathname);
-    });
-    return () => cancel(handle);
+    const wanted = [prev, next].flatMap((e) => (e ? [e] : []));
+    let timer = 0;
+    let idleHandle = 0;
+    let stopped = false;
+    const idle = (f: () => void) => {
+      if (window.requestIdleCallback) idleHandle = window.requestIdleCallback(f, { timeout: 2000 });
+      else timer = window.setTimeout(f, 200);
+    };
+    const later = (ms: number) => {
+      timer = window.setTimeout(() => idle(step), ms);
+    };
+    async function step() {
+      if (stopped) return;
+      // A finger is down or a settle is running: not now.
+      if (locked || settling || down.size > 0) return later(ARM_DELAY_MS);
+      const keep = new Set([...wanted.map((e) => e.id)]);
+      const kept = untrack(() => armed).filter((id) => keep.has(id));
+      if (kept.length !== untrack(() => armed).length) armed = kept;
+      const missing = wanted.find((e) => !kept.includes(e.id));
+      if (!missing) return;
+      const ok = await loadPage(splitPath(moduleMemory.resume(missing)).pathname);
+      if (stopped) return;
+      if (!ok) return;
+      armed = [...untrack(() => armed), missing.id];
+      later(0);
+    }
+    later(ARM_DELAY_MS);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      if (idleHandle) window.cancelIdleCallback?.(idleHandle);
+    };
   });
 
   let wrapper: HTMLElement;
@@ -91,9 +136,9 @@
   const settleEasing = () =>
     getComputedStyle(document.documentElement).getPropertyValue('--ease').trim() || 'ease-out';
 
+  // `--dur` is a CSS time (`.14s`), not a bare number of milliseconds.
   const settleMs = () =>
-    (Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dur')) || 0) *
-    SETTLE_DURS;
+    cssTimeMs(getComputedStyle(document.documentElement).getPropertyValue('--dur')) * SETTLE_DURS;
 
   function paint(x: number) {
     offset = x;
@@ -137,9 +182,15 @@
   }
 
   function mountSide(side: -1 | 1) {
+    // The track is frozen as it stands (the armed neighbours are already in it); a neighbour that
+    // was not ready in time is mounted now, as before.
+    const base = shown ?? idleSlots;
     const neighbourId = (side === -1 ? prev : next)?.id;
-    if (!neighbourId || !currentId || shown?.some((s) => s.side === side)) return;
-    shown = [...(shown ?? [{ id: currentId, side: 0 as const }]), { id: neighbourId, side }];
+    if (!neighbourId || !currentId || base.some((s) => s.side === side)) {
+      shown = base;
+      return;
+    }
+    shown = [...base, { id: neighbourId, side }];
   }
 
   function reset() {
@@ -174,7 +225,9 @@
       await slideTo(0);
       rest();
     } else {
-      // The neighbour is the current page now: drop the old one and the offset in one go.
+      // The neighbour is the current page now. Everything in the track stays mounted (the page we
+      // left is a neighbour again) and idle time prunes it; the offset goes in the same frame.
+      armed = [...new Set([...armed, ...(shown ?? []).map((s) => s.id)])].filter((id) => id !== target.id);
       flushSync(() => (shown = null));
       track.style.transform = '';
       offset = 0;
@@ -266,7 +319,7 @@
   onclickcapture={onclickcapture}
 >
   <main class="flex min-h-0 flex-1 flex-col overflow-x-clip pt-[env(safe-area-inset-top)]">
-    <div bind:this={track} class="relative min-h-0 flex-1">
+    <div bind:this={track} class="relative min-h-0 flex-1" style:will-change={shown ? 'transform' : undefined}>
       {#each slots as s (s.id)}
         {@const live = isLive(s.id)}
         {@const addr = live ? null : previewAddress(s.id)}
