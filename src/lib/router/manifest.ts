@@ -114,6 +114,12 @@ export interface ModuleManifest {
   /** CSS custom property holding this Module's hue, e.g. `--hue-home`. */
   accentVar: string;
   routes: { path: RoutePath; component: RouteLoader }[];
+  /**
+   * Query parameters worth coming back to: when the phone returns to this Module (a swipe or a tap)
+   * it restores them with the last path (AI's `conversation`). Any other parameter, a sheet's
+   * included, is dropped.
+   */
+  resumeParams?: string[];
   nav: { order: number; placement?: 'main' | 'bottom' };
   /** Home and Settings: always on, no switch in Settings ▸ Modules. */
   required?: true;

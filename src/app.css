@@ -155,7 +155,7 @@ body[data-dragging] * {
   background: var(--scroll-thumb);
 }
 
-/* N14-B: route fade. RouterOutlet falls back to this when View Transitions are unavailable
+/* N14-B: route fade. PageView's wrapper falls back to this when View Transitions are unavailable
    or the navigation did not go through the router wrapper. */
 .route-fade {
   animation: route-fade var(--dur-fade) var(--ease) both;
@@ -260,24 +260,15 @@ body[data-dragging] * {
   }
 }
 
-/* Todo on a phone: the view a swipe moved to slides in from the side it was swiped towards. Zero under reduced motion (--dur-fade). */
-.view-slide-next {
-  animation: view-slide-next var(--dur-fade) var(--ease) both;
-}
-.view-slide-prev {
-  animation: view-slide-prev var(--dur-fade) var(--ease) both;
-}
-@keyframes view-slide-next {
-  from {
-    opacity: 0;
-    transform: translateX(28px);
-  }
-}
-@keyframes view-slide-prev {
-  from {
-    opacity: 0;
-    transform: translateX(-28px);
-  }
+/*
+ * The Module pager (PagePager) reads horizontal drags itself, so the browser must only take the
+ * vertical ones: on the page slots and on their vertical scrollers (the nearest scroller decides).
+ * Sideways scrollers (.overflow-x-auto) keep theirs, and the pager steps aside for them.
+ */
+[data-phone] [data-pager-slot],
+[data-phone] [data-pager-slot] .overflow-y-auto,
+[data-phone] [data-pager-bar] {
+  touch-action: pan-y;
 }
 
 /* A phone never selects the words of controls, rows or headers on a long-press (no handles, no Copy bar). */

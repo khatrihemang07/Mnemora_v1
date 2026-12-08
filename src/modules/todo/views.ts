@@ -46,36 +46,6 @@ export function activeSegment(view: TodoView): SmartViewId | 'more' {
   return view.kind === 'smart' && PHONE_SEGMENTS.includes(view.id) ? view.id : 'more';
 }
 
-/** What a swipe walks through on the phone: the three segments, then All, Done and the Lists (`listIds` in the Lists sort). */
-const phoneWalk = (listIds: readonly string[]): TodoView[] => [
-  ...PHONE_SEGMENTS.map(smartView),
-  smartView('all'),
-  smartView('done'),
-  ...listIds.map(listView),
-];
-
-/** What a wheel swipe walks through on the Mac: the five segments in bar order, then each List in the Lists sort. */
-export const desktopViewWalk = (listIds: readonly string[]): TodoView[] => [
-  ...SMART_VIEWS.map((v) => smartView(v.id)),
-  ...listIds.map(listView),
-];
-
-/**
- * The view a swipe moves to: the next (`1`) or previous (`-1`) along the phone's walk (Today,
- * Upcoming, Inbox, All, Done, then each List) or, for `'desktop'`, the Mac's (`desktopViewWalk`).
- * It stops at both ends, and does nothing from a List that no longer exists.
- */
-export function swipedView(
-  view: TodoView,
-  step: -1 | 1,
-  listIds: readonly string[] = [],
-  layout: 'phone' | 'desktop' = 'phone',
-): TodoView | null {
-  const order = layout === 'desktop' ? desktopViewWalk(listIds) : phoneWalk(listIds);
-  const at = order.findIndex((v) => sameView(v, view));
-  return at === -1 ? null : (order[at + step] ?? null);
-}
-
 /** The desktop bar's lit segment: the smart view that is open, none while a List is. */
 export const activeDesktopSegment = (view: TodoView): SmartViewId | null =>
   view.kind === 'smart' ? view.id : null;

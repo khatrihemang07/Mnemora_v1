@@ -26,7 +26,7 @@
   const cards = $derived(homeCards(enabled.list));
 </script>
 
-<div data-home class="selectable h-full overflow-y-auto px-(--pad) pt-(--page-top) pb-(--pad)">
+<div data-home data-page-scroller="home" class="selectable h-full overflow-y-auto px-(--pad) pt-(--page-top) pb-(--pad)">
   <PageHeader title="Home" moduleActions />
   <div class="page-column flex flex-col gap-(--gap)">
     <div class="grid grid-cols-1 items-stretch gap-(--gap) min-[720px]:grid-cols-[1.4fr_1fr]">

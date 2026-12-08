@@ -1,9 +1,7 @@
 <!--
   Sidebar: Search entry, Modules, then Sync and Settings in the bottom group, plus Environment and
-  version. It fits the minimum window height at the normal Text size, so its column does not scroll
-  and the wheel over it changes Module: a horizontal swipe always, a vertical scroll while the column
-  has nothing to scroll (down is next), in the order shown here. A column that does overflow (a
-  large Text size) scrolls natively.
+  version. It fits the minimum window height at the normal Text size; a column that does overflow
+  (a large Text size) scrolls natively. The wheel does nothing here but scroll.
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
@@ -17,9 +15,7 @@
   import TitleBar from './TitleBar.svelte';
   import { useEnabledModules } from './enabled.svelte';
   import { router } from './router';
-  import { activeModuleId, swipedModule } from './phone-tabs';
   import { shell } from './shell-state.svelte';
-  import { wheelNav } from '../lib/wheel-nav';
 
   const info = createQuery(() => appInfoQuery);
   const enabled = useEnabledModules();
@@ -27,17 +23,9 @@
   const main = $derived(entries.filter((e) => e.manifest.nav.placement !== 'bottom'));
   const bottom = $derived(entries.filter((e) => e.manifest.nav.placement === 'bottom'));
   const rail = $derived(shell.layout.rail);
-
-  /** The wheel: one Module along the sidebar's own order, stopping at both ends. */
-  function stepModule(step: -1 | 1) {
-    const walk = [...main, ...bottom].map((e) => e.id);
-    const id = swipedModule(walk, activeModuleId(router.pathname, entries), step);
-    const to = entries.find((e) => e.id === id);
-    if (to) void router.navigate(to.path, { slide: step === 1 ? 'next' : 'prev' });
-  }
 </script>
 
-<nav aria-label="Main" class="flex h-full flex-col bg-side" use:wheelNav={{ area: 'sidebar', onstep: stepModule }}>
+<nav aria-label="Main" class="flex h-full flex-col bg-side">
   <TitleBar />
   <div class="flex items-center gap-2.5 px-4 pb-3 {rail ? 'justify-center px-0' : ''}">
     <AppMark />
@@ -45,7 +33,7 @@
       <span class="font-display text-base" style="font-weight: var(--display-weight)">Mnemora</span>
     {/if}
   </div>
-  <div data-wheel-column class="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-2">
+  <div class="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-2">
     <NavItem
       label="Search"
       icon={Search}

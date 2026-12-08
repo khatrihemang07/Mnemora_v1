@@ -9,6 +9,7 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.HapticFeedbackConstants
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.activity.enableEdgeToEdge
@@ -160,6 +161,13 @@ class MainActivity : TauriActivity() {
           this@MainActivity.askLocalNetwork(false)
         }
       }
+    }
+
+    // A light tick as view haptic feedback, like the system's own long-press one: unlike the WebView's
+    // navigator.vibrate (dropped by Chromium on a silent ringer) it follows the Touch feedback setting.
+    @JavascriptInterface
+    fun tick() {
+      runOnUiThread { window.decorView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
     }
 
     @JavascriptInterface

@@ -13,6 +13,7 @@
   import { unwrap } from '../../lib/ipc/unwrap';
   import { readCore } from '../../lib/settings/core';
   import { settingsQuery } from '../../lib/settings/queries';
+  import { usePageSlot } from '../../lib/router';
   import { closeOnBack } from '../../lib/router/back-button.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import Card from '../../lib/ui/Card.svelte';
@@ -24,14 +25,14 @@
   import Switch from '../../lib/ui/Switch.svelte';
   import { notify, notifyError } from '../../lib/ui/toast';
   import { moduleContext } from '../../shell/module-context';
-  import { router } from '../../shell/router';
   import { conflictIdOf, rowTitle, shownIn, timeText, usePossessive } from './conflicts';
   import { compareFlow, discardEdit, draftIsCurrent, escapeCancels, forgetCompareFlow, stepBack } from './compare-flow.svelte';
   import { conflictQuery, watchConflicts } from './queries';
   import SyncFrame from './SyncFrame.svelte';
 
   const spellcheck = useSpellcheck();
-  const id = $derived(conflictIdOf(router.pathname) ?? '');
+  const slot = usePageSlot();
+  const id = $derived(conflictIdOf(slot.pathname) ?? '');
   const conflict = createQuery(() => conflictQuery(id));
   const view = $derived(conflict.data ?? null);
   const settings = createQuery(() => settingsQuery);

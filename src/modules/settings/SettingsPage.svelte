@@ -9,7 +9,7 @@
   import PanelLeft from '~icons/lucide/panel-left';
   import Palette from '~icons/lucide/palette';
   import SlidersHorizontal from '~icons/lucide/sliders-horizontal';
-  import { blockNavigation } from '../../lib/router';
+  import { blockNavigation, usePageSlot } from '../../lib/router';
   import { settingsQuery } from '../../lib/settings/queries';
   import { settingsDraft } from '../../lib/settings/store.svelte';
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
@@ -61,8 +61,9 @@
   const View = $derived(allSections.find((s) => s.id === active)?.view);
   const moduleSection = $derived(moduleSections.find((s) => `module-${s.id}` === active));
 
+  const slot = usePageSlot();
   $effect(() => {
-    if (!settingsDraft.dirty) return;
+    if (!slot.active || !settingsDraft.dirty) return;
     return blockNavigation(() => leaveGuard.ask());
   });
 </script>

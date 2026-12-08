@@ -6,14 +6,18 @@
   snippet replaces icon and title with the page's own (a List's emoji and click-to-rename title).
   `moduleActions` asks the desktop top bar to also show the buttons other Modules offer ("New entry"
   and "New task"); a phone has no top bar, so it ignores it.
-  On a phone the title row is marked `data-view-swipe` (a Module that switches views by swiping the
-  title listens for it) and a bar the Module pinned (`pageHeader.phoneBar`) follows it.
+  On a phone a bar the page pinned (`slot.phoneBar`, Todo's view segments) follows the title row. A
+  page held beside the current one while the Module pager drags (not `active`) leaves the desktop top
+  bar alone.
 -->
 <script lang="ts">
   import type { Component, Snippet } from 'svelte';
   import EnvBadge from './EnvBadge.svelte';
   import { viewport } from '../viewport.svelte';
+  import { usePageSlot } from '../router/page-slot.svelte';
   import { pageHeader } from './page-header.svelte';
+
+  const slot = usePageSlot();
 
   let {
     title,
@@ -32,13 +36,13 @@
   } = $props();
 
   $effect(() => {
-    if (viewport.isPhone) return;
+    if (viewport.isPhone || !slot.active) return;
     return pageHeader.set({ title, icon: Icon, hue, actions, heading, moduleActions });
   });
 </script>
 
 {#if viewport.isPhone}
-  <div class="mb-3 flex items-center justify-between gap-3" data-view-swipe style:touch-action="pan-y">
+  <div class="mb-3 flex items-center justify-between gap-3">
     <div class="flex min-w-0 items-center gap-2">
       {#if heading}
         {@render heading()}
@@ -51,7 +55,7 @@
       {#if pageHeader.env}<EnvBadge env={pageHeader.env} />{/if}
     </div>
     <!-- One group, so several actions sit together on the right rather than spread out. -->
-    {#if actions}<div data-no-view-swipe class="flex items-center gap-1">{@render actions()}</div>{/if}
+    {#if actions}<div class="flex items-center gap-1">{@render actions()}</div>{/if}
   </div>
-  {#if pageHeader.phoneBar}{@render pageHeader.phoneBar()}{/if}
+  {#if slot.phoneBar}{@render slot.phoneBar()}{/if}
 {/if}

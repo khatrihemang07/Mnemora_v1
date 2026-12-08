@@ -1,13 +1,22 @@
 /** How far a finger travels before we decide which way a gesture goes. */
 export const AXIS_LOCK_PX = 8;
-/** A sideways swipe on the title, segment bar or a row must travel this far to change view... */
-export const VIEW_SWIPE_PX = 60;
-/** ...and stay this close to horizontal. */
-export const VIEW_SWIPE_MAX_DY_PX = 45;
 /** A sheet pulled down this far (or flicked) closes. */
 export const SHEET_CLOSE_PX = 110;
 const SHEET_FLICK_PX_PER_MS = 0.6;
 const SHEET_FLICK_MIN_PX = 40;
+
+/** A drag that starts this close to either screen edge is left to the system (Android's back gesture). */
+export const PAGER_EDGE_PX = 24;
+/** A Module drag commits once it has passed this fraction of the width... */
+export const PAGER_COMMIT_FRACTION = 1 / 3;
+/** ...or on a flick that travelled at least this far... */
+export const PAGER_FLICK_MIN_PX = 30;
+/** ...at at least this speed. */
+export const PAGER_FLICK_PX_PER_MS = 0.35;
+/** Release speed is measured over the last this-many milliseconds of the drag. */
+export const PAGER_VELOCITY_WINDOW_MS = 80;
+/** Past an end the page follows the finger at this fraction. */
+export const PAGER_RUBBER = 0.55;
 
 export type Axis = 'x' | 'y';
 
@@ -17,16 +26,7 @@ export type Axis = 'x' | 'y';
  */
 export function lockAxis(dx: number, dy: number, deadZone = AXIS_LOCK_PX): Axis | null {
   if (Math.hypot(dx, dy) < deadZone) return null;
-  return Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y';
-}
-
-/**
- * Whether a finished sideways gesture on the title, segment bar or a row changes view: -1 for the
- * previous one (swiped right), 1 for the next (swiped left), 0 for neither.
- */
-export function viewSwipeStep(dx: number, dy: number): -1 | 0 | 1 {
-  if (Math.abs(dx) < VIEW_SWIPE_PX || Math.abs(dy) > VIEW_SWIPE_MAX_DY_PX) return 0;
-  return dx < 0 ? 1 : -1;
+  return Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
 }
 
 /** Whether a sheet pulled down by `dy` in `ms` should close on release. */
@@ -35,80 +35,127 @@ export function sheetShouldClose(dy: number, ms: number): boolean {
   return dy >= SHEET_FLICK_MIN_PX && ms > 0 && dy / ms >= SHEET_FLICK_PX_PER_MS;
 }
 
-/** A wheel gesture (trackpad swipe, Magic Mouse, Shift+scroll) steps once it has travelled this far. */
-export const WHEEL_STEP_PX = 60;
-/** The next step needs this long with no wheel events at all, so a momentum tail is one gesture. */
-export const WHEEL_QUIET_MS = 250;
-
 /**
- * A wheel event as horizontal and vertical travel. `deltaX` is already in scroll direction (natural
- * scrolling included): positive means content moved left, so the next item. Shift+scroll may arrive
- * as `deltaY`; with Shift held that counts as horizontal.
+ * Where the current page sits while the finger is `dx` from where it began (negative is left,
+ * towards the next Module). It follows 1:1 towards a neighbour, up to one page, and rubber-bands
+ * past an end that has no neighbour.
  */
-export function wheelDeltas(e: { deltaX: number; deltaY: number; shiftKey: boolean }): {
+export function pagerOffset(dx: number, width: number, hasPrev: boolean, hasNext: boolean): number {
+  const hasNeighbour = dx < 0 ? hasNext : hasPrev;
+  const moved = hasNeighbour ? dx : dx * PAGER_RUBBER;
+  return Math.max(-width, Math.min(width, moved));
+}
+
+export interface PagerSample {
   x: number;
-  y: number;
-} {
-  if (!e.shiftKey) return { x: e.deltaX, y: e.deltaY };
-  return { x: e.deltaX !== 0 ? e.deltaX : e.deltaY, y: 0 };
+  t: number;
 }
 
-/** The axis a wheel event mostly moves along, or null when it moved nowhere. */
-export function wheelAxis(d: { x: number; y: number }): Axis | null {
-  if (d.x === 0 && d.y === 0) return null;
-  return Math.abs(d.x) > Math.abs(d.y) ? 'x' : 'y';
-}
-
-/** Where the pointer is when a wheel event arrives: the sidebar, Todo's page or anything else. */
-export type WheelArea = 'sidebar' | 'todo' | 'other';
-
-/**
- * What a wheel gesture over `area` changes: the Module (sidebar: sideways always, vertical only
- * while its column has nothing to scroll, `canScrollY`), Todo's view (its page, sideways only;
- * vertical scrolls the page), or nothing (so wide content scrolls natively).
- */
-export function wheelTarget(
-  area: WheelArea,
-  axis: Axis | null,
-  canScrollY = false,
-): 'module' | 'view' | null {
-  if (axis === null) return null;
-  if (area === 'sidebar') return axis === 'y' && canScrollY ? null : 'module';
-  return area === 'todo' && axis === 'x' ? 'view' : null;
-}
-
-export interface WheelStepper {
-  /** Feeds one wheel event's travel along the step axis; returns -1, 1 (a step) or 0. */
-  push: (delta: number) => -1 | 0 | 1;
+function speedBetween(first: PagerSample | undefined, last: PagerSample | undefined): number {
+  if (!first || !last || last.t === first.t) return 0;
+  return (last.x - first.x) / (last.t - first.t);
 }
 
 /**
- * Turns a stream of wheel deltas into one step per gesture: a step fires once the accumulated
- * travel passes `threshold`, and the next needs `quietMs` with no events (momentum keeps the
- * gesture alive). Travel in the opposite direction before a step starts the count again.
+ * Release speed in px per ms (signed): the faster of the last `PAGER_VELOCITY_WINDOW_MS` and the
+ * whole drag's average when it points the same way, 0 when unknown. A quick stroke that eases off before the lift (or that a
+ * slow frame left with few samples at the end) still reads as the flick it was; a slow drag stays
+ * slow on both counts.
  */
-export function createWheelStepper(opts: {
-  threshold: number;
-  quietMs: number;
-  now: () => number;
-}): WheelStepper {
-  let last = Number.NEGATIVE_INFINITY;
-  let total = 0;
-  let stepped = false;
+export function releaseVelocity(samples: readonly PagerSample[]): number {
+  const last = samples[samples.length - 1];
+  if (!last) return 0;
+  const windowed = speedBetween(
+    samples.find((s) => s.t >= last.t - PAGER_VELOCITY_WINDOW_MS),
+    last,
+  );
+  const average = speedBetween(samples[0], last);
+  // A reversal (the average points the old way, the finger now the other) follows the finger.
+  if (windowed !== 0 && Math.sign(average) !== Math.sign(windowed)) return windowed;
+  return Math.abs(average) > Math.abs(windowed) ? average : windowed;
+}
+
+/**
+ * What a released Module drag does: 1 goes to the next Module (dragged left), -1 to the previous
+ * (dragged right), 0 springs back. It commits past a third of the width, or on a flick of at least
+ * 30px in the drag's own direction. Never towards a missing neighbour.
+ */
+export function pagerRelease(a: {
+  dx: number;
+  velocity: number;
+  width: number;
+  hasPrev: boolean;
+  hasNext: boolean;
+}): -1 | 0 | 1 {
+  const step = a.dx < 0 ? 1 : -1;
+  if (a.dx === 0 || !(step === 1 ? a.hasNext : a.hasPrev)) return 0;
+  const far = Math.abs(a.dx) >= a.width * PAGER_COMMIT_FRACTION;
+  const flick =
+    Math.abs(a.dx) >= PAGER_FLICK_MIN_PX &&
+    Math.abs(a.velocity) >= PAGER_FLICK_PX_PER_MS &&
+    Math.sign(a.velocity) === Math.sign(a.dx);
+  return far || flick ? step : 0;
+}
+
+export interface PagerGesture {
+  /** A finger went down at (x, y) at time t. Within the edge band the gesture never starts. */
+  down: (x: number, y: number, t: number) => void;
+  /** The finger moved: whether the drag is still `pending`, `locked` sideways (with the page's offset), `vertical` (the browser's) or `idle`. */
+  move: (
+    x: number,
+    y: number,
+    t: number,
+  ) => { phase: 'idle' | 'pending' | 'locked' | 'vertical'; offset: number };
+  /** The finger lifted: the step to take (see `pagerRelease`). */
+  up: (x: number, y: number, t: number) => -1 | 0 | 1;
+  cancel: () => void;
+}
+
+/** One Module drag as a state machine with no DOM; `hasPrev`/`hasNext` say which neighbours exist. */
+export function createPagerGesture(o: {
+  width: number;
+  hasPrev: boolean;
+  hasNext: boolean;
+}): PagerGesture {
+  let from: { x: number; y: number } | null = null;
+  let axis: Axis | null = null;
+  let samples: PagerSample[] = [];
+  const reset = () => {
+    from = null;
+    axis = null;
+    samples = [];
+  };
   return {
-    push(delta) {
-      const at = opts.now();
-      if (at - last >= opts.quietMs) {
-        total = 0;
-        stepped = false;
-      }
-      last = at;
-      if (stepped || delta === 0) return 0;
-      if (total !== 0 && Math.sign(delta) !== Math.sign(total)) total = 0;
-      total += delta;
-      if (Math.abs(total) < opts.threshold) return 0;
-      stepped = true;
-      return total > 0 ? 1 : -1;
+    down(x, y, t) {
+      reset();
+      if (x < PAGER_EDGE_PX || x > o.width - PAGER_EDGE_PX) return;
+      from = { x, y };
+      samples = [{ x, t }];
     },
+    move(x, y, t) {
+      if (!from) return { phase: 'idle', offset: 0 };
+      const dx = x - from.x;
+      axis ??= lockAxis(dx, y - from.y);
+      if (axis === 'y') return { phase: 'vertical', offset: 0 };
+      samples.push({ x, t });
+      if (axis === null) return { phase: 'pending', offset: 0 };
+      return { phase: 'locked', offset: pagerOffset(dx, o.width, o.hasPrev, o.hasNext) };
+    },
+    up(x, _y, t) {
+      const start = from;
+      const locked = axis === 'x';
+      if (locked) samples.push({ x, t });
+      const velocity = releaseVelocity(samples);
+      reset();
+      if (!start || !locked) return 0;
+      return pagerRelease({
+        dx: x - start.x,
+        velocity,
+        width: o.width,
+        hasPrev: o.hasPrev,
+        hasNext: o.hasNext,
+      });
+    },
+    cancel: reset,
   };
 }

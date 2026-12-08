@@ -173,6 +173,7 @@
       <div class="min-h-0 flex-1">
         <VirtualList
           bind:this={list}
+          scrollKey="sync-log"
           {items}
           getKey={(item) => item.key}
           estimateSize={(item) => estimate(item, item.kind === 'row' && open[item.row.id] === true)}

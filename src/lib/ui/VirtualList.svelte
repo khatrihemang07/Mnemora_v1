@@ -37,6 +37,8 @@
     pinned?: Snippet<[T]>;
     class?: string;
     columnClass?: string;
+    /** Marks the scroller `data-page-scroller` so the page's scroll position is remembered per Module (see PageView). */
+    scrollKey?: string;
     /** Room in px kept after the last row, so it can scroll clear of something docked over the end (a fade, a box). */
     paddingEnd?: number;
   }
@@ -54,6 +56,7 @@
     pinned,
     class: cls = '',
     columnClass = '',
+    scrollKey,
     paddingEnd = 0,
   }: Props = $props();
 
@@ -243,6 +246,7 @@
   <div
     bind:this={scroller}
     bind:offsetWidth={outerWidth}
+    data-page-scroller={scrollKey}
     class="overflow-y-auto [scrollbar-gutter:stable] {cls}"
     onscroll={reported}
   >

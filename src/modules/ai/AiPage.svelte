@@ -18,6 +18,7 @@
   import { commands, events, type QueuedNote } from '../../lib/ipc/bindings';
   import { queryClient } from '../../lib/ipc/query-client';
   import { IpcError, unwrap } from '../../lib/ipc/unwrap';
+  import { usePageSlot } from '../../lib/router';
   import { urlParam } from '../../lib/router/url-param';
   import { readCore } from '../../lib/settings/core';
   import { appInfoQuery, settingsQuery } from '../../lib/settings/queries';
@@ -56,7 +57,8 @@
   import { answeringIn, bannerRuns, failedIn, lastQuestionId, type LiveRun } from './run-state';
 
   /** The open Conversation, in the URL so a reload and Back keep it. None is a new one. */
-  const conversationId = $derived(urlParam.get('conversation'));
+  const slot = usePageSlot();
+  const conversationId = $derived(slot.param('conversation'));
   const conversation = createQuery(() => ({
     ...conversationOptions(conversationId ?? ''),
     enabled: conversationId !== null,
@@ -139,7 +141,7 @@
   /** The bottom dock (queued notes and the composer): on a phone, toasts sit above it. */
   let dock = $state<HTMLElement | null>(null);
   $effect(() => {
-    if (!viewport.isPhone || !dock) return;
+    if (!slot.active || !viewport.isPhone || !dock) return;
     const element = dock;
     const update = () => (phoneBottom.px = element.offsetHeight + PHONE_TAB_BAR);
     update();
@@ -175,6 +177,7 @@
 
   /** Keys and palette actions asking the page to do something (see ai-requests). */
   $effect(() => {
+    if (!slot.active) return;
     const kind = aiRequests.pending;
     if (kind === null) return;
     aiRequests.take();
@@ -183,9 +186,12 @@
     else newConversation();
   });
 
+  // The store outlives the page: runs seen before this page mounted (while it was away from the
+  // pager's window) are not in the saved Conversation's live state any more. From here on the page
+  // listens the whole time it is mounted, neighbour or not, so nothing is cleared on activation.
+  liveRuns.clear();
+
   onMount(() => {
-    // Runs seen before this page opened are not in the saved Conversation's live state any more.
-    liveRuns.clear();
     let stopListening: (() => void) | undefined;
     let disposed = false;
     void events.aiRunEvent

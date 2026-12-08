@@ -1,8 +1,7 @@
 <!--
   PhoneSegments: the bar pinned under the large title on a phone: Today · Upcoming · Inbox and ☰,
   which opens the Lists sheet (All, Done and every List). The segment of the current view is lit;
-  on All, Done or a List it is ☰. Swiping this bar (or the title) moves between the three views, see
-  TodoPage. Touch sized: 40px tall, each segment a full-height target.
+  on All, Done or a List it is ☰. Views are tap-only. Touch sized: 40px tall, each segment a full-height target.
 -->
 <script lang="ts">
   import Menu from '~icons/lucide/menu';
@@ -20,8 +19,6 @@
 </script>
 
 <div
-  data-view-swipe
-  style:touch-action="pan-y"
   class="sticky -top-(--pad) z-20 -mx-(--pad) -mt-(--pad) mb-1 bg-bg px-(--pad) pt-[calc(var(--pad)+0.125rem)] pb-2"
 >
   <div role="tablist" aria-label="Todo views" class="grid grid-cols-[1fr_1fr_1fr_3rem] gap-0.5 rounded-lg bg-surface-2 p-[3px]">

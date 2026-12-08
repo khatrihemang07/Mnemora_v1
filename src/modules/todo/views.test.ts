@@ -4,13 +4,11 @@ import {
   activeSegment,
   addPlaceFor,
   DEFAULT_VIEW,
-  desktopViewWalk,
   listsMenuState,
   listView,
   SMART_VIEWS,
   sameView,
   smartView,
-  swipedView,
   viewAfterListGone,
   viewCount,
   viewLabel,
@@ -68,26 +66,6 @@ describe('phone views', () => {
     expect(activeSegment(listView('a'))).toBe('more');
   });
 
-  it('walks Today, Upcoming, Inbox, All, Done, then the Lists, and stops at both ends', () => {
-    const lists = ['a', 'b'];
-    expect(swipedView(smartView('today'), 1, lists)).toEqual(smartView('upcoming'));
-    expect(swipedView(smartView('upcoming'), 1, lists)).toEqual(smartView('inbox'));
-    expect(swipedView(smartView('inbox'), 1, lists)).toEqual(smartView('all'));
-    expect(swipedView(smartView('all'), 1, lists)).toEqual(smartView('done'));
-    expect(swipedView(smartView('done'), 1, lists)).toEqual(listView('a'));
-    expect(swipedView(listView('a'), 1, lists)).toEqual(listView('b'));
-    expect(swipedView(listView('b'), 1, lists)).toBeNull();
-    expect(swipedView(smartView('today'), -1, lists)).toBeNull();
-    expect(swipedView(listView('a'), -1, lists)).toEqual(smartView('done'));
-    expect(swipedView(smartView('all'), -1, lists)).toEqual(smartView('inbox'));
-  });
-
-  it('stops at Done when there are no Lists, and never leaves the walk from a List that is gone', () => {
-    expect(swipedView(smartView('done'), 1, [])).toBeNull();
-    expect(swipedView(listView('gone'), -1, ['a'])).toBeNull();
-    expect(swipedView(smartView('done'), 1)).toBeNull();
-  });
-
   it('adds into the place the view stands for', () => {
     expect(addPlaceFor(smartView('today'), '2026-10-21', '2026-10-22')).toEqual({
       date: '2026-10-21',
@@ -129,34 +107,6 @@ describe('visibleOn', () => {
     expect(visibleOn(listView('a'), t(null, 'b'), today)).toBe(false);
     expect(visibleOn(smartView('all'), t('2026-12-01', 'b'), today)).toBe(true);
     expect(visibleOn(smartView('done'), t(null), today)).toBe(false);
-  });
-});
-
-describe('the Mac view walk', () => {
-  it('runs Inbox, Today, Upcoming, All, Done, then the Lists in order', () => {
-    expect(desktopViewWalk(['a', 'b'])).toEqual([
-      smartView('inbox'),
-      smartView('today'),
-      smartView('upcoming'),
-      smartView('all'),
-      smartView('done'),
-      listView('a'),
-      listView('b'),
-    ]);
-  });
-
-  it('is what swipedView follows on the desktop, stopping at both ends', () => {
-    const lists = ['a'];
-    expect(swipedView(smartView('inbox'), 1, lists, 'desktop')).toEqual(smartView('today'));
-    expect(swipedView(smartView('today'), -1, lists, 'desktop')).toEqual(smartView('inbox'));
-    expect(swipedView(smartView('done'), 1, lists, 'desktop')).toEqual(listView('a'));
-    expect(swipedView(smartView('inbox'), -1, lists, 'desktop')).toBeNull();
-    expect(swipedView(listView('a'), 1, lists, 'desktop')).toBeNull();
-    expect(swipedView(listView('gone'), 1, lists, 'desktop')).toBeNull();
-  });
-
-  it('keeps the phone order by default', () => {
-    expect(swipedView(smartView('today'), 1, [])).toEqual(smartView('upcoming'));
   });
 });
 

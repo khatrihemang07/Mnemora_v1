@@ -2,18 +2,34 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ModuleManifest } from './manifest';
 
 const navigate = vi.fn(() => Promise.resolve());
+let svRoutes: Record<string, unknown> = {};
 vi.mock('sv-router', () => ({
-  createRouter: () => ({
-    navigate,
-    p: (path: string) => path,
-    isActive: () => false,
-    route: { pathname: '/' },
-  }),
+  createRouter: (routes: Record<string, unknown>) => {
+    svRoutes = routes;
+    return {
+      navigate,
+      p: (path: string) => path,
+      isActive: () => false,
+      route: { pathname: '/' },
+    };
+  },
+  searchParams: { toString: () => 'task=7' },
 }));
 
 const { createAppRouter } = await import('./create');
+const { cachedPage } = await import('./page-cache');
 
 const manifests: ModuleManifest[] = [];
+const Todo = (() => {}) as never;
+const withRoute = [
+  {
+    id: 'todo',
+    routes: [{ path: '/todo', component: async () => ({ default: Todo }) }],
+  },
+] as unknown as ModuleManifest[];
+const startViewTransition = vi.fn((update: () => Promise<void>) => ({
+  finished: update().then(() => undefined),
+}));
 
 const replaceState = vi.fn();
 
@@ -23,13 +39,14 @@ function landOn(pathname: string, search: string) {
     history: { state: { _routerIndex: 0 }, replaceState },
     matchMedia: () => ({ matches: false }),
   });
-  vi.stubGlobal('document', { documentElement: { dataset: {} } });
+  vi.stubGlobal('document', { documentElement: { dataset: {} }, startViewTransition });
 }
 
 describe('createAppRouter', () => {
   beforeEach(() => {
     navigate.mockClear();
     replaceState.mockClear();
+    startViewTransition.mockClear();
   });
   afterEach(() => vi.unstubAllGlobals());
 
@@ -57,5 +74,36 @@ describe('createAppRouter', () => {
     const router = createAppRouter(manifests);
     await router.navigate('/sync/activity?paired=2');
     expect(navigate).toHaveBeenCalledWith('/sync/log', { search: 'paired=2', replace: false });
+  });
+
+  it('fades a navigation in a View Transition, but an instant one (a pager commit) skips it', async () => {
+    landOn('/', '');
+    const router = createAppRouter(manifests);
+    await router.navigate('/todo');
+    expect(startViewTransition).toHaveBeenCalledTimes(1);
+    await router.navigate('/todo', { instant: true });
+    expect(startViewTransition).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenLastCalledWith('/todo', undefined);
+  });
+
+  it('warms the page cache before the router changes location', async () => {
+    landOn('/', '');
+    createAppRouter(withRoute);
+    expect(cachedPage('/todo')).toBeNull();
+    const hooks = svRoutes.hooks as { beforeLoad: (c: { pathname: string }) => Promise<void> };
+    await hooks.beforeLoad({ pathname: '/todo' });
+    expect(cachedPage('/todo')).toBe(Todo);
+  });
+
+  it('gives the router stub pages, never the real ones', () => {
+    landOn('/', '');
+    createAppRouter(withRoute);
+    expect(typeof svRoutes['/todo']).toBe('function');
+    expect(svRoutes['/todo']).not.toBe(Todo);
+  });
+
+  it('reads the current query', () => {
+    landOn('/', '');
+    expect(createAppRouter(manifests).search).toBe('task=7');
   });
 });

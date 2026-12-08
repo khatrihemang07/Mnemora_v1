@@ -6,6 +6,10 @@ import { searchParams } from 'sv-router';
  * history entry, so Back undoes it, unless `replace` swaps the current entry instead.
  */
 export const urlParam = {
+  /** The whole current query, without the `?`. */
+  toString(): string {
+    return searchParams.toString();
+  },
   get(name: string): string | null {
     const value = searchParams.get(name);
     return value === null ? null : String(value);

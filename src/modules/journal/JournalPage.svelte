@@ -34,7 +34,7 @@
   import type { Hit } from '../../lib/ipc/bindings';
   import { hasMod, shortcutLabel } from '../../lib/platform';
   import { readCore } from '../../lib/settings/core';
-  import { interceptBack } from '../../lib/router';
+  import { interceptBack, usePageSlot } from '../../lib/router';
   import { moduleContext } from '../../shell/module-context';
   import { useResolveConflict } from '../../shell/resolve-conflict.svelte';
   import { settingsQuery } from '../../lib/settings/queries';
@@ -69,7 +69,7 @@
   import { EntryFocus, provideFocus } from './focus.svelte';
   import JournalCalendar from './JournalCalendar.svelte';
   import JournalDeleteFollower from './JournalDeleteFollower.svelte';
-  import { launcher, type JournalRequest } from './launcher.svelte';
+  import { landsOnOpen, launcher, type JournalRequest } from './launcher.svelte';
   import { JournalNav, provideNav } from './navigation.svelte';
   import GroupLabel from '../../lib/ui/GroupLabel.svelte';
   import PageHeading from './PageHeading.svelte';
@@ -206,6 +206,14 @@
     if (pages.hasPreviousPage && !pages.isFetchingPreviousPage) void pages.fetchPreviousPage();
   }
 
+  // A return visit keeps the feed where the shell restores it; asked now, before it is scrolled.
+  const slot = usePageSlot();
+  let landsFirst = landsOnOpen(
+    slot.remembers('journal'),
+    // J, N and the calendar keep the feed where it is; only Write and a reveal land.
+    launcher.pending === 'write-today' || launcher.reveal !== null,
+  );
+
   // Open with Today's header at the top of the view, once Today's place in the feed is known. Also
   // runs again after `goToToday` drops a far window, with `opened` cleared.
   $effect(() => {
@@ -220,8 +228,10 @@
     openedDone?.();
     openedDone = null;
     // Once the rows are rendered and the data is final, so nothing re-anchors over the scroll.
+    const land = landsFirst;
+    landsFirst = true; // a window re-opened by `goToToday` always lands
     void settle()
-      .then(landOnToday)
+      .then(() => (land ? landOnToday() : undefined))
       .then(() => (landed = true));
   });
 
@@ -232,6 +242,7 @@
    * Today's offset and that offset stops changing (a few frames).
    */
   async function landOnToday() {
+    slot.landed();
     let before = Number.NaN;
     for (let i = 0; i < OPEN_SETTLE_FRAMES; i++) {
       list?.scrollToIndex(open);
@@ -453,6 +464,7 @@
 
   /** Jumps to a loaded Page, flashes its header or the Entry on it. */
   async function land(date: string, entryId?: string) {
+    slot.landed();
     const index = pageIndex(feed, date);
     if (index < 0 || !list) return;
     list.scrollToIndex(index);
@@ -554,6 +566,7 @@
     {:else}
       <VirtualList
         bind:this={list}
+        scrollKey="journal"
         items={feed}
         getKey={(item) => item.key}
         estimateSize={estimate}
