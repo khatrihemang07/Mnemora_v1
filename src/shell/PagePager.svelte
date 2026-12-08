@@ -55,8 +55,12 @@
   const prev = $derived(neighbour(-1));
   const next = $derived(neighbour(1));
 
-  /** How long after a settle the neighbours are (re)mounted: the page has to be at rest first. */
-  const ARM_DELAY_MS = 600;
+  /**
+   * How long after a settle the window is topped up: the page has to be at rest first. Short, because
+   * after a commit only the one page two away is missing and this is the cheapest moment for it; the
+   * touch hold-off below keeps it out of the next swipe.
+   */
+  const ARM_DELAY_MS = 250;
   /** No page is mounted this soon after a finger went down: the next swipe may be starting. */
   const TOUCH_QUIET_MS = 500;
   /**
@@ -69,9 +73,9 @@
   /** The pages in the track, each fixed to a side (-1 left, 0 centre, 1 right, ...). Null while idle. */
   let shown = $state<{ id: string; side: number }[] | null>(null);
   /**
-   * Neighbour Modules whose page is already mounted, off-screen and inert, so a drag finds it ready
-   * and never mounts anything. Filled one page at a time while the browser is idle, pruned to the
-   * two neighbours the same way.
+   * Modules within two of the current one whose page is already mounted, off-screen and inert, so a
+   * drag finds it ready and never mounts anything. Filled one page at a time while the browser is
+   * idle (nearest first), pruned to the same window.
    */
   let armed = $state<string[]>([]);
   const idleSlots = $derived.by(() => {
@@ -94,12 +98,13 @@
     return splitPath(entry ? moduleMemory.resume(entry) : '/');
   }
 
-  // The neighbours' pages are mounted while the browser is idle (code first, then one page per
-  // step, the one the last swipe was heading to first), so a drag finds them ready: mounting one
-  // inside the drag stalls its first frames. Never while a finger is down or just was; at the first
-  // idle period, or at the latest IDLE_TIMEOUT_MS after the step is due.
+  // The window's pages (the current Module and two on each side) are mounted while the browser is
+  // idle (code first, then one page per step: nearest first, the side the last swipe was heading to
+  // first), so a drag finds them ready: mounting one inside the drag stalls its first frames. Never
+  // while a finger is down or just was; at the first idle period, or at the latest IDLE_TIMEOUT_MS
+  // after the step is due.
   $effect(() => {
-    const wanted = armOrder(prev, next, lastStep);
+    const wanted = armOrder(walk, currentId ?? '', lastStep);
     let timer = 0;
     let idleHandle = 0;
     let stopped = false;
@@ -119,10 +124,11 @@
       if (locked || settling || pending || down.size > 0) return later(ARM_DELAY_MS);
       const quiet = lastTouchAt + TOUCH_QUIET_MS - performance.now();
       if (quiet > 0) return later(quiet);
-      const keep = new Set([...wanted.map((e) => e.id)]);
+      const keep = new Set(wanted);
       const kept = untrack(() => armed).filter((id) => keep.has(id));
       if (kept.length !== untrack(() => armed).length) armed = kept;
-      const missing = wanted.find((e) => !kept.includes(e.id));
+      const missingId = wanted.find((id) => !kept.includes(id));
+      const missing = entryOf(missingId);
       if (!missing) return;
       const ok = await loadPage(splitPath(moduleMemory.resume(missing)).pathname);
       if (stopped) return;
@@ -268,8 +274,9 @@
       rest();
     } else {
       // The neighbour is the current page now. Everything in the track stays mounted (the page we
-      // left is a neighbour again) and idle time prunes it; the offset goes in the same frame.
-      // The page two away is dropped here (a mount is the costly part; an unmount is cheap).
+      // left is a neighbour again) and the offset goes in the same frame. Only pages now more than
+      // two away are dropped (a mount is the costly part; an unmount is cheap); the one newly two
+      // away in the direction of travel is mounted by the arming step, not here.
       const mounted = [...new Set([...armed, ...(shown ?? []).map((s) => s.id)])];
       armed = withinReach(walk, target.id, mounted).filter((id) => id !== target.id);
       flushSync(() => (shown = null));
@@ -404,6 +411,7 @@
           data-pager-slot={s.id}
           class="absolute top-0 h-full w-full"
           style:left={s.side === 0 ? undefined : `${s.side * 100}%`}
+          style:content-visibility={Math.abs(s.side) >= 2 ? 'hidden' : undefined}
           inert={!live}
           aria-hidden={live ? undefined : true}
         >

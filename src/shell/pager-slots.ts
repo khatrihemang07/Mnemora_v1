@@ -12,13 +12,32 @@ export function byWalkOrder<T extends { side: number }>(slots: readonly T[]): T[
   return [...slots].sort((a, b) => a.side - b.side);
 }
 
-/** The neighbours to mount, the one in the direction of the last swipe first (-1 back, 1 on, 0 none yet). */
-export function armOrder<T>(prev: T | undefined, next: T | undefined, lastStep: -1 | 0 | 1): T[] {
-  const order = lastStep === -1 ? [prev, next] : [next, prev];
-  return order.flatMap((e) => (e ? [e] : []));
+/** How many Modules each side of the current one stay mounted. */
+export const REACH = 2;
+
+/**
+ * The Modules within REACH of `currentId` in `walk`, in the order to mount them: nearest first, and
+ * within a distance the one in the direction of the last swipe (-1 back, 1 on, 0 none yet) first.
+ */
+export function armOrder(
+  walk: readonly string[],
+  currentId: string,
+  lastStep: -1 | 0 | 1,
+): string[] {
+  const at = walk.indexOf(currentId);
+  if (at === -1) return [];
+  const dirs = lastStep === -1 ? [-1, 1] : [1, -1];
+  const out: string[] = [];
+  for (let d = 1; d <= REACH; d++) {
+    for (const dir of dirs) {
+      const id = walk[at + dir * d];
+      if (id !== undefined) out.push(id);
+    }
+  }
+  return out;
 }
 
-/** Of the `mounted` pages, those that are `currentId` or its direct neighbours in `walk`. */
+/** Of the `mounted` pages, those that are `currentId` or within REACH of it in `walk`. */
 export function withinReach(
   walk: readonly string[],
   currentId: string,
@@ -28,6 +47,6 @@ export function withinReach(
   if (at === -1) return [];
   return mounted.filter((id) => {
     const i = walk.indexOf(id);
-    return i !== -1 && Math.abs(i - at) <= 1;
+    return i !== -1 && Math.abs(i - at) <= REACH;
   });
 }

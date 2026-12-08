@@ -35,32 +35,42 @@ describe('byWalkOrder', () => {
 });
 
 describe('armOrder', () => {
-  const prev = { id: 'journal' };
-  const next = { id: 'activity' };
+  const walk = ['home', 'journal', 'todo', 'activity', 'settings', 'more', 'last'];
 
-  it('arms the neighbour in the direction of the last swipe first', () => {
-    expect(armOrder(prev, next, 1).map((e) => e.id)).toEqual(['activity', 'journal']);
-    expect(armOrder(prev, next, -1).map((e) => e.id)).toEqual(['journal', 'activity']);
-  });
-
-  it('leaves out an end of the walk', () => {
-    expect(armOrder(undefined, next, -1).map((e) => e.id)).toEqual(['activity']);
+  it('arms nearest first, the direction of the last swipe first within a distance', () => {
+    expect(armOrder(walk, 'activity', 1)).toEqual(['settings', 'todo', 'more', 'journal']);
+    expect(armOrder(walk, 'activity', -1)).toEqual(['todo', 'settings', 'journal', 'more']);
   });
 
   it('prefers the next page when nothing was swiped yet', () => {
-    expect(armOrder(prev, next, 0).map((e) => e.id)).toEqual(['activity', 'journal']);
+    expect(armOrder(walk, 'activity', 0)).toEqual(['settings', 'todo', 'more', 'journal']);
+  });
+
+  it('leaves out what lies beyond an end of the walk', () => {
+    expect(armOrder(walk, 'home', -1)).toEqual(['journal', 'todo']);
+    expect(armOrder(walk, 'last', 1)).toEqual(['more', 'settings']);
+  });
+
+  it('is empty when the current page is not in the walk', () => {
+    expect(armOrder(walk, 'nowhere', 1)).toEqual([]);
   });
 });
 
 describe('withinReach', () => {
-  const walk = ['home', 'journal', 'todo', 'activity', 'settings'];
+  const walk = ['home', 'journal', 'todo', 'activity', 'settings', 'more'];
 
-  it('keeps the current page and its two neighbours only', () => {
-    expect(withinReach(walk, 'todo', ['home', 'journal', 'todo', 'activity', 'settings'])).toEqual([
+  it('keeps the current page and the two on each side', () => {
+    expect(withinReach(walk, 'todo', walk)).toEqual([
+      'home',
       'journal',
       'todo',
       'activity',
+      'settings',
     ]);
+  });
+
+  it('drops pages beyond distance 2', () => {
+    expect(withinReach(walk, 'home', walk)).toEqual(['home', 'journal', 'todo']);
   });
 
   it('drops everything when the current page is not in the walk', () => {
