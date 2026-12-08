@@ -24,7 +24,7 @@ describe('N (New entry)', () => {
   it('focuses the docked composer on the Journal, and opens no sheet', () => {
     newEntry.request(true);
     expect(newEntry.open).toBe(false);
-    expect(launcher.pending).toBe('compose');
+    expect(launcher.pending).toBe('focus-composer');
   });
 
   it('closes again', () => {
@@ -46,6 +46,6 @@ describe('J (Journal)', () => {
     const { c, navigate } = ctx(true);
     openJournal(c);
     expect(navigate).not.toHaveBeenCalled();
-    expect(launcher.pending).toBe('compose');
+    expect(launcher.pending).toBe('focus-composer');
   });
 });

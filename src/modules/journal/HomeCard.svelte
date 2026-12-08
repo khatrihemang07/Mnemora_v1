@@ -14,7 +14,7 @@
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import { localDateString } from './dates';
-  import { requestCompose } from './launcher.svelte';
+  import { requestWriteToday } from './launcher.svelte';
   import { todayQuery } from './queries';
   import { todayCardText } from './today-card';
 
@@ -26,7 +26,7 @@
   const text = $derived(summary.data ? todayCardText(summary.data) : null);
 
   function write() {
-    requestCompose();
+    requestWriteToday();
     ctx.navigate('/journal');
   }
 </script>
