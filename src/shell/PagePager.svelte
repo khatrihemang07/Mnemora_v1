@@ -25,6 +25,7 @@
   import { viewport } from '../lib/viewport.svelte';
   import { useEnabledModules } from './enabled.svelte';
   import { moduleMemory } from './module-memory.svelte';
+  import { armOrder, byWalkOrder, withinReach } from './pager-slots';
   import { activeModuleId, moduleWalk, visibleTabs } from './phone-tabs';
   import { router } from './router';
 
@@ -55,7 +56,13 @@
   const next = $derived(neighbour(1));
 
   /** How long after a settle the neighbours are (re)mounted: the page has to be at rest first. */
-  const ARM_DELAY_MS = 350;
+  const ARM_DELAY_MS = 600;
+  /** No page is mounted this soon after a finger went down: the next swipe may be starting. */
+  const TOUCH_QUIET_MS = 500;
+  /** An idle period shorter than this is left alone: a page mount is one long task. */
+  const MIN_IDLE_MS = 20;
+  /** Mount anyway after this long without a suitable idle period. */
+  const IDLE_TIMEOUT_MS = 3000;
 
   /** The pages in the track, each fixed to a side (-1 left, 0 centre, 1 right, ...). Null while idle. */
   let shown = $state<{ id: string; side: number }[] | null>(null);
@@ -74,7 +81,8 @@
     });
     return [centre, ...rest];
   });
-  const slots = $derived(shown ?? idleSlots);
+  // Always in walk order: moving a mounted page's element in the DOM would reset its scroll.
+  const slots = $derived(byWalkOrder(shown ?? idleSlots));
   /** The idle centre page is always live, even when no Module owns the path (it then draws the router's address). */
   const isLive = (id: string) => id === currentId || (currentId === undefined && id === '');
 
@@ -85,15 +93,24 @@
   }
 
   // The neighbours' pages are mounted while the browser is idle (code first, then one page per
-  // step), so a drag finds them ready: mounting one inside the drag stalls its first frames.
+  // step, the one the last swipe was heading to first), so a drag finds them ready: mounting one
+  // inside the drag stalls its first frames. Never while a finger is down or just was, and only in
+  // an idle period with time to spare.
   $effect(() => {
-    const wanted = [prev, next].flatMap((e) => (e ? [e] : []));
+    const wanted = armOrder(prev, next, lastStep);
     let timer = 0;
     let idleHandle = 0;
     let stopped = false;
     const idle = (f: () => void) => {
-      if (window.requestIdleCallback) idleHandle = window.requestIdleCallback(f, { timeout: 2000 });
-      else timer = window.setTimeout(f, 200);
+      if (!window.requestIdleCallback) {
+        timer = window.setTimeout(f, 200);
+        return;
+      }
+      const run = (d: IdleDeadline) => {
+        if (d.didTimeout || d.timeRemaining() >= MIN_IDLE_MS) return f();
+        idleHandle = window.requestIdleCallback(run, { timeout: IDLE_TIMEOUT_MS });
+      };
+      idleHandle = window.requestIdleCallback(run, { timeout: IDLE_TIMEOUT_MS });
     };
     const later = (ms: number) => {
       timer = window.setTimeout(() => idle(step), ms);
@@ -101,7 +118,9 @@
     async function step() {
       if (stopped) return;
       // A finger is down or a settle is running: not now.
-      if (locked || settling || down.size > 0) return later(ARM_DELAY_MS);
+      if (locked || settling || pending || down.size > 0) return later(ARM_DELAY_MS);
+      const quiet = lastTouchAt + TOUCH_QUIET_MS - performance.now();
+      if (quiet > 0) return later(quiet);
       const keep = new Set([...wanted.map((e) => e.id)]);
       const kept = untrack(() => armed).filter((id) => keep.has(id));
       if (kept.length !== untrack(() => armed).length) armed = kept;
@@ -131,6 +150,14 @@
   let offset = 0;
   let raf = 0;
   let clickGuardUntil = 0;
+  /** The way the last swipe went (-1 back, 1 on): that neighbour is mounted first. */
+  let lastStep: -1 | 0 | 1 = 0;
+  /** When a finger last went down on the pager. */
+  let lastTouchAt = 0;
+  /** The running settle's animation, so a touch can finish it at once. */
+  let anim: Animation | null = null;
+  /** A finger that went down during a settle: its gesture starts when the settle has ended. */
+  let pending: { id: number; points: { x: number; y: number; t: number }[] } | null = null;
 
   /** The easing token, read like `--dur` so Reduce motion and theme changes reach the settle. */
   const settleEasing = () =>
@@ -159,13 +186,16 @@
         [{ transform: `translate3d(${offset}px,0,0)` }, { transform: `translate3d(${x}px,0,0)` }],
         { duration: ms, easing: settleEasing(), fill: 'forwards' },
       );
+      anim = a;
       try {
         await a.finished;
       } catch {
-        // cancelled by a newer gesture: fall through to the final state
+        // cancelled: fall through to the final state
       }
+      // The end state goes in before the animation leaves, so no frame shows the page elsewhere.
       track.style.transform = `translate3d(${x}px,0,0)`;
       a.cancel();
+      if (anim === a) anim = null;
     } else {
       track.style.transform = `translate3d(${x}px,0,0)`;
     }
@@ -197,6 +227,19 @@
     gesture = null;
     pointer = -1;
     locked = false;
+    pending = null;
+  }
+
+  /** A settle is over; a finger that caught it takes over from the page's end state. */
+  function endSettle() {
+    settling = false;
+    const p = pending;
+    pending = null;
+    if (!p || !down.has(p.id) || !viewport.isPhone) return;
+    const [first, ...rest] = p.points;
+    if (!first) return;
+    begin(p.id, first.x, first.y, first.t);
+    follow(rest);
   }
 
   /** Stops following the finger; a drag already sideways springs back. */
@@ -210,12 +253,13 @@
     settling = true;
     await slideTo(0);
     rest();
-    settling = false;
+    endSettle();
   }
 
   async function commit(step: -1 | 1) {
     const target = step === 1 ? next : prev;
     if (!target) return void springBack();
+    lastStep = step;
     settling = true;
     lightTick();
     await slideTo(step === 1 ? -track.clientWidth : track.clientWidth);
@@ -227,12 +271,14 @@
     } else {
       // The neighbour is the current page now. Everything in the track stays mounted (the page we
       // left is a neighbour again) and idle time prunes it; the offset goes in the same frame.
-      armed = [...new Set([...armed, ...(shown ?? []).map((s) => s.id)])].filter((id) => id !== target.id);
+      // The page two away is dropped here (a mount is the costly part; an unmount is cheap).
+      const mounted = [...new Set([...armed, ...(shown ?? []).map((s) => s.id)])];
+      armed = withinReach(walk, target.id, mounted).filter((id) => id !== target.id);
       flushSync(() => (shown = null));
       track.style.transform = '';
       offset = 0;
     }
-    settling = false;
+    endSettle();
   }
 
   function onpointerdown(e: PointerEvent) {
@@ -240,33 +286,57 @@
     if (e.isPrimary) down.clear();
     down.add(e.pointerId);
     if (down.size > 1) return abort();
-    if (e.pointerType !== 'touch' || !viewport.isPhone || settling) return;
+    if (e.pointerType !== 'touch' || !viewport.isPhone) return;
+    lastTouchAt = performance.now();
     if (pagerBlocked(e.target, wrapper)) return;
+    if (settling) {
+      // A touch catches the page mid-settle: it jumps to where it was going (no blink), and the
+      // gesture starts from there as soon as the move is complete.
+      pending = { id: e.pointerId, points: [{ x: e.clientX, y: e.clientY, t: e.timeStamp }] };
+      anim?.finish();
+      return;
+    }
+    begin(e.pointerId, e.clientX, e.clientY, e.timeStamp);
+  }
+
+  function begin(id: number, x: number, y: number, t: number) {
     gesture = createPagerGesture({
       width: track.clientWidth,
       hasPrev: prev !== undefined,
       hasNext: next !== undefined,
     });
-    pointer = e.pointerId;
-    gesture.down(e.clientX, e.clientY, e.timeStamp);
+    pointer = id;
+    gesture.down(x, y, t);
   }
 
-  function onpointermove(e: PointerEvent) {
-    if (!gesture || e.pointerId !== pointer) return;
-    // A slow frame (the neighbour mounting) merges several moves into one event: feed them all, so
-    // the release speed sees the real trail rather than two samples.
-    const trail = e.getCoalescedEvents?.() ?? [];
-    for (const c of trail.slice(0, -1)) gesture.move(c.clientX, c.clientY, c.timeStamp);
-    const r = gesture.move(e.clientX, e.clientY, e.timeStamp);
-    if (r.phase === 'vertical') return reset();
-    if (r.phase !== 'locked') return;
+  /** Feeds finger positions to the gesture; the last one moves the track. */
+  function follow(points: { x: number; y: number; t: number }[]) {
+    if (!gesture) return;
+    let r: ReturnType<PagerGesture['move']> | undefined;
+    for (const p of points) {
+      r = gesture.move(p.x, p.y, p.t);
+      if (r.phase === 'vertical') return reset();
+    }
+    if (r?.phase !== 'locked') return;
     locked = true;
     if (r.offset !== 0) mountSide(r.offset < 0 ? 1 : -1);
     paint(r.offset);
   }
 
+  function onpointermove(e: PointerEvent) {
+    const waiting = pending?.id === e.pointerId;
+    if (!waiting && (!gesture || e.pointerId !== pointer)) return;
+    // A slow frame (the neighbour mounting) merges several moves into one event: feed them all, so
+    // the release speed sees the real trail rather than two samples.
+    const trail = e.getCoalescedEvents?.() ?? [];
+    const points = [...trail.slice(0, -1), e].map((c) => ({ x: c.clientX, y: c.clientY, t: c.timeStamp }));
+    if (pending && waiting) pending.points.push(...points);
+    else follow(points);
+  }
+
   function onpointerup(e: PointerEvent) {
     down.delete(e.pointerId);
+    if (pending?.id === e.pointerId) pending = null;
     if (!gesture || e.pointerId !== pointer) return;
     const step = gesture.up(e.clientX, e.clientY, e.timeStamp);
     const wasLocked = locked;
@@ -279,6 +349,7 @@
 
   function onpointercancel(e: PointerEvent) {
     down.delete(e.pointerId);
+    if (pending?.id === e.pointerId) pending = null;
     if (e.pointerId === pointer) abort();
   }
 
