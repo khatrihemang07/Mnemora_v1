@@ -59,10 +59,12 @@
   const ARM_DELAY_MS = 600;
   /** No page is mounted this soon after a finger went down: the next swipe may be starting. */
   const TOUCH_QUIET_MS = 500;
-  /** An idle period shorter than this is left alone: a page mount is one long task. */
-  const MIN_IDLE_MS = 20;
-  /** Mount anyway after this long without a suitable idle period. */
-  const IDLE_TIMEOUT_MS = 3000;
+  /**
+   * Mount anyway this long after the step is due. One request with this timeout, never re-requested:
+   * the phone's idle periods are 3-11 ms about every frame (below any useful minimum), so waiting for
+   * a roomy one never ends. Two steps then take about ARM_DELAY_MS + 2 * IDLE_TIMEOUT_MS after a settle.
+   */
+  const IDLE_TIMEOUT_MS = 400;
 
   /** The pages in the track, each fixed to a side (-1 left, 0 centre, 1 right, ...). Null while idle. */
   let shown = $state<{ id: string; side: number }[] | null>(null);
@@ -94,8 +96,8 @@
 
   // The neighbours' pages are mounted while the browser is idle (code first, then one page per
   // step, the one the last swipe was heading to first), so a drag finds them ready: mounting one
-  // inside the drag stalls its first frames. Never while a finger is down or just was, and only in
-  // an idle period with time to spare.
+  // inside the drag stalls its first frames. Never while a finger is down or just was; at the first
+  // idle period, or at the latest IDLE_TIMEOUT_MS after the step is due.
   $effect(() => {
     const wanted = armOrder(prev, next, lastStep);
     let timer = 0;
@@ -106,11 +108,7 @@
         timer = window.setTimeout(f, 200);
         return;
       }
-      const run = (d: IdleDeadline) => {
-        if (d.didTimeout || d.timeRemaining() >= MIN_IDLE_MS) return f();
-        idleHandle = window.requestIdleCallback(run, { timeout: IDLE_TIMEOUT_MS });
-      };
-      idleHandle = window.requestIdleCallback(run, { timeout: IDLE_TIMEOUT_MS });
+      idleHandle = window.requestIdleCallback(() => f(), { timeout: IDLE_TIMEOUT_MS });
     };
     const later = (ms: number) => {
       timer = window.setTimeout(() => idle(step), ms);
@@ -292,6 +290,8 @@
     if (settling) {
       // A touch catches the page mid-settle: it jumps to where it was going (no blink), and the
       // gesture starts from there as soon as the move is complete.
+      // The page it lands on is not the one that was under the finger: its tail click is dropped.
+      clickGuardUntil = performance.now() + CLICK_GUARD_MS;
       pending = { id: e.pointerId, points: [{ x: e.clientX, y: e.clientY, t: e.timeStamp }] };
       anim?.finish();
       return;
@@ -336,7 +336,10 @@
 
   function onpointerup(e: PointerEvent) {
     down.delete(e.pointerId);
-    if (pending?.id === e.pointerId) pending = null;
+    if (pending?.id === e.pointerId) {
+      pending = null;
+      clickGuardUntil = performance.now() + CLICK_GUARD_MS;
+    }
     if (!gesture || e.pointerId !== pointer) return;
     const step = gesture.up(e.clientX, e.clientY, e.timeStamp);
     const wasLocked = locked;
@@ -389,7 +392,9 @@
   {onpointercancel}
   onclickcapture={onclickcapture}
 >
-  <main class="flex min-h-0 flex-1 flex-col overflow-x-clip pt-[env(safe-area-inset-top)]">
+  <!-- touch-pan-y: a touch that lands here (an inert neighbour slot lets it through mid-settle) must
+         keep the pager's touch-action, or Chrome takes it for a native pan and cancels it. -->
+    <main class="flex min-h-0 flex-1 touch-pan-y flex-col overflow-x-clip pt-[env(safe-area-inset-top)]">
     <div bind:this={track} class="relative min-h-0 flex-1" style:will-change={shown ? 'transform' : undefined}>
       {#each slots as s (s.id)}
         {@const live = isLive(s.id)}
