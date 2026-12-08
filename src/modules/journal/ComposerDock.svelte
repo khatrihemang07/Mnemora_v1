@@ -66,6 +66,7 @@
   }
 </script>
 
+<!-- [scrollbar-gutter:stable] reserves the feed scroller's gutter, so the box lines up with the text column. -->
 <div class="shrink-0 overflow-y-hidden px-(--pad) pb-(--pad) [scrollbar-gutter:stable] {cls}">
   <div class="page-column">
     <EntryComposer

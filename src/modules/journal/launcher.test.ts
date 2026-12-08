@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { launcher, requestCompose, requestFocusComposer } from './launcher.svelte';
+import { launcher, requestFocusComposer, requestWriteToday } from './launcher.svelte';
 
 afterEach(() => {
   launcher.pending = null;
@@ -11,8 +11,8 @@ describe('launcher requests', () => {
     expect(launcher.pending).toBe('focus-composer');
   });
 
-  it('compose still lands on Today', () => {
-    requestCompose();
-    expect(launcher.pending).toBe('compose');
+  it('write-today still lands on Today', () => {
+    requestWriteToday();
+    expect(launcher.pending).toBe('write-today');
   });
 });

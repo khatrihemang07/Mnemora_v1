@@ -1,5 +1,5 @@
 /** What the shell asked the Journal to do from outside it (⌘N, ⌘K, the Home card). */
-export type JournalRequest = 'compose' | 'focus-composer' | 'go-to-date';
+export type JournalRequest = 'write-today' | 'focus-composer' | 'go-to-date';
 
 /** A request made before the Journal is showing waits here; the Journal takes it once it is. */
 class Launcher {
@@ -10,8 +10,8 @@ class Launcher {
 export const launcher = new Launcher();
 
 /** From another page (Home's Write): lands on Today, focused. */
-export const requestCompose = () => {
-  launcher.pending = 'compose';
+export const requestWriteToday = () => {
+  launcher.pending = 'write-today';
 };
 
 /** Focus the docked composer where the feed is, without scrolling (J and N on the Journal). */

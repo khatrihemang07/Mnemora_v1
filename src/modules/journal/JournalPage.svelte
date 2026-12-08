@@ -94,8 +94,6 @@
   const FAR_HOP_SCREENS = 2;
   /** The command palette finishes handing focus back within this long of closing. */
   const PALETTE_CLOSE_MS = 80;
-  /** The room the feed keeps after its last row: the composer fade plus one `--pad`, measured. */
-  let feedEnd = $state(0);
 
   // Where the feed window starts: null is the newest Pages (the Journal opens on Today); a date is a
   // jump to a far date, which loads only the Pages around it (older below, newer above).
@@ -155,6 +153,8 @@
 
   let list = $state<ReturnType<typeof VirtualList<FeedItem>> | null>(null);
   let scrolled = $state({ top: 0, height: 0 });
+  /** The room the feed keeps after its last row (the composer fade plus one `--pad`), measured in px. 0 until mounted. */
+  let feedEnd = $state(0);
   let opened = false;
   /** The opening scroll has landed, so the pills can trust the scroll position (not before). */
   let landed = $state(false);
@@ -210,7 +210,7 @@
   // runs again after `goToToday` drops a far window, with `opened` cleared.
   $effect(() => {
     void anchor;
-    if (opened || !list || feed.length === 0 || pages.isPlaceholderData) return;
+    if (opened || !list || feed.length === 0 || pages.isPlaceholderData || feedEnd === 0) return;
     const last = loaded.at(-1);
     if (last && last.date > today && pages.hasNextPage) {
       loadOlder(); // every loaded Page (even the oldest) is in the future: keep loading until Today is reached
@@ -365,7 +365,7 @@
     if (!viewport.isPhone) void tick().then(() => nav.focusComposer?.());
   }
 
-  /** A launcher request taken once the page is up: J / N and ⌘K's New entry (focus the composer in place), the Home card's Write (lands on Today), or ⌘K's Go to date. */
+  /** A launcher request taken once the page is up: J / N and ⌘K's New entry (focus the composer in place), the Home card's Write (lands on Today, 'write-today'), or ⌘K's Go to date. */
   async function takeRequest(request: JournalRequest) {
     if (request === 'go-to-date') {
       setTimeout(() => {
@@ -378,7 +378,7 @@
     await editing.finisher?.();
     await tick();
     // Only a request from another page (Home's Write) lands on Today; J and N stay where you are.
-    if (request === 'compose') await goToToday();
+    if (request === 'write-today') await goToToday();
     // The palette gives focus back as it closes; take it again once it has.
     setTimeout(() => nav.compose?.(), PALETTE_CLOSE_MS);
   }
@@ -518,7 +518,13 @@
   <div class="shrink-0 px-(--pad) pt-(--pad) empty:hidden">
     <PageHeader title="Journal" actions={headerActions} moduleActions />
   </div>
-  <div class="relative min-h-0 flex-1">
+  <!-- --feed-fade is the composer fade's height; the feed keeps that plus one --pad after its last row. -->
+  <div class="relative min-h-0 flex-1 [--feed-fade:1.5rem]">
+    <div
+      aria-hidden="true"
+      class="pointer-events-none invisible absolute h-[calc(var(--feed-fade)+var(--pad))] w-0"
+      bind:clientHeight={feedEnd}
+    ></div>
     <div class="h-full" inert={search.active}>
     {#if pages.isPending}
       <div class="page-column flex flex-col gap-3 px-(--pad) py-4">
@@ -571,15 +577,8 @@
         {/snippet}
       </VirtualList>
       <!-- The feed fades out above the composer instead of ending on a hard edge. -->
-      <!-- Its height (h-6) is the first term of the feed's end space: keep it in step with the probe below. -->
       <div
-        class="pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-linear-to-t from-bg to-transparent"
-      ></div>
-      <!-- Measures the feed's end space in px (the fade's h-6 plus one --pad, which differs on a phone). -->
-      <div
-        aria-hidden="true"
-        class="pointer-events-none invisible absolute h-[calc(1.5rem+var(--pad))] w-0"
-        bind:clientHeight={feedEnd}
+        class="pointer-events-none absolute inset-x-0 bottom-0 h-(--feed-fade) bg-linear-to-t from-bg to-transparent"
       ></div>
     {/if}
     </div>
