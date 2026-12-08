@@ -25,7 +25,7 @@
   import { viewport } from '../lib/viewport.svelte';
   import { useEnabledModules } from './enabled.svelte';
   import { moduleMemory } from './module-memory.svelte';
-  import { armOrder, byWalkOrder, settleMount, withinReach } from './pager-slots';
+  import { armOrder, byWalkOrder, refillAfterPromote, settleMount, withinReach } from './pager-slots';
   import { activeModuleId, moduleWalk, visibleTabs } from './phone-tabs';
   import { router } from './router';
 
@@ -265,12 +265,16 @@
   }
 
   /** No settle carried the mount (Reduce motion, or the slide was skipped): it is mounted right after the promote. */
-  async function mountAfterPromote(id: string) {
+  async function mountAfterPromote(id: string, since: number) {
     const entry = entryOf(id);
     if (!entry) return;
+    // Any touch since the commit (or one still down) leaves the page to the idle arming.
+    const busy = () => locked || settling || pending || down.size > 0 || lastTouchAt >= since;
+    if (busy()) return;
     await frame();
+    if (busy()) return;
     if (!(await loadPage(splitPath(moduleMemory.resume(entry)).pathname))) return;
-    if (locked || settling || pending || down.size > 0 || armed.includes(id)) return;
+    if (busy() || armed.includes(id)) return;
     armed = [...armed, id];
   }
 
@@ -333,11 +337,14 @@
     if (!target) return void springBack();
     lastStep = step;
     settling = true;
+    const startedAt = performance.now();
     lightTick();
     const sliding = slideTo(step === 1 ? -track.clientWidth : track.clientWidth);
     // The settle runs on the compositor, so the page the window is missing is mounted under it: the
     // slide keeps moving while the main thread is busy, and no drag is in progress.
     const refill = settleMount(walk, currentId ?? '', step, mountedIds());
+    // slideTo sets `anim` before its first await: unset means no settle ran.
+    const hadSettle = anim !== null;
     if (refill !== undefined && anim) void mountDuringSettle(refill, anim);
     await sliding;
     await router.navigate(moduleMemory.resume(target) as RoutePath, { instant: true });
@@ -355,7 +362,10 @@
       flushSync(() => (shown = null));
       track.style.transform = '';
       offset = 0;
-      if (refill !== undefined && !armed.includes(refill)) void mountAfterPromote(refill);
+      const caught = lastTouchAt >= startedAt;
+      if (refill !== undefined && refillAfterPromote({ refill, armed, hadSettle, caught })) {
+        void mountAfterPromote(refill, startedAt);
+      }
     }
     endSettle();
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { armOrder, byWalkOrder, settleMount, withinReach } from './pager-slots';
+import { armOrder, byWalkOrder, refillAfterPromote, settleMount, withinReach } from './pager-slots';
 
 describe('byWalkOrder', () => {
   it('puts the pages in walk order, whichever is current', () => {
@@ -105,5 +105,27 @@ describe('settleMount', () => {
     expect(settleMount(walk, 'settings', 1, ['activity', 'settings', 'more'])).toBeUndefined();
     expect(settleMount(walk, 'more', 1, ['more'])).toBeUndefined();
     expect(settleMount(walk, 'nowhere', 1, [])).toBeUndefined();
+  });
+});
+
+describe('refillAfterPromote', () => {
+  const base = { refill: 'more', armed: ['todo'], hadSettle: false, caught: false };
+
+  it('mounts when no settle ran (Reduce motion, skipped slide)', () => {
+    expect(refillAfterPromote(base)).toBe(true);
+  });
+
+  it('leaves it to idle arming when a settle ran', () => {
+    expect(refillAfterPromote({ ...base, hadSettle: true })).toBe(false);
+  });
+
+  it('leaves it to idle arming when a touch caught the settle', () => {
+    expect(refillAfterPromote({ ...base, hadSettle: true, caught: true })).toBe(false);
+    expect(refillAfterPromote({ ...base, caught: true })).toBe(false);
+  });
+
+  it('does nothing without a refill or when it is already armed', () => {
+    expect(refillAfterPromote({ ...base, refill: undefined })).toBe(false);
+    expect(refillAfterPromote({ ...base, armed: ['more'] })).toBe(false);
   });
 });

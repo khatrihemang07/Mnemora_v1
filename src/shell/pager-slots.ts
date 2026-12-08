@@ -70,3 +70,18 @@ export function settleMount(
   }
   return undefined;
 }
+
+/**
+ * Whether the page `refill` (from `settleMount`) is mounted right after the promote. Only when no settle
+ * ran at all (Reduce motion, or the slide was skipped): a settle that a touch caught leaves the refill
+ * to the idle arming, which waits out the touch, so nothing mounts under the next drag.
+ */
+export function refillAfterPromote(opts: {
+  refill: string | undefined;
+  armed: readonly string[];
+  hadSettle: boolean;
+  caught: boolean;
+}): boolean {
+  const { refill, armed, hadSettle, caught } = opts;
+  return refill !== undefined && !armed.includes(refill) && !hadSettle && !caught;
+}
