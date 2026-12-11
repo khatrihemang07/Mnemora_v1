@@ -89,9 +89,12 @@
     if (!body) return;
     const id = editingId;
     if (id !== null) {
-      editingId = null;
-      draft = '';
-      if (body !== list.find((c) => c.id === id)?.body) await saveCommentEdit(id, body);
+      // The edit ends only once it is saved: a failure keeps the text and the edit.
+      const unchanged = body === list.find((c) => c.id === id)?.body;
+      if (unchanged || (await saveCommentEdit(id, body))) {
+        editingId = null;
+        draft = '';
+      }
     } else {
       scrollToNew = true;
       if (await postComment(taskId, body)) draft = '';

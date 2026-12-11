@@ -132,11 +132,15 @@
   const shown = $derived(typing ? typed : pickText(draft, today, timeFormat));
 
   // The opening height follows the repeat rings: a new function each time they move, so the sheet re-measures.
-  const openHeight = $derived.by(() => {
-    const index = openWeekIndex(
+  // It depends only on the target row, so taps and keystrokes that leave the row alone do not re-measure.
+  const weekIndex = $derived(
+    openWeekIndex(
       months.flatMap((m) => m.weeks).map((w) => w.filter((d): d is string => d !== null)),
       rings,
-    );
+    ),
+  );
+  const openHeight = $derived.by(() => {
+    const index = weekIndex;
     return (viewportH: number): number => {
       const row = body?.querySelectorAll<HTMLElement>('[data-week]')[index];
       const sheetTop = body?.closest('section')?.getBoundingClientRect().top;
@@ -153,14 +157,19 @@
     if (date !== null && date < today) return;
     draft = date === null ? { date: null, time: null, repeat: null } : { ...draft, date };
     typing = false;
+    bad = false;
   }
 
   // The reader may answer later (Todo asks Rust): only the answer for the text as it stands counts.
   let readSeq = 0;
-  async function read(text: string) {
+  /** The reading in flight, which Save waits for. */
+  let pending: Promise<void> = Promise.resolve();
+  function read(text: string) {
     typed = text;
     bad = false;
-    const mine = ++readSeq;
+    pending = readNow(text, ++readSeq);
+  }
+  async function readNow(text: string, mine: number) {
     if (!text.trim()) return;
     const answer: ParsedWhen | null = await Promise.resolve(parse(text, { today, now, weekStart })).catch(() => null);
     if (mine !== readSeq) return;
@@ -192,7 +201,10 @@
     timeOpen = false;
   }
 
-  function save() {
+  async function save() {
+    // Text still being read counts; text that cannot be read is not saved over the old pick.
+    await pending;
+    if (bad) return;
     const date = draft.date;
     onchange(date ? { date, time: draft.time, repeat: draft.repeat } : { date: null, time: null, repeat: null });
     open = false;
@@ -270,7 +282,7 @@
     <div class="flex justify-end pt-2">
       <button
         type="button"
-        onclick={save}
+        onclick={() => void save()}
         class="min-h-11 min-w-18 cursor-pointer rounded-md bg-hue-todo px-5 font-bold text-on-accent shadow-pop transition-transform duration-(--dur) ease-out active:scale-[0.96]"
       >
         Save
@@ -293,8 +305,11 @@
         type="text"
         value={shown}
         onfocus={startTyping}
-        oninput={(e) => void read(e.currentTarget.value)}
-        onblur={() => (typing = false)}
+        oninput={(e) => read(e.currentTarget.value)}
+        onblur={() => {
+          // Unreadable text stays on show, with its warning, until it is fixed.
+          if (!bad) typing = false;
+        }}
         onkeydown={(e) => e.key === 'Enter' && !e.isComposing && e.currentTarget.blur()}
         aria-label="Date"
         placeholder="Type a date: tomorrow, fri, 15 jan"

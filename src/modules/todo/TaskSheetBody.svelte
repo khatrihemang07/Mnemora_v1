@@ -170,14 +170,18 @@
 
   /** Opens the phone's Edit task view with the cursor in the title or the notes. */
   async function openEdit(focus: 'title' | 'notes') {
-    if (editing?.unsaved) await editing.flush();
+    // Anything pending (a ticked checklist box) is saved first; if that fails the view stays closed.
+    if (editing?.unsaved && !(await editing.flush())) {
+      notifyError("Couldn't save your changes. Try again.");
+      return;
+    }
     const t = stored;
     if (!t) return;
     void hold.take('title');
     void hold.take('notes');
-    // Exactly what is stored: no trimming, so leaving without typing is never "changed".
+    // Exactly what is stored (and so what was just saved): no trimming, so leaving without typing is never "changed".
     draft = t.title;
-    notesDraft = t.notes;
+    notesDraft = notes;
     phoneEdit = focus;
     setFull?.(true);
     if (focus === 'notes') void tick().then(() => editor?.focus());
@@ -541,6 +545,8 @@
     void hold.take('notes');
     notes = next;
     editing?.setNotes(next);
+    // Saved now, then let go, so notes from other devices keep merging.
+    void letGo('notes');
   }
 
   // --- Keys: ⌘↑ ⌘↓ move through the list behind the sheet, ⌘↵ closes -----------------------------
