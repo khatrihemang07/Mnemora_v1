@@ -3,23 +3,34 @@
   (a CaptureBox quick edit: words are read as you type; Enter or leaving saves), the chips List ·
   When · Priority, the notes in the live Markdown editor (in the app Font), Comments
   with a composer, a History fold (latest line and "Show all"), and a footer with "Created … · Done …"
-  and the ⋯ menu. Everything autosaves: title and notes 600 ms after the last keystroke, as one
+  and the ⋯ menu (this is the desktop layout; the phone has its own, below). Everything autosaves: title and notes 600 ms after the last keystroke, as one
   editing session per opening, and when the sheet closes. ⌘↑ / ⌘↓ switch to the previous or next Task
   of the list behind it, ⌘↵ and Esc close (so does Enter in the notes on desktop; Shift+Enter is a new line). A failed save keeps the text and says so.
   The title is the exception to autosave: clicking it opens a CaptureBox that saves with Save or Enter, and
-  leaving with changes asks. On a desktop the box sits in place with a border and Cancel / Save under it. On a
-  phone it becomes the full-screen "Edit task" view (← · Edit task · Save, the title filling the space down to
-  the Notes above the keyboard; chips, Comments, History and the footer are hidden), and the sheet is forced
-  full. ←, Android Back and Esc leave it (asking when changed), and closing the sheet asks first too.
+  leaving with changes asks. On a desktop the box sits in place with a border and Cancel / Save under it.
+
+  On a phone the sheet is a stack of rounded cards (header row: List › and ⋯; title; Notes cut to four lines;
+  When; Priority once set; chips for what is unset; a folding Comments row), with the compact bar (`bar()`,
+  for Sheet's `cap`) and the pinned "Add a comment" box (`addComment()`, for its `footer`) drawn by TaskSheet.
+  The title or the notes open the full-screen "Edit task" view (← · Edit task · Save; the title card, then
+  the Notes filling the space above the keyboard) with the cursor where it was tapped. Title and notes save
+  together with Save (notes do not autosave there); ←, Android Back, Esc and closing the sheet ask Save /
+  Discard / Keep editing when either changed (`editDecision`, exact: nothing typed just leaves).
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import ArrowLeft from '~icons/lucide/arrow-left';
+  import Calendar from '~icons/lucide/calendar';
+  import AlignLeft from '~icons/lucide/align-left';
+  import ChevronRight from '~icons/lucide/chevron-right';
   import CircleX from '~icons/lucide/circle-x';
   import Ellipsis from '~icons/lucide/ellipsis';
   import Flag from '~icons/lucide/flag';
   import Inbox from '~icons/lucide/inbox';
+  import Repeat from '~icons/lucide/repeat';
+  import SquarePen from '~icons/lucide/square-pen';
+  import StickyNote from '~icons/lucide/sticky-note';
   import SkipForward from '~icons/lucide/skip-forward';
   import Trash2 from '~icons/lucide/trash-2';
   import X from '~icons/lucide/x';
@@ -28,9 +39,13 @@
   import { IpcError } from '../../lib/ipc/unwrap';
   import { keyboard } from '../../lib/keyboard.svelte';
   import { interceptBack } from '../../lib/router/back-button.svelte';
+  import { LeaveGuard } from '../../lib/leave-guard.svelte';
   import { setTimer } from '../../lib/timing';
   import { viewport } from '../../lib/viewport.svelte';
   import { cssPx } from '../../lib/ui/css-px';
+  import { toggleTaskLine } from '../../lib/ui/markdown/tasks';
+  import UnsavedDialog from '../../lib/ui/UnsavedDialog.svelte';
+  import { formatHm } from '../../lib/ui/when-time';
   import Button from '../../lib/ui/Button.svelte';
   import Chip from '../../lib/ui/Chip.svelte';
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
@@ -47,7 +62,9 @@
   import { titleMaxHeight, titleSavable } from './capture';
   import CaptureBox from './CaptureBox.svelte';
   import CommentsSection from './CommentsSection.svelte';
-  import { isOverdue, stampLabel, taskRepeat, whenChipLabel } from './dates';
+  import TaskCommentsFold from './TaskCommentsFold.svelte';
+  import TaskNotesCard from './TaskNotesCard.svelte';
+  import { isOverdue, stampLabel, taskRepeat, WHEN_TONE_TEXT, whenChipLabel, whenLook } from './dates';
   import HistorySection from './HistorySection.svelte';
   import ListGlyph from './ListGlyph.svelte';
   import ListPicker from './ListPicker.svelte';
@@ -74,6 +91,7 @@
   import { taskFocus } from './task-focus.svelte';
   import { editingHold } from '../../lib/editing-hold';
   import { TaskEditing } from './task-editing';
+  import { type CommentsMode, editDecision } from './task-edit-view';
   import { IDLE_KEYS, reduceKey } from './task-keymap';
   import { inSheetScope } from './task-keys.svelte';
   import { remoteDeletes } from './remote-delete';
@@ -121,15 +139,25 @@
   /** The title is shown with its inline Markdown until it is clicked; then CaptureBox edits it. */
   let titleEditing = $state(false);
   const titleLook = 'min-w-0 flex-1 pt-0.5 font-content text-[1.12rem] leading-[1.35] font-(weight:--display-weight)';
+  /** The phone's title: `text-xl` in the content font. */
+  const phoneTitleLook = 'min-w-0 flex-1 font-content text-xl leading-[1.3] font-(weight:--display-weight)';
 
   let box = $state<ReturnType<typeof CaptureBox> | null>(null);
   /** The title as typed in the box, for Save to know whether anything changed. */
   let draft = $state('');
-  const savable = $derived(stored ? titleSavable(draft, stored.title) : false);
-  /** The phone's full-screen Edit task view (on a desktop the title edits in place). */
-  const editView = $derived(titleEditing && viewport.isPhone);
+  /** The phone's Edit task view: where the cursor starts while it is open, else null (on a desktop the title edits in place). */
+  let phoneEdit = $state<'title' | 'notes' | null>(null);
+  const editView = $derived(phoneEdit !== null && viewport.isPhone);
+  /** The notes as typed in the Edit task view (they save with Save, not on a pause). */
+  let notesDraft = $state('');
+  /** The Edit task view's verdict on the title and notes against the stored ones. */
+  const edit = $derived(stored ? editDecision({ title: draft, notes: notesDraft }, stored) : null);
+  const savable = $derived(
+    editView ? (edit?.savable ?? false) : stored ? titleSavable(draft, stored.title) : false,
+  );
 
   async function editTitle() {
+    if (viewport.isPhone) return openEdit('title');
     // Notes typed just before are saved first, so the title box starts with nothing pending.
     await editing?.flush();
     void hold.take('title');
@@ -137,13 +165,31 @@
     setFull?.(true);
   }
 
+  /** Opens the phone's Edit task view with the cursor in the title or the notes. */
+  async function openEdit(focus: 'title' | 'notes') {
+    if (editing?.unsaved) await editing.flush();
+    const t = stored;
+    if (!t) return;
+    void hold.take('title');
+    void hold.take('notes');
+    // Exactly what is stored: no trimming, so leaving without typing is never "changed".
+    draft = t.title;
+    notesDraft = t.notes;
+    phoneEdit = focus;
+    setFull?.(true);
+    if (focus === 'notes') void tick().then(() => editor?.focus());
+  }
+
   /** The title box is done (saved or closed): the sheet shows the stored title from now on, at part height. */
   function endTitleEdit() {
+    const phoneView = phoneEdit !== null;
     titleEditing = false;
+    phoneEdit = null;
     setFull?.(false);
     void letGo('title');
-    // Focus goes back to the title, not to the checkbox (where Enter would complete the Task).
-    void tick().then(() => titleDisplay?.focus({ preventScroll: true }));
+    if (phoneView) void letGo('notes');
+    // Focus goes back to the title, not to the checkbox (where Enter would complete the Task). A touch screen has no use for it.
+    if (!viewport.isPhone) void tick().then(() => titleDisplay?.focus({ preventScroll: true }));
     // The sheet was being closed by a click on its scrim: saving or discarding finishes that.
     if (scrimClose) {
       scrimClose = false;
@@ -158,16 +204,61 @@
       titleEditing && e.target instanceof Element && e.target.matches('.bg-scrim[data-editor-popup]');
   }
 
-  /** ←, Back, Esc and Cancel: leaves the title edit, asking first when the title changed. */
+  // The phone's Save / Discard / Keep editing question (the desktop box asks for itself).
+  const leaveGuard = new LeaveGuard();
+  let outcome: 'done' | 'leave' = 'leave';
+  /** 'stay' when the user keeps editing, 'done' when saving ended the edit, else 'leave'. */
+  async function askLeave(): Promise<'stay' | 'done' | 'leave'> {
+    if (!edit?.dirty) return 'leave';
+    if (leaveGuard.open) return 'stay';
+    outcome = 'leave';
+    const go = await leaveGuard.ask();
+    return go ? outcome : 'stay';
+  }
+  async function dialogSave() {
+    const ok = await saveEdit();
+    outcome = 'done';
+    leaveGuard.answer(ok);
+  }
+  const dialogDiscard = () => {
+    outcome = 'leave';
+    leaveGuard.answer(true);
+  };
+  const dialogKeep = () => leaveGuard.answer(false);
+
+  /** ←, Back, Esc and Cancel: leaves the edit, asking first when something changed. */
   async function leaveEdit() {
+    if (editView) {
+      if ((await askLeave()) === 'leave') endTitleEdit();
+      return;
+    }
     if ((await box?.requestLeave()) ?? true) endTitleEdit();
   }
-  /** Save: what Enter does; the box ends the edit itself once saved. */
-  async function saveEdit() {
-    await box?.saveNow();
+  /**
+   * Save: on a desktop what Enter does in the title box (it ends the edit itself once saved). On a
+   * phone the notes go first (one save), then the title through the box; true once both are saved.
+   */
+  async function saveEdit(): Promise<boolean> {
+    if (!editView) return (await box?.saveNow()) ?? false;
+    const e = edit;
+    if (!e?.savable) return false;
+    if (e.notesChanged) {
+      editing?.setNotes(notesDraft);
+      if (!(await editing?.flush())) {
+        notifyError("Couldn't save the notes");
+        return false;
+      }
+      notes = notesDraft;
+    }
+    if (!e.titleChanged) {
+      endTitleEdit();
+      return true;
+    }
+    return (await box?.saveNow()) ?? false;
   }
   /** For the sheet around, before it closes: true when it may. */
   export async function requestLeave(): Promise<boolean> {
+    if (editView) return (await askLeave()) !== 'stay';
     if (!titleEditing) return true;
     return (await box?.requestLeave()) ?? true;
   }
@@ -188,9 +279,11 @@
     return interceptBack(() => void leaveEdit());
   });
 
-  // The title box fills the space between the header and the Notes, above the keyboard.
+  // The title box fills the space between the top bar and the Notes, above the keyboard; the Notes keep at least NOTES_MIN.
+  const NOTES_MIN = 120;
+  /** The title card's padding and border (p-4), and the wrapper's pt-2 above it. */
+  const TITLE_CARD_PAD = 42;
   let headerH = $state(0);
-  let notesH = $state(0);
   let viewTick = $state(0);
   let titleMax = $state<number | null>(null);
   let sheetRoot = $state<HTMLElement | null>(null);
@@ -221,7 +314,12 @@
     const gaps = cs ? 2 * parseFloat(cs.rowGap || '12') : 24;
     const safe = lift > 0 ? 0 : cssPx('env(safe-area-inset-bottom)');
     const status = sheetRoot?.querySelector<HTMLElement>('[data-capture-box] [role="status"]')?.offsetHeight ?? 0;
-    titleMax = titleMaxHeight({ sheetH, header: headerH, notes: notesH, spacing: pad + gaps + safe + status });
+    titleMax = titleMaxHeight({
+      sheetH,
+      header: headerH,
+      notes: NOTES_MIN,
+      spacing: pad + gaps + safe + status + TITLE_CARD_PAD,
+    });
   });
   const spellcheck = useSpellcheck();
   let editor = $state<ReturnType<typeof MarkdownEditor> | null>(null);
@@ -333,12 +431,22 @@
   let whenChip = $state<HTMLButtonElement | null>(null);
   let priorityChip = $state<HTMLButtonElement | null>(null);
   let moreButton = $state<HTMLButtonElement | null>(null);
+  /** The ⋯ the phone's menu hangs off: the header's or the compact bar's. */
+  let phoneMore = $state<HTMLElement | null>(null);
+  let commentsMode = $state<CommentsMode>('folded');
+  let fold = $state<ReturnType<typeof TaskCommentsFold> | null>(null);
+  /** The title card has scrolled off the top: the compact bar shows. */
+  let titleGone = $state(false);
+  let titleSentinel = $state<HTMLElement | null>(null);
   let listOpen = $state(false);
   let whenOpen = $state(false);
   let priorityOpen = $state(false);
   let menuOpen = $state(false);
 
   const items = $derived<MenuItem[]>([
+    ...(viewport.isPhone
+      ? [{ label: 'Edit task', icon: SquarePen, onselect: () => void openEdit('title') }]
+      : []),
     ...(skipTo
       ? [
           {
@@ -362,10 +470,65 @@
       label: 'Delete',
       icon: Trash2,
       danger: true,
-      separatorBefore: isOpen,
+      separatorBefore: isOpen || viewport.isPhone,
       onselect: () => void remove(),
     },
   ]);
+
+  // --- The phone's compact bar and pinned comment box, drawn by TaskSheet through Sheet's slots -------
+  /** What the compact bar shows, or null while the Task has not loaded. */
+  export function bar() {
+    if (!stored || !viewport.isPhone || editView) return null;
+    return {
+      shown: titleGone,
+      title: plainTitle(title),
+      checked: !isOpen,
+      wont: stored.state === 'wont',
+      tone: checkboxTone,
+      label: isOpen ? 'Complete this Task' : 'Reopen this Task',
+      onchange: () => void toggleDone(),
+      onmore: (button: HTMLElement) => {
+        phoneMore = button;
+        menuOpen = true;
+      },
+    };
+  }
+  /** The pinned "Add a comment" box: opens the comments with the cursor in the composer. */
+  export function addComment() {
+    fold?.composeComment();
+  }
+
+  // The compact bar fades in once the title card has scrolled under the top edge (a sentinel under the card).
+  $effect(() => {
+    const sentinel = titleSentinel;
+    const root = sentinel?.closest('[data-editor-popup]');
+    if (!sentinel || !root) {
+      titleGone = false;
+      return;
+    }
+    const barH = cssPx('env(safe-area-inset-top)') + 52;
+    const io = new IntersectionObserver(
+      (entries) => {
+        const e = entries[entries.length - 1];
+        titleGone = !!e && !e.isIntersecting && e.boundingClientRect.bottom <= (e.rootBounds?.top ?? 0) + 1;
+      },
+      { root, rootMargin: `-${barH}px 0px 0px 0px` },
+    );
+    io.observe(sentinel);
+    return () => {
+      io.disconnect();
+      titleGone = false;
+    };
+  });
+
+  /** A checklist box ticked in the phone's Notes card: saved as the notes always are, after a pause. */
+  function tickNote(line: number) {
+    const next = toggleTaskLine(notes, line);
+    if (next === null) return;
+    void hold.take('notes');
+    notes = next;
+    editing?.setNotes(next);
+  }
 
   // --- Keys: ⌘↑ ⌘↓ move through the list behind the sheet, ⌘↵ closes -----------------------------
   /** The Tasks in the list behind the sheet, as they were when it opened. */
@@ -407,6 +570,16 @@
       : null,
   );
   const PRIORITY_HUE = ['--danger', '--warning', '--accent'];
+  const PRIORITY_TEXT = ['text-danger', 'text-warning', 'text-accent'];
+  const checkboxTone = $derived<'plain' | 'p1' | 'p2' | 'p3' | 'overdue'>(
+    stored && isOpen && stored.priority < 4 ? priorityTone(stored.priority) : overdue ? 'overdue' : 'plain',
+  );
+  /** The phone's When row: Today green, Tomorrow amber, the week violet, further out plain, overdue red. */
+  const whenRow = $derived.by(() => {
+    const look = whenLook(stored?.due_date ?? null, todoClock.today);
+    // Only an open Task is Overdue; a closed one's old date is just a date.
+    return !isOpen && look.tone === 'overdue' ? { ...look, tone: 'far' as const } : look;
+  });
   /** Buttons beside the title box must not take its focus: that would count as clicking away. */
   const keepFocus = (e: Event) => e.preventDefault();
 </script>
@@ -424,8 +597,10 @@
         task={stored}
         maxHeight={titleMax}
         leaveOnBlur={false}
+        focusOnMount={phoneEdit === 'title'}
+        keys={{ escape: () => void leaveEdit(), enter: () => void saveEdit() }}
         ontext={(t) => (draft = t)}
-        class="{titleLook} {isOpen ? '' : 'text-muted'}"
+        class="{phoneTitleLook} {isOpen ? '' : 'text-muted'}"
         onsaved={endTitleEdit}
         onclose={endTitleEdit}
       />
@@ -452,11 +627,11 @@
   {/if}
 {/snippet}
 
-<!-- The Notes editor, the same in the sheet and in the Edit task view (`cap` keeps it to a few lines there). -->
-{#snippet notesBlock(cap: boolean)}
+<!-- The desktop's Notes editor (autosaves on a pause). -->
+{#snippet notesBlock()}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -- a bigger target for the editor; it has its own keyboard handling -->
   <div
-    class="cursor-text border-t border-line pt-2.5 [--md-cb-hue:var(--hue-todo)] {cap ? 'max-h-28 overflow-y-auto' : ''}"
+    class="cursor-text border-t border-line pt-2.5 [--md-cb-hue:var(--hue-todo)]"
     onclick={(e) => e.target === e.currentTarget && editor?.focus()}
   >
     <MarkdownEditor
@@ -481,8 +656,55 @@
   </div>
 {/snippet}
 
-<div bind:this={sheetRoot} data-task-sheet class="flex flex-col gap-3 px-4 pt-3 pb-3.5 phone:min-h-full phone:px-3.5 phone:pt-6">
-  {#if query.isPending || !stored || !editing}
+<!--
+  The phone's Edit task view: the notes fill the space above the keyboard and save with Save. One
+  editor stays mounted while the cursor moves between the title and the notes, and a tap on the card
+  moves focus without ever dropping it to the page (which would hide and re-show the keyboard).
+-->
+{#snippet editNotes()}
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -- a bigger target for the editor; it has its own keyboard handling -->
+  <div
+    class="flex min-h-0 flex-1 cursor-text items-start gap-4 overflow-y-auto rounded-md border border-line bg-surface-2 px-4 py-3.5 shadow-card [--md-cb-hue:var(--hue-todo)]"
+    onpointerdown={(e) => {
+      // Not on the editor itself: move focus there now, before the page could take it.
+      if (e.target instanceof Element && !e.target.closest('.cm-editor')) {
+        e.preventDefault();
+        editor?.focus();
+      }
+    }}
+  >
+    <AlignLeft class="mt-1 size-5 shrink-0 text-muted" />
+    <MarkdownEditor
+      bind:this={editor}
+      spellcheck={spellcheck.on}
+      value={notesDraft}
+      onchange={(text) => (notesDraft = text)}
+      onescape={() => void leaveEdit()}
+      onfinish={() => void saveEdit()}
+      label="Notes"
+      placeholder="Notes (Markdown). - [ ] adds a checklist item"
+      bare
+      checklist
+      class="min-h-full flex-1 font-content text-md leading-[1.55]"
+    />
+  </div>
+{/snippet}
+
+{#snippet phoneCheckbox()}
+  {#if stored}
+    <TaskCheckbox
+      checked={!isOpen}
+      wont={stored.state === 'wont'}
+      label={isOpen ? 'Complete this Task' : 'Reopen this Task'}
+      tone={checkboxTone}
+      onchange={() => void toggleDone()}
+      class="mt-px"
+    />
+  {/if}
+{/snippet}
+
+{#if query.isPending || !stored || !editing}
+  <div bind:this={sheetRoot} data-task-sheet class="flex flex-col gap-3 bg-pop px-4 pt-3 pb-3.5 phone:min-h-[62dvh] phone:px-3.5 phone:pt-6">
     {#if query.isError}
       <ErrorBanner message="The Task couldn't load." error={query.error} onretry={() => query.refetch()} />
     {:else}
@@ -492,27 +714,156 @@
         <Skeleton class="h-20 w-full" />
       </div>
     {/if}
-  {:else if editView}
-    <div bind:clientHeight={headerH} class="flex items-center gap-1">
-      <IconButton icon={ArrowLeft} label="Back" class="-ml-1 size-11" onclick={() => void leaveEdit()} />
-      <span class="flex-1 text-sm font-medium text-muted">Edit task</span>
-      <Button variant="ghost" disabled={!savable} onmousedown={keepFocus} onclick={() => void saveEdit()}>Save</Button>
+  </div>
+{:else if editView}
+  <!-- Edit task: every layer carries the sheet's surface, so nothing can show through while the keyboard moves. -->
+  <div bind:this={sheetRoot} data-task-sheet class="flex h-full flex-col gap-0.5 bg-pop pb-2">
+    <div bind:clientHeight={headerH} class="flex min-h-13 flex-none items-center gap-1 border-b border-line bg-pop pr-2 pl-1">
+      <IconButton icon={ArrowLeft} label="Back" class="size-11" onclick={() => void leaveEdit()} />
+      <span class="flex-1 pl-2 text-md font-medium text-ink">Edit task</span>
+      <Button
+        variant="ghost"
+        size="lg"
+        disabled={!savable}
+        class={savable ? 'text-accent' : 'text-faint'}
+        onmousedown={keepFocus}
+        onclick={() => void saveEdit()}
+      >
+        Save
+      </Button>
     </div>
-    <div class="flex items-start gap-2.5">
-      <TaskCheckbox
-        checked={!isOpen}
-        wont={stored.state === 'wont'}
-        label={isOpen ? 'Complete this Task' : 'Reopen this Task'}
-        tone={isOpen && stored.priority < 4 ? priorityTone(stored.priority) : overdue ? 'overdue' : 'plain'}
-        onchange={() => void toggleDone()}
-        class="mt-0.5"
+    <div class="flex min-h-0 flex-1 flex-col gap-0.5 bg-pop px-2 pt-2">
+      <div class="flex flex-none items-start gap-3 rounded-md border border-line bg-surface-2 p-4 shadow-card">
+        {@render phoneCheckbox()}
+        {@render titleBox()}
+      </div>
+      {@render editNotes()}
+    </div>
+  </div>
+{:else if viewport.isPhone}
+  <div bind:this={sheetRoot} data-task-sheet class="flex min-h-[62dvh] flex-col gap-0.5 bg-pop px-2 pt-5 pb-2">
+    <div class="flex min-h-13 items-center justify-between pr-0.5 pl-1">
+      <button
+        bind:this={listChip}
+        type="button"
+        aria-label="List: {list?.name ?? 'Inbox'}. Move to another list"
+        aria-haspopup="dialog"
+        onclick={() => (listOpen = true)}
+        class="flex min-h-11 min-w-0 cursor-pointer items-center gap-3.5 rounded-md px-2.5 text-md font-medium text-ink transition-colors duration-(--dur) ease-out active:bg-active"
+      >
+        {#if list}<ListGlyph emoji={list.emoji} class="[&_span]:text-lg [&_svg]:size-5" />{:else}<Inbox class="size-5 shrink-0 text-muted" />{/if}
+        <span class="truncate font-content">{list?.name ?? 'Inbox'}</span>
+        <ChevronRight class="size-4 shrink-0 text-muted" />
+      </button>
+      <IconButton
+        icon={Ellipsis}
+        label="Task actions"
+        class="size-11"
+        onclick={(e) => {
+          phoneMore = e.currentTarget;
+          menuOpen = true;
+        }}
       />
-      {@render titleBox()}
     </div>
-    <div bind:clientHeight={notesH}>
-      {@render notesBlock(true)}
+
+    <div class="flex items-start gap-3 rounded-md border border-line bg-surface-2 p-4 shadow-card">
+      {@render phoneCheckbox()}
+      <!-- svelte-ignore a11y_click_events_have_key_events -- Enter and Space are handled below -->
+      <div
+        bind:this={titleDisplay}
+        role="button"
+        tabindex="0"
+        aria-label="Title: {plainTitle(title)}. Edit"
+        class="{phoneTitleLook} cursor-text [overflow-wrap:anywhere] {isOpen ? '' : 'text-muted'}"
+        onclick={(e) => !(e.target as Element).closest('a') && void editTitle()}
+        onkeydown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            void editTitle();
+          }
+        }}
+      >
+        <MarkdownInline source={title} {marks} />
+      </div>
     </div>
-  {:else}
+    <i bind:this={titleSentinel} aria-hidden="true" class="-mt-px block h-px"></i>
+
+    {#if notes.trim() !== ''}
+      <TaskNotesCard {notes} ontoggle={(line) => tickNote(line)} onedit={() => void openEdit('notes')} />
+    {/if}
+
+    <button
+      bind:this={whenChip}
+      type="button"
+      disabled={!isOpen}
+      aria-label="When: {whenChipLabel(stored, todoClock.today, todoPrefs.timeFormat)}"
+      aria-haspopup="dialog"
+      onclick={() => (whenOpen = true)}
+      class="flex min-h-13 w-full cursor-pointer items-center gap-4 rounded-md border border-line bg-surface-2 px-4 text-left text-md text-ink shadow-card
+        transition-colors duration-(--dur) ease-out active:bg-active disabled:cursor-default disabled:opacity-60"
+    >
+      <Calendar class="size-5 shrink-0 {WHEN_TONE_TEXT[whenRow.tone]}" />
+      <span class="font-content {whenRow.tone === 'overdue' ? 'text-danger' : whenRow.tone === 'none' ? 'text-muted' : ''}">{whenRow.label}</span>
+      {#if stored.due_time}<span class="text-sm text-muted tabular-nums">{formatHm(stored.due_time, todoPrefs.timeFormat)}</span>{/if}
+      {#if repeat}<Repeat class="size-4 shrink-0 text-muted" aria-label="Repeats" />{/if}
+    </button>
+
+    {#if stored.priority < 4}
+      <button
+        bind:this={priorityChip}
+        type="button"
+        disabled={!isOpen}
+        aria-label="Priority: {PRIORITY_NAMES[stored.priority]}"
+        aria-haspopup="dialog"
+        onclick={() => (priorityOpen = true)}
+        class="flex min-h-13 w-full cursor-pointer items-center gap-4 rounded-md border border-line bg-surface-2 px-4 text-left text-md text-ink shadow-card
+          transition-colors duration-(--dur) ease-out active:bg-active disabled:cursor-default disabled:opacity-60"
+      >
+        <Flag class="size-5 shrink-0 fill-current {PRIORITY_TEXT[stored.priority - 1] ?? ''}" />
+        <span class="font-content">{PRIORITY_NAMES[stored.priority]}</span>
+      </button>
+    {/if}
+
+    {#if notes.trim() === '' || stored.priority === 4}
+      <div class="rounded-md border border-line bg-surface-2 py-2 pl-2 shadow-card">
+        <div class="flex gap-2 overflow-x-auto pr-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {#if notes.trim() === ''}
+            <button
+              type="button"
+              onclick={() => void openEdit('notes')}
+              class="flex min-h-11 flex-none cursor-pointer items-center gap-2 rounded-md bg-active px-4 text-base text-ink"
+            >
+              <StickyNote class="size-4 text-muted" />Notes
+            </button>
+          {/if}
+          {#if stored.priority === 4}
+            <button
+              bind:this={priorityChip}
+              type="button"
+              disabled={!isOpen}
+              aria-haspopup="dialog"
+              onclick={() => (priorityOpen = true)}
+              class="flex min-h-11 flex-none cursor-pointer items-center gap-2 rounded-md bg-active px-4 text-base text-ink disabled:cursor-default disabled:opacity-60"
+            >
+              <Flag class="size-4 text-muted" />Priority
+            </button>
+          {/if}
+        </div>
+      </div>
+    {/if}
+
+    {#if saveError !== null}
+      <ErrorBanner
+        error={saveError}
+        message="Couldn't save this Task. Your text is safe here."
+        onretry={() => void editing?.flush()}
+      />
+    {/if}
+
+    <TaskCommentsFold bind:this={fold} taskId={id} bind:mode={commentsMode} />
+  </div>
+{:else}
+  <div bind:this={sheetRoot} data-task-sheet class="flex flex-col gap-3 px-4 pt-3 pb-3.5">
     <div class="flex items-start gap-2.5">
       <TaskCheckbox
         checked={!isOpen}
@@ -581,7 +932,7 @@
       </Chip>
     </div>
 
-    {@render notesBlock(false)}
+    {@render notesBlock()}
     {#if saveError !== null}
       <ErrorBanner
         error={saveError}
@@ -602,11 +953,22 @@
       <span class="flex-1"></span>
       <IconButton bind:ref={moreButton} icon={Ellipsis} label="Task actions" size="sm" onclick={() => (menuOpen = true)} />
     </div>
-  {/if}
-</div>
+  </div>
+{/if}
 
 {#if stored && current}
-  <Menu bind:open={menuOpen} anchor={moreButton} {items} label="Task actions" side="top" />
+  <UnsavedDialog
+    open={leaveGuard.open}
+    overSheet
+    title="Save changes?"
+    body="You changed this Task and haven't saved it."
+    cancelLabel="Keep editing"
+    saveDisabled={!savable}
+    onsave={() => void dialogSave()}
+    ondiscard={dialogDiscard}
+    oncancel={dialogKeep}
+  />
+  <Menu bind:open={menuOpen} anchor={phoneMore ?? moreButton} {items} label="Task actions" side="top" />
   <ListPicker
     bind:open={listOpen}
     anchor={listChip}

@@ -1,6 +1,6 @@
 import type { LocalNow, Task } from '../../lib/ipc/bindings';
 import type { TimeFormat } from '../../lib/time/format';
-import { daysBetween, dayText, monthShort, weekdayShort } from '../../lib/ui/when-grid';
+import { daysBetween, dayText, monthShort, weekdayOf, weekdayShort } from '../../lib/ui/when-grid';
 import { type RepeatRule, repeatLabel } from '../../lib/ui/when-repeat';
 import { formatHm } from '../../lib/ui/when-time';
 import { quotedTitle } from './tasks';
@@ -34,6 +34,44 @@ export function rowDateLabel(date: string, today: string): string {
   const [y = 0, , d = 1] = date.split('-').map(Number);
   const year = y === Number(today.slice(0, 4)) ? '' : ` ${y}`;
   return `${d} ${monthShort(date)}${year}`;
+}
+
+const WEEKDAY_NAMES = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+];
+
+/** How a date looks in a row and in the sheet's When row (`tone` picks the colour). */
+export type WhenTone = 'none' | 'today' | 'tomorrow' | 'week' | 'far' | 'overdue';
+
+/** The icon (or text) colour class of each tone: Today green, Tomorrow amber, the week ahead violet. */
+export const WHEN_TONE_TEXT: Record<WhenTone, string> = {
+  none: 'text-faint',
+  today: 'text-success',
+  tomorrow: 'text-warning-ink',
+  week: 'text-hue-ai',
+  far: 'text-faint',
+  overdue: 'text-danger',
+};
+
+/**
+ * A due date as rows and the sheet's When row show it: Today (green), Tomorrow (amber), the full
+ * weekday for the next days up to six ahead (violet), then "18 Dec" (plain, with the year when it is
+ * not this year); before today, "Yesterday" or "9 Dec" in red. No date is "Date", muted.
+ */
+export function whenLook(due: string | null, today: string): { label: string; tone: WhenTone } {
+  if (due === null) return { label: 'Date', tone: 'none' };
+  const n = daysBetween(today, due);
+  if (n === 0) return { label: 'Today', tone: 'today' };
+  if (n === 1) return { label: 'Tomorrow', tone: 'tomorrow' };
+  if (n === -1) return { label: 'Yesterday', tone: 'overdue' };
+  if (n > 1 && n < 7) return { label: WEEKDAY_NAMES[weekdayOf(due)] ?? '', tone: 'week' };
+  return { label: rowDateLabel(due, today), tone: n < 0 ? 'overdue' : 'far' };
 }
 
 /** An open Task whose date is before today. A Task due today is never Overdue, whatever its time. */

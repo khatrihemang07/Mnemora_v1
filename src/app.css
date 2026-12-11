@@ -72,6 +72,8 @@
   --shadow-pop: var(--elev-pop);
 
   --text-2xs: 0.6875rem;
+  /* Phone Task sheet rows (When, Priority, Notes, Comments): between text-base and text-lg. */
+  --text-md: 1.0625rem;
 
   --font-sans: var(--f-ui);
   --font-display: var(--f-display);

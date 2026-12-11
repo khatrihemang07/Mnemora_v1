@@ -20,7 +20,7 @@
   The title is a wrapping field (never a line break: Enter adds or saves, pasted breaks become
   spaces). A title over 500 characters is not cut: a "Title limit: 510 / 500" line shows under the
   field and nothing can be added or saved until it is shorter. A host asks "may I leave?" with
-  `requestLeave()` (true once saved, discarded or clean); `maxHeight` caps the field, which then scrolls; `saveNow()` is Enter for a host's own Save button; `ontext` reports the title as typed.
+  `requestLeave()` (true once saved, discarded or clean); `maxHeight` caps the field, which then scrolls; `saveNow()` is Enter for a host's own Save button; `ontext` reports the title as typed; `keys` (Esc and Enter go to a host that saves title and notes together) and `focusOnMount={false}` (a host puts the cursor elsewhere) serve the phone's Edit task view.
   At the end of the chip row, × does what Esc does and the round button (↑ add, ✓ save) does what
   Enter does. It is dimmed, not disabled, while the title is empty, so a tap never blurs the title.
 -->
@@ -138,6 +138,13 @@
     ontext?: (text: string) => void;
     /** Clicking away asks to leave (the default). Off for a host that has its own way out (the phone's Edit task view). */
     leaveOnBlur?: boolean;
+    /**
+     * A host with its own way out and its own Save (the phone's Edit task view): Esc and Enter go to
+     * it instead of the box asking or saving by itself.
+     */
+    keys?: { escape: () => void; enter: () => void };
+    /** The cursor starts in the title (the default); off when a host puts it elsewhere (the Notes). */
+    focusOnMount?: boolean;
   }
   let {
     mode = 'add',
@@ -155,6 +162,8 @@
     maxHeight = null,
     ontext,
     leaveOnBlur = true,
+    keys,
+    focusOnMount = true,
   }: Props = $props();
 
   const spellcheck = useSpellcheck();
@@ -685,13 +694,15 @@
       e.preventDefault();
       if (e.shiftKey) {
         if (!editing) void openNotes();
-      } else submit();
+      } else if (keys) keys.enter();
+      else submit();
       return;
     }
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
-      cancel();
+      if (keys) keys.escape();
+      else cancel();
       return;
     }
   }
@@ -758,6 +769,7 @@
   const keepFocus = (e: Event) => e.preventDefault();
 
   onMount(() => {
+    if (!focusOnMount) return;
     void tick().then(() => {
       input?.focus();
       input?.setSelectionRange(text.length, text.length);

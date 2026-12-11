@@ -3,7 +3,8 @@
   Comments take inline Markdown marks (bold, italic, code, links). Hover (always on a phone) shows
   edit and delete; Enter posts or saves and Shift+Enter adds a line break; Esc cancels an edit, an edited comment says "edited".
   Deleting is at once with Undo. Comments belong to the current occurrence of a repeating Task.
-  The list reloads from Rust after every change.
+  The list reloads from Rust after every change. `hideHeading` leaves out the "Comments N" heading (the phone
+  Task sheet draws its own); `focusComposer()` puts the cursor in the composer.
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
@@ -29,12 +30,19 @@
     restoreComment,
   } from './queries';
 
-  let { taskId }: { taskId: string } = $props();
+  let { taskId, hideHeading = false }: { taskId: string; hideHeading?: boolean } = $props();
 
   const comments = createQuery(() => commentsQuery(taskId));
   const list = $derived(comments.data ?? []);
 
   let draft = $state('');
+  let composer = $state<HTMLTextAreaElement | null>(null);
+
+  /** Scrolls the composer into view and puts the cursor in it. */
+  export function focusComposer() {
+    composer?.focus({ preventScroll: true });
+    composer?.scrollIntoView({ block: 'nearest' });
+  }
   let editingId = $state<string | null>(null);
   let editText = $state('');
   let editField = $state<HTMLTextAreaElement | null>(null);
@@ -98,9 +106,11 @@
 </script>
 
 <section aria-label="Comments" class="flex flex-col gap-1.5">
-  <h3 class="flex items-center gap-1.5 text-[0.69rem] font-semibold tracking-[0.07em] text-faint uppercase">
-    <MessageSquare class="size-3.5" />Comments{#if list.length > 0}<span class="tabular-nums">{list.length}</span>{/if}
-  </h3>
+  {#if !hideHeading}
+    <h3 class="flex items-center gap-1.5 text-[0.69rem] font-semibold tracking-[0.07em] text-faint uppercase">
+      <MessageSquare class="size-3.5" />Comments{#if list.length > 0}<span class="tabular-nums">{list.length}</span>{/if}
+    </h3>
+  {/if}
   {#each list as c (c.id)}
     <div class="group grid grid-cols-[1fr_auto] gap-x-2 rounded-sm bg-surface-2 px-2.5 py-1.5 text-[0.84rem] leading-normal">
       {#if editingId === c.id}
@@ -136,6 +146,7 @@
     </div>
   {/each}
   <AutoTextarea
+    bind:ref={composer}
     bind:value={draft}
     label="Add a comment"
     placeholder="Add a comment…  (↵ to post, ⇧↵ for a new line)"

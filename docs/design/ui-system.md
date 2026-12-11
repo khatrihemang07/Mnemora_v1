@@ -50,7 +50,7 @@ Three layers, all in `src/lib/theme/tokens.css` and `src/app.css`:
    - Module hues (C1): `--hue-home`, `--hue-journal`, `--hue-todo`, `--hue-sync`, `--hue-ai`, `--hue-settings`. `--hue-sync` is indigo and the only hue with a lighter dark value (True black keeps the dark value); it comes with `--on-hue-sync` (ink on a filled pill) and `--hue-sync-soft` (a faint tile or chip wash)
    - Hero (S1): `--hero-from`, `--hero-via`, `--hero-to`, `--hero-ink`, `--hero-ink-muted` (darkened so white text passes AA)
    - Shape and depth: `--r1`/`--r2`/`--r3` (8/12/16), `--card-border`, `--elev-card`, `--elev-pop`, `--scroll-thumb`, `--scrim`
-   - Type: `--f-ui`, `--f-display`, `--f-mono`, `--display-weight`, `--display-track`. Sizes use Tailwind's scale (`text-xs` 12px, `text-sm` 14px, `text-base`, `text-lg`) plus one added step, `text-2xs` (11px, tab labels and badges). No arbitrary `text-[...]` sizes
+   - Type: `--f-ui`, `--f-display`, `--f-mono`, `--display-weight`, `--display-track`. Sizes use Tailwind's scale (`text-xs` 12px, `text-sm` 14px, `text-base` 16px, `text-lg` 18px, `text-xl` 20px, `text-2xl` 24px) plus two added steps: `text-2xs` (11px, tab labels and badges) and `text-md` (17px, the phone Task sheet's row labels, notes and Comments row). Phone Task sheet roles, measured from the reference screenshots (CSS px = shot px ÷ 2.75): task title `text-xl` in `font-content`; sheet headings `text-2xl`; row labels, notes and compact-bar controls `text-md`; chips and comment text `text-base`; times, counts and "Show more" `text-sm`. No arbitrary `text-[...]` sizes
    - Layout and density: `--row`, `--pad`, `--gap`, `--fs`, `--titlebar-h`, `--page-top`, `--page-width`
    - Motion: `--dur`, `--dur-exit`, `--dur-fade`, `--ease`
 3. **Component**: Tailwind utilities generated from the semantic layer in `app.css` (`bg-surface`, `text-muted`, `border-line`, `rounded-md`, `shadow-card`, `font-display`, `ease-out`, `text-hero-ink`). Tailwind's default palette and scales are removed, so a raw colour utility does not exist.
@@ -199,6 +199,22 @@ Under the page title (the top bar's title) a bar stays pinned above the scrollin
 ## Todo on a phone
 
 Under the large title a segment bar is pinned (`PhoneSegments`, handed to `PageHeader` as `slot.phoneBar`): Today · Upcoming · Inbox and ☰, which opens `ListsSheet` (All, Done, Lists, New list). Views are tap-only (☰ is lit for All, Done and Lists); a sideways swipe belongs to the Module pager, and the Upcoming week strip changes week with its ‹ › buttons only. A Task row has no sideways swipe of its own, so a stray swipe never completes a Task: complete with the checkbox; When is in the Task sheet and the hold menu. `RowTouch` only reads the hold (it lifts the row after 500ms, then a menu on release or a drag on move); a sideways or vertical move cancels the hold and is left to the page or the pager, and the click that follows a lifted hold or a pager drag is swallowed. The + button (teal, 56px, bottom right) opens the floating capture sheet for the view's place (`addPlaceFor`). The Todo tab, through the Module manifest's `phoneTab`, goes to Today at the top when tapped inside Todo and opens Quick add when held. Haptics use `navigator.vibrate` (`lib/haptic.ts`; the Android manifest holds VIBRATE) since there is no haptics plugin. `--line-strong` is the outline colour for chips and floating panels that must read on a True black surface; `--line` stays for hairlines.
+
+### The phone Task sheet
+
+`TaskSheet` is a `Sheet` with `openHeight={0.62}`, a `cap` and a `footer`; `TaskSheetBody` fills it (its desktop layout is untouched). Everything is a rounded `surface-2` card with a hairline and 2px gaps on the sheet's `pop` surface, top to bottom:
+
+- **Header row**: the List glyph, name and › (opens `ListPicker`), and ⋯ (the menu; Phase 4 makes it a sheet). No "Created" footer.
+- **Title card**: the diamond `TaskCheckbox` (Priority or Overdue tone) and the title in `font-content` at `text-xl`. A tap opens Edit task with the cursor in the title.
+- **Notes card** (`TaskNotesCard`, only when there are notes): the rendered Markdown cut to four lines with an accent "Show more" / "Show less"; checklist boxes tick in place; a tap on the text opens Edit task in the notes.
+- **When row**: a calendar icon and the label from `whenLook` (`dates.ts`, the same function the Task rows use): Today green (`text-success`), Tomorrow amber (`text-warning-ink`), the next six days the full weekday in violet (`text-hue-ai`), later "18 Dec" in `text-faint`, overdue "Yesterday" / "9 Dec" in `text-danger`, "Date" in `text-muted` while unset. The icon takes the tone, the label stays ink (overdue: red); a time and ↻ follow.
+- **Priority row** (Priority 1 to 3 only): a filled flag in the Priority colour and "Priority N".
+- **Chips card**: a horizontally scrolling row of pills for what is unset ("Notes", "Priority"); gone when nothing is unset.
+- **Comments** (`TaskCommentsFold`): a "Comments N" row with a chevron; starts folded; unfolded it shows the newest comment (three lines, its time) and an accent "Show all".
+- **Pinned footer** (`footer`): a full-radius "Add a comment" pill. **Compact bar** (`cap`, `TaskCap`): the checkbox, the title on one line and ⋯, fading in with a hairline once the title card has scrolled off at full.
+- The sheet's content is at least 62% tall, so folding and unfolding never moves the opening height.
+
+**Edit task** (phone, `pinFull`): a top bar with ← "Edit task" and a Save text button (faint and disabled until something changed, or while the title is over 500 characters) over a hairline, then the title card (`CaptureBox` `titleOnly`) and a Notes card that fills the space above the keyboard. Title and notes save together with Save (no notes autosave here); ←, Back, Esc and closing the sheet ask Save / Discard / Keep editing (`UnsavedDialog`) when the title or notes differ from what is stored, compared exactly (`editDecision`).
 
 ## Todo widget
 
