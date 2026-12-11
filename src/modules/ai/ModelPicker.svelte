@@ -105,7 +105,7 @@
 {/snippet}
 
 {#snippet body()}
-  <div class="flex max-h-[min(70dvh,30rem)] flex-col gap-3 overflow-y-auto p-3 {viewport.isPhone ? '' : 'w-80 max-w-[calc(100vw-2rem)]'}">
+  <div class="flex flex-col gap-3 p-3 {viewport.isPhone ? '' : 'max-h-[min(70dvh,30rem)] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto'}">
     {#if list.length > 1 && providerId !== null}
       <SegmentedControl
         label="Provider"
