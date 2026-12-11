@@ -43,6 +43,8 @@
     snap?: boolean;
     /** With `snap`: the sheet is at its full height. Bindable; set it to open the sheet fully. */
     expanded?: boolean;
+    /** With `snap`: the sheet stays at full and cannot be pulled (a host's full-screen view). */
+    lockFull?: boolean;
     /** Asked before the sheet closes; false keeps it open. */
     canClose?: () => boolean | Promise<boolean>;
     /** On a desktop, hand focus back to the element that had it when the sheet opened. */
@@ -62,6 +64,7 @@
     tall = false,
     snap = false,
     expanded = $bindable(false),
+    lockFull = false,
     canClose,
     returnFocus = false,
     children,
@@ -79,9 +82,13 @@
     if (!canClose) return onclose();
     if (asking) return;
     asking = true;
-    void Promise.resolve(canClose())
-      .then((may) => may && onclose())
-      .finally(() => (asking = false));
+    void (async () => {
+      try {
+        if (await canClose()) onclose();
+      } finally {
+        asking = false;
+      }
+    })();
   }
 
   closeOnBack(() => open, requestClose);
@@ -107,6 +114,7 @@
             state: () => (expanded ? 'full' : 'part'),
             set: (to) => (expanded = to === 'full'),
             lift: () => lift,
+            locked: () => lockFull,
           }
         : undefined,
     });
@@ -131,7 +139,8 @@
   );
 </script>
 
-<Dialog.Root {open} onOpenChange={(o) => !o && requestClose()}>
+<!-- Open is controlled both ways: bits never closes it by itself, so the content (and a Save / Discard question inside it) stays mounted until `canClose` agrees. -->
+<Dialog.Root bind:open={() => open, (o) => !o && requestClose()}>
   <Dialog.Portal>
     <Dialog.Overlay data-editor-popup class="fixed inset-0 z-40 bg-scrim" />
     <Dialog.Content
@@ -187,7 +196,7 @@
         <div class="flex items-center justify-between gap-2 pb-2">
           <Dialog.Title class="px-2 pt-1 text-xs font-medium text-muted">{title}</Dialog.Title>
           {#if closable}
-            <IconButton icon={X} label="Close" class="phone:size-11" onclick={onclose} />
+            <IconButton icon={X} label="Close" class="phone:size-11" onclick={requestClose} />
           {/if}
         </div>
       {/if}

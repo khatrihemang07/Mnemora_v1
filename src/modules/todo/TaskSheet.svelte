@@ -14,6 +14,8 @@
 
   let body = $state<ReturnType<typeof TaskSheetBody> | null>(null);
   let expanded = $state(false);
+  // The Edit task view is up: the sheet stays full until it is left.
+  let editing = $state(false);
 </script>
 
 <Sheet
@@ -23,12 +25,13 @@
   bare
   snap
   bind:expanded
+  lockFull={editing}
   autoFocus={false}
   canClose={() => body?.requestLeave() ?? true}
   guardEscape={() => body?.escapeEdit() ?? false}
   onclose={() => taskSheet.close()}
 >
   {#key id}
-    <TaskSheetBody bind:this={body} {id} setFull={(full) => (expanded = full)} />
+    <TaskSheetBody bind:this={body} {id} setFull={(full) => (editing = expanded = full)} />
   {/key}
 </Sheet>

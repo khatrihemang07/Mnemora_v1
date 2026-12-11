@@ -179,6 +179,7 @@
   let notesH = $state(0);
   let viewTick = $state(0);
   let titleMax = $state<number | null>(null);
+  let sheetRoot = $state<HTMLElement | null>(null);
   $effect(() => {
     if (!editView) return;
     const bump = () => (viewTick += 1);
@@ -197,9 +198,16 @@
     }
     void viewTick;
     const lift = keyboard.open ? keyboard.inset : 0;
+    void draft;
     const sheetH = cssPx('calc(100dvh - env(safe-area-inset-top))') - lift;
-    // 24 above, 14 below, 12 between the three rows.
-    titleMax = titleMaxHeight({ sheetH, header: headerH, notes: notesH, spacing: 24 + 14 + 24 });
+    // What the sheet spends besides the three rows: its padding and gaps (read from the page), the
+    // bottom safe area when no keyboard covers it, and the "Title limit" line when it shows.
+    const cs = sheetRoot ? getComputedStyle(sheetRoot) : null;
+    const pad = cs ? parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) : 38;
+    const gaps = cs ? 2 * parseFloat(cs.rowGap || '12') : 24;
+    const safe = lift > 0 ? 0 : cssPx('env(safe-area-inset-bottom)');
+    const status = sheetRoot?.querySelector<HTMLElement>('[data-capture-box] [role="status"]')?.offsetHeight ?? 0;
+    titleMax = titleMaxHeight({ sheetH, header: headerH, notes: notesH, spacing: pad + gaps + safe + status });
   });
   const spellcheck = useSpellcheck();
   let editor = $state<ReturnType<typeof MarkdownEditor> | null>(null);
@@ -459,7 +467,7 @@
   </div>
 {/snippet}
 
-<div data-task-sheet class="flex flex-col gap-3 px-4 pt-3 pb-3.5 phone:min-h-full phone:px-3.5 phone:pt-6">
+<div bind:this={sheetRoot} data-task-sheet class="flex flex-col gap-3 px-4 pt-3 pb-3.5 phone:min-h-full phone:px-3.5 phone:pt-6">
   {#if query.isPending || !stored || !editing}
     {#if query.isError}
       <ErrorBanner message="The Task couldn't load." error={query.error} onretry={() => query.refetch()} />

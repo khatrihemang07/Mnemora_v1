@@ -527,6 +527,7 @@
     const verdict = captureLeave({
       mode: editing ? 'edit' : 'add',
       text,
+      notes,
       storedTitle: task?.title ?? null,
       handTouched: Object.keys(hand).length > 0,
     });

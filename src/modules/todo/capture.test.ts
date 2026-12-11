@@ -658,6 +658,13 @@ describe('captureLeave', () => {
     expect(captureLeave({ mode: 'add', text: '', storedTitle: null })).toBe('close');
   });
 
+  it('asks when a new Task has notes under an empty title', () => {
+    expect(captureLeave({ mode: 'add', text: '', storedTitle: null, notes: 'call back' })).toBe(
+      'ask',
+    );
+    expect(captureLeave({ mode: 'add', text: '', storedTitle: null, notes: '  ' })).toBe('close');
+  });
+
   it('asks when an edit differs from the stored title', () => {
     expect(captureLeave({ mode: 'edit', text: 'Buy milk', storedTitle: 'Buy milk' })).toBe('close');
     expect(captureLeave({ mode: 'edit', text: ' Buy milk ', storedTitle: 'Buy milk' })).toBe(

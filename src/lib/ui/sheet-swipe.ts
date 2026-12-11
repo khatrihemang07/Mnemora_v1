@@ -27,7 +27,13 @@ export interface SheetSwipeOptions {
    * full goes back to part, and only a pull down from part closes. `lift` is the space the
    * on-screen keyboard takes at the bottom.
    */
-  snap?: { state: () => SheetSnap; set: (to: SheetSnap) => void; lift: () => number };
+  snap?: {
+    state: () => SheetSnap;
+    set: (to: SheetSnap) => void;
+    lift: () => number;
+    /** True while the host keeps the sheet full: it cannot be pulled at all. */
+    locked?: () => boolean;
+  };
 }
 
 /**
@@ -62,10 +68,14 @@ export function sheetSwipe(panel: HTMLElement, o: SheetSwipeOptions): () => void
     if (t === 0) done();
     else setTimeout(done, t);
   };
+  // The heights the sheet's own style gave it; put back after a pull, since the framework only
+  // writes them again when the snap changes.
+  let savedHeight = '';
+  let savedMax = '';
   const clearHeight = () => {
     panel.style.transition = '';
-    panel.style.height = '';
-    panel.style.maxHeight = '';
+    panel.style.height = savedHeight;
+    panel.style.maxHeight = savedMax;
   };
   /** Animates the height to `px`, then hands over to the CSS height of `to` (same size, no jump). */
   const settleHeight = (px: number, to: SheetSnap) => {
@@ -90,6 +100,8 @@ export function sheetSwipe(panel: HTMLElement, o: SheetSwipeOptions): () => void
     startAt = performance.now();
     decided = false;
     startH = rect.height;
+    savedHeight = panel.style.height;
+    savedMax = panel.style.maxHeight;
     if (o.snap) {
       fullH = cssPx(`calc(100dvh - env(safe-area-inset-top) - ${o.snap.lift()}px)`, panel);
       partH = Math.min(fullH, window.innerHeight * SNAP_PART_FRACTION);
@@ -97,6 +109,7 @@ export function sheetSwipe(panel: HTMLElement, o: SheetSwipeOptions): () => void
     // At part height a snapping sheet is pulled from anywhere that is not a field (up expands it).
     const atPart = o.snap?.state() === 'part';
     pulling =
+      !o.snap?.locked?.() &&
       !target.closest(TAPPABLE) &&
       (inGrip || ((atPart || panel.scrollTop <= 0) && !target.closest(OWN_TOUCH)));
   }

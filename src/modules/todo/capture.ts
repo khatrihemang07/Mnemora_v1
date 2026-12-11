@@ -40,7 +40,7 @@ export function singleLine(text: string): string {
 }
 
 /**
- * Whether leaving the box (clicking away, Esc) must first ask: a new Task with text, or an edit
+ * Whether leaving the box (clicking away, Esc) must first ask: a new Task with text or notes, or an edit
  * whose title differs from the stored one, or whose properties were set by hand (`handTouched`).
  * Nothing to lose closes straight away.
  */
@@ -49,9 +49,11 @@ export function captureLeave(box: {
   text: string;
   storedTitle: string | null;
   handTouched?: boolean;
+  /** Notes typed in an add box. */
+  notes?: string;
 }): 'close' | 'ask' {
   const typed = box.text.trim();
-  if (box.mode === 'add') return typed === '' ? 'close' : 'ask';
+  if (box.mode === 'add') return typed === '' && (box.notes ?? '').trim() === '' ? 'close' : 'ask';
   return typed === (box.storedTitle ?? '').trim() && !box.handTouched ? 'close' : 'ask';
 }
 
