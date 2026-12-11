@@ -158,7 +158,8 @@
       return dateOpenHeight({
         viewportH,
         weekBottom: row.getBoundingClientRect().bottom - sheetTop,
-        footerH: footerEl?.offsetHeight ?? 0,
+        // The Sheet's sticky footer wrapper, which also holds the bottom safe-area padding.
+        footerH: (footerEl?.parentElement ?? footerEl)?.offsetHeight ?? 0,
       });
     };
   });
