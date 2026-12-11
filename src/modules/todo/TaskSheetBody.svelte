@@ -14,7 +14,7 @@
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
-  import { onDestroy, onMount, untrack } from 'svelte';
+  import { onDestroy, onMount, tick, untrack } from 'svelte';
   import ArrowLeft from '~icons/lucide/arrow-left';
   import CircleX from '~icons/lucide/circle-x';
   import Ellipsis from '~icons/lucide/ellipsis';
@@ -142,6 +142,20 @@
     titleEditing = false;
     setFull?.(false);
     void letGo('title');
+    // Focus goes back to the title, not to the checkbox (where Enter would complete the Task).
+    void tick().then(() => titleDisplay?.focus({ preventScroll: true }));
+    // The sheet was being closed by a click on its scrim: saving or discarding finishes that.
+    if (scrimClose) {
+      scrimClose = false;
+      taskSheet.close();
+    }
+  }
+  let titleDisplay = $state<HTMLElement | null>(null);
+  /** The last pointer press was on the sheet's scrim (set while editing, read when the edit ends). */
+  let scrimClose = false;
+  function noteScrimPress(e: PointerEvent) {
+    scrimClose =
+      titleEditing && e.target instanceof Element && e.target.matches('.bg-scrim[data-editor-popup]');
   }
 
   /** ←, Back, Esc and Cancel: leaves the title edit, asking first when the title changed. */
@@ -397,7 +411,7 @@
   const keepFocus = (e: Event) => e.preventDefault();
 </script>
 
-<svelte:window onkeydowncapture={onkeydown} />
+<svelte:window onkeydowncapture={onkeydown} onpointerdowncapture={noteScrimPress} />
 
 <!-- The title saves through CaptureBox's quick edit, so its word chips and reading apply here too. -->
 {#snippet titleBox()}
@@ -513,6 +527,7 @@
       {:else}
         <!-- svelte-ignore a11y_click_events_have_key_events -- Enter and Space are handled below -->
         <div
+          bind:this={titleDisplay}
           role="button"
           tabindex="0"
           aria-label="Title: {plainTitle(title)}. Edit"

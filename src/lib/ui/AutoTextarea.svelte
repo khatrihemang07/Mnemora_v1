@@ -35,7 +35,9 @@
 
   function fit(el: HTMLTextAreaElement) {
     el.style.height = 'auto';
-    const size = fitHeight(el.scrollHeight, maxHeight);
+    // scrollHeight leaves out the border; the box is border-box, so it must be added back.
+    const border = el.offsetHeight - el.clientHeight;
+    const size = fitHeight(el.scrollHeight + Math.max(0, border), maxHeight);
     el.style.height = `${size.height}px`;
     el.style.overflowY = size.scrolls ? 'auto' : 'hidden';
   }
@@ -49,9 +51,16 @@
   $effect(() => {
     const el = ref;
     if (!el) return;
-    const watch = new ResizeObserver(() => fit(el));
+    const refit = () => fit(el);
+    const watch = new ResizeObserver(refit);
     watch.observe(el);
-    return () => watch.disconnect();
+    // The field's own size does not change when a font arrives and the lines wrap differently.
+    void document.fonts?.ready.then(refit);
+    document.fonts?.addEventListener('loadingdone', refit);
+    return () => {
+      watch.disconnect();
+      document.fonts?.removeEventListener('loadingdone', refit);
+    };
   });
 </script>
 

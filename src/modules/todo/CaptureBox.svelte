@@ -778,12 +778,12 @@
   class={titleOnly ? 'min-w-0 flex-1' : 'rounded-md bg-surface px-2.5 py-2 shadow-pop ' + cls}
 >
   <div
-    class="grid items-center gap-x-2 {titleOnly
+    class="grid gap-x-2 {titleOnly ? 'items-center' : 'items-start'} {titleOnly
       ? 'grid-cols-[1fr]'
       : 'grid-cols-[26px_1fr] phone:grid-cols-[30px_1fr]'}"
   >
     {#if !titleOnly}
-      <span aria-hidden="true" class="pointer-events-none grid place-items-center">
+      <span aria-hidden="true" class="pointer-events-none grid h-[calc(1lh+6px)] place-items-center leading-[1.45]">
         <TaskCheckbox checked={false} label="New task" disabled />
       </span>
     {/if}
@@ -1028,7 +1028,7 @@
   open={leaveGuard.open}
   overSheet
   title={editing ? 'Save changes?' : 'Add this task?'}
-  body={editing ? 'You changed this Task and haven’t saved it.' : 'This Task hasn’t been added yet.'}
+  body={editing ? 'You changed this Task and haven't saved it.' : 'This Task hasn't been added yet.'}
   saveLabel={editing ? 'Save' : 'Add'}
   cancelLabel="Keep editing"
   saveDisabled={blocked}
