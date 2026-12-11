@@ -34,12 +34,19 @@
   }: Props = $props();
 
   function fit(el: HTMLTextAreaElement) {
+    // Hold the wrapper's height while measuring: collapsing the field to `auto` would otherwise
+    // shrink a scrolling ancestor (the Task sheet), hide its scrollbar and widen the field, so the
+    // text would be measured at a width it does not have and come out a line short.
+    const holder = el.parentElement;
+    const held = holder?.style.minHeight ?? '';
+    if (holder) holder.style.minHeight = `${holder.offsetHeight}px`;
     el.style.height = 'auto';
     // scrollHeight leaves out the border; the box is border-box, so it must be added back.
     const border = el.offsetHeight - el.clientHeight;
     const size = fitHeight(el.scrollHeight + Math.max(0, border), maxHeight);
     el.style.height = `${size.height}px`;
     el.style.overflowY = size.scrolls ? 'auto' : 'hidden';
+    if (holder) holder.style.minHeight = held;
   }
 
   // Fit again when the text changes or the width does (the window or the sheet resized).

@@ -120,6 +120,11 @@
     });
   });
 
+  // Back at part height the sheet shows its top again: what was scrolled at full would hide the title.
+  $effect(() => {
+    if (snapOn && !expanded && panel) panel.scrollTop = 0;
+  });
+
   // With the keyboard up the sheet rides on it, flush against it (no bottom padding or safe-area);
   // otherwise it keeps clear of the navigation bar.
   const snapOn = $derived(snap && viewport.isPhone);
