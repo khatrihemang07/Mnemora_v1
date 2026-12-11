@@ -3,10 +3,12 @@
   in the sheet, which may wrap but is one line of text. Bind `value`; `label` is the accessible
   name. Enter never inserts a line break (the caller handles it through `onkeydown`); with
   `multiline`, Shift+Enter does (a comment); with `enterBreaks`, Enter does too. Bind `ref` to focus it.
+  `maxHeight` (px) caps the growth: past it the field scrolls inside (the caret stays in view) and
+  keeps room for its scrollbar, so an overlay drawn on top lines up.
 -->
 <script lang="ts">
   import type { HTMLTextareaAttributes } from 'svelte/elements';
-  import { enterBreaksLine } from './auto-textarea-enter';
+  import { enterBreaksLine, fitHeight } from './auto-textarea-enter';
 
   interface Props extends Omit<HTMLTextareaAttributes, 'value'> {
     value: string;
@@ -16,6 +18,8 @@
     multiline?: boolean;
     /** Enter adds a line break too (no key sends, so the caller's button does). */
     enterBreaks?: boolean;
+    /** Tallest the field grows, in px; longer text scrolls inside it. */
+    maxHeight?: number | null;
   }
   let {
     value = $bindable(),
@@ -23,6 +27,7 @@
     ref = $bindable(null),
     multiline = false,
     enterBreaks = false,
+    maxHeight = null,
     class: cls = '',
     onkeydown,
     ...rest
@@ -30,12 +35,15 @@
 
   function fit(el: HTMLTextAreaElement) {
     el.style.height = 'auto';
-    el.style.height = `${el.scrollHeight}px`;
+    const size = fitHeight(el.scrollHeight, maxHeight);
+    el.style.height = `${size.height}px`;
+    el.style.overflowY = size.scrolls ? 'auto' : 'hidden';
   }
 
   // Fit again when the text changes or the width does (the window or the sheet resized).
   $effect(() => {
     void value;
+    void maxHeight;
     if (ref) fit(ref);
   });
   $effect(() => {
@@ -52,7 +60,7 @@
   bind:value
   rows="1"
   aria-label={label}
-  class="selectable block w-full resize-none overflow-hidden bg-transparent text-ink outline-none placeholder:text-muted {cls}"
+  class="selectable block w-full resize-none overflow-hidden {maxHeight === null ? '' : '[scrollbar-gutter:stable]'} bg-transparent text-ink outline-none placeholder:text-muted {cls}"
   onkeydown={(e) => {
     if (e.key === 'Enter' && !enterBreaksLine({ shiftKey: e.shiftKey, multiline, enterBreaks })) {
       e.preventDefault();

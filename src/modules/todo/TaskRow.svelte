@@ -318,7 +318,7 @@
     onclick={(e) => !window.getSelection()?.toString() && !(e.target as Element).closest('a') && openSheet()}
   >
     <span
-      class="font-content leading-[1.45] [overflow-wrap:anywhere] {isOpen ? '' : wont ? 'text-faint line-through' : 'text-muted line-through'}"
+      class="line-clamp-4 font-content leading-[1.45] [overflow-wrap:anywhere] {isOpen ? '' : wont ? 'text-faint line-through' : 'text-muted line-through'}"
     >
       <MarkdownInline source={task.title} {marks} {lit} />
     </span>

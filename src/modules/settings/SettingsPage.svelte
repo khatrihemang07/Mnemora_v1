@@ -16,13 +16,13 @@
   import SaveBar from '../../lib/ui/SaveBar.svelte';
   import SettingsLayout from '../../lib/ui/SettingsLayout.svelte';
   import Skeleton from '../../lib/ui/Skeleton.svelte';
+  import UnsavedDialog from '../../lib/ui/UnsavedDialog.svelte';
   import { viewport } from '../../lib/viewport.svelte';
   import { moduleSettingsSections } from '../../shell/enabled-modules';
   import { useEnabledModules } from '../../shell/enabled.svelte';
   import { leaveGuard } from './leave-guard.svelte';
   import { save } from './save.svelte';
   import { settingsNav } from './settings-nav.svelte';
-  import UnsavedDialog from './UnsavedDialog.svelte';
   import About from './sections/About.svelte';
   import Appearance from './sections/Appearance.svelte';
   import DataStorage from './sections/DataStorage.svelte';
@@ -96,4 +96,14 @@
   </SettingsLayout>
 {/if}
 
-<UnsavedDialog />
+<UnsavedDialog
+  open={leaveGuard.open}
+  title="Unsaved changes"
+  body="You changed some Settings but haven't saved them."
+  onsave={async () => leaveGuard.answer(await save.run())}
+  ondiscard={() => {
+    save.discard();
+    leaveGuard.answer(true);
+  }}
+  oncancel={() => leaveGuard.answer(false)}
+/>

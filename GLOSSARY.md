@@ -114,7 +114,7 @@ The compact picker that sets a Task's Due date, time and Repeat: a typed field, 
 _Avoid_: Date picker (that is the Journal's), scheduler
 
 **Capture box**:
-The one box that adds or edits a Task in place: "+ New task", Q, the phone sheet and Quick edit all use it. As you type it recognises dates, weekdays, times, Repeats, `#List` and `p1`–`p4`, highlights those words and says how each was read ("tomorrow → Thu 22 Oct"). The words stay in the title. ⌫ right after a recognised word you just typed keeps it as text; the next ⌫ presses delete. Property chips (List, When, Priority, Notes) set the rest by hand.
+The one box that adds or edits a Task in place: "+ New task", Q, the phone sheet and Quick edit all use it. As you type it recognises dates, weekdays, times, Repeats, `#List` and `p1`–`p4`, highlights those words and says how each was read ("tomorrow → Thu 22 Oct"). The words stay in the title. ⌫ right after a recognised word you just typed keeps it as text; the next ⌫ presses delete. Property chips (List, When, Priority, Notes) set the rest by hand. The title wraps over as many lines as it needs. A title over 500 characters shows how far over it is ("Title limit: 510 / 500") and cannot be added or saved until it is shorter. Leaving with text typed (Esc or clicking away) asks Add / Discard / Keep editing.
 _Avoid_: Composer (that is the Journal's), add form, quick entry
 
 **Recognised word**:
@@ -132,7 +132,7 @@ On a phone the teal + button opens the Task box for the view on show, and long-p
 _Avoid_: Quick capture, global add
 
 **Quick edit**:
-Turning a Task's row into the capture box (⋯ ▸ Quick edit, or E) to change its title and what it says. Words already in the old title are never read again; only new text is. Enter or clicking away saves (with Undo), Esc cancels.
+Turning a Task's row into the capture box (⋯ ▸ Quick edit, or E) to change its title and what it says. Words already in the old title are never read again; only new text is. Enter saves (with Undo); clicking away or Esc with changes asks Save / Discard / Keep editing, and with no changes just closes.
 _Avoid_: Inline edit, rename
 
 **Repeat**:

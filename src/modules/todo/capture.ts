@@ -6,8 +6,35 @@
  */
 import type { Parsed, ParseSpan, RepeatRule, TextRange } from '../../lib/ipc/bindings';
 
-/** Longest title; Rust enforces it too. */
+/** Longest title; Rust enforces it too. The box never cuts a title to it: it shows the limit. */
 export const MAX_TITLE = 500;
+
+/** How long the title will be once saved (trimmed, in characters), and whether that is too long. */
+export function titleLimit(text: string): { count: number; over: boolean } {
+  const count = [...text.trim()].length;
+  return { count, over: count > MAX_TITLE };
+}
+
+/** A title is one line of text: every line break becomes one space. */
+export function singleLine(text: string): string {
+  return text.replace(/\r\n?|\n/g, ' ');
+}
+
+/**
+ * Whether leaving the box (clicking away, Esc) must first ask: a new Task with text, or an edit
+ * whose title differs from the stored one, or whose properties were set by hand (`handTouched`).
+ * Nothing to lose closes straight away.
+ */
+export function captureLeave(box: {
+  mode: 'add' | 'edit';
+  text: string;
+  storedTitle: string | null;
+  handTouched?: boolean;
+}): 'close' | 'ask' {
+  const typed = box.text.trim();
+  if (box.mode === 'add') return typed === '' ? 'close' : 'ask';
+  return typed === (box.storedTitle ?? '').trim() && !box.handTouched ? 'close' : 'ask';
+}
 
 // --- Words kept as text, and "use instead" ---------------------------------------------------------
 
@@ -332,7 +359,7 @@ export function unchangedRanges(oldText: string, newText: string): TextRange[] {
 /**
  * A multi-line paste is one Task: the first line is the title and the rest are its notes. Capture only:
  * Quick edit joins the lines into the title instead (`pasteIntoTitle`). A paste
- * with no line break is left to the field. A title over the limit spills into the notes.
+ * with no line break is left to the field. A title over the limit stays whole (the box shows it).
  */
 export function pasteParts(pasted: string): { title: string; notes: string } | null {
   const lines = pasted.replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n');
@@ -340,15 +367,13 @@ export function pasteParts(pasted: string): { title: string; notes: string } | n
   const first = lines.findIndex((l) => l.trim() !== '');
   if (first < 0) return null;
   const head = (lines[first] as string).trim();
-  const title = [...head].slice(0, MAX_TITLE).join('');
-  const spill = [...head].slice(MAX_TITLE).join('');
   const rest = lines.slice(first + 1).join('\n');
-  return { title, notes: [spill, rest].filter(Boolean).join('\n').trim() };
+  return { title: head, notes: rest.trim() };
 }
 
 /**
  * A multi-line paste into Quick edit stays in the title: the lines are joined with single spaces
- * and replace the selection, and the title stays within the limit. (Capture is different on
+ * and replace the selection. (Capture is different on
  * purpose: there the first line is the title and the rest are notes, see `pasteParts`.) A paste
  * with no line break is left to the field; blank lines give null too.
  */
@@ -364,11 +389,7 @@ export function pasteIntoTitle(
     .map((l) => l.trim())
     .filter(Boolean);
   if (lines.length < 2) return null;
-  const room = Math.max(
-    0,
-    MAX_TITLE - [...text.slice(0, start)].length - [...text.slice(end)].length,
-  );
-  const insert = [...lines.join(' ')].slice(0, room).join('');
+  const insert = lines.join(' ');
   return {
     text: `${text.slice(0, start)}${insert}${text.slice(end)}`,
     caret: start + insert.length,
