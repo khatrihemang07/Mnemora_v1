@@ -5,6 +5,33 @@ export const SHEET_CLOSE_PX = 110;
 const SHEET_FLICK_PX_PER_MS = 0.6;
 const SHEET_FLICK_MIN_PX = 40;
 
+/** A snapping sheet at its part height is this fraction of the screen tall (its top sits at 38%). */
+export const SNAP_PART_FRACTION = 0.62;
+
+export type SheetSnap = 'part' | 'full';
+
+/**
+ * Where a released sheet drag settles. `dy` is how far the finger moved (down is positive) and
+ * `velocity` its speed in px per ms (down is positive). It goes to the nearest snap: past half the
+ * way between part and full, or on a flick of at least 40px. From part, a pull down closes like
+ * `sheetShouldClose`; from full, a pull down only goes back to part.
+ */
+export function snapTarget(a: {
+  from: SheetSnap;
+  dy: number;
+  velocity: number;
+  viewportH: number;
+}): SheetSnap | 'close' {
+  const half = (a.viewportH * (1 - SNAP_PART_FRACTION)) / 2;
+  const flicked =
+    Math.abs(a.dy) >= SHEET_FLICK_MIN_PX && Math.abs(a.velocity) >= SHEET_FLICK_PX_PER_MS;
+  const down = a.dy > 0;
+  if (a.from === 'full')
+    return down && (a.dy >= half || (flicked && a.velocity > 0)) ? 'part' : 'full';
+  if (down) return a.dy >= SHEET_CLOSE_PX || (flicked && a.velocity > 0) ? 'close' : 'part';
+  return -a.dy >= half || (flicked && a.velocity < 0) ? 'full' : 'part';
+}
+
 /** A drag that starts this close to either screen edge is left to the system (Android's back gesture). */
 export const PAGER_EDGE_PX = 24;
 /** A Module drag commits once it has passed this fraction of the width... */

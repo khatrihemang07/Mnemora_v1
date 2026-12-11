@@ -6,10 +6,16 @@
   and the ⋯ menu. Everything autosaves: title and notes 600 ms after the last keystroke, as one
   editing session per opening, and when the sheet closes. ⌘↑ / ⌘↓ switch to the previous or next Task
   of the list behind it, ⌘↵ and Esc close (so does Enter in the notes on desktop; Shift+Enter is a new line). A failed save keeps the text and says so.
+  The title is the exception to autosave: clicking it opens a CaptureBox that saves with Save or Enter, and
+  leaving with changes asks. On a desktop the box sits in place with a border and Cancel / Save under it. On a
+  phone it becomes the full-screen "Edit task" view (← · Edit task · Save, the title filling the space down to
+  the Notes above the keyboard; chips, Comments, History and the footer are hidden), and the sheet is forced
+  full. ←, Android Back and Esc leave it (asking when changed), and closing the sheet asks first too.
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
   import { onDestroy, onMount, untrack } from 'svelte';
+  import ArrowLeft from '~icons/lucide/arrow-left';
   import CircleX from '~icons/lucide/circle-x';
   import Ellipsis from '~icons/lucide/ellipsis';
   import Flag from '~icons/lucide/flag';
@@ -20,7 +26,12 @@
   import type { Task } from '../../lib/ipc/bindings';
   import { queryClient } from '../../lib/ipc/query-client';
   import { IpcError } from '../../lib/ipc/unwrap';
+  import { keyboard } from '../../lib/keyboard.svelte';
+  import { interceptBack } from '../../lib/router/back-button.svelte';
   import { setTimer } from '../../lib/timing';
+  import { viewport } from '../../lib/viewport.svelte';
+  import { cssPx } from '../../lib/ui/css-px';
+  import Button from '../../lib/ui/Button.svelte';
   import Chip from '../../lib/ui/Chip.svelte';
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
   import IconButton from '../../lib/ui/IconButton.svelte';
@@ -33,6 +44,7 @@
   import { notifyError } from '../../lib/ui/toast';
   import { todoClock } from './clock.svelte';
   import { plainTitle } from './notes';
+  import { titleMaxHeight, titleSavable } from './capture';
   import CaptureBox from './CaptureBox.svelte';
   import CommentsSection from './CommentsSection.svelte';
   import { isOverdue, stampLabel, taskRepeat, whenChipLabel } from './dates';
@@ -71,7 +83,8 @@
   import { understoodMarks } from './understood';
   import WhenHost from './WhenHost.svelte';
 
-  let { id }: { id: string } = $props();
+  /** `setFull` asks the sheet around to open fully (the phone's Edit task view) or go back to part. */
+  let { id, setFull }: { id: string; setFull?: (full: boolean) => void } = $props();
 
   const query = createQuery(() => taskQuery(id));
   const sidebar = createQuery(() => listsQuery());
@@ -109,18 +122,85 @@
   let titleEditing = $state(false);
   const titleLook = 'min-w-0 flex-1 pt-0.5 font-content text-[1.12rem] leading-[1.35] font-(weight:--display-weight)';
 
+  let box = $state<ReturnType<typeof CaptureBox> | null>(null);
+  /** The title as typed in the box, for Save to know whether anything changed. */
+  let draft = $state('');
+  const savable = $derived(stored ? titleSavable(draft, stored.title) : false);
+  /** The phone's full-screen Edit task view (on a desktop the title edits in place). */
+  const editView = $derived(titleEditing && viewport.isPhone);
+
   async function editTitle() {
     // Notes typed just before are saved first, so the title box starts with nothing pending.
     await editing?.flush();
     void hold.take('title');
     titleEditing = true;
+    setFull?.(true);
   }
 
-  /** The title box is done (saved or closed): the sheet shows the stored title from now on. */
+  /** The title box is done (saved or closed): the sheet shows the stored title from now on, at part height. */
   function endTitleEdit() {
     titleEditing = false;
+    setFull?.(false);
     void letGo('title');
   }
+
+  /** ←, Back, Esc and Cancel: leaves the title edit, asking first when the title changed. */
+  async function leaveEdit() {
+    if ((await box?.requestLeave()) ?? true) endTitleEdit();
+  }
+  /** Save: what Enter does; the box ends the edit itself once saved. */
+  async function saveEdit() {
+    await box?.saveNow();
+  }
+  /** For the sheet around, before it closes: true when it may. */
+  export async function requestLeave(): Promise<boolean> {
+    if (!titleEditing) return true;
+    return (await box?.requestLeave()) ?? true;
+  }
+  /** For the sheet around, on Esc: on a phone the Edit task view takes it (returns true). */
+  export function escapeEdit(): boolean {
+    if (!editView) return false;
+    void leaveEdit();
+    return true;
+  }
+  /** Closes the sheet, after asking about a title being edited. */
+  async function closeSheet() {
+    if (await requestLeave()) taskSheet.close();
+  }
+
+  // Android Back leaves the Edit task view instead of closing the sheet.
+  $effect(() => {
+    if (!editView) return;
+    return interceptBack(() => void leaveEdit());
+  });
+
+  // The title box fills the space between the header and the Notes, above the keyboard.
+  let headerH = $state(0);
+  let notesH = $state(0);
+  let viewTick = $state(0);
+  let titleMax = $state<number | null>(null);
+  $effect(() => {
+    if (!editView) return;
+    const bump = () => (viewTick += 1);
+    const vv = window.visualViewport;
+    window.addEventListener('resize', bump);
+    vv?.addEventListener('resize', bump);
+    return () => {
+      window.removeEventListener('resize', bump);
+      vv?.removeEventListener('resize', bump);
+    };
+  });
+  $effect(() => {
+    if (!editView) {
+      titleMax = null;
+      return;
+    }
+    void viewTick;
+    const lift = keyboard.open ? keyboard.inset : 0;
+    const sheetH = cssPx('calc(100dvh - env(safe-area-inset-top))') - lift;
+    // 24 above, 14 below, 12 between the three rows.
+    titleMax = titleMaxHeight({ sheetH, header: headerH, notes: notesH, spacing: 24 + 14 + 24 });
+  });
   const spellcheck = useSpellcheck();
   let editor = $state<ReturnType<typeof MarkdownEditor> | null>(null);
 
@@ -293,7 +373,7 @@
       0,
     );
     if (action?.type === 'sheet-step') step(action.dir);
-    else if (action?.type === 'sheet-close') taskSheet.close();
+    else if (action?.type === 'sheet-close') void closeSheet();
     else return;
     e.preventDefault();
     e.stopPropagation();
@@ -305,9 +385,79 @@
       : null,
   );
   const PRIORITY_HUE = ['--danger', '--warning', '--accent'];
+  /** Buttons beside the title box must not take its focus: that would count as clicking away. */
+  const keepFocus = (e: Event) => e.preventDefault();
 </script>
 
 <svelte:window onkeydowncapture={onkeydown} />
+
+<!-- The title saves through CaptureBox's quick edit, so its word chips and reading apply here too. -->
+{#snippet titleBox()}
+  {#if stored}
+    {#if viewport.isPhone}
+      <CaptureBox
+        bind:this={box}
+        mode="edit"
+        titleOnly
+        task={stored}
+        maxHeight={titleMax}
+        leaveOnBlur={false}
+        ontext={(t) => (draft = t)}
+        class="{titleLook} {isOpen ? '' : 'text-muted'}"
+        onsaved={endTitleEdit}
+        onclose={endTitleEdit}
+      />
+    {:else}
+      <div class="flex min-w-0 flex-1 flex-col gap-2">
+        <div class="rounded-md border border-line-strong bg-surface px-2.5 py-1.5 focus-within:border-accent">
+          <CaptureBox
+            bind:this={box}
+            mode="edit"
+            titleOnly
+            task={stored}
+            ontext={(t) => (draft = t)}
+            class="{titleLook} {isOpen ? '' : 'text-muted'}"
+            onsaved={endTitleEdit}
+            onclose={endTitleEdit}
+          />
+        </div>
+        <div class="flex justify-end gap-2">
+          <Button size="sm" variant="ghost" onmousedown={keepFocus} onclick={() => void leaveEdit()}>Cancel</Button>
+          <Button size="sm" variant="primary" disabled={!savable} onmousedown={keepFocus} onclick={() => void saveEdit()}>Save</Button>
+        </div>
+      </div>
+    {/if}
+  {/if}
+{/snippet}
+
+<!-- The Notes editor, the same in the sheet and in the Edit task view (`cap` keeps it to a few lines there). -->
+{#snippet notesBlock(cap: boolean)}
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -- a bigger target for the editor; it has its own keyboard handling -->
+  <div
+    class="cursor-text border-t border-line pt-2.5 [--md-cb-hue:var(--hue-todo)] {cap ? 'max-h-28 overflow-y-auto' : ''}"
+    onclick={(e) => e.target === e.currentTarget && editor?.focus()}
+  >
+    <MarkdownEditor
+      bind:this={editor}
+      spellcheck={spellcheck.on}
+      value={notes}
+      onchange={(text) => {
+        hold.take('notes');
+        notes = text;
+        editing?.setNotes(text);
+      }}
+      onfocuschange={(focused) => {
+        if (!focused) void letGo('notes');
+      }}
+      onfinish={() => void closeSheet()}
+      label="Notes"
+      placeholder="Notes (Markdown). - [ ] adds a checklist item"
+      bare
+      checklist
+      class="min-h-20 text-[0.95rem] leading-[1.6]"
+    />
+  </div>
+{/snippet}
 
 <div data-task-sheet class="flex flex-col gap-3 px-4 pt-3 pb-3.5 phone:min-h-full phone:px-3.5 phone:pt-6">
   {#if query.isPending || !stored || !editing}
@@ -320,6 +470,26 @@
         <Skeleton class="h-20 w-full" />
       </div>
     {/if}
+  {:else if editView}
+    <div bind:clientHeight={headerH} class="flex items-center gap-1">
+      <IconButton icon={ArrowLeft} label="Back" class="-ml-1 size-11" onclick={() => void leaveEdit()} />
+      <span class="flex-1 text-sm font-medium text-muted">Edit task</span>
+      <Button variant="ghost" disabled={!savable} onmousedown={keepFocus} onclick={() => void saveEdit()}>Save</Button>
+    </div>
+    <div class="flex items-start gap-2.5">
+      <TaskCheckbox
+        checked={!isOpen}
+        wont={stored.state === 'wont'}
+        label={isOpen ? 'Complete this Task' : 'Reopen this Task'}
+        tone={isOpen && stored.priority < 4 ? priorityTone(stored.priority) : overdue ? 'overdue' : 'plain'}
+        onchange={() => void toggleDone()}
+        class="mt-0.5"
+      />
+      {@render titleBox()}
+    </div>
+    <div bind:clientHeight={notesH}>
+      {@render notesBlock(true)}
+    </div>
   {:else}
     <div class="flex items-start gap-2.5">
       <TaskCheckbox
@@ -331,15 +501,7 @@
         class="mt-0.5"
       />
       {#if titleEditing}
-        <!-- The title saves through CaptureBox's quick edit, so its word chips and reading apply here too. -->
-        <CaptureBox
-          mode="edit"
-          titleOnly
-          task={stored}
-          class="{titleLook} {isOpen ? '' : 'text-muted'}"
-          onsaved={endTitleEdit}
-          onclose={endTitleEdit}
-        />
+        {@render titleBox()}
       {:else}
         <!-- svelte-ignore a11y_click_events_have_key_events -- Enter and Space are handled below -->
         <div
@@ -358,7 +520,7 @@
           <MarkdownInline source={title} {marks} />
         </div>
       {/if}
-      <IconButton icon={X} label="Close" size="sm" onclick={() => taskSheet.close()} class="-mr-1 phone:-my-2 phone:size-11" />
+      <IconButton icon={X} label="Close" size="sm" onclick={() => void closeSheet()} class="-mr-1 phone:-my-2 phone:size-11" />
     </div>
 
     <div class="flex flex-wrap gap-1.5">
@@ -396,31 +558,7 @@
       </Chip>
     </div>
 
-    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -- a bigger target for the editor; it has its own keyboard handling -->
-    <div
-      class="cursor-text border-t border-line pt-2.5 [--md-cb-hue:var(--hue-todo)]"
-      onclick={(e) => e.target === e.currentTarget && editor?.focus()}
-    >
-      <MarkdownEditor
-        bind:this={editor}
-        spellcheck={spellcheck.on}
-        value={notes}
-        onchange={(text) => {
-          hold.take('notes');
-          notes = text;
-          editing?.setNotes(text);
-        }}
-        onfocuschange={(focused) => {
-          if (!focused) void letGo('notes');
-        }}
-        onfinish={() => taskSheet.close()}
-        label="Notes"
-        placeholder="Notes (Markdown). - [ ] adds a checklist item"
-        bare
-        checklist
-        class="min-h-20 text-[0.95rem] leading-[1.6]"
-      />
-    </div>
+    {@render notesBlock(false)}
     {#if saveError !== null}
       <ErrorBanner
         error={saveError}

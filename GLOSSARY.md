@@ -90,7 +90,7 @@ One Task's or Entry's Activity, from its creation to now. It cannot be edited. A
 _Avoid_: Log, audit trail
 
 **Task sheet**:
-The centred sheet (a bottom sheet on a phone) that shows one Task: title, List, When and Priority chips, notes, Comments, History and when it was created and done. It has its own address, `/todo?task=‹id›`, and saves every change as you make it.
+The centred sheet (a bottom sheet on a phone) that shows one Task: title, List, When and Priority chips, notes, Comments, History and when it was created and done. It has its own address, `/todo?task=‹id›`, and saves notes and the rest as you make them. On a phone it opens part-way up the screen; pull it up to fill the screen, down to go back to part-way, and down again to close. Tapping the title opens an Edit task view with a Save button: the title saves with Save or Enter, not as you type, and leaving with changes asks first.
 _Avoid_: Detail view, editor, modal
 
 **Open steps**:

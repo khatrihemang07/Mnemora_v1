@@ -7,7 +7,9 @@ import {
   pagerOffset,
   pagerRelease,
   releaseVelocity,
+  SNAP_PART_FRACTION,
   sheetShouldClose,
+  snapTarget,
 } from './swipe';
 
 describe('lockAxis', () => {
@@ -211,5 +213,34 @@ describe('createPagerGesture', () => {
     expect(r.phase).toBe('locked');
     expect(r.offset).toBeCloseTo(55);
     expect(g.up(300, 300, 400)).toBe(0);
+  });
+});
+
+describe('snapTarget', () => {
+  const H = 800;
+  const gap = H * (1 - SNAP_PART_FRACTION);
+  it('keeps the part height for a small drag either way', () => {
+    expect(snapTarget({ from: 'part', dy: 20, velocity: 0.05, viewportH: H })).toBe('part');
+    expect(snapTarget({ from: 'part', dy: -20, velocity: -0.05, viewportH: H })).toBe('part');
+  });
+  it('expands past half the distance to full, or on an upward flick', () => {
+    expect(snapTarget({ from: 'part', dy: -(gap / 2 + 1), velocity: -0.1, viewportH: H })).toBe(
+      'full',
+    );
+    expect(snapTarget({ from: 'part', dy: -60, velocity: -0.8, viewportH: H })).toBe('full');
+    expect(snapTarget({ from: 'part', dy: -10, velocity: -0.8, viewportH: H })).toBe('part');
+  });
+  it('closes from part on a long pull down or a downward flick', () => {
+    expect(snapTarget({ from: 'part', dy: 120, velocity: 0.1, viewportH: H })).toBe('close');
+    expect(snapTarget({ from: 'part', dy: 60, velocity: 0.8, viewportH: H })).toBe('close');
+  });
+  it('returns from full to part, never straight to close', () => {
+    expect(snapTarget({ from: 'full', dy: gap / 2 + 1, velocity: 0.1, viewportH: H })).toBe('part');
+    expect(snapTarget({ from: 'full', dy: 60, velocity: 0.8, viewportH: H })).toBe('part');
+    expect(snapTarget({ from: 'full', dy: 500, velocity: 2, viewportH: H })).toBe('part');
+    expect(snapTarget({ from: 'full', dy: 30, velocity: 0.1, viewportH: H })).toBe('full');
+  });
+  it('stays full when pushed further up', () => {
+    expect(snapTarget({ from: 'full', dy: -100, velocity: -1, viewportH: H })).toBe('full');
   });
 });

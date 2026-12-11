@@ -20,6 +20,7 @@
   followCoreSettings();
 
   let guard = $state({ escape: false });
+  let box = $state<ReturnType<typeof CaptureBox> | null>(null);
 </script>
 
 {#if quickAdd.floating}
@@ -30,8 +31,10 @@
     title="Quick add"
     onclose={() => quickAdd.close()}
     guardEscape={() => guard.escape}
+    canClose={() => box?.requestLeave() ?? true}
   >
     <CaptureBox
+      bind:this={box}
       class="bg-transparent shadow-none"
       bind:guard
       date={quickAdd.date}

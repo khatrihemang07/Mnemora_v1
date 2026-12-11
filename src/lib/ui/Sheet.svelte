@@ -6,16 +6,22 @@
   to the caller, who lays the whole sheet out (the title is then for screen readers only), and
   `autoFocus={false}` keeps focus on the sheet itself instead of its first field. On a phone every
   sheet can be pulled down to close (see sheet-swipe.ts), rises above the on-screen keyboard, and
-  keeps clear of the navigation bar at the bottom; `tall` makes it nearly full height (the Task sheet).
+  keeps clear of the navigation bar at the bottom; `tall` makes it nearly full height. `snap` (phone
+  only) gives it two heights: it always opens at part (62% of the screen), a pull up opens it fully
+  (below the status bar), a pull down from full goes back to part, a pull down from part closes. `expanded`
+  (bindable) says whether it is full, and a host sets it to force full; with the keyboard up, full ends at the
+  keyboard. `canClose` is asked before every close (scrim, Esc, Back, a pull); false keeps the sheet open.
 -->
 <script lang="ts">
   import { Dialog } from 'bits-ui';
   import { type Snippet, untrack } from 'svelte';
   import X from '~icons/lucide/x';
   import { keyboard } from '../keyboard.svelte';
+  import { SNAP_PART_FRACTION } from '../swipe';
   import { closeOnBack } from '../router/back-button.svelte';
   import { viewport } from '../viewport.svelte';
   import IconButton from './IconButton.svelte';
+  import { prefersReducedMotion } from './reduced-motion';
   import { openSheets } from './sheet-open.svelte';
   import { sheetSwipe } from './sheet-swipe';
 
@@ -33,6 +39,12 @@
     autoFocus?: boolean;
     /** Nearly full height on a phone, for a sheet that is a page of its own. */
     tall?: boolean;
+    /** Phone only: two heights, part and full (see above). A desktop sheet is unchanged. */
+    snap?: boolean;
+    /** With `snap`: the sheet is at its full height. Bindable; set it to open the sheet fully. */
+    expanded?: boolean;
+    /** Asked before the sheet closes; false keeps it open. */
+    canClose?: () => boolean | Promise<boolean>;
     /** On a desktop, hand focus back to the element that had it when the sheet opened. */
     returnFocus?: boolean;
     children: Snippet;
@@ -48,6 +60,9 @@
     bare = false,
     autoFocus = true,
     tall = false,
+    snap = false,
+    expanded = $bindable(false),
+    canClose,
     returnFocus = false,
     children,
   }: Props = $props();
@@ -58,7 +73,18 @@
   let opener: Element | null = null;
 
   // Android Back closes the sheet instead of leaving the screen.
-  closeOnBack(() => open, () => onclose());
+  let asking = false;
+  /** Every way of closing goes through here, so a host can say "not yet" (unsaved text). */
+  function requestClose() {
+    if (!canClose) return onclose();
+    if (asking) return;
+    asking = true;
+    void Promise.resolve(canClose())
+      .then((may) => may && onclose())
+      .finally(() => (asking = false));
+  }
+
+  closeOnBack(() => open, requestClose);
 
   // The toast host moves out of a sheet's way while one is open on a phone.
   $effect(() => {
@@ -72,23 +98,40 @@
   // Pull down to close, on a phone only (a centred panel on a desktop has nothing to pull).
   $effect(() => {
     if (!open || !viewport.isPhone || !panel) return;
-    return sheetSwipe(panel, onclose, () =>
-      document.documentElement.dataset.reduceMotion === 'true' ||
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-    );
+    return sheetSwipe(panel, {
+      mayClose: canClose,
+      onclose,
+      reduceMotion: prefersReducedMotion,
+      snap: snapOn
+        ? {
+            state: () => (expanded ? 'full' : 'part'),
+            set: (to) => (expanded = to === 'full'),
+            lift: () => lift,
+          }
+        : undefined,
+    });
   });
 
   // With the keyboard up the sheet rides on it, flush against it (no bottom padding or safe-area);
   // otherwise it keeps clear of the navigation bar.
+  const snapOn = $derived(snap && viewport.isPhone);
   const lift = $derived(viewport.isPhone && keyboard.open ? keyboard.inset : 0);
   const clear = $derived(lift > 0 ? '0px' : 'env(safe-area-inset-bottom)');
+  // A snapping sheet: part is 62dvh, full is the screen below the status bar (down to the keyboard).
+  const fullHeight = $derived(`calc(100dvh - env(safe-area-inset-top) - ${lift}px)`);
+  const snapStyle = $derived(
+    snapOn
+      ? ` height: ${expanded ? fullHeight : `min(${SNAP_PART_FRACTION * 100}dvh, ${fullHeight})`}; max-height: ${fullHeight};`
+      : '',
+  );
   const sheetStyle = $derived(
     `padding-bottom: ${bare || lift > 0 ? clear : `calc(0.75rem + ${clear})`};` +
-      (lift > 0 ? ` bottom: ${lift}px; max-height: calc(90dvh - ${lift}px);` : ''),
+      (lift > 0 ? ` bottom: ${lift}px; max-height: calc(90dvh - ${lift}px);` : '') +
+      snapStyle,
   );
 </script>
 
-<Dialog.Root {open} onOpenChange={(o) => !o && onclose()}>
+<Dialog.Root {open} onOpenChange={(o) => !o && requestClose()}>
   <Dialog.Portal>
     <Dialog.Overlay data-editor-popup class="fixed inset-0 z-40 bg-scrim" />
     <Dialog.Content
@@ -125,6 +168,7 @@
       }}
       style={sheetStyle}
       class="fixed inset-x-0 bottom-0 z-50 max-h-[90dvh] overflow-y-auto overscroll-contain rounded-t-lg bg-pop shadow-pop outline-none
+        {snapOn ? 'transition-[height] duration-(--dur) ease-out' : ''}
         {tall ? 'phone:h-[88dvh] phone:max-h-[88dvh]' : ''}
         {bare
         ? ''

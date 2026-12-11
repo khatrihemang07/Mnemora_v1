@@ -28,6 +28,8 @@ import {
   suggestionKey,
   tagOf,
   titleLimit,
+  titleMaxHeight,
+  titleSavable,
   unchangedRanges,
 } from './capture';
 
@@ -671,5 +673,26 @@ describe('captureLeave', () => {
     expect(captureLeave({ mode: 'add', text: '', storedTitle: null, handTouched: true })).toBe(
       'close',
     );
+  });
+});
+
+describe('titleSavable', () => {
+  it('needs a title that differs from the stored one', () => {
+    expect(titleSavable('Buy milk', 'Buy milk')).toBe(false);
+    expect(titleSavable('Buy oat milk', 'Buy milk')).toBe(true);
+  });
+  it('is not savable empty or over the limit', () => {
+    expect(titleSavable('   ', 'Buy milk')).toBe(false);
+    expect(titleSavable('a'.repeat(501), 'Buy milk')).toBe(false);
+    expect(titleSavable('a'.repeat(500), 'Buy milk')).toBe(true);
+  });
+});
+
+describe('titleMaxHeight', () => {
+  it('is what is left of the sheet after the header, the Notes and the spacing', () => {
+    expect(titleMaxHeight({ sheetH: 600, header: 56, notes: 96, spacing: 48 })).toBe(400);
+  });
+  it('never gets smaller than about two lines', () => {
+    expect(titleMaxHeight({ sheetH: 200, header: 56, notes: 96, spacing: 48 })).toBe(56);
   });
 });

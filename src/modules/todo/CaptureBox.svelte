@@ -20,7 +20,7 @@
   The title is a wrapping field (never a line break: Enter adds or saves, pasted breaks become
   spaces). A title over 500 characters is not cut: a "Title limit: 510 / 500" line shows under the
   field and nothing can be added or saved until it is shorter. A host asks "may I leave?" with
-  `requestLeave()` (true once saved, discarded or clean); `maxHeight` caps the field, which then scrolls.
+  `requestLeave()` (true once saved, discarded or clean); `maxHeight` caps the field, which then scrolls; `saveNow()` is Enter for a host's own Save button; `ontext` reports the title as typed.
   At the end of the chip row, × does what Esc does and the round button (↑ add, ✓ save) does what
   Enter does. It is dimmed, not disabled, while the title is empty, so a tap never blurs the title.
 -->
@@ -134,6 +134,10 @@
     class?: string;
     /** Tallest the title field grows, in px; a longer title scrolls inside it. No cap by default. */
     maxHeight?: number | null;
+    /** Told the title as it is typed, for a host that shows Save only when it changed. */
+    ontext?: (text: string) => void;
+    /** Clicking away asks to leave (the default). Off for a host that has its own way out (the phone's Edit task view). */
+    leaveOnBlur?: boolean;
   }
   let {
     mode = 'add',
@@ -149,6 +153,8 @@
     titleOnly = false,
     class: cls = '',
     maxHeight = null,
+    ontext,
+    leaveOnBlur = true,
   }: Props = $props();
 
   const spellcheck = useSpellcheck();
@@ -211,6 +217,7 @@
   );
   const fields = $derived(resolveFields(parsed, hand, base));
   const limit = $derived(titleLimit(text));
+  $effect(() => ontext?.(text));
   /** The Task cannot be added or saved while the title is over the limit. */
   const blocked = $derived(limit.over);
 
@@ -498,6 +505,11 @@
     }
   }
 
+  /** For a host's own Save button: does what Enter does; true once saved (or nothing changed). */
+  export async function saveNow(): Promise<boolean> {
+    return blocked ? false : editing ? save() : add();
+  }
+
   const submit = () => {
     if (!blocked) void (editing ? save() : add());
   };
@@ -730,7 +742,7 @@
     const to = e.relatedTarget;
     if (to instanceof Node && root?.contains(to)) return;
     setTimeout(() => {
-      if (cancelled || busy || pickerOpen || !root?.isConnected) return;
+      if (!leaveOnBlur || cancelled || busy || pickerOpen || !root?.isConnected) return;
       const now = document.activeElement;
       if (now && root.contains(now)) return;
       // The Task sheet is itself the dialog and editor popup, so with `titleOnly` it is not a picker.
