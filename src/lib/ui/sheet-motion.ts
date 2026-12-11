@@ -74,3 +74,22 @@ export function shouldStopAtMarker(a: {
 export function scrimOpacity(v: number, openH: number): number {
   return Math.min(1, Math.max(0, v / Math.max(1, openH)));
 }
+
+/**
+ * Whether a re-measure moves the sheet to its new opening height: only a sheet resting on the old
+ * marker, with nothing in motion (no finger, no scroll in flight, not opening, closing or pinned).
+ * Content that grows below the viewport therefore never moves the scroll position.
+ */
+export function shouldFollowMarker(a: {
+  move: boolean;
+  opening: boolean;
+  closing: boolean;
+  pinned: boolean;
+  touching: boolean;
+  scrolling: boolean;
+  v: number;
+  oldOpenH: number;
+}): boolean {
+  if (!a.move || a.opening || a.closing || a.pinned || a.touching || a.scrolling) return false;
+  return Math.abs(a.v - a.oldOpenH) < 6;
+}

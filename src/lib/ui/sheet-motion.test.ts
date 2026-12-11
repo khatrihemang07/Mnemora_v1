@@ -5,6 +5,7 @@ import {
   openingHeight,
   scrimOpacity,
   settleDecision,
+  shouldFollowMarker,
   shouldStopAtMarker,
 } from './sheet-motion';
 
@@ -93,5 +94,31 @@ describe('scrimOpacity', () => {
     expect(scrimOpacity(200, 400)).toBe(0.5);
     expect(scrimOpacity(900, 400)).toBe(1);
     expect(scrimOpacity(10, 0)).toBe(1);
+  });
+});
+
+describe('shouldFollowMarker', () => {
+  const rest = {
+    move: true,
+    opening: false,
+    closing: false,
+    pinned: false,
+    touching: false,
+    scrolling: false,
+    v: 400,
+    oldOpenH: 400,
+  };
+  it('follows the marker for a sheet resting on it', () => {
+    expect(shouldFollowMarker(rest)).toBe(true);
+    expect(shouldFollowMarker({ ...rest, v: 404 })).toBe(true);
+  });
+  it('never moves a sheet that is in motion or not resting on the marker', () => {
+    expect(shouldFollowMarker({ ...rest, touching: true })).toBe(false);
+    expect(shouldFollowMarker({ ...rest, scrolling: true })).toBe(false);
+    expect(shouldFollowMarker({ ...rest, opening: true })).toBe(false);
+    expect(shouldFollowMarker({ ...rest, closing: true })).toBe(false);
+    expect(shouldFollowMarker({ ...rest, pinned: true })).toBe(false);
+    expect(shouldFollowMarker({ ...rest, move: false })).toBe(false);
+    expect(shouldFollowMarker({ ...rest, v: 700 })).toBe(false);
   });
 });

@@ -5,6 +5,7 @@ import {
   openingHeight,
   scrimOpacity,
   settleDecision,
+  shouldFollowMarker,
   shouldStopAtMarker,
 } from './sheet-motion';
 
@@ -78,6 +79,8 @@ export function createSheetScroller(p: SheetParts, o: SheetScrollerOptions): She
   let closing = false;
   let pinned = false;
   let touching = false;
+  /** A scroll is in flight: set by a scroll event, cleared by `scrollend` or the fallback timer. */
+  let scrolling = false;
   let deep = false;
   let settleTimer = 0;
   let raf = 0;
@@ -104,10 +107,10 @@ export function createSheetScroller(p: SheetParts, o: SheetScrollerOptions): She
   const capHeight = () => cap.offsetHeight;
   const fullAt = () => fullPosition(ov.clientHeight, sheet.offsetHeight, capHeight());
 
+  // Measuring never writes scrollTop (a write would kill a fling's momentum): the floor, if up, keeps
+  // its value (v stays right) and only the marker moves. The sheet follows its marker only at rest.
   function remeasure(move: boolean) {
     if (!alive) return;
-    const keepFloor = floor > 0;
-    setFloor(false);
     const capH = capHeight();
     cap.style.marginBottom = `${-capH}px`;
     sheet.style.scrollMarginTop = `${capH}px`;
@@ -117,10 +120,20 @@ export function createSheetScroller(p: SheetParts, o: SheetScrollerOptions): She
     openH =
       openingHeight(o.openHeight(), ov.clientHeight - kb, Math.max(1, sheet.offsetHeight - kb)) +
       kb;
-    marker.style.top = `${openH}px`;
-    if (pinned) return;
-    if (move && !opening && !closing && Math.abs(ov.scrollTop - old) < 6) return to(openH);
-    if (keepFloor) setFloor(true);
+    marker.style.top = `${openH - floor}px`;
+    if (
+      shouldFollowMarker({
+        move,
+        opening,
+        closing,
+        pinned,
+        touching,
+        scrolling,
+        v: v(),
+        oldOpenH: old,
+      })
+    )
+      to(openH);
   }
 
   function frame() {
@@ -156,7 +169,21 @@ export function createSheetScroller(p: SheetParts, o: SheetScrollerOptions): She
   }
   const end = () => {
     touching = false;
+    // A finger held still and then lifted ends no scroll: settle here (or when the timer says so).
+    if (!hasScrollEnd) restartSettleTimer();
+    else if (!scrolling) settle();
   };
+  function restartSettleTimer() {
+    clearTimeout(settleTimer);
+    settleTimer = window.setTimeout(() => {
+      scrolling = false;
+      settle();
+    }, SETTLE_FALLBACK_MS);
+  }
+  function onscrollend() {
+    scrolling = false;
+    settle();
+  }
   function ontouchstart(e: TouchEvent) {
     if (e.touches.length !== 1 || opening || closing || pinned) return;
     begin();
@@ -178,10 +205,8 @@ export function createSheetScroller(p: SheetParts, o: SheetScrollerOptions): She
         raf = 0;
         frame();
       });
-    if (!hasScrollEnd) {
-      clearTimeout(settleTimer);
-      settleTimer = window.setTimeout(settle, SETTLE_FALLBACK_MS);
-    }
+    scrolling = true;
+    if (!hasScrollEnd) restartSettleTimer();
   }
 
   // A mouse drag scrolls the sheet too (touch and wheel are native).
@@ -226,7 +251,7 @@ export function createSheetScroller(p: SheetParts, o: SheetScrollerOptions): She
     const d = drag;
     drag = null;
     touching = false;
-    if (!d.moved) return;
+    if (!d.moved || closing) return;
     noClick = true;
     setTimeout(() => {
       noClick = false;
@@ -257,7 +282,7 @@ export function createSheetScroller(p: SheetParts, o: SheetScrollerOptions): She
   ov.addEventListener('touchend', end, { passive: true });
   ov.addEventListener('touchcancel', end, { passive: true });
   ov.addEventListener('scroll', onscroll, { passive: true });
-  if (hasScrollEnd) ov.addEventListener('scrollend', settle);
+  if (hasScrollEnd) ov.addEventListener('scrollend', onscrollend);
   ov.addEventListener('pointerdown', onpointerdown);
   ov.addEventListener('click', onclickcapture, true);
   window.addEventListener('pointermove', onpointermove);
@@ -267,14 +292,14 @@ export function createSheetScroller(p: SheetParts, o: SheetScrollerOptions): She
   ov.scrollTop = 0;
   const openingTimers: number[] = [];
   const openingFrame = requestAnimationFrame(() => {
-    if (!alive || pinned) return;
+    if (!alive || pinned || closing) return;
     to(openH);
     openingTimers.push(
       window.setTimeout(
         () => {
           opening = false;
           // The height may have been re-measured while opening: land exactly on the marker.
-          if (!pinned && Math.abs(v() - openH) > 3) to(openH);
+          if (!pinned && !closing && Math.abs(v() - openH) > 3) to(openH);
           frame();
         },
         o.reduceMotion() ? OPENING_REDUCED_MS : OPENING_MS,
@@ -283,7 +308,8 @@ export function createSheetScroller(p: SheetParts, o: SheetScrollerOptions): She
   });
 
   function pin(on: boolean) {
-    if (!alive || on === pinned) return;
+    // A close in flight is never overridden (Save in the Edit view un-pins while the sheet slides out).
+    if (!alive || closing || on === pinned) return;
     pinned = on;
     setFloor(false);
     spacer.hidden = on;
