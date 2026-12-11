@@ -97,7 +97,7 @@
       <button type="button" onclick={() => (historyOpen = true)} class={row}><History class={icon} /><span>View history</span></button>
     </div>
     <div class={group}>
-      <button type="button" onclick={run(ondelete)} class="{row} text-danger">
+      <button type="button" onclick={run(ondelete)} class="{row.replace('text-ink', 'text-danger')}">
         <Trash2 class="size-6 shrink-0" /><span>Delete task</span>
       </button>
     </div>

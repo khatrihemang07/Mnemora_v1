@@ -1,6 +1,6 @@
 <!--
   TaskNotesCard: the phone Task sheet's Notes, rendered Markdown in a card, cut to four lines with an
-  accent "Show more" / "Show less" (shown only when the notes are longer). Ticking a checklist item
+  teal "Show more" / "Show less" (shown only when the notes are longer). Ticking a checklist item
   works in place (`ontoggle`); tapping the text, not a box or a link, opens Edit task in the notes
   (`onedit`).
 -->
@@ -57,7 +57,7 @@
       <button
         type="button"
         onclick={() => (open = !open)}
-        class="flex min-h-11 cursor-pointer items-center text-sm font-medium text-accent"
+        class="flex min-h-11 cursor-pointer items-center text-sm font-medium text-hue-todo"
       >
         {open ? 'Show less' : 'Show more'}
       </button>

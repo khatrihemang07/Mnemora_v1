@@ -1,7 +1,7 @@
 <!--
   TaskCommentsFold: the phone Task sheet's Comments. A plain "Comments N" row with a chevron folds
   and unfolds; it starts folded. Unfolded it shows the newest comment as a card (three lines, its
-  time) and a centred accent "Show all". "Show all" and a tap on the card ask the host (`onopen`) for
+  time) and a centred teal "Show all". "Show all" and a tap on the card ask the host (`onopen`) for
   the Comments sheet; with no comments the heading opens it too, with the cursor in the composer.
 -->
 <script lang="ts">
@@ -41,7 +41,7 @@
     class="flex min-h-13 w-full cursor-pointer items-center gap-2 px-4 text-left text-md font-medium text-ink"
   >
     <span class="font-content">Comments</span>
-    <span class="font-normal text-muted tabular-nums">{summary.count}</span>
+    <span class="flex-1 font-normal text-muted tabular-nums">{summary.count}</span>
     {#if mode === 'folded'}<ChevronDown class="size-4 text-muted" />{:else}<ChevronUp class="size-4 text-muted" />{/if}
   </button>
   {#if mode === 'newest' && summary.newest}
@@ -61,7 +61,7 @@
       <button
         type="button"
         onclick={() => onopen(false)}
-        class="flex min-h-11 w-full cursor-pointer items-center justify-center rounded-md border border-line bg-surface-2 p-3 text-base font-medium text-accent shadow-card"
+        class="flex min-h-11 w-full cursor-pointer items-center justify-center rounded-md border border-line bg-surface-2 p-3 text-base font-medium text-hue-todo shadow-card"
       >
         Show all
       </button>

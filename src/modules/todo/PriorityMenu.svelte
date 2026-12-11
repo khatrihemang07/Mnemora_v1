@@ -55,7 +55,7 @@
             class="flex aspect-[1/1.06] cursor-pointer flex-col items-center justify-center gap-2.5 rounded-lg border text-base text-ink transition-colors duration-(--dur) ease-out
               {current === p ? 'border-2 bg-active ' + (p === 4 ? 'border-muted' : TILE_BORDER[p - 1]) : 'border-line-strong bg-surface-2 active:bg-active'}"
           >
-            <Flag class="size-7 {TONES[p - 1]} {p === 4 ? '' : 'fill-current'}" />
+            <Flag class="size-7 {TONES[p - 1]}" style={p === 4 ? undefined : 'fill: currentColor'} />
             <span>P{p}</span>
           </button>
         {/each}

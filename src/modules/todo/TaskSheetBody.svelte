@@ -683,7 +683,7 @@
 {#snippet editNotes()}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -- a bigger target for the editor; it has its own keyboard handling -->
   <div
-    class="flex min-h-0 flex-1 cursor-text items-start gap-4 overflow-y-auto rounded-md border border-line bg-surface-2 px-4 py-3.5 shadow-card [--md-cb-hue:var(--hue-todo)]"
+    class="relative min-h-0 flex-1 cursor-text overflow-y-auto rounded-md border border-line bg-surface-2 py-3.5 pr-4 pl-13 shadow-card [--md-cb-hue:var(--hue-todo)]"
     onpointerdown={(e) => {
       // Not on the editor itself: move focus there now, before the page could take it.
       if (e.target instanceof Element && !e.target.closest('.cm-editor')) {
@@ -692,7 +692,7 @@
       }
     }}
   >
-    <AlignLeft class="mt-1 size-5 shrink-0 text-muted" />
+    <AlignLeft class="absolute top-[1.1rem] left-4 size-5 text-muted" />
     <MarkdownEditor
       bind:this={editor}
       spellcheck={spellcheck.on}
@@ -704,7 +704,7 @@
       placeholder="Notes (Markdown). - [ ] adds a checklist item"
       bare
       checklist
-      class="min-h-full flex-1 font-content text-md leading-[1.55]"
+      class="min-h-20 font-content text-md leading-[1.55]"
     />
   </div>
 {/snippet}
@@ -744,7 +744,7 @@
         variant="ghost"
         size="lg"
         disabled={!savable}
-        class={savable ? 'text-accent' : 'text-faint'}
+        class={savable ? 'text-hue-todo' : 'text-faint'}
         onmousedown={keepFocus}
         onclick={() => void saveEdit()}
       >
@@ -835,7 +835,7 @@
         class="flex min-h-13 w-full cursor-pointer items-center gap-4 rounded-md border border-line bg-surface-2 px-4 text-left text-md text-ink shadow-card
           transition-colors duration-(--dur) ease-out active:bg-active disabled:cursor-default disabled:opacity-60"
       >
-        <Flag class="size-5 shrink-0 fill-current {PRIORITY_TEXT[stored.priority - 1] ?? ''}" />
+        <Flag class="size-5 shrink-0 {PRIORITY_TEXT[stored.priority - 1] ?? ''}" style="fill: currentColor" />
         <span class="font-content">{PRIORITY_NAMES[stored.priority]}</span>
       </button>
     {/if}
