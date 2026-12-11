@@ -7,7 +7,6 @@ import {
   pagerOffset,
   pagerRelease,
   releaseVelocity,
-  sheetShouldClose,
 } from './swipe';
 
 describe('lockAxis', () => {
@@ -20,17 +19,6 @@ describe('lockAxis', () => {
     expect(lockAxis(10, 10)).toBe('y');
     expect(lockAxis(11, 10)).toBe('x');
     expect(lockAxis(4, 20)).toBe('y');
-  });
-});
-
-describe('sheetShouldClose', () => {
-  it('closes on a long pull or a quick flick', () => {
-    expect(sheetShouldClose(120, 800)).toBe(true);
-    expect(sheetShouldClose(60, 80)).toBe(true);
-  });
-  it('stays on a short slow pull', () => {
-    expect(sheetShouldClose(60, 600)).toBe(false);
-    expect(sheetShouldClose(10, 5)).toBe(false);
   });
 });
 

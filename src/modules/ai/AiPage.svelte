@@ -619,9 +619,12 @@
     onclose={() => (historyOpen = false)}
     restoreFocus={() => returnFocus(historyButton, composerRef)}
   >
-    <div class="flex h-[70vh] flex-col">
-      <ConversationHistory currentId={conversationId} onpick={openConversation} onnew={() => { historyOpen = false; newConversation(); }} />
-    </div>
+    <ConversationHistory
+      scroll={false}
+      currentId={conversationId}
+      onpick={openConversation}
+      onnew={() => { historyOpen = false; newConversation(); }}
+    />
   </Sheet>
 {:else}
   <Popover

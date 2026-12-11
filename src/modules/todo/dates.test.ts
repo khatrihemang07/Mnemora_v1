@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   closedTime,
+  commentStamp,
+  createdStamp,
   isOverdue,
   landedIn,
   localNow,
@@ -9,6 +11,7 @@ import {
   stampLabel,
   timePassed,
   whenChipLabel,
+  whenLook,
   whenMessage,
 } from './dates';
 
@@ -98,6 +101,26 @@ describe('messages', () => {
   });
 });
 
+describe('commentStamp', () => {
+  const at = (y: number, m: number, d: number, h: number, min: number) =>
+    new Date(y, m - 1, d, h, min).getTime();
+
+  it('puts a comma between the day and the time', () => {
+    expect(commentStamp(at(2026, 10, 21, 17, 26), TODAY, '12h')).toBe('Today, 5:26 PM');
+    expect(commentStamp(at(2026, 10, 14, 8, 0), TODAY, '24h')).toBe('14 Oct, 08:00');
+  });
+});
+
+describe('createdStamp', () => {
+  const at = (y: number, m: number, d: number, h: number, min: number) =>
+    new Date(y, m - 1, d, h, min).getTime();
+
+  it('is the date, never Today, then the time', () => {
+    expect(createdStamp(at(2026, 10, 21, 12, 31), TODAY, '24h')).toBe('21 Oct, 12:31');
+    expect(createdStamp(at(2025, 12, 11, 17, 5), TODAY, '12h')).toBe('11 Dec 2025, 5:05 PM');
+  });
+});
+
 describe('stampLabel', () => {
   // Built from local parts, so the test holds in any time zone.
   const at = (y: number, m: number, d: number, h = 9, min = 12) =>
@@ -157,5 +180,35 @@ describe('landedIn', () => {
     expect(landedIn({ due_date: '2026-10-20' }, null, TODAY)).toBe('Today');
     expect(landedIn({ due_date: null }, 'Groceries', TODAY)).toBe('Groceries');
     expect(landedIn({ due_date: null }, null, TODAY)).toBe('Inbox');
+  });
+});
+
+describe('whenLook', () => {
+  it('has no date: "Date", muted', () => {
+    expect(whenLook(null, TODAY)).toEqual({ label: 'Date', tone: 'none' });
+  });
+
+  it('names Today (green) and Tomorrow (amber)', () => {
+    expect(whenLook('2026-10-21', TODAY)).toEqual({ label: 'Today', tone: 'today' });
+    expect(whenLook('2026-10-22', TODAY)).toEqual({ label: 'Tomorrow', tone: 'tomorrow' });
+  });
+
+  it('spells the weekday out for the rest of the week ahead (violet)', () => {
+    expect(whenLook('2026-10-23', TODAY)).toEqual({ label: 'Friday', tone: 'week' });
+    expect(whenLook('2026-10-25', TODAY)).toEqual({ label: 'Sunday', tone: 'week' });
+    // Six days ahead is the last one: a seventh would read as today's own weekday.
+    expect(whenLook('2026-10-27', TODAY)).toEqual({ label: 'Tuesday', tone: 'week' });
+  });
+
+  it('is "18 Dec" further out, with the year when it is not this year (plain)', () => {
+    expect(whenLook('2026-10-28', TODAY)).toEqual({ label: '28 Oct', tone: 'far' });
+    expect(whenLook('2026-12-18', TODAY)).toEqual({ label: '18 Dec', tone: 'far' });
+    expect(whenLook('2027-01-05', TODAY)).toEqual({ label: '5 Jan 2027', tone: 'far' });
+  });
+
+  it('is red before today: "Yesterday", then the date', () => {
+    expect(whenLook('2026-10-20', TODAY)).toEqual({ label: 'Yesterday', tone: 'overdue' });
+    expect(whenLook('2026-10-09', TODAY)).toEqual({ label: '9 Oct', tone: 'overdue' });
+    expect(whenLook('2025-12-31', TODAY)).toEqual({ label: '31 Dec 2025', tone: 'overdue' });
   });
 });

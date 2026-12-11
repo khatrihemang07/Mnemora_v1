@@ -36,7 +36,7 @@
 </script>
 
 {#snippet body()}
-  <div class="flex max-h-[min(60vh,22rem)] min-w-48 flex-col overflow-y-auto" role="listbox" aria-label={title}>
+  <div class="flex min-w-48 flex-col {viewport.isPhone ? '' : 'max-h-[min(60vh,22rem)] overflow-y-auto'}" role="listbox" aria-label={title}>
     <button type="button" role="option" aria-selected={current === null} onclick={() => pick(null)} class={row}>
       <span class="grid size-[1.15rem] shrink-0 place-items-center text-muted"><Inbox class="size-4" /></span>
       <span class="flex-1">Inbox</span>

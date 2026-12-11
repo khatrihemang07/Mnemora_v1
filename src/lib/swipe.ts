@@ -1,10 +1,5 @@
 /** How far a finger travels before we decide which way a gesture goes. */
 export const AXIS_LOCK_PX = 8;
-/** A sheet pulled down this far (or flicked) closes. */
-export const SHEET_CLOSE_PX = 110;
-const SHEET_FLICK_PX_PER_MS = 0.6;
-const SHEET_FLICK_MIN_PX = 40;
-
 /** A drag that starts this close to either screen edge is left to the system (Android's back gesture). */
 export const PAGER_EDGE_PX = 24;
 /** A Module drag commits once it has passed this fraction of the width... */
@@ -27,12 +22,6 @@ export type Axis = 'x' | 'y';
 export function lockAxis(dx: number, dy: number, deadZone = AXIS_LOCK_PX): Axis | null {
   if (Math.hypot(dx, dy) < deadZone) return null;
   return Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
-}
-
-/** Whether a sheet pulled down by `dy` in `ms` should close on release. */
-export function sheetShouldClose(dy: number, ms: number): boolean {
-  if (dy >= SHEET_CLOSE_PX) return true;
-  return dy >= SHEET_FLICK_MIN_PX && ms > 0 && dy / ms >= SHEET_FLICK_PX_PER_MS;
 }
 
 /**

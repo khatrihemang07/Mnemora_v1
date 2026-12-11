@@ -6,6 +6,7 @@ import {
   backspaceTarget,
   type CaptureBase,
   type CaptureHand,
+  captureLeave,
   carryStreak,
   type DeleteStreak,
   foldTag,
@@ -23,8 +24,12 @@ import {
   pruneWords,
   recogniseAgain,
   resolveFields,
+  singleLine,
   suggestionKey,
   tagOf,
+  titleLimit,
+  titleMaxHeight,
+  titleSavable,
   unchangedRanges,
 } from './capture';
 
@@ -321,10 +326,10 @@ describe('pasting', () => {
     });
   });
 
-  it('lets a title over the limit spill into the notes', () => {
+  it('keeps a title over the limit whole: the box shows the limit instead', () => {
     const got = pasteParts(`${'a'.repeat(510)}\nnext`);
-    expect(got?.title).toHaveLength(500);
-    expect(got?.notes).toBe(`${'a'.repeat(10)}\nnext`);
+    expect(got?.title).toHaveLength(510);
+    expect(got?.notes).toBe('next');
   });
 
   it('has no Task in blank lines', () => {
@@ -345,10 +350,10 @@ describe('pasting into Quick edit', () => {
     });
   });
 
-  it('stays within the title limit', () => {
+  it('does not cut a paste at the title limit', () => {
     const got = pasteIntoTitle('a'.repeat(495), 495, 495, 'bbb\nccc\nddd');
-    expect(got?.text).toBe(`${'a'.repeat(495)}bbb c`);
-    expect(got?.caret).toBe(500);
+    expect(got?.text).toBe(`${'a'.repeat(495)}bbb ccc ddd`);
+    expect(got?.caret).toBe(506);
   });
 
   it('has nothing to insert from blank lines', () => {
@@ -622,5 +627,79 @@ describe("isBackspaceEdit: a composing keyboard's ⌫", () => {
     expect(isBackspaceEdit('Call #Work', 4, 'Call #Work')).toBe(false);
     expect(isBackspaceEdit('Call #Work', 5, 'Call Work')).toBe(false);
     expect(isBackspaceEdit('', 0, '')).toBe(false);
+  });
+});
+
+describe('titleLimit', () => {
+  it('counts the title as it will be saved: trimmed, in characters', () => {
+    expect(titleLimit('  Buy milk  ')).toEqual({ count: 8, over: false });
+    expect(titleLimit('')).toEqual({ count: 0, over: false });
+    expect(titleLimit('😀'.repeat(500))).toEqual({ count: 500, over: false });
+  });
+
+  it('is over from 501', () => {
+    expect(titleLimit('a'.repeat(500)).over).toBe(false);
+    expect(titleLimit('a'.repeat(510))).toEqual({ count: 510, over: true });
+    expect(titleLimit(`${' '.repeat(5)}${'a'.repeat(500)}`).over).toBe(false);
+  });
+});
+
+describe('singleLine', () => {
+  it('turns every line break into one space', () => {
+    expect(singleLine('a\nb\r\nc\rd')).toBe('a b c d');
+    expect(singleLine('plain')).toBe('plain');
+  });
+});
+
+describe('captureLeave', () => {
+  it('asks when a new Task has text', () => {
+    expect(captureLeave({ mode: 'add', text: 'Buy', storedTitle: null })).toBe('ask');
+    expect(captureLeave({ mode: 'add', text: '  ', storedTitle: null })).toBe('close');
+    expect(captureLeave({ mode: 'add', text: '', storedTitle: null })).toBe('close');
+  });
+
+  it('asks when a new Task has notes under an empty title', () => {
+    expect(captureLeave({ mode: 'add', text: '', storedTitle: null, notes: 'call back' })).toBe(
+      'ask',
+    );
+    expect(captureLeave({ mode: 'add', text: '', storedTitle: null, notes: '  ' })).toBe('close');
+  });
+
+  it('asks when an edit differs from the stored title', () => {
+    expect(captureLeave({ mode: 'edit', text: 'Buy milk', storedTitle: 'Buy milk' })).toBe('close');
+    expect(captureLeave({ mode: 'edit', text: ' Buy milk ', storedTitle: 'Buy milk' })).toBe(
+      'close',
+    );
+    expect(captureLeave({ mode: 'edit', text: 'Buy eggs', storedTitle: 'Buy milk' })).toBe('ask');
+    expect(captureLeave({ mode: 'edit', text: '', storedTitle: 'Buy milk' })).toBe('ask');
+  });
+
+  it('asks for an edit whose chips were used, but not for an empty new Task', () => {
+    const same = { text: 'Buy milk', storedTitle: 'Buy milk', handTouched: true };
+    expect(captureLeave({ mode: 'edit', ...same })).toBe('ask');
+    expect(captureLeave({ mode: 'add', text: '', storedTitle: null, handTouched: true })).toBe(
+      'close',
+    );
+  });
+});
+
+describe('titleSavable', () => {
+  it('needs a title that differs from the stored one', () => {
+    expect(titleSavable('Buy milk', 'Buy milk')).toBe(false);
+    expect(titleSavable('Buy oat milk', 'Buy milk')).toBe(true);
+  });
+  it('is not savable empty or over the limit', () => {
+    expect(titleSavable('   ', 'Buy milk')).toBe(false);
+    expect(titleSavable('a'.repeat(501), 'Buy milk')).toBe(false);
+    expect(titleSavable('a'.repeat(500), 'Buy milk')).toBe(true);
+  });
+});
+
+describe('titleMaxHeight', () => {
+  it('is what is left of the sheet after the header, the Notes and the spacing', () => {
+    expect(titleMaxHeight({ sheetH: 600, header: 56, notes: 96, spacing: 48 })).toBe(400);
+  });
+  it('never gets smaller than about two lines', () => {
+    expect(titleMaxHeight({ sheetH: 200, header: 56, notes: 96, spacing: 48 })).toBe(56);
   });
 });

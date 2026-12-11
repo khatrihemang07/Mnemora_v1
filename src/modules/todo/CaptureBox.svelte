@@ -13,9 +13,14 @@
   empty notes goes back to the title, ⌘↵ adds). A multi-line paste is one Task: the first line is
   the title, the rest its notes. The titles keep the typed words.
   Adding (mode "add"): Enter adds and the box stays open for the next one; Esc or clicking away
-  closes it and drops what was typed. Quick edit (mode "edit"): the box is pre-filled with the
-  Task; words already in the old title are not read again, only new text; Enter or clicking away
-  saves (with Undo), Esc cancels. `listId` and `date` are what a Task added here inherits.
+  closes it, asking first (Add / Discard / Keep editing) when something was typed. Quick edit (mode
+  "edit"): the box is pre-filled with the Task; words already in the old title are not read again,
+  only new text; Enter saves (with Undo); Esc or clicking away with changes asks Save / Discard /
+  Keep editing. `listId` and `date` are what a Task added here inherits.
+  The title is a wrapping field (never a line break: Enter adds or saves, pasted breaks become
+  spaces). A title over 500 characters is not cut: a "Title limit: 510 / 500" line shows under the
+  field and nothing can be added or saved until it is shorter. A host asks "may I leave?" with
+  `requestLeave()` (true once saved, discarded or clean); `maxHeight` caps the field, which then scrolls; `saveNow()` is Enter for a host's own Save button; `ontext` reports the title as typed; `keys` (Esc and Enter go to a host that saves title and notes together) and `focusOnMount={false}` (a host puts the cursor elsewhere) serve the phone's Edit task view.
   At the end of the chip row, × does what Esc does and the round button (↑ add, ✓ save) does what
   Enter does. It is dimmed, not disabled, while the title is empty, so a tap never blurs the title.
 -->
@@ -40,12 +45,15 @@
   import Chip from '../../lib/ui/Chip.svelte';
   import IconButton from '../../lib/ui/IconButton.svelte';
   import type { WhenValue } from '../../lib/ui/WhenPicker.svelte';
-  import Input from '../../lib/ui/Input.svelte';
+  import AutoTextarea from '../../lib/ui/AutoTextarea.svelte';
+  import UnsavedDialog from '../../lib/ui/UnsavedDialog.svelte';
+  import { LeaveGuard } from '../../lib/leave-guard.svelte';
   import TaskCheckbox from '../../lib/ui/TaskCheckbox.svelte';
   import { notify, notifyError } from '../../lib/ui/toast';
   import { todoClock } from './clock.svelte';
   import {
     applySuggestion,
+    captureLeave,
     carryStreak,
     type DeleteStreak,
     type CaptureBase,
@@ -66,8 +74,10 @@
     pruneWords,
     recogniseAgain,
     resolveFields,
+    singleLine,
     type Suggestion,
     suggestionKey,
+    titleLimit,
     unchangedRanges,
   } from './capture';
   import { landedIn, taskRepeat, whenChipLabel } from './dates';
@@ -122,6 +132,19 @@
     titleOnly?: boolean;
     /** The box's frame, or with `titleOnly`, the title field's type. */
     class?: string;
+    /** Tallest the title field grows, in px; a longer title scrolls inside it. No cap by default. */
+    maxHeight?: number | null;
+    /** Told the title as it is typed, for a host that shows Save only when it changed. */
+    ontext?: (text: string) => void;
+    /** Clicking away asks to leave (the default). Off for a host that has its own way out (the phone's Edit task view). */
+    leaveOnBlur?: boolean;
+    /**
+     * A host with its own way out and its own Save (the phone's Edit task view): Esc and Enter go to
+     * it instead of the box asking or saving by itself.
+     */
+    keys?: { escape: () => void; enter: () => void };
+    /** The cursor starts in the title (the default); off when a host puts it elsewhere (the Notes). */
+    focusOnMount?: boolean;
   }
   let {
     mode = 'add',
@@ -136,6 +159,11 @@
     guard = $bindable({ escape: false }),
     titleOnly = false,
     class: cls = '',
+    maxHeight = null,
+    ontext,
+    leaveOnBlur = true,
+    keys,
+    focusOnMount = true,
   }: Props = $props();
 
   const spellcheck = useSpellcheck();
@@ -171,7 +199,7 @@
   let composing: { text: string; start: number; end: number; spans: ParseSpan[] } | null = null;
 
   let root = $state<HTMLElement | null>(null);
-  let input = $state<HTMLInputElement | null>(null);
+  let input = $state<HTMLTextAreaElement | null>(null);
   let mirror = $state<HTMLElement | null>(null);
   let notesField = $state<HTMLTextAreaElement | null>(null);
   let listChip = $state<HTMLButtonElement | null>(null);
@@ -197,6 +225,10 @@
       : { listId, date, time: null, repeat: null, priority: 4 },
   );
   const fields = $derived(resolveFields(parsed, hand, base));
+  const limit = $derived(titleLimit(text));
+  $effect(() => ontext?.(text));
+  /** The Task cannot be added or saved while the title is over the limit. */
+  const blocked = $derived(limit.over);
 
   // --- Reading the text --------------------------------------------------------------------------
   let sequence = 0;
@@ -365,9 +397,10 @@
     return understoodFromSpans(p?.spans ?? [], (s) => (s.kind === 'list' ? settled : s.value));
   }
 
-  async function add() {
+  /** Adds the Task; true once it is added. */
+  async function add(): Promise<boolean> {
     const title = text.trim();
-    if (!title || busy) return;
+    if (!title || busy || blocked) return false;
     busy = true;
     const typed = text;
     const typedNotes = notes;
@@ -409,20 +442,23 @@
       await tick();
       input?.focus();
       input?.scrollIntoView({ block: 'nearest' });
+      return true;
     } catch (e) {
       notifyError(e instanceof IpcError ? e.message : "Couldn't add the Task");
+      return false;
     } finally {
       busy = false;
     }
   }
 
-  async function save() {
-    if (!task || busy) return;
+  /** Saves the edit; true once it is saved (or nothing changed). */
+  async function save(): Promise<boolean> {
+    if (!task || busy || blocked) return false;
     const title = text.trim();
     if (!title) {
       notifyError('A Task needs a title');
       input?.focus();
-      return;
+      return false;
     }
     busy = true;
     const old = task;
@@ -463,32 +499,85 @@
       };
       if (JSON.stringify(previous) === JSON.stringify(next)) {
         onsaved?.();
-        return;
+        return true;
       }
       await quickEdit(old.id, next);
       void invalidateTodo();
       onsaved?.();
+      return true;
     } catch (e) {
       notifyError(e instanceof IpcError ? e.message : "Couldn't save the Task");
       input?.focus();
+      return false;
     } finally {
       busy = false;
     }
   }
 
-  const submit = () => void (editing ? save() : add());
+  /** For a host's own Save button: does what Enter does; true once saved (or nothing changed). */
+  export async function saveNow(): Promise<boolean> {
+    return blocked ? false : editing ? save() : add();
+  }
+
+  const submit = () => {
+    if (!blocked) void (editing ? save() : add());
+  };
   /** The round button does what Enter does: with # suggestions showing, it takes the highlighted one. */
   const submitByTap = () => (suggestions.length > 0 ? accept(suggestions[suggestIndex]) : submit());
 
-  function cancel() {
-    // The Task sheet's title saves what was typed when the box closes, so nothing is dropped.
-    if (titleOnly && editing) {
-      void save().finally(() => onclose('escape'));
+  // --- Leaving with unsaved text -----------------------------------------------------------------
+  const leaveGuard = new LeaveGuard();
+  // What the question ended in: the Save of an edit has already closed the box (`onsaved`).
+  let outcome: 'done' | 'leave' = 'leave';
+
+  /** 'stay' when the user keeps editing, 'done' when saving ended the edit, else 'leave'. */
+  async function askLeave(): Promise<'stay' | 'done' | 'leave'> {
+    if (leaveGuard.open) return 'stay';
+    const verdict = captureLeave({
+      mode: editing ? 'edit' : 'add',
+      text,
+      notes,
+      storedTitle: task?.title ?? null,
+      handTouched: Object.keys(hand).length > 0,
+    });
+    if (verdict === 'close') return 'leave';
+    outcome = 'leave';
+    const go = await leaveGuard.ask();
+    return go ? outcome : 'stay';
+  }
+  async function dialogSave() {
+    const ok = await (editing ? save() : add());
+    outcome = editing ? 'done' : 'leave';
+    leaveGuard.answer(ok);
+  }
+  function dialogDiscard() {
+    if (!editing) text = '';
+    outcome = 'leave';
+    leaveGuard.answer(true);
+  }
+  function dialogKeep() {
+    leaveGuard.answer(false);
+    void tick().then(() => input?.focus());
+  }
+
+  /**
+   * For a host closing the box from outside (a Sheet's ←, Back): true when it may close, after
+   * asking about unsaved text. Saving and discarding have already been done by then.
+   */
+  export async function requestLeave(): Promise<boolean> {
+    return (await askLeave()) !== 'stay';
+  }
+
+  async function leave(reason: 'escape' | 'away') {
+    const got = await askLeave();
+    if (got === 'stay') {
+      input?.focus();
       return;
     }
     cancelled = true;
-    onclose('escape');
+    if (got === 'leave') onclose(reason);
   }
+  const cancel = () => void leave('escape');
 
   // --- Keys, paste, focus ------------------------------------------------------------------------
   function syncCaret() {
@@ -497,7 +586,7 @@
     if (streak && !deleting && (input?.selectionStart !== streakCaret || input?.selectionEnd !== streakCaret)) {
       streak = null;
     }
-    if (mirror && input) mirror.scrollLeft = input.scrollLeft;
+    if (mirror && input) mirror.scrollTop = input.scrollTop;
   }
 
   /** ⌫ is read from `beforeinput`, which also fires for a phone keyboard that sends no key. */
@@ -544,7 +633,17 @@
     }
   }
 
+  /** The title is one line: a break that got in (a drop, a keyboard) becomes a space. */
+  function flattenBreaks() {
+    if (!input || !/[\r\n]/.test(input.value)) return;
+    const at = input.selectionStart ?? 0;
+    input.value = singleLine(input.value);
+    input.setSelectionRange(at, at);
+    text = input.value;
+  }
+
   function oninput() {
+    flattenBreaks();
     if (composing) {
       // The keyboard edits the word it is composing: one character gone right before the caret is
       // a ⌫; a shorter suggestion swapped in, or anything else, is typing.
@@ -595,13 +694,15 @@
       e.preventDefault();
       if (e.shiftKey) {
         if (!editing) void openNotes();
-      } else submit();
+      } else if (keys) keys.enter();
+      else submit();
       return;
     }
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
-      cancel();
+      if (keys) keys.escape();
+      else cancel();
       return;
     }
   }
@@ -640,27 +741,27 @@
     const start = input.selectionStart ?? text.length;
     const end = input.selectionEnd ?? text.length;
     streak = null;
-    text = `${text.slice(0, start)}${parts.title}${text.slice(end)}`.slice(0, MAX_TITLE);
+    text = `${text.slice(0, start)}${parts.title}${text.slice(end)}`;
     if (parts.notes) {
       notes = notes ? `${notes}\n${parts.notes}` : parts.notes;
       notesOpen = true;
     }
   }
 
-  // Clicking away: saves a Quick edit, closes an add box. The box's own chips keep the focus where
+  // Clicking away: asks first when there is unsaved text, else closes. The box's own chips keep the focus where
   // it is (see `keepFocus`), and a picker open from it is part of it.
   function onfocusout(e: FocusEvent) {
     const to = e.relatedTarget;
     if (to instanceof Node && root?.contains(to)) return;
     setTimeout(() => {
-      if (cancelled || busy || pickerOpen || !root?.isConnected) return;
+      if (!leaveOnBlur || cancelled || busy || pickerOpen || !root?.isConnected) return;
       const now = document.activeElement;
       if (now && root.contains(now)) return;
       // The Task sheet is itself the dialog and editor popup, so with `titleOnly` it is not a picker.
       const popups = titleOnly ? '[role="menu"], [role="listbox"]' : '[role="menu"], [role="dialog"], [role="listbox"], [data-editor-popup]';
       if (now?.closest(popups)) return;
-      if (editing) void save();
-      else onclose('away');
+      if (leaveGuard.open) return;
+      void leave('away');
     }, 0);
   }
 
@@ -668,6 +769,7 @@
   const keepFocus = (e: Event) => e.preventDefault();
 
   onMount(() => {
+    if (!focusOnMount) return;
     void tick().then(() => {
       input?.focus();
       input?.setSelectionRange(text.length, text.length);
@@ -688,12 +790,12 @@
   class={titleOnly ? 'min-w-0 flex-1' : 'rounded-md bg-surface px-2.5 py-2 shadow-pop ' + cls}
 >
   <div
-    class="grid items-center gap-x-2 {titleOnly
+    class="grid gap-x-2 {titleOnly ? 'items-center' : 'items-start'} {titleOnly
       ? 'grid-cols-[1fr]'
       : 'grid-cols-[26px_1fr] phone:grid-cols-[30px_1fr]'}"
   >
     {#if !titleOnly}
-      <span aria-hidden="true" class="pointer-events-none grid place-items-center">
+      <span aria-hidden="true" class="pointer-events-none grid h-[calc(1lh+6px)] place-items-center leading-[1.45]">
         <TaskCheckbox checked={false} label="New task" disabled />
       </span>
     {/if}
@@ -701,27 +803,27 @@
       <div
         bind:this={mirror}
         aria-hidden="true"
-        class="pointer-events-none absolute inset-0 overflow-hidden whitespace-pre text-transparent {fieldType}"
+        class="pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap text-transparent [overflow-wrap:anywhere] {maxHeight === null ? '' : '[scrollbar-gutter:stable]'} {fieldType}"
       >
         {#each segments as seg, i (i)}{#if seg.mark}<mark
               class="rounded-[4px] bg-[color-mix(in_oklch,var(--hue-todo)_20%,transparent)] text-transparent shadow-[0_0_0_2px_color-mix(in_oklch,var(--hue-todo)_20%,transparent)]"
               >{seg.text}</mark
             >{:else}{seg.text}{/if}{/each}
       </div>
-      <Input
-        bare
+      <AutoTextarea
+        data-bare=""
         bind:ref={input}
         bind:value={text}
         label={editing ? 'Task title' : placeholder}
         {placeholder}
-        maxlength={MAX_TITLE}
-        autocorrect="on"
+        {maxHeight}
+        {...{ autocorrect: 'on' }}
         spellcheck={spellcheck.on}
         role="combobox"
         aria-expanded={suggestions.length > 0}
         aria-controls="capture-lists"
         aria-activedescendant={suggestions.length > 0 ? `capture-list-${suggestIndex}` : undefined}
-        class="relative {fieldType}"
+        class="relative [overflow-wrap:anywhere] placeholder:text-faint! {fieldType}"
         {onkeydown}
         {onpaste}
         {onbeforeinput}
@@ -735,6 +837,11 @@
   </div>
 
   <div class={titleOnly ? '' : 'ml-[34px] phone:ml-[38px]'}>
+    <div role="status" aria-live="polite">
+      {#if limit.over}
+        <p class="pt-1 text-xs text-danger">Title limit: {limit.count} / {MAX_TITLE}</p>
+      {/if}
+    </div>
     {#if suggestions.length > 0}
       <div
         id="capture-lists"
@@ -896,8 +1003,8 @@
           shortcut="↵"
           variant="solid"
           hue="--hue-todo"
-          aria-disabled={!text.trim() || busy}
-          class={!text.trim() || busy ? 'opacity-50' : ''}
+          aria-disabled={!text.trim() || busy || blocked}
+          class={!text.trim() || busy || blocked ? 'opacity-50' : ''}
           onpointerdown={keepFocus}
           onclick={submitByTap}
         />
@@ -927,4 +1034,17 @@
   value={{ date: fields.date, time: fields.time, repeat: fields.repeat }}
   exclude={editing && task ? task.id : null}
   onchange={pickWhen}
+/>
+
+<UnsavedDialog
+  open={leaveGuard.open}
+  overSheet
+  title={editing ? 'Save changes?' : 'Add this task?'}
+  body={editing ? "You changed this Task and haven't saved it." : "This Task hasn't been added yet."}
+  saveLabel={editing ? 'Save' : 'Add'}
+  cancelLabel="Keep editing"
+  saveDisabled={blocked}
+  onsave={() => void dialogSave()}
+  ondiscard={dialogDiscard}
+  oncancel={dialogKeep}
 />

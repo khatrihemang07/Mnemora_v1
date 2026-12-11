@@ -1,6 +1,6 @@
 <!--
   WhenPicker: choose a Due date and time, compactly (about 420 x 280). A popover next to `anchor` on
-  desktop, a bottom Sheet on a phone. From the top: a "Type a date" field (`parse` reads it; the
+  desktop, the Date sheet (WhenSheet) on a phone. From the top: a "Type a date" field (`parse` reads it; the
   default is small, a fuller reader plugs in), quick days on the left with their weekday, and on the
   right a rolling five-week calendar that starts at this week (‹ › move five weeks, a tiny month
   label sits on the 1st, past days are disabled, today is ringed, days with Tasks carry a dot that
@@ -31,12 +31,12 @@
   import { moveFocus, type WeekStart } from './calendar';
   import IconButton from './IconButton.svelte';
   import Popover from './Popover.svelte';
-  import Sheet from './Sheet.svelte';
   import { type ParsedWhen, simpleWhenParser, type WhenParser } from './when-parse';
   import { buildGrid, dayText, pageForDate, quickDays } from './when-grid';
   import { formatHm, timeSuggestions } from './when-time';
   import { datesBetween, type RepeatRule, repeatLabel } from './when-repeat';
   import WhenRepeatPanel from './WhenRepeatPanel.svelte';
+  import WhenSheet from './WhenSheet.svelte';
 
   export interface WhenValue {
     /** `YYYY-MM-DD`, or null for no date. */
@@ -142,8 +142,9 @@
       panel = null;
     });
   });
+  // On a phone the Date sheet asks for its own range.
   $effect(() => {
-    if (open) onrange?.(grid.start, grid.end);
+    if (open && !viewport.isPhone) onrange?.(grid.start, grid.end);
   });
   const tabDate = $derived(
     value.date && value.date >= grid.start && value.date <= grid.end
@@ -480,9 +481,22 @@
 {/snippet}
 
 {#if viewport.isPhone}
-  <Sheet {open} {title} onclose={() => (open = false)} {restoreFocus} closable {guardEscape}>
-    {@render body()}
-  </Sheet>
+  <WhenSheet
+    bind:open
+    {value}
+    {today}
+    {now}
+    {weekStart}
+    {timeFormat}
+    {counts}
+    {onchange}
+    {onrange}
+    {parse}
+    {showTime}
+    {showRepeat}
+    {allowClear}
+    {restoreFocus}
+  />
 {:else}
   <Popover
     bind:open

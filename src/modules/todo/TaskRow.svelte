@@ -1,7 +1,7 @@
 <!--
   TaskRow: one Task in a list: the diamond to tick it (its ring shows the Priority), then its title
   (inline Markdown, wrapping, never cut) and, under it, the first line of its notes, then a meta line
-  with its date and time (Today teal, Overdue red; a time already behind us red), its Repeat, the
+  with its date and time (Today green, Tomorrow amber, the week ahead violet, Overdue red, as the Task sheet's When row; a time already behind us red), its Repeat, the
   Checklist progress "1/3" and the number of comments. Clicking the title (or Enter on it) opens the
   Task sheet. On hover (not on a phone) ☀ Today and 📅 When… sit beside ⋯. The menu (⋯, right-click,
   long-press on a phone) holds Open, Quick edit (E: the row becomes the capture box), When…, Priority…, Move to list…,
@@ -45,7 +45,7 @@
   import CaptureBox from './CaptureBox.svelte';
   import { claimGesture } from '../../lib/pager-guard';
   import { todoClock } from './clock.svelte';
-  import { closedTime, isOverdue, nextText, rowDateLabel, taskRepeat, timePassed } from './dates';
+  import { closedTime, isOverdue, nextText, taskRepeat, timePassed, WHEN_TONE_TEXT, whenLook } from './dates';
   import ListGlyph from './ListGlyph.svelte';
   import ListPicker from './ListPicker.svelte';
   import { drag } from './drag.svelte';
@@ -318,7 +318,7 @@
     onclick={(e) => !window.getSelection()?.toString() && !(e.target as Element).closest('a') && openSheet()}
   >
     <span
-      class="font-content leading-[1.45] [overflow-wrap:anywhere] {isOpen ? '' : wont ? 'text-faint line-through' : 'text-muted line-through'}"
+      class="line-clamp-4 font-content leading-[1.45] [overflow-wrap:anywhere] {isOpen ? '' : wont ? 'text-faint line-through' : 'text-muted line-through'}"
     >
       <MarkdownInline source={task.title} {marks} {lit} />
     </span>
@@ -335,14 +335,10 @@
     {#if showDate || showTime || closed || repeat || occurrence || steps || task.comment_count > 0}
       <div class="mt-px flex flex-wrap items-center gap-x-2.5 text-xs text-faint">
         {#if showDate && task.due_date}
-          <span
-            class="inline-flex items-center gap-1 {overdue
-              ? 'text-danger'
-              : task.due_date === todoClock.today
-                ? 'text-hue-todo'
-                : ''}"
-          >
-            <Calendar class="size-3" />{rowDateLabel(task.due_date, todoClock.today)}
+          {@const look = whenLook(task.due_date, todoClock.today)}
+          <!-- The same words and colours as the Task sheet's When row. -->
+          <span class="inline-flex items-center gap-1 {look.tone === 'far' ? '' : WHEN_TONE_TEXT[look.tone]}">
+            <Calendar class="size-3" />{look.label}
           </span>
         {/if}
         {#if showTime && task.due_time}

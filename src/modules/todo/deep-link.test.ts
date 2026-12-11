@@ -14,7 +14,7 @@ vi.mock('../../lib/router/url-param', () => ({
   },
 }));
 
-import { openTodoLink, parseTodoLink } from './deep-link';
+import { openTodoLink, parseTodoLink, taskLink } from './deep-link';
 import { todoNav } from './nav.svelte';
 import { DEFAULT_VIEW } from './views';
 
@@ -57,5 +57,12 @@ describe('openTodoLink', () => {
     params.task = 'T1';
     expect(openTodoLink(new URL('mnemora://todo?view=today'))).toBe('/todo');
     expect(params.deleted).toEqual(['task']);
+  });
+});
+
+describe('taskLink', () => {
+  it('is a link parseTodoLink reads back', () => {
+    expect(taskLink('t 1')).toBe('mnemora://todo?task=t%201');
+    expect(parseTodoLink(new URL(taskLink('t 1')))).toEqual({ view: null, task: 't 1' });
   });
 });

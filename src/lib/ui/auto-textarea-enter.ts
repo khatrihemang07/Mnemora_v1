@@ -10,3 +10,16 @@ export function enterBreaksLine(opts: {
 }): boolean {
   return opts.enterBreaks || (opts.multiline && opts.shiftKey);
 }
+
+/**
+ * The height an AutoTextarea takes for its text: the whole text, or with a `maxHeight` cap no more
+ * than that, in which case the field scrolls inside instead of growing.
+ */
+export function fitHeight(
+  contentHeight: number,
+  maxHeight: number | null,
+): { height: number; scrolls: boolean } {
+  if (maxHeight === null || contentHeight <= maxHeight)
+    return { height: contentHeight, scrolls: false };
+  return { height: maxHeight, scrolls: true };
+}
