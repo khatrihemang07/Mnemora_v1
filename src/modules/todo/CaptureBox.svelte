@@ -1028,7 +1028,7 @@
   open={leaveGuard.open}
   overSheet
   title={editing ? 'Save changes?' : 'Add this task?'}
-  body={editing ? 'You changed this Task and haven't saved it.' : 'This Task hasn't been added yet.'}
+  body={editing ? "You changed this Task and haven't saved it." : "This Task hasn't been added yet."}
   saveLabel={editing ? 'Save' : 'Add'}
   cancelLabel="Keep editing"
   saveDisabled={blocked}
