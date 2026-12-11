@@ -744,7 +744,7 @@
         variant="ghost"
         size="lg"
         disabled={!savable}
-        class={savable ? 'text-hue-todo' : 'text-faint'}
+        class={savable ? 'text-hue-todo!' : 'text-faint!'}
         onmousedown={keepFocus}
         onclick={() => void saveEdit()}
       >
@@ -835,7 +835,8 @@
         class="flex min-h-13 w-full cursor-pointer items-center gap-4 rounded-md border border-line bg-surface-2 px-4 text-left text-md text-ink shadow-card
           transition-colors duration-(--dur) ease-out active:bg-active disabled:cursor-default disabled:opacity-60"
       >
-        <Flag class="size-5 shrink-0 {PRIORITY_TEXT[stored.priority - 1] ?? ''}" style="fill: currentColor" />
+        <!-- Lucide sets fill="none" on the path itself, so the fill must target the path. -->
+        <Flag class="size-5 shrink-0 [&_path]:[fill:currentColor] {PRIORITY_TEXT[stored.priority - 1] ?? ''}" />
         <span class="font-content">{PRIORITY_NAMES[stored.priority]}</span>
       </button>
     {/if}

@@ -204,7 +204,7 @@
         menuFor = null;
         if (c) void deleteCommentWithUndo(c);
       }}
-      class="{menuRow} text-danger"
+      class={menuRow.replace('text-ink', 'text-danger')}
     >
       <Trash2 class="size-6" /><span>Delete</span>
     </button>

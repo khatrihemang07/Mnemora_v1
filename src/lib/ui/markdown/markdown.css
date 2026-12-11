@@ -17,6 +17,17 @@
 .md .cm-content {
   white-space: break-spaces;
 }
+/*
+ * The same blocked base theme also styles CodeMirror's widget buffers: the empty <img> it puts beside
+ * every widget (a Checklist box). Without this, Tailwind's preflight makes them block images and each
+ * box lands on a line of its own, above its text.
+ */
+.md .cm-widgetBuffer {
+  display: inline;
+  vertical-align: text-top;
+  width: 0;
+  height: 1em;
+}
 
 /* Blocks are separated by one gap, however many blank lines were typed. */
 .md-p,

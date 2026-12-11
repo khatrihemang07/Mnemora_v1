@@ -139,7 +139,17 @@
       rings,
     ),
   );
+  // The rows exist only after the first render; until then the sheet falls back to 75%. A new function
+  // once they are laid out (and after the fonts settle) makes the sheet measure the real week again.
+  let laidOut = $state(0);
+  $effect(() => {
+    if (!body || !footerEl) return;
+    const frame = requestAnimationFrame(() => (laidOut += 1));
+    void document.fonts?.ready.then(() => (laidOut += 1));
+    return () => cancelAnimationFrame(frame);
+  });
   const openHeight = $derived.by(() => {
+    void laidOut;
     const index = weekIndex;
     return (viewportH: number): number => {
       const row = body?.querySelectorAll<HTMLElement>('[data-week]')[index];
