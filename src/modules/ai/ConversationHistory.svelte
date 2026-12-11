@@ -20,9 +20,11 @@
     onpick: (id: string) => void;
     /** Starts a new one. Shown on a phone, where the header has no New button of its own. */
     onnew?: () => void;
+    /** The list scrolls on its own (the desktop popover). Off in a phone Sheet, whose own scroll carries it. */
+    scroll?: boolean;
   }
 
-  let { currentId, onpick, onnew }: Props = $props();
+  let { currentId, onpick, onnew, scroll = true }: Props = $props();
 
   let query = $state('');
   let searchRef = $state<HTMLInputElement | null>(null);
@@ -36,7 +38,7 @@
 <div class="flex min-h-0 flex-col gap-3">
   <Input class="shrink-0" bind:value={query} bind:ref={searchRef} label="Search Conversations" placeholder="Search Conversations…" />
 
-  <div class="flex min-h-0 flex-col gap-3 overflow-y-auto">
+  <div class="flex min-h-0 flex-col gap-3 {scroll ? 'overflow-y-auto' : ''}">
     {#if history.isError}
       <ErrorBanner error={history.error} onretry={() => void history.refetch()} />
     {:else if history.isPending}

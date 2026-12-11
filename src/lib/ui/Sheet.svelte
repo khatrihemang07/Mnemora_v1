@@ -153,12 +153,16 @@
   });
 
   const clear = $derived(kb > 0 ? '0px' : 'env(safe-area-inset-bottom)');
-  const phoneSheetStyle = $derived(
+  // Pinned: the sheet starts where the cap strip ends (`--cap-h`, measured by the engine, at least the
+  // status bar), the same top a sheet scrolled to full has.
+  const sheetMarginTop = $derived(pinFull ? 'var(--cap-h, env(safe-area-inset-top))' : undefined);
+  const sheetHeight = $derived(pinFull ? `calc(100% - var(--cap-h, env(safe-area-inset-top)) - ${kb}px)` : undefined);
+  const sheetPadBottom = $derived(
     pinFull
-      ? `margin-top: env(safe-area-inset-top); height: calc(100% - env(safe-area-inset-top) - ${kb}px); overflow-y: auto; padding-bottom: ${footer ? '0px' : clear};`
-      : `padding-bottom: calc(${footer ? '0px' : bare ? clear : `calc(0.75rem + ${clear})`} + ${kb}px);`,
+      ? footer ? '0px' : clear
+      : `calc(${footer ? '0px' : bare ? clear : `calc(0.75rem + ${clear})`} + ${kb}px)`,
   );
-  const desktopStyle = $derived(`padding-bottom: ${bare ? 'env(safe-area-inset-bottom)' : 'calc(0.75rem + env(safe-area-inset-bottom))'};`);
+  const desktopPadBottom = $derived(bare ? 'env(safe-area-inset-bottom)' : 'calc(0.75rem + env(safe-area-inset-bottom))');
   const gripClass = 'h-1 w-9 rounded-full bg-[color-mix(in_oklch,var(--ink)_20%,transparent)]';
   const sidePad = 'pr-[calc(0.75rem+env(safe-area-inset-right))] pl-[calc(0.75rem+env(safe-area-inset-left))]';
 </script>
@@ -214,7 +218,7 @@
         e.preventDefault();
         restoreFocus();
       }}
-      style={phone ? `--kb: ${kb}px;` : desktopStyle}
+      style={phone ? `--kb: ${kb}px;` : `padding-bottom: ${desktopPadBottom};`}
       class={phone
         ? 'fixed inset-0 z-50 overflow-y-auto overscroll-contain outline-none [overflow-anchor:none] [scroll-snap-type:y_mandatory] data-pinned:[scroll-snap-type:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
         : `fixed inset-x-0 bottom-0 z-50 max-h-[90dvh] overflow-y-auto overscroll-contain rounded-t-lg bg-pop shadow-pop outline-none
@@ -235,8 +239,11 @@
         ></div>
         <section
           bind:this={sheetEl}
-          style={phoneSheetStyle}
-          class="relative rounded-t-lg bg-pop shadow-pop [scroll-snap-align:start]
+          style:margin-top={sheetMarginTop}
+          style:height={sheetHeight}
+          style:overflow-y={pinFull ? 'auto' : undefined}
+          style:padding-bottom={sheetPadBottom}
+          class="relative rounded-t-lg bg-pop shadow-[var(--elev-pop),0_100vh_0_0_var(--pop)] [scroll-snap-align:start]
             {bare ? '' : `pt-3 ${sidePad}`}"
         >
           <div
@@ -256,7 +263,7 @@
           {@render titleRow()}
           {@render children()}
           {#if footer}
-            <div class="sticky z-[4] bg-pop pb-[var(--clear)]" style="bottom: {kb}px; --clear: {clear};">
+            <div class="sticky z-[4] bg-pop pb-[var(--clear)]" style:bottom="{kb}px" style:--clear={clear}>
               {@render footer()}
             </div>
           {/if}

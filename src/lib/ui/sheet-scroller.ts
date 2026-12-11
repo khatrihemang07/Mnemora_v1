@@ -57,6 +57,8 @@ const MOUSE_DRAG_PX = 5;
 const MOUSE_COAST_MS = 220;
 const MOUSE_FLICK_PX_PER_MS = 0.15;
 /** Without `scrollend` a scroll is taken as finished after this long. */
+/** The compact bar shows once the sheet's top is above this share of the cap's height. */
+const CAP_SHOW_FRACTION = 0.5;
 const SETTLE_FALLBACK_MS = 160;
 /** How long the opening animation is given before the sheet counts as open. */
 const OPENING_MS = 700;
@@ -109,6 +111,7 @@ export function createSheetScroller(p: SheetParts, o: SheetScrollerOptions): She
     const capH = capHeight();
     cap.style.marginBottom = `${-capH}px`;
     sheet.style.scrollMarginTop = `${capH}px`;
+    sheet.style.setProperty('--cap-h', `${capH}px`);
     const kb = o.kb();
     const old = openH;
     openH =
@@ -123,7 +126,9 @@ export function createSheetScroller(p: SheetParts, o: SheetScrollerOptions): She
   function frame() {
     scrim.style.opacity = String(pinned ? 1 : scrimOpacity(v(), openH));
     // The compact bar shows once the sheet's top has scrolled under the top edge.
-    const shown = !pinned && sheet.getBoundingClientRect().top <= 0.5;
+    // It fades in once the sheet has risen past its resting top at full (`capH`), before the header can reach the status bar.
+    const shown =
+      !pinned && sheet.getBoundingClientRect().top <= capHeight() * CAP_SHOW_FRACTION + 0.5;
     cap.style.opacity = shown ? '1' : '0';
     cap.style.pointerEvents = shown ? 'auto' : 'none';
     cap.toggleAttribute('inert', !shown);
