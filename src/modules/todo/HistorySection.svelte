@@ -1,6 +1,7 @@
 <!--
   HistorySection: what happened to a Task: its Activity rows, as readable lines from Rust ("Due date Thu 22 Oct → Fri
-  23 Oct"). The latest line shows; "Show all N" unfolds the rest. Read-only.
+  23 Oct"). The latest line shows; "Show all N" unfolds the rest. Read-only. `plain` is the phone's History
+  sheet: no heading and every line.
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
@@ -13,7 +14,7 @@
   import { todoPrefs } from './prefs.svelte';
   import { historyQuery } from './queries';
 
-  let { taskId }: { taskId: string } = $props();
+  let { taskId, plain = false }: { taskId: string; plain?: boolean } = $props();
 
   // An emoji glyph is wider than its advance and runs into the word after it: give it room.
   const EMOJI = /(\p{Extended_Pictographic}\uFE0F?)/u;
@@ -23,10 +24,11 @@
   const options = createQuery(() => optionsQuery);
   const lines = $derived(history.data?.days.flatMap((d) => d.rows) ?? []);
   let all = $state(false);
-  const shown = $derived(all ? lines : lines.slice(0, 1));
+  const shown = $derived(all || plain ? lines : lines.slice(0, 1));
 </script>
 
 <section aria-label="History" class="flex flex-col gap-0.5">
+  {#if !plain}
   <h3 class="mb-0.5 flex items-center gap-1.5 text-[0.69rem] font-semibold tracking-[0.07em] text-faint uppercase">
     <HistoryIcon class="size-3.5" />History
     {#if lines.length > 1}
@@ -39,6 +41,7 @@
       </button>
     {/if}
   </h3>
+  {/if}
   {#each shown as line (line.key)}
     {@const Icon = kindIcon(line.item.module, line.kind)}
     {@const tags = originText(line)}

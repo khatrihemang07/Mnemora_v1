@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   closedTime,
+  commentStamp,
+  createdStamp,
   isOverdue,
   landedIn,
   localNow,
@@ -96,6 +98,26 @@ describe('messages', () => {
     const at = new Date(2026, 9, 21, 9, 12).getTime();
     expect(closedTime(at, '24h')).toBe('09:12');
     expect(closedTime(at, '12h')).toBe('9:12 AM');
+  });
+});
+
+describe('commentStamp', () => {
+  const at = (y: number, m: number, d: number, h: number, min: number) =>
+    new Date(y, m - 1, d, h, min).getTime();
+
+  it('puts a comma between the day and the time', () => {
+    expect(commentStamp(at(2026, 10, 21, 17, 26), TODAY, '12h')).toBe('Today, 5:26 PM');
+    expect(commentStamp(at(2026, 10, 14, 8, 0), TODAY, '24h')).toBe('14 Oct, 08:00');
+  });
+});
+
+describe('createdStamp', () => {
+  const at = (y: number, m: number, d: number, h: number, min: number) =>
+    new Date(y, m - 1, d, h, min).getTime();
+
+  it('is the date, never Today, then the time', () => {
+    expect(createdStamp(at(2026, 10, 21, 12, 31), TODAY, '24h')).toBe('21 Oct, 12:31');
+    expect(createdStamp(at(2025, 12, 11, 17, 5), TODAY, '12h')).toBe('11 Dec 2025, 5:05 PM');
   });
 });
 

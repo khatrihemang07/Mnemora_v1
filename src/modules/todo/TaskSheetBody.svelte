@@ -10,7 +10,8 @@
   leaving with changes asks. On a desktop the box sits in place with a border and Cancel / Save under it.
 
   On a phone the sheet is a stack of rounded cards (header row: List › and ⋯; title; Notes cut to four lines;
-  When; Priority once set; chips for what is unset; a folding Comments row), with the compact bar (`bar()`,
+  When; Priority once set; chips for what is unset; a folding Comments row that opens the Comments sheet; ⋯ opens the
+  TaskMenuSheet, with Created, History and the Repeat actions), with the compact bar (`bar()`,
   for Sheet's `cap`) and the pinned "Add a comment" box (`addComment()`, for its `footer`) drawn by TaskSheet.
   The title or the notes open the full-screen "Edit task" view (← · Edit task · Save; the title card, then
   the Notes filling the space above the keyboard) with the cursor where it was tapped. Title and notes save
@@ -29,7 +30,6 @@
   import Flag from '~icons/lucide/flag';
   import Inbox from '~icons/lucide/inbox';
   import Repeat from '~icons/lucide/repeat';
-  import SquarePen from '~icons/lucide/square-pen';
   import StickyNote from '~icons/lucide/sticky-note';
   import SkipForward from '~icons/lucide/skip-forward';
   import Trash2 from '~icons/lucide/trash-2';
@@ -56,16 +56,19 @@
   import Menu, { type MenuItem } from '../../lib/ui/Menu.svelte';
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import TaskCheckbox from '../../lib/ui/TaskCheckbox.svelte';
-  import { notifyError } from '../../lib/ui/toast';
+  import { notify, notifyError } from '../../lib/ui/toast';
   import { todoClock } from './clock.svelte';
   import { plainTitle } from './notes';
   import { titleMaxHeight, titleSavable } from './capture';
   import CaptureBox from './CaptureBox.svelte';
   import CommentsSection from './CommentsSection.svelte';
+  import CommentsSheet from './CommentsSheet.svelte';
   import TaskCommentsFold from './TaskCommentsFold.svelte';
   import TaskNotesCard from './TaskNotesCard.svelte';
-  import { isOverdue, stampLabel, taskRepeat, WHEN_TONE_TEXT, whenChipLabel, whenLook } from './dates';
+  import { createdStamp, isOverdue, stampLabel, taskRepeat, WHEN_TONE_TEXT, whenChipLabel, whenLook } from './dates';
   import HistorySection from './HistorySection.svelte';
+  import { taskLink } from './deep-link';
+  import TaskMenuSheet from './TaskMenuSheet.svelte';
   import ListGlyph from './ListGlyph.svelte';
   import ListPicker from './ListPicker.svelte';
   import { nextDue } from '../../lib/ui/when-repeat';
@@ -431,10 +434,12 @@
   let whenChip = $state<HTMLButtonElement | null>(null);
   let priorityChip = $state<HTMLButtonElement | null>(null);
   let moreButton = $state<HTMLButtonElement | null>(null);
-  /** The ⋯ the phone's menu hangs off: the header's or the compact bar's. */
-  let phoneMore = $state<HTMLElement | null>(null);
+  /** The phone's ⋯ menu sheet (from the header's ⋯ and the compact bar's). */
+  let phoneMenuOpen = $state(false);
   let commentsMode = $state<CommentsMode>('folded');
-  let fold = $state<ReturnType<typeof TaskCommentsFold> | null>(null);
+  /** The phone's Comments sheet, and whether it opens with the cursor in the composer. */
+  let commentsOpen = $state(false);
+  let commentsFocus = $state(false);
   /** The title card has scrolled off the top: the compact bar shows. */
   let titleGone = $state(false);
   let titleSentinel = $state<HTMLElement | null>(null);
@@ -444,9 +449,6 @@
   let menuOpen = $state(false);
 
   const items = $derived<MenuItem[]>([
-    ...(viewport.isPhone
-      ? [{ label: 'Edit task', icon: SquarePen, onselect: () => void openEdit('title') }]
-      : []),
     ...(skipTo
       ? [
           {
@@ -470,7 +472,7 @@
       label: 'Delete',
       icon: Trash2,
       danger: true,
-      separatorBefore: isOpen || viewport.isPhone,
+      separatorBefore: isOpen,
       onselect: () => void remove(),
     },
   ]);
@@ -487,15 +489,26 @@
       tone: checkboxTone,
       label: isOpen ? 'Complete this Task' : 'Reopen this Task',
       onchange: () => void toggleDone(),
-      onmore: (button: HTMLElement) => {
-        phoneMore = button;
-        menuOpen = true;
-      },
+      onmore: () => (phoneMenuOpen = true),
     };
   }
-  /** The pinned "Add a comment" box: opens the comments with the cursor in the composer. */
+  /** The pinned "Add a comment" box: opens the Comments sheet with the cursor in the composer. */
   export function addComment() {
-    fold?.composeComment();
+    openComments(true);
+  }
+  function openComments(focus: boolean) {
+    commentsFocus = focus;
+    commentsOpen = true;
+  }
+
+  /** "Copy link to task": the link goes on the clipboard. */
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(taskLink(id));
+      notify('Link copied');
+    } catch {
+      notifyError("Couldn't copy the link");
+    }
   }
 
   // The compact bar fades in once the title card has scrolled under the top edge (a sentinel under the card).
@@ -759,10 +772,7 @@
         icon={Ellipsis}
         label="Task actions"
         class="size-11"
-        onclick={(e) => {
-          phoneMore = e.currentTarget;
-          menuOpen = true;
-        }}
+        onclick={() => (phoneMenuOpen = true)}
       />
     </div>
 
@@ -860,7 +870,7 @@
       />
     {/if}
 
-    <TaskCommentsFold bind:this={fold} taskId={id} bind:mode={commentsMode} />
+    <TaskCommentsFold taskId={id} bind:mode={commentsMode} onopen={openComments} />
   </div>
 {:else}
   <div bind:this={sheetRoot} data-task-sheet class="flex flex-col gap-3 px-4 pt-3 pb-3.5">
@@ -968,7 +978,34 @@
     ondiscard={dialogDiscard}
     oncancel={dialogKeep}
   />
-  <Menu bind:open={menuOpen} anchor={phoneMore ?? moreButton} {items} label="Task actions" side="top" />
+  {#if viewport.isPhone}
+    <TaskMenuSheet
+      open={phoneMenuOpen}
+      taskId={id}
+      created={createdStamp(stored.created_at, todoClock.today, todoPrefs.timeFormat)}
+      done={footerDone}
+      {isOpen}
+      repeating={repeat !== null}
+      skipTo={skipTo ? nextText(skipTo, todoClock.today) : null}
+      onclose={() => (phoneMenuOpen = false)}
+      onedit={() => void openEdit('title')}
+      oncompleteone={() => void toggleDone()}
+      onskip={() => void skipRepeating(current)}
+      onstop={() => void setTaskWhen(current, stored.due_date, stored.due_time, null)}
+      onwont={() => void wontDoTask(current)}
+      oncopy={() => void copyLink()}
+      ondelete={() => void remove()}
+    />
+    <CommentsSheet
+      open={commentsOpen}
+      taskId={id}
+      taskTitle={plainTitle(title)}
+      focus={commentsFocus}
+      onclose={() => (commentsOpen = false)}
+    />
+  {:else}
+    <Menu bind:open={menuOpen} anchor={moreButton} {items} label="Task actions" side="top" />
+  {/if}
   <ListPicker
     bind:open={listOpen}
     anchor={listChip}

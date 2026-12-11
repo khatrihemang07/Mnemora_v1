@@ -29,5 +29,5 @@ export function commentsSummary<T extends { created_at: number }>(
   return { count: comments.length, newest, showAll: comments.length > 1 };
 }
 
-/** How much of the Comments the phone sheet shows: folded, the newest one, or all with the composer. */
-export type CommentsMode = 'folded' | 'newest' | 'all';
+/** How much of the Comments the phone Task sheet shows in place: folded, or the newest one (all of them are in the Comments sheet). */
+export type CommentsMode = 'folded' | 'newest';

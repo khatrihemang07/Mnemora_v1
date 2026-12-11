@@ -13,22 +13,14 @@
   import Pencil from '~icons/lucide/pencil';
   import Trash2 from '~icons/lucide/trash-2';
   import type { Comment } from '../../lib/ipc/bindings';
-  import { IpcError } from '../../lib/ipc/unwrap';
   import IconButton from '../../lib/ui/IconButton.svelte';
   import AutoTextarea from '../../lib/ui/AutoTextarea.svelte';
   import MarkdownInline from '../../lib/ui/MarkdownInline.svelte';
-  import { notifyError, notifyUndo } from '../../lib/ui/toast';
   import { stampLabel } from './dates';
   import { todoClock } from './clock.svelte';
   import { todoPrefs } from './prefs.svelte';
-  import {
-    addComment,
-    commentsQuery,
-    deleteComment,
-    editComment,
-    invalidateTodo,
-    restoreComment,
-  } from './queries';
+  import { deleteCommentWithUndo, postComment, saveCommentEdit } from './comment-actions';
+  import { commentsQuery } from './queries';
 
   let { taskId, hideHeading = false }: { taskId: string; hideHeading?: boolean } = $props();
 
@@ -47,18 +39,10 @@
   let editText = $state('');
   let editField = $state<HTMLTextAreaElement | null>(null);
 
-  const reason = (e: unknown, fallback: string) => (e instanceof IpcError ? e.message : fallback);
-
   async function post() {
     const body = draft.trim();
     if (!body) return;
-    try {
-      await addComment(taskId, body);
-      draft = '';
-    } catch (e) {
-      notifyError(reason(e, "Couldn't add the comment"));
-    }
-    void invalidateTodo();
+    if (await postComment(taskId, body)) draft = '';
   }
 
   async function startEdit(c: Comment) {
@@ -75,28 +59,7 @@
     const body = editText.trim();
     const was = list.find((c) => c.id === id);
     if (!body || body === was?.body) return;
-    try {
-      await editComment(id, body);
-    } catch (e) {
-      notifyError(reason(e, "Couldn't save the comment"));
-    }
-    void invalidateTodo();
-  }
-
-  async function remove(c: Comment) {
-    try {
-      await deleteComment(c.id);
-    } catch {
-      notifyError("Couldn't delete the comment");
-      return;
-    } finally {
-      void invalidateTodo();
-    }
-    notifyUndo('Comment deleted', () => {
-      restoreComment(c.id, true)
-        .catch(() => notifyError("Couldn't restore the comment"))
-        .finally(() => void invalidateTodo());
-    });
+    await saveCommentEdit(id, body);
   }
 
   /** The frame of a comment field, which grows with its text. */
@@ -137,7 +100,7 @@
         <div class="min-w-0 [overflow-wrap:anywhere] whitespace-pre-wrap"><MarkdownInline source={c.body} /></div>
         <div class="row-span-2 col-start-2 row-start-1 flex items-start gap-0.5">
           <IconButton icon={Pencil} label="Edit comment" size="xs" onclick={() => void startEdit(c)} class="{reveal} -mt-0.5" />
-          <IconButton icon={Trash2} label="Delete comment" size="xs" onclick={() => void remove(c)} class="{reveal} -mt-0.5" />
+          <IconButton icon={Trash2} label="Delete comment" size="xs" onclick={() => void deleteCommentWithUndo(c)} class="{reveal} -mt-0.5" />
         </div>
         <small class="text-[0.72rem] text-faint">
           {stampLabel(c.created_at, todoClock.today, todoPrefs.timeFormat)}{c.edited ? ' · edited' : ''}

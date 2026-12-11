@@ -9,12 +9,14 @@ import {
   maskDays,
   nextDue,
   ordinal,
+  phoneRepeatPresets,
   presetKey,
   preview,
   repeatLabel,
   repeatPresets,
   ruleProblem,
   settleRule,
+  shortRepeatLabel,
   stepDate,
   WEEKDAYS_MASK,
 } from './when-repeat';
@@ -176,5 +178,48 @@ describe('presets', () => {
     expect(presetKey(rule('month', 2))).toBeNull();
     expect(presetKey(rule('month', 1, 31))).toBe('month');
     expect(presetKey(null)).toBeNull();
+  });
+});
+
+describe('phoneRepeatPresets', () => {
+  // 11 December 2026 is a Friday.
+  const presets = phoneRepeatPresets('2026-12-11');
+
+  it('words five presets from the picked day', () => {
+    expect(presets.map((p) => p.label)).toEqual([
+      'Every day',
+      'Every week on Fri',
+      'Every weekday (Mon–Fri)',
+      'Every month on the 11th',
+      'Every year on Dec 11',
+    ]);
+  });
+
+  it('gives each preset the rule its key names', () => {
+    expect(presets.map((p) => p.key)).toEqual(['day', 'week', 'weekday', 'month', 'year']);
+    for (const p of presets) expect(presetKey(p.rule)).toBe(p.key);
+    expect(presets[2]?.rule.days).toBe(WEEKDAYS_MASK);
+  });
+});
+
+describe('shortRepeatLabel', () => {
+  const rule = (freq: RepeatRule['freq'], days: number | null = null, every = 1): RepeatRule => ({
+    freq,
+    every,
+    days,
+    mode: 'fixed',
+  });
+
+  it('is the chip text of a preset, from the day', () => {
+    expect(shortRepeatLabel(rule('day'), '2026-12-11')).toBe('Every day');
+    expect(shortRepeatLabel(rule('week'), '2026-12-11')).toBe('Every Fri');
+    expect(shortRepeatLabel(rule('week', WEEKDAYS_MASK), '2026-12-11')).toBe('Every weekday');
+    expect(shortRepeatLabel(rule('month'), '2026-12-11')).toBe('Every 11th');
+    expect(shortRepeatLabel(rule('year'), '2026-12-11')).toBe('Every Dec 11');
+  });
+
+  it('falls back to the full wording for a custom rule', () => {
+    expect(shortRepeatLabel(rule('day', null, 3), '2026-12-11')).toBe('Every 3 days');
+    expect(shortRepeatLabel(rule('week', 0b10, 2), '2026-12-11')).toBe('Every 2 weeks on Mon');
   });
 });

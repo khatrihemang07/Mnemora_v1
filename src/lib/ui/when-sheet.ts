@@ -1,0 +1,176 @@
+/**
+ * The phone Date sheet's model: the quick rows, the endless month list, the info and field texts and
+ * the opening height. Pure, so it is unit-tested; the sheet itself is WhenSheet.svelte. Dates are
+ * `YYYY-MM-DD`, times `HH:MM`.
+ */
+
+import type { TimeFormat } from '../time/format';
+import { addDays, parseYmd, type WeekStart } from './calendar';
+import type { WhenValue } from './WhenPicker.svelte';
+import { dayText, monthShort, type QuickDay, quickDays, weekStartOf } from './when-grid';
+import { shortRepeatLabel } from './when-repeat';
+import { formatHm } from './when-time';
+
+const MONTHS_LONG = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+/** How far past the opening week's bottom the sheet reaches, so the row is not touching the footer. */
+const OPEN_AIR_PX = 6;
+/** The tallest the Date sheet opens, as a share of the screen. */
+export const DATE_OPEN_MAX = 0.9;
+/** Months drawn at first, and added each time the end comes near. */
+export const FIRST_MONTHS = 3;
+
+export interface PhoneQuickRow {
+  key: QuickDay['key'] | 'none';
+  label: string;
+  /** The day it picks, or null for No date. */
+  date: string | null;
+  /** The weekday on the right; empty for No date. */
+  hint: string;
+}
+
+/**
+ * The quick rows: Today, Tomorrow, Weekend and Next week, each without the one that is the current
+ * pick, Weekend also without when it is the same day as Today or Tomorrow, then "No date" when the
+ * Task had a date (and clearing is allowed).
+ */
+export function phoneQuickRows(a: {
+  today: string;
+  weekStart: WeekStart;
+  picked: string | null;
+  hadDate: boolean;
+  allowClear: boolean;
+}): PhoneQuickRow[] {
+  const tomorrow = addDays(a.today, 1);
+  const rows: PhoneQuickRow[] = quickDays(a.today, a.weekStart)
+    .filter(
+      (q) =>
+        q.date !== a.picked &&
+        !(q.key === 'weekend' && (q.date === a.today || q.date === tomorrow)),
+    )
+    .map((q) => ({ key: q.key, label: q.label, date: q.date, hint: q.hint }));
+  if (a.hadDate && a.allowClear && a.picked !== null) {
+    rows.push({ key: 'none', label: 'No date', date: null, hint: '' });
+  }
+  return rows;
+}
+
+/** "January 2027" for `2027-01`. */
+export const monthTitle = (month: string): string => {
+  const [y, m] = parseYmd(`${month}-01`);
+  return `${MONTHS_LONG[m - 1] ?? ''} ${y}`;
+};
+
+export interface MonthBlock {
+  /** `YYYY-MM`. */
+  key: string;
+  /** "December 2026". */
+  title: string;
+  /** Weeks of seven cells in week order: a date, or null for a day outside the month or in the past. */
+  weeks: (string | null)[][];
+}
+
+/**
+ * `count` months from the one holding `today`. The first month's first week is the current week;
+ * days before today and days of the neighbouring months are blank, so each day is drawn once.
+ */
+export function endlessMonths(today: string, weekStart: WeekStart, count: number): MonthBlock[] {
+  const [y0, m0] = parseYmd(today);
+  const blocks: MonthBlock[] = [];
+  for (let i = 0; i < count; i++) {
+    const index = y0 * 12 + (m0 - 1) + i;
+    const y = Math.floor(index / 12);
+    const m = (index % 12) + 1;
+    const key = `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}`;
+    const first = `${key}-01`;
+    const next = `${y + Math.floor(m / 12)}-${String((m % 12) + 1).padStart(2, '0')}-01`;
+    const last = addDays(next, -1);
+    const weeks: (string | null)[][] = [];
+    for (
+      let from = weekStartOf(i === 0 ? today : first, weekStart);
+      from <= last;
+      from = addDays(from, 7)
+    ) {
+      weeks.push(
+        Array.from({ length: 7 }, (_, d) => {
+          const date = addDays(from, d);
+          return date.startsWith(key) && date >= today ? date : null;
+        }),
+      );
+    }
+    blocks.push({ key, title: monthTitle(key), weeks });
+  }
+  return blocks;
+}
+
+/** The line under the weekday letters: "Fri 11 Dec · 2 tasks", "Fri 11 Dec · No tasks", or "No date". */
+export function infoLine(date: string | null, today: string, count: number): string {
+  if (date === null) return 'No date';
+  const tasks = count > 0 ? `${count} ${count === 1 ? 'task' : 'tasks'}` : 'No tasks';
+  return `${dayText(date, today)} · ${tasks}`;
+}
+
+/** "12 Dec", with the year when it is not `today`'s year. */
+function dayMonth(date: string, today: string): string {
+  const [y, , d] = parseYmd(date);
+  const year = y === parseYmd(today)[0] ? '' : ` ${y}`;
+  return `${d} ${monthShort(date)}${year}`;
+}
+
+/** What the field shows for the pick: "12 Dec, every Fri at 9:30 PM". Empty with no date. */
+export function pickText(v: WhenValue, today: string, format: TimeFormat): string {
+  if (!v.date) return '';
+  const rule = v.repeat ? `, ${shortRepeatLabel(v.repeat, v.date).replace(/^Every/, 'every')}` : '';
+  const time = v.time ? ` at ${formatHm(v.time, format)}` : '';
+  return `${dayMonth(v.date, today)}${rule}${time}`;
+}
+
+/**
+ * Which row of the calendar the sheet opens through: the second one, or the one holding the second
+ * upcoming Repeat ring (the first when there is only one) when that is later. `weeks` are the rows
+ * as drawn, real dates only; `rings` are ascending. Never past the last row.
+ */
+export function openWeekIndex(weeks: string[][], rings: string[]): number {
+  const last = Math.max(0, weeks.length - 1);
+  let index = Math.min(1, last);
+  const ring = rings[1] ?? rings[0];
+  if (ring) {
+    const at = weeks.findIndex((w) => w.includes(ring));
+    if (at > index) index = at;
+  }
+  return Math.min(index, last);
+}
+
+/** The opening height in px: through the bottom of the chosen week and the footer, at most 90%. */
+export function dateOpenHeight(a: {
+  viewportH: number;
+  weekBottom: number;
+  footerH: number;
+}): number {
+  return Math.min(a.weekBottom + a.footerH + OPEN_AIR_PX, DATE_OPEN_MAX * a.viewportH);
+}
+
+/** Months of Task counts asked for at a time, so adding a month rarely changes the range. */
+const COUNT_STEP_MONTHS = 6;
+
+/** The range of days to load Task counts for while `monthCount` months are drawn: today to a round month end. */
+export function countsRange(today: string, monthCount: number): { from: string; to: string } {
+  const months = Math.ceil(monthCount / COUNT_STEP_MONTHS) * COUNT_STEP_MONTHS;
+  const [y, m] = parseYmd(today);
+  const index = y * 12 + (m - 1) + months;
+  const first = `${String(Math.floor(index / 12)).padStart(4, '0')}-${String((index % 12) + 1).padStart(2, '0')}-01`;
+  return { from: today, to: addDays(first, -1) };
+}

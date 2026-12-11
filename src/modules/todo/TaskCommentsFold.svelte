@@ -1,15 +1,14 @@
 <!--
   TaskCommentsFold: the phone Task sheet's Comments. A plain "Comments N" row with a chevron folds
   and unfolds; it starts folded. Unfolded it shows the newest comment as a card (three lines, its
-  time) and a centred accent "Show all". Until the Comments sheet exists, "Show all" (and a tap on the
-  card, or the pinned "Add a comment" box) opens the full list with its composer in place.
+  time) and a centred accent "Show all". "Show all" and a tap on the card ask the host (`onopen`) for
+  the Comments sheet; with no comments the heading opens it too, with the cursor in the composer.
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
   import ChevronDown from '~icons/lucide/chevron-down';
   import ChevronUp from '~icons/lucide/chevron-up';
   import MarkdownInline from '../../lib/ui/MarkdownInline.svelte';
-  import CommentsSection from './CommentsSection.svelte';
   import { todoClock } from './clock.svelte';
   import { stampLabel } from './dates';
   import { todoPrefs } from './prefs.svelte';
@@ -19,23 +18,17 @@
   interface Props {
     taskId: string;
     mode?: CommentsMode;
+    /** Open the Comments sheet; `focus` puts the cursor in its composer. */
+    onopen: (focus: boolean) => void;
   }
-  let { taskId, mode = $bindable('folded') }: Props = $props();
+  let { taskId, mode = $bindable('folded'), onopen }: Props = $props();
 
   const comments = createQuery(() => commentsQuery(taskId));
   const summary = $derived(commentsSummary(comments.data ?? []));
-  let section = $state<ReturnType<typeof CommentsSection> | null>(null);
-
-  /** Opens the full list and puts the cursor in its composer. */
-  export function composeComment() {
-    mode = 'all';
-    // The section mounts on this change; focus once it has.
-    queueMicrotask(() => requestAnimationFrame(() => section?.focusComposer()));
-  }
 
   function toggle() {
     if (mode !== 'folded') mode = 'folded';
-    else if (summary.count === 0) composeComment();
+    else if (summary.count === 0) onopen(true);
     else mode = 'newest';
   }
 </script>
@@ -54,7 +47,7 @@
   {#if mode === 'newest' && summary.newest}
     <button
       type="button"
-      onclick={() => (mode = 'all')}
+      onclick={() => onopen(false)}
       class="mb-0.5 block min-h-14 w-full cursor-pointer rounded-md border border-line bg-surface-2 p-4 text-left shadow-card"
     >
       <span class="line-clamp-3 block font-content text-base [overflow-wrap:anywhere] whitespace-pre-wrap">
@@ -67,15 +60,11 @@
     {#if summary.showAll}
       <button
         type="button"
-        onclick={() => (mode = 'all')}
+        onclick={() => onopen(false)}
         class="flex min-h-11 w-full cursor-pointer items-center justify-center rounded-md border border-line bg-surface-2 p-3 text-base font-medium text-accent shadow-card"
       >
         Show all
       </button>
     {/if}
-  {:else if mode === 'all'}
-    <div class="px-2">
-      <CommentsSection bind:this={section} {taskId} hideHeading />
-    </div>
   {/if}
 </section>

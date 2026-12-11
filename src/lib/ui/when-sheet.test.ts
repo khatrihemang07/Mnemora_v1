@@ -1,0 +1,229 @@
+import { describe, expect, it } from 'vitest';
+import {
+  countsRange,
+  dateOpenHeight,
+  endlessMonths,
+  infoLine,
+  monthTitle,
+  openWeekIndex,
+  phoneQuickRows,
+  pickText,
+} from './when-sheet';
+
+// 11 December 2026 is a Friday.
+const TODAY = '2026-12-11';
+
+describe('phoneQuickRows', () => {
+  // 9 December 2026 is a Wednesday.
+  const WED = '2026-12-09';
+  const keys = (picked: string | null, hadDate = true, today = WED) =>
+    phoneQuickRows({ today, weekStart: 'mon', picked, hadDate, allowClear: true }).map(
+      (r) => r.key,
+    );
+
+  it('offers the four days and No date when the Task has a date', () => {
+    expect(keys('2026-12-30')).toEqual(['today', 'tomorrow', 'weekend', 'next_week', 'none']);
+  });
+
+  it('hides the row that matches the pick', () => {
+    expect(keys(WED)).toEqual(['tomorrow', 'weekend', 'next_week', 'none']);
+    expect(keys('2026-12-10')).toEqual(['today', 'weekend', 'next_week', 'none']);
+  });
+
+  it('hides Weekend when it is Tomorrow (a Friday) or Today (a Saturday)', () => {
+    expect(keys(null, false, TODAY)).toEqual(['today', 'tomorrow', 'next_week']);
+    expect(keys(null, false, '2026-12-12')).toEqual(['today', 'tomorrow', 'next_week']);
+  });
+
+  it('shows No date only for a Task that has a date, and only when clearing is allowed', () => {
+    expect(keys('2026-12-30', false)).not.toContain('none');
+    const noClear = phoneQuickRows({
+      today: WED,
+      weekStart: 'mon',
+      picked: null,
+      hadDate: true,
+      allowClear: false,
+    });
+    expect(noClear.map((r) => r.key)).not.toContain('none');
+  });
+
+  it('shows the weekday on the right', () => {
+    const rows = phoneQuickRows({
+      today: WED,
+      weekStart: 'mon',
+      picked: null,
+      hadDate: false,
+      allowClear: true,
+    });
+    expect(rows.find((r) => r.key === 'next_week')).toMatchObject({
+      date: '2026-12-14',
+      hint: 'Mon',
+    });
+    expect(rows.find((r) => r.key === 'weekend')).toMatchObject({
+      date: '2026-12-12',
+      hint: 'Sat',
+    });
+  });
+});
+
+describe('endlessMonths', () => {
+  const months = endlessMonths(TODAY, 'mon', 3);
+
+  it('starts at the current week and leaves past days blank', () => {
+    expect(months[0]?.title).toBe('December 2026');
+    expect(months[0]?.weeks[0]).toEqual([
+      null,
+      null,
+      null,
+      null,
+      '2026-12-11',
+      '2026-12-12',
+      '2026-12-13',
+    ]);
+  });
+
+  it('puts each day in its own month only', () => {
+    expect(months).toHaveLength(3);
+    expect(months[1]?.title).toBe('January 2027');
+    expect(months[1]?.weeks[0]).toEqual([
+      null,
+      null,
+      null,
+      null,
+      '2027-01-01',
+      '2027-01-02',
+      '2027-01-03',
+    ]);
+    expect(months[0]?.weeks.at(-1)).toEqual([
+      '2026-12-28',
+      '2026-12-29',
+      '2026-12-30',
+      '2026-12-31',
+      null,
+      null,
+      null,
+    ]);
+  });
+
+  it('starts the week on Sunday when asked', () => {
+    expect(endlessMonths(TODAY, 'sun', 1)[0]?.weeks[0]).toEqual([
+      null,
+      null,
+      null,
+      null,
+      null,
+      '2026-12-11',
+      '2026-12-12',
+    ]);
+  });
+});
+
+describe('monthTitle', () => {
+  it('names the month and year', () => {
+    expect(monthTitle('2027-01')).toBe('January 2027');
+  });
+});
+
+describe('infoLine', () => {
+  it('names the day and counts its Tasks', () => {
+    expect(infoLine('2026-12-11', TODAY, 3)).toBe('Fri 11 Dec · 3 tasks');
+    expect(infoLine('2026-12-11', TODAY, 1)).toBe('Fri 11 Dec · 1 task');
+    expect(infoLine('2026-12-11', TODAY, 0)).toBe('Fri 11 Dec · No tasks');
+  });
+
+  it('says No date with none', () => {
+    expect(infoLine(null, TODAY, 0)).toBe('No date');
+  });
+});
+
+describe('pickText', () => {
+  const base = { date: '2026-12-12', time: null, repeat: null };
+  it('shows the day as "12 Dec"', () => {
+    expect(pickText(base, TODAY, '24h')).toBe('12 Dec');
+  });
+  it('adds the Repeat and the time', () => {
+    const rule = { freq: 'week' as const, every: 1, days: null, mode: 'fixed' as const };
+    expect(pickText({ ...base, repeat: rule, time: '09:30' }, TODAY, '24h')).toBe(
+      '12 Dec, every Sat at 09:30',
+    );
+    expect(pickText({ ...base, time: '21:30' }, TODAY, '12h')).toBe('12 Dec at 9:30 PM');
+  });
+  it('is empty with no date', () => {
+    expect(pickText({ date: null, time: null, repeat: null }, TODAY, '24h')).toBe('');
+  });
+});
+
+describe('openWeekIndex', () => {
+  // Rows of real dates, as the calendar draws them: week 0 is the current week.
+  const weeks = [
+    ['2026-12-11', '2026-12-12', '2026-12-13'],
+    [
+      '2026-12-14',
+      '2026-12-15',
+      '2026-12-16',
+      '2026-12-17',
+      '2026-12-18',
+      '2026-12-19',
+      '2026-12-20',
+    ],
+    [
+      '2026-12-21',
+      '2026-12-22',
+      '2026-12-23',
+      '2026-12-24',
+      '2026-12-25',
+      '2026-12-26',
+      '2026-12-27',
+    ],
+    ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31'],
+    [
+      '2027-01-04',
+      '2027-01-05',
+      '2027-01-06',
+      '2027-01-07',
+      '2027-01-08',
+      '2027-01-09',
+      '2027-01-10',
+    ],
+  ];
+
+  it('is the second week with no Repeat', () => {
+    expect(openWeekIndex(weeks, [])).toBe(1);
+  });
+
+  it('is the week holding the second ring', () => {
+    expect(openWeekIndex(weeks, ['2026-12-18', '2026-12-25', '2027-01-01'])).toBe(2);
+    expect(openWeekIndex(weeks, ['2026-12-18', '2027-01-08'])).toBe(4);
+  });
+
+  it('never goes before the second week', () => {
+    expect(openWeekIndex(weeks, ['2026-12-12', '2026-12-13'])).toBe(1);
+  });
+
+  it('uses the only ring there is', () => {
+    expect(openWeekIndex(weeks, ['2026-12-28'])).toBe(3);
+  });
+
+  it('stays inside the weeks that exist and ignores a ring that is not drawn', () => {
+    expect(openWeekIndex(weeks, ['2026-12-18', '2030-01-01'])).toBe(1);
+    expect(openWeekIndex([weeks[0] ?? []], [])).toBe(0);
+  });
+});
+
+describe('dateOpenHeight', () => {
+  it('reaches the week plus the footer and a little air', () => {
+    expect(dateOpenHeight({ viewportH: 800, weekBottom: 500, footerH: 150 })).toBe(656);
+  });
+
+  it('is capped at 90% of the screen', () => {
+    expect(dateOpenHeight({ viewportH: 800, weekBottom: 900, footerH: 150 })).toBe(720);
+  });
+});
+
+describe('countsRange', () => {
+  it('runs from today to the end of a six-month block', () => {
+    expect(countsRange(TODAY, 3)).toEqual({ from: TODAY, to: '2027-05-31' });
+    expect(countsRange(TODAY, 6)).toEqual({ from: TODAY, to: '2027-05-31' });
+    expect(countsRange(TODAY, 7)).toEqual({ from: TODAY, to: '2027-11-30' });
+  });
+});

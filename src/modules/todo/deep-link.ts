@@ -40,3 +40,6 @@ export function openTodoLink(url: URL): RoutePath {
   if (urlParam.get('task') !== null) urlParam.delete('task', true);
   return '/todo';
 }
+
+/** The link "Copy link to task" puts on the clipboard: it opens the Task in its sheet (`openTodoLink`). */
+export const taskLink = (id: string): string => `mnemora://todo?task=${encodeURIComponent(id)}`;

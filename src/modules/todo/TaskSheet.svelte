@@ -26,7 +26,7 @@
   {#if bar}<TaskCap {...bar} />{/if}
 {/snippet}
 
-<!-- A pill, not a field: tapping it opens the comments with the cursor in the composer. -->
+<!-- A pill, not a field: tapping it opens the Comments sheet with the cursor in the composer. -->
 {#snippet footer()}
   <div
     class="relative bg-pop px-2 pt-0.5 pb-3.5 before:pointer-events-none before:absolute before:inset-x-0 before:-top-4 before:h-4

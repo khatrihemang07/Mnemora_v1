@@ -82,15 +82,18 @@ A Task closed without being done. It is kept with the done Tasks, shown with a �
 _Avoid_: Cancelled, dismissed, archived
 
 **Comment**:
-A short, dated remark added to a Task, kept apart from its notes. On a repeating Task, comments belong to the current occurrence and stay with that occurrence once it is done.
+A short, dated remark added to a Task, kept apart from its notes. On a repeating Task, comments belong to the current occurrence and stay with that occurrence once it is done. On a phone the Comments sheet lists them as cards (each with its time and a ⋯ for Edit and Delete) above a composer where Enter adds a new line and Send posts.
 _Avoid_: Note, reply, message
 
 **History**:
 One Task's or Entry's Activity, from its creation to now. It cannot be edited. A Skip reads "Skipped (Thu → Sat)"; completing a repeating Task reads "Done (occurrence of 18 Oct)".
 _Avoid_: Log, audit trail
 
+**Task sheet ⋯ menu**:
+On a phone, the ⋯ of the Task sheet opens a sheet saying when the Task was created, then: Edit task; for a repeating Task, Complete this one, Skip to the next date and Stop repeating; Won't do; Copy link to task; View history (Created, Done and what happened); and, apart, Delete task. On a desktop ⋯ is a small menu with Skip or Won't do, and Delete.
+
 **Task sheet**:
-The centred sheet (a bottom sheet on a phone) that shows one Task: title, List, When and Priority, notes, Comments, History and when it was created and done. It has its own address, `/todo?task=‹id›`, and saves notes and the rest as you make them. On a phone it opens about 62% up the screen; swipe up to fill the screen, down to go back, and further down to close. The phone shows the Task as a stack of cards: the List (tap to move the Task) and ⋯, the title, the notes (four lines, "Show more") when there are any, When, Priority once set, chips for what is unset (Notes, Priority), and a folding Comments row, with "Add a comment" pinned at the bottom. Tapping the title or the notes opens the full-screen Edit task view, where the title and the notes save together with one Save; leaving with changes asks Save, Discard or Keep editing. Created and History live behind ⋯ on a phone.
+The centred sheet (a bottom sheet on a phone) that shows one Task: title, List, When and Priority, notes, Comments, History and when it was created and done. It has its own address, `/todo?task=‹id›`, and saves notes and the rest as you make them. On a phone it opens about 62% up the screen; swipe up to fill the screen, down to go back, and further down to close. The phone shows the Task as a stack of cards: the List (tap to move the Task) and ⋯, the title, the notes (four lines, "Show more") when there are any, When, Priority once set, chips for what is unset (Notes, Priority), and a folding Comments row, with "Add a comment" pinned at the bottom. Tapping the title or the notes opens the full-screen Edit task view, where the title and the notes save together with one Save; leaving with changes asks Save, Discard or Keep editing. Created and History live behind ⋯ on a phone: ⋯ opens the **Task sheet ⋯ menu** (see Comment and History), and the Comments row opens the Comments sheet.
 _Avoid_: Detail view, editor, modal
 
 **Open steps**:
@@ -110,7 +113,7 @@ An open Task whose Due date is before today. A Task due today is never Overdue, 
 _Avoid_: Late, missed
 
 **When picker**:
-The compact picker that sets a Task's Due date, time and Repeat: a typed field, quick days, a rolling five-week calendar from this week (days a Repeat lands on are ringed), and a Time and a Repeat chip whose panels float over the calendar. Past days cannot be picked.
+The picker that sets a Task's Due date, time and Repeat. On a desktop it is compact: a typed field, quick days, a rolling five-week calendar from this week (days a Repeat lands on are ringed), and a Time and a Repeat chip whose panels float over the calendar. On a phone it is the **Date sheet**: a typed field showing the pick, quick days as rows (the one you already picked is left out; "No date" appears when the Task has a date), and an endless calendar of months from this week. Nothing is applied until Save, and closing any other way changes nothing; a Task with no date opens with Today picked. A time ("Add time") and a Repeat (Every day, Every week on ‹weekday›, Every weekday, Every month on the ‹date›, Every year on ‹date›, or Custom…) sit pinned under the calendar as chips you can remove. Past days cannot be picked.
 _Avoid_: Date picker (that is the Journal's), scheduler
 
 **Capture box**:

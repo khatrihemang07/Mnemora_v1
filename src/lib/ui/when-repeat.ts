@@ -244,3 +244,40 @@ export function presetKey(rule: RepeatRule | null): string | null {
 /** "From the day it's done" is offered only with an interval, not chosen weekdays. */
 export const afterAllowed = (rule: RepeatRule): boolean =>
   !(rule.freq === 'week' && (rule.days ?? 0) !== 0);
+
+/**
+ * The phone Date sheet's Repeat presets, worded for the picked day: Every day, Every week on Fri,
+ * Every weekday (Mon–Fri), Every month on the 11th, Every year on Dec 11. Keys are `presetKey`'s.
+ */
+export function phoneRepeatPresets(date: string): RepeatPreset[] {
+  const d = parseYmd(date)[2];
+  return [
+    preset('day', 'Every day', 'day', 1, null),
+    preset('week', `Every week on ${DAY_NAMES[weekdayOf(date)]}`, 'week', 1, null),
+    preset('weekday', 'Every weekday (Mon–Fri)', 'week', 1, WEEKDAYS_MASK),
+    preset('month', `Every month on the ${ordinal(d)}`, 'month', 1, null),
+    preset('year', `Every year on ${monthShort(date)} ${d}`, 'year', 1, null),
+  ];
+}
+
+/**
+ * The Repeat chip's text on the phone Date sheet: "Every Fri", "Every 11th", "Every Dec 11" for a
+ * preset counted from `date`, the full `repeatLabel` for anything else.
+ */
+export function shortRepeatLabel(rule: RepeatRule, date: string): string {
+  const key = rule.mode === 'fixed' ? presetKey(rule) : null;
+  const d = parseYmd(date)[2];
+  switch (key) {
+    case 'day':
+    case 'weekday':
+      return repeatLabel(rule);
+    case 'week':
+      return `Every ${DAY_NAMES[weekdayOf(date)]}`;
+    case 'month':
+      return `Every ${ordinal(d)}`;
+    case 'year':
+      return `Every ${monthShort(date)} ${d}`;
+    default:
+      return repeatLabel(rule);
+  }
+}

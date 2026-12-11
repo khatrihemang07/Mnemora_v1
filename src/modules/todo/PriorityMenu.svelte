@@ -1,13 +1,13 @@
 <!--
   PriorityMenu: the four Priorities next to `anchor`: P1 red, P2 amber, P3 violet flags and "No
-  priority". A menu on desktop (the key 1 to 4 shows beside each), a bottom Sheet on a phone, where
-  the row's ⋯ button the menu would hang off is not shown. `current` is ticked; `onpick` gets 1 to 4.
+  priority". A menu on desktop (the key 1 to 4 shows beside each), a bottom Sheet on a phone with the four as equal square tiles (a filled flag and "P1"; the current one has a
+  stronger border and a lighter fill), where a tap applies and closes. `current` is ticked; `onpick` gets 1 to 4.
 -->
 <script lang="ts">
-  import Check from '~icons/lucide/check';
   import Flag from '~icons/lucide/flag';
   import Menu, { type MenuAnchor, type MenuItem } from '../../lib/ui/Menu.svelte';
   import Sheet from '../../lib/ui/Sheet.svelte';
+  import SheetHeading from '../../lib/ui/SheetHeading.svelte';
   import { viewport } from '../../lib/viewport.svelte';
   import { PRIORITY_NAMES } from './tasks';
 
@@ -21,6 +21,7 @@
   let { open = $bindable(), anchor, current, onpick, returnFocus = null }: Props = $props();
 
   const TONES = ['text-danger', 'text-warning', 'text-accent', 'text-faint'];
+  const TILE_BORDER = ['border-danger', 'border-warning', 'border-accent'];
 
   const items = $derived<MenuItem[]>(
     [1, 2, 3, 4].map((p) => ({
@@ -40,21 +41,25 @@
 </script>
 
 {#if viewport.isPhone}
-  <Sheet {open} title="Priority" onclose={() => (open = false)} closable>
-    <div class="flex flex-col" role="listbox" aria-label="Priority">
-      {#each items as item, i (item.label)}
-        <button
-          type="button"
-          role="option"
-          aria-selected={item.checked}
-          onclick={() => pick(i + 1)}
-          class="flex h-12 w-full cursor-pointer items-center gap-3 rounded-sm px-3 text-left text-ink transition-colors duration-(--dur) ease-out hover:bg-hover"
-        >
-          {#if item.icon}<item.icon class="size-5 shrink-0 {item.iconClass ?? ''}" />{/if}
-          <span class="flex-1">{item.label}</span>
-          {#if item.checked}<Check class="size-4 text-accent" />{/if}
-        </button>
-      {/each}
+  <Sheet {open} title="Priority" bare onclose={() => (open = false)}>
+    <div class="px-2 pt-5 pb-3">
+      <SheetHeading class="px-3.5">Priority</SheetHeading>
+      <div class="grid grid-cols-4 gap-3 px-3.5 pt-1 pb-4" role="listbox" aria-label="Priority">
+        {#each [1, 2, 3, 4] as p (p)}
+          <button
+            type="button"
+            role="option"
+            aria-selected={current === p}
+            aria-label={PRIORITY_NAMES[p]}
+            onclick={() => pick(p)}
+            class="flex aspect-[1/1.06] cursor-pointer flex-col items-center justify-center gap-2.5 rounded-lg border text-base text-ink transition-colors duration-(--dur) ease-out
+              {current === p ? 'border-2 bg-active ' + (p === 4 ? 'border-muted' : TILE_BORDER[p - 1]) : 'border-line-strong bg-surface-2 active:bg-active'}"
+          >
+            <Flag class="size-7 {TONES[p - 1]} {p === 4 ? '' : 'fill-current'}" />
+            <span>P{p}</span>
+          </button>
+        {/each}
+      </div>
     </div>
   </Sheet>
 {:else}

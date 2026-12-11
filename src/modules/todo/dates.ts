@@ -166,6 +166,18 @@ export function stampLabel(at: number, today: string, format: TimeFormat, time =
   return time ? `${day} ${formatHm(localTime(when), format)}` : day;
 }
 
+/** A Comment's time on its card: `Today, 5:26 PM`, `14 Oct, 08:00`. */
+export const commentStamp = (at: number, today: string, format: TimeFormat): string =>
+  `${stampLabel(at, today, format, false)}, ${closedTime(at, format)}`;
+
+/** When a Task was made, for the ⋯ menu: `11 Dec, 12:31` (with the year when it is not this year's). */
+export function createdStamp(at: number, today: string, format: TimeFormat): string {
+  const date = localDate(new Date(at));
+  const [y = 0, , d = 1] = date.split('-').map(Number);
+  const year = y === Number(today.slice(0, 4)) ? '' : ` ${y}`;
+  return `${d} ${monthShort(date)}${year}, ${closedTime(at, format)}`;
+}
+
 /** The When chip in the sheet: `Tomorrow · 09:00 · Every month`, or `When` while the Task has none. */
 export function whenChipLabel(
   task: Pick<
