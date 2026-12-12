@@ -195,8 +195,10 @@
       data-bare={autoFocus ? undefined : ''}
       onEscapeKeydown={(e) => guardEscape?.() && e.preventDefault()}
       onInteractOutside={(e) => {
-        // A toast's Undo is outside the sheet but never a reason to close it.
-        if (e.target instanceof Element && e.target.closest('[data-sonner-toast]')) e.preventDefault();
+        // A toast's Undo is outside the sheet but never a reason to close it, and neither is a phone
+        // menu (or the shield behind it, still there while it fades).
+        if (e.target instanceof Element && e.target.closest('[data-sonner-toast], [data-phone-menu]'))
+          e.preventDefault();
       }}
       onOpenAutoFocus={(e) => {
         opener = document.activeElement;

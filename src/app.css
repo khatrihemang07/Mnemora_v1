@@ -218,6 +218,43 @@ body[data-dragging] * {
   }
 }
 
+/* PhoneMenu unrolls from the chip or row it hangs above and fades out. Its shield stays, unseen, as long
+   as the fade, so a second tap cannot slip through. Zero under reduced motion (--dur). */
+[data-popover-content][data-phone-menu][data-state="open"] {
+  animation: menu-unroll calc(var(--dur) * 2) var(--ease) both;
+}
+[data-popover-content][data-phone-menu][data-state="closed"] {
+  animation: menu-fade calc(var(--dur) * 2) var(--ease) both;
+  pointer-events: none !important;
+}
+[data-popover-overlay][data-phone-menu][data-state="closed"] {
+  animation: menu-shield calc(var(--dur) * 2) linear both;
+}
+@keyframes menu-unroll {
+  from {
+    opacity: 0;
+    translate: 0 12%;
+    clip-path: inset(55% 12% 0 round var(--radius-md));
+  }
+  40% {
+    opacity: 1;
+  }
+  to {
+    translate: none;
+    clip-path: inset(-48px round var(--radius-md));
+  }
+}
+@keyframes menu-fade {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes menu-shield {
+  to {
+    opacity: 0.99;
+  }
+}
+
 /* A new Entry arriving in its Page when the composer finishes. Zero under reduced motion (--dur). */
 .slide-in {
   animation: slide-in calc(var(--dur) * 2) var(--ease) both;
