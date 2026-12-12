@@ -93,11 +93,11 @@
   <div
     bind:this={head}
     class="sticky z-[3] rounded-t-md bg-surface-2 px-1 pt-2 pb-0.5"
-    style="top: calc(var(--grip-h, 0px) + 2.75rem)"
+    style="top: calc(var(--grip-h, 0px) + var(--calendar-title-h))"
   >
     <div
       inert={!stuck}
-      class="absolute -inset-x-px bottom-full flex h-11 items-center justify-center rounded-t-md border-x border-t border-line bg-surface-2 font-content text-md font-bold transition-opacity duration-(--dur) ease-out
+      class="absolute -inset-x-px bottom-full flex h-(--calendar-title-h) items-center justify-center rounded-t-md border-x border-t border-line bg-surface-2 font-content text-md font-bold transition-opacity duration-(--dur) ease-out
         {stuck ? 'opacity-100' : 'opacity-0'}"
     >
       <span>{heading}</span>

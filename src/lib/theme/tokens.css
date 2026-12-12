@@ -96,6 +96,9 @@
   /* The centred column of every page; Settings > Appearance > Page width changes it (data-page-width). */
   --page-width: 42.5rem;
   --fs: 0.9375rem;
+  /* The phone Sheet's pinned grab handle, and the month title row of the Date sheet's calendar. */
+  --sheet-grip-h: 1.125rem;
+  --calendar-title-h: 2.75rem;
 
   --sidebar-bg: var(--side);
   --titlebar-h: 40px;

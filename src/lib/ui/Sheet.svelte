@@ -242,6 +242,7 @@
           data-sheet-scroll
           class="absolute inset-x-0 bottom-0 overflow-hidden rounded-t-lg bg-pop shadow-[var(--elev-pop)] will-change-transform"
         >
+          <!-- With no `cap` the box is only the status-bar measure: never let it catch taps over the content. -->
           <div
             bind:this={capEl}
             inert
@@ -250,7 +251,7 @@
           >
             {@render cap?.()}
           </div>
-          <div bind:this={innerEl} style:--grip-h={pinGrip ? '1.125rem' : undefined} style:padding-bottom={innerPadBottom} style:height={pinFull ? '100%' : undefined} style:min-height={stretch ? '100%' : undefined} class="relative {bare ? '' : `pt-3 ${sidePad}`}">
+          <div bind:this={innerEl} style:--grip-h={pinGrip ? 'var(--sheet-grip-h)' : undefined} style:padding-bottom={innerPadBottom} style:height={pinFull ? '100%' : undefined} style:min-height={stretch ? '100%' : undefined} class="relative {bare ? '' : `pt-3 ${sidePad}`}">
             {#if bare}
               <div
                 aria-hidden="true"

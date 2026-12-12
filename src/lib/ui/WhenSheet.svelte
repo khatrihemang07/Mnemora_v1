@@ -234,15 +234,23 @@
   clear: () => void;
   clearLabel: string;
   anchor?: boolean;
+  /** Its menu is open: the row stays lit. */
+  expanded?: boolean;
 })}
   {@const Icon = a.icon}
-  <div class="relative flex min-h-13 w-full items-center gap-4 rounded-md border border-line bg-surface-2 px-4 text-md shadow-card">
+  <div
+    class="relative flex min-h-13 w-full items-center gap-4 rounded-md border border-line px-4 text-md shadow-card {a.expanded
+      ? 'bg-active'
+      : 'bg-surface-2'}"
+  >
     <button
       {@attach (el) => {
         if (a.anchor) repeatRow = el;
       }}
       type="button"
       aria-label={a.chip ? `${a.label}: ${a.chip}. Change` : a.label}
+      aria-haspopup={a.anchor ? 'menu' : undefined}
+      aria-expanded={a.expanded}
       onclick={a.open}
       class="absolute inset-0 cursor-pointer rounded-md transition-colors duration-(--dur) ease-out active:bg-active"
     ></button>
@@ -287,6 +295,7 @@
           clear: () => (draft = { ...draft, repeat: null }),
           clearLabel: 'Remove the repeat',
           anchor: true,
+          expanded: repeatOpen,
         })}
       {/if}
     </div>
