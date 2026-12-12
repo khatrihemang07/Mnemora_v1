@@ -77,7 +77,9 @@ export function createSheetScroller(p: SheetParts, o: SheetScrollerOptions): She
   let restAt: 'open' | 'full' | null = null;
   let animDone: (() => void) | null = null;
 
-  const capHeight = () => cap.offsetHeight;
+  // Exact, not the rounded offsetHeight / clientHeight: at full the panel's top must land on the same
+  // device pixel as its pinned bars, or what scrolls under them shows in the join.
+  const capHeight = () => cap.getBoundingClientRect().height;
 
   /** Draws the sheet at `v` / `scroll`: the panel's translate and opacity, the scrim, the footer drop, the compact bar. */
   function draw() {
@@ -143,7 +145,7 @@ export function createSheetScroller(p: SheetParts, o: SheetScrollerOptions): She
   function measure() {
     // `kb` is the on-screen keyboard: the sheet's bottom padding covers it (the panel stays flush with the
     // screen's bottom), so what shows at the opening height is the opening height above the keyboard plus `kb`.
-    const H = ov.clientHeight;
+    const H = ov.getBoundingClientRect().height;
     const kb = o.kb();
     avail = H;
     const capH = capHeight();

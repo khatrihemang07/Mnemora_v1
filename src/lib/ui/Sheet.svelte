@@ -237,10 +237,13 @@
         <!-- A tap above the sheet closes it; Esc and Back are the keyboard's way. -->
         <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
         <div class="absolute inset-0" onclick={() => void requestClose()}></div>
+        <!-- No `will-change` with `pinGrip`: on such a layer the compositor draws scrolled content a device pixel
+             above the panel's top, over the pinned bar. The transform alone still composites the movement. -->
         <section
           bind:this={sheetEl}
           data-sheet-scroll
-          class="absolute inset-x-0 bottom-0 overflow-hidden rounded-t-lg bg-pop shadow-[var(--elev-pop)] will-change-transform"
+          class="absolute inset-x-0 bottom-0 overflow-hidden rounded-t-lg bg-pop shadow-[var(--elev-pop)]
+            {pinGrip ? '' : 'will-change-transform'}"
         >
           <!-- With no `cap` the box is only the status-bar measure: never let it catch taps over the content. -->
           <div
@@ -255,9 +258,9 @@
             {#if bare}
               <div
                 aria-hidden="true"
-                class="pointer-events-none top-0 z-10 flex justify-center pt-2 {pinGrip
-                  ? 'sticky -mb-(--grip-h) h-(--grip-h) bg-pop'
-                  : 'absolute inset-x-0'}"
+                class="pointer-events-none z-10 flex justify-center pt-2 {pinGrip
+                  ? 'sticky top-0 -mb-(--grip-h) h-(--grip-h) bg-pop'
+                  : 'absolute inset-x-0 top-0'}"
               >
                 <span class={gripClass}></span>
               </div>

@@ -95,20 +95,28 @@
     class="sticky z-[3] rounded-t-md bg-surface-2 px-1 pt-2 pb-0.5"
     style="top: calc(var(--grip-h, 0px) + var(--calendar-title-h))"
   >
+    <!-- The title hangs 1px into the grab handle and the header: at a fraction of a device pixel, rows
+         would show in the joins. Its backing is there at once; only the title itself fades in. -->
     <div
       inert={!stuck}
-      class="absolute -inset-x-px bottom-full flex h-(--calendar-title-h) items-center justify-center rounded-t-md border-x border-t border-line bg-surface-2 font-content text-md font-bold transition-opacity duration-(--dur) ease-out
-        {stuck ? 'opacity-100' : 'opacity-0'}"
+      class="absolute -inset-x-px bottom-[calc(100%-1px)] h-[calc(var(--calendar-title-h)+2px)] bg-pop pt-px {stuck ? '' : 'invisible'}"
     >
-      <span>{heading}</span>
-      <button
-        type="button"
-        aria-label="Back to the top"
-        onclick={toTop}
-        class="absolute right-1 grid size-11 cursor-pointer place-items-center rounded-full text-ink active:bg-active"
-      >
-        <ChevronUp class="size-5" />
-      </button>
+      <div class="h-full rounded-t-md border-x border-t border-line bg-surface-2">
+        <div
+          class="relative flex h-full items-center justify-center font-content text-md font-bold transition-opacity duration-(--dur) ease-out
+            {stuck ? 'opacity-100' : 'opacity-0'}"
+        >
+          <span>{heading}</span>
+          <button
+            type="button"
+            aria-label="Back to the top"
+            onclick={toTop}
+            class="absolute right-1 grid size-11 cursor-pointer place-items-center rounded-full text-ink active:bg-active"
+          >
+            <ChevronUp class="size-5" />
+          </button>
+        </div>
+      </div>
     </div>
     <div aria-hidden="true" class="grid grid-cols-7 text-center">
       {#each letters as l, i (i)}<span class="pt-1.5 pb-0.5 text-[0.8125rem] text-muted">{l}</span>{/each}
