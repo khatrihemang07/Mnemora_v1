@@ -4,6 +4,7 @@
   a screen point). Bits UI gives arrow keys, typeahead, Esc and outside-click. Dismissing returns
   focus to the anchor element (or `returnFocus`); picking an item leaves focus to whatever the action opens.
   An optional `heading` names a choice menu ("Sort Lists by"); `checked` ticks the current choice.
+  With `pickByKey`, pressing an item's `shortcut` key while the menu is open picks it.
 -->
 <script lang="ts" module>
   import type { Component } from 'svelte';
@@ -38,6 +39,7 @@
   import { untrack } from 'svelte';
   import { viewport } from '../viewport.svelte';
   import { openSheets } from './sheet-open.svelte';
+  import { itemForKey } from './menu-keys';
   import { afterRelease } from './pointer-held';
 
   interface Props {
@@ -55,6 +57,8 @@
     beside?: HTMLElement | null;
     /** Where focus goes on dismissal when the anchor is a point rather than an element. */
     returnFocus?: HTMLElement | null;
+    /** The items' shortcuts work inside the menu; otherwise they are only hints. */
+    pickByKey?: boolean;
   }
   let {
     open = $bindable(),
@@ -66,6 +70,7 @@
     edge = 8,
     beside = null,
     returnFocus = null,
+    pickByKey = false,
   }: Props = $props();
 
   closeOnBack(() => open, () => (open = false));
@@ -103,6 +108,16 @@
           }),
   );
 
+  function onkeydown(e: KeyboardEvent) {
+    const item = pickByKey ? itemForKey(items, e) : null;
+    if (!item) return;
+    // Handled here: neither the menu's typeahead nor the page's keys see it.
+    e.preventDefault();
+    picked = true;
+    open = false;
+    item.onselect();
+  }
+
   function onCloseAutoFocus(e: Event) {
     e.preventDefault();
     if (!picked && !viewport.isPhone) (anchor instanceof HTMLElement ? anchor : returnFocus)?.focus();
@@ -121,6 +136,7 @@
       aria-label={label}
       data-bare
       {onCloseAutoFocus}
+      {onkeydown}
       onInteractOutside={(e) => !settled && e.preventDefault()}
       class="z-50 min-w-48 rounded-md bg-pop p-1.25 text-sm leading-normal shadow-pop outline-none"
     >
