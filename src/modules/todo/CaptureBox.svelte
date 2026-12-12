@@ -384,9 +384,18 @@
   // Back to the title once a picker closes.
   let wasOpen = false;
   $effect(() => {
-    if (wasOpen && !pickerOpen) void tick().then(() => input?.focus());
+    if (wasOpen && !pickerOpen)
+      void tick().then(() => {
+        // The + menu's Notes has put the cursor in the notes: leave it there.
+        if (document.activeElement !== notesField) input?.focus();
+      });
     wasOpen = pickerOpen;
   });
+
+  /** A chip half under the strip's edge comes fully into view before its menu or picker is placed. */
+  const reveal = (chip: HTMLElement | null) => {
+    if (viewport.isPhone) chip?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  };
 
   // --- Notes -------------------------------------------------------------------------------------
   async function openNotes() {
@@ -972,7 +981,10 @@
         aria-label="List: {fields.newList ? `new list ${fields.newList}` : (chosenList?.name ?? 'Inbox')}. Choose a List"
         aria-haspopup="dialog"
         onpointerdown={keepFocus}
-        onclick={() => (listOpen = true)}
+        onclick={() => {
+          reveal(listChip);
+          listOpen = true;
+        }}
       >
         {#if fields.newList}
           <ListPlus class="size-3.5" />
@@ -994,7 +1006,10 @@
         aria-label="When: {whenLabel}"
         aria-haspopup="dialog"
         onpointerdown={keepFocus}
-        onclick={() => (whenOpen = true)}
+        onclick={() => {
+          reveal(whenChip);
+          whenOpen = true;
+        }}
       >
         {whenLabel}
       </Chip>
@@ -1008,7 +1023,10 @@
         aria-label="Priority: {PRIORITY_NAMES[fields.priority]}"
         aria-haspopup="menu"
         onpointerdown={keepFocus}
-        onclick={() => (priorityOpen = true)}
+        onclick={() => {
+          reveal(priorityChip);
+          priorityOpen = true;
+        }}
       >
         {fields.priority < 4 ? `P${fields.priority}` : 'Priority'}
       </Chip>
@@ -1027,7 +1045,7 @@
           class="size-10! flex-none rounded-full! bg-active text-ink! hover:bg-active! [&_svg]:size-5"
         />
         <div class="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {@render propertyChips('min-h-10 flex-none border-transparent bg-active px-3 text-sm')}
+          {@render propertyChips('min-h-10 flex-none scroll-mx-1 border-transparent bg-active px-3 text-sm')}
         </div>
         <IconButton
           icon={ArrowUp}

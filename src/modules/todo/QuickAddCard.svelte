@@ -16,6 +16,9 @@
   import { openSheets } from '../../lib/ui/sheet-open.svelte';
   import { cardMaxHeight, swipeCloses } from './quick-add-card';
 
+  /** How long the keyboard may take to come back after a menu or picker before the card drops (ms). */
+  const DROP_AFTER_MS = 600;
+
   interface Props {
     onclose: () => void;
     /** Asked before every close; false keeps the card open (a draft, answered "Keep editing"). */
@@ -33,6 +36,13 @@
     if (keyboard.open && keyboard.inset > 0) heldKb = keyboard.inset;
   });
   const kb = $derived(heldKb);
+  // With no menu or picker up and the keyboard still away (Back put it down first), there is nothing to
+  // hold the place for: the card goes to the bottom instead of floating mid-screen.
+  $effect(() => {
+    if (keyboard.open || pickerOpen()) return;
+    const timer = setTimeout(() => (heldKb = 0), DROP_AFTER_MS);
+    return () => clearTimeout(timer);
+  });
   const maxHeight = $derived(cardMaxHeight(typeof window === 'undefined' ? 800 : window.innerHeight, kb));
   const ms = () => (prefersReducedMotion() ? 0 : 220);
 
