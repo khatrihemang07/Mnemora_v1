@@ -3,15 +3,16 @@
   ("Fri 11 Dec · 2 tasks") stay on top of an endless list of months that starts at the current
   week; past days are blank. The picked day is a filled teal circle, a day with Tasks carries a dot,
   and the days a Repeat lands on a dotted ring. Once the card scrolls past the top of the sheet, its
-  weekday row sticks with the month in view ("January 2027") and a ^ that scrolls back to the top; the
-  month's own label in the list then hides, so it is never shown twice. `onmore` is asked when the end
+  weekday row and info line stick under the sheet's grab handle (`--grip-h`), and the month in view
+  ("January 2027") with a ^ that scrolls back to the top fades in above them; rows pass beneath. The
+  month's own label in the list then hides, so it is never shown twice. The title row hangs above the
+  header (no layout change when it appears). `onmore` is asked when the end
   comes within a screen, so the host appends months. Rows carry `data-week` for the host's opening height.
 -->
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import ChevronUp from '~icons/lucide/chevron-up';
   import { weekdayLabels, type WeekStart } from './calendar';
-  import { cssPx } from './css-px';
   import { prefersReducedMotion } from './reduced-motion';
   import { dayText } from './when-grid';
   import type { MonthBlock } from './when-sheet';
@@ -33,7 +34,6 @@
   const NEAR_END_PX = 900;
 
   let root = $state<HTMLElement | null>(null);
-  let sentinel = $state<HTMLElement | null>(null);
   let head = $state<HTMLElement | null>(null);
   let stuck = $state(false);
   let current = $state('');
@@ -43,39 +43,36 @@
   const heading = $derived(months.find((m) => m.key === current)?.title ?? months[0]?.title ?? '');
   const dotLabel = (n: number) => `${n} ${n === 1 ? 'Task' : 'Tasks'}`;
 
+  /** The box the Sheet scrolls (the panel moved by the finger). */
+  const sheetScroller = () => root?.closest<HTMLElement>('[data-sheet-scroll]');
+
   onMount(() => {
-    const scroller = root?.closest<HTMLElement>('[data-editor-popup]');
-    if (!scroller || !sentinel) return;
-    const capH = cssPx('env(safe-area-inset-top)');
-    const io = new IntersectionObserver(
-      (entries) => {
-        const e = entries[entries.length - 1];
-        stuck = !!e && !e.isIntersecting && e.boundingClientRect.bottom <= (e.rootBounds?.top ?? 0) + 1;
-      },
-      { root: scroller, rootMargin: `-${capH}px 0px 0px 0px` },
-    );
-    io.observe(sentinel);
+    const scroller = sheetScroller();
+    if (!scroller) return;
     let frame = 0;
+    const update = () => {
+      frame = 0;
+      // By the window's height, not the panel's: before the sheet is measured the panel is as tall
+      // as its content, which would ask for months without end.
+      if (scroller.scrollHeight - scroller.scrollTop - window.innerHeight < NEAR_END_PX) onmore();
+      if (!head || !root) return;
+      const stickAt = scroller.getBoundingClientRect().top + Number.parseFloat(getComputedStyle(head).top);
+      stuck = root.getBoundingClientRect().top + root.clientTop < stickAt - 0.5;
+      const bottom = head.getBoundingClientRect().bottom;
+      let key = '';
+      for (const block of root.querySelectorAll<HTMLElement>('[data-month]')) {
+        const label = block.querySelector('[data-mlabel]');
+        if (!label || label.getBoundingClientRect().top <= bottom + 1) key = block.dataset.month ?? key;
+      }
+      if (key) current = key;
+    };
     const onscroll = () => {
-      if (frame) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        if (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < NEAR_END_PX) onmore();
-        if (!stuck || !head || !root) return;
-        const bottom = head.getBoundingClientRect().bottom;
-        let key = '';
-        for (const block of root.querySelectorAll<HTMLElement>('[data-month]')) {
-          const label = block.querySelector('[data-mlabel]');
-          if (!label || label.getBoundingClientRect().top <= bottom + 1) key = block.dataset.month ?? key;
-        }
-        if (key) current = key;
-      });
+      if (!frame) frame = requestAnimationFrame(update);
     };
     check = onscroll;
     scroller.addEventListener('scroll', onscroll, { passive: true });
     onscroll();
     return () => {
-      io.disconnect();
       scroller.removeEventListener('scroll', onscroll);
       if (frame) cancelAnimationFrame(frame);
     };
@@ -88,37 +85,31 @@
   });
 
   function toTop() {
-    const scroller = root?.closest<HTMLElement>('[data-editor-popup]');
-    const sheet = root?.closest<HTMLElement>('section');
-    if (!scroller || !sheet) return;
-    const capH = cssPx('env(safe-area-inset-top)');
-    scroller.scrollTo({
-      top: sheet.offsetTop - capH,
-      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-    });
+    sheetScroller()?.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   }
 </script>
 
 <div bind:this={root} class="relative mx-2 mt-2 rounded-md border border-line bg-surface-2 shadow-card">
-  <i bind:this={sentinel} aria-hidden="true" class="-mb-px block h-px"></i>
   <div
     bind:this={head}
     class="sticky z-[3] rounded-t-md bg-surface-2 px-1 pt-2 pb-0.5"
-    style="top: env(safe-area-inset-top)"
+    style="top: calc(var(--grip-h, 0px) + 2.75rem)"
   >
-    {#if stuck}
-      <div class="relative flex min-h-11 items-center justify-center font-content text-md font-bold">
-        <span>{heading}</span>
-        <button
-          type="button"
-          aria-label="Back to the top"
-          onclick={toTop}
-          class="absolute right-1 grid size-11 cursor-pointer place-items-center rounded-full text-ink active:bg-active"
-        >
-          <ChevronUp class="size-5" />
-        </button>
-      </div>
-    {/if}
+    <div
+      inert={!stuck}
+      class="absolute -inset-x-px bottom-full flex h-11 items-center justify-center rounded-t-md border-x border-t border-line bg-surface-2 font-content text-md font-bold transition-opacity duration-(--dur) ease-out
+        {stuck ? 'opacity-100' : 'opacity-0'}"
+    >
+      <span>{heading}</span>
+      <button
+        type="button"
+        aria-label="Back to the top"
+        onclick={toTop}
+        class="absolute right-1 grid size-11 cursor-pointer place-items-center rounded-full text-ink active:bg-active"
+      >
+        <ChevronUp class="size-5" />
+      </button>
+    </div>
     <div aria-hidden="true" class="grid grid-cols-7 text-center">
       {#each letters as l, i (i)}<span class="pt-1.5 pb-0.5 text-[0.8125rem] text-muted">{l}</span>{/each}
     </div>

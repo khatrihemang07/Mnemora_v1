@@ -302,7 +302,7 @@
   </div>
 {/snippet}
 
-<Sheet {open} {title} bare {openHeight} {restoreFocus} onclose={() => (open = false)} footer={footer}>
+<Sheet {open} {title} bare pinGrip {openHeight} {restoreFocus} onclose={() => (open = false)} footer={footer}>
   <div bind:this={body} class="flex flex-col px-0 pt-5">
     <SheetHeading class="px-4">{title}</SheetHeading>
 
