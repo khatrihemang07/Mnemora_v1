@@ -51,12 +51,4 @@ class WidgetRequestsTest {
         val asIs = JSONObject(WidgetRequests.complete("t1", false, 0L, ZoneId.of("UTC")))
         assertEquals(false, asIs.getBoolean("tick_steps"))
     }
-
-    @Test
-    fun undoCarriesTheTokenUntouched() {
-        val token = """{"reopen":"x","notes":"- [ ] a\n"}"""
-        val json = JSONObject(WidgetRequests.undo(token))
-        assertEquals("undo", json.getString("method"))
-        assertEquals(token, json.getString("token"))
-    }
 }

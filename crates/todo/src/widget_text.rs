@@ -9,8 +9,18 @@ use rusqlite::Connection;
 use crate::history::repeat_label;
 use crate::recurrence::RepeatRule;
 use crate::when::epoch_day;
+use crate::widget::Tone;
 
 const WEEKDAYS: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const WEEKDAY_NAMES: [&str; 7] = [
+    "Sunday",
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+];
 const MONTHS: [&str; 12] = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
@@ -89,21 +99,6 @@ fn quoted_title(title: &str) -> String {
         ""
     };
     format!("“{}{more}”", cut.trim_end())
-}
-
-/// The Undo bar after a tick: `Completed “Buy oat milk”`. Port of `completedMessage`.
-pub fn completed_message(title: &str) -> String {
-    format!("Completed {}", quoted_title(title))
-}
-
-/// The Undo bar after ticking a repeating Task: `Completed “Call mum” · next Wed 28 Oct`. Port of
-/// `completedRepeatMessage`.
-pub fn completed_repeat_message(title: &str, next: &str, today: &str) -> String {
-    format!(
-        "Completed {} · next {}",
-        quoted_title(title),
-        day_text(next, today)
-    )
 }
 
 /// Where a just-added Task landed, for the toast: `Today`, `Upcoming · Thu 22 Oct`, or its List (or
@@ -190,11 +185,15 @@ fn days_between(a: &str, b: &str) -> Option<i64> {
     Some(epoch_day(b)? - epoch_day(a)?)
 }
 
+/// Where a real date falls in its week, Sunday first.
+fn weekday_index(date: &str) -> Option<usize> {
+    // 1970-01-01 was a Thursday.
+    usize::try_from((epoch_day(date)? + 4).rem_euclid(7)).ok()
+}
+
 /// `Mon`, `Tue`, ... of a real date.
 fn weekday_short(date: &str) -> Option<&'static str> {
-    // 1970-01-01 was a Thursday.
-    let index = usize::try_from((epoch_day(date)? + 4).rem_euclid(7)).ok()?;
-    WEEKDAYS.get(index).copied()
+    WEEKDAYS.get(weekday_index(date)?).copied()
 }
 
 /// `(year, month, day)` of a real date.
@@ -244,46 +243,33 @@ pub fn row_date_label(date: &str, today: &str) -> String {
     }
 }
 
-/// The day a widget row shows for a Task due after today: `Tomorrow`, a weekday within the week,
-/// then `Wed 4 Nov` (with the year when it is not this year). Overdue rows use
-/// [`overdue_day_label`] instead.
-pub fn row_day_label(date: &str, today: &str) -> String {
+/// A due date's word and colour on a row: Today, Tomorrow, the full weekday up to six days
+/// ahead, then `18 Dec`; before today, Yesterday or `9 Dec`. Port of `whenLook`.
+pub fn when_look(date: &str, today: &str) -> (String, Tone) {
     match days_between(today, date) {
-        Some(1) => "Tomorrow".to_owned(),
-        Some(n) if (2..7).contains(&n) => weekday_short(date).unwrap_or("").to_owned(),
-        _ => match weekday_short(date) {
-            Some(weekday) => format!("{weekday} {}", short_date(date, today)),
-            None => date.to_owned(),
-        },
+        Some(0) => ("Today".to_owned(), Tone::Today),
+        Some(1) => ("Tomorrow".to_owned(), Tone::Tomorrow),
+        Some(-1) => ("Yesterday".to_owned(), Tone::Overdue),
+        Some(n) if (2..7).contains(&n) => {
+            let name = weekday_index(date).and_then(|i| WEEKDAY_NAMES.get(i));
+            (name.copied().unwrap_or("").to_owned(), Tone::Week)
+        }
+        Some(n) if n < 0 => (row_date_label(date, today), Tone::Overdue),
+        _ => (row_date_label(date, today), Tone::Normal),
     }
 }
 
-/// How late an Overdue row is: `Yesterday`, the weekday for the days before that within the week,
-/// then `19 Oct`. The widget shows it in red where a time would go.
-pub fn overdue_day_label(date: &str, today: &str) -> String {
-    match days_between(today, date) {
-        Some(-1) => "Yesterday".to_owned(),
-        Some(n) if (-6..-1).contains(&n) => weekday_short(date).unwrap_or("").to_owned(),
-        _ => short_date(date, today),
-    }
-}
-
-/// An Upcoming day's heading: `Tomorrow · Thu 22`, then `Fri 23`; a day in another month (or
-/// year) names it too: `Mon 2 Nov`.
+/// A day's heading, as Upcoming lists it: `Saturday, 12 Dec • Today`, `Sunday, 13 Dec •
+/// Tomorrow`, then `Monday, 14 Dec`, with the year when it is not this year.
 pub fn day_heading(date: &str, today: &str) -> String {
-    let (Some(weekday), Some((y, m, d)), Some(now)) = (weekday_short(date), ymd(date), ymd(today))
-    else {
+    let Some(weekday) = weekday_index(date).and_then(|i| WEEKDAY_NAMES.get(i)) else {
         return date.to_owned();
     };
-    let day = if (y, m) == (now.0, now.1) {
-        format!("{weekday} {d}")
-    } else {
-        format!("{weekday} {}", short_date(date, today))
-    };
-    if days_between(today, date) == Some(1) {
-        format!("Tomorrow · {day}")
-    } else {
-        day
+    let day = format!("{weekday}, {}", short_date(date, today));
+    match days_between(today, date) {
+        Some(0) => format!("{day} • Today"),
+        Some(1) => format!("{day} • Tomorrow"),
+        _ => day,
     }
 }
 
@@ -417,28 +403,6 @@ mod tests {
         }
     }
 
-    #[test]
-    fn completed_messages_match_the_app() {
-        for case in cases("completed_message") {
-            assert_eq!(
-                completed_message(text(&case, "title")),
-                text(&case, "message"),
-                "{case}"
-            );
-        }
-        for case in cases("completed_repeat_message") {
-            assert_eq!(
-                completed_repeat_message(
-                    text(&case, "title"),
-                    text(&case, "next"),
-                    text(&case, "today")
-                ),
-                text(&case, "message"),
-                "{case}"
-            );
-        }
-    }
-
     fn rule_of(case: &Value) -> Option<RepeatRule> {
         let r = &case["repeat"];
         r.as_object()
@@ -512,15 +476,21 @@ mod tests {
     }
 
     #[test]
-    fn row_days_for_tasks_not_due_today() {
-        for case in cases("row_day_label") {
-            assert_eq!(
-                row_day_label(text(&case, "date"), text(&case, "today")),
-                text(&case, "label"),
-                "{case}"
-            );
+    fn a_rows_due_date_is_worded_and_toned_as_the_app_does() {
+        for case in cases("when_look") {
+            let (label, tone) = when_look(text(&case, "date"), text(&case, "today"));
+            assert_eq!(label, text(&case, "label"), "{case}");
+            // The app calls a plain far date `far`; the widget's plain tone is `normal`.
+            let tone = match tone {
+                Tone::Normal => "far",
+                Tone::Overdue => "overdue",
+                Tone::Today => "today",
+                Tone::Tomorrow => "tomorrow",
+                Tone::Week => "week",
+            };
+            assert_eq!(tone, text(&case, "tone"), "{case}");
         }
-        assert_eq!(row_day_label("nope", "2026-10-21"), "nope");
+        assert_eq!(when_look("nope", "2026-10-21").0, "nope");
     }
 
     #[test]
@@ -540,27 +510,15 @@ mod tests {
     }
 
     #[test]
-    fn overdue_rows_name_the_day_they_were_due() {
-        let today = "2026-10-21"; // a Wednesday
-        assert_eq!(overdue_day_label("2026-10-20", today), "Yesterday");
-        assert_eq!(overdue_day_label("2026-10-19", today), "Mon");
-        assert_eq!(overdue_day_label("2026-10-15", today), "Thu");
-        assert_eq!(overdue_day_label("2026-10-14", today), "14 Oct");
-        assert_eq!(overdue_day_label("2025-12-30", today), "30 Dec 2025");
-    }
-
-    #[test]
     fn upcoming_days_have_a_heading() {
-        let today = "2026-10-21";
-        assert_eq!(day_heading("2026-10-22", today), "Tomorrow · Thu 22");
-        assert_eq!(day_heading("2026-10-23", today), "Fri 23");
-        assert_eq!(day_heading("2026-11-02", today), "Mon 2 Nov");
-        // Tomorrow in the next month still says so.
+        let today = "2026-12-12"; // a Saturday
+        assert_eq!(day_heading(today, today), "Saturday, 12 Dec • Today");
         assert_eq!(
-            day_heading("2026-11-01", "2026-10-31"),
-            "Tomorrow · Sun 1 Nov"
+            day_heading("2026-12-13", today),
+            "Sunday, 13 Dec • Tomorrow"
         );
-        assert_eq!(day_heading("2027-01-01", "2026-12-30"), "Fri 1 Jan 2027");
+        assert_eq!(day_heading("2026-12-14", today), "Monday, 14 Dec");
+        assert_eq!(day_heading("2027-01-01", today), "Friday, 1 Jan 2027");
         assert_eq!(day_heading("nope", today), "nope");
     }
 

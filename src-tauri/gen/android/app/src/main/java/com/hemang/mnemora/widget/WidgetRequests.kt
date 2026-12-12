@@ -27,7 +27,7 @@ object WidgetRequests {
             .put("local", local(epochMs, zone))
             .toString()
 
-    /** The Lists for the setup screen, with the app's theme. */
+    /** The Lists for the settings screen and the view picker, with the app's theme. */
     fun lists(): String = JSONObject().put("method", "lists").toString()
 
     /**
@@ -41,8 +41,4 @@ object WidgetRequests {
             .put("tick_steps", tickSteps ?: JSONObject.NULL)
             .put("local", local(epochMs, zone))
             .toString()
-
-    /** Undo for a tick, with the opaque token its reply gave. */
-    fun undo(token: String): String =
-        JSONObject().put("method", "undo").put("token", token).toString()
 }

@@ -1,6 +1,6 @@
 # Todo widget is Android 12+ only
 
-The Todo widget uses the Android 12 (API 31) remote-views features: collection items built in the update call itself (`RemoteCollectionItems`, no `RemoteViewsService`), size-responsive layouts and the system corner-radius and dynamic-colour resources. It is offered only there: the provider is disabled by default and enabled by a version-qualified resource (`values-v31`), so on Android 8-11 nothing half-working appears in the picker. The app's minimum Android version is unchanged.
+The Todo widget uses the Android 12 (API 31) remote-views features: collection items built in the update call itself (`RemoteCollectionItems`, no `RemoteViewsService`), layout setters on RemoteViews and the system corner-radius and dynamic-colour resources. It is offered only there: the provider is disabled by default and enabled by a version-qualified resource (`values-v31`), so on Android 8-11 nothing half-working appears in the picker. The app's minimum Android version is unchanged.
 
 Supporting 8-11 would need a `RemoteViewsService` and factory, a second code path for sizes and corners, and no dynamic colours; for a phone that is already on 15 that cost buys nothing.
 

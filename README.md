@@ -70,8 +70,8 @@ The Todo widget (Android 12+) is a native home-screen widget for the Todo Module
 
 1. `make android-sandbox` builds a debug **Sandbox** app and installs it (no hot reload). An installed Sandbox signed with the release key must be uninstalled first.
 2. Open the Sandbox app once, so it creates its data, and add a few Tasks in Todo.
-3. On the phone, long-press the home screen, choose Widgets, and drag **Todo (Sandbox)** from Mnemora onto a page. Setup opens: pick the view, theme and background, then Done. The gear in the Todo widget's header reopens setup.
-4. Resize it: 3x2 and larger shows the list, smaller sizes become an "Add a task..." button, and 1x1 a plain +.
+3. On the phone, long-press the home screen, choose Widgets, and drag **Todo (Sandbox)** from Mnemora onto a page. Widget settings opens: pick the view and look, then the ✓. Long-press the Todo widget to reopen them; tap its view name to switch views.
+4. Resize it: it is always the list, and 3x2 is its smallest size.
 
 `make android-test` runs the Kotlin unit tests. The phone checklist is in [standards](docs/engineering/standards.md#todo-widget-phone).
 

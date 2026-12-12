@@ -15,8 +15,8 @@ use mnemora_core::db::Connection;
 use crate::state::{AppState, lock};
 
 /// Runs a Todo write on the database and, if it succeeded, tells the Todo widget to redraw. Every
-/// Todo write command (Tasks and Lists, not Comments or Settings) goes through here, so the widget
-/// cannot be forgotten by the next command someone adds.
+/// Todo write command (Tasks, Lists, and Comments that come or go; not Comment edits or Settings)
+/// goes through here, so the widget cannot be forgotten by the next command someone adds.
 fn write<T>(
     state: &AppState,
     job: impl FnOnce(&mut Connection) -> Result<T, AppError>,
@@ -380,7 +380,7 @@ pub fn todo_comment_add(
     task_id: String,
     body: String,
 ) -> Result<Comment, AppError> {
-    mnemora_todo::add_comment(&mut lock(&state.db), &task_id, &body)
+    write(&state, |db| mnemora_todo::add_comment(db, &task_id, &body))
 }
 
 /// Replaces a Comment's text; it then shows "edited".
@@ -398,7 +398,7 @@ pub fn todo_comment_edit(
 #[tauri::command]
 #[specta::specta]
 pub fn todo_comment_delete(state: State<'_, AppState>, id: String) -> Result<(), AppError> {
-    mnemora_todo::delete_comment(&mut lock(&state.db), &id)
+    write(&state, |db| mnemora_todo::delete_comment(db, &id))
 }
 
 /// Undoes `todo_comment_delete`.
@@ -409,8 +409,8 @@ pub fn todo_comment_restore(
     id: String,
     undo: Option<bool>,
 ) -> Result<Comment, AppError> {
-    changelog::undoing(undo, || {
-        mnemora_todo::restore_comment(&mut lock(&state.db), &id)
+    write(&state, |db| {
+        changelog::undoing(undo, || mnemora_todo::restore_comment(db, &id))
     })
 }
 

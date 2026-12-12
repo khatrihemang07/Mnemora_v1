@@ -37,7 +37,7 @@ class StepsDialogActivity : Activity() {
         }
         val widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         val config = WidgetConfigStore.get(this, widgetId)
-        val look = WidgetTheme.resolve(config.theme, WidgetConfigStore.appTheme(this), WidgetRenderer.phoneNight(this))
+        val look = WidgetTheme.resolve(config, WidgetConfigStore.appTheme(this), WidgetRenderer.phoneNight(this))
         val palette = Palette.from(this, look)
         setFinishOnTouchOutside(true)
 

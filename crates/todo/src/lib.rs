@@ -86,10 +86,10 @@ pub use task_service::{
 };
 pub use when::{LocalNow, NewWhen};
 pub use widget::{
-    EmptyState, HeaderCount, Tone, WidgetGroup, WidgetList, WidgetLists, WidgetRow, WidgetSnapshot,
-    WidgetView, lists as widget_lists, settings_affect_widget, snapshot,
+    EmptyState, Tone, WidgetDate, WidgetGroup, WidgetList, WidgetLists, WidgetRow, WidgetRowList,
+    WidgetSnapshot, WidgetView, lists as widget_lists, settings_affect_widget, snapshot,
 };
-pub use widget_text::{completed_message, completed_repeat_message, plain_title};
+pub use widget_text::plain_title;
 
 /// The Todo Module.
 pub struct TodoModule;

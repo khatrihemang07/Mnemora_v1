@@ -60,7 +60,7 @@
                 android:resource="@xml/todo_widget_info" />
         </receiver>
 
-        <!-- Midnight redraw and the Undo bar's backstop, as framework jobs: vivo's freezer deletes the
+        <!-- Midnight redraw and the ticked rows' expiry, as framework jobs: vivo's freezer deletes the
              alarms of a frozen app, jobs survive it. Only the system can bind it; no permission is added. -->
         <service
             android:name=".widget.WidgetJobService"
@@ -81,7 +81,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Tick and Undo taps from the Todo widget. Only this app's own PendingIntents reach it. -->
+        <!-- Tick and row taps from the Todo widget. Only this app's own PendingIntents reach it. -->
         <receiver
             android:name=".widget.WidgetActionReceiver"
             android:enabled="@bool/todo_widget_enabled"
@@ -95,6 +95,15 @@
             android:excludeFromRecents="true"
             android:taskAffinity="${applicationId}.widgetdialog"
             android:theme="@style/Theme.TodoWidgetDialog" />
+
+        <!-- The view picker ("Pick one"): translucent, over home from a widget's header (its own task,
+             kept out of Recents) or over the settings screen. Never started by anything but ours. -->
+        <activity
+            android:name=".widget.ViewPickerActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity="${applicationId}.widgetpicker"
+            android:theme="@style/Theme.TodoWidgetPicker" />
 
         <!-- Quick add over home (ADR 0016): a translucent bottom sheet in its own task, kept out of
              Recents, never started by anything but the Todo widget. The keyboard opens with it. -->

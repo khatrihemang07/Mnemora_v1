@@ -16,6 +16,8 @@ class TodoWidgetProvider : AppWidgetProvider() {
     }
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        // The Undo bar is gone (v0.2.16); what it saved could hold a Task's notes.
+        context.deleteSharedPreferences("todo_widget_undo")
         WidgetUpdater.redrawAsync(context, goAsync())
     }
 
@@ -25,7 +27,7 @@ class TodoWidgetProvider : AppWidgetProvider() {
         id: Int,
         options: android.os.Bundle,
     ) {
-        // The responsive RemoteViews already handle the new size; see ResizeRedraw.
+        // The card already stretches to the new size; see ResizeRedraw.
         WidgetUpdater.redrawOnResize(context, goAsync())
     }
 

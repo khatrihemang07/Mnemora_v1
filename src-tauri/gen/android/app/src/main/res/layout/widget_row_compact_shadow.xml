@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Same as widget_row_compact.xml, plus a soft dark shadow on the text: the widget is at 0% opacity in a dark look
+     (RemoteViews cannot set a shadow at draw time). Keep both in step. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/row_root"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/widget_press"
+    android:gravity="center_vertical"
+    android:minHeight="24dp"
+    android:orientation="horizontal">
+
+    <ImageView
+        android:id="@+id/row_bar"
+        android:layout_width="2dp"
+        android:layout_height="match_parent"
+        android:background="@drawable/widget_fill"
+        android:importantForAccessibility="no" />
+
+    <TextView
+        android:shadowColor="#E6000000"
+        android:shadowDx="0"
+        android:shadowDy="1"
+        android:shadowRadius="5"
+        android:id="@+id/row_title"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:paddingStart="8dp"
+        android:paddingTop="2dp"
+        android:paddingEnd="8dp"
+        android:paddingBottom="2dp"
+        android:textSize="13.5sp" />
+</LinearLayout>

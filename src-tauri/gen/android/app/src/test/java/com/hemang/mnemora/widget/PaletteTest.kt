@@ -40,23 +40,13 @@ class PaletteTest {
     }
 
     @Test
-    fun theWashBehindNoBackgroundMatchesTheLook() {
-        val dark = Palette.scrim(Look.DARK)
-        val light = Palette.scrim(Look.LIGHT)
-        assertEquals(0x000000, dark and 0xFFFFFF)
-        assertEquals(0xFFFFFF, light and 0xFFFFFF)
-        // Faint, never a card: well under half opaque.
-        assertTrue((dark ushr 24) in 40..150)
-        assertTrue((light ushr 24) in 40..150)
-        assertEquals(dark, Palette.scrim(Look.TRUE_BLACK))
-    }
-
-    @Test
     fun noBackgroundStepsTheSecondaryTextUp() {
         val bare = palette.forWallpaper()
         assertEquals(0, bare.background)
         assertEquals(palette.muted, bare.faint)
         assertEquals(Palette.blend(palette.ink, palette.muted, 0.5f), bare.muted)
+        // The ticked diamond's check is still cut out in the card's own colour.
+        assertEquals(palette.background, bare.card)
         // Priority colours and the teal are untouched.
         assertEquals(palette.danger, bare.danger)
         assertEquals(palette.todo, bare.todo)

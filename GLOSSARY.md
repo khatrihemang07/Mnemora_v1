@@ -178,7 +178,7 @@ Pressing G and then T, U, I, A or D within a moment to go to Today, Upcoming, In
 _Avoid_: Leader key, vim keys
 
 **Todo widget**:
-The Android home-screen widget that shows one Todo view (Today, Upcoming, Inbox, All or a List), lets you complete its Tasks in place and add new ones. Each one placed on the home screen is set to its own view.
+The Android home-screen widget that shows one Todo view (Today, Upcoming, Inbox, All or a List), lets you complete its Tasks in place, add new ones and switch its view. Each one placed on the home screen is set to its own view.
 _Avoid_: Widget (alone), home card, launcher card
 
 **Todo badge**:

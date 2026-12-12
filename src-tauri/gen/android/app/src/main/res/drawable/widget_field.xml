@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The "Add a task..." pill; tinted at draw time with the theme's second surface. -->
+<!-- A fully rounded block: the mask of the header view name's press highlight. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <solid android:color="#FFFFFFFF" />
     <corners android:radius="28dp" />

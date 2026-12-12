@@ -20,15 +20,8 @@
         android:paddingBottom="10dp">
 
         <View
-            android:layout_width="26dp"
-            android:layout_height="26dp"
-            android:background="@drawable/widget_circle"
-            android:backgroundTint="@color/widget_surface2" />
-
-        <View
             android:layout_width="64dp"
             android:layout_height="12dp"
-            android:layout_marginStart="8dp"
             android:background="@drawable/widget_pill"
             android:backgroundTint="@color/widget_surface2" />
     </LinearLayout>

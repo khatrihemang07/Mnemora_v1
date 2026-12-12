@@ -123,11 +123,7 @@ fn rows(group: &Value) -> Vec<(String, String)> {
         .map(|r| {
             (
                 r["title"].as_str().unwrap().to_owned(),
-                r["time"]
-                    .as_str()
-                    .or_else(|| r["day"].as_str())
-                    .unwrap_or("")
-                    .to_owned(),
+                r["date"]["text"].as_str().unwrap_or("").to_owned(),
             )
         })
         .collect()
@@ -274,11 +270,11 @@ fn today_shows_overdue_then_today_in_the_apps_order_with_done_hidden() {
     assert_eq!(snap["groups"][0]["tone"], "overdue");
     assert_eq!(snap["groups"][1]["tone"], "normal");
     assert_eq!(snap["empty"], Value::Null);
-    // Overdue: oldest date first, each with the day it was due where a time would go.
+    // Overdue: oldest date first, each naming the day it was due, and its time.
     assert_eq!(
         rows(&snap["groups"][0]),
         [
-            ("Renew passport photos".into(), "Mon".into()),
+            ("Renew passport photos".into(), "19 Oct 10:00".into()),
             ("Reply to Aarav".into(), "Yesterday".into()),
         ]
     );
@@ -333,7 +329,7 @@ fn today_follows_the_apps_grouping_preference() {
 }
 
 #[test]
-fn a_row_carries_its_priority_ring_list_chip_and_overdue_flag() {
+fn a_row_carries_its_priority_ring_list_and_overdue_flag() {
     let (phone, mut conn) = Phone::migrated();
     let home = mnemora_todo::create_list(&mut conn, "Home").unwrap();
     mnemora_todo::set_list_emoji(&mut conn, &home.id, Some("🏠")).unwrap();
@@ -363,16 +359,24 @@ fn a_row_carries_its_priority_ring_list_chip_and_overdue_flag() {
         (late["ring"].as_str(), late["overdue"].as_bool()),
         (Some("p1"), Some(true))
     );
-    assert_eq!(late["list"], Value::Null);
     let today = snap["groups"][1]["rows"].as_array().unwrap();
     let by_title = |t: &str| today.iter().find(|r| r["title"] == t).unwrap();
     assert_eq!(by_title("Ringed")["ring"], "p2");
-    assert_eq!(by_title("Ringed")["list"], "🏠 Home");
+    assert_eq!(
+        by_title("Ringed")["list"],
+        json!({ "name": "Home", "emoji": "🏠", "inbox": false })
+    );
     assert_eq!(by_title("Ringed")["overdue"], false);
     assert_eq!(by_title("Violet")["ring"], "p3");
-    assert_eq!(by_title("Violet")["list"], "Errands");
+    assert_eq!(
+        by_title("Violet")["list"],
+        json!({ "name": "Errands", "emoji": null, "inbox": false })
+    );
     assert_eq!(by_title("Plain")["ring"], "none");
-    assert_eq!(by_title("Plain")["list"], Value::Null);
+    // Today is not the Inbox, so an Inbox Task says where it is.
+    let inbox = json!({ "name": "Inbox", "emoji": null, "inbox": true });
+    assert_eq!(by_title("Plain")["list"], inbox);
+    assert_eq!(late["list"], inbox);
     assert!(
         by_title("Plain")["id"]
             .as_str()
@@ -381,19 +385,103 @@ fn a_row_carries_its_priority_ring_list_chip_and_overdue_flag() {
 }
 
 #[test]
-fn the_header_counts_what_is_left_or_in_red_what_is_overdue() {
+fn a_row_says_whether_it_repeats_has_notes_and_how_many_comments() {
     let (phone, mut conn) = Phone::migrated();
-    add(&mut conn, "One", Some(TODAY), None, None, None);
-    add(&mut conn, "Two", Some(TODAY), None, None, None);
-    let snap = snapshot(&phone.bridge(), TODAY, "14:05");
-    assert_eq!(snap["count"], json!({ "text": "2 left", "tone": "normal" }));
+    let full = repeat_daily(&mut conn, "Full");
+    with_notes(&mut conn, &full.id, "ring twice");
+    mnemora_todo::add_comment(&mut conn, &full.id, "one").unwrap();
+    mnemora_todo::add_comment(&mut conn, &full.id, "two").unwrap();
+    let gone = mnemora_todo::add_comment(&mut conn, &full.id, "three").unwrap();
+    mnemora_todo::delete_comment(&mut conn, &gone.id).unwrap();
+    let bare = add(&mut conn, "Bare", Some(TODAY), None, None, None);
+    with_notes(&mut conn, &bare.id, " \n ");
 
-    add(&mut conn, "Late", Some("2026-10-20"), None, None, None);
     let snap = snapshot(&phone.bridge(), TODAY, "14:05");
+    let today = snap["groups"][0]["rows"].as_array().unwrap();
+    let by_title = |t: &str| today.iter().find(|r| r["title"] == t).unwrap();
+    let facts = |r: &Value| {
+        (
+            r["repeats"].clone(),
+            r["has_notes"].clone(),
+            r["comments"].clone(),
+        )
+    };
     assert_eq!(
-        snap["count"],
-        json!({ "text": "1 overdue", "tone": "overdue" })
+        facts(by_title("Full")),
+        (json!(true), json!(true), json!(2))
     );
+    assert_eq!(
+        facts(by_title("Bare")),
+        (json!(false), json!(false), json!(0))
+    );
+
+    // Ticked, the comments stay with the occurrence: the next one starts with none.
+    tick(&phone.bridge(), &full.id, None);
+    let next = view(&phone.bridge(), "all");
+    let rows = next["groups"][0]["rows"].as_array().unwrap();
+    let full_row = rows.iter().find(|r| r["title"] == "Full").unwrap();
+    assert_eq!(full_row["comments"], 0);
+}
+
+#[test]
+fn the_date_line_is_worded_and_toned_as_the_apps_task_rows() {
+    let (phone, mut conn) = Phone::migrated();
+    for (title, date, time) in [
+        ("today", TODAY, None),
+        ("later today", TODAY, Some("18:00")),
+        ("passed today", TODAY, Some("09:30")),
+        ("tomorrow", "2026-10-22", Some("11:00")),
+        ("week", "2026-10-24", None),
+        ("last weekday", "2026-10-27", None),
+        ("far", "2026-10-28", None),
+        ("next year", "2027-01-04", None),
+    ] {
+        add(&mut conn, title, Some(date), time, None, None);
+    }
+    add(
+        &mut conn,
+        "yesterday",
+        Some("2026-10-20"),
+        Some("23:00"),
+        None,
+        None,
+    );
+    add(&mut conn, "old", Some("2026-10-09"), None, None, None);
+    add(&mut conn, "undated", None, None, None, None);
+    let bridge = phone.bridge();
+
+    let line = |snap: &Value, title: &str| {
+        snap["groups"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|g| g["rows"].as_array().unwrap())
+            .find(|r| r["title"] == title)
+            .unwrap_or_else(|| panic!("no {title}"))["date"]
+            .clone()
+    };
+    let date = |text: &str, tone: &str| json!({ "text": text, "tone": tone });
+
+    // All groups by List, so every row says its own day.
+    let all = view(&bridge, "all");
+    assert_eq!(line(&all, "today"), date("Today", "today"));
+    assert_eq!(line(&all, "later today"), date("Today 18:00", "today"));
+    assert_eq!(line(&all, "passed today"), date("Today 09:30", "overdue"));
+    assert_eq!(line(&all, "tomorrow"), date("Tomorrow 11:00", "tomorrow"));
+    assert_eq!(line(&all, "week"), date("Saturday", "week"));
+    assert_eq!(line(&all, "last weekday"), date("Tuesday", "week"));
+    assert_eq!(line(&all, "far"), date("28 Oct", "normal"));
+    assert_eq!(line(&all, "next year"), date("4 Jan 2027", "normal"));
+    assert_eq!(line(&all, "yesterday"), date("Yesterday 23:00", "overdue"));
+    assert_eq!(line(&all, "old"), date("9 Oct", "overdue"));
+    assert_eq!(line(&all, "undated"), Value::Null);
+
+    // Under the "Today" heading only the time is left to say.
+    let today = view(&bridge, "today");
+    assert_eq!(line(&today, "today"), Value::Null);
+    assert_eq!(line(&today, "later today"), date("18:00", "normal"));
+    assert_eq!(line(&today, "passed today"), date("09:30", "overdue"));
+    assert_eq!(line(&today, "old"), date("9 Oct", "overdue"));
 }
 
 #[test]
@@ -406,7 +494,23 @@ fn times_follow_the_twelve_hour_setting() {
     )
     .unwrap();
     let snap = snapshot(&phone.bridge(), TODAY, "14:05");
-    assert_eq!(snap["groups"][0]["rows"][0]["time"], "6:00 PM");
+    assert_eq!(snap["groups"][0]["rows"][0]["date"]["text"], "6:00 PM");
+}
+
+#[test]
+fn a_snapshot_is_the_view_its_name_and_its_groups_with_no_header_count() {
+    let (phone, mut conn) = Phone::migrated();
+    add(&mut conn, "Late", Some("2026-10-20"), None, None, None);
+    for name in ["today", "upcoming", "inbox", "all"] {
+        let snap = view(&phone.bridge(), name);
+        let mut keys: Vec<&String> = snap.as_object().unwrap().keys().collect();
+        keys.sort();
+        assert_eq!(
+            keys,
+            ["app_theme", "empty", "groups", "title", "view"],
+            "{name}"
+        );
+    }
 }
 
 #[test]
@@ -423,7 +527,6 @@ fn an_empty_today_says_what_comes_next() {
     add(&mut conn, "Later", Some("2026-10-30"), None, None, None);
     let snap = snapshot(&phone.bridge(), TODAY, "14:05");
     assert_eq!(snap["groups"], json!([]));
-    assert_eq!(snap["count"], Value::Null);
     assert_eq!(
         snap["empty"],
         json!({ "title": "Nothing due today", "line": "Next: Dentist, tomorrow 11:00" })
@@ -462,7 +565,10 @@ fn the_day_rolls_over_with_the_clock_the_widget_sends() {
     add(&mut conn, "Yesterday's job", Some(TODAY), None, None, None);
     let next_day = snapshot(&phone.bridge(), "2026-10-22", "00:10");
     assert_eq!(headings(&next_day), ["Overdue"]);
-    assert_eq!(next_day["groups"][0]["rows"][0]["day"], "Yesterday");
+    assert_eq!(
+        next_day["groups"][0]["rows"][0]["date"]["text"],
+        "Yesterday"
+    );
 }
 
 // ------------------------------------------------------------------ every view
@@ -509,12 +615,24 @@ fn all_headings(snap: &Value) -> Vec<Value> {
         .collect()
 }
 
+/// The headings of the Upcoming view's day groups on `TODAY`: today and the next seven.
+const UPCOMING_HEADINGS: [&str; 8] = [
+    "Wednesday, 21 Oct • Today",
+    "Thursday, 22 Oct • Tomorrow",
+    "Friday, 23 Oct",
+    "Saturday, 24 Oct",
+    "Sunday, 25 Oct",
+    "Monday, 26 Oct",
+    "Tuesday, 27 Oct",
+    "Wednesday, 28 Oct",
+];
+
 #[test]
-fn upcoming_is_overdue_then_each_day_of_the_next_seven() {
+fn upcoming_is_overdue_then_today_and_each_of_the_next_seven_days_empty_or_not() {
     let (phone, mut conn) = Phone::migrated();
     let work = mnemora_todo::create_list(&mut conn, "Work").unwrap();
     add(&mut conn, "Late", Some("2026-10-19"), None, None, None);
-    add(&mut conn, "Today's", Some(TODAY), None, None, None);
+    add(&mut conn, "Today's", Some(TODAY), Some("18:00"), None, None);
     add(
         &mut conn,
         "Dentist",
@@ -531,7 +649,6 @@ fn upcoming_is_overdue_then_each_day_of_the_next_seven() {
         Some(2),
         Some(&work.id),
     );
-    add(&mut conn, "Expenses", Some("2026-10-23"), None, None, None);
     add(&mut conn, "Last day", Some("2026-10-28"), None, None, None);
     add(&mut conn, "Too far", Some("2026-10-29"), None, None, None);
     add(&mut conn, "Undated", None, None, None, None);
@@ -540,55 +657,58 @@ fn upcoming_is_overdue_then_each_day_of_the_next_seven() {
 
     assert_eq!(snap["view"], "upcoming");
     assert_eq!(snap["title"], "Upcoming");
-    assert_eq!(
-        all_headings(&snap),
-        ["Overdue", "Tomorrow · Thu 22", "Fri 23", "Wed 28"]
-    );
+    let mut expected = vec!["Overdue"];
+    expected.extend(UPCOMING_HEADINGS);
+    assert_eq!(headings(&snap), expected);
     assert_eq!(snap["groups"][0]["tone"], "overdue");
-    // Inside a day: timed Tasks first, then the rest; the List chip shows in this mixed view.
-    assert_eq!(titles(&snap["groups"][1]), ["Dentist", "Send invoice"]);
-    assert_eq!(snap["groups"][1]["rows"][1]["list"], "Work");
-    assert_eq!(titles(&snap["groups"][3]), ["Last day"]);
-    // The header counts the open Tasks shown.
-    assert_eq!(snap["count"], json!({ "text": "5", "tone": "normal" }));
+    assert_eq!(snap["groups"][1]["tone"], "normal");
+    assert_eq!(rows(&snap["groups"][0]), [("Late".into(), "19 Oct".into())]);
+    // The heading says the day, so a row has at most its time.
+    assert_eq!(
+        rows(&snap["groups"][1]),
+        [("Today's".into(), "18:00".into())]
+    );
+    // Inside a day: timed Tasks first, then the rest; the List shows in this mixed view.
+    assert_eq!(
+        rows(&snap["groups"][2]),
+        [
+            ("Dentist".into(), "11:00".into()),
+            ("Send invoice".into(), String::new()),
+        ]
+    );
+    assert_eq!(snap["groups"][2]["rows"][1]["list"]["name"], "Work");
+    assert_eq!(snap["groups"][3]["rows"], json!([]));
+    assert_eq!(titles(&snap["groups"][8]), ["Last day"]);
+    assert_eq!(snap["empty"], Value::Null);
 }
 
 #[test]
-fn upcoming_ignores_the_apps_grouping_and_names_a_day_in_the_next_month() {
-    let (phone, mut conn) = Phone::migrated();
+fn upcoming_ignores_the_apps_grouping_and_names_the_year_when_it_changes() {
+    let (phone, conn) = Phone::migrated();
     set_pref(&conn, "todo", "group_upcoming", "priority");
-    add(&mut conn, "Soon", Some("2026-10-30"), None, Some(1), None);
-    add(
-        &mut conn,
-        "Next month",
-        Some("2026-11-02"),
-        None,
-        None,
-        None,
-    );
-    // Tuesday 27 October: the week ahead reaches into November.
     let reply = call(
         &phone.bridge(),
-        &json!({ "method": "snapshot", "view": "upcoming", "local": at_json("2026-10-27") }),
+        &json!({ "method": "snapshot", "view": "upcoming", "local": at_json("2026-12-30") }),
     );
-    assert_eq!(all_headings(&reply["ok"]), ["Fri 30", "Mon 2 Nov"]);
+    let headings = headings(&reply["ok"]);
+    assert_eq!(headings[0], "Wednesday, 30 Dec • Today");
+    assert_eq!(headings[1], "Thursday, 31 Dec • Tomorrow");
+    assert_eq!(headings[2], "Friday, 1 Jan 2027");
 }
 
 #[test]
-fn an_empty_upcoming_says_so_and_overdue_alone_still_lists() {
+fn an_upcoming_with_nothing_in_it_still_lists_its_days() {
     let (phone, mut conn) = Phone::migrated();
     add(&mut conn, "Far away", Some("2026-12-01"), None, None, None);
     let snap = view(&phone.bridge(), "upcoming");
-    assert_eq!(snap["groups"], json!([]));
-    assert_eq!(snap["count"], Value::Null);
-    assert_eq!(
-        snap["empty"],
-        json!({ "title": "Nothing coming up", "line": "Nothing in the next 7 days" })
+    assert_eq!(headings(&snap), UPCOMING_HEADINGS);
+    assert!(
+        snap["groups"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|g| g["rows"] == json!([]))
     );
-
-    add(&mut conn, "Late", Some("2026-10-20"), None, None, None);
-    let snap = view(&phone.bridge(), "upcoming");
-    assert_eq!(all_headings(&snap), ["Overdue"]);
     assert_eq!(snap["empty"], Value::Null);
 }
 
@@ -638,8 +758,10 @@ fn inbox_has_a_second_group_of_undated_tasks_in_lists() {
     );
     assert_eq!(snap["groups"][0]["rows"][0]["list"], Value::Null);
     assert_eq!(titles(&snap["groups"][1]), ["Sort the bulbs"]);
-    assert_eq!(snap["groups"][1]["rows"][0]["list"], "🏠 Home");
-    assert_eq!(snap["count"], json!({ "text": "4", "tone": "normal" }));
+    assert_eq!(
+        snap["groups"][1]["rows"][0]["list"],
+        json!({ "name": "Home", "emoji": "🏠", "inbox": false })
+    );
 
     // The Inbox's own Sort applies to both groups.
     set_pref(&conn, "todo", "inbox_sort", "title");
@@ -648,86 +770,6 @@ fn inbox_has_a_second_group_of_undated_tasks_in_lists() {
         titles(&snap["groups"][0]),
         ["Apple idea", "Dated inbox", "Zebra idea"]
     );
-}
-
-#[test]
-fn rows_not_due_today_name_their_day_in_grey_except_where_a_heading_does() {
-    let (phone, mut conn) = Phone::migrated();
-    let home = mnemora_todo::create_list(&mut conn, "Home").unwrap();
-    add(
-        &mut conn,
-        "Today timed",
-        Some(TODAY),
-        Some("09:00"),
-        None,
-        Some(&home.id),
-    );
-    add(
-        &mut conn,
-        "Tomorrow timed",
-        Some("2026-10-22"),
-        Some("11:00"),
-        None,
-        Some(&home.id),
-    );
-    add(
-        &mut conn,
-        "Tomorrow untimed",
-        Some("2026-10-22"),
-        None,
-        None,
-        Some(&home.id),
-    );
-    add(
-        &mut conn,
-        "Later",
-        Some("2026-11-04"),
-        None,
-        None,
-        Some(&home.id),
-    );
-    add(&mut conn, "Undated", None, None, None, Some(&home.id));
-    add(
-        &mut conn,
-        "Late",
-        Some("2026-10-20"),
-        Some("10:00"),
-        None,
-        Some(&home.id),
-    );
-    let bridge = phone.bridge();
-
-    let snap = view(&bridge, &format!("list:{}", home.id));
-    let by = |t: &str| {
-        snap["groups"][0]["rows"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|r| r["title"] == t)
-            .unwrap()
-            .clone()
-    };
-    assert_eq!(by("Today timed")["time"], "09:00");
-    assert_eq!(by("Tomorrow timed")["time"], "Tomorrow 11:00");
-    assert_eq!(by("Tomorrow untimed")["time"], "Tomorrow");
-    assert_eq!(by("Later")["time"], "Wed 4 Nov");
-    assert_eq!(by("Undated")["time"], Value::Null);
-    // Overdue keeps the red day and no time.
-    assert_eq!(by("Late")["day"], "Yesterday");
-    assert_eq!(by("Late")["time"], Value::Null);
-
-    // All and Inbox name days too; Today and Upcoming's day groups do not.
-    let all = view(&bridge, "all");
-    assert!(
-        all["groups"][0]["rows"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|r| r["time"] == "Tomorrow 11:00")
-    );
-    let upcoming = view(&bridge, "upcoming");
-    assert_eq!(upcoming["groups"][1]["rows"][0]["time"], "11:00");
-    assert_eq!(upcoming["groups"][1]["rows"][1]["time"], Value::Null);
 }
 
 #[test]
@@ -746,7 +788,6 @@ fn an_empty_inbox_is_zero() {
         snap["empty"],
         json!({ "title": "Inbox zero", "line": "Everything has a List" })
     );
-    assert_eq!(snap["count"], Value::Null);
 }
 
 #[test]
@@ -781,7 +822,6 @@ fn all_is_grouped_by_list_with_the_inbox_first() {
     assert_eq!(titles(&snap["groups"][1]), ["Home one", "Home two"]);
     // The group names the List, so rows carry no chip.
     assert_eq!(snap["groups"][1]["rows"][0]["list"], Value::Null);
-    assert_eq!(snap["count"], json!({ "text": "4", "tone": "normal" }));
 
     // Following the sidebar's Sort for Lists.
     set_pref(&conn, "todo", "lists_sort", "name_desc");
@@ -832,9 +872,8 @@ fn a_list_follows_its_own_sort_and_grouping() {
     );
     // Nothing names the List again, and a late Task keeps its red day.
     assert_eq!(snap["groups"][0]["rows"][0]["list"], Value::Null);
-    assert_eq!(snap["groups"][0]["rows"][2]["day"], "Mon");
+    assert_eq!(snap["groups"][0]["rows"][2]["date"]["text"], "19 Oct");
     assert_eq!(snap["groups"][0]["rows"][2]["overdue"], true);
-    assert_eq!(snap["count"], json!({ "text": "3", "tone": "normal" }));
 
     mnemora_todo::set_list_sort(&mut conn, &home.id, mnemora_todo::TaskSort::Title).unwrap();
     let snap = view(&bridge, &name);
@@ -1123,7 +1162,7 @@ fn every_task_write_signals_the_widget_once() {
 }
 
 #[test]
-fn todo_reads_comments_and_settings_never_signal_the_widget() {
+fn todo_reads_and_settings_never_signal_the_widget() {
     let app = TestApp::new();
     let local = at_json(TODAY);
     let list = app
@@ -1158,19 +1197,6 @@ fn todo_reads_comments_and_settings_never_signal_the_widget() {
         json!({ "before": null, "days": 3, "local": local }),
     );
     silent(&app, "todo_comments", json!({ "taskId": task["id"] }));
-    let comment = app
-        .invoke::<Value>(
-            "todo_comment_add",
-            json!({ "taskId": task["id"], "body": "hello" }),
-        )
-        .unwrap();
-    silent(
-        &app,
-        "todo_comment_edit",
-        json!({ "id": comment["id"], "body": "hi" }),
-    );
-    silent(&app, "todo_comment_delete", json!({ "id": comment["id"] }));
-    silent(&app, "todo_comment_restore", json!({ "id": comment["id"] }));
     silent(
         &app,
         "todo_parse",
@@ -1225,6 +1251,27 @@ fn settings_that_change_the_drawing_signal_once_and_others_do_not() {
 }
 
 #[test]
+fn a_comment_signals_the_widget_when_the_count_on_its_row_changes() {
+    let app = TestApp::new();
+    let task = app
+        .invoke::<Value>("todo_task_create", json!({ "title": "One" }))
+        .unwrap();
+    let comment = ok_once(
+        &app,
+        "todo_comment_add",
+        json!({ "taskId": task["id"], "body": "hello" }),
+    );
+    // New words, same count: nothing on the widget changes.
+    silent(
+        &app,
+        "todo_comment_edit",
+        json!({ "id": comment["id"], "body": "hi" }),
+    );
+    ok_once(&app, "todo_comment_delete", json!({ "id": comment["id"] }));
+    ok_once(&app, "todo_comment_restore", json!({ "id": comment["id"] }));
+}
+
+#[test]
 fn a_refused_write_does_not_signal() {
     let app = TestApp::new();
     let (reply, sent) = signals(&app, "todo_task_create", json!({ "title": "  " }));
@@ -1232,7 +1279,7 @@ fn a_refused_write_does_not_signal() {
     assert_eq!(sent, 0);
 }
 
-// ------------------------------------------------------------------ ticking and Undo
+// ------------------------------------------------------------------ ticking
 
 fn tick(source: &dyn Source, id: &str, tick_steps: Option<bool>) -> Value {
     call(
@@ -1241,10 +1288,6 @@ fn tick(source: &dyn Source, id: &str, tick_steps: Option<bool>) -> Value {
             "method": "complete", "id": id, "tick_steps": tick_steps, "local": at_json(TODAY),
         }),
     )
-}
-
-fn undo(source: &dyn Source, token: &Value) -> Value {
-    call(source, &json!({ "method": "undo", "token": token }))
 }
 
 fn titles_today(source: &dyn Source) -> Vec<String> {
@@ -1283,57 +1326,46 @@ fn repeat_daily(conn: &mut db::Connection, title: &str) -> mnemora_todo::Task {
 }
 
 #[test]
-fn ticking_a_task_completes_it_and_undo_reopens_it() {
+fn ticking_a_task_completes_it() {
     let (phone, mut conn) = Phone::migrated();
     let task = add(&mut conn, "Buy **oat** milk", Some(TODAY), None, None, None);
     add(&mut conn, "Other", Some(TODAY), None, None, None);
     let bridge = phone.bridge();
 
     let reply = tick(&bridge, &task.id, None);
-    assert_eq!(reply["ok"]["kind"], "completed", "{reply}");
-    assert_eq!(reply["ok"]["message"], "Completed “Buy oat milk”");
-    assert_eq!(reply["ok"]["lead"], "Completed “Buy oat milk”");
-    assert!(reply["ok"]["suffix"].is_null());
+    assert_eq!(reply["ok"], json!({ "kind": "completed" }), "{reply}");
     assert_eq!(titles_today(&bridge), ["Other"]);
     let done = mnemora_todo::task(&conn, &task.id).unwrap();
     assert_eq!(done.state, mnemora_todo::TaskState::Done);
-
-    let undone = undo(&bridge, &reply["ok"]["token"]);
-    assert!(undone["ok"].is_object(), "{undone}");
-    assert_eq!(titles_today(&bridge), ["Buy oat milk", "Other"]);
-    let reopened = mnemora_todo::task(&conn, &task.id).unwrap();
-    assert_eq!(reopened.state, mnemora_todo::TaskState::Open);
-    assert_eq!(reopened.closed_at, None);
 }
 
 #[test]
-fn ticking_a_repeating_task_says_where_it_went_and_undo_rewinds_it() {
+fn ticking_a_repeating_task_moves_it_to_its_next_date() {
     let (phone, mut conn) = Phone::migrated();
     let task = repeat_daily(&mut conn, "Call mum");
     let bridge = phone.bridge();
 
     let reply = tick(&bridge, &task.id, None);
-    assert_eq!(
-        reply["ok"]["message"],
-        "Completed “Call mum” · next Thu 22 Oct"
-    );
-    assert_eq!(reply["ok"]["kind"], "completed");
-    // The bar keeps the date whole and shortens the title, so it gets the two parts apart.
-    assert_eq!(reply["ok"]["lead"], "Completed “Call mum”");
-    assert_eq!(reply["ok"]["suffix"], "· next Thu 22 Oct");
+    assert_eq!(reply["ok"], json!({ "kind": "completed" }), "{reply}");
     let moved = mnemora_todo::task(&conn, &task.id).unwrap();
     assert_eq!(moved.due_date.as_deref(), Some("2026-10-22"));
     assert_eq!(moved.state, mnemora_todo::TaskState::Open);
     assert!(titles_today(&bridge).is_empty());
+}
 
-    let undone = undo(&bridge, &reply["ok"]["token"]);
-    assert!(undone["ok"].is_object(), "{undone}");
-    let back = mnemora_todo::task(&conn, &task.id).unwrap();
-    assert_eq!(back.due_date.as_deref(), Some(TODAY));
-    assert_eq!(titles_today(&bridge), ["Call mum"]);
-    // The occurrence record is gone again: the Done view of the day is empty.
-    let done = mnemora_todo::done(&conn, None, 7, &at(TODAY)).unwrap();
-    assert!(done.days.iter().all(|d| d.tasks.is_empty()), "{done:?}");
+#[test]
+fn the_widget_cannot_undo_a_tick() {
+    let (phone, mut conn) = Phone::migrated();
+    let task = add(&mut conn, "Once", Some(TODAY), None, None, None);
+    let bridge = phone.bridge();
+    tick(&bridge, &task.id, None);
+    let token = json!({ "reopen": task.id }).to_string();
+    let reply = call(&bridge, &json!({ "method": "undo", "token": token }));
+    assert_eq!(reply["err"]["code"], "validation", "{reply}");
+    assert_eq!(
+        mnemora_todo::task(&conn, &task.id).unwrap().state,
+        mnemora_todo::TaskState::Done
+    );
 }
 
 #[test]
@@ -1368,11 +1400,14 @@ fn complete_without_ticking_the_steps_leaves_the_notes() {
 }
 
 #[test]
-fn tick_all_and_complete_ticks_the_steps_and_undo_puts_the_notes_back() {
+fn tick_all_and_complete_ticks_the_steps() {
     let (phone, mut conn) = Phone::migrated();
     let task = add(&mut conn, "Pack", Some(TODAY), None, None, None);
-    let notes = "Pack:\n- [x] tent\n- [ ] stove\n  * [ ] gas";
-    with_notes(&mut conn, &task.id, notes);
+    with_notes(
+        &mut conn,
+        &task.id,
+        "Pack:\n- [x] tent\n- [ ] stove\n  * [ ] gas",
+    );
     let bridge = phone.bridge();
 
     let reply = tick(&bridge, &task.id, Some(true));
@@ -1380,51 +1415,32 @@ fn tick_all_and_complete_ticks_the_steps_and_undo_puts_the_notes_back() {
     let done = mnemora_todo::task(&conn, &task.id).unwrap();
     assert_eq!(done.state, mnemora_todo::TaskState::Done);
     assert_eq!(done.notes, "Pack:\n- [x] tent\n- [x] stove\n  * [x] gas");
-
-    let undone = undo(&bridge, &reply["ok"]["token"]);
-    assert!(undone["ok"].is_object(), "{undone}");
-    let back = mnemora_todo::task(&conn, &task.id).unwrap();
-    assert_eq!(back.state, mnemora_todo::TaskState::Open);
-    assert_eq!(back.notes, notes);
 }
 
 #[test]
-fn tick_all_on_a_repeating_task_undoes_back_to_the_original_notes() {
+fn tick_all_on_a_repeating_task_starts_the_next_one_with_fresh_steps() {
     let (phone, mut conn) = Phone::migrated();
     let task = repeat_daily(&mut conn, "Pack daily");
     with_notes(&mut conn, &task.id, "- [ ] stove");
     let bridge = phone.bridge();
 
     let reply = tick(&bridge, &task.id, Some(true));
-    assert!(
-        reply["ok"]["message"].as_str().unwrap().contains("· next"),
-        "{reply}"
-    );
-    // The next occurrence starts with fresh steps.
-    assert_eq!(
-        mnemora_todo::task(&conn, &task.id).unwrap().notes,
-        "- [ ] stove"
-    );
-    undo(&bridge, &reply["ok"]["token"]);
-    let back = mnemora_todo::task(&conn, &task.id).unwrap();
-    assert_eq!(back.notes, "- [ ] stove");
-    assert_eq!(back.due_date.as_deref(), Some(TODAY));
+    assert_eq!(reply["ok"]["kind"], "completed", "{reply}");
+    let next = mnemora_todo::task(&conn, &task.id).unwrap();
+    assert_eq!(next.notes, "- [ ] stove");
+    assert_eq!(next.due_date.as_deref(), Some("2026-10-22"));
 }
 
 #[test]
-fn bad_ticks_and_undos_are_errors_not_panics() {
+fn bad_ticks_are_errors_not_panics() {
     let (phone, mut conn) = Phone::migrated();
     let task = add(&mut conn, "Once", Some(TODAY), None, None, None);
     let bridge = phone.bridge();
-    let first = tick(&bridge, &task.id, None);
-    assert_eq!(first["ok"]["kind"], "completed");
+    assert_eq!(tick(&bridge, &task.id, None)["ok"]["kind"], "completed");
 
     for reply in [
         tick(&bridge, &task.id, None), // already closed
         tick(&bridge, "no-such-task", None),
-        undo(&bridge, &json!("not a token")),
-        undo(&bridge, &json!("{}")),
-        undo(&bridge, &json!("{\"reopen\":\"no-such-task\"}")),
         call(
             &bridge,
             &json!({ "method": "complete", "id": task.id, "local": { "today": "junk", "now": "x", "offset_min": 0 } }),
@@ -1432,9 +1448,6 @@ fn bad_ticks_and_undos_are_errors_not_panics() {
     ] {
         assert!(reply["err"]["message"].is_string(), "{reply}");
     }
-    // Reopening twice: the second Undo finds the Task already open.
-    assert!(undo(&bridge, &first["ok"]["token"])["ok"].is_object());
-    assert!(undo(&bridge, &first["ok"]["token"])["err"].is_object());
 }
 
 // -------------------------------------------- the same rules as the app's own command
@@ -1542,29 +1555,6 @@ fn ticking_on_the_widget_is_the_same_as_the_apps_complete_command() {
     }
 }
 
-#[test]
-fn undoing_on_the_widget_is_the_same_as_reopening_in_the_app() {
-    let app = TestApp::new();
-    let via_app = create_in_app(&app, "Same undo", false);
-    let via_widget = create_in_app(&app, "Same undo", false);
-    app.invoke::<Value>(
-        "todo_task_complete",
-        json!({ "id": via_app, "local": at_json(TODAY) }),
-    )
-    .unwrap();
-    // The toast's Undo and the widget's Undo both cancel the change, so History shows neither.
-    app.invoke::<Value>("todo_task_reopen", json!({ "id": via_app, "undo": true }))
-        .unwrap();
-    let live = Live::new(app.handle());
-    let reply = tick(&live, &via_widget, None);
-    assert!(undo(&live, &reply["ok"]["token"])["ok"].is_object());
-
-    assert_eq!(
-        completed_rows(&app, &via_app),
-        completed_rows(&app, &via_widget)
-    );
-}
-
 // ------------------------------------------------------------ telling a running app
 
 fn count_events(app: &TestApp) -> std::sync::Arc<std::sync::atomic::AtomicU32> {
@@ -1596,14 +1586,10 @@ fn a_widget_write_while_the_app_is_alive_emits_todo_changed_once_per_write() {
     assert_eq!(asked["ok"]["kind"], "completed");
     wait_for(&seen, after_create + 1);
 
-    let undone = undo(&live, &asked["ok"]["token"]);
-    assert!(undone["ok"].is_object());
-    wait_for(&seen, after_create + 2);
-
     // A refused write changes nothing and says nothing.
     tick(&live, "no-such-task", None);
     std::thread::sleep(std::time::Duration::from_millis(50));
-    assert_eq!(seen.load(Ordering::SeqCst), after_create + 2);
+    assert_eq!(seen.load(Ordering::SeqCst), after_create + 1);
 }
 
 fn wait_for(seen: &std::sync::atomic::AtomicU32, want: u32) {

@@ -100,7 +100,7 @@ class QuickAddActivity : Activity() {
         val widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         val config = WidgetConfigStore.get(this, widgetId)
         view = intent.getStringExtra(EXTRA_VIEW)?.takeIf { com.hemang.mnemora.widget.WidgetConfig.isView(it) } ?: config.view
-        val look = WidgetTheme.resolve(config.theme, WidgetConfigStore.appTheme(this), WidgetRenderer.phoneNight(this))
+        val look = WidgetTheme.resolve(config, WidgetConfigStore.appTheme(this), WidgetRenderer.phoneNight(this))
         palette = Palette.from(this, look)
         setFinishOnTouchOutside(false)
         window.setDecorFitsSystemWindows(false)

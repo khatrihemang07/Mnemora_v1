@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The header's slightly lifted strip, rounded like the card's top; tinted at draw time. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#FFFFFFFF" />
+    <corners android:topLeftRadius="@android:dimen/system_app_widget_background_radius" android:topRightRadius="@android:dimen/system_app_widget_background_radius" />
+</shape>

@@ -1,6 +1,8 @@
 # Todo widget calls Rust over JNI
 
-The Todo widget is native Android code (RemoteViews), but it never has rules of its own. Every read, tick, undo, parse and add goes through one JSON-in, JSON-out function exported by the app's Rust library over JNI, which calls the same rule functions as the Tauri commands. A tick from the widget therefore writes the same change log, History, Repeat occurrences and Open steps as a tick in the app (ADR 0001), and every user-facing string in a snapshot is final text built in Rust, so Kotlin does no date or wording logic.
+The Todo widget is native Android code (RemoteViews), but it never has rules of its own. Every read, tick, parse and add goes through one JSON-in, JSON-out function exported by the app's Rust library over JNI, which calls the same rule functions as the Tauri commands. A tick from the widget therefore writes the same change log, History, Repeat occurrences and Open steps as a tick in the app (ADR 0001), and every user-facing string in a snapshot is final text built in Rust, so Kotlin does no date or wording logic.
+
+Since v0.2.16 the widget no longer undoes a tick (there is no `undo` request): a ticked row only stays struck through for a few seconds, and reopening is done in the app.
 
 Loading the library from a broadcast receiver does not start Tauri. When the app process is alive the bridge uses the app's own connection and emits a typed `TodoChangedEvent`, so a running app updates at once. Otherwise it opens a cached connection to the database that app start-up resolves (same Environment guard, paths and data-dir override, from the Android data dir). That connection is opened only if the file exists and is never migrated: a missing database is reported as `not_set_up` and a pending migration as `needs_update`, and only the app creates and upgrades data. Logging initialisation is idempotent, because the widget may start the process before Tauri does.
 

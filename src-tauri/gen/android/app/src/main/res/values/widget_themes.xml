@@ -13,6 +13,10 @@
     <color name="widget_light_accent">#FF615CDC</color>
     <color name="widget_light_todo">#FF00A08F</color>
     <color name="widget_light_on_todo">#FFFCFCFC</color>
+    <color name="widget_light_line">#FFE6E0D9</color>
+    <color name="widget_light_success">#FF007948</color>
+    <color name="widget_light_warning_ink">#FF7D4A06</color>
+    <color name="widget_light_hue_ai">#FF8C5EE8</color>
     <color name="widget_dark_bg">#FF191511</color>
     <color name="widget_dark_surface2">#FF221D19</color>
     <color name="widget_dark_ink">#FFEEEBE5</color>
@@ -23,6 +27,10 @@
     <color name="widget_dark_accent">#FF9499FA</color>
     <color name="widget_dark_todo">#FF00A08F</color>
     <color name="widget_dark_on_todo">#FF0F101F</color>
+    <color name="widget_dark_line">#FF28231F</color>
+    <color name="widget_dark_success">#FF4BC98E</color>
+    <color name="widget_dark_warning_ink">#FFE48E24</color>
+    <color name="widget_dark_hue_ai">#FFAC8FF7</color>
     <color name="widget_oled_bg">#FF000000</color>
     <color name="widget_oled_surface2">#FF111114</color>
     <color name="widget_oled_ink">#FFEEEBE5</color>
@@ -33,6 +41,10 @@
     <color name="widget_oled_accent">#FF9499FA</color>
     <color name="widget_oled_todo">#FF00A08F</color>
     <color name="widget_oled_on_todo">#FF0F101F</color>
+    <color name="widget_oled_line">#FF1A1A1D</color>
+    <color name="widget_oled_success">#FF4BC98E</color>
+    <color name="widget_oled_warning_ink">#FFE48E24</color>
+    <color name="widget_oled_hue_ai">#FFAC8FF7</color>
     <!-- The open-steps dialog's window: see-through over home, no title bar; the dialog card is drawn in code in the widget's theme. -->
     <style name="Theme.TodoWidgetDialog" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowIsTranslucent">true</item>
@@ -41,5 +53,16 @@
         <item name="android:windowNoTitle">true</item>
         <item name="android:backgroundDimEnabled">true</item>
         <item name="android:windowAnimationStyle">@android:style/Animation.Dialog</item>
+    </style>
+    <!-- The view picker's window: see-through over home. The dim, the card and the fade-and-scale are its own. -->
+    <style name="Theme.TodoWidgetPicker" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 </resources>

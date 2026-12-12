@@ -1,68 +1,164 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- A Task row: the diamond, a one-line title, a second line of facts with the List on the right, a divider. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/row_root"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:gravity="top"
-    android:orientation="horizontal"
-    android:paddingEnd="6dp">
+    android:background="@drawable/widget_press"
+    android:orientation="vertical">
 
-    <FrameLayout
-        android:id="@+id/diamond"
-        android:layout_width="48dp"
-        android:layout_height="48dp">
-
-        <ImageView
-            android:id="@+id/diamond_fill"
-            android:layout_width="22sp"
-            android:layout_height="22sp"
-            android:layout_gravity="center"
-            android:importantForAccessibility="no"
-            android:src="@drawable/widget_diamond_fill" />
-
-        <ImageView
-            android:id="@+id/diamond_edge"
-            android:layout_width="22sp"
-            android:layout_height="22sp"
-            android:layout_gravity="center"
-            android:importantForAccessibility="no"
-            android:src="@drawable/widget_diamond_edge" />
-    </FrameLayout>
-
-    <TextView
-        android:id="@+id/row_title"
-        android:layout_width="0dp"
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginStart="-6dp"
-        android:layout_weight="1"
-        android:ellipsize="end"
-        android:maxLines="2"
-        android:paddingTop="13dp"
-        android:paddingBottom="8dp"
-        android:textSize="14sp" />
+        android:gravity="center_vertical"
+        android:minHeight="45dp"
+        android:orientation="horizontal">
 
-    <TextView
-        android:id="@+id/row_chip"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="6dp"
-        android:layout_marginTop="11dp"
-        android:background="@drawable/widget_pill"
-        android:maxLines="1"
-        android:maxWidth="96dp"
-        android:ellipsize="end"
-        android:paddingStart="6dp"
-        android:paddingTop="1dp"
-        android:paddingEnd="6dp"
-        android:paddingBottom="1dp"
-        android:textSize="11sp" />
+        <!-- The tick target, 48 dp wide; the diamond sits 20 dp from the edge and the title starts at 41. -->
+        <FrameLayout
+            android:id="@+id/diamond"
+            android:layout_width="48dp"
+            android:layout_height="45dp"
+            android:layout_marginEnd="-7dp"
+            android:paddingEnd="8dp">
 
-    <TextView
-        android:id="@+id/row_time"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="6dp"
-        android:maxLines="1"
-        android:paddingTop="15dp"
-        android:textSize="12sp" />
+            <ImageView
+                android:id="@+id/diamond_fill"
+                android:layout_width="21dp"
+                android:layout_height="21dp"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no"
+                android:src="@drawable/widget_diamond_fill" />
+
+            <ImageView
+                android:id="@+id/diamond_edge"
+                android:layout_width="21dp"
+                android:layout_height="21dp"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no"
+                android:src="@drawable/widget_diamond_edge" />
+
+            <ImageView
+                android:id="@+id/diamond_check"
+                android:layout_width="11dp"
+                android:layout_height="11dp"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no"
+                android:src="@drawable/widget_check" />
+        </FrameLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:paddingTop="5dp"
+            android:paddingEnd="11dp"
+            android:paddingBottom="5dp">
+
+            <TextView
+                android:id="@+id/row_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textSize="13.5sp" />
+
+            <LinearLayout
+                android:id="@+id/row_meta"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:id="@+id/row_date_icon"
+                        android:layout_width="11dp"
+                        android:layout_height="11dp"
+                        android:layout_marginEnd="3dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/qa_calendar" />
+
+                    <TextView
+                        android:id="@+id/row_date"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="5dp"
+                        android:maxLines="1"
+                        android:textSize="11sp" />
+
+                    <ImageView
+                        android:id="@+id/row_repeat"
+                        android:layout_width="11dp"
+                        android:layout_height="11dp"
+                        android:layout_marginEnd="6dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/qa_repeat" />
+
+                    <ImageView
+                        android:id="@+id/row_notes"
+                        android:layout_width="11dp"
+                        android:layout_height="11dp"
+                        android:layout_marginEnd="6dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/widget_notes" />
+
+                    <ImageView
+                        android:id="@+id/row_comment_icon"
+                        android:layout_width="11dp"
+                        android:layout_height="11dp"
+                        android:layout_marginEnd="2dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/widget_comment" />
+
+                    <TextView
+                        android:id="@+id/row_comments"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:maxLines="1"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/row_list"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:ellipsize="end"
+                        android:maxWidth="96dp"
+                        android:maxLines="1"
+                        android:textSize="11sp" />
+
+                    <TextView
+                        android:id="@+id/row_list_emoji"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="4dp"
+                        android:maxLines="1"
+                        android:textSize="11sp" />
+
+                    <ImageView
+                        android:id="@+id/row_list_icon"
+                        android:layout_width="10dp"
+                        android:layout_height="10dp"
+                        android:layout_marginStart="4dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/qa_list" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+    <ImageView
+        android:id="@+id/divider"
+        android:layout_width="match_parent"
+        android:layout_height="0.7dp"
+        android:background="@drawable/widget_fill"
+        android:importantForAccessibility="no" />
 </LinearLayout>
