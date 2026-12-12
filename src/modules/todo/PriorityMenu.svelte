@@ -7,7 +7,8 @@
 -->
 <script lang="ts">
   import Flag from '~icons/lucide/flag';
-  import PhoneMenu, { PHONE_MENU_ROW } from '../../lib/ui/PhoneMenu.svelte';
+  import PhoneMenu from '../../lib/ui/PhoneMenu.svelte';
+  import PhoneMenuRow from '../../lib/ui/PhoneMenuRow.svelte';
   import Menu, { type MenuAnchor, type MenuItem } from '../../lib/ui/Menu.svelte';
   import Sheet from '../../lib/ui/Sheet.svelte';
   import SheetHeading from '../../lib/ui/SheetHeading.svelte';
@@ -62,10 +63,10 @@
 {#if viewport.isPhone && phoneMenu}
   <PhoneMenu bind:open anchor={anchor instanceof HTMLElement ? anchor : null} {over} label="Priority">
     {#each [1, 2, 3, 4] as p (p)}
-      <button type="button" role="menuitemradio" aria-checked={current === p} onclick={() => pick(p)} class={PHONE_MENU_ROW}>
+      <PhoneMenuRow checked={current === p} onclick={() => pick(p)}>
         {@render flag(p)}
         <span>Priority {p}</span>
-      </button>
+      </PhoneMenuRow>
     {/each}
   </PhoneMenu>
 {:else if viewport.isPhone}

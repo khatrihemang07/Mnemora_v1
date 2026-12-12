@@ -8,7 +8,8 @@
   import { createQuery } from '@tanstack/svelte-query';
   import Check from '~icons/lucide/check';
   import type { TodoList } from '../../lib/ipc/bindings';
-  import PhoneMenu, { PHONE_MENU_ROW } from '../../lib/ui/PhoneMenu.svelte';
+  import PhoneMenu from '../../lib/ui/PhoneMenu.svelte';
+  import PhoneMenuRow from '../../lib/ui/PhoneMenuRow.svelte';
   import Popover from '../../lib/ui/Popover.svelte';
   import Sheet from '../../lib/ui/Sheet.svelte';
   import { viewport } from '../../lib/viewport.svelte';
@@ -73,16 +74,14 @@
 {/snippet}
 
 {#snippet menuRow(list: TodoList | null)}
-  {@const checked = current === (list?.id ?? null)}
-  <button type="button" role="menuitemradio" aria-checked={checked} onclick={() => pick(list)} class={PHONE_MENU_ROW}>
+  <PhoneMenuRow checked={current === (list?.id ?? null)} tick="text-accent" onclick={() => pick(list)}>
     {#if list}
       <ListGlyph emoji={list.emoji} />
     {:else}
       <span class="grid size-[1.15rem] shrink-0 place-items-center text-muted"><Inbox class="size-4" /></span>
     {/if}
     <span class="min-w-0 flex-1 truncate">{list?.name ?? 'Inbox'}</span>
-    {#if checked}<Check class="size-4 shrink-0 text-accent" />{/if}
-  </button>
+  </PhoneMenuRow>
 {/snippet}
 
 {#if viewport.isPhone && phoneMenu}

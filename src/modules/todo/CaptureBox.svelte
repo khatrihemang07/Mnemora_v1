@@ -51,7 +51,8 @@
   import Chip from '../../lib/ui/Chip.svelte';
   import IconButton from '../../lib/ui/IconButton.svelte';
   import Menu, { type MenuItem } from '../../lib/ui/Menu.svelte';
-  import PhoneMenu, { PHONE_MENU_ROW } from '../../lib/ui/PhoneMenu.svelte';
+  import PhoneMenu from '../../lib/ui/PhoneMenu.svelte';
+  import PhoneMenuRow from '../../lib/ui/PhoneMenuRow.svelte';
   import type { WhenValue } from '../../lib/ui/WhenPicker.svelte';
   import AutoTextarea from '../../lib/ui/AutoTextarea.svelte';
   import UnsavedDialog from '../../lib/ui/UnsavedDialog.svelte';
@@ -225,9 +226,6 @@
   const pickerOpen = $derived(listOpen || whenOpen || priorityOpen || plusOpen);
   // Phone menus hang above the whole Quick add card, not over its title.
   const menuOver = $derived(docked ? (root?.closest<HTMLElement>('[role="dialog"]') ?? null) : null);
-  /** A chip stays lit while its phone menu is open. */
-  const lit = (open: boolean) => (viewport.isPhone ? open : undefined);
-  const LIT = 'aria-expanded:shadow-[inset_0_0_0_999px_color-mix(in_oklch,var(--ink)_14%,transparent)]';
 
   /** For a host: a menu or picker is up, so the keyboard going away is not the box being left. */
   export const isPickerOpen = () => pickerOpen || leaveGuard.open;
@@ -966,8 +964,8 @@
 
     {#snippet propertyChips(c: string)}
       <Chip
-        class="{c} {LIT}"
-        aria-expanded={lit(listOpen)}
+        class={c}
+        aria-expanded={listOpen}
         bind:ref={listChip}
         tone={chosenList || fields.newList ? 'warm' : 'plain'}
         hue="--hue-todo"
@@ -1001,8 +999,8 @@
         {whenLabel}
       </Chip>
       <Chip
-        class="{c} {LIT}"
-        aria-expanded={lit(priorityOpen)}
+        class={c}
+        aria-expanded={priorityOpen}
         bind:ref={priorityChip}
         icon={Flag}
         tone={fields.priority < 4 ? 'warm' : 'plain'}
@@ -1017,18 +1015,17 @@
     {/snippet}
     {#if docked}
       <div class="mt-2.5 flex items-center gap-2">
-        <button
-          bind:this={plusBtn}
-          type="button"
-          aria-label="More: notes, time, repeat"
+        <IconButton
+          bind:ref={plusBtn}
+          icon={Plus}
+          label="More: notes, time, repeat"
+          tooltip={false}
           aria-haspopup="menu"
           aria-expanded={plusOpen}
           onpointerdown={keepFocus}
           onclick={() => (plusOpen = !plusOpen)}
-          class="{LIT} grid size-10 flex-none cursor-pointer place-items-center rounded-full bg-active text-ink transition-transform duration-(--dur) ease-out active:scale-[0.94]"
-        >
-          <Plus class="size-5" />
-        </button>
+          class="size-10! flex-none rounded-full! bg-active text-ink! hover:bg-active! [&_svg]:size-5"
+        />
         <div class="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {@render propertyChips('min-h-10 flex-none border-transparent bg-active px-3 text-sm')}
         </div>
@@ -1080,18 +1077,15 @@
 {#if viewport.isPhone}
   <PhoneMenu bind:open={plusOpen} anchor={plusBtn} over={menuOver} label="More" align="start">
     {#each plusItems as item (item.label)}
-      <button
-        type="button"
-        role="menuitem"
+      <PhoneMenuRow
         onclick={() => {
           plusOpen = false;
           item.onselect();
         }}
-        class={PHONE_MENU_ROW}
       >
         {#if item.icon}<item.icon class="size-5 shrink-0 text-muted" />{/if}
         <span>{item.label}</span>
-      </button>
+      </PhoneMenuRow>
     {/each}
   </PhoneMenu>
 {:else}
