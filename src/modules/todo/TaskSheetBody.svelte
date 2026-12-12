@@ -760,7 +760,7 @@
     </div>
   </div>
 {:else if viewport.isPhone}
-  <div bind:this={sheetRoot} data-task-sheet class="flex min-h-[62dvh] flex-col gap-0.5 bg-pop px-2 pt-5 pb-2">
+  <div bind:this={sheetRoot} data-task-sheet class="flex min-h-[64dvh] flex-col gap-0.5 bg-pop px-2 pt-5 pb-2">
     <div class="flex min-h-13 items-center justify-between pr-0.5 pl-1">
       <button
         bind:this={listChip}
