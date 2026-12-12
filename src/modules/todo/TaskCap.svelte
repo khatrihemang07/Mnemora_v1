@@ -1,7 +1,7 @@
 <!--
   TaskCap: the phone Task sheet's compact bar, shown through Sheet's `cap` once the sheet is full:
-  the checkbox, the title on one line ending in "…", and ⋯. It hangs below the cap's safe-area strip
-  and fades in (no pop) only once the title card has scrolled off the top (`shown`), with a hairline
+  the checkbox, the title on one line ending in "…", and ⋯. It covers the top of the sheet, which at full
+  sits just under the status bar, and fades in (no pop) only once the title card has scrolled off the top (`shown`), with a hairline
   under it; until then it is inert, so the header row beneath stays tappable.
 -->
 <script lang="ts">
@@ -24,7 +24,7 @@
 
 <div
   inert={!shown}
-  class="absolute inset-x-0 top-full flex h-13 items-center gap-3 border-b border-line bg-pop pr-1 pl-4 transition-opacity duration-(--dur) ease-out
+  class="absolute inset-x-0 top-0 flex h-13 items-center gap-3 border-b border-line bg-pop pr-1 pl-4 transition-opacity duration-(--dur) ease-out
     {shown ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'}"
 >
   <TaskCheckbox {checked} {wont} {tone} {label} {onchange} />

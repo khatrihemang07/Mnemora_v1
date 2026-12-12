@@ -6,18 +6,18 @@
   to the caller, who lays the whole sheet out (the title is then for screen readers only), and
   `autoFocus={false}` keeps focus on the sheet itself instead of its first field.
 
-  On a phone the sheet is one native scroll container (the engine of docs/design/task-sheet-prototype.html,
-  in sheet-scroller.ts, with its rules in sheet-motion.ts): a transparent spacer you can tap to close,
-  an opening marker, then the sheet. It opens by scrolling to `openHeight` (default `'fit'`: its
-  content, at most 62% of the screen), rests only there or at full, and never rises past its content.
-  A pull below 45% of the opening height closes it, but only a pull that began at or above the opening
-  height (a fling from full stops there). The scrim follows the progress. `cap` is a compact bar that
-  sticks at the top once the sheet is scrolled to full; `footer` sticks to the bottom, above the
-  keyboard (`--kb`, from visualViewport). `pinFull` keeps the sheet full and not pullable (a host's
-  full-screen view). The sheet keeps clear of the navigation bar, and toasts move to the top while it
-  is open. `canClose` is asked before every close (spacer or scrim tap, a pull, Esc, Back, the Close
-  button); false keeps the sheet open. A desktop sheet is a plain panel (a centred dialog or a
-  bottom panel) with none of this.
+  On a phone the finger moves the sheet itself (sheet-scroller.ts, rules in sheet-drag.ts and
+  sheet-motion.ts, ADR 0024): it slides up to `openHeight` (default `'fit'`: its content, at most 62% of
+  the screen), follows the finger 1:1 up to full, and past full the same drag scrolls its content. A
+  release settles on the nearest of closed, opening and full by speed; a pull below 45% of the opening
+  height closes it, but only a pull that began at or below the opening height (a fling from full stops
+  there). The scrim follows the progress. `cap` is a compact bar that sticks at the top once the sheet
+  is full; `footer` stays at the bottom, above the keyboard (`--kb`, from visualViewport), and slides
+  down with the sheet when it closes. `pinFull` keeps the sheet full and not draggable (a host's
+  full-screen view, which scrolls natively). The sheet keeps clear of the navigation bar, and toasts
+  move to the top while it is open. `canClose` is asked before every close (spacer or scrim tap, a
+  pull, Esc, Back, the Close button); false keeps the sheet open. A desktop sheet is a plain panel (a
+  centred dialog or a bottom panel) with none of this.
 -->
 <script lang="ts">
   import { Dialog } from 'bits-ui';
@@ -52,6 +52,8 @@
     openHeight?: OpenHeight;
     /** Phone only: the sheet stays full and cannot be pulled (a host's full-screen view). */
     pinFull?: boolean;
+    /** Phone only: full is the whole screen even when the content is shorter (the Task sheet). */
+    stretch?: boolean;
     /** Phone only: a compact bar that sticks at the top once the sheet is scrolled to full. */
     cap?: Snippet;
     /** Sticks to the bottom of the sheet, above the keyboard and the navigation bar. */
@@ -74,6 +76,7 @@
     autoFocus = true,
     openHeight = 'fit',
     pinFull = false,
+    stretch = false,
     cap,
     footer,
     canClose,
@@ -82,9 +85,9 @@
   }: Props = $props();
 
   let panel = $state<HTMLElement | null>(null);
-  let spacerEl = $state<HTMLElement | null>(null);
-  let markerEl = $state<HTMLElement | null>(null);
   let sheetEl = $state<HTMLElement | null>(null);
+  let innerEl = $state<HTMLElement | null>(null);
+  let footerH = $state(0);
   let scrimEl = $state<HTMLElement | null>(null);
   let capEl = $state<HTMLElement | null>(null);
   let scroller = $state.raw<SheetScroller | null>(null);
@@ -126,13 +129,14 @@
 
   // The phone's scroll engine lives as long as the sheet is open on a phone.
   $effect(() => {
-    if (!open || !phone || !panel || !spacerEl || !markerEl || !sheetEl || !scrimEl || !capEl) return;
-    const parts = { ov: panel, spacer: spacerEl, marker: markerEl, sheet: sheetEl, scrim: scrimEl, cap: capEl };
+    if (!open || !phone || !panel || !sheetEl || !innerEl || !scrimEl || !capEl) return;
+    const parts = { ov: panel, panel: sheetEl, inner: innerEl, scrim: scrimEl, cap: capEl };
     const s = untrack(() =>
       createSheetScroller(parts, {
         openHeight: () => openHeight,
         kb: () => kb,
         reduceMotion: prefersReducedMotion,
+        stretch: () => stretch,
         onrequestclose: () => void requestClose(),
       }),
     );
@@ -153,14 +157,9 @@
   });
 
   const clear = $derived(kb > 0 ? '0px' : 'env(safe-area-inset-bottom)');
-  // Pinned: the sheet starts where the cap strip ends (`--cap-h`, measured by the engine, at least the
-  // status bar), the same top a sheet scrolled to full has.
-  const sheetMarginTop = $derived(pinFull ? 'var(--cap-h, env(safe-area-inset-top))' : undefined);
-  const sheetHeight = $derived(pinFull ? `calc(100% - var(--cap-h, env(safe-area-inset-top)) - ${kb}px)` : undefined);
-  const sheetPadBottom = $derived(
-    pinFull
-      ? footer ? '0px' : clear
-      : `calc(${footer ? '0px' : bare ? clear : `calc(0.75rem + ${clear})`} + ${kb}px)`,
+  // The content ends above the footer (which sits outside the moving panel), or above the nav bar.
+  const innerPadBottom = $derived(
+    footer ? `${footerH + kb}px` : `calc(${bare ? clear : `0.75rem + ${clear}`} + ${kb}px)`,
   );
   const desktopPadBottom = $derived(bare ? 'env(safe-area-inset-bottom)' : 'calc(0.75rem + env(safe-area-inset-bottom))');
   const gripClass = 'h-1 w-9 rounded-full bg-[color-mix(in_oklch,var(--ink)_20%,transparent)]';
@@ -220,7 +219,7 @@
       }}
       style={phone ? `--kb: ${kb}px;` : `padding-bottom: ${desktopPadBottom};`}
       class={phone
-        ? 'fixed inset-0 z-50 overflow-y-auto overscroll-contain outline-none [overflow-anchor:none] [scroll-snap-type:y_mandatory] data-pinned:[scroll-snap-type:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
+        ? 'fixed inset-0 z-50 touch-pan-x touch-pan-y overflow-hidden overscroll-none outline-none'
         : `fixed inset-x-0 bottom-0 z-50 max-h-[90dvh] overflow-y-auto overscroll-contain rounded-t-lg bg-pop shadow-pop outline-none
           ${bare ? '' : `pt-3 ${sidePad}`}
           ${centered
@@ -231,43 +230,43 @@
         <div bind:this={scrimEl} aria-hidden="true" class="pointer-events-none fixed inset-0 bg-scrim opacity-0"></div>
         <!-- A tap above the sheet closes it; Esc and Back are the keyboard's way. -->
         <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-        <div bind:this={spacerEl} class="h-full [scroll-snap-align:start]" onclick={() => void requestClose()}></div>
-        <div
-          bind:this={markerEl}
-          aria-hidden="true"
-          class="pointer-events-none absolute top-0 left-0 size-px [scroll-snap-align:start] [scroll-snap-stop:always]"
-        ></div>
+        <div class="absolute inset-0" onclick={() => void requestClose()}></div>
         <section
           bind:this={sheetEl}
-          style:margin-top={sheetMarginTop}
-          style:height={sheetHeight}
-          style:overflow-y={pinFull ? 'auto' : undefined}
-          style:padding-bottom={sheetPadBottom}
-          class="relative rounded-t-lg bg-pop shadow-[var(--elev-pop),0_100vh_0_0_var(--pop)] [scroll-snap-align:start]
-            {bare ? '' : `pt-3 ${sidePad}`}"
+          data-sheet-scroll
+          class="absolute inset-x-0 bottom-0 overflow-hidden rounded-t-lg bg-pop shadow-[var(--elev-pop)] will-change-transform"
         >
           <div
             bind:this={capEl}
             inert
-            class="pointer-events-none sticky top-0 z-[6] rounded-t-lg bg-pop pt-[env(safe-area-inset-top)] opacity-0 transition-opacity duration-(--dur)"
+            class="pointer-events-none sticky top-0 z-[6] pt-[env(safe-area-inset-top)] opacity-0 transition-opacity duration-(--dur)"
           >
             {@render cap?.()}
           </div>
-          {#if bare}
-            <div aria-hidden="true" class="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center pt-2">
-              <span class={gripClass}></span>
-            </div>
-          {:else}
-            <div aria-hidden="true" class="mx-auto -mt-2 mb-1.5 {gripClass}"></div>
-          {/if}
-          {@render titleRow()}
-          {@render children()}
-          {#if footer}
-            <div class="sticky z-[4] bg-pop pb-[var(--clear)]" style:bottom="{kb}px" style:--clear={clear}>
-              {@render footer()}
-            </div>
-          {/if}
+          <div bind:this={innerEl} style:padding-bottom={innerPadBottom} style:height={pinFull ? '100%' : undefined} style:min-height={stretch ? '100%' : undefined} class="relative {bare ? '' : `pt-3 ${sidePad}`}">
+            {#if bare}
+              <div aria-hidden="true" class="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center pt-2">
+                <span class={gripClass}></span>
+              </div>
+            {:else}
+              <div aria-hidden="true" class="mx-auto -mt-2 mb-1.5 {gripClass}"></div>
+            {/if}
+            {@render titleRow()}
+            {@render children()}
+          </div>
         </section>
+        {#if footer}
+          <div
+            bind:clientHeight={footerH}
+            style:bottom="{kb}px"
+            style:transform="translateY(var(--sheet-drop, 0px))"
+            style:opacity="var(--sheet-fade, 1)"
+            style:--clear={clear}
+            class="absolute inset-x-0 z-[7] bg-pop pb-[var(--clear)]"
+          >
+            {@render footer()}
+          </div>
+        {/if}
       {:else}
         {#if bare}
           <div aria-hidden="true" class="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center pt-2 desktop:hidden">

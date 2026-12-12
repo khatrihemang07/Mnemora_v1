@@ -2,7 +2,8 @@
   UnsavedDialog: "Save / Discard / Cancel" before leaving work that has unsaved changes (Settings,
   a Task title being typed). The caller owns the question: `onsave`, `ondiscard` and `oncancel`
   (also Esc, and a click outside) say what happens; `saveDisabled` greys Save when it cannot work
-  yet. `cancelLabel` renames the way back ("Keep editing").
+  yet. `cancelLabel` renames the way back ("Keep editing"). `todo` paints Save in the Todo teal, for
+  questions raised from the Todo module.
 -->
 <script lang="ts">
   import Button from './Button.svelte';
@@ -20,6 +21,7 @@
     oncancel: () => void;
     /** Lift above a Sheet it is opened from. */
     overSheet?: boolean;
+    todo?: boolean;
   }
   let {
     open,
@@ -32,6 +34,7 @@
     ondiscard,
     oncancel,
     overSheet = false,
+    todo = false,
   }: Props = $props();
 </script>
 
@@ -39,6 +42,6 @@
   {#snippet actions()}
     <Button variant="ghost" onclick={oncancel}>{cancelLabel}</Button>
     <Button variant="secondary" onclick={ondiscard}>Discard</Button>
-    <Button variant="primary" disabled={saveDisabled} onclick={onsave}>{saveLabel}</Button>
+    <Button variant={todo ? 'todo' : 'primary'} disabled={saveDisabled} onclick={onsave}>{saveLabel}</Button>
   {/snippet}
 </Dialog>

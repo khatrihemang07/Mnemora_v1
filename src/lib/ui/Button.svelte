@@ -1,12 +1,12 @@
 <!--
-  Button: primary | secondary | ghost | danger, sizes sm | md | lg.
+  Button: primary | todo | secondary | ghost | danger, sizes sm | md | lg.
   Press scales to 0.96 (N3-A). Renders an <a> when `href` is given.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import type { HTMLAnchorAttributes, HTMLButtonAttributes } from 'svelte/elements';
 
-  type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
+  type Variant = 'primary' | 'todo' | 'secondary' | 'ghost' | 'danger';
   type Size = 'sm' | 'md' | 'lg';
   interface Props extends Omit<HTMLButtonAttributes, 'children'> {
     variant?: Variant;
@@ -20,6 +20,7 @@
 
   const variants: Record<Variant, string> = {
     primary: 'bg-accent text-on-accent hover:brightness-110',
+    todo: 'bg-hue-todo text-on-accent hover:brightness-110',
     secondary: 'bg-surface text-ink border border-line hover:bg-hover',
     ghost: 'text-ink hover:bg-hover',
     danger: 'bg-danger text-on-danger hover:brightness-110',
