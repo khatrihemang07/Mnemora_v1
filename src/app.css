@@ -229,6 +229,10 @@ body[data-dragging] * {
 [data-popover-content][data-phone-menu] > [data-phone-menu-reveal] {
   transform-origin: var(--menu-x, 50%) 100%;
 }
+[data-popover-content][data-phone-menu][data-side="bottom"],
+[data-popover-content][data-phone-menu][data-side="bottom"] > [data-phone-menu-reveal] {
+  transform-origin: var(--menu-x, 50%) 0;
+}
 [data-popover-content][data-phone-menu][data-state="open"] {
   animation:
     menu-unroll calc(var(--dur) * 2) linear both,

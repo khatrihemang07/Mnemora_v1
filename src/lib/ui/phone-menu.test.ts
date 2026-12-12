@@ -1,12 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import { menuMaxHeight, menuOriginX } from './phone-menu';
+import { menuOriginX, menuPlacement } from './phone-menu';
 
-describe('menuMaxHeight (the menu always fits above what it hangs from, so it never flips under the keyboard)', () => {
-  it('is the room between the status bar and the top of the anchor, less the gaps', () => {
-    expect(menuMaxHeight(360, 32)).toBe(316);
+describe('menuPlacement (the menu opens on the side with room and never runs off the screen)', () => {
+  const screen = { safeTop: 32, viewBottom: 545 };
+
+  it('opens above when there is room for a few rows, using all of it', () => {
+    expect(menuPlacement({ ...screen, top: 360, bottom: 505 })).toEqual({
+      side: 'top',
+      maxHeight: 316,
+    });
+  });
+  it('hangs below a chip near the top of the screen', () => {
+    expect(menuPlacement({ ...screen, top: 140, bottom: 170 })).toEqual({
+      side: 'bottom',
+      maxHeight: 363,
+    });
+  });
+  it('stays above when that is still the roomier side', () => {
+    expect(menuPlacement({ ...screen, top: 200, bottom: 500 })).toEqual({
+      side: 'top',
+      maxHeight: 156,
+    });
   });
   it('keeps room for a couple of rows when there is hardly any', () => {
-    expect(menuMaxHeight(60, 32)).toBe(96);
+    expect(menuPlacement({ safeTop: 32, viewBottom: 120, top: 60, bottom: 90 }).maxHeight).toBe(96);
   });
 });
 
