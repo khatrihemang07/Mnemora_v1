@@ -122,6 +122,8 @@ export const dayCountsQuery = (from: string, to: string, exclude: string | null)
   queryOptions({
     queryKey: todoKeys.dayCounts(from, to, exclude),
     queryFn: () => unwrap(commands.todoDayCounts(from, to, exclude)),
+    // The dots and the info line stay while the calendar asks for more months.
+    placeholderData: keepPreviousData,
   });
 
 /** One Task in any state, for the Task sheet. */
