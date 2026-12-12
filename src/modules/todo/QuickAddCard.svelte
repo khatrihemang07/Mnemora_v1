@@ -57,13 +57,11 @@
   async function requestClose() {
     if (asking) return;
     asking = true;
+    // A swiped card goes back to its place first, so a draft question never leaves it hanging low.
+    dragY = 0;
     try {
-      if (!(await canClose())) {
-        dragY = 0;
-        return;
-      }
+      if (!(await canClose())) return;
       shown = false;
-      dragY = 0;
       await new Promise((r) => setTimeout(r, ms()));
       onclose();
     } finally {
