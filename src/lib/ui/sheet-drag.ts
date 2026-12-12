@@ -34,7 +34,7 @@ export const CLOSE_AT = 0.45;
 /** A gesture that began within this many px of the opening height (or lower) may close the sheet. */
 const BEGAN_AT_OPEN_PX = 4;
 
-export type Release = { kind: 'stop'; to: number } | { kind: 'momentum' };
+export type Release = { kind: 'stop'; to: Stop } | { kind: 'momentum' };
 
 /**
  * Where a released sheet goes: the nearest of closed, opening and full to where it is heading
@@ -48,9 +48,24 @@ export function releaseTarget(
   if (r.scroll > 0) return { kind: 'momentum' };
   const projected = r.v - r.velocity * PROJECT_MS;
   const mayClose = r.startV <= g.openH + BEGAN_AT_OPEN_PX;
-  if (mayClose && projected <= g.openH * CLOSE_AT) return { kind: 'stop', to: 0 };
-  if (projected <= g.openH) return { kind: 'stop', to: g.openH };
-  return { kind: 'stop', to: projected - g.openH < g.full - projected ? g.openH : g.full };
+  if (mayClose && projected <= g.openH * CLOSE_AT) return { kind: 'stop', to: 'closed' };
+  if (projected <= g.openH) return { kind: 'stop', to: 'open' };
+  return { kind: 'stop', to: projected - g.openH < g.full - projected ? 'open' : 'full' };
+}
+
+/** Where the sheet can come to rest: closed, the opening height or full. */
+export type Stop = 'closed' | 'open' | 'full';
+
+export function stopHeight(stop: Stop, g: DragGeometry): number {
+  return stop === 'closed' ? 0 : stop === 'open' ? g.openH : g.full;
+}
+
+/**
+ * How much shows at progress `t` (0..1) of a settle from `from` to `stop`. The stop is read from the
+ * geometry of this very frame: the keyboard closing mid-slide moves the target with it.
+ */
+export function slideAt(from: number, stop: Stop, t: number, g: DragGeometry): number {
+  return Math.min(g.full, from + (stopHeight(stop, g) - from) * easeOut(t));
 }
 
 /** Opacity of the sheet while it moves: a brief ramp over the first part of the opening height, then solid. */
