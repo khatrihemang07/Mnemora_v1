@@ -1,4 +1,5 @@
-<!-- IconButton: icon-only button. `label` is required: it is both aria-label and tooltip. -->
+<!-- IconButton: icon-only button. `label` is required: it is both aria-label and tooltip. On a phone
+  one with `aria-expanded="true"` stays lit while what it opened is up. -->
 <script lang="ts">
   import type { Component } from 'svelte';
   import type { HTMLButtonAttributes } from 'svelte/elements';
@@ -58,7 +59,7 @@
     {...rest}
     aria-label={label}
     class="inline-flex items-center justify-center {variant === 'solid' ? '' : 'hover:text-ink hover:bg-hover'} cursor-pointer select-none
-      transition-[transform,background-color,color] duration-(--dur) ease-out active:scale-[0.96] disabled:opacity-50 {dim} {look} {cls}"
+      transition-[transform,background-color,color] duration-(--dur) ease-out active:scale-[0.96] disabled:opacity-50 phone:aria-expanded:lit {dim} {look} {cls}"
   >
     <Icon class={glyph} />
   </button>

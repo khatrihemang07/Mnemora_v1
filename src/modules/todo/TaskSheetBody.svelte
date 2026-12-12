@@ -700,6 +700,7 @@
       onchange={(text) => (notesDraft = text)}
       onescape={() => void leaveEdit()}
       onfinish={() => void saveEdit()}
+      ownScrollBox
       label="Notes"
       placeholder="Notes (Markdown). - [ ] adds a checklist item"
       bare

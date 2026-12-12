@@ -2,7 +2,8 @@
   Chip: a small pill button that opens a picker, e.g. the date chip "Today ▾". Shows an optional icon
   before its label and a chevron after. `tone="warm"` tints it with `hue` (a Module hue token name,
   e.g. `--hue-journal`) to say "not the default". `chevron={false}` drops the chevron for a chip that
-  takes a filter off (an × icon) rather than opening a picker. Bind `ref` to anchor a popover to it.
+  takes a filter off (an × icon) rather than opening a picker. Bind `ref` to anchor a popover to it. On a phone a chip with
+  `aria-expanded="true"` stays lit, so it shows what opened the menu or sheet.
 -->
 <script lang="ts">
   import type { Component, Snippet } from 'svelte';
@@ -35,7 +36,7 @@
   style="--chip-hue: var({hue})"
   class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold whitespace-nowrap select-none
     transition-[transform,background-color,border-color] duration-(--dur) ease-out active:scale-[0.96]
-    disabled:cursor-default disabled:opacity-60 disabled:active:scale-100
+    disabled:cursor-default disabled:opacity-60 disabled:active:scale-100 phone:aria-expanded:lit
     {tone === 'warm'
     ? 'border-transparent bg-[color-mix(in_oklch,var(--chip-hue)_24%,transparent)] text-[color-mix(in_oklab,var(--chip-hue)_65%,var(--ink))]'
     : 'border-line-strong bg-surface-2 text-ink hover:border-faint'} {cls}"

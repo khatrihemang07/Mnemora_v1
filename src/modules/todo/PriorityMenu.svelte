@@ -1,10 +1,14 @@
 <!--
   PriorityMenu: the four Priorities next to `anchor`: P1 red, P2 amber, P3 violet flags and "No
   priority". A menu on desktop (the key 1 to 4 shows beside each), a bottom Sheet on a phone with the four as equal square tiles (a filled flag and "P1"; the current one has a
-  stronger border and a lighter fill), where a tap applies and closes. `current` is ticked; `onpick` gets 1 to 4.
+  stronger border and a lighter fill), where a tap applies and closes. With `phoneMenu` (the capture box) a
+  phone instead gets a PhoneMenu above the chip, keeping the keyboard: "Priority 1" to "Priority 4" with
+  their flags, no tick. `current` is ticked; `onpick` gets 1 to 4.
 -->
 <script lang="ts">
   import Flag from '~icons/lucide/flag';
+  import PhoneMenu from '../../lib/ui/PhoneMenu.svelte';
+  import PhoneMenuRow from '../../lib/ui/PhoneMenuRow.svelte';
   import Menu, { type MenuAnchor, type MenuItem } from '../../lib/ui/Menu.svelte';
   import Sheet from '../../lib/ui/Sheet.svelte';
   import SheetHeading from '../../lib/ui/SheetHeading.svelte';
@@ -17,8 +21,20 @@
     current: number;
     onpick: (priority: number) => void;
     returnFocus?: HTMLElement | null;
+    /** On a phone, a menu above the chip instead of the sheet. */
+    phoneMenu?: boolean;
+    /** The phone menu hangs above this element's top edge (the Quick add card). */
+    over?: HTMLElement | null;
   }
-  let { open = $bindable(), anchor, current, onpick, returnFocus = null }: Props = $props();
+  let {
+    open = $bindable(),
+    anchor,
+    current,
+    onpick,
+    returnFocus = null,
+    phoneMenu = false,
+    over = null,
+  }: Props = $props();
 
   const TONES = ['text-danger', 'text-warning', 'text-accent', 'text-faint'];
   const TILE_BORDER = ['border-danger', 'border-warning', 'border-accent'];
@@ -40,7 +56,20 @@
   }
 </script>
 
-{#if viewport.isPhone}
+{#snippet flag(p: number)}
+  <Flag class="size-5 shrink-0 {TONES[p - 1]} {p === 4 ? '' : '[&_path]:[fill:currentColor]'}" />
+{/snippet}
+
+{#if viewport.isPhone && phoneMenu}
+  <PhoneMenu bind:open anchor={anchor instanceof HTMLElement ? anchor : null} {over} label="Priority">
+    {#each [1, 2, 3, 4] as p (p)}
+      <PhoneMenuRow checked={current === p} onclick={() => pick(p)}>
+        {@render flag(p)}
+        <span>Priority {p}</span>
+      </PhoneMenuRow>
+    {/each}
+  </PhoneMenu>
+{:else if viewport.isPhone}
   <Sheet {open} title="Priority" bare onclose={() => (open = false)}>
     <div class="px-2 pt-5 pb-3">
       <SheetHeading class="px-3.5">Priority</SheetHeading>

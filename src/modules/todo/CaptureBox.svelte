@@ -24,6 +24,8 @@
   `docked` is the phone's docked Quick add (QuickAddCard): no checkbox, and the bottom row is a round +
   (a menu: Notes, Time, Repeat), the List, Date and Priority chips (they scroll sideways under the button) and the
   round Add button; `isPickerOpen()` tells the host a menu or picker is up.
+  On a phone the List, Priority and + choices are PhoneMenus above the card (the keyboard stays up, the
+  tapped chip stays lit); Date is the full Date sheet.
   At the end of the chip row, × does what Esc does and the round button (↑ add, ✓ save) does what
   Enter does. It is dimmed, not disabled, while the title is empty, so a tap never blurs the title.
 -->
@@ -49,12 +51,15 @@
   import Chip from '../../lib/ui/Chip.svelte';
   import IconButton from '../../lib/ui/IconButton.svelte';
   import Menu, { type MenuItem } from '../../lib/ui/Menu.svelte';
+  import PhoneMenu from '../../lib/ui/PhoneMenu.svelte';
+  import PhoneMenuRow from '../../lib/ui/PhoneMenuRow.svelte';
   import type { WhenValue } from '../../lib/ui/WhenPicker.svelte';
   import AutoTextarea from '../../lib/ui/AutoTextarea.svelte';
   import UnsavedDialog from '../../lib/ui/UnsavedDialog.svelte';
   import { LeaveGuard } from '../../lib/leave-guard.svelte';
   import TaskCheckbox from '../../lib/ui/TaskCheckbox.svelte';
   import { notify, notifyError } from '../../lib/ui/toast';
+  import { viewport } from '../../lib/viewport.svelte';
   import { todoClock } from './clock.svelte';
   import {
     applySuggestion,
@@ -219,6 +224,8 @@
   let plusOpen = $state(false);
   let plusBtn = $state<HTMLButtonElement | null>(null);
   const pickerOpen = $derived(listOpen || whenOpen || priorityOpen || plusOpen);
+  // Phone menus hang above the whole Quick add card, not over its title.
+  const menuOver = $derived(docked ? (root?.closest<HTMLElement>('[role="dialog"]') ?? null) : null);
 
   /** For a host: a menu or picker is up, so the keyboard going away is not the box being left. */
   export const isPickerOpen = () => pickerOpen || leaveGuard.open;
@@ -377,9 +384,18 @@
   // Back to the title once a picker closes.
   let wasOpen = false;
   $effect(() => {
-    if (wasOpen && !pickerOpen) void tick().then(() => input?.focus());
+    if (wasOpen && !pickerOpen)
+      void tick().then(() => {
+        // The + menu's Notes has put the cursor in the notes: leave it there.
+        if (document.activeElement !== notesField) input?.focus();
+      });
     wasOpen = pickerOpen;
   });
+
+  /** A chip half under the strip's edge comes fully into view before its menu or picker is placed. */
+  const reveal = (chip: HTMLElement | null) => {
+    if (viewport.isPhone) chip?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  };
 
   // --- Notes -------------------------------------------------------------------------------------
   async function openNotes() {
@@ -958,13 +974,17 @@
     {#snippet propertyChips(c: string)}
       <Chip
         class={c}
+        aria-expanded={listOpen}
         bind:ref={listChip}
         tone={chosenList || fields.newList ? 'warm' : 'plain'}
         hue="--hue-todo"
         aria-label="List: {fields.newList ? `new list ${fields.newList}` : (chosenList?.name ?? 'Inbox')}. Choose a List"
         aria-haspopup="dialog"
         onpointerdown={keepFocus}
-        onclick={() => (listOpen = true)}
+        onclick={() => {
+          reveal(listChip);
+          listOpen = true;
+        }}
       >
         {#if fields.newList}
           <ListPlus class="size-3.5" />
@@ -986,12 +1006,16 @@
         aria-label="When: {whenLabel}"
         aria-haspopup="dialog"
         onpointerdown={keepFocus}
-        onclick={() => (whenOpen = true)}
+        onclick={() => {
+          reveal(whenChip);
+          whenOpen = true;
+        }}
       >
         {whenLabel}
       </Chip>
       <Chip
         class={c}
+        aria-expanded={priorityOpen}
         bind:ref={priorityChip}
         icon={Flag}
         tone={fields.priority < 4 ? 'warm' : 'plain'}
@@ -999,26 +1023,29 @@
         aria-label="Priority: {PRIORITY_NAMES[fields.priority]}"
         aria-haspopup="menu"
         onpointerdown={keepFocus}
-        onclick={() => (priorityOpen = true)}
+        onclick={() => {
+          reveal(priorityChip);
+          priorityOpen = true;
+        }}
       >
         {fields.priority < 4 ? `P${fields.priority}` : 'Priority'}
       </Chip>
     {/snippet}
     {#if docked}
       <div class="mt-2.5 flex items-center gap-2">
-        <button
-          bind:this={plusBtn}
-          type="button"
-          aria-label="More: notes, time, repeat"
+        <IconButton
+          bind:ref={plusBtn}
+          icon={Plus}
+          label="More: notes, time, repeat"
+          tooltip={false}
           aria-haspopup="menu"
+          aria-expanded={plusOpen}
           onpointerdown={keepFocus}
           onclick={() => (plusOpen = !plusOpen)}
-          class="grid size-10 flex-none cursor-pointer place-items-center rounded-full bg-active text-ink transition-transform duration-(--dur) ease-out active:scale-[0.94]"
-        >
-          <Plus class="size-5" />
-        </button>
+          class="size-10! flex-none rounded-full! bg-active text-ink! hover:bg-active! [&_svg]:size-5"
+        />
         <div class="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {@render propertyChips('min-h-10 flex-none border-transparent bg-active px-3 text-sm')}
+          {@render propertyChips('min-h-10 flex-none scroll-mx-1 border-transparent bg-active px-3 text-sm')}
         </div>
         <IconButton
           icon={ArrowUp}
@@ -1065,13 +1092,31 @@
   </div>
 </div>
 
-<Menu bind:open={plusOpen} anchor={plusBtn} items={plusItems} label="More" side="top" />
+{#if viewport.isPhone}
+  <PhoneMenu bind:open={plusOpen} anchor={plusBtn} over={menuOver} label="More" align="start">
+    {#each plusItems as item (item.label)}
+      <PhoneMenuRow
+        onclick={() => {
+          plusOpen = false;
+          item.onselect();
+        }}
+      >
+        {#if item.icon}<item.icon class="size-5 shrink-0 text-muted" />{/if}
+        <span>{item.label}</span>
+      </PhoneMenuRow>
+    {/each}
+  </PhoneMenu>
+{:else}
+  <Menu bind:open={plusOpen} anchor={plusBtn} items={plusItems} label="More" side="top" />
+{/if}
 
 <ListPicker
   bind:open={listOpen}
   anchor={listChip}
   current={fields.listId}
   title="List"
+  phoneMenu
+  over={menuOver}
   onpick={pickList}
 />
 <PriorityMenu
@@ -1079,6 +1124,8 @@
   anchor={priorityChip}
   current={fields.priority}
   returnFocus={null}
+  phoneMenu
+  over={menuOver}
   onpick={pickPriority}
 />
 <WhenHost

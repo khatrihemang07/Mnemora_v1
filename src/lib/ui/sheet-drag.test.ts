@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyDrag } from './sheet-drag';
+import { applyDrag, slideAt } from './sheet-drag';
 
 const g = { openH: 500, full: 760, maxScroll: 400 };
 
@@ -28,21 +28,21 @@ describe('releaseTarget (velocity > 0 is the finger moving down, px per ms)', ()
     releaseTarget({ v, scroll, velocity, startV }, g);
 
   it('a slow release goes to the nearest stop', () => {
-    expect(rel(560, 0, 500)).toEqual({ kind: 'stop', to: 500 });
-    expect(rel(650, 0, 500)).toEqual({ kind: 'stop', to: 760 });
+    expect(rel(560, 0, 500)).toEqual({ kind: 'stop', to: 'open' });
+    expect(rel(650, 0, 500)).toEqual({ kind: 'stop', to: 'full' });
   });
   it('an upward flick from the opening height goes to full', () => {
-    expect(rel(520, -1.5, 500)).toEqual({ kind: 'stop', to: 760 });
+    expect(rel(520, -1.5, 500)).toEqual({ kind: 'stop', to: 'full' });
   });
   it('a pull below 45% of the opening height closes', () => {
-    expect(rel(200, 0, 500)).toEqual({ kind: 'stop', to: 0 });
+    expect(rel(200, 0, 500)).toEqual({ kind: 'stop', to: 'closed' });
   });
   it('a downward flick from the opening height closes', () => {
-    expect(rel(450, 1.5, 500)).toEqual({ kind: 'stop', to: 0 });
+    expect(rel(450, 1.5, 500)).toEqual({ kind: 'stop', to: 'closed' });
   });
   it('a fling from full stops at the opening height, never closes', () => {
-    expect(rel(300, 2, 760)).toEqual({ kind: 'stop', to: 500 });
-    expect(rel(100, 0, 760)).toEqual({ kind: 'stop', to: 500 });
+    expect(rel(300, 2, 760)).toEqual({ kind: 'stop', to: 'open' });
+    expect(rel(100, 0, 760)).toEqual({ kind: 'stop', to: 'open' });
   });
   it('with the content scrolled, release hands over to content momentum', () => {
     expect(rel(760, -1, 760, 120)).toEqual({ kind: 'momentum' });
@@ -102,5 +102,25 @@ describe('decay', () => {
     expect(decay(1, 0)).toBe(1);
     expect(decay(1, 325)).toBeCloseTo(Math.exp(-1));
     expect(decay(-1, 100)).toBeLessThan(0);
+  });
+});
+
+describe('slideAt (a settle aims at a stop, not at a number of px)', () => {
+  const kbUp = { openH: 500, full: 780, maxScroll: 0 };
+  const kbGone = { openH: 180, full: 460, maxScroll: 0 };
+
+  it('slides from closed to the opening height', () => {
+    expect(slideAt(0, 'open', 0, kbUp)).toBe(0);
+    expect(slideAt(0, 'open', 1, kbUp)).toBe(500);
+  });
+  it('the keyboard closing mid-slide moves the target with it, so the sheet rests on the bottom', () => {
+    expect(slideAt(0, 'open', 1, kbGone)).toBe(180);
+  });
+  it('a slide never shows more than the sheet has', () => {
+    expect(slideAt(780, 'open', 0, kbGone)).toBe(460);
+  });
+  it('full and closed are stops too', () => {
+    expect(slideAt(500, 'full', 1, kbUp)).toBe(780);
+    expect(slideAt(500, 'closed', 1, kbUp)).toBe(0);
   });
 });

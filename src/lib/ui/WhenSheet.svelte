@@ -153,11 +153,13 @@
     const index = weekIndex;
     return (viewportH: number): number => {
       const row = body?.querySelectorAll<HTMLElement>('[data-week]')[index];
-      const sheetTop = body?.closest('section')?.getBoundingClientRect().top;
-      if (!row || sheetTop === undefined) return 0.75 * viewportH;
+      const sheet = body?.closest('section');
+      if (!row || !sheet) return 0.75 * viewportH;
       return dateOpenHeight({
         viewportH,
-        weekBottom: row.getBoundingClientRect().bottom - sheetTop,
+        rowBottom: row.getBoundingClientRect().bottom,
+        panelTop: sheet.getBoundingClientRect().top,
+        scrollTop: sheet.scrollTop,
         // The Sheet's sticky footer wrapper, which also holds the bottom safe-area padding.
         footerH: (footerEl?.parentElement ?? footerEl)?.offsetHeight ?? 0,
       });
@@ -225,7 +227,8 @@
     'flex min-h-13 w-full cursor-pointer items-center gap-4 rounded-md border border-line bg-surface-2 px-4 text-left text-md shadow-card transition-colors duration-(--dur) ease-out active:bg-active';
 </script>
 
-<!-- A footer row: the whole card opens its choices; the chip's × is a button of its own on top of it. -->
+<!-- A footer row: the whole card opens its choices; the chip's × is a button of its own on top of it. The ×
+     takes no focus: it goes away with the chip, and the sheet would hand its focus to the date field. -->
 {#snippet foot(a: {
   icon: typeof Clock;
   label: string;
@@ -234,15 +237,23 @@
   clear: () => void;
   clearLabel: string;
   anchor?: boolean;
+  /** Its menu is open: the row stays lit. */
+  expanded?: boolean;
 })}
   {@const Icon = a.icon}
-  <div class="relative flex min-h-13 w-full items-center gap-4 rounded-md border border-line bg-surface-2 px-4 text-md shadow-card">
+  <div
+    class="relative flex min-h-13 w-full items-center gap-4 rounded-md border border-line px-4 text-md shadow-card {a.expanded
+      ? 'bg-active'
+      : 'bg-surface-2'}"
+  >
     <button
       {@attach (el) => {
         if (a.anchor) repeatRow = el;
       }}
       type="button"
       aria-label={a.chip ? `${a.label}: ${a.chip}. Change` : a.label}
+      aria-haspopup={a.anchor ? 'menu' : undefined}
+      aria-expanded={a.expanded}
       onclick={a.open}
       class="absolute inset-0 cursor-pointer rounded-md transition-colors duration-(--dur) ease-out active:bg-active"
     ></button>
@@ -253,6 +264,7 @@
         <button
           type="button"
           aria-label={a.clearLabel}
+          onpointerdown={(e) => e.preventDefault()}
           onclick={a.clear}
           class="pointer-events-auto grid size-9.5 cursor-pointer place-items-center rounded-full"
         >
@@ -287,6 +299,7 @@
           clear: () => (draft = { ...draft, repeat: null }),
           clearLabel: 'Remove the repeat',
           anchor: true,
+          expanded: repeatOpen,
         })}
       {/if}
     </div>
@@ -302,7 +315,7 @@
   </div>
 {/snippet}
 
-<Sheet {open} {title} bare {openHeight} {restoreFocus} onclose={() => (open = false)} footer={footer}>
+<Sheet {open} {title} bare pinGrip {openHeight} {restoreFocus} onclose={() => (open = false)} footer={footer}>
   <div bind:this={body} class="flex flex-col px-0 pt-5">
     <SheetHeading class="px-4">{title}</SheetHeading>
 

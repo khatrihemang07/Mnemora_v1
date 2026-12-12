@@ -3,10 +3,12 @@ import {
   createVelocity,
   type DragGeometry,
   decay,
-  easeOut,
   releaseTarget,
+  type Stop,
   settleMs,
   sheetOpacity,
+  slideAt,
+  stopHeight,
 } from './sheet-drag';
 import { type OpenHeight, openingHeight, scrimOpacity } from './sheet-motion';
 
@@ -75,7 +77,9 @@ export function createSheetScroller(p: SheetParts, o: SheetScrollerOptions): She
   let restAt: 'open' | 'full' | null = null;
   let animDone: (() => void) | null = null;
 
-  const capHeight = () => cap.offsetHeight;
+  // Exact, not the rounded offsetHeight / clientHeight: at full the panel's top must land on the same
+  // device pixel as its pinned bars, or what scrolls under them shows in the join.
+  const capHeight = () => cap.getBoundingClientRect().height;
 
   /** Draws the sheet at `v` / `scroll`: the panel's translate and opacity, the scrim, the footer drop, the compact bar. */
   function draw() {
@@ -85,7 +89,8 @@ export function createSheetScroller(p: SheetParts, o: SheetScrollerOptions): She
     ov.style.setProperty('--sheet-fade', panel.style.opacity || '1');
     ov.style.setProperty('--sheet-drop', `${pinned ? 0 : Math.max(0, g.openH - v)}px`);
     scrim.style.opacity = String(pinned ? 1 : scrimOpacity(v, g.openH));
-    if (!pinned) panel.scrollTop = scroll;
+    // Written only when it differs: a write, even of the same offset, cuts a smooth `scrollTo` short.
+    if (!pinned && panel.scrollTop !== scroll) panel.scrollTop = scroll;
     const top = avail - (pinned ? g.full : v);
     const shown = !pinned && top <= capHeight() + 0.5;
     cap.style.opacity = shown ? '1' : '0';
@@ -106,10 +111,11 @@ export function createSheetScroller(p: SheetParts, o: SheetScrollerOptions): She
     done?.();
   }
 
-  /** Eases `v` to `target`; resolves when it arrives (or is cut short by a touch). */
-  function animateTo(target: number): Promise<void> {
+  /** Eases `v` to `stop`; resolves when it arrives (or is cut short by a touch). */
+  function animateTo(stop: Stop): Promise<void> {
     stopAnim();
     const from = v;
+    const target = stopHeight(stop, g);
     const ms = o.reduceMotion() ? 0 : settleMs(target - from);
     if (ms === 0 || from === target) {
       v = target;
@@ -122,7 +128,7 @@ export function createSheetScroller(p: SheetParts, o: SheetScrollerOptions): She
       const t0 = performance.now();
       const step = (now: number) => {
         const t = Math.min(1, (now - t0) / ms);
-        v = from + (target - from) * easeOut(t);
+        v = slideAt(from, stop, t, g);
         draw();
         if (t < 1) anim = requestAnimationFrame(step);
         else {
@@ -139,7 +145,7 @@ export function createSheetScroller(p: SheetParts, o: SheetScrollerOptions): She
   function measure() {
     // `kb` is the on-screen keyboard: the sheet's bottom padding covers it (the panel stays flush with the
     // screen's bottom), so what shows at the opening height is the opening height above the keyboard plus `kb`.
-    const H = ov.clientHeight;
+    const H = ov.getBoundingClientRect().height;
     const kb = o.kb();
     avail = H;
     const capH = capHeight();
@@ -228,7 +234,7 @@ export function createSheetScroller(p: SheetParts, o: SheetScrollerOptions): She
     if (decided !== 'v') return settleAfterTap();
     const r = releaseTarget({ v, scroll, velocity: vel.speed(), startV }, g);
     if (r.kind === 'momentum') return coast(vel.speed());
-    if (r.to === 0) {
+    if (r.to === 'closed') {
       // The host gates a close (unsaved text); until it answers the sheet stays where the finger left it.
       o.onrequestclose();
       return;
@@ -252,8 +258,7 @@ export function createSheetScroller(p: SheetParts, o: SheetScrollerOptions): She
   function settleAfterTap() {
     const stops = [g.openH, g.full];
     if (anim || stops.some((s) => Math.abs(v - s) < 1) || v >= g.full) return;
-    const to = v < g.openH ? g.openH : v - g.openH < g.full - v ? g.openH : g.full;
-    void animateTo(to);
+    void animateTo(v < g.openH || v - g.openH < g.full - v ? 'open' : 'full');
   }
 
   /** Content momentum after a flick of a scrolled sheet: it stops at either end of the content. */
@@ -358,7 +363,7 @@ export function createSheetScroller(p: SheetParts, o: SheetScrollerOptions): She
       const r = t.getBoundingClientRect();
       const visibleTop = ov.clientHeight - v;
       const visibleBottom = ov.clientHeight - o.kb();
-      if (r.top < visibleTop || r.bottom > visibleBottom) void animateTo(g.full);
+      if (r.top < visibleTop || r.bottom > visibleBottom) void animateTo('full');
     });
   }
 
@@ -392,7 +397,7 @@ export function createSheetScroller(p: SheetParts, o: SheetScrollerOptions): She
   const openingFrame = requestAnimationFrame(() => {
     if (!alive || pinned || closing || touching) return;
     measure();
-    void animateTo(g.openH);
+    void animateTo('open');
   });
 
   function pin(on: boolean) {
@@ -415,7 +420,7 @@ export function createSheetScroller(p: SheetParts, o: SheetScrollerOptions): She
     measure();
     v = g.full;
     draw();
-    void animateTo(g.openH);
+    void animateTo('open');
   }
 
   async function animateOut() {
@@ -423,11 +428,11 @@ export function createSheetScroller(p: SheetParts, o: SheetScrollerOptions): She
     stopAnim();
     cancelAnimationFrame(momentum);
     if (pinned) return;
-    await animateTo(0);
+    await animateTo('closed');
   }
 
   function springBack() {
-    if (alive && !closing && !pinned && v < g.openH - 1) void animateTo(g.openH);
+    if (alive && !closing && !pinned && v < g.openH - 1) void animateTo('open');
   }
 
   function destroy() {

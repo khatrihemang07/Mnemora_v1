@@ -218,6 +218,133 @@ body[data-dragging] * {
   }
 }
 
+/* PhoneMenu unrolls from the chip or row it hangs above and fades out; transform and opacity only. The
+   panel scales up from the anchor (--menu-x) while its content scales by the exact inverse, so the panel
+   grows over text that stands still. The inverse cannot be eased by interpolation, so both sets of steps
+   have the ease-out baked in and run linearly. Its shield stays, unseen, as long as the fade, so a second
+   tap cannot slip through. Zero under reduced motion (--dur). */
+[data-popover-content][data-phone-menu] {
+  transform-origin: var(--menu-x, 50%) 100%;
+}
+[data-popover-content][data-phone-menu] > [data-phone-menu-reveal] {
+  transform-origin: var(--menu-x, 50%) 100%;
+}
+[data-popover-content][data-phone-menu][data-side="bottom"],
+[data-popover-content][data-phone-menu][data-side="bottom"] > [data-phone-menu-reveal] {
+  transform-origin: var(--menu-x, 50%) 0;
+}
+[data-popover-content][data-phone-menu][data-state="open"] {
+  animation:
+    menu-unroll calc(var(--dur) * 2) linear both,
+    menu-appear calc(var(--dur) * 0.8) linear both;
+}
+[data-popover-content][data-phone-menu][data-state="open"] > [data-phone-menu-reveal] {
+  animation: menu-unroll-counter calc(var(--dur) * 2) linear both;
+}
+[data-popover-content][data-phone-menu][data-state="closed"] {
+  animation: menu-fade calc(var(--dur) * 2) var(--ease) both;
+  pointer-events: none !important;
+}
+[data-popover-overlay][data-phone-menu][data-state="closed"] {
+  animation: menu-shield calc(var(--dur) * 2) linear both;
+}
+@keyframes menu-unroll {
+  0% {
+    transform: scale(0.7, 0.35);
+  }
+  5% {
+    transform: scale(0.7428, 0.4427);
+  }
+  10% {
+    transform: scale(0.7813, 0.5261);
+  }
+  15% {
+    transform: scale(0.8158, 0.6008);
+  }
+  20% {
+    transform: scale(0.8464, 0.6672);
+  }
+  30% {
+    transform: scale(0.8971, 0.7771);
+  }
+  40% {
+    transform: scale(0.9352, 0.8596);
+  }
+  50% {
+    transform: scale(0.9625, 0.9187);
+  }
+  60% {
+    transform: scale(0.9808, 0.9584);
+  }
+  70% {
+    transform: scale(0.9919, 0.9824);
+  }
+  80% {
+    transform: scale(0.9976, 0.9948);
+  }
+  100% {
+    transform: scale(1, 1);
+  }
+}
+@keyframes menu-unroll-counter {
+  0% {
+    transform: scale(1.429, 2.857);
+  }
+  5% {
+    transform: scale(1.346, 2.259);
+  }
+  10% {
+    transform: scale(1.28, 1.901);
+  }
+  15% {
+    transform: scale(1.226, 1.664);
+  }
+  20% {
+    transform: scale(1.181, 1.499);
+  }
+  30% {
+    transform: scale(1.115, 1.287);
+  }
+  40% {
+    transform: scale(1.069, 1.163);
+  }
+  50% {
+    transform: scale(1.039, 1.088);
+  }
+  60% {
+    transform: scale(1.02, 1.043);
+  }
+  70% {
+    transform: scale(1.008, 1.018);
+  }
+  80% {
+    transform: scale(1.002, 1.005);
+  }
+  100% {
+    transform: scale(1, 1);
+  }
+}
+@keyframes menu-appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes menu-fade {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes menu-shield {
+  to {
+    opacity: 0.99;
+  }
+}
+
+/* A chip or button lit while what it opened is up (`phone:aria-expanded:lit`). */
+@utility lit {
+  box-shadow: inset 0 0 0 999px color-mix(in oklch, var(--ink) 14%, transparent);
+}
+
 /* A new Entry arriving in its Page when the composer finishes. Zero under reduced motion (--dur). */
 .slide-in {
   animation: slide-in calc(var(--dur) * 2) var(--ease) both;

@@ -76,6 +76,8 @@ export interface EditorController {
   getDoc: () => string;
   focus: () => void;
   blur: () => void;
+  /** Scrolls the boxes around the editor just far enough to show the caret. */
+  revealCaret: () => void;
   run: (command: EditorCommand) => boolean;
   pickSlash: (id: string) => void;
   /** Turns spellcheck on or off in the open editor. */
@@ -411,6 +413,8 @@ export function createEditor(opts: EditorOptions): EditorController {
     getDoc: () => doc(view),
     focus: () => view.focus(),
     blur: () => view.contentDOM.blur(),
+    revealCaret: () =>
+      view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.head) }),
     run: (command) => {
       view.focus();
       return run(view, command, true);

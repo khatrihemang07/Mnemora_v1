@@ -12,7 +12,8 @@
   release settles on the nearest of closed, opening and full by speed; a pull below 45% of the opening
   height closes it, but only a pull that began at or below the opening height (a fling from full stops
   there). The scrim follows the progress. `cap` is a compact bar that sticks at the top once the sheet
-  is full; `footer` stays at the bottom, above the keyboard (`--kb`, from visualViewport), and slides
+  is full; `pinGrip` (bare sheets) keeps the grab handle pinned over the content as it scrolls, as tall as
+  `--grip-h`; `footer` stays at the bottom, above the keyboard (`--kb`, from visualViewport), and slides
   down with the sheet when it closes. `pinFull` keeps the sheet full and not draggable (a host's
   full-screen view, which scrolls natively). The sheet keeps clear of the navigation bar, and toasts
   move to the top while it is open. `canClose` is asked before every close (spacer or scrim tap, a
@@ -52,6 +53,8 @@
     openHeight?: OpenHeight;
     /** Phone only: the sheet stays full and cannot be pulled (a host's full-screen view). */
     pinFull?: boolean;
+    /** Phone only, with `bare`: the grab handle stays at the top while the content scrolls under it. */
+    pinGrip?: boolean;
     /** Phone only: full is the whole screen even when the content is shorter (the Task sheet). */
     stretch?: boolean;
     /** Phone only: a compact bar that sticks at the top once the sheet is scrolled to full. */
@@ -77,6 +80,7 @@
     openHeight = 'fit',
     pinFull = false,
     stretch = false,
+    pinGrip = false,
     cap,
     footer,
     canClose,
@@ -191,8 +195,10 @@
       data-bare={autoFocus ? undefined : ''}
       onEscapeKeydown={(e) => guardEscape?.() && e.preventDefault()}
       onInteractOutside={(e) => {
-        // A toast's Undo is outside the sheet but never a reason to close it.
-        if (e.target instanceof Element && e.target.closest('[data-sonner-toast]')) e.preventDefault();
+        // A toast's Undo is outside the sheet but never a reason to close it, and neither is a phone
+        // menu (or the shield behind it, still there while it fades).
+        if (e.target instanceof Element && e.target.closest('[data-sonner-toast], [data-phone-menu]'))
+          e.preventDefault();
       }}
       onOpenAutoFocus={(e) => {
         opener = document.activeElement;
@@ -231,21 +237,31 @@
         <!-- A tap above the sheet closes it; Esc and Back are the keyboard's way. -->
         <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
         <div class="absolute inset-0" onclick={() => void requestClose()}></div>
+        <!-- No `will-change` with `pinGrip`: on such a layer the compositor draws scrolled content a device pixel
+             above the panel's top, over the pinned bar. The transform alone still composites the movement. -->
         <section
           bind:this={sheetEl}
           data-sheet-scroll
-          class="absolute inset-x-0 bottom-0 overflow-hidden rounded-t-lg bg-pop shadow-[var(--elev-pop)] will-change-transform"
+          class="absolute inset-x-0 bottom-0 overflow-hidden rounded-t-lg bg-pop shadow-[var(--elev-pop)]
+            {pinGrip ? '' : 'will-change-transform'}"
         >
+          <!-- With no `cap` the box is only the status-bar measure: never let it catch taps over the content. -->
           <div
             bind:this={capEl}
             inert
-            class="pointer-events-none sticky top-0 z-[6] pt-[env(safe-area-inset-top)] opacity-0 transition-opacity duration-(--dur)"
+            class="pointer-events-none sticky top-0 z-[6] pt-[env(safe-area-inset-top)] opacity-0 transition-opacity duration-(--dur)
+              {cap ? '' : 'pointer-events-none!'}"
           >
             {@render cap?.()}
           </div>
-          <div bind:this={innerEl} style:padding-bottom={innerPadBottom} style:height={pinFull ? '100%' : undefined} style:min-height={stretch ? '100%' : undefined} class="relative {bare ? '' : `pt-3 ${sidePad}`}">
+          <div bind:this={innerEl} style:--grip-h={pinGrip ? 'var(--sheet-grip-h)' : undefined} style:padding-bottom={innerPadBottom} style:height={pinFull ? '100%' : undefined} style:min-height={stretch ? '100%' : undefined} class="relative {bare ? '' : `pt-3 ${sidePad}`}">
             {#if bare}
-              <div aria-hidden="true" class="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center pt-2">
+              <div
+                aria-hidden="true"
+                class="pointer-events-none z-10 flex justify-center pt-2 {pinGrip
+                  ? 'sticky top-0 -mb-(--grip-h) h-(--grip-h) bg-pop'
+                  : 'absolute inset-x-0 top-0'}"
+              >
                 <span class={gripClass}></span>
               </div>
             {:else}

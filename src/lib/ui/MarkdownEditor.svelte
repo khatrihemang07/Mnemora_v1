@@ -36,6 +36,12 @@
     slashValues?: () => SlashValues;
     /** A CSS length: the editor scrolls inside it instead of growing without end. */
     maxHeight?: string;
+    /**
+     * The editor sits in its own scroll box, sized to end above the keyboard (the phone's Edit task
+     * view): when the keyboard settles only the caret is brought into view. Scrolling the whole editor
+     * into view there would pan the page, pushing the header under the status bar.
+     */
+    ownScrollBox?: boolean;
     class?: string;
   }
   let {
@@ -51,6 +57,7 @@
     checklist = false,
     slashValues = defaultSlashValues,
     maxHeight,
+    ownScrollBox = false,
     class: cls = '',
   }: Props = $props();
 
@@ -141,7 +148,10 @@
   $effect(() => {
     // Re-runs as the keyboard's inset settles.
     if (!keyboard.open || !hasFocus || keyboard.inset < 0) return;
-    const frame = requestAnimationFrame(() => host?.scrollIntoView({ block: 'nearest' }));
+    const frame = requestAnimationFrame(() => {
+      if (ownScrollBox) ctrl?.revealCaret();
+      else host?.scrollIntoView({ block: 'nearest' });
+    });
     return () => cancelAnimationFrame(frame);
   });
 
