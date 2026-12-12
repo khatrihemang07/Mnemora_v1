@@ -1,272 +1,317 @@
 import {
-  beganDeep,
-  fullPosition,
-  type OpenHeight,
-  openingHeight,
-  scrimOpacity,
-  settleDecision,
-  shouldFollowMarker,
-  shouldStopAtMarker,
-} from './sheet-motion';
+  applyDrag,
+  createVelocity,
+  type DragGeometry,
+  decay,
+  easeOut,
+  releaseTarget,
+  settleMs,
+  sheetOpacity,
+} from './sheet-drag';
+import { type OpenHeight, openingHeight, scrimOpacity } from './sheet-motion';
 
 /**
- * The phone Sheet's movement, ported from the approved Task sheet prototype
- * (docs/design/task-sheet-prototype.html), which passed six rounds of real-phone QA. One overlay is
- * one native scroll container. Its content, with scrollTop on the left:
- *
- *   0 .. H      transparent spacer (100% of the viewport); position 0 is "closed"
- *   openH       1px marker, `scroll-snap-stop: always`: the opening height
- *   H - cap     the sheet's top at full (it scrolls on when taller than the screen)
- *   max         the end of the sheet, so it never rises past its content
- *
- * `v` below is the position in floorless units: 0 closed, `openH` at the opening height.
+ * The phone Sheet's movement (rules in sheet-drag.ts and sheet-motion.ts; ADR 0024). The finger moves
+ * the sheet itself: `v` is how much of the panel shows (0 closed, `openH` at the opening height, `full`
+ * at full), and past full the same drag scrolls the content inside the panel. The panel is a fixed-height
+ * box translated down by `full - v`; its content scrolls by `panel.scrollTop`. Touches that start
+ * horizontal (a chip strip) are left to the browser.
  */
 
 export interface SheetParts {
   ov: HTMLElement;
-  spacer: HTMLElement;
-  marker: HTMLElement;
-  sheet: HTMLElement;
+  /** The box that moves; it scrolls its content past full. */
+  panel: HTMLElement;
+  /** The content, at its natural height. */
+  inner: HTMLElement;
   scrim: HTMLElement;
   cap: HTMLElement;
 }
 
 export interface SheetScrollerOptions {
   openHeight: () => OpenHeight;
-  /** The on-screen keyboard's height in px: the sheet pads its bottom by it, so the opening height is above it. */
+  /** The on-screen keyboard's height in px: the sheet sits above it. */
   kb: () => number;
   reduceMotion: () => boolean;
+  /** Full is the whole screen (under the status bar) even when the content is shorter. */
+  stretch: () => boolean;
   /** A pull, a fling or a tap asks to close; the host gates it, then calls `animateOut`. */
   onrequestclose: () => void;
 }
 
 export interface SheetScroller {
-  /** Measures again (content, fonts, keyboard); `move` follows the opening marker if the sheet rests on it. */
+  /** Measures again (content, fonts, keyboard); `move` follows the opening height if the sheet rests on it. */
   remeasure: (move: boolean) => void;
-  /** Pins the sheet at full (no spacer, no pull) or lets it go back to the opening height. */
+  /** Pins the sheet at full (no drag; the panel scrolls natively) or lets it go back to the opening height. */
   pin: (on: boolean) => void;
-  /** Slides the sheet out: scrolls to 0 and resolves when it is gone. */
+  /** Slides the sheet out and resolves when it is gone. */
   animateOut: () => Promise<void>;
   /** A close was refused: back to the opening height if the sheet was pulled below it. */
   springBack: () => void;
   destroy: () => void;
 }
 
-/** Drags with a mouse (a narrow desktop window) scroll too; below this many px a press is a click. */
+/** A vertical move beyond this many px decides the gesture. */
+const SLOP_PX = 4;
+/** A mouse press that moved less than this is a click. */
 const MOUSE_DRAG_PX = 5;
-/** What a mouse flick coasts for, in ms of its release speed. */
-const MOUSE_COAST_MS = 220;
-const MOUSE_FLICK_PX_PER_MS = 0.15;
-/** Without `scrollend` a scroll is taken as finished after this long. */
-/** The compact bar shows once the sheet's top is above this share of the cap's height. */
-const CAP_SHOW_FRACTION = 0.5;
-const SETTLE_FALLBACK_MS = 160;
-/** How long the opening animation is given before the sheet counts as open. */
-const OPENING_MS = 700;
-const OPENING_REDUCED_MS = 30;
-const SCROLLEND_WAIT_MS = 450;
+/** How long a wheel pause is taken as the end of a wheel gesture. */
+const WHEEL_END_MS = 140;
 /** A field or editor keeps its own mouse behaviour (selection) instead of dragging the sheet. */
-const OWN_MOUSE =
+const OWN_POINTER =
   'input, textarea, select, [contenteditable="true"], .cm-editor, [data-no-sheet-swipe]';
 
 export function createSheetScroller(p: SheetParts, o: SheetScrollerOptions): SheetScroller {
-  const { ov, spacer, marker, sheet, scrim, cap } = p;
-  const hasScrollEnd = 'onscrollend' in window;
+  const { ov, panel, inner, scrim, cap } = p;
   let alive = true;
-  let floor = 0;
-  let openH = 0;
-  let opening = true;
-  let closing = false;
   let pinned = false;
-  let touching = false;
-  /** A scroll is in flight: set by a scroll event, cleared by `scrollend` or the fallback timer. */
-  let scrolling = false;
-  let deep = false;
-  let settleTimer = 0;
-  let raf = 0;
-
-  const smooth = (): ScrollBehavior => (o.reduceMotion() ? 'auto' : 'smooth');
-  const v = () => ov.scrollTop + floor;
-  const to = (pos: number, behavior: ScrollBehavior = smooth()) =>
-    ov.scrollTo({ top: pos - floor, behavior });
-
-  // The floor: while a gesture starts deeper than the opening height, the spacer shrinks by the
-  // opening height (and scrollTop with it, in the same frame), so scrollTop 0 IS the opening
-  // height. A fling from the content then stops there natively, on the compositor, with no
-  // overshoot. A new touch at the opening height lifts the floor, so a fresh pull can close.
-  function setFloor(on: boolean) {
-    const f = on ? openH : 0;
-    if (f === floor) return;
-    const pos = v();
-    floor = f;
-    spacer.style.height = f ? `calc(100% - ${f}px)` : '';
-    marker.style.top = `${openH - f}px`;
-    ov.scrollTop = pos - f;
-  }
+  let closing = false;
+  let v = 0;
+  let scroll = 0;
+  let g: DragGeometry = { openH: 0, full: 0, maxScroll: 0 };
+  let avail = 0;
+  let anim = 0;
+  /** Where the sheet rests, so a change of content or keyboard carries it along (null: between stops). */
+  let restAt: 'open' | 'full' | null = null;
+  let animDone: (() => void) | null = null;
 
   const capHeight = () => cap.offsetHeight;
-  const fullAt = () => fullPosition(ov.clientHeight, sheet.offsetHeight, capHeight());
 
-  // Measuring never writes scrollTop (a write would kill a fling's momentum): the floor, if up, keeps
-  // its value (v stays right) and only the marker moves. The sheet follows its marker only at rest.
-  function remeasure(move: boolean) {
-    if (!alive) return;
-    const capH = capHeight();
-    cap.style.marginBottom = `${-capH}px`;
-    sheet.style.scrollMarginTop = `${capH}px`;
-    sheet.style.setProperty('--cap-h', `${capH}px`);
-    const kb = o.kb();
-    const old = openH;
-    openH =
-      openingHeight(o.openHeight(), ov.clientHeight - kb, Math.max(1, sheet.offsetHeight - kb)) +
-      kb;
-    marker.style.top = `${openH - floor}px`;
-    if (
-      shouldFollowMarker({
-        move,
-        opening,
-        closing,
-        pinned,
-        touching,
-        scrolling,
-        v: v(),
-        oldOpenH: old,
-      })
-    )
-      to(openH);
-  }
-
-  function frame() {
-    scrim.style.opacity = String(pinned ? 1 : scrimOpacity(v(), openH));
-    // The compact bar shows once the sheet's top has scrolled under the top edge.
-    // It fades in once the sheet has risen past its resting top at full (`capH`), before the header can reach the status bar.
-    const shown =
-      !pinned && sheet.getBoundingClientRect().top <= capHeight() * CAP_SHOW_FRACTION + 0.5;
+  /** Draws the sheet at `v` / `scroll`: the panel's translate and opacity, the scrim, the footer drop, the compact bar. */
+  function draw() {
+    const solid = pinned || v >= g.openH;
+    panel.style.transform = pinned ? '' : `translate3d(0, ${g.full - v}px, 0)`;
+    panel.style.opacity = solid ? '' : String(sheetOpacity(v, g.openH));
+    ov.style.setProperty('--sheet-fade', panel.style.opacity || '1');
+    ov.style.setProperty('--sheet-drop', `${pinned ? 0 : Math.max(0, g.openH - v)}px`);
+    scrim.style.opacity = String(pinned ? 1 : scrimOpacity(v, g.openH));
+    if (!pinned) panel.scrollTop = scroll;
+    const top = avail - (pinned ? g.full : v);
+    const shown = !pinned && top <= capHeight() + 0.5;
     cap.style.opacity = shown ? '1' : '0';
     cap.style.pointerEvents = shown ? 'auto' : 'none';
     cap.toggleAttribute('inert', !shown);
   }
 
-  function settle() {
-    if (!alive || closing || pinned) return;
-    const pos = v();
-    if (opening) {
-      if (Math.abs(pos - openH) < 3) opening = false;
-      return;
+  function markRest() {
+    restAt = Math.abs(v - g.openH) < 2 ? 'open' : Math.abs(v - g.full) < 2 ? 'full' : null;
+  }
+
+  function stopAnim() {
+    restAt = null;
+    cancelAnimationFrame(anim);
+    anim = 0;
+    const done = animDone;
+    animDone = null;
+    done?.();
+  }
+
+  /** Eases `v` to `target`; resolves when it arrives (or is cut short by a touch). */
+  function animateTo(target: number): Promise<void> {
+    stopAnim();
+    const from = v;
+    const ms = o.reduceMotion() ? 0 : settleMs(target - from);
+    if (ms === 0 || from === target) {
+      v = target;
+      draw();
+      markRest();
+      return Promise.resolve();
     }
-    const what = settleDecision({ v: pos, openH, full: fullAt(), deep, touching });
-    if (what === 'close') o.onrequestclose();
-    else if (what === 'open') to(openH);
-    else if (what === 'full') to(fullAt());
-  }
-
-  // `deep`: this gesture began below the opening marker (in the content or at full). It lasts until
-  // the next touch, so leftover momentum after the detent can never turn into a close.
-  function begin() {
-    touching = true;
-    deep = beganDeep(v(), openH);
-    setFloor(deep);
-  }
-  const end = () => {
-    touching = false;
-    // A finger held still and then lifted ends no scroll: settle here (or when the timer says so).
-    if (!hasScrollEnd) restartSettleTimer();
-    else if (!scrolling) settle();
-  };
-  function restartSettleTimer() {
-    clearTimeout(settleTimer);
-    settleTimer = window.setTimeout(() => {
-      scrolling = false;
-      settle();
-    }, SETTLE_FALLBACK_MS);
-  }
-  function onscrollend() {
-    scrolling = false;
-    settle();
-  }
-  function ontouchstart(e: TouchEvent) {
-    if (e.touches.length !== 1 || opening || closing || pinned) return;
-    begin();
-  }
-
-  // Fallback only (the floor normally makes this impossible): end the fling and pin to the marker.
-  function stopAtMarker() {
-    ov.style.overflowY = 'hidden';
-    to(openH, 'instant');
-    requestAnimationFrame(() => {
-      ov.style.overflowY = '';
-      to(openH, 'instant');
+    return new Promise<void>((resolve) => {
+      animDone = resolve;
+      const t0 = performance.now();
+      const step = (now: number) => {
+        const t = Math.min(1, (now - t0) / ms);
+        v = from + (target - from) * easeOut(t);
+        draw();
+        if (t < 1) anim = requestAnimationFrame(step);
+        else {
+          anim = 0;
+          animDone = null;
+          markRest();
+          resolve();
+        }
+      };
+      anim = requestAnimationFrame(step);
     });
   }
-  function onscroll() {
-    if (shouldStopAtMarker({ deep, touching, opening, closing, v: v(), openH })) stopAtMarker();
-    if (!raf)
-      raf = requestAnimationFrame(() => {
-        raf = 0;
-        frame();
-      });
-    scrolling = true;
-    if (!hasScrollEnd) restartSettleTimer();
+
+  function measure() {
+    // `kb` is the on-screen keyboard: the sheet's bottom padding covers it (the panel stays flush with the
+    // screen's bottom), so what shows at the opening height is the opening height above the keyboard plus `kb`.
+    const H = ov.clientHeight;
+    const kb = o.kb();
+    avail = H;
+    const capH = capHeight();
+    cap.style.marginBottom = `${-capH}px`;
+    panel.style.setProperty('--cap-h', `${capH}px`);
+    const natural = Math.max(1, inner.offsetHeight);
+    const full = o.stretch() ? H - capH : Math.min(H - capH, natural);
+    const openH = Math.min(
+      full,
+      openingHeight(o.openHeight(), H - kb, Math.max(1, natural - kb)) + kb,
+    );
+    g = { openH, full, maxScroll: Math.max(0, natural - full) };
+    panel.style.height = `${pinned ? H - capH : full}px`;
   }
 
-  // A mouse drag scrolls the sheet too (touch and wheel are native).
-  let drag: { y: number; top: number; moved: boolean; v: number; ly: number; lt: number } | null =
-    null;
+  /** At rest on the opening height (or full) the sheet stays there when the content or keyboard changes. */
+  function remeasure(move: boolean) {
+    if (!alive) return;
+    const oldOpen = g.openH;
+    const oldFull = g.full;
+    measure();
+    if (pinned) {
+      v = g.full;
+      return draw();
+    }
+    const moving = !!anim || touching || closing;
+    if (move && !moving) {
+      if (restAt === 'open' || (restAt === null && Math.abs(v - oldOpen) < 6)) v = g.openH;
+      else if (restAt === 'full' || (restAt === null && Math.abs(v - oldFull) < 6)) v = g.full;
+    }
+    v = Math.min(v, g.full);
+    scroll = Math.min(scroll, g.maxScroll);
+    draw();
+  }
+
+  // --- Touch: the finger moves the sheet --------------------------------------------------------
+  let touching = false;
+  let lastY = 0;
+  let startY = 0;
+  let startX = 0;
+  let startV = 0;
+  let decided: 'v' | 'h' | 'own' | null = null;
+  let startTarget: EventTarget | null = null;
+  const vel = createVelocity();
+  let momentum = 0;
+
+  function begin(y: number, x: number, target: EventTarget | null, touch: boolean) {
+    stopAnim();
+    cancelAnimationFrame(momentum);
+    touching = true;
+    startY = lastY = y;
+    startX = x;
+    startV = v;
+    startTarget = target;
+    decided =
+      touch && target instanceof Element && target.closest('[data-no-sheet-swipe]') ? 'own' : null;
+    vel.reset();
+    vel.push(y, performance.now());
+  }
+  function move(y: number, x: number): boolean {
+    if (!touching || decided === 'own' || decided === 'h') return false;
+    if (!decided) {
+      const dy = y - startY;
+      const dx = x - startX;
+      if (Math.abs(dy) < SLOP_PX && Math.abs(dx) < SLOP_PX) return false;
+      if (Math.abs(dx) > Math.abs(dy)) {
+        decided = 'h';
+        return false;
+      }
+      // A list inside the sheet that can still scroll that way keeps the gesture (native scroll).
+      if (nestedCanScroll(startTarget, dy)) {
+        decided = 'own';
+        return false;
+      }
+      decided = 'v';
+    }
+    ({ v, scroll } = applyDrag({ v, scroll }, y - lastY, g));
+    lastY = y;
+    vel.push(y, performance.now());
+    draw();
+    return true;
+  }
+  function finish() {
+    if (!touching) return;
+    touching = false;
+    if (decided !== 'v') return settleAfterTap();
+    const r = releaseTarget({ v, scroll, velocity: vel.speed(), startV }, g);
+    if (r.kind === 'momentum') return coast(vel.speed());
+    if (r.to === 0) {
+      // The host gates a close (unsaved text); until it answers the sheet stays where the finger left it.
+      o.onrequestclose();
+      return;
+    }
+    void animateTo(r.to);
+  }
+
+  /** Whether a scrollable box under the finger can still scroll in the drag's direction (`dy` < 0: finger up). */
+  function nestedCanScroll(target: EventTarget | null, dy: number): boolean {
+    let el = target instanceof Element ? target : null;
+    for (; el && el !== ov; el = el.parentElement) {
+      if (!/(auto|scroll)/.test(getComputedStyle(el).overflowY)) continue;
+      const room = el.scrollHeight - el.clientHeight;
+      if (room <= 1) continue;
+      if (dy < 0 ? el.scrollTop < room - 1 : el.scrollTop > 0) return true;
+    }
+    return false;
+  }
+
+  /** A tap or a sideways touch cut a move short (the opening slide): carry on to a resting height, never to closed. */
+  function settleAfterTap() {
+    const stops = [g.openH, g.full];
+    if (anim || stops.some((s) => Math.abs(v - s) < 1) || v >= g.full) return;
+    const to = v < g.openH ? g.openH : v - g.openH < g.full - v ? g.openH : g.full;
+    void animateTo(to);
+  }
+
+  /** Content momentum after a flick of a scrolled sheet: it stops at either end of the content. */
+  function coast(speed: number) {
+    let s = speed;
+    let last = performance.now();
+    const step = (now: number) => {
+      const dt = Math.min(32, now - last);
+      last = now;
+      s = decay(s, dt);
+      const before = scroll;
+      scroll = applyDrag({ v: g.full, scroll }, s * dt, g).scroll;
+      draw();
+      if (Math.abs(s) > 0.02 && scroll !== before) momentum = requestAnimationFrame(step);
+    };
+    momentum = requestAnimationFrame(step);
+  }
+
+  const ontouchstart = (e: TouchEvent) => {
+    if (e.touches.length !== 1 || pinned || closing) return;
+    const t = e.touches[0];
+    if (t) begin(t.clientY, t.clientX, e.target, true);
+  };
+  const ontouchmove = (e: TouchEvent) => {
+    const t = e.touches[0];
+    if (!t || e.touches.length !== 1) return;
+    if (move(t.clientY, t.clientX) && e.cancelable) e.preventDefault();
+  };
+  const ontouchend = () => finish();
+
+  // A mouse drag (a narrow desktop window) moves the sheet too; a press that moved is not a click.
+  let mouse: { moved: boolean } | null = null;
   let noClick = false;
   function onpointerdown(e: PointerEvent) {
     if (e.pointerType !== 'mouse' || e.button || pinned || closing) return;
-    if (e.target instanceof Element && e.target.closest(OWN_MOUSE)) return;
-    setFloor(false);
-    touching = true;
-    deep = beganDeep(ov.scrollTop, openH);
-    drag = {
-      y: e.clientY,
-      top: ov.scrollTop,
-      moved: false,
-      v: 0,
-      ly: e.clientY,
-      lt: performance.now(),
-    };
+    if (e.target instanceof Element && e.target.closest(OWN_POINTER)) return;
+    mouse = { moved: false };
+    begin(e.clientY, e.clientX, e.target, false);
   }
   function onpointermove(e: PointerEvent) {
-    if (!drag) return;
-    const dy = e.clientY - drag.y;
-    if (!drag.moved && Math.abs(dy) > MOUSE_DRAG_PX) {
-      drag.moved = true;
-      ov.style.scrollSnapType = 'none';
+    if (!mouse) return;
+    if (!mouse.moved && Math.abs(e.clientY - startY) > MOUSE_DRAG_PX) {
+      mouse.moved = true;
       document.body.style.userSelect = 'none';
     }
-    if (!drag.moved) return;
-    ov.scrollTop = drag.top - dy;
-    const now = performance.now();
-    const dt = now - drag.lt;
-    if (dt > 0) {
-      drag.v = (e.clientY - drag.ly) / dt;
-      drag.ly = e.clientY;
-      drag.lt = now;
-    }
+    if (mouse.moved) move(e.clientY, e.clientX);
   }
   function onpointerup() {
-    if (!drag) return;
-    const d = drag;
-    drag = null;
-    touching = false;
-    if (!d.moved || closing) return;
+    if (!mouse) return;
+    const moved = mouse.moved;
+    mouse = null;
+    document.body.style.userSelect = '';
+    if (!moved) return finish();
     noClick = true;
     setTimeout(() => {
       noClick = false;
     }, 60);
-    ov.style.scrollSnapType = '';
-    document.body.style.userSelect = '';
-    const t = ov.scrollTop;
-    let target = t;
-    if (Math.abs(d.v) > MOUSE_FLICK_PX_PER_MS) {
-      target = t - d.v * MOUSE_COAST_MS;
-      // A flick stops at the opening height, from either side.
-      if (d.v > 0 && t > openH + 2) target = Math.max(target, openH);
-      if (d.v < 0 && t < openH - 2) target = Math.min(target, openH);
-    }
-    ov.scrollTo({ top: Math.max(0, Math.min(target, ov.scrollHeight)), behavior: smooth() });
+    finish();
   }
   const onclickcapture = (e: MouseEvent) => {
     if (!noClick) return;
@@ -274,89 +319,129 @@ export function createSheetScroller(p: SheetParts, o: SheetScrollerOptions): She
     e.preventDefault();
   };
 
-  const ro = new ResizeObserver(() => remeasure(true));
+  // The wheel (a desktop window) scrolls the content, or moves the sheet like a drag; a pause ends it.
+  let wheelTimer = 0;
+  function onwheel(e: WheelEvent) {
+    if (pinned || closing || e.ctrlKey) return;
+    e.preventDefault();
+    if (!touching) begin(0, 0, null, false);
+    decided = 'v';
+    ({ v, scroll } = applyDrag({ v, scroll }, -e.deltaY, g));
+    draw();
+    clearTimeout(wheelTimer);
+    wheelTimer = window.setTimeout(() => {
+      vel.reset();
+      finish();
+    }, WHEEL_END_MS);
+  }
+
+  // The browser scrolls ancestors to reveal a focused field (the caret of a long title, a notes box under the
+  // keyboard). The overlay never scrolls (the panel is moved by transform); the panel's own scroll is ours.
+  function onovscroll() {
+    if (ov.scrollTop || ov.scrollLeft) {
+      ov.scrollTop = 0;
+      ov.scrollLeft = 0;
+    }
+  }
+  function onpanelscroll() {
+    if (pinned || panel.scrollTop === scroll) return;
+    scroll = Math.min(g.maxScroll, panel.scrollTop);
+    draw();
+  }
+  // A field that takes focus under the fold (or the keyboard) lifts the sheet to full so it can be seen.
+  function onfocusin(e: FocusEvent) {
+    if (pinned || closing || touching || v >= g.full - 1) return;
+    const t = e.target;
+    if (!(t instanceof HTMLElement)) return;
+    requestAnimationFrame(() => {
+      if (!alive || closing || touching) return;
+      const r = t.getBoundingClientRect();
+      const visibleTop = ov.clientHeight - v;
+      const visibleBottom = ov.clientHeight - o.kb();
+      if (r.top < visibleTop || r.bottom > visibleBottom) void animateTo(g.full);
+    });
+  }
+
+  // Measuring resizes the panel, which resizes the content: measure on the next frame, not inside the observer.
+  let roFrame = 0;
+  const ro = new ResizeObserver(() => {
+    cancelAnimationFrame(roFrame);
+    roFrame = requestAnimationFrame(() => remeasure(true));
+  });
   ro.observe(ov);
-  ro.observe(sheet);
+  ro.observe(inner);
 
   ov.addEventListener('touchstart', ontouchstart, { passive: true });
-  ov.addEventListener('touchend', end, { passive: true });
-  ov.addEventListener('touchcancel', end, { passive: true });
-  ov.addEventListener('scroll', onscroll, { passive: true });
-  if (hasScrollEnd) ov.addEventListener('scrollend', onscrollend);
+  ov.addEventListener('touchmove', ontouchmove, { passive: false });
+  ov.addEventListener('touchend', ontouchend, { passive: true });
+  ov.addEventListener('touchcancel', ontouchend, { passive: true });
   ov.addEventListener('pointerdown', onpointerdown);
   ov.addEventListener('click', onclickcapture, true);
+  ov.addEventListener('wheel', onwheel, { passive: false });
+  ov.addEventListener('scroll', onovscroll, { passive: true });
+  panel.addEventListener('scroll', onpanelscroll, { passive: true });
+  panel.addEventListener('focusin', onfocusin);
   window.addEventListener('pointermove', onpointermove);
   window.addEventListener('pointerup', onpointerup);
 
-  remeasure(false);
-  ov.scrollTop = 0;
-  const openingTimers: number[] = [];
+  // Open: measure, start closed, slide up.
+  measure();
+  v = 0;
+  scroll = 0;
+  draw();
   const openingFrame = requestAnimationFrame(() => {
-    if (!alive || pinned || closing) return;
-    to(openH);
-    openingTimers.push(
-      window.setTimeout(
-        () => {
-          opening = false;
-          // The height may have been re-measured while opening: land exactly on the marker.
-          if (!pinned && !closing && Math.abs(v() - openH) > 3) to(openH);
-          frame();
-        },
-        o.reduceMotion() ? OPENING_REDUCED_MS : OPENING_MS,
-      ),
-    );
+    if (!alive || pinned || closing || touching) return;
+    measure();
+    void animateTo(g.openH);
   });
 
   function pin(on: boolean) {
     // A close in flight is never overridden (Save in the Edit view un-pins while the sheet slides out).
     if (!alive || closing || on === pinned) return;
+    stopAnim();
+    cancelAnimationFrame(momentum);
     pinned = on;
-    setFloor(false);
-    spacer.hidden = on;
-    marker.hidden = on;
-    // The overlay's `data-pinned:` class turns scroll snapping off.
+    panel.style.overflowY = on ? 'auto' : '';
     ov.toggleAttribute('data-pinned', on);
     if (on) {
-      ov.scrollTop = 0;
-      return frame();
+      panel.style.transform = '';
+      scroll = 0;
+      panel.scrollTop = 0;
+      remeasure(false);
+      return;
     }
-    // The spacer is back: start at full and glide down to the opening height.
-    remeasure(false);
-    ov.scrollTop = ov.clientHeight - capHeight();
-    to(openH);
-    frame();
+    // Back from pinned: start at full and glide down to the opening height.
+    scroll = 0;
+    measure();
+    v = g.full;
+    draw();
+    void animateTo(g.openH);
   }
 
   async function animateOut() {
     closing = true;
-    setFloor(false);
-    if (pinned || ov.scrollTop <= 1) return;
-    ov.scrollTo({ top: 0, behavior: smooth() });
-    if (o.reduceMotion()) return;
-    await new Promise<void>((resolve) => {
-      let done = false;
-      const finish = () => {
-        if (done) return;
-        done = true;
-        resolve();
-      };
-      ov.addEventListener('scrollend', finish, { once: true });
-      setTimeout(finish, SCROLLEND_WAIT_MS);
-    });
+    stopAnim();
+    cancelAnimationFrame(momentum);
+    if (pinned) return;
+    await animateTo(0);
   }
 
   function springBack() {
-    if (alive && !closing && !pinned && v() < openH - 1) to(openH);
+    if (alive && !closing && !pinned && v < g.openH - 1) void animateTo(g.openH);
   }
 
   function destroy() {
     if (!alive) return;
     alive = false;
     ro.disconnect();
+    ov.removeEventListener('scroll', onovscroll);
+    panel.removeEventListener('scroll', onpanelscroll);
+    panel.removeEventListener('focusin', onfocusin);
+    cancelAnimationFrame(roFrame);
+    stopAnim();
     cancelAnimationFrame(openingFrame);
-    cancelAnimationFrame(raf);
-    clearTimeout(settleTimer);
-    for (const t of openingTimers) clearTimeout(t);
+    cancelAnimationFrame(momentum);
+    clearTimeout(wheelTimer);
     window.removeEventListener('pointermove', onpointermove);
     window.removeEventListener('pointerup', onpointerup);
     document.body.style.userSelect = '';

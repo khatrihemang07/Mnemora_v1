@@ -1,7 +1,7 @@
 <!--
   TaskSheet: the open Task in a centred sheet (a bottom sheet on a phone), at `/todo?task=‹id›`.
   Esc, a click outside, ✕ and ⌘↵ close it; Android Back too, each asking first when the title is
-  being edited with changes. On a phone it opens at 62% of the screen and can be pulled to full (see
+  being edited with changes. On a phone it opens at 64% of the screen and can be pulled to full (see
   Sheet's `openHeight`); the Edit task view pins it full (`pinFull`). Its compact bar (`cap`, the Task's
   checkbox, title and ⋯ once the title has scrolled off) and the pinned "Add a comment" box (`footer`)
   are drawn here from what the body reports. The sheet's life is the Task's id in the URL; the body
@@ -48,8 +48,9 @@
   title="Task"
   centered
   bare
-  openHeight={0.62}
+  openHeight={0.64}
   pinFull={editing}
+  stretch
   cap={viewport.isPhone && !editing ? cap : undefined}
   footer={viewport.isPhone && !editing ? footer : undefined}
   autoFocus={false}

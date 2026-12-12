@@ -129,7 +129,7 @@ A recognised word the user turned back into plain text (× on its chip, ⌫ righ
 _Avoid_: Ignored, escaped, dismissed
 
 **Quick add**:
-Adding a Task (Q) or an Entry (N) without leaving the page. For a Task, inside Todo the Q key opens the capture box in place on the page showing (so the Task inherits Today, a List or an Upcoming day); anywhere else it opens a floating box that adds to the Inbox and says where the Task went. The Add button on Todo's Home card opens the same box with the Task due today.
+Adding a Task (Q) or an Entry (N) without leaving the page. For a Task, inside Todo the Q key opens the capture box in place on the page showing (so the Task inherits Today, a List or an Upcoming day); anywhere else it opens a floating box (on a phone a compact card docked above the keyboard, with a round + for Notes, Time and Repeat) that adds to the Inbox and says where the Task went. The Add button on Todo's Home card opens the same box with the Task due today.
 For an Entry, N opens the **New entry sheet**: a centred panel (a bottom sheet on a phone) titled "New entry" with the Journal's writing box, its date chip on Today. ✓, Enter or ⌘/Ctrl+Enter adds the Entry and the toast says "Entry added to Today" with Open; Esc or a click outside saves and closes; empty text adds nothing. On the Journal itself N focuses the docked composer instead, and J does the same once you are already there. The top bar shows "New task Q" (teal) on Home, the Journal, Todo and Activity, and "New entry N" (Journal colour) before it on Home, Todo and Activity.
 On a phone the teal + button opens the Task box for the view on show, and long-pressing the Todo tab (Task) or the Journal tab (the New entry sheet) opens it from any page.
 _Avoid_: Quick capture, global add

@@ -518,12 +518,12 @@
   // The compact bar fades in once the title card has scrolled under the top edge (a sentinel under the card).
   $effect(() => {
     const sentinel = titleSentinel;
-    const root = sentinel?.closest('[data-editor-popup]');
+    const root = sentinel?.closest('[data-sheet-scroll]');
     if (!sentinel || !root) {
       titleGone = false;
       return;
     }
-    const barH = cssPx('env(safe-area-inset-top)') + 52;
+    const barH = 52;
     const io = new IntersectionObserver(
       (entries) => {
         const e = entries[entries.length - 1];
@@ -723,7 +723,7 @@
 {/snippet}
 
 {#if query.isPending || !stored || !editing}
-  <div bind:this={sheetRoot} data-task-sheet class="flex flex-col gap-3 bg-pop px-4 pt-3 pb-3.5 phone:min-h-[62dvh] phone:px-3.5 phone:pt-6">
+  <div bind:this={sheetRoot} data-task-sheet class="flex flex-col gap-3 bg-pop px-4 pt-3 pb-3.5 phone:min-h-[64dvh] phone:px-3.5 phone:pt-6">
     {#if query.isError}
       <ErrorBanner message="The Task couldn't load." error={query.error} onretry={() => query.refetch()} />
     {:else}
@@ -760,7 +760,7 @@
     </div>
   </div>
 {:else if viewport.isPhone}
-  <div bind:this={sheetRoot} data-task-sheet class="flex min-h-[62dvh] flex-col gap-0.5 bg-pop px-2 pt-5 pb-2">
+  <div bind:this={sheetRoot} data-task-sheet class="flex min-h-[64dvh] flex-col gap-0.5 bg-pop px-2 pt-5 pb-2">
     <div class="flex min-h-13 items-center justify-between pr-0.5 pl-1">
       <button
         bind:this={listChip}
@@ -975,6 +975,7 @@
 
 {#if stored && current}
   <UnsavedDialog
+    todo
     open={leaveGuard.open}
     overSheet
     title="Save changes?"
