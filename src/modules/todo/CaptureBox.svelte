@@ -21,6 +21,9 @@
   spaces). A title over 500 characters is not cut: a "Title limit: 510 / 500" line shows under the
   field and nothing can be added or saved until it is shorter. A host asks "may I leave?" with
   `requestLeave()` (true once saved, discarded or clean); `maxHeight` caps the field, which then scrolls; `saveNow()` is Enter for a host's own Save button; `ontext` reports the title as typed; `keys` (Esc and Enter go to a host that saves title and notes together) and `focusOnMount={false}` (a host puts the cursor elsewhere) serve the phone's Edit task view.
+  `docked` is the phone's docked Quick add (QuickAddCard): no checkbox, and the bottom row is a round +
+  (a menu: Notes, Time, Repeat), the List, Date and Priority chips (they scroll sideways under the button) and the
+  round Add button; `isPickerOpen()` tells the host a menu or picker is up.
   At the end of the chip row, × does what Esc does and the round button (↑ add, ✓ save) does what
   Enter does. It is dimmed, not disabled, while the title is empty, so a tap never blurs the title.
 -->
@@ -34,6 +37,7 @@
   import Flag from '~icons/lucide/flag';
   import Inbox from '~icons/lucide/inbox';
   import List from '~icons/lucide/list';
+  import Plus from '~icons/lucide/plus';
   import ListPlus from '~icons/lucide/list-plus';
   import Repeat from '~icons/lucide/repeat';
   import StickyNote from '~icons/lucide/sticky-note';
@@ -44,6 +48,7 @@
   import { IpcError } from '../../lib/ipc/unwrap';
   import Chip from '../../lib/ui/Chip.svelte';
   import IconButton from '../../lib/ui/IconButton.svelte';
+  import Menu, { type MenuItem } from '../../lib/ui/Menu.svelte';
   import type { WhenValue } from '../../lib/ui/WhenPicker.svelte';
   import AutoTextarea from '../../lib/ui/AutoTextarea.svelte';
   import UnsavedDialog from '../../lib/ui/UnsavedDialog.svelte';
@@ -145,6 +150,8 @@
     keys?: { escape: () => void; enter: () => void };
     /** The cursor starts in the title (the default); off when a host puts it elsewhere (the Notes). */
     focusOnMount?: boolean;
+    /** The phone's docked Quick add: no checkbox, a round + menu and round Add button in the bottom row. */
+    docked?: boolean;
   }
   let {
     mode = 'add',
@@ -164,6 +171,7 @@
     leaveOnBlur = true,
     keys,
     focusOnMount = true,
+    docked = false,
   }: Props = $props();
 
   const spellcheck = useSpellcheck();
@@ -208,7 +216,17 @@
   let listOpen = $state(false);
   let whenOpen = $state(false);
   let priorityOpen = $state(false);
-  const pickerOpen = $derived(listOpen || whenOpen || priorityOpen);
+  let plusOpen = $state(false);
+  let plusBtn = $state<HTMLButtonElement | null>(null);
+  const pickerOpen = $derived(listOpen || whenOpen || priorityOpen || plusOpen);
+
+  /** For a host: a menu or picker is up, so the keyboard going away is not the box being left. */
+  export const isPickerOpen = () => pickerOpen || leaveGuard.open;
+  const plusItems: MenuItem[] = [
+    { label: 'Notes', icon: StickyNote, onselect: () => void openNotes() },
+    { label: 'Time', icon: Clock, onselect: () => (whenOpen = true) },
+    { label: 'Repeat', icon: Repeat, onselect: () => (whenOpen = true) },
+  ];
 
   const sidebar = createQuery(() => listsQuery());
   const lists = $derived((sidebar.data?.lists ?? []).map((e) => e.list));
@@ -787,14 +805,14 @@
   aria-label={editing ? 'Quick edit' : 'New task'}
   data-capture-box
   {onfocusout}
-  class={titleOnly ? 'min-w-0 flex-1' : 'rounded-md bg-surface px-2.5 py-2 shadow-pop ' + cls}
+  class={titleOnly ? 'min-w-0 flex-1' : docked ? cls : 'rounded-md bg-surface px-2.5 py-2 shadow-pop ' + cls}
 >
   <div
-    class="grid gap-x-2 {titleOnly ? 'items-center' : 'items-start'} {titleOnly
+    class="grid gap-x-2 {titleOnly ? 'items-center' : 'items-start'} {titleOnly || docked
       ? 'grid-cols-[1fr]'
       : 'grid-cols-[26px_1fr] phone:grid-cols-[30px_1fr]'}"
   >
-    {#if !titleOnly}
+    {#if !titleOnly && !docked}
       <span aria-hidden="true" class="pointer-events-none grid h-[calc(1lh+6px)] place-items-center leading-[1.45]">
         <TaskCheckbox checked={false} label="New task" disabled />
       </span>
@@ -836,7 +854,7 @@
     </div>
   </div>
 
-  <div class={titleOnly ? '' : 'ml-[34px] phone:ml-[38px]'}>
+  <div class={titleOnly || docked ? '' : 'ml-[34px] phone:ml-[38px]'}>
     <div role="status" aria-live="polite">
       {#if limit.over}
         <p class="pt-1 text-xs text-danger">Title limit: {limit.count} / {MAX_TITLE}</p>
@@ -937,9 +955,9 @@
       </div>
     {/if}
 
-    {#if !titleOnly}
-    <div class="mt-1.5 flex flex-wrap items-center gap-1.5 border-t border-dashed border-line pt-1.5">
+    {#snippet propertyChips(c: string)}
       <Chip
+        class={c}
         bind:ref={listChip}
         tone={chosenList || fields.newList ? 'warm' : 'plain'}
         hue="--hue-todo"
@@ -960,6 +978,7 @@
         {/if}
       </Chip>
       <Chip
+        class={c}
         bind:ref={whenChip}
         icon={fields.repeat ? Repeat : Calendar}
         tone={fields.date || fields.time ? 'warm' : 'plain'}
@@ -972,6 +991,7 @@
         {whenLabel}
       </Chip>
       <Chip
+        class={c}
         bind:ref={priorityChip}
         icon={Flag}
         tone={fields.priority < 4 ? 'warm' : 'plain'}
@@ -983,6 +1003,37 @@
       >
         {fields.priority < 4 ? `P${fields.priority}` : 'Priority'}
       </Chip>
+    {/snippet}
+    {#if docked}
+      <div class="mt-2.5 flex items-center gap-2">
+        <button
+          bind:this={plusBtn}
+          type="button"
+          aria-label="More: notes, time, repeat"
+          aria-haspopup="menu"
+          onpointerdown={keepFocus}
+          onclick={() => (plusOpen = !plusOpen)}
+          class="grid size-10 flex-none cursor-pointer place-items-center rounded-full bg-active text-ink transition-transform duration-(--dur) ease-out active:scale-[0.94]"
+        >
+          <Plus class="size-5" />
+        </button>
+        <div class="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {@render propertyChips('min-h-10 flex-none border-transparent bg-active px-3 text-sm')}
+        </div>
+        <IconButton
+          icon={ArrowUp}
+          label="Add"
+          variant="solid"
+          hue="--hue-todo"
+          aria-disabled={!text.trim() || busy || blocked}
+          class="size-10! flex-none {!text.trim() || busy || blocked ? 'opacity-50' : ''}"
+          onpointerdown={keepFocus}
+          onclick={submitByTap}
+        />
+      </div>
+    {:else if !titleOnly}
+    <div class="mt-1.5 flex flex-wrap items-center gap-1.5 border-t border-dashed border-line pt-1.5">
+      {@render propertyChips('')}
       {#if !editing && !notesOpen}
         <Chip icon={StickyNote} aria-label="Add notes" onpointerdown={keepFocus} onclick={() => void openNotes()}>
           Notes
@@ -1013,6 +1064,8 @@
     {/if}
   </div>
 </div>
+
+<Menu bind:open={plusOpen} anchor={plusBtn} items={plusItems} label="More" side="top" />
 
 <ListPicker
   bind:open={listOpen}
