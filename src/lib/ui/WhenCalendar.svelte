@@ -12,6 +12,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import ChevronUp from '~icons/lucide/chevron-up';
+  import { keyboard } from '../keyboard.svelte';
   import { weekdayLabels, type WeekStart } from './calendar';
   import { prefersReducedMotion } from './reduced-motion';
   import { dayText } from './when-grid';
@@ -84,6 +85,12 @@
     void tick().then(() => check());
   });
 
+  // With the keyboard up a tap must not take focus from the date field: the keyboard leaving mid-way
+  // would stop the scroll. With it down the button takes focus as usual, which keeps it down.
+  const keepFocus = (e: Event) => {
+    if (keyboard.open) e.preventDefault();
+  };
+
   function toTop() {
     sheetScroller()?.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   }
@@ -110,6 +117,7 @@
           <button
             type="button"
             aria-label="Back to the top"
+            onpointerdown={keepFocus}
             onclick={toTop}
             class="absolute right-1 grid size-11 cursor-pointer place-items-center rounded-full text-ink active:bg-active"
           >

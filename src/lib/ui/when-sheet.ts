@@ -154,13 +154,21 @@ export function openWeekIndex(weeks: string[][], rings: string[]): number {
   return Math.min(index, last);
 }
 
-/** The opening height in px: through the bottom of the chosen week and the footer, at most 90%. */
+/**
+ * The opening height in px: from the sheet's top through the bottom of the chosen week, plus the footer,
+ * at most 90%. `rowBottom` and `panelTop` are where the week row and the sheet are on the screen now.
+ * The sheet may be measuring again while its content is scrolled (months just loaded), so the scroll is
+ * added back: without it the height shrinks by as much, down to the footer alone.
+ */
 export function dateOpenHeight(a: {
   viewportH: number;
-  weekBottom: number;
+  rowBottom: number;
+  panelTop: number;
+  scrollTop: number;
   footerH: number;
 }): number {
-  return Math.min(a.weekBottom + a.footerH + OPEN_AIR_PX, DATE_OPEN_MAX * a.viewportH);
+  const weekBottom = a.rowBottom - a.panelTop + a.scrollTop;
+  return Math.min(weekBottom + a.footerH + OPEN_AIR_PX, DATE_OPEN_MAX * a.viewportH);
 }
 
 /** Months of Task counts asked for at a time, so adding a month rarely changes the range. */

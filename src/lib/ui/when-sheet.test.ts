@@ -211,12 +211,18 @@ describe('openWeekIndex', () => {
 });
 
 describe('dateOpenHeight', () => {
+  const sheet = { viewportH: 800, panelTop: 100, scrollTop: 0, rowBottom: 600, footerH: 150 };
+
   it('reaches the week plus the footer and a little air', () => {
-    expect(dateOpenHeight({ viewportH: 800, weekBottom: 500, footerH: 150 })).toBe(656);
+    expect(dateOpenHeight(sheet)).toBe(656);
+  });
+
+  it('is the same however far the sheet is scrolled when it measures again', () => {
+    expect(dateOpenHeight({ ...sheet, panelTop: 32, rowBottom: -68, scrollTop: 600 })).toBe(656);
   });
 
   it('is capped at 90% of the screen', () => {
-    expect(dateOpenHeight({ viewportH: 800, weekBottom: 900, footerH: 150 })).toBe(720);
+    expect(dateOpenHeight({ ...sheet, rowBottom: 1000 })).toBe(720);
   });
 });
 
