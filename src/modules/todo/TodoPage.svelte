@@ -103,7 +103,7 @@
 
   // Toasts keep clear of the + button while it shows.
   $effect(() => {
-    phoneFab.shown = slot.active && viewport.isPhone && !todoSearch.active && !keyboard.open;
+    phoneFab.shown = slot.active && viewport.isPhone && !todoSearch.active && !keyboard.open && !quickAdd.floating;
     return () => {
       phoneFab.shown = false;
     };
@@ -290,7 +290,7 @@
     <div class="absolute inset-0 z-10">
       <TodoSearch bind:this={searchView} />
     </div>
-  {:else if viewport.isPhone && !keyboard.open}
+  {:else if viewport.isPhone && !keyboard.open && !quickAdd.floating}
     <button
       type="button"
       aria-label="New task"

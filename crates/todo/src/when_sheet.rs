@@ -1,7 +1,8 @@
 //! The Todo widget's Date sheet: the app's When sheet (`WhenSheet.svelte`, without Custom repeat)
-//! as data. The widget sends what is picked and what was just done; the reply is the new pick and
-//! every word, day and menu entry to draw, so Kotlin does no date or wording logic. Nothing here
-//! writes: the pick reaches the Task through `add`'s `hand`. Task text must never reach a log line.
+//! as data. The Todo widget sends what is picked and what was just done; the reply is the new pick
+//! and every word, day and menu entry to draw, so Kotlin does no date or wording logic. Nothing
+//! here writes: the pick reaches the Task through `add`'s `hand`. Task text must never reach a log
+//! line.
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -100,7 +101,7 @@ pub struct SheetRequest {
 
 /// One day of the calendar.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-// A flat record for the widget to draw: each flag is its own look.
+// A flat record for the Todo widget to draw: each flag is its own look.
 #[allow(clippy::struct_excessive_bools)]
 pub struct SheetDay {
     /// `YYYY-MM-DD`.

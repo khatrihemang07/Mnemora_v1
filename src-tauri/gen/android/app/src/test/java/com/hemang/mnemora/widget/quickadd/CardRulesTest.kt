@@ -40,10 +40,10 @@ class CardRulesTest {
     }
 
     private val reading = Reading(
-        spans = listOf(MarkedWord("date:tom", "date", 4, 7, "tom", "Tomorrow", false)),
-        alternatives = listOf(MarkedWord("date:fri", "date", 8, 11, "fri", "Fri", false)),
-        ignored = listOf(MarkedWord("prio:p1", "prio", 12, 14, "p1", "P1", false)),
-        fields = QuickFields(null, null, 4, null, null),
+        spans = listOf(MarkedWord("date:tom", "date", 4, 7, "tom", "Tomorrow")),
+        alternatives = listOf(MarkedWord("date:fri", "date", 8, 11, "fri", "Fri")),
+        ignored = listOf(MarkedWord("prio:p1", "prio", 12, 14, "p1", "P1")),
+        fields = QuickFields(null, null, 4, null),
         listLabel = "Inbox",
         listIsNew = false,
         whenLabel = "When",
@@ -72,9 +72,10 @@ class CardRulesTest {
     }
 
     @Test
-    fun `the added place is read off the reply's message`() {
-        assertEquals("Inbox", CardRules.addedPlace("Added “Call plumber” to Inbox"))
-        assertEquals("Upcoming · Fri 23 Oct", CardRules.addedPlace("Added “Walk to “work”” to Upcoming · Fri 23 Oct"))
-        assertNull(CardRules.addedPlace("Something else"))
+    fun `the date chip takes the room left of the strip, so a long one ends in an ellipsis`() {
+        assertEquals(138, CardRules.dateChipMaxWidth(strip = 253, listChip = 107, gap = 8))
+        // Never wider than a chip gets, never too narrow to read.
+        assertEquals(220, CardRules.dateChipMaxWidth(strip = 700, listChip = 100, gap = 8))
+        assertEquals(96, CardRules.dateChipMaxWidth(strip = 253, listChip = 220, gap = 8))
     }
 }

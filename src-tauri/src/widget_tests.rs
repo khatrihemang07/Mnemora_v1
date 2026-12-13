@@ -1935,6 +1935,7 @@ fn adding_inherits_the_place_of_every_view() {
         (Some(TODAY), None)
     );
     assert_eq!(today["message"], "Added “Water plants” to Today");
+    assert_eq!(today["place"], "Today");
 
     let upcoming = added(&bridge, "upcoming", "Book dentist", json!({}));
     let task = the_task(&conn, &upcoming);
@@ -1958,6 +1959,7 @@ fn adding_inherits_the_place_of_every_view() {
     let task = the_task(&conn, &got);
     assert_eq!((task.due_date, task.list_id), (None, Some(home.id.clone())));
     assert_eq!(got["message"], "Added “Fix tap” to Home");
+    assert_eq!(got["place"], "Home");
 
     // A deleted List lands in the Inbox rather than failing.
     mnemora_todo::delete_list(

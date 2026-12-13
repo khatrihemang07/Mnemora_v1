@@ -66,6 +66,21 @@ class DragSheet(
     private var closing = false
     private var slide: ValueAnimator? = null
 
+    /** Sliding up for the first time: opaque, so what is under it does not show through. */
+    private var rising = false
+
+    /** How tall it opens, kept to work out again when the screen's size changes. */
+    private var openHeightOf: (Float) -> Float = { it }
+
+    /** With the keyboard up, what runs under the footer fades out instead of being sliced by it. */
+    private val fade = View(ui.context).apply {
+        background = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(Palette.withAlpha(ui.palette.pop, 0f), ui.palette.pop),
+        )
+        visibility = GONE
+    }
+
     private var downX = 0f
     private var downY = 0f
     private var lastY = 0f
@@ -97,8 +112,12 @@ class DragSheet(
         addView(panel, LayoutParams(MATCH_PARENT, 0, Gravity.BOTTOM))
         addView(below, LayoutParams(MATCH_PARENT, 0, Gravity.BOTTOM))
         footer?.let {
+            addView(fade, LayoutParams(MATCH_PARENT, ui.dp(FADE), Gravity.BOTTOM))
             it.isClickable = true
             addView(it, LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM))
+            it.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+                if (bottom - top != oldBottom - oldTop) post { place() }
+            }
         }
         scroll.setOnScrollChangeListener { _, _, _, _, _ -> onScrolled() }
         dim.alpha = 0f
@@ -131,7 +150,31 @@ class DragSheet(
             bottomMargin = edges.bottom
         }
         below.layoutParams = (below.layoutParams as LayoutParams).apply { height = edges.bottom }
-        footer?.let { it.layoutParams = (it.layoutParams as LayoutParams).apply { bottomMargin = edges.bottom } }
+        footer?.let {
+            it.layoutParams = (it.layoutParams as LayoutParams).apply { bottomMargin = edges.bottom }
+            fade.layoutParams = (fade.layoutParams as LayoutParams).apply { bottomMargin = edges.bottom + it.height }
+            fade.visibility = if (edges.keyboardUp) VISIBLE else GONE
+        }
+    }
+
+    /** A rotation: the edges were placed against the old height. */
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (!opened || closing) return
+        post {
+            place()
+            post {
+                measureOpenHeight()
+                if (!dragging && slide?.isRunning != true) v = SheetMotion.height(rest, geometry())
+                apply()
+            }
+        }
+    }
+
+    private fun measureOpenHeight() {
+        // Not cut to the room there is now: the keyboard may still be on its way out.
+        val tallest = maxOf(0, height - edges.top).toFloat()
+        openH = openHeightOf(height.toFloat()).coerceIn(minOf(ui.dp(120).toFloat(), tallest), tallest)
     }
 
     /**
@@ -139,19 +182,23 @@ class DragSheet(
      * and then kept for this opening.
      */
     fun open(openHeight: (viewportH: Float) -> Float) {
+        openHeightOf = openHeight
         fun ready() {
             place()
             post {
                 content.setPadding(0, gripHeight, 0, footer?.height ?: 0)
                 post {
-                    // Not cut to the room there is now: the keyboard may still be on its way out.
-                    val tallest = maxOf(0, height - edges.top).toFloat()
-                    openH = openHeight(height.toFloat()).coerceIn(minOf(ui.dp(120).toFloat(), tallest), tallest)
+                    measureOpenHeight()
+                    rising = true
                     apply()
                     visibility = VISIBLE
                     opened = true
                     requestFocus()
-                    settle(SheetMotion.Stop.OPEN, OPEN_MS) { onScrolled() }
+                    settle(SheetMotion.Stop.OPEN, OPEN_MS) {
+                        rising = false
+                        apply()
+                        onScrolled()
+                    }
                 }
             }
         }
@@ -170,6 +217,7 @@ class DragSheet(
     fun close(then: () -> Unit) {
         if (closing) return
         closing = true
+        rising = false
         val done = {
             (parent as? ViewGroup)?.removeView(this)
             then()
@@ -204,13 +252,15 @@ class DragSheet(
         val shown = (v / maxOf(1f, open)).coerceIn(0f, 1f)
         dim.alpha = shown
         panel.translationY = full - v
-        val solid = (v / maxOf(1f, open * 0.3f)).coerceIn(0f, 1f)
+        val solid = if (rising) 1f else (v / maxOf(1f, open * 0.3f)).coerceIn(0f, 1f)
         panel.alpha = solid
         val drop = maxOf(0f, open - v)
         below.translationY = drop
         below.alpha = solid
         footer?.translationY = drop
         footer?.alpha = solid
+        fade.translationY = drop
+        fade.alpha = solid
     }
 
     private fun geometry() = SheetMotion.Geometry(minOf(openH, full), full, maxOf(0f, content.height - full))
@@ -260,6 +310,7 @@ class DragSheet(
     }
 
     private fun start(event: MotionEvent) {
+        rising = false
         slide?.removeAllListeners()
         slide?.cancel()
         // Stops a fling: the second call within the scroller's own gap aborts what the first began.
@@ -299,6 +350,7 @@ class DragSheet(
 
     private companion object {
         const val GRIP = 20
+        const val FADE = 28
         const val OPEN_MS = 280L
     }
 }

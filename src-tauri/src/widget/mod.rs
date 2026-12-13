@@ -140,7 +140,11 @@ pub fn handle(source: &dyn Source, request: &str) -> String {
         Request::Add(request) => reply(source.write(&mut |conn| {
             changelog::marked(widget_mark(), || {
                 let added = mnemora_todo::add_quick(conn, &request)?;
-                Ok(json!({ "message": added.message, "task": encode(&added.task)? }))
+                Ok(json!({
+                    "message": added.message,
+                    "place": added.place,
+                    "task": encode(&added.task)?,
+                }))
             })
         })),
     }

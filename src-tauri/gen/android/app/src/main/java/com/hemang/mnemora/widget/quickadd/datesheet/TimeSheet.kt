@@ -8,6 +8,7 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.Toast
 import com.hemang.mnemora.R
 import com.hemang.mnemora.widget.quickadd.QuickAddSession
 import com.hemang.mnemora.widget.quickadd.QuickResult
@@ -67,8 +68,8 @@ class TimeSheet(
     private fun readTimes() {
         val text = field.input.text.toString()
         session.ask({ DateSheetReplies.times(session.bridge(DateSheetRequests.times(text))) }) { reply ->
-            val got = (reply as? QuickResult.Ok)?.value ?: return@ask
             if (text != field.input.text.toString()) return@ask
+            val got = (reply as? QuickResult.Ok)?.value ?: return@ask failed(reply)
             model = got
             answered = text
             render(got)
@@ -78,6 +79,14 @@ class TimeSheet(
             }
             if (entered) enter()
         }
+    }
+
+    /** Say why. A sheet that never showed goes away, so "Add time" can be tried again. */
+    private fun failed(reply: QuickResult<TimeModel>) {
+        val words = (reply as? QuickResult.Failed)?.message ?: ui.context.getString(R.string.widget_quick_add_failed)
+        Toast.makeText(ui.context.applicationContext, words, Toast.LENGTH_SHORT).show()
+        entered = false
+        if (!shown) close()
     }
 
     private fun enter() {

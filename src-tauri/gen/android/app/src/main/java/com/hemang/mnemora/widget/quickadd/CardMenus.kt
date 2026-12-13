@@ -32,11 +32,11 @@ class CardMenus(private val ui: Ui, private val menu: PhoneMenu, private val car
             ui.icon(R.drawable.qa_inbox, palette.muted, 18),
             palette.ink,
             checked = current == null && !isNew,
-            tick = palette.accent,
+            tick = palette.todo,
         ) { onPick(null) }
         val rows = lists.map { list ->
             val glyph = if (list.emoji.isNullOrEmpty()) ui.icon(R.drawable.qa_list, palette.muted, 18) else null
-            menu.row(list.label, glyph, palette.ink, checked = current == list.id, tick = palette.accent) { onPick(list.id) }
+            menu.row(list.label, glyph, palette.ink, checked = current == list.id, tick = palette.todo) { onPick(list.id) }
         }
         show(anchor, MenuPlacement.Align.CENTER, listOf(inbox) + rows)
     }

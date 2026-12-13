@@ -472,13 +472,15 @@ fn title_limit(text: &str) -> Option<String> {
     (count > MAX_TITLE_CHARS).then(|| format!("Title limit: {count} / {MAX_TITLE_CHARS}"))
 }
 
-/// A Task that was added, and the words for the toast.
+/// A Task that was added, and the words for where it went.
 #[derive(Debug, Clone, Serialize)]
 pub struct Added {
     /// The Task as stored.
     pub task: Task,
     /// The toast: `Added “Call plumber” to Today`.
     pub message: String,
+    /// Where it landed, as the toast ends: `Today`, `Upcoming · Thu 22 Oct`, a List's name, `Inbox`.
+    pub place: String,
 }
 
 /// Adds the Task the sheet describes, as the app's Capture box does: the words are read, a `#Name`
@@ -527,6 +529,7 @@ pub fn add_quick(conn: &mut Connection, req: &QuickRequest) -> AppResult<Added> 
     );
     Ok(Added {
         message: quick_added_message(&task.title, &place),
+        place,
         task,
     })
 }

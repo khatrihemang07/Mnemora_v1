@@ -19,25 +19,27 @@
   import { createVelocity } from '../../lib/ui/sheet-drag';
   import { openSheets } from '../../lib/ui/sheet-open.svelte';
   import { IMPORTANT_MS } from '../../lib/ui/toast';
-  import { cardDropDelayMs, cardMaxHeight, swipeCloses } from './quick-add-card';
+  import { cardDropDelayMs, cardMaxHeight, cardPosition, SETTLE_MS, swipeCloses } from './quick-add-card';
 
   interface Props {
     onclose: () => void;
     /** Asked before every close; false keeps the card open (a draft, answered "Keep editing"). */
     canClose: () => boolean | Promise<boolean>;
-    /** A menu or picker is up: the card then holds its place while the keyboard is away. */
+    /** A picker or question that takes the keyboard is up: the card then holds its place. */
     pickerOpen: () => boolean;
     children: Snippet<[number]>;
   }
   let { onclose, canClose, pickerOpen, children }: Props = $props();
 
-  // While a menu or picker (or the draft question) has the keyboard away the card stays where the
-  // keyboard was, so it is not stranded low. Put away by hand, it goes to the bottom of the screen.
-  let heldKb = $state(0);
+  // While a picker (or the draft question) has the keyboard away the card stays where the keyboard
+  // was, so it is not stranded low. Put away by hand, it goes to the bottom of the screen.
+  let heldHeight = $state(0);
   $effect(() => {
-    if (keyboard.open && keyboard.inset > 0) heldKb = keyboard.inset;
+    const height = keyboard.height;
+    if (!keyboard.open) return;
+    const timer = setTimeout(() => (heldHeight = height), SETTLE_MS);
+    return () => clearTimeout(timer);
   });
-  const kb = $derived(heldKb);
   let pickerSinceKeyboard = false;
   $effect(() => {
     const keyboardOpen = keyboard.open;
@@ -46,10 +48,13 @@
     else if (keyboardOpen) pickerSinceKeyboard = false;
     const delay = cardDropDelayMs({ keyboardOpen, pickerUp, pickerSinceKeyboard });
     if (delay === null) return;
-    const timer = setTimeout(() => (heldKb = 0), delay);
+    const timer = setTimeout(() => (heldHeight = 0), delay);
     return () => clearTimeout(timer);
   });
-  const maxHeight = $derived(cardMaxHeight(typeof window === 'undefined' ? 800 : window.innerHeight, kb));
+  const maxHeight = $derived(
+    cardMaxHeight(typeof window === 'undefined' ? 800 : window.innerHeight, keyboard.open ? keyboard.height : heldHeight),
+  );
+  const position = $derived(cardPosition({ keyboardOpen: keyboard.open, inset: keyboard.inset, heldHeight }));
   const ms = () => (prefersReducedMotion() ? 0 : 220);
 
   let shown = $state(false);
@@ -177,10 +182,12 @@
     {ontouchstart}
     ontouchend={ontouchend}
     ontouchcancel={ontouchend}
-    style:bottom={kb > 0 ? `${kb}px` : 'calc(env(safe-area-inset-bottom) + 0.5rem)'}
+    style:bottom={position.bottom}
     style:transform="translateY({shown ? dragY : 60}px)"
     style:opacity={shown ? Math.max(0, 1 - dragY / 240) : 0}
-    style:transition={dragging ? 'none' : `transform ${ms()}ms ease-out, opacity ${ms()}ms ease-out, bottom ${ms()}ms ease-out`}
+    style:transition={dragging
+      ? 'none'
+      : `transform ${ms()}ms ease-out, opacity ${ms()}ms ease-out${position.slides ? `, bottom ${ms()}ms ease-out` : ''}`}
     class="absolute inset-x-2"
   >
     <div class="rounded-lg bg-pop shadow-pop">

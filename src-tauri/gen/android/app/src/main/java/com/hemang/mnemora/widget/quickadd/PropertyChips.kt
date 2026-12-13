@@ -1,5 +1,6 @@
 package com.hemang.mnemora.widget.quickadd
 
+import android.graphics.Typeface
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -25,16 +26,40 @@ class PropertyChips(
 
     val view = HorizontalScrollView(ui.context).apply {
         isHorizontalScrollBarEnabled = false
+        // A chip past the edge fades out instead of being sliced.
+        isHorizontalFadingEdgeEnabled = true
+        setFadingEdgeLength(ui.dp(16))
         isFocusable = false
         overScrollMode = View.OVER_SCROLL_NEVER
         addView(
             LinearLayout(ui.context).apply {
                 gravity = Gravity.CENTER_VERTICAL
                 listOf(list, date, priority).forEachIndexed { i, chip ->
-                    addView(chip, LinearLayout.LayoutParams(WRAP_CONTENT, ui.dp(40)).apply { if (i > 0) marginStart = ui.dp(8) })
+                    addView(chip, LinearLayout.LayoutParams(WRAP_CONTENT, ui.dp(40)).apply { if (i > 0) marginStart = ui.dp(GAP) })
                 }
             },
         )
+    }
+
+    init {
+        view.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
+            if (right - left != oldRight - oldLeft) view.post { fitDate() }
+        }
+    }
+
+    /** Back to the List chip, as the card was before the last Task. */
+    fun rewind() = view.scrollTo(0, 0)
+
+    private fun fitDate() {
+        if (view.width == 0) return
+        val free = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        list.measure(free, free)
+        val px = CardRules.dateChipMaxWidth(
+            (view.width / ui.density).toInt(),
+            (list.measuredWidth / ui.density).toInt(),
+            GAP,
+        )
+        date.maxWidth = ui.dp(px)
     }
 
     /** A chip half under the strip's edge comes fully into view before its menu is placed. */
@@ -77,9 +102,12 @@ class PropertyChips(
         }
         paint(priority, if (p < 4) "P$p" else ui.context.getString(R.string.widget_quick_add_priority), R.drawable.qa_flag, hue)
         priority.contentDescription = "Priority: $p"
+        fitDate()
     }
 
-    private fun chip() = ui.oneLine(ui.text("", 14f, palette.ink, bold = true)).apply {
+    // The app's chip: 12 px, medium weight, 12 px sides.
+    private fun chip() = ui.oneLine(ui.text("", 12f, palette.ink)).apply {
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         gravity = Gravity.CENTER_VERTICAL
         setPadding(ui.dp(12), 0, ui.dp(12), 0)
         maxWidth = ui.dp(220)
@@ -98,5 +126,9 @@ class PropertyChips(
             ui.icon(R.drawable.qa_chevron, Palette.withAlpha(ink, 0.7f), 12),
             null,
         )
+    }
+
+    private companion object {
+        const val GAP = 8
     }
 }

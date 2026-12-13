@@ -82,10 +82,4 @@ class DateSheetModelsTest {
         assertEquals(QuickResult.Failed("Nope"), DateSheetReplies.sheet("""{"err":{"code":"x","message":"Nope"}}"""))
     }
 
-    @Test
-    fun `save waits for a readable field`() {
-        assertTrue(DateRules.canSave(unreadable = false, typedPending = false))
-        assertFalse(DateRules.canSave(unreadable = true, typedPending = false))
-        assertFalse(DateRules.canSave(unreadable = false, typedPending = true))
-    }
 }

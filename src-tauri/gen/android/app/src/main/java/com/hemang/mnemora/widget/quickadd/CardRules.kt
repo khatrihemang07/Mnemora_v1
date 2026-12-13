@@ -16,6 +16,8 @@ object CardRules {
     /** What the card holds besides the title field. */
     private const val CHROME = 112
     private const val MIN_TITLE = 72
+    private const val MIN_DATE_CHIP = 96
+    private const val MAX_CHIP = 220
 
     /** Leaving the card asks first only when there is something to lose. */
     fun hasDraft(text: String, notes: String): Boolean = text.isNotBlank() || notes.isNotBlank()
@@ -47,8 +49,9 @@ object CardRules {
     }
 
     /**
-     * The place in an `add` reply's message, "Added “title” to Inbox": the bridge sends no field of
-     * its own for it. Null when the message has another shape.
+     * The widest the date chip gets: what the [strip] leaves after the List chip, so a long dated
+     * and repeating label ends in an ellipsis instead of being cut by the strip's edge.
      */
-    fun addedPlace(message: String): String? = message.substringAfterLast("” to ", "").ifEmpty { null }
+    fun dateChipMaxWidth(strip: Int, listChip: Int, gap: Int): Int =
+        (strip - listChip - gap).coerceIn(MIN_DATE_CHIP, MAX_CHIP)
 }

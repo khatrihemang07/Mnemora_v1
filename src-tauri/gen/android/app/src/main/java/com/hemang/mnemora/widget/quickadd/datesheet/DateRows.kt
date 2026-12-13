@@ -89,6 +89,7 @@ class DateFooter(
 ) : LinearLayout(ui.context) {
     private val time = Row(R.drawable.qa_clock, R.string.widget_date_add_time, R.string.widget_date_remove_time, { onTime() }, { onClearTime() })
     private val repeat = Row(R.drawable.qa_repeat, R.string.widget_quick_add_repeat, R.string.widget_date_remove_repeat, { onRepeat(it) }, { onClearRepeat() })
+    private val save: View
 
     init {
         orientation = VERTICAL
@@ -96,7 +97,7 @@ class DateFooter(
         setPadding(ui.dp(8), ui.dp(6), ui.dp(8), ui.dp(12))
         addView(time.view, LayoutParams(MATCH_PARENT, ui.dp(52)))
         addView(repeat.view, LayoutParams(MATCH_PARENT, ui.dp(52)).apply { topMargin = ui.dp(2) })
-        val save = ui.text(ui.context.getString(R.string.widget_date_save), 15f, ui.palette.onTodo, bold = true).apply {
+        save = ui.text(ui.context.getString(R.string.widget_date_save), 15f, ui.palette.onTodo, bold = true).apply {
             gravity = Gravity.CENTER
             minWidth = ui.dp(72)
             setPadding(ui.dp(20), 0, ui.dp(20), 0)
@@ -108,6 +109,10 @@ class DateFooter(
     }
 
     val repeatRow: View get() = repeat.view
+
+    fun showSaveOn(on: Boolean) {
+        save.alpha = if (on) 1f else 0.5f
+    }
 
     fun bind(timeChip: String?, repeatChip: String?) {
         time.bind(timeChip)

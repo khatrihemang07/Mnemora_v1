@@ -1,10 +1,10 @@
 package com.hemang.mnemora.widget.quickadd
 
-import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.ActionMode
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -48,6 +48,9 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
     private var closing = false
     private var keyboardShown = false
 
+    /** The text toolbar that is up, if any. */
+    private var textMode: ActionMode? = null
+
     /** The Date sheet is up, or waiting for the reading it opens on. */
     private var dating = false
 
@@ -80,6 +83,16 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
             keyboardShown = true
             ui.showKeyboard(title.field)
         }
+    }
+
+    override fun onActionModeStarted(mode: ActionMode) {
+        super.onActionModeStarted(mode)
+        textMode = mode
+    }
+
+    override fun onActionModeFinished(mode: ActionMode) {
+        super.onActionModeFinished(mode)
+        if (textMode === mode) textMode = null
     }
 
     override fun onDestroy() {
@@ -116,6 +129,13 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
         setContentView(root)
 
         WindowInsetsFollower.follow(root) { onEdges(it) }
+        // A rotation: the insets arrive before the new height does.
+        root.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            if (oldBottom > oldTop && bottom - top != oldBottom - oldTop) {
+                menu.close()
+                root.post { fitCard() }
+            }
+        }
         wire()
         enter()
     }
@@ -141,9 +161,13 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
         val column = card.column.layoutParams as FrameLayout.LayoutParams
         column.bottomMargin = next.bottom + ui.dp(8)
         card.column.layoutParams = column
-        val height = root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
-        card.fit(height - next.bottom)
+        fitCard()
         dateSheet.setEdges(next)
+    }
+
+    private fun fitCard() {
+        val height = root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
+        card.fit(height - edges.bottom)
     }
 
     private fun enter() {
@@ -287,10 +311,11 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
     private fun added(added: Added, typed: String) {
         session.reset()
         card.closeNotes()
+        card.chips.rewind()
         // What was typed while it was being added is kept.
         if (title.text == typed) title.field.setText("") else session.read()
         refresh()
-        val words = CardRules.addedPlace(added.message)?.let { getString(R.string.widget_quick_add_added, it) } ?: added.message
+        val words = getString(R.string.widget_quick_add_added, added.place)
         card.bar.show(words, added.taskId?.let { id -> { show(id) } })
     }
 
@@ -310,18 +335,21 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
 
     // --- Leaving -------------------------------------------------------------------------------------
 
-    /** Back with the keyboard up is the keyboard's, unless a menu or question is open. */
+    /** Back with the keyboard up is the keyboard's, unless a menu, question or suggestions show. */
     override fun back(): Boolean {
-        if (!dialog.isOpen && !menu.isOpen) return false
+        if (!dialog.isOpen && !menu.isOpen && !suggesting()) return false
         goBack()
         return true
     }
+
+    private fun suggesting() = !dateSheet.isOpen && title.suggestions().isNotEmpty()
 
     private fun goBack() {
         when {
             dialog.isOpen -> dialog.cancel()
             menu.isOpen -> menu.close()
             dateSheet.isOpen -> dateSheet.back()
+            suggesting() -> title.dismissSuggestions()
             else -> requestClose()
         }
     }
@@ -334,8 +362,14 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
         val keyboardWasUp = edges.keyboardUp
         val focused = currentFocus ?: title.field
         ui.hideKeyboard(focused)
+        // The text toolbar and its handles would float over the question.
+        textMode?.finish()
+        focused.clearFocus()
         dialog.show(
-            cancelled = { if (keyboardWasUp) ui.showKeyboard(focused) },
+            cancelled = {
+                focused.requestFocus()
+                if (keyboardWasUp) ui.showKeyboard(focused)
+            },
             discard = { close() },
         )
     }
@@ -362,16 +396,5 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
                 .putExtra(EXTRA_VIEW, view)
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-
-        /** What a tap on the widget's + or pill runs. Explicit and immutable, one per widget. */
-        fun pending(context: Context, view: String, widgetId: Int): PendingIntent =
-            PendingIntent.getActivity(
-                context,
-                REQUEST_BASE + widgetId,
-                intent(context, view, widgetId),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-
-        private const val REQUEST_BASE = 0x51410000
     }
 }

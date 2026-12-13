@@ -17,7 +17,6 @@ class QuickAddRepliesTest {
             "lists":[{"id":"h","name":"Home","emoji":"🏠","label":"🏠 Home"},{"id":"w","name":"Work","emoji":null,"label":"Work"}],
             "parse_dates":true,"week_start":"mon","time_format":"24h"}}"""
         val got = (QuickAddReplies.context(json) as QuickResult.Ok).value
-        assertEquals("Quick add to 🏠 Home", got.placeholder)
         assertEquals(listOf("🏠 Home", "Work"), got.lists.map { it.label })
         assertNull(got.lists[1].emoji)
         assertTrue(got.parseDates)
@@ -32,9 +31,9 @@ class QuickAddRepliesTest {
             "fields":{"date":"2026-10-22","time":null,"repeat":null,"priority":2,"list_id":null,"new_list":"Garage","from_text":["date"]},
             "list_label":"Garage","list_is_new":true,"when_label":"Tomorrow"}}"""
         val got = (QuickAddReplies.reading(json) as QuickResult.Ok).value
-        assertEquals(MarkedWord("date:tomorrow:1", "date", 10, 18, "tomorrow", "Thu 22 Oct", false), got.spans[0])
+        assertEquals(MarkedWord("date:tomorrow:1", "date", 10, 18, "tomorrow", "Thu 22 Oct"), got.spans[0])
         assertEquals("fri", got.alternatives[0].word)
-        assertEquals(QuickFields("2026-10-22", null, 2, null, "Garage"), got.fields)
+        assertEquals(QuickFields("2026-10-22", null, 2, null), got.fields)
         assertTrue(got.listIsNew)
         assertEquals("Tomorrow", got.whenLabel)
     }
@@ -64,9 +63,9 @@ class QuickAddRepliesTest {
     }
 
     @Test
-    fun readsTheToast() {
-        val got = QuickAddReplies.added("""{"ok":{"message":"Added “Call plumber” to Today","task":{}}}""")
-        assertEquals("Added “Call plumber” to Today", (got as QuickResult.Ok).value.message)
+    fun readsWhereTheTaskLanded() {
+        val got = QuickAddReplies.added("""{"ok":{"message":"Added “Call plumber” to Today","place":"Today","task":{}}}""")
+        assertEquals("Today", (got as QuickResult.Ok).value.place)
     }
 
     @Test
@@ -136,7 +135,7 @@ class QuickAddRepliesTest {
 
     @Test
     fun anAddedTaskKeepsItsIdForShow() {
-        val got = QuickAddReplies.added("""{"ok":{"message":"Added “x” to Inbox","task":{"id":"t1"}}}""")
+        val got = QuickAddReplies.added("""{"ok":{"message":"Added “x” to Inbox","place":"Inbox","task":{"id":"t1"}}}""")
         assertEquals("t1", (got as QuickResult.Ok).value.taskId)
     }
 }

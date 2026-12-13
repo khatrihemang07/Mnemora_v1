@@ -23,7 +23,7 @@
   `requestLeave()` (true once saved, discarded or clean); `maxHeight` caps the field, which then scrolls; `saveNow()` is Enter for a host's own Save button; `ontext` reports the title as typed; `keys` (Esc and Enter go to a host that saves title and notes together) and `focusOnMount={false}` (a host puts the cursor elsewhere) serve the phone's Edit task view.
   `docked` is the phone's docked Quick add (QuickAddCard): no checkbox, and the bottom row is a round +
   (a menu: Notes, Time, Repeat), the List, Date and Priority chips (they scroll sideways under the button) and the
-  round Add button; `isPickerOpen()` tells the host a menu or picker is up.
+  round Add button; `isPickerOpen()` tells the host the Date sheet or the draft question is up.
   On a phone the List, Priority and + choices are PhoneMenus above the card (the keyboard stays up, the
   tapped chip stays lit); Date is the full Date sheet.
   At the end of the chip row, × does what Esc does and the round button (↑ add, ✓ save) does what
@@ -45,6 +45,7 @@
   import StickyNote from '~icons/lucide/sticky-note';
   import Undo2 from '~icons/lucide/undo-2';
   import X from '~icons/lucide/x';
+  import { keyboard } from '../../lib/keyboard.svelte';
   import { useSpellcheck } from '../../lib/settings/spellcheck';
   import type { Parsed, ParseSpan, Task } from '../../lib/ipc/bindings';
   import { IpcError } from '../../lib/ipc/unwrap';
@@ -223,12 +224,25 @@
   let priorityOpen = $state(false);
   let plusOpen = $state(false);
   let plusBtn = $state<HTMLButtonElement | null>(null);
+  /** The docked card's row of property chips, which scrolls sideways. */
+  let chipStrip = $state<HTMLElement | null>(null);
   const pickerOpen = $derived(listOpen || whenOpen || priorityOpen || plusOpen);
   // Phone menus hang above the whole Quick add card, not over its title.
   const menuOver = $derived(docked ? (root?.closest<HTMLElement>('[role="dialog"]') ?? null) : null);
 
-  /** For a host: a menu or picker is up, so the keyboard going away is not the box being left. */
-  export const isPickerOpen = () => pickerOpen || leaveGuard.open;
+  /**
+   * For a host: the Date sheet or the draft question is up and took the keyboard, so it going away
+   * is not the box being left. The phone's menus keep the keyboard, so they do not count.
+   */
+  export const isPickerOpen = () => whenOpen || leaveGuard.open;
+
+  // Back with a phone menu open reaches only the keyboard: the menu goes with it.
+  let keyboardWas = false;
+  $effect(() => {
+    const open = keyboard.open;
+    if (docked && keyboardWas && !open) plusOpen = listOpen = priorityOpen = false;
+    keyboardWas = open;
+  });
   const plusItems: MenuItem[] = [
     { label: 'Notes', icon: StickyNote, onselect: () => void openNotes() },
     { label: 'Time', icon: Clock, onselect: () => (whenOpen = true) },
@@ -381,15 +395,17 @@
     words = ignoreKinds(words, parsed, ['prio']);
   }
 
-  // Back to the title once a picker closes.
+  // Back to the title once a picker closes. The docked card's menus never take focus from it, and
+  // focusing after one would only bring back a keyboard that was put away.
+  const awayFromTitle = $derived(docked ? whenOpen : pickerOpen);
   let wasOpen = false;
   $effect(() => {
-    if (wasOpen && !pickerOpen)
+    if (wasOpen && !awayFromTitle)
       void tick().then(() => {
         // The + menu's Notes has put the cursor in the notes: leave it there.
         if (document.activeElement !== notesField) input?.focus();
       });
-    wasOpen = pickerOpen;
+    wasOpen = awayFromTitle;
   });
 
   /** A chip half under the strip's edge comes fully into view before its menu or picker is placed. */
@@ -464,6 +480,7 @@
       streak = null;
       hand = {};
       parsed = null;
+      if (chipStrip) chipStrip.scrollLeft = 0;
       await invalidateTodo();
       const where = target === null ? 'Inbox' : (f.newList ?? listName(target));
       onadded?.(added, where);
@@ -563,6 +580,10 @@
   const leaveGuard = new LeaveGuard();
   // What the question ended in: the Save of an edit has already closed the box (`onsaved`).
   let outcome: 'done' | 'leave' = 'leave';
+  let keepKeyboardDown = false;
+  const backToTitle = () => {
+    if (!keepKeyboardDown) input?.focus();
+  };
 
   /** 'stay' when the user keeps editing, 'done' when saving ended the edit, else 'leave'. */
   async function askLeave(): Promise<'stay' | 'done' | 'leave'> {
@@ -576,6 +597,9 @@
     });
     if (verdict === 'close') return 'leave';
     outcome = 'leave';
+    // A keyboard that was down stays down: the question hands focus back to what had it.
+    keepKeyboardDown = docked && !keyboard.open;
+    if (keepKeyboardDown) input?.blur();
     const go = await leaveGuard.ask();
     return go ? outcome : 'stay';
   }
@@ -591,7 +615,7 @@
   }
   function dialogKeep() {
     leaveGuard.answer(false);
-    void tick().then(() => input?.focus());
+    void tick().then(backToTitle);
   }
 
   /**
@@ -605,7 +629,7 @@
   async function leave(reason: 'escape' | 'away') {
     const got = await askLeave();
     if (got === 'stay') {
-      input?.focus();
+      backToTitle();
       return;
     }
     cancelled = true;
@@ -852,6 +876,7 @@
         {placeholder}
         {maxHeight}
         {...{ autocorrect: 'on' }}
+        enterkeyhint={docked ? 'send' : undefined}
         spellcheck={spellcheck.on}
         role="combobox"
         aria-expanded={suggestions.length > 0}
@@ -1044,7 +1069,7 @@
           onclick={() => (plusOpen = !plusOpen)}
           class="size-10! flex-none rounded-full! bg-active text-ink! hover:bg-active! [&_svg]:size-5"
         />
-        <div class="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div bind:this={chipStrip} class="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {@render propertyChips('min-h-10 flex-none scroll-mx-1 border-transparent bg-active px-3 text-sm')}
         </div>
         <IconButton

@@ -61,9 +61,75 @@ data class DayPart(val label: String, val time: String, val text: String)
 
 data class TimeModel(val parts: List<DayPart>, val matches: List<TimeChoice>, val unreadable: Boolean)
 
-object DateRules {
-    /** Text that cannot be read, or is still being read, is never saved over the old pick. */
-    fun canSave(unreadable: Boolean, typedPending: Boolean): Boolean = !unreadable && !typedPending
+/** How one ask of the Date sheet ended. */
+sealed interface SheetAnswer {
+    /** A typed text that was typed over before it was read. */
+    data object Superseded : SheetAnswer
+
+    data object Failed : SheetAnswer
+
+    data class Read(val typedUnreadable: Boolean) : SheetAnswer
+}
+
+/**
+ * When Save may run, as the app's `save()`: it waits for what is still being asked, and text that
+ * cannot be read is never saved over the old pick. A day takes the field back from such a text; a
+ * time or a Repeat leaves its warning up.
+ */
+class SaveGate {
+    private var inFlight = 0
+    private var wanted = false
+
+    /** The typed text could not be read. */
+    var unreadable = false
+        private set
+
+    /** A typed text is still being read. */
+    var typedPending = false
+        private set
+
+    fun asked(action: SheetAction?) {
+        inFlight++
+        if (action is SheetAction.Typed) {
+            unreadable = false
+            typedPending = true
+        }
+    }
+
+    /** True when a waiting Save should run now. */
+    fun answered(action: SheetAction?, answer: SheetAnswer): Boolean {
+        inFlight--
+        when (answer) {
+            SheetAnswer.Superseded -> Unit
+            SheetAnswer.Failed -> {
+                // The pick on show is not what was asked for: the user presses again if it will do.
+                wanted = false
+                if (action is SheetAction.Typed) {
+                    typedPending = false
+                    unreadable = true
+                }
+            }
+            is SheetAnswer.Read -> if (action is SheetAction.Typed) {
+                typedPending = false
+                unreadable = answer.typedUnreadable
+            } else if (action is SheetAction.Day) {
+                typedPending = false
+                unreadable = false
+            }
+        }
+        if (!wanted || inFlight > 0) return false
+        wanted = false
+        return !unreadable
+    }
+
+    /** Save was pressed: true to save now; false to wait, or because nothing may be saved. */
+    fun press(): Boolean {
+        if (inFlight > 0) {
+            wanted = true
+            return false
+        }
+        return !unreadable
+    }
 }
 
 object DateSheetRequests {

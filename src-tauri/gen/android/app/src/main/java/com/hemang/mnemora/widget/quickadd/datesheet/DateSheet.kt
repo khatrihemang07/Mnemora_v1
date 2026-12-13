@@ -40,8 +40,7 @@ class DateSheet(
 
         val typed = AtomicInteger()
         var model: SheetModel? = null
-        var typedPending = false
-        var unreadable = false
+        val gate = SaveGate()
         var writing = false
         var paging = false
         var more = true
@@ -94,21 +93,24 @@ class DateSheet(
         o.timeSheet?.close() ?: close()
     }
 
+    /** The card comes back as the sheet starts to fall, so there is no gap between them. */
     private fun close() {
         val o = opening ?: return
+        opening = null
         menu.close()
         o.timeSheet?.close()
         ui.hideKeyboard(o.sheet)
-        o.sheet.close {
-            opening = null
-            o.closed()
-        }
+        o.sheet.close {}
+        o.closed()
     }
 
     private fun onSave() {
         val o = opening ?: return
+        if (o.gate.press()) saveAndClose(o)
+    }
+
+    private fun saveAndClose(o: Opening) {
         val pick = o.model?.selection ?: return
-        if (!DateRules.canSave(o.unreadable, o.typedPending)) return
         o.save(pick)
         close()
     }
@@ -135,7 +137,7 @@ class DateSheet(
             if (focused) {
                 write(o, o.model?.fieldText.orEmpty())
                 input.post { input.selectAll() }
-            } else if (!o.unreadable && !o.typedPending) {
+            } else if (!o.gate.unreadable && !o.gate.typedPending) {
                 write(o, o.model?.fieldText.orEmpty())
             }
         }
@@ -144,10 +146,8 @@ class DateSheet(
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
             override fun afterTextChanged(s: Editable?) {
                 if (o.writing) return
-                o.unreadable = false
-                o.field.warn(false)
-                o.typedPending = true
                 ask(o, SheetAction.Typed(s?.toString().orEmpty()))
+                warn(o)
             }
         })
         // Enter drops the focus, and the keyboard with it.
@@ -156,6 +156,12 @@ class DateSheet(
             o.sheet.requestFocus()
             true
         }
+    }
+
+    /** The field's warning, and Save looking off, while the typed text cannot be read. */
+    private fun warn(o: Opening) {
+        o.field.warn(o.gate.unreadable)
+        o.footer.showSaveOn(!o.gate.unreadable)
     }
 
     private fun write(o: Opening, words: String) {
@@ -173,6 +179,7 @@ class DateSheet(
     /** Sends [action] with the pick as the bridge last gave it, for every month drawn. */
     private fun ask(o: Opening, action: SheetAction?) {
         val typed = if (action is SheetAction.Typed) o.typed.incrementAndGet() else null
+        o.gate.asked(action)
         session.ask({
             // A text that has been typed over is not worth reading.
             if (typed != null && typed != o.typed.get()) {
@@ -183,7 +190,7 @@ class DateSheet(
                 if (reply is QuickResult.Ok && !stale) o.selection = reply.value.selection
                 if (stale) null else reply
             }
-        }) { reply -> if (reply != null && opening === o) answered(o, action, reply) }
+        }) { reply -> if (opening === o) answered(o, action, reply) }
     }
 
     private fun read(o: Opening, action: SheetAction?, from: Int, count: Int): QuickResult<SheetModel> =
@@ -193,32 +200,33 @@ class DateSheet(
             ),
         )
 
-    private fun answered(o: Opening, action: SheetAction?, reply: QuickResult<SheetModel>) {
+    private fun answered(o: Opening, action: SheetAction?, reply: QuickResult<SheetModel>?) {
+        val answer = when (reply) {
+            null -> SheetAnswer.Superseded
+            is QuickResult.Ok -> SheetAnswer.Read(reply.value.typedUnreadable)
+            else -> SheetAnswer.Failed
+        }
+        val save = o.gate.answered(action, answer)
+        if (reply != null) show(o, action, reply)
+        warn(o)
+        if (save) saveAndClose(o)
+    }
+
+    private fun show(o: Opening, action: SheetAction?, reply: QuickResult<SheetModel>) {
         if (reply !is QuickResult.Ok) {
-            if (action is SheetAction.Typed) {
-                o.typedPending = false
-                o.unreadable = true
-                o.field.warn(true)
-            }
             val words = (reply as? QuickResult.Failed)?.message ?: ui.context.getString(R.string.widget_quick_add_failed)
             Toast.makeText(ui.context.applicationContext, words, Toast.LENGTH_SHORT).show()
             if (!o.shown) close()
             return
         }
         val model = reply.value
-        if (action is SheetAction.Typed) {
-            o.typedPending = false
-            o.unreadable = model.typedUnreadable
-            if (!o.unreadable && !o.field.input.hasFocus()) write(o, model.fieldText)
-        } else if (action != null) {
-            // A pick by tap takes the field back from what was typed.
-            o.typedPending = false
-            o.unreadable = false
-            write(o, model.fieldText)
-        } else {
-            write(o, model.fieldText)
+        val keepText = when (action) {
+            // Typed text stays as typed while it cannot be read, or while the finger is still in it.
+            is SheetAction.Typed -> o.gate.unreadable || o.field.input.hasFocus()
+            null -> false
+            else -> o.gate.unreadable || o.gate.typedPending
         }
-        o.field.warn(o.unreadable)
+        if (!keepText) write(o, model.fieldText)
         o.model = model
         render(o, model)
         if (!o.shown) {
