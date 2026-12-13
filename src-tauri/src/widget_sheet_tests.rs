@@ -320,6 +320,36 @@ fn a_repeating_task_is_completed_skipped_and_stopped_as_in_the_app() {
 }
 
 #[test]
+fn stopping_the_repeat_of_an_overdue_task_keeps_its_past_date_and_time() {
+    let mut s = Sheet::new();
+    let past = "2026-10-19";
+    let id = s.task("Water");
+    let rule = mnemora_todo::RepeatRule {
+        freq: "week".into(),
+        every: 1,
+        days: None,
+        mode: "fixed".into(),
+    };
+    mnemora_todo::set_when(
+        &mut s.conn,
+        &id,
+        Some(past),
+        Some("09:00"),
+        Some(&rule),
+        &at(past),
+    )
+    .unwrap();
+
+    let stopped = s.act(&id, json!({ "type": "stop_repeating" }));
+
+    assert_eq!(stopped["sheet"]["menu"]["repeating"], false);
+    let stored = s.stored(&id);
+    assert_eq!(stored.due_date.as_deref(), Some(past));
+    assert_eq!(stored.due_time.as_deref(), Some("09:00"));
+    assert_eq!(stored.repeat_freq, None);
+}
+
+#[test]
 fn wont_do_reopen_and_delete_can_all_be_taken_back() {
     let mut s = Sheet::new();
     let id = s.task("Old idea");
