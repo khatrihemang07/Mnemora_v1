@@ -19,6 +19,7 @@ import type {
   LocalNow,
   OverdueMove,
   SidebarView,
+  RepeatRule,
   Task,
   TaskGroup,
   TodayView,
