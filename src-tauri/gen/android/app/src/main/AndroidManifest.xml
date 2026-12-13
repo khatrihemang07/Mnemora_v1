@@ -94,7 +94,7 @@
             android:exported="false"
             android:excludeFromRecents="true"
             android:taskAffinity="${applicationId}.widgetdialog"
-            android:theme="@style/Theme.TodoWidgetDialog" />
+            android:theme="@style/Theme.TodoWidgetPicker" />
 
         <!-- The view picker ("Pick one"): translucent, over home from a widget's header (its own task,
              kept out of Recents) or over the settings screen. Never started by anything but ours. -->

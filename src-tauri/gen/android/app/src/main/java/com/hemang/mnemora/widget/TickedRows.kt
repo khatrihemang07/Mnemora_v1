@@ -17,6 +17,8 @@ data class TickedRow(
     val following: List<String>,
     val row: TaskRow,
     val until: Long,
+    /** The write went through. A row struck ahead of it (the open-steps dialog) is not done yet. */
+    val done: Boolean = false,
 ) {
     /** The same row with its time starting at [drawnAt], when it first showed rather than when it was asked for. */
     fun startedAt(drawnAt: Long, grace: Long = 0L) = copy(until = drawnAt + TickedRows.DURATION_MS + grace)
@@ -31,13 +33,28 @@ object TickedRows {
     const val DURATION_MS = 3_000L
 
     /**
-     * Extra time when the tick was answered in the open-steps dialog: the launcher sits paused under
-     * the dialog and applies the redraw only once it is back.
+     * Extra time when the tick was answered in the open-steps dialog, while the dialog fades and the
+     * launcher comes back.
      */
-    const val DIALOG_GRACE_MS = 1_500L
+    const val DIALOG_GRACE_MS = 500L
 
     /** Whether a row ending at [until] shows at [now]. A clock set far back must not keep it for hours. */
     fun isShown(until: Long, now: Long): Boolean = now < until && until - now <= DURATION_MS + DIALOG_GRACE_MS
+
+    /** The showing rows of [taskId], one for each view that had it. */
+    fun live(rows: List<TickedRow>, taskId: String, now: Long): List<TickedRow> =
+        rows.filter { it.row.id == taskId && isShown(it.until, now) }
+
+    /** Whether [taskId] was just completed here: a second tap must not do a repeating Task twice. */
+    fun isDone(rows: List<TickedRow>, taskId: String, now: Long): Boolean =
+        live(rows, taskId, now).any { it.done }
+
+    /**
+     * Whether [rows] may be struck before the write. A Task with notes may still have open steps, in
+     * which case the tick asks first and nothing changes, unless [tickSteps] already answers.
+     */
+    fun canMark(rows: List<TickedRow>, tickSteps: Boolean?): Boolean =
+        rows.isNotEmpty() && (tickSteps != null || rows.none { it.row.hasNotes })
 
     /** When the next row goes, or null when none is showing. */
     fun nextExpiry(rows: List<TickedRow>, now: Long): Long? =
@@ -105,6 +122,7 @@ object TickedRows {
                     .put("group", t.groupIndex)
                     .put("following", JSONArray(t.following))
                     .put("until", t.until)
+                    .put("done", t.done)
                     .put("id", row.id)
                     .put("title", row.title)
                     .put("ring", row.ring)
@@ -157,6 +175,7 @@ object TickedRows {
                 },
             ),
             until = o.getLong("until"),
+            done = o.optBoolean("done"),
         )
     }
 }

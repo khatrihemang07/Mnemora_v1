@@ -5,6 +5,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_card_bg"
+    android:clipToOutline="true"
     android:backgroundTint="@color/widget_bg"
     android:orientation="vertical"
     android:paddingStart="14dp"

@@ -2,6 +2,7 @@ package com.hemang.mnemora.widget
 
 import android.app.Dialog
 import android.appwidget.AppWidgetManager
+import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.content.res.Configuration
@@ -336,6 +337,10 @@ class WidgetSetupActivity : ComponentActivity() {
             // Nothing real to show (not set up yet, an error): built-in sample Tasks.
             else -> Reply.Ok(SampleSnapshot.today(choices?.appTheme))
         }
+        // The hills are light behind a light widget and dark behind a dark one.
+        val appTheme = choices?.appTheme ?: WidgetConfigStore.appTheme(this)
+        val look = WidgetTheme.resolve(config, appTheme, WidgetRenderer.phoneNight(this))
+        preview?.wear(Palette.from(this, look))
         preview?.show(WidgetRenderer.render(this, shown, config))
     }
 
@@ -346,9 +351,15 @@ class WidgetSetupActivity : ComponentActivity() {
         finish()
     }
 
-    private companion object {
-        const val STATE_CONFIG = "config"
-        const val STATE_DIALOG = "dialog"
-        const val DISABLED_ALPHA = 0.4f
+    companion object {
+        /** The settings of the widget [appWidgetId], as the view picker opens them. */
+        fun intent(context: Context, appWidgetId: Int): Intent =
+            Intent(context, WidgetSetupActivity::class.java)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+        private const val STATE_CONFIG = "config"
+        private const val STATE_DIALOG = "dialog"
+        private const val DISABLED_ALPHA = 0.4f
     }
 }

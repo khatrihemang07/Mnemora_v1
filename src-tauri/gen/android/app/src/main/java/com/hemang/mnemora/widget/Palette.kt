@@ -17,10 +17,8 @@ data class Palette(
     @ColorInt val accent: Int,
     @ColorInt val todo: Int,
     @ColorInt val onTodo: Int = 0xFFFFFFFF.toInt(),
-    /** The card's own colour, kept when [forWallpaper] drops the background. */
+    /** The card's own colour, before its opacity. */
     @ColorInt val card: Int = background,
-    /** Row dividers. */
-    @ColorInt val line: Int = surface2,
     @ColorInt val success: Int = todo,
     @ColorInt val warningInk: Int = warning,
     @ColorInt val hueAi: Int = accent,
@@ -53,20 +51,26 @@ data class Palette(
         else -> 0
     }
 
-    /** With no card the secondary text has no surface to contrast with, so it steps up one level. */
-    fun forWallpaper(): Palette = copy(
-        background = 0,
-        muted = blend(ink, muted, 0.5f),
-        faint = muted,
+    /**
+     * A card that lets the wallpaper through (opacity under 100%) has less to contrast with, so the
+     * secondary text steps up towards the ink.
+     */
+    fun seeThrough(): Palette = copy(
+        muted = blend(ink, muted, 0.7f),
+        faint = blend(ink, muted, 0.45f),
     )
 
+    /** Row dividers on a card of [opacity] percent: a faint ink, fainter on bare wallpaper. */
+    @ColorInt
+    fun divider(opacity: Int): Int =
+        withAlpha(ink, DIVIDER_BARE + (DIVIDER_SOLID - DIVIDER_BARE) * opacity / WidgetConfig.OPAQUE)
+
     companion object {
-        /**
-         * The palette for [look]. [bare] is a widget at 0% opacity: the same text colours straight on
-         * the wallpaper (a soft shadow or glow in the layout keeps them readable), so the look still
-         * means light or dark text.
-         */
-        fun from(context: Context, look: Look, bare: Boolean = false): Palette {
+        private const val DIVIDER_SOLID = 0.1f
+        private const val DIVIDER_BARE = 0.06f
+
+        /** The palette for [look]. A widget that is [translucent] steps its secondary text up. */
+        fun from(context: Context, look: Look, translucent: Boolean = false): Palette {
             fun c(id: Int) = ContextCompat.getColor(context, id)
             val palette = when (look) {
                 Look.LIGHT -> Palette(
@@ -80,7 +84,7 @@ data class Palette(
                     c(R.color.widget_light_accent),
                     c(R.color.widget_light_todo),
                     c(R.color.widget_light_on_todo),
-                    line = c(R.color.widget_light_line), success = c(R.color.widget_light_success), warningInk = c(R.color.widget_light_warning_ink), hueAi = c(R.color.widget_light_hue_ai),
+                    success = c(R.color.widget_light_success), warningInk = c(R.color.widget_light_warning_ink), hueAi = c(R.color.widget_light_hue_ai),
                 )
                 Look.DARK -> Palette(
                     c(R.color.widget_dark_bg),
@@ -93,7 +97,7 @@ data class Palette(
                     c(R.color.widget_dark_accent),
                     c(R.color.widget_dark_todo),
                     c(R.color.widget_dark_on_todo),
-                    line = c(R.color.widget_dark_line), success = c(R.color.widget_dark_success), warningInk = c(R.color.widget_dark_warning_ink), hueAi = c(R.color.widget_dark_hue_ai),
+                    success = c(R.color.widget_dark_success), warningInk = c(R.color.widget_dark_warning_ink), hueAi = c(R.color.widget_dark_hue_ai),
                 )
                 Look.TRUE_BLACK -> Palette(
                     c(R.color.widget_oled_bg),
@@ -106,10 +110,10 @@ data class Palette(
                     c(R.color.widget_oled_accent),
                     c(R.color.widget_oled_todo),
                     c(R.color.widget_oled_on_todo),
-                    line = c(R.color.widget_oled_line), success = c(R.color.widget_oled_success), warningInk = c(R.color.widget_oled_warning_ink), hueAi = c(R.color.widget_oled_hue_ai),
+                    success = c(R.color.widget_oled_success), warningInk = c(R.color.widget_oled_warning_ink), hueAi = c(R.color.widget_oled_hue_ai),
                 )
             }
-            return if (bare) palette.forWallpaper() else palette
+            return if (translucent) palette.seeThrough() else palette
         }
 
         @ColorInt

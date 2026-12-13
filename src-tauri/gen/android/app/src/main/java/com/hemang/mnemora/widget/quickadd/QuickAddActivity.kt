@@ -104,6 +104,8 @@ class QuickAddActivity : Activity() {
         palette = Palette.from(this, look)
         setFinishOnTouchOutside(false)
         window.setDecorFitsSystemWindows(false)
+        // No grey band behind the navigation bar: the dim reaches the screen's edge.
+        window.isNavigationBarContrastEnforced = false
         window.setSoftInputMode(
             WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE,
         )

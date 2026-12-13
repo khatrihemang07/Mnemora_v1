@@ -1,6 +1,5 @@
 package com.hemang.mnemora.widget
 
-import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
@@ -47,8 +46,10 @@ class ViewPickerActivity : ComponentActivity() {
         val config = if (forWidget) WidgetConfigStore.get(this, appWidgetId) else WidgetConfig()
         current = intent.getStringExtra(EXTRA_VIEW)?.takeIf { WidgetConfig.isView(it) } ?: config.view
         defaultsOpen = savedInstanceState?.getBoolean(STATE_DEFAULTS, true) ?: true
-        listsOpen = savedInstanceState?.getBoolean(STATE_LISTS, false) ?: false
+        listsOpen = savedInstanceState?.getBoolean(STATE_LISTS) ?: ViewChoices.listsStartOpen(current)
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        // No grey band behind the navigation bar: the dim reaches the screen's edge.
+        window.isNavigationBarContrastEnforced = false
         onBackPressedDispatcher.addCallback(
             this,
             object : OnBackPressedCallback(true) {
@@ -88,10 +89,12 @@ class ViewPickerActivity : ComponentActivity() {
         fill()
         // The sections scroll when they are taller than the screen; the title and Cancel stay.
         card.addView(ScrollView(this).apply { addView(sections) }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, 1f))
+        // The launcher may offer no way to a placed widget's settings, so the picker over home does.
+        if (forWidget) card.addView(views.link(R.drawable.widget_gear, getString(R.string.widget_setup_title)) { openSettings() }, DialogViews.fullWidth)
         card.addView(views.cancel(getString(R.string.widget_cancel)) { close() }, DialogViews.fullWidth)
 
         scrim = FrameLayout(this).apply {
-            setBackgroundColor(Palette.withAlpha(Color.BLACK, DIM))
+            setBackgroundColor(Palette.withAlpha(Color.BLACK, DialogMotion.DIM))
             setOnClickListener { close() }
         }
         val frame = FrameLayout(this).apply {
@@ -107,14 +110,14 @@ class ViewPickerActivity : ComponentActivity() {
         root.addView(scrim, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         root.addView(frame, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         setContentView(root)
-        if (animate) {
-            scrim.alpha = 0f
-            card.alpha = 0f
-            card.scaleX = FROM_SCALE
-            card.scaleY = FROM_SCALE
-            scrim.animate().alpha(1f).setDuration(IN_MS)
-            card.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(IN_MS)
-        }
+        if (animate) DialogMotion.enter(scrim, card)
+    }
+
+    private fun openSettings() {
+        if (closing) return
+        closing = true
+        startActivity(WidgetSetupActivity.intent(this, appWidgetId))
+        leave()
     }
 
     private fun fill() {
@@ -162,8 +165,7 @@ class ViewPickerActivity : ComponentActivity() {
             leave()
             return
         }
-        scrim.animate().alpha(0f).setDuration(OUT_MS)
-        card.animate().alpha(0f).scaleX(FROM_SCALE).scaleY(FROM_SCALE).setDuration(OUT_MS).withEndAction { leave() }
+        DialogMotion.leave(scrim, card) { leave() }
     }
 
     private fun leave() {
@@ -178,23 +180,15 @@ class ViewPickerActivity : ComponentActivity() {
         private const val STATE_LISTS = "lists_open"
         private const val WIDTH_DP = 300
         private const val CORNER_DP = 28
-        private const val DIM = 0.5f
-        private const val FROM_SCALE = 0.92f
-        private const val IN_MS = 180L
-        private const val OUT_MS = 120L
 
         /** For the settings screen: pick a view and get it back, starting from [view]. */
         fun choose(context: Context, view: String): Intent =
             Intent(context, ViewPickerActivity::class.java).putExtra(EXTRA_VIEW, view)
 
-        /** The header's view name of the widget [appWidgetId]. */
-        fun pending(context: Context, appWidgetId: Int): PendingIntent {
-            val intent = Intent(context, ViewPickerActivity::class.java)
+        /** Over home, for the widget [appWidgetId]; [WidgetActionReceiver] starts it. */
+        fun intent(context: Context, appWidgetId: Int): Intent =
+            Intent(context, ViewPickerActivity::class.java)
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-            return PendingIntent.getActivity(
-                context, appWidgetId, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-        }
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
     }
 }

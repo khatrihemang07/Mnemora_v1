@@ -36,7 +36,7 @@ class WidgetColors private constructor(private val day: Shade, private val night
     companion object {
         /** The colours for a widget with [config]'s Theme, Appearance and Opacity. */
         fun of(context: Context, appTheme: String?, config: WidgetConfig, phoneNight: Boolean): WidgetColors {
-            fun shade(look: Look) = Shade(Palette.from(context, look, bare = config.opacity == 0), look)
+            fun shade(look: Look) = Shade(Palette.from(context, look, translucent = config.opacity < WidgetConfig.OPAQUE), look)
             return if (WidgetTheme.followsPhone(config, appTheme)) {
                 WidgetColors(shade(Look.LIGHT), shade(Look.DARK), phoneNight)
             } else {

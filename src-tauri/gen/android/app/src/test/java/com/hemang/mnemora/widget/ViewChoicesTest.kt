@@ -1,7 +1,9 @@
 package com.hemang.mnemora.widget
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ViewChoicesTest {
@@ -23,5 +25,11 @@ class ViewChoicesTest {
     @Test
     fun theCollapsedListsSectionNamesThem() {
         assertEquals("🏠 Home, Work", ViewChoices.listNames(lists))
+    }
+
+    @Test
+    fun theListsSectionStartsOpenWhenTheViewIsAList() {
+        assertTrue(ViewChoices.listsStartOpen("list:a"))
+        assertFalse(ViewChoices.listsStartOpen("today"))
     }
 }

@@ -21,6 +21,12 @@ object RowFacts {
         else -> ListGlyph.PlainList
     }
 
+    /** `09:30` or `9:30 PM`, as the bridge words a time with no day beside it (`format_hm`). */
+    private val TIME_ONLY = Regex("""\d{1,2}:\d{2}( [AP]M)?""")
+
+    /** Whether a row's date line is a time alone: it takes the clock, as the app's rows do. */
+    fun isTimeOnly(text: String): Boolean = TIME_ONLY.matches(text)
+
     /** The Priority whose colour a compact row's bar takes, or null for no bar. */
     fun bar(row: TaskRow): String? = row.ring.takeIf { it != "none" }
 }

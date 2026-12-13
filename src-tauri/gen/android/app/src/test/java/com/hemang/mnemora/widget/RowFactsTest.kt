@@ -37,4 +37,12 @@ class RowFactsTest {
         assertNull(RowFacts.bar(bare))
         assertNull(RowFacts.bar(bare.copy(overdue = true)))
     }
+
+    @Test
+    fun aDateThatIsOnlyATimeGetsTheClock() {
+        for (time in listOf("09:30", "23:05", "9:30 AM", "12:00 PM")) assertTrue(time, RowFacts.isTimeOnly(time))
+        for (date in listOf("Today", "Today 09:30", "9 Dec", "9 Dec 09:30", "Friday 9:30 PM", "18 Dec 2027")) {
+            assertFalse(date, RowFacts.isTimeOnly(date))
+        }
+    }
 }

@@ -18,6 +18,9 @@ object ViewChoices {
     fun label(view: String, lists: List<ListChoice>): String? =
         (defaults + lists.map { of(it) }).firstOrNull { it.view == view }?.label
 
+    /** The Lists section starts open when the current view is one of them. */
+    fun listsStartOpen(view: String): Boolean = view.startsWith("list:")
+
     /** The line under the collapsed Lists section. */
     fun listNames(lists: List<ListChoice>): String = lists.joinToString(", ") { it.label }
 }

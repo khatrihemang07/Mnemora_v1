@@ -65,7 +65,7 @@ class WidgetRows(
         )
         colors.text(views, R.id.group_title, color)
         show(views, R.id.divider, !config.compact)
-        colors.tint(views, R.id.divider, "setBackgroundTintList") { palette.line }
+        colors.tint(views, R.id.divider, "setBackgroundTintList") { palette.divider(config.opacity) }
         views.setOnClickFillInIntent(R.id.group_title, tap)
         return views
     }
@@ -118,7 +118,7 @@ class WidgetRows(
     private fun full(views: RemoteViews, row: TaskRow) {
         diamond(views, row)
         secondLine(views, row)
-        colors.tint(views, R.id.divider, "setBackgroundTintList") { palette.line }
+        colors.tint(views, R.id.divider, "setBackgroundTintList") { palette.divider(config.opacity) }
     }
 
     private fun diamond(views: RemoteViews, row: TaskRow) {
@@ -155,6 +155,8 @@ class WidgetRows(
         val tone = date?.tone ?: DateTone.NORMAL
         show(views, R.id.row_date_icon, date != null)
         show(views, R.id.row_date, date != null)
+        val timeOnly = date != null && RowFacts.isTimeOnly(date.text)
+        views.setImageViewResource(R.id.row_date_icon, if (timeOnly) R.drawable.widget_clock else R.drawable.qa_calendar)
         views.setTextViewText(R.id.row_date, date?.text.orEmpty())
         size(views, R.id.row_date, META_SP)
         colors.text(views, R.id.row_date) { palette.dateColor(tone) }

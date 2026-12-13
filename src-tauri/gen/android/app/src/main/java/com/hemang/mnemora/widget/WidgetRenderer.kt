@@ -23,6 +23,10 @@ object WidgetRenderer {
     private const val MESSAGE_LINE_SP = 13f
     private const val HEADER_DP = 41f
     private const val COMPACT_HEADER_DP = 26f
+    private const val HEADER_START_DP = 4
+    private const val COMPACT_HEADER_START_DP = 8
+    private const val APP_ICON_DP = 20f
+    private const val COMPACT_APP_ICON_DP = 15f
     private const val ADD_DP = 20f
     private const val COMPACT_ADD_DP = 14f
     private const val ADD_ICON_DP = 14f
@@ -174,10 +178,16 @@ object WidgetRenderer {
         val compact = config.compact
         views.setViewVisibility(R.id.header, View.VISIBLE)
         views.setViewLayoutHeight(R.id.header, if (compact) COMPACT_HEADER_DP else HEADER_DP, TypedValue.COMPLEX_UNIT_DIP)
+        // A short header sits higher in the card's rounded corner: step in far enough to clear it.
+        val start = if (compact) COMPACT_HEADER_START_DP else HEADER_START_DP
+        views.setViewPadding(R.id.header, (start * context.resources.displayMetrics.density).toInt(), 0, 0, 0)
         val wash = HEADER_WASH * config.opacity / WidgetConfig.OPAQUE
         colors.tint(views, R.id.header, "setBackgroundTintList") { Palette.withAlpha(palette.ink, wash) }
 
         views.setViewVisibility(R.id.app_icon, if (config.showIcon) View.VISIBLE else View.GONE)
+        val appIcon = if (compact) COMPACT_APP_ICON_DP else APP_ICON_DP
+        views.setViewLayoutWidth(R.id.app_icon, appIcon, TypedValue.COMPLEX_UNIT_DIP)
+        views.setViewLayoutHeight(R.id.app_icon, appIcon, TypedValue.COMPLEX_UNIT_DIP)
         views.setImageViewResource(
             R.id.app_icon,
             if (BuildConfig.SANDBOX) R.mipmap.ic_launcher_sandbox else R.mipmap.ic_launcher,
@@ -202,7 +212,7 @@ object WidgetRenderer {
         // The settings preview is not a real widget: nothing in it opens anything.
         if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return
         views.setOnClickPendingIntent(R.id.app_icon, openApp(context))
-        views.setOnClickPendingIntent(R.id.view_button, ViewPickerActivity.pending(context, appWidgetId))
+        views.setOnClickPendingIntent(R.id.view_button, WidgetActionReceiver.pickView(context, appWidgetId))
         views.setOnClickPendingIntent(R.id.add, QuickAddActivity.pending(context, snapshot.view, appWidgetId))
     }
 

@@ -113,7 +113,7 @@ class TickedRowsTest {
         val ticked = tick(snapshot("a"), "a")
         assertEquals(now + 1_400 + 3_000, ticked.startedAt(now + 1_400).until)
         val grace = ticked.startedAt(now, TickedRows.DIALOG_GRACE_MS)
-        assertEquals(now + 4_500, grace.until)
+        assertEquals(now + 3_500, grace.until)
         assertTrue(TickedRows.isShown(grace.until, now))
     }
 
@@ -144,5 +144,31 @@ class TickedRowsTest {
         val ticked = listOf(tick(before, "a"), tick(before, "b"))
         assertEquals(ticked, TickedRows.fromJson(TickedRows.toJson(ticked)))
         for (bad in listOf(null, "", "nope", "{}")) assertTrue(TickedRows.fromJson(bad).isEmpty())
+    }
+
+    @Test
+    fun aRowStruckAtOnceIsNotYetDone() {
+        // The open-steps dialog strikes the row before the write: that write must still happen.
+        val marked = listOf(tick(snapshot("a", "b"), "a"))
+        assertEquals(marked, TickedRows.live(marked, "a", now))
+        assertFalse(TickedRows.isDone(marked, "a", now))
+        val done = marked.map { it.copy(done = true) }
+        assertTrue(TickedRows.isDone(done, "a", now))
+        assertFalse(TickedRows.isDone(done, "b", now))
+        assertFalse(TickedRows.isDone(done, "a", now + 3_000))
+        assertTrue(TickedRows.live(done, "a", now + 3_000).isEmpty())
+        assertEquals(done, TickedRows.fromJson(TickedRows.toJson(done)))
+    }
+
+    @Test
+    fun onlyATaskThatMayStillHaveOpenStepsWaitsForTheAnswer() {
+        val plain = listOf(tick(snapshot("a"), "a"))
+        val noted = plain.map { it.copy(row = it.row.copy(hasNotes = true)) }
+        assertTrue(TickedRows.canMark(plain, null))
+        assertFalse(TickedRows.canMark(noted, null))
+        // The dialog's answer is given: nothing left to ask.
+        assertTrue(TickedRows.canMark(noted, true))
+        assertTrue(TickedRows.canMark(noted, false))
+        assertFalse(TickedRows.canMark(emptyList(), true))
     }
 }

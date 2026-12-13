@@ -17,9 +17,14 @@ import androidx.annotation.RequiresApi
 class SetupPreview(context: Context, private val appWidgetId: Int, palette: Palette) : FrameLayout(context) {
     private var host: AppWidgetHostView? = null
 
+    private val hills = Hills(context, palette)
+
     init {
-        addView(Hills(context, palette), LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        addView(hills, LayoutParams(MATCH_PARENT, MATCH_PARENT))
     }
+
+    /** Colours the backdrop for the widget's look. */
+    fun wear(palette: Palette) = hills.wear(palette)
 
     /** Puts [views] on the card. Collection items only inflate inside an AppWidgetHostView, as on the home screen. */
     fun show(views: RemoteViews) {
@@ -40,11 +45,19 @@ class SetupPreview(context: Context, private val appWidgetId: Int, palette: Pale
     }
 
     private class Hills(context: Context, palette: Palette) : View(context) {
-        private val base = Palette.blend(palette.todo, palette.card, 0.22f)
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Palette.blend(palette.todo, palette.card, 0.36f)
-        }
+        private var base = 0
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val path = Path()
+
+        init {
+            wear(palette)
+        }
+
+        fun wear(palette: Palette) {
+            base = Palette.blend(palette.todo, palette.card, 0.22f)
+            paint.color = Palette.blend(palette.todo, palette.card, 0.36f)
+            invalidate()
+        }
 
         override fun onDraw(canvas: Canvas) {
             val w = width.toFloat()

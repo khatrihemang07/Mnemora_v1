@@ -19,50 +19,79 @@ object WidgetActions {
     private const val TAG = "TodoWidget"
 
     /**
-     * Ticks the Task [id]. [tickSteps] answers its open steps (null asks first). A completion plays
-     * the light haptic and redraws every Todo widget with the row struck through where it was, for
-     * [TickedRows.DURATION_MS].
+     * Ticks the Task [id]. [tickSteps] answers its open steps (null asks first). The row is struck
+     * before the write when nothing can stop it ([TickedRows.canMark]); either way every Todo widget
+     * is redrawn afterwards with the row where it was, for [TickedRows.DURATION_MS].
      */
     fun complete(context: Context, id: String, tickSteps: Boolean?): TickReply {
         val now = System.currentTimeMillis()
         // A second tap on a row that is not redrawn yet: a repeating Task must not be done twice.
-        if (TickedStore.all(context).any { it.row.id == id && TickedRows.isShown(it.until, now) }) {
-            return TickReply.Completed
+        if (TickedRows.isDone(TickedStore.all(context), id, now)) return TickReply.Completed
+        // The open-steps dialog may already have struck it.
+        var rows = TickedRows.live(TickedStore.all(context), id, now)
+        var struck = rows.isNotEmpty()
+        if (!struck) {
+            // Read where the row is before the database lets it go, and keep it before the write:
+            // the app's own change signal may redraw while the write is still going.
+            rows = capture(context, id, now) { SnapshotCache.get(it) ?: read(context, it, now) }
+            struck = TickedRows.canMark(rows, tickSteps)
+            strike(context, rows.map { it.startedAt(now, TickedRows.DIALOG_GRACE_MS) }, draw = struck)
         }
-        // Read where the row is before the database lets it go, and keep it before the write: the
-        // app's own change signal may redraw while the write is still going.
-        val rows = capture(context, id, now)
-        TickedStore.put(context, rows.map { it.startedAt(now, TickedRows.DIALOG_GRACE_MS) })
         val reply = ReplyParser.parseTick(
             WidgetBridge.call(context, WidgetRequests.complete(id, tickSteps, now, ZoneId.systemDefault())),
         )
-        if (reply == TickReply.Completed) {
-            WidgetUpdater.redrawNow(context)
-            lightTick(context)
-            // The time runs from when the row was drawn struck: the read and the draw take a second
-            // or so. An answer from the dialog also waits for the launcher to come back.
-            val grace = if (tickSteps != null) TickedRows.DIALOG_GRACE_MS else 0L
-            val drawnAt = System.currentTimeMillis()
-            TickedStore.put(context, rows.map { it.startedAt(drawnAt, grace) })
-            WidgetJobs.armExpiry(context)
-        } else {
-            // Nothing was done: show what is true now.
+        if (reply != TickReply.Completed) {
+            // Nothing was done: take the strike back and show what is true now.
             TickedStore.remove(context, id)
             WidgetUpdater.redrawNow(context)
+            return reply
         }
+        val done = rows.map { it.copy(done = true) }
+        TickedStore.put(context, done)
+        WidgetUpdater.redrawNow(context)
+        lightTick(context)
+        // A row that had to wait for the answer has its time from when it is drawn struck.
+        if (!struck) {
+            val drawnAt = System.currentTimeMillis()
+            TickedStore.put(context, done.map { it.startedAt(drawnAt) })
+        }
+        WidgetJobs.armExpiry(context)
         return reply
     }
 
-    /** The row of [id] in each view a widget shows, as that view stands now. */
-    private fun capture(context: Context, id: String, now: Long): List<TickedRow> {
+    /**
+     * Strikes the row the moment the open-steps dialog is answered, from what was last drawn: no
+     * database, so it is safe on the main thread. [complete] writes, and takes it back if it cannot.
+     */
+    fun mark(context: Context, id: String, tickSteps: Boolean) {
+        val now = System.currentTimeMillis()
+        val rows = capture(context, id, now) { SnapshotCache.get(it) }
+        if (!TickedRows.canMark(rows, tickSteps)) return
+        strike(context, rows.map { it.startedAt(now, TickedRows.DIALOG_GRACE_MS) }, draw = true)
+    }
+
+    private fun strike(context: Context, rows: List<TickedRow>, draw: Boolean) {
+        if (rows.isEmpty()) return
+        TickedStore.put(context, rows)
+        // Armed before the write too: a process that dies now must not leave the row struck.
+        WidgetJobs.armExpiry(context)
+        if (draw) WidgetUpdater.drawCached(context, rows.map { it.view }.toSet())
+    }
+
+    private fun read(context: Context, view: String, now: Long): Snapshot? {
+        val reply = ReplyParser.parse(
+            WidgetBridge.call(context, WidgetRequests.snapshot(view, now, ZoneId.systemDefault())),
+        )
+        return (reply as? Reply.Ok)?.snapshot?.also { SnapshotCache.put(it) }
+    }
+
+    /** The row of [id] in each view a widget shows, as [snapshotOf] that view has it. */
+    private fun capture(context: Context, id: String, now: Long, snapshotOf: (String) -> Snapshot?): List<TickedRow> {
         val widgets = AppWidgetManager.getInstance(context)
             .getAppWidgetIds(ComponentName(context, TodoWidgetProvider::class.java))
         val ticked = TickedStore.all(context)
         return widgets.map { WidgetConfigStore.get(context, it).view }.distinct().mapNotNull { view ->
-            val reply = ReplyParser.parse(
-                WidgetBridge.call(context, WidgetRequests.snapshot(view, now, ZoneId.systemDefault())),
-            )
-            (reply as? Reply.Ok)?.let { TickedRows.capture(TickedRows.merge(it.snapshot, ticked, now), id, now) }
+            snapshotOf(view)?.let { TickedRows.capture(TickedRows.merge(it, ticked, now), id, now) }
         }
     }
 

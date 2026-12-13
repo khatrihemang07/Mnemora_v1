@@ -83,6 +83,25 @@ object WidgetUpdater {
         }
     }
 
+    /**
+     * Redraws the widgets showing [views] from what was last read, with no database: how a ticked row
+     * strikes at once. Not synchronized, so it never waits behind a redraw on the main thread. Never
+     * throws.
+     */
+    fun drawCached(context: Context, views: Set<String>) {
+        try {
+            val manager = AppWidgetManager.getInstance(context)
+            for (id in manager.getAppWidgetIds(ComponentName(context, TodoWidgetProvider::class.java))) {
+                val config = WidgetConfigStore.get(context, id)
+                if (config.view !in views) continue
+                val snapshot = SnapshotCache.get(config.view) ?: continue
+                draw(context, manager, id, config, Reply.Ok(snapshot))
+            }
+        } catch (e: Throwable) {
+            Log.w(TAG, "cached draw failed", e)
+        }
+    }
+
     @Synchronized
     private fun redraw(context: Context) {
         val manager = AppWidgetManager.getInstance(context)
@@ -119,6 +138,7 @@ object WidgetUpdater {
             manager.updateAppWidget(id, WidgetRenderer.render(context, reply, config, id))
             return
         }
+        SnapshotCache.put(reply.snapshot)
         WidgetConfigStore.rememberAppTheme(context, reply.snapshot.appTheme)
         val shown = TickedRows.merge(reply.snapshot, TickedStore.all(context), System.currentTimeMillis())
         val newView = WidgetConfigStore.drawnView(context, id) != config.view

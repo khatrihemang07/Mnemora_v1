@@ -5,7 +5,8 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_card_bg"
-    android:backgroundTint="@color/widget_bg">
+    android:backgroundTint="@color/widget_bg"
+    android:clipToOutline="true">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -15,6 +16,8 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="41dp"
+            android:background="@drawable/widget_header_bg"
+            android:backgroundTint="#0A808080"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="12dp"
@@ -65,6 +68,10 @@
         <TextView android:layout_width="match_parent" android:layout_height="29dp" android:gravity="center_vertical"
             android:paddingStart="10dp" android:text="Overdue" android:textColor="@color/widget_danger" android:textSize="12.5sp" android:textStyle="bold" />
 
+        <ImageView android:layout_width="match_parent" android:layout_height="0.7dp" android:alpha="0.1"
+            android:background="@drawable/widget_fill" android:backgroundTint="@color/widget_ink"
+            android:importantForAccessibility="no" />
+
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:gravity="center_vertical" android:minHeight="45dp" android:orientation="horizontal">
             <FrameLayout android:layout_width="41dp" android:layout_height="45dp">
@@ -77,19 +84,33 @@
                 android:orientation="vertical" android:paddingEnd="11dp">
                 <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end"
                     android:maxLines="1" android:text="Renew passport photos" android:textColor="@color/widget_ink" android:textSize="13.5sp" />
-                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1">
-                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                            android:text="Yesterday" android:textColor="@color/widget_danger" android:textSize="11sp" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:gravity="center_vertical" android:orientation="horizontal">
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                        android:gravity="center_vertical" android:orientation="horizontal">
+                        <ImageView android:layout_width="11dp" android:layout_height="11dp"
+                        android:importantForAccessibility="no" android:src="@drawable/qa_calendar" android:tint="@color/widget_danger" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="3dp"
+                        android:text="Yesterday" android:textColor="@color/widget_danger" android:textSize="11sp" />
                     </LinearLayout>
                     <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
                         android:text="Inbox" android:textColor="@color/widget_faint" android:textSize="11sp" />
+                    <ImageView android:layout_width="10dp" android:layout_height="10dp" android:layout_marginStart="4dp"
+                        android:importantForAccessibility="no" android:src="@drawable/qa_inbox" android:tint="@color/widget_todo" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
 
+        <ImageView android:layout_width="match_parent" android:layout_height="0.7dp" android:alpha="0.1"
+            android:background="@drawable/widget_fill" android:backgroundTint="@color/widget_ink"
+            android:importantForAccessibility="no" />
+
         <TextView android:layout_width="match_parent" android:layout_height="29dp" android:gravity="center_vertical"
             android:paddingStart="10dp" android:text="Today" android:textColor="@color/widget_ink" android:textSize="12.5sp" android:textStyle="bold" />
+
+        <ImageView android:layout_width="match_parent" android:layout_height="0.7dp" android:alpha="0.1"
+            android:background="@drawable/widget_fill" android:backgroundTint="@color/widget_ink"
+            android:importantForAccessibility="no" />
 
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:gravity="center_vertical" android:minHeight="45dp" android:orientation="horizontal">
@@ -101,16 +122,26 @@
                 android:orientation="vertical" android:paddingEnd="11dp">
                 <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end"
                     android:maxLines="1" android:text="Stand-up notes" android:textColor="@color/widget_ink" android:textSize="13.5sp" />
-                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1">
-                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                            android:text="09:30" android:textColor="@color/widget_faint" android:textSize="11sp" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:gravity="center_vertical" android:orientation="horizontal">
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                        android:gravity="center_vertical" android:orientation="horizontal">
+                        <ImageView android:layout_width="11dp" android:layout_height="11dp"
+                        android:importantForAccessibility="no" android:src="@drawable/widget_clock" android:tint="@color/widget_faint" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="3dp"
+                        android:text="09:30" android:textColor="@color/widget_faint" android:textSize="11sp" />
                     </LinearLayout>
                     <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
                         android:text="Inbox" android:textColor="@color/widget_faint" android:textSize="11sp" />
+                    <ImageView android:layout_width="10dp" android:layout_height="10dp" android:layout_marginStart="4dp"
+                        android:importantForAccessibility="no" android:src="@drawable/qa_inbox" android:tint="@color/widget_todo" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
+
+        <ImageView android:layout_width="match_parent" android:layout_height="0.7dp" android:alpha="0.1"
+            android:background="@drawable/widget_fill" android:backgroundTint="@color/widget_ink"
+            android:importantForAccessibility="no" />
 
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:gravity="center_vertical" android:minHeight="45dp" android:orientation="horizontal">
@@ -124,14 +155,22 @@
                 android:orientation="vertical" android:paddingEnd="11dp">
                 <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end"
                     android:maxLines="1" android:text="Pay electricity bill" android:textColor="@color/widget_ink" android:textSize="13.5sp" />
-                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:gravity="center_vertical" android:orientation="horizontal">
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                        android:gravity="center_vertical" android:orientation="horizontal">
                     </LinearLayout>
                     <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
                         android:text="Home" android:textColor="@color/widget_faint" android:textSize="11sp" />
+                    <ImageView android:layout_width="10dp" android:layout_height="10dp" android:layout_marginStart="4dp"
+                        android:importantForAccessibility="no" android:src="@drawable/qa_list" android:tint="@color/widget_faint" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
+
+        <ImageView android:layout_width="match_parent" android:layout_height="0.7dp" android:alpha="0.1"
+            android:background="@drawable/widget_fill" android:backgroundTint="@color/widget_ink"
+            android:importantForAccessibility="no" />
 
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:gravity="center_vertical" android:minHeight="45dp" android:orientation="horizontal">
@@ -145,16 +184,26 @@
                 android:orientation="vertical" android:paddingEnd="11dp">
                 <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end"
                     android:maxLines="1" android:text="Call mum" android:textColor="@color/widget_ink" android:textSize="13.5sp" />
-                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1">
-                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                            android:text="18:00" android:textColor="@color/widget_faint" android:textSize="11sp" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:gravity="center_vertical" android:orientation="horizontal">
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                        android:gravity="center_vertical" android:orientation="horizontal">
+                        <ImageView android:layout_width="11dp" android:layout_height="11dp"
+                        android:importantForAccessibility="no" android:src="@drawable/widget_clock" android:tint="@color/widget_faint" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="3dp"
+                        android:text="18:00" android:textColor="@color/widget_faint" android:textSize="11sp" />
                     </LinearLayout>
                     <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
                         android:text="Inbox" android:textColor="@color/widget_faint" android:textSize="11sp" />
+                    <ImageView android:layout_width="10dp" android:layout_height="10dp" android:layout_marginStart="4dp"
+                        android:importantForAccessibility="no" android:src="@drawable/qa_inbox" android:tint="@color/widget_todo" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
+
+        <ImageView android:layout_width="match_parent" android:layout_height="0.7dp" android:alpha="0.1"
+            android:background="@drawable/widget_fill" android:backgroundTint="@color/widget_ink"
+            android:importantForAccessibility="no" />
     </LinearLayout>
 
     <!-- The Sandbox build's tab; empty and see-through in Production (both come from build.gradle.kts). -->

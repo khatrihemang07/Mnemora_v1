@@ -126,6 +126,22 @@ class DialogViews(private val context: Context, val palette: Palette) {
             )
         }
 
+    /** A way elsewhere from the foot of a dialog: an icon and a name. */
+    fun link(icon: Int, label: String, onClick: () -> Unit): View = row(52, onClick).apply {
+        setPadding(dp(20), 0, dp(21), 0)
+        val image = ImageView(context).apply {
+            setImageResource(icon)
+            imageTintList = ColorStateList.valueOf(palette.ink)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        addView(image, LinearLayout.LayoutParams(dp(20), dp(20)))
+        addView(
+            text(label, 15f, palette.ink),
+            LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = dp(9) },
+        )
+        contentDescription = label
+    }
+
     /** The dialog's way out, at the end of its last line. */
     fun cancel(label: String, onClick: () -> Unit) = LinearLayout(context).apply {
         gravity = Gravity.END
