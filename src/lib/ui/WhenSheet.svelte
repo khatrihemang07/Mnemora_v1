@@ -159,7 +159,8 @@
       const sheet = body?.closest('section');
       if (!row || !sheet) return 0.75 * viewportH;
       return dateOpenHeight({
-        viewportH,
+        // The whole screen, not what is above a keyboard that is still on its way out.
+        viewportH: window.innerHeight,
         rowBottom: row.getBoundingClientRect().bottom,
         panelTop: sheet.getBoundingClientRect().top,
         scrollTop: sheet.scrollTop,

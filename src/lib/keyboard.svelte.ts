@@ -10,14 +10,15 @@ import { isMobileOs } from './platform';
  */
 class Keyboard {
   inset = $state(0);
-  private shrunk = $state(0);
-  open = $derived(isKeyboardOpen(this.shrunk));
+  /** How tall the keyboard is, however the WebView is panned. */
+  height = $state(0);
+  open = $derived(isKeyboardOpen(this.height));
 
   constructor() {
     const vv = typeof window === 'undefined' ? null : window.visualViewport;
     if (!vv || !isMobileOs) return;
     const update = () => {
-      this.shrunk = Math.max(0, Math.round(window.innerHeight - vv.height));
+      this.height = Math.max(0, Math.round(window.innerHeight - vv.height));
       this.inset = keyboardInset(window.innerHeight, vv.height, vv.offsetTop);
     };
     update();

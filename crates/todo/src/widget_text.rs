@@ -186,13 +186,13 @@ fn days_between(a: &str, b: &str) -> Option<i64> {
 }
 
 /// Where a real date falls in its week, Sunday first.
-fn weekday_index(date: &str) -> Option<usize> {
+pub(crate) fn weekday_index(date: &str) -> Option<usize> {
     // 1970-01-01 was a Thursday.
     usize::try_from((epoch_day(date)? + 4).rem_euclid(7)).ok()
 }
 
 /// `Mon`, `Tue`, ... of a real date.
-fn weekday_short(date: &str) -> Option<&'static str> {
+pub(crate) fn weekday_short(date: &str) -> Option<&'static str> {
     WEEKDAYS.get(weekday_index(date)?).copied()
 }
 
@@ -205,12 +205,12 @@ fn ymd(date: &str) -> Option<(i64, usize, i64)> {
     Some((year, month, day))
 }
 
-fn month_short(month: usize) -> &'static str {
+pub(crate) fn month_short(month: usize) -> &'static str {
     MONTHS.get(month.wrapping_sub(1)).copied().unwrap_or("")
 }
 
 /// `28 Oct`, with the year when it is not `today`'s year.
-fn short_date(date: &str, today: &str) -> String {
+pub(crate) fn short_date(date: &str, today: &str) -> String {
     let Some((y, m, d)) = ymd(date) else {
         return date.to_owned();
     };
@@ -224,7 +224,7 @@ fn short_date(date: &str, today: &str) -> String {
 }
 
 /// `Fri 23 Oct`, with the year when it is not `today`'s year: port of `dayText`.
-fn day_text(date: &str, today: &str) -> String {
+pub(crate) fn day_text(date: &str, today: &str) -> String {
     match weekday_short(date) {
         Some(weekday) => format!("{weekday} {}", short_date(date, today)),
         None => date.to_owned(),

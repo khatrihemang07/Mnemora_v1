@@ -1935,6 +1935,7 @@ fn adding_inherits_the_place_of_every_view() {
         (Some(TODAY), None)
     );
     assert_eq!(today["message"], "Added “Water plants” to Today");
+    assert_eq!(today["place"], "Today");
 
     let upcoming = added(&bridge, "upcoming", "Book dentist", json!({}));
     let task = the_task(&conn, &upcoming);
@@ -1958,6 +1959,7 @@ fn adding_inherits_the_place_of_every_view() {
     let task = the_task(&conn, &got);
     assert_eq!((task.due_date, task.list_id), (None, Some(home.id.clone())));
     assert_eq!(got["message"], "Added “Fix tap” to Home");
+    assert_eq!(got["place"], "Home");
 
     // A deleted List lands in the Inbox rather than failing.
     mnemora_todo::delete_list(
@@ -2224,4 +2226,486 @@ fn bad_quick_add_requests_are_errors_and_create_nothing() {
         .query_row("SELECT COUNT(*) FROM todo_tasks", [], |r| r.get(0))
         .unwrap();
     assert_eq!(count, 0);
+}
+
+// ------------------------------------------------------------------------------- Date sheet
+
+/// What the chip held when the sheet opened.
+fn value(date: Option<&str>, time: Option<&str>, repeat: &Value) -> Value {
+    json!({ "date": date, "time": time, "repeat": repeat })
+}
+
+fn weekly() -> Value {
+    json!({ "freq": "week", "every": 1, "days": null, "mode": "fixed" })
+}
+
+/// The Date sheet for `value`, with whatever else the request carries.
+fn sheet(source: &dyn Source, value: &Value, extra: Value) -> Value {
+    let mut request = json!({ "method": "when_sheet", "value": value, "local": local_json(TODAY) });
+    for (key, v) in extra.as_object().cloned().unwrap_or_default() {
+        request[key] = v;
+    }
+    let reply = call(source, &request);
+    assert!(reply["ok"].is_object(), "{reply}");
+    reply["ok"].clone()
+}
+
+/// The sheet after `action` on what `before` had picked.
+fn act(source: &dyn Source, value: &Value, before: &Value, action: Value) -> Value {
+    sheet(
+        source,
+        value,
+        json!({ "selection": before["selection"], "action": action }),
+    )
+}
+
+fn row_keys(sheet: &Value) -> Vec<&str> {
+    sheet["quick"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["key"].as_str().unwrap())
+        .collect()
+}
+
+fn day<'a>(sheet: &'a Value, date: &str) -> &'a Value {
+    sheet["months"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|m| m["weeks"].as_array().unwrap())
+        .flat_map(|w| w.as_array().unwrap())
+        .find(|d| d["date"] == date)
+        .unwrap_or_else(|| panic!("{date} is not drawn"))
+}
+
+#[test]
+fn an_undated_task_opens_on_today_with_the_apps_rows_and_texts() {
+    let (phone, _conn) = Phone::migrated();
+    let got = sheet(&phone.bridge(), &value(None, None, &Value::Null), json!({}));
+
+    assert_eq!(
+        got["selection"],
+        json!({ "date": TODAY, "time": null, "repeat": null })
+    );
+    assert_eq!(got["field_text"], "21 Oct");
+    assert_eq!(got["info"], "Wed 21 Oct · No tasks");
+    assert_eq!(got["typed_unreadable"], false);
+    // Today is the pick, so it is not offered; no date was set, so there is no "No date".
+    assert_eq!(
+        got["quick"],
+        json!([
+            { "key": "tomorrow", "label": "Tomorrow", "date": "2026-10-22", "hint": "Thu" },
+            { "key": "weekend", "label": "Weekend", "date": "2026-10-24", "hint": "Sat" },
+            { "key": "next_week", "label": "Next week", "date": "2026-10-26", "hint": "Mon" },
+        ])
+    );
+    assert_eq!(got["time_chip"], Value::Null);
+    assert_eq!(got["repeat_chip"], Value::Null);
+}
+
+#[test]
+fn the_calendar_starts_at_this_week_and_pages_by_months() {
+    let (phone, _conn) = Phone::migrated();
+    let bridge = phone.bridge();
+    let none = value(None, None, &Value::Null);
+    let got = sheet(&bridge, &none, json!({}));
+
+    assert_eq!(got["weekdays"], json!(["M", "T", "W", "T", "F", "S", "S"]));
+    let titles: Vec<&Value> = got["months"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| &m["title"])
+        .collect();
+    assert_eq!(titles, ["October 2026", "November 2026", "December 2026"]);
+    // Days before today are blank.
+    let first = &got["months"][0]["weeks"][0];
+    assert_eq!(first[0], Value::Null);
+    assert_eq!(first[1], Value::Null);
+    assert_eq!(
+        first[2],
+        json!({
+            "date": TODAY, "day": 21, "today": true, "weekend": false, "selected": true,
+            "tasks": 0, "ring": false, "label": "Wed 21 Oct",
+        })
+    );
+    assert_eq!(first[5]["weekend"], true);
+    assert_eq!(got["more_months"], true);
+    assert_eq!(got["open_week"], 1);
+
+    let more = sheet(&bridge, &none, json!({ "month_from": 3, "month_count": 2 }));
+    let titles: Vec<&Value> = more["months"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| &m["title"])
+        .collect();
+    assert_eq!(titles, ["January 2027", "February 2027"]);
+
+    // Ten years is the end.
+    let end = sheet(
+        &bridge,
+        &none,
+        json!({ "month_from": 119, "month_count": 9 }),
+    );
+    assert_eq!(end["months"].as_array().unwrap().len(), 1);
+    assert_eq!(end["more_months"], false);
+}
+
+#[test]
+fn days_carry_their_open_tasks_and_the_info_line_counts_the_pick() {
+    let (phone, mut conn) = Phone::migrated();
+    add(&mut conn, "One", Some("2026-10-24"), None, None, None);
+    add(&mut conn, "Two", Some("2026-10-24"), None, None, None);
+    let done = add(&mut conn, "Done", Some("2026-10-24"), None, None, None);
+    mnemora_todo::complete_task(&mut conn, &done.id, &at(TODAY)).unwrap();
+    add(&mut conn, "Far", Some("2028-03-01"), None, None, None);
+    let bridge = phone.bridge();
+    let none = value(None, None, &Value::Null);
+
+    let got = sheet(&bridge, &none, json!({}));
+    assert_eq!(day(&got, "2026-10-24")["tasks"], 2);
+    assert_eq!(day(&got, "2026-10-24")["label"], "Sat 24 Oct, 2 Tasks");
+
+    let picked = act(
+        &bridge,
+        &none,
+        &got,
+        json!({ "type": "day", "date": "2026-10-24" }),
+    );
+    assert_eq!(picked["info"], "Sat 24 Oct · 2 tasks");
+    assert_eq!(day(&picked, "2026-10-24")["selected"], true);
+    assert_eq!(day(&picked, TODAY)["selected"], false);
+    assert_eq!(row_keys(&picked), ["today", "tomorrow", "next_week"]);
+
+    // A pick beyond the months drawn is still counted; a past one is ignored.
+    let far = act(
+        &bridge,
+        &none,
+        &picked,
+        json!({ "type": "day", "date": "2028-03-01" }),
+    );
+    assert_eq!(far["info"], "Wed 1 Mar 2028 · 1 task");
+    assert_eq!(far["field_text"], "1 Mar 2028");
+    let past = act(
+        &bridge,
+        &none,
+        &far,
+        json!({ "type": "day", "date": "2026-10-20" }),
+    );
+    assert_eq!(past["selection"]["date"], "2028-03-01");
+}
+
+#[test]
+fn a_dated_pick_offers_no_date_which_takes_the_time_and_repeat_with_it() {
+    let (phone, _conn) = Phone::migrated();
+    let bridge = phone.bridge();
+    let set = value(Some("2026-10-30"), Some("09:00"), &weekly());
+
+    let got = sheet(&bridge, &set, json!({}));
+    assert_eq!(
+        row_keys(&got),
+        ["today", "tomorrow", "weekend", "next_week", "none"]
+    );
+    assert_eq!(
+        got["quick"][4],
+        json!({ "key": "none", "label": "No date", "date": null, "hint": "" })
+    );
+
+    let cleared = act(&bridge, &set, &got, json!({ "type": "day", "date": null }));
+    assert_eq!(
+        cleared["selection"],
+        json!({ "date": null, "time": null, "repeat": null })
+    );
+    assert_eq!(cleared["field_text"], "");
+    assert_eq!(cleared["info"], "No date");
+    assert_eq!(
+        row_keys(&cleared),
+        ["today", "tomorrow", "weekend", "next_week"]
+    );
+
+    // A time or a Repeat on no date dates it today.
+    let timed = act(
+        &bridge,
+        &set,
+        &cleared,
+        json!({ "type": "time", "time": "18:00" }),
+    );
+    assert_eq!(timed["selection"]["date"], TODAY);
+    let repeating = act(
+        &bridge,
+        &set,
+        &cleared,
+        json!({ "type": "repeat", "repeat": weekly() }),
+    );
+    assert_eq!(repeating["selection"]["date"], TODAY);
+}
+
+#[test]
+fn a_repeat_rings_its_days_words_its_chip_and_opens_through_the_second_ring() {
+    let (phone, conn) = Phone::migrated();
+    set_pref(&conn, "core", "time_format", "12h");
+    let bridge = phone.bridge();
+    let set = value(Some("2026-10-23"), Some("21:00"), &weekly());
+
+    let got = sheet(&bridge, &set, json!({}));
+    assert_eq!(day(&got, "2026-10-23")["ring"], false);
+    assert_eq!(day(&got, "2026-10-30")["ring"], true);
+    assert_eq!(day(&got, "2026-12-25")["ring"], true);
+    assert_eq!(day(&got, "2026-10-30")["label"], "Fri 30 Oct, repeats");
+    assert_eq!(got["field_text"], "23 Oct, every Fri at 9:00 PM");
+    assert_eq!(got["time_chip"], "9:00 PM");
+    assert_eq!(got["repeat_chip"], "Every Fri");
+    // Weeks: 19 Oct, 26 Oct, 1 Nov's, then the one holding 6 Nov, the second ring.
+    assert_eq!(got["open_week"], 3);
+}
+
+#[test]
+fn the_repeat_menu_is_worded_for_the_picked_day_without_custom() {
+    let (phone, _conn) = Phone::migrated();
+    let bridge = phone.bridge();
+    let set = value(Some("2026-10-23"), None, &Value::Null);
+
+    let got = sheet(&bridge, &set, json!({}));
+    let menu = &got["repeat_menu"];
+    let options: Vec<(&str, &str, bool)> = menu["options"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|o| {
+            (
+                o["key"].as_str().unwrap(),
+                o["label"].as_str().unwrap(),
+                o["checked"].as_bool().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        options,
+        [
+            ("day", "Every day", false),
+            ("week", "Every week on Fri", false),
+            ("weekday", "Every weekday (Mon–Fri)", false),
+            ("month", "Every month on the 23rd", false),
+            ("year", "Every year on Oct 23", false),
+        ]
+    );
+    assert_eq!(menu["clear"], false);
+
+    let rule = menu["options"][2]["repeat"].clone();
+    let picked = act(
+        &bridge,
+        &set,
+        &got,
+        json!({ "type": "repeat", "repeat": rule }),
+    );
+    assert_eq!(picked["repeat_menu"]["options"][2]["checked"], true);
+    assert_eq!(picked["repeat_menu"]["clear"], true);
+    assert_eq!(picked["repeat_chip"], "Every weekday");
+
+    // A rule that is no preset ticks nothing.
+    let custom = json!({ "freq": "day", "every": 2, "days": null, "mode": "after" });
+    let got = sheet(&bridge, &value(Some(TODAY), None, &custom), json!({}));
+    assert!(
+        got["repeat_menu"]["options"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|o| o["checked"] == false)
+    );
+    assert_eq!(got["repeat_chip"], "Every 2 days after done");
+}
+
+#[test]
+fn typed_text_moves_the_pick_as_the_apps_field_reads_it() {
+    let (phone, conn) = Phone::migrated();
+    // The field reads dates even with recognition in titles turned off.
+    set_raw_pref(&conn, "todo", "parse_dates", "false");
+    let bridge = phone.bridge();
+    let none = value(None, None, &Value::Null);
+    let open = sheet(&bridge, &none, json!({}));
+    let type_in = |before: &Value, text: &str| {
+        act(
+            &bridge,
+            &none,
+            before,
+            json!({ "type": "typed", "text": text }),
+        )
+    };
+
+    let got = type_in(&open, "fri 9am");
+    assert_eq!(
+        got["selection"],
+        json!({ "date": "2026-10-23", "time": "09:00", "repeat": null })
+    );
+    assert_eq!(got["typed_unreadable"], false);
+    // A time alone keeps the day, a date alone keeps the time.
+    let got = type_in(&got, "10pm");
+    assert_eq!(got["selection"]["date"], "2026-10-23");
+    assert_eq!(got["selection"]["time"], "22:00");
+    let got = type_in(&got, "tomorrow.");
+    assert_eq!(got["selection"]["date"], "2026-10-22");
+    assert_eq!(got["selection"]["time"], "22:00");
+
+    for text in [
+        "banana",
+        "tomorrow p1",
+        "every day",
+        "call mum tomorrow",
+        "today or friday",
+        "1 jan 2020",
+    ] {
+        let bad = type_in(&got, text);
+        assert_eq!(bad["typed_unreadable"], true, "{text}");
+        assert_eq!(bad["selection"], got["selection"], "{text}");
+    }
+    let empty = type_in(&got, "   ");
+    assert_eq!(empty["typed_unreadable"], false);
+    assert_eq!(empty["selection"], got["selection"]);
+}
+
+#[test]
+fn the_time_sheet_offers_the_parts_of_the_day_and_reads_typed_times() {
+    let (phone, conn) = Phone::migrated();
+    set_pref(&conn, "core", "time_format", "12h");
+    let bridge = phone.bridge();
+    let times = |text: &str| {
+        let reply = call(&bridge, &json!({ "method": "when_times", "text": text }));
+        assert!(reply["ok"].is_object(), "{reply}");
+        reply["ok"].clone()
+    };
+
+    let open = times("");
+    assert_eq!(
+        open["parts"],
+        json!([
+            { "label": "Morning", "time": "09:00", "text": "9:00 AM" },
+            { "label": "Afternoon", "time": "13:00", "text": "1:00 PM" },
+            { "label": "Evening", "time": "18:00", "text": "6:00 PM" },
+            { "label": "Night", "time": "21:00", "text": "9:00 PM" },
+        ])
+    );
+    assert_eq!(open["matches"], json!([]));
+    assert_eq!(open["unreadable"], false);
+    assert_eq!(
+        times("930")["matches"],
+        json!([
+            { "time": "09:30", "text": "9:30 AM" },
+            { "time": "21:30", "text": "9:30 PM" },
+        ])
+    );
+    assert_eq!(times("930p")["matches"][0]["time"], "21:30");
+    assert_eq!(times("later")["unreadable"], true);
+}
+
+#[test]
+fn bad_date_sheet_requests_are_errors() {
+    let (phone, _conn) = Phone::migrated();
+    let bridge = phone.bridge();
+    let none = value(None, None, &Value::Null);
+    for extra in [
+        json!({ "selection": { "date": "junk" } }),
+        json!({ "selection": { "date": TODAY, "time": "25:00" } }),
+        json!({ "action": { "type": "day", "date": "2026-02-30" } }),
+        json!({ "action": { "type": "time", "time": "9" } }),
+        json!({ "action": { "type": "repeat", "repeat": { "freq": "hour", "every": 1, "mode": "fixed" } } }),
+        json!({ "action": { "type": "fly" } }),
+    ] {
+        let mut request =
+            json!({ "method": "when_sheet", "value": none, "local": local_json(TODAY) });
+        for (key, v) in extra.as_object().cloned().unwrap() {
+            request[key] = v;
+        }
+        let reply = call(&bridge, &request);
+        assert!(reply["err"]["message"].is_string(), "{request} -> {reply}");
+    }
+    let fresh = Phone::fresh();
+    let reply = call(
+        &fresh.bridge(),
+        &json!({ "method": "when_sheet", "value": none, "local": local_json(TODAY) }),
+    );
+    assert_eq!(reply["status"], "not_set_up");
+}
+
+#[test]
+fn a_task_with_the_sheets_picks_is_the_task_the_app_would_add() {
+    let app = TestApp::new();
+    let live = Live::new(app.handle());
+    // Typed words the pick replaces: the sheet's Save keeps them as text.
+    let text = "Standup tomorrow 8am";
+    let read_first = read(&live, "inbox", text, json!({}));
+    let ignored: Vec<Value> = read_first["spans"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["key"].clone())
+        .collect();
+    let via_widget = added(
+        &live,
+        "inbox",
+        text,
+        json!({
+            "ignored": ignored,
+            "hand": { "date": "2026-10-23", "time": "09:30", "repeat": weekly() },
+        }),
+    );
+    let via_app: Value = app
+        .invoke(
+            "todo_task_create",
+            json!({
+                "title": text,
+                "listId": null,
+                "when": { "date": "2026-10-23", "time": "09:30", "local": at_json(TODAY) },
+                "details": {
+                    "notes": "", "priority": null, "repeat": weekly(), "understood": null,
+                },
+            }),
+        )
+        .unwrap();
+
+    let strip = |mut task: Value| {
+        let task_obj = task.as_object_mut().unwrap();
+        for key in ["id", "created_at", "updated_at", "closed_at", "sort_key"] {
+            task_obj.remove(key);
+        }
+        task
+    };
+    assert_eq!(strip(via_app.clone()), strip(via_widget["task"].clone()));
+    let id_of = |v: &Value| v["id"].as_str().unwrap().to_owned();
+    assert_eq!(
+        log_shape(&app, &id_of(&via_app)),
+        log_shape(&app, &id_of(&via_widget["task"]))
+    );
+    assert_eq!(
+        history(&app, &id_of(&via_app)),
+        history(&app, &id_of(&via_widget["task"]))
+    );
+}
+
+#[test]
+fn a_title_over_the_limit_is_said_by_parse_and_refused_by_add_with_no_new_list() {
+    let (phone, mut conn) = Phone::migrated();
+    let bridge = phone.bridge();
+    let lists =
+        |conn: &db::Connection| mnemora_todo::sidebar(conn, &at(TODAY)).unwrap().lists.len();
+    let fits = "é".repeat(500);
+    assert_eq!(
+        read(&bridge, "inbox", &format!("  {fits} "), json!({}))["title_limit"],
+        Value::Null
+    );
+    let long = format!("{} #Garage", "x".repeat(501));
+    assert_eq!(
+        read(&bridge, "inbox", &long, json!({}))["title_limit"],
+        "Title limit: 509 / 500"
+    );
+
+    let before = lists(&conn);
+    let refused = call(&bridge, &quick("add", "inbox", &long, json!({})));
+    assert_eq!(
+        refused["err"]["message"], "A title can be at most 500 characters",
+        "{refused}"
+    );
+    assert_eq!(lists(&conn), before);
+    let _ = &mut conn;
 }

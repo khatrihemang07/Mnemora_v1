@@ -264,20 +264,14 @@ object CaptureRules {
 
     /**
      * A multi-line paste is one Task: the first line is the title and the rest are its notes. A
-     * paste with no line break is left to the field. A title over the limit spills into the notes.
+     * paste with no line break is left to the field. A title over the limit is not cut: the box
+     * shows the limit.
      */
     fun pasteParts(pasted: String): PasteParts? {
         val lines = pasted.replace(Regex("\r\n?"), "\n").trimEnd('\n').split('\n')
         if (lines.size < 2) return null
         val first = lines.indexOfFirst { it.isNotBlank() }
         if (first < 0) return null
-        val head = lines[first].trim()
-        val points = head.codePointCount(0, head.length)
-        val cut = if (points > MAX_TITLE) head.offsetByCodePoints(0, MAX_TITLE) else head.length
-        val title = head.substring(0, cut)
-        val spill = head.substring(cut)
-        val rest = lines.drop(first + 1).joinToString("\n")
-        val notes = listOf(spill, rest).filter { it.isNotEmpty() }.joinToString("\n").trim()
-        return PasteParts(title, notes)
+        return PasteParts(lines[first].trim(), lines.drop(first + 1).joinToString("\n").trim())
     }
 }

@@ -26,8 +26,8 @@ class CaptureEditText(context: Context) : EditText(context) {
     var onCaretMoved: (() -> Unit)? = null
 
     /**
-     * Called for Back while the keyboard is up. Without it the keyboard takes the first Back to hide
-     * itself, and the sheet would need two. Returns whether it handled the key.
+     * Called for Back while the keyboard is up, before the keyboard takes it to hide itself: an open
+     * menu closes first. Returns whether it handled the key.
      */
     var onBack: (() -> Boolean)? = null
 
@@ -40,6 +40,16 @@ class CaptureEditText(context: Context) : EditText(context) {
         marks = spans
         marksFor = text
         invalidate()
+    }
+
+    /** The character under the point, or null past the end of its line. */
+    fun offsetUnder(x: Float, y: Float): Int? {
+        val l = layout ?: return null
+        val across = x - totalPaddingLeft + scrollX
+        val line = l.getLineForVertical((y - totalPaddingTop + scrollY).toInt())
+        if (across < l.getLineLeft(line) || across > l.getLineRight(line)) return null
+        val nearest = l.getOffsetForHorizontal(line, across)
+        return if (l.getPrimaryHorizontal(nearest) > across) maxOf(0, nearest - 1) else nearest
     }
 
     override fun onKeyPreIme(keyCode: Int, event: KeyEvent): Boolean {

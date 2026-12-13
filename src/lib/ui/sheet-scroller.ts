@@ -374,7 +374,9 @@ export function createSheetScroller(p: SheetParts, o: SheetScrollerOptions): She
     roFrame = requestAnimationFrame(() => remeasure(true));
   });
   ro.observe(ov);
-  ro.observe(inner);
+  // Border box: the footer growing (its safe-area padding returns as the keyboard goes) changes only
+  // `inner`'s padding, which the default content box does not report.
+  ro.observe(inner, { box: 'border-box' });
 
   ov.addEventListener('touchstart', ontouchstart, { passive: true });
   ov.addEventListener('touchmove', ontouchmove, { passive: false });

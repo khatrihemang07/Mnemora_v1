@@ -17,7 +17,7 @@ use mnemora_core::changelog::{self, Mark, Source as LogSource};
 use mnemora_core::db::Connection;
 use mnemora_core::error::{AppError, ErrorCode};
 use mnemora_core::util::new_id;
-use mnemora_todo::{LocalNow, QuickRequest, WidgetView};
+use mnemora_todo::{LocalNow, QuickRequest, SheetRequest, WidgetView};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -47,6 +47,13 @@ enum Request {
     Parse(QuickRequest),
     /// Adds the Task the sheet describes (the app's Capture box rules, ported).
     Add(QuickRequest),
+    /// The Quick add's Date sheet: the pick after `action`, and everything it draws. Writes nothing.
+    WhenSheet(SheetRequest),
+    /// The Date sheet's "Add time" sheet, for the text typed in it.
+    WhenTimes {
+        #[serde(default)]
+        text: String,
+    },
 }
 
 /// What a request came to.
@@ -124,10 +131,20 @@ pub fn handle(source: &dyn Source, request: &str) -> String {
         Request::Parse(request) => {
             reply(source.run(&mut |conn| encode(&mnemora_todo::read_quick(conn, &request)?)))
         }
+        Request::WhenSheet(request) => {
+            reply(source.run(&mut |conn| encode(&mnemora_todo::when_sheet(conn, &request)?)))
+        }
+        Request::WhenTimes { text } => {
+            reply(source.run(&mut |conn| encode(&mnemora_todo::when_times(conn, &text)?)))
+        }
         Request::Add(request) => reply(source.write(&mut |conn| {
             changelog::marked(widget_mark(), || {
                 let added = mnemora_todo::add_quick(conn, &request)?;
-                Ok(json!({ "message": added.message, "task": encode(&added.task)? }))
+                Ok(json!({
+                    "message": added.message,
+                    "place": added.place,
+                    "task": encode(&added.task)?,
+                }))
             })
         })),
     }

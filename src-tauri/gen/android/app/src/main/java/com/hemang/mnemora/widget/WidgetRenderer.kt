@@ -12,7 +12,6 @@ import androidx.annotation.RequiresApi
 import com.hemang.mnemora.BuildConfig
 import com.hemang.mnemora.MainActivity
 import com.hemang.mnemora.R
-import com.hemang.mnemora.widget.quickadd.QuickAddActivity
 
 /** Turns a bridge [Reply] into the card the home screen shows. Android 12+ only (ADR 0015). */
 @RequiresApi(31)
@@ -212,7 +211,7 @@ object WidgetRenderer {
         if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return
         views.setOnClickPendingIntent(R.id.app_icon, openApp(context))
         views.setOnClickPendingIntent(R.id.view_button, WidgetActionReceiver.pickView(context, appWidgetId))
-        views.setOnClickPendingIntent(R.id.add, QuickAddActivity.pending(context, snapshot.view, appWidgetId))
+        views.setOnClickPendingIntent(R.id.add, WidgetActionReceiver.quickAdd(context, snapshot.view, appWidgetId))
     }
 
     /** The rows' broadcast to the receiver. Explicit, so it is safe even though it is mutable. */

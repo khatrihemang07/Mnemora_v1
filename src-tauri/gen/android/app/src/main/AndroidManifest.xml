@@ -105,15 +105,17 @@
             android:taskAffinity="${applicationId}.widgetpicker"
             android:theme="@style/Theme.TodoWidgetPicker" />
 
-        <!-- Quick add over home (ADR 0016): a translucent bottom sheet in its own task, kept out of
-             Recents, never started by anything but the Todo widget. The keyboard opens with it. -->
+        <!-- Quick add over home (ADR 0016): a docked card and a Date sheet in its own task, kept out
+             of Recents, never started by anything but the Todo widget. The keyboard opens with it;
+             a rotation, night-mode, font-size, display-size or language change keeps the draft. -->
         <activity
             android:name=".widget.quickadd.QuickAddActivity"
             android:exported="false"
             android:excludeFromRecents="true"
             android:taskAffinity="${applicationId}.quickadd"
-            android:theme="@style/Theme.TodoWidgetDialog"
-            android:windowSoftInputMode="stateAlwaysVisible|adjustResize" />
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode|fontScale|density|locale|layoutDirection"
+            android:theme="@style/Theme.TodoWidgetPicker"
+            android:windowSoftInputMode="adjustResize" />
 
         <provider
           android:name="androidx.core.content.FileProvider"

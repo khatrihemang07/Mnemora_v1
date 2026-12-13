@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { cardMaxHeight, swipeCloses } from './quick-add-card';
+import {
+  CARD_REST,
+  cardDropDelayMs,
+  cardMaxHeight,
+  cardPosition,
+  swipeCloses,
+} from './quick-add-card';
 
 describe('cardMaxHeight', () => {
   it('keeps the whole card within 40% of the screen above the keyboard', () => {
@@ -25,5 +31,50 @@ describe('swipeCloses (dy > 0 is the finger moving down, velocity in px per ms)'
   });
   it('an upward move never closes', () => {
     expect(swipeCloses({ dy: -90, velocity: -1 })).toBe(false);
+  });
+});
+
+describe('cardDropDelayMs (when the card goes to the bottom of the screen)', () => {
+  const away = { keyboardOpen: false, pickerUp: false, pickerSinceKeyboard: false };
+
+  it('drops at once when the keyboard is hidden by the person', () => {
+    expect(cardDropDelayMs(away)).toBe(100);
+  });
+  it('stays while the keyboard is up', () => {
+    expect(cardDropDelayMs({ ...away, keyboardOpen: true })).toBeNull();
+  });
+  it('holds its place while a menu, picker or question is up', () => {
+    expect(cardDropDelayMs({ ...away, pickerUp: true, pickerSinceKeyboard: true })).toBeNull();
+  });
+  it('gives the keyboard time to come back after a picker', () => {
+    expect(cardDropDelayMs({ ...away, pickerSinceKeyboard: true })).toBe(600);
+  });
+});
+
+describe('cardPosition (where the bottom of the card goes, and whether it may slide there)', () => {
+  const up = { keyboardOpen: true, inset: 300, heldHeight: 0 };
+  const down = { keyboardOpen: false, inset: 0, heldHeight: 0 };
+
+  it('rides on the keyboard without sliding while it rises', () => {
+    expect(cardPosition(up)).toEqual({ bottom: '300px', slides: false });
+  });
+  it('follows the pan of the WebView at once, down to the very bottom of the layout', () => {
+    expect(cardPosition({ ...up, inset: 13, heldHeight: 300 })).toEqual({
+      bottom: '13px',
+      slides: false,
+    });
+    expect(cardPosition({ ...up, inset: 0, heldHeight: 300 })).toEqual({
+      bottom: '0px',
+      slides: false,
+    });
+  });
+  it('holds the height of the whole keyboard when it is taken away, never under the navigation bar', () => {
+    expect(cardPosition({ ...down, heldHeight: 300 })).toEqual({
+      bottom: `max(300px, ${CARD_REST})`,
+      slides: false,
+    });
+  });
+  it('slides only on its way to the bottom', () => {
+    expect(cardPosition(down)).toEqual({ bottom: CARD_REST, slides: true });
   });
 });
