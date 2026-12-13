@@ -51,8 +51,12 @@ class WidgetRows(
 
     private fun fill(kind: String) = Intent().putExtra(WidgetActionReceiver.EXTRA_KIND, kind)
 
-    private fun openFill(task: String? = null) =
-        fill(WidgetActionReceiver.KIND_OPEN).putExtra(WidgetActionReceiver.EXTRA_LINK, WidgetLinks.build(view, task))
+    private fun openFill() =
+        fill(WidgetActionReceiver.KIND_OPEN).putExtra(WidgetActionReceiver.EXTRA_LINK, WidgetLinks.build(view))
+
+    private fun sheetFill(task: String) = fill(WidgetActionReceiver.KIND_SHEET)
+        .putExtra(WidgetActionReceiver.EXTRA_TASK_ID, task)
+        .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
 
     private fun group(text: String, color: Shade.() -> Int, tap: Intent): RemoteViews {
         val views = RemoteViews(context.packageName, edge.group)
@@ -103,7 +107,7 @@ class WidgetRows(
         // A struck row does nothing when tapped.
         views.setOnClickFillInIntent(
             R.id.row_root,
-            if (row.ticked) fill(WidgetActionReceiver.KIND_NONE) else openFill(row.id),
+            if (row.ticked) fill(WidgetActionReceiver.KIND_NONE) else sheetFill(row.id),
         )
         if (config.compact) bar(views, row) else full(views, row)
         return views

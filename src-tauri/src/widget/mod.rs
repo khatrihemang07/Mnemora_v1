@@ -1,7 +1,7 @@
 //! The Todo widget's bridge (ADR 0014): one JSON-in, JSON-out function over the same Todo rules
 //! as the commands. Kotlin calls it through JNI (`android.rs`); tests call [`handle`] directly.
 //!
-//! Replies are one of `{"ok": ...}`, `{"status": "not_set_up" | "needs_update"}` or
+//! Replies are one of `{"ok": ...}`, `{"status": "not_set_up" | "needs_update" | "not_found"}` or
 //! `{"err": {"code", "message"}}`. Nothing here may panic: release builds abort on panic, and the
 //! caller is a broadcast receiver.
 
@@ -10,13 +10,13 @@
 
 #[cfg(target_os = "android")]
 mod android;
+mod sheet;
 pub mod signal;
 pub mod source;
+mod tick;
 
 use mnemora_core::changelog::{self, Mark, Source as LogSource};
-use mnemora_core::db::Connection;
 use mnemora_core::error::{AppError, ErrorCode};
-use mnemora_core::util::new_id;
 use mnemora_todo::{LocalNow, QuickRequest, SheetRequest, WidgetView};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -49,6 +49,8 @@ enum Request {
     Add(QuickRequest),
     /// The Quick add's Date sheet: the pick after `action`, and everything it draws. Writes nothing.
     WhenSheet(SheetRequest),
+    /// The native Task sheet: one Task, read or changed.
+    Sheet(sheet::SheetRequest),
     /// The Date sheet's "Add time" sheet, for the text typed in it.
     WhenTimes {
         #[serde(default)]
@@ -73,13 +75,19 @@ pub enum Status {
     NotSetUp,
     /// The app was updated and its migrations have not run yet.
     NeedsUpdate,
+    /// The Task asked for does not exist, or is deleted.
+    NotFound,
 }
+
+/// What the app says of a Task that is gone.
+const GONE: &str = "That Task no longer exists";
 
 fn reply(outcome: Outcome) -> String {
     let value = match outcome {
         Outcome::Ok(payload) => json!({ "ok": payload }),
         Outcome::Status(Status::NotSetUp) => json!({ "status": "not_set_up" }),
         Outcome::Status(Status::NeedsUpdate) => json!({ "status": "needs_update" }),
+        Outcome::Status(Status::NotFound) => json!({ "status": "not_found", "message": GONE }),
         Outcome::Err(e) => {
             // The code only: the message and details may carry the user's own text.
             tracing::warn!(code = ?e.code, "todo widget request failed");
@@ -123,7 +131,8 @@ pub fn handle(source: &dyn Source, request: &str) -> String {
             id,
             tick_steps,
             local,
-        } => complete(source, &id, tick_steps, &local),
+        } => tick::complete(source, &id, tick_steps, &local),
+        Request::Sheet(request) => sheet::handle(source, request),
         Request::CaptureContext { view, local } => reply(source.run(&mut |conn| {
             let view = WidgetView::parse(&view)?;
             encode(&mnemora_todo::capture_context(conn, &view, &local)?)
@@ -156,53 +165,4 @@ const fn widget_mark() -> Mark {
         source: Some(LogSource::Widget),
         undo: false,
     }
-}
-
-/// Ticks a Task through the app's own rules (`complete_task`: History, change log, Repeats). One
-/// with open steps is asked about first, as in the app, unless `tick_steps` already answers.
-fn complete(source: &dyn Source, id: &str, tick_steps: Option<bool>, local: &LocalNow) -> String {
-    if tick_steps.is_none() {
-        let asked = source.run(&mut |conn| {
-            let task = mnemora_todo::task(conn, id)?;
-            let count = mnemora_todo::open_steps(&task.notes);
-            let open = task.state == mnemora_todo::TaskState::Open && count > 0;
-            Ok(json!({ "open": open, "count": count, "title": mnemora_todo::plain_title(&task.title) }))
-        });
-        match asked {
-            Outcome::Ok(v) if v["open"] == true => {
-                return reply(Outcome::Ok(json!({
-                    "kind": "open_steps", "task_id": id, "title": v["title"], "count": v["count"],
-                })));
-            }
-            Outcome::Ok(_) => {}
-            other => return reply(other),
-        }
-    }
-    reply(source.write(&mut |conn| {
-        changelog::marked(widget_mark(), || {
-            tick(conn, id, tick_steps == Some(true), local)
-        })
-    }))
-}
-
-fn tick(
-    conn: &mut Connection,
-    id: &str,
-    tick_all: bool,
-    local: &LocalNow,
-) -> Result<Value, AppError> {
-    let task = mnemora_todo::task(conn, id)?;
-    // Like the app: the steps are ticked in their own save, then the Task is completed.
-    let ticked = tick_all && mnemora_todo::open_steps(&task.notes) > 0;
-    if ticked {
-        let notes = mnemora_todo::tick_all_steps(&task.notes);
-        mnemora_todo::update_task(conn, id, &task.title, &notes, &new_id())?;
-    }
-    if let Err(e) = mnemora_todo::complete_task(conn, id, local) {
-        if ticked {
-            let _ = mnemora_todo::update_task(conn, id, &task.title, &task.notes, &new_id());
-        }
-        return Err(e);
-    }
-    Ok(json!({ "kind": "completed" }))
 }

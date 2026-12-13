@@ -141,6 +141,7 @@ object DateSheetRequests {
         monthCount: Int,
         epochMs: Long,
         zone: ZoneId,
+        exclude: String? = null,
     ): String {
         val request = JSONObject()
             .put("method", "when_sheet")
@@ -149,6 +150,7 @@ object DateSheetRequests {
             .put("month_count", monthCount)
             .put("local", WidgetRequests.local(epochMs, zone))
         if (selection != null) request.put("selection", selection.json())
+        if (exclude != null) request.put("exclude", exclude)
         if (action != null) request.put("action", action(action))
         return request.toString()
     }

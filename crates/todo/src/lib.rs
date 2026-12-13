@@ -17,6 +17,7 @@ mod list;
 mod list_repo;
 mod list_service;
 mod list_sync;
+mod markdown;
 mod migrations;
 mod parse;
 mod quick_add;
@@ -28,11 +29,18 @@ mod schedule;
 mod search;
 mod search_repo;
 mod service;
+mod sheet;
+mod sheet_actions;
+mod sheet_edit;
+#[cfg(test)]
+mod sheet_fixture_tests;
+mod sheet_text;
 mod steps;
 mod sync;
 mod task;
 mod task_service;
 mod tools;
+mod understood;
 mod upgrade;
 mod when;
 mod when_sheet;
@@ -67,6 +75,7 @@ pub use list_service::{
     all, create_list, delete_list, list_view, rename_list, restore_list, set_list_emoji,
     set_list_group, set_list_sort, sidebar,
 };
+pub use markdown::{Block, Inline, ListItem, TaskMark, parse_blocks, parse_inline};
 pub use parse::{ParseAlternative, ParseRequest, ParseSpan, Parsed, TextRange};
 pub use quick_add::{
     Added, Base, CaptureContext, Chip, Fields, Hand, Marked, Place, QuickRequest, Reading,
@@ -81,6 +90,11 @@ pub use schedule::{
 };
 pub use search::{SnippetSource, TaskHit, TaskSearchResults, search};
 pub use service::{complete_task, create_task, inbox, move_task, reopen_task};
+pub use sheet::{Sheet, SheetContext, sheet};
+pub use sheet_actions::{
+    HoldScope, Outcome as SheetOutcome, SheetWrite, complete_steps, sheet_write,
+};
+pub use sheet_edit::{Draft, EditReading, read_edit};
 pub use steps::{open_steps, tick_all_steps};
 pub use task::{InboxView, MAX_TITLE_CHARS, NewTaskDetails, Task, TaskState};
 pub use task_service::{

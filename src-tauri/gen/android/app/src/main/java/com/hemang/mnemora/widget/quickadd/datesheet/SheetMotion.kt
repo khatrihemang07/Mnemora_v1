@@ -34,6 +34,17 @@ object SheetMotion {
     }
 
     /**
+     * The sheet raised, and past full scrolled, until the content from [top] to [bottom] shows
+     * between [headH] pinned on top and [footerH] at the bottom. A stretch too tall keeps its top.
+     */
+    fun reveal(s: State, top: Float, bottom: Float, headH: Float, footerH: Float, g: Geometry): State {
+        val hidden = max(0f, bottom - s.scroll - (s.v - footerH))
+        val v = s.v + min(hidden, max(0f, g.full - s.v))
+        val scroll = min(max(s.scroll, bottom - (v - footerH)), top - headH)
+        return State(v, max(0f, min(g.maxScroll, scroll)))
+    }
+
+    /**
      * Where a released sheet settles, or null when the content carries its own momentum. Only a
      * gesture that began at or below the opening height can close.
      */

@@ -1,0 +1,113 @@
+package com.hemang.mnemora.widget.tasksheet
+
+import com.hemang.mnemora.widget.WidgetRequests
+import com.hemang.mnemora.widget.quickadd.WhenPick
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.ZoneId
+
+/** The Edit task view's fields, and what they were when it opened. */
+data class EditFields(
+    val title: String,
+    val notes: String,
+    val baseTitle: String,
+    val baseNotes: String,
+    val ignored: List<String> = emptyList(),
+    val prefer: Map<String, String> = emptyMap(),
+)
+
+/** The two parts of the Edit task view whose changes from other devices can be held back. */
+enum class HoldScope(val key: String) { TITLE("title"), NOTES("notes") }
+
+/** One thing asked of or done to the sheet's Task. */
+sealed interface SheetAction {
+    data object Read : SheetAction
+
+    data class Complete(val tickSteps: Boolean?) : SheetAction
+
+    data object Reopen : SheetAction
+
+    data class ReadEdit(val fields: EditFields) : SheetAction
+
+    /** [sessionId] is one per opening of the sheet. */
+    data class Save(val fields: EditFields, val sessionId: String) : SheetAction
+
+    data class TickStep(val line: Int, val checked: Boolean, val baseNotes: String, val sessionId: String) : SheetAction
+
+    data class SetWhen(val selection: WhenPick) : SheetAction
+
+    data class SetPriority(val priority: Int) : SheetAction
+
+    data object Lists : SheetAction
+
+    data class Move(val listId: String?) : SheetAction
+
+    data object WontDo : SheetAction
+
+    data object Skip : SheetAction
+
+    data object StopRepeating : SheetAction
+
+    data object Delete : SheetAction
+
+    data class CommentAdd(val body: String) : SheetAction
+
+    data class CommentEdit(val commentId: String, val body: String) : SheetAction
+
+    data class CommentDelete(val commentId: String) : SheetAction
+
+    data class Hold(val scope: HoldScope) : SheetAction
+
+    data class Release(val scope: HoldScope) : SheetAction
+
+    /** [undo] is the toast's `undo`, verbatim. */
+    data class Undo(val undo: String) : SheetAction
+}
+
+object SheetRequests {
+    fun request(taskId: String, action: SheetAction, epochMs: Long, zone: ZoneId): String =
+        JSONObject()
+            .put("method", "sheet")
+            .put("task_id", taskId)
+            .put("zone", zone.id)
+            .put("local", WidgetRequests.local(epochMs, zone))
+            .put("action", action(action))
+            .toString()
+
+    fun action(a: SheetAction): JSONObject {
+        fun of(type: String) = JSONObject().put("type", type)
+        fun fields(type: String, f: EditFields) = of(type)
+            .put("title", f.title)
+            .put("notes", f.notes)
+            .put("base_title", f.baseTitle)
+            .put("base_notes", f.baseNotes)
+            .put("ignored", JSONArray(f.ignored))
+            .put("prefer", JSONObject(f.prefer))
+        return when (a) {
+            SheetAction.Read -> of("read")
+            is SheetAction.Complete -> of("complete").put("tick_steps", a.tickSteps ?: JSONObject.NULL)
+            SheetAction.Reopen -> of("reopen")
+            is SheetAction.ReadEdit -> fields("read_edit", a.fields)
+            is SheetAction.Save -> fields("save", a.fields).put("session_id", a.sessionId)
+            is SheetAction.TickStep -> of("tick_step")
+                .put("line", a.line)
+                .put("checked", a.checked)
+                .put("base_notes", a.baseNotes)
+                .put("session_id", a.sessionId)
+            is SheetAction.SetWhen -> of("set_when").put("selection", a.selection.json())
+            is SheetAction.SetPriority -> of("set_priority").put("priority", a.priority)
+            SheetAction.Lists -> of("lists")
+            is SheetAction.Move -> of("move").put("list_id", a.listId ?: JSONObject.NULL)
+            SheetAction.WontDo -> of("wont_do")
+            SheetAction.Skip -> of("skip")
+            SheetAction.StopRepeating -> of("stop_repeating")
+            SheetAction.Delete -> of("delete")
+            is SheetAction.CommentAdd -> of("comment_add").put("body", a.body)
+            is SheetAction.CommentEdit -> of("comment_edit").put("comment_id", a.commentId).put("body", a.body)
+            is SheetAction.CommentDelete -> of("comment_delete").put("comment_id", a.commentId)
+            is SheetAction.Hold -> of("hold").put("scope", a.scope.key)
+            is SheetAction.Release -> of("release").put("scope", a.scope.key)
+            is SheetAction.Undo -> of("undo").put("undo", JSONObject(a.undo))
+        }
+    }
+}

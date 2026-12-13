@@ -117,6 +117,26 @@
             android:theme="@style/Theme.TodoWidgetPicker"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- The Task sheet over home (ADR 0025), from a row of the Todo widget: its own task, kept out of
+             Recents, never started by anything but ours. A rotation and the like keeps what is typed. -->
+        <activity
+            android:name=".widget.tasksheet.TaskSheetActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity="${applicationId}.tasksheet"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode|fontScale|density|locale|layoutDirection"
+            android:theme="@style/Theme.TodoWidgetPicker"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- The Undo of a Task deleted in that sheet: a window the size of its bar, over home. -->
+        <activity
+            android:name=".widget.tasksheet.UndoBarActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity="${applicationId}.todoundo"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode|fontScale|density|locale|layoutDirection"
+            android:theme="@style/Theme.TodoWidgetUndoBar" />
+
         <provider
           android:name="androidx.core.content.FileProvider"
           android:authorities="${applicationId}.fileprovider"

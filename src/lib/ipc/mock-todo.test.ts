@@ -19,6 +19,7 @@ import type {
   LocalNow,
   OverdueMove,
   SidebarView,
+  RepeatRule,
   Task,
   TaskGroup,
   TodayView,
@@ -763,6 +764,23 @@ describe('capture in the browser mock', () => {
     // An edit that leaves the date alone keeps the Overdue one.
     const kept = quick(mock, undone, { ...editOf(undone), title: 'Old, renamed' });
     expect([kept.title, kept.due_date]).toEqual(['Old, renamed', '2026-10-20']);
+  });
+
+  it('stops the Repeat of an Overdue Task on its own date, but takes no new past date', () => {
+    const mock = createTodoMock();
+    const { id } = mock.handle('todo_task_create', { title: 'Water' }) as Task;
+    const set = (date: string, repeat: RepeatRule | null, today: string) =>
+      mock.handle('todo_task_set_when', {
+        id,
+        date,
+        time: null,
+        repeat,
+        local: { ...clock, today },
+      }) as Task;
+    set('2026-10-19', { freq: 'day', every: 1, days: null, mode: 'fixed' }, '2026-10-19');
+    expect(code(() => set('2026-10-18', null, clock.today))).toBe('validation');
+    const stopped = set('2026-10-19', null, clock.today);
+    expect([stopped.due_date, stopped.repeat_freq]).toEqual(['2026-10-19', null]);
   });
 
   it('validates a Quick edit and needs an open Task for anything but the title', () => {

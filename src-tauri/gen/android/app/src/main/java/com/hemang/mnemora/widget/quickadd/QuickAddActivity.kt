@@ -3,6 +3,7 @@ package com.hemang.mnemora.widget.quickadd
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import android.view.ActionMode
 import android.view.Gravity
@@ -16,13 +17,15 @@ import androidx.activity.OnBackPressedCallback
 import androidx.annotation.RequiresApi
 import com.hemang.mnemora.R
 import com.hemang.mnemora.widget.DialogWindow
+import com.hemang.mnemora.widget.Look
 import com.hemang.mnemora.widget.Palette
 import com.hemang.mnemora.widget.WidgetConfig
 import com.hemang.mnemora.widget.WidgetConfigStore
-import com.hemang.mnemora.widget.WidgetLinks
 import com.hemang.mnemora.widget.WidgetRenderer
 import com.hemang.mnemora.widget.WidgetTheme
 import com.hemang.mnemora.widget.quickadd.datesheet.DateSheet
+import com.hemang.mnemora.widget.startQuietly
+import com.hemang.mnemora.widget.tasksheet.TaskSheetActivity
 
 /**
  * Quick add over the home screen: a native copy of the app's phone Quick add card (ADR 0016),
@@ -45,7 +48,9 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
 
     private var edges = ScreenEdges(0, 0, false)
     private var busy = false
+    private var widgetId = AppWidgetManager.INVALID_APPWIDGET_ID
     private var closing = false
+    private var light = false
     private var keyboardShown = false
 
     /** The text toolbar that is up, if any. */
@@ -56,11 +61,12 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+        widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         val config = WidgetConfigStore.get(this, widgetId)
         val view = intent.getStringExtra(EXTRA_VIEW)?.takeIf { WidgetConfig.isView(it) } ?: config.view
         val look = WidgetTheme.resolve(config, WidgetConfigStore.appTheme(this), WidgetRenderer.phoneNight(this))
         ui = Ui(this, Palette.from(this, look))
+        light = look == Look.LIGHT
         setFinishOnTouchOutside(false)
         DialogWindow.edgeToEdgeForTyping(window)
         session = QuickAddSession(applicationContext, view) { title.text }
@@ -255,6 +261,7 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
             menu.close()
             ui.hideKeyboard(title.field)
             card.column.animate().alpha(0f).setDuration(MOVE_MS).withEndAction { card.column.visibility = View.INVISIBLE }
+            DialogWindow.navigationBar(window, ui.palette.pop, light)
             dateSheet.open(
                 value,
                 save = { picked ->
@@ -265,6 +272,7 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
                 },
                 closed = {
                     dating = false
+                    DialogWindow.navigationBar(window, Color.TRANSPARENT, false)
                     card.column.animate().cancel()
                     card.column.visibility = View.VISIBLE
                     card.column.animate().alpha(1f).setDuration(MOVE_MS)
@@ -326,11 +334,11 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
         if (reply !is QuickResult.Failed) finish()
     }
 
-    /** Opens the app on the Task just added, over the Todo widget's view. */
+    /** Opens the Task sheet on the Task just added, in place of the card. */
     private fun show(taskId: String) {
-        val link = WidgetLinks.build(session.view, taskId)
-        startActivity(WidgetLinks.intent(this, link).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        close()
+        ui.hideKeyboard(title.field)
+        startQuietly(TaskSheetActivity.intent(this, taskId, widgetId))
+        finish()
     }
 
     // --- Leaving -------------------------------------------------------------------------------------

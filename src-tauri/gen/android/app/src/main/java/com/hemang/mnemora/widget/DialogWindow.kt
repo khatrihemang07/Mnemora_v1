@@ -28,4 +28,19 @@ object DialogWindow {
         window.navigationBarColor = Color.TRANSPARENT
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
     }
+
+    /**
+     * The navigation bar under a bottom sheet: the sheet's [fill], with dark buttons on a [light]
+     * one. Transparent alone leaves a grey slab of vivo's 3-button bar under a white sheet.
+     */
+    fun navigationBar(window: Window, fill: Int, light: Boolean) {
+        @Suppress("DEPRECATION")
+        window.navigationBarColor = fill
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightNavigationBars = light
+    }
+
+    /** Dark status bar icons, for a light surface under them. */
+    fun darkStatusIcons(window: Window, dark: Boolean) {
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = dark
+    }
 }

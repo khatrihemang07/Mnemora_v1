@@ -17,7 +17,7 @@ use crate::widget::{Source, handle};
 
 const TODAY: &str = "2026-10-21"; // a Wednesday
 
-fn at(today: &str) -> LocalNow {
+pub(crate) fn at(today: &str) -> LocalNow {
     LocalNow {
         today: today.into(),
         now: "14:05".into(),
@@ -26,10 +26,10 @@ fn at(today: &str) -> LocalNow {
 }
 
 /// An Android-like data dir holding (maybe) the app's database for Production.
-struct Phone {
+pub(crate) struct Phone {
     _dir: tempfile::TempDir,
     base: PathBuf,
-    paths: AppPaths,
+    pub(crate) paths: AppPaths,
 }
 
 impl Phone {
@@ -47,7 +47,7 @@ impl Phone {
     }
 
     /// The app has run once: a database with every Module migrated.
-    fn migrated() -> (Self, db::Connection) {
+    pub(crate) fn migrated() -> (Self, db::Connection) {
         let phone = Self::fresh();
         let conn = phone.make_db(&phone.paths.db_file, |_| true);
         (phone, conn)
@@ -73,12 +73,12 @@ impl Phone {
         conn
     }
 
-    fn bridge(&self) -> Standalone {
+    pub(crate) fn bridge(&self) -> Standalone {
         Standalone::new(Environment::Production, self.base.clone())
     }
 }
 
-fn call(source: &dyn Source, request: &Value) -> Value {
+pub(crate) fn call(source: &dyn Source, request: &Value) -> Value {
     serde_json::from_str(&handle(source, &request.to_string())).unwrap()
 }
 
@@ -94,7 +94,7 @@ fn snapshot(source: &dyn Source, today: &str, now: &str) -> Value {
     reply["ok"].clone()
 }
 
-fn add(
+pub(crate) fn add(
     conn: &mut db::Connection,
     title: &str,
     date: Option<&str>,

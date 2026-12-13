@@ -15,6 +15,7 @@ import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import androidx.core.view.OneShotPreDrawListener
 import com.hemang.mnemora.widget.Palette
 import com.hemang.mnemora.widget.quickadd.ScreenEdges
 import com.hemang.mnemora.widget.quickadd.Ui
@@ -33,6 +34,12 @@ class DragSheet(
     private val dimmed: Boolean,
     private val onDismiss: () -> Unit,
 ) : FrameLayout(ui.context) {
+    /** Never taller than its opening height, as a menu or a picker. */
+    var fitsContent = false
+
+    /** A finger that starts on the footer is the footer's, not the sheet's (a composer scrolls). */
+    var footerDrags = true
+
     val content = LinearLayout(ui.context).apply { orientation = LinearLayout.VERTICAL }
     private val scroll = ScrollView(ui.context).apply {
         isVerticalScrollBarEnabled = false
@@ -66,8 +73,14 @@ class DragSheet(
     private var closing = false
     private var slide: ValueAnimator? = null
 
+    /** What [reveal] keeps in view, until the next touch. */
+    private var sought: View? = null
+
     /** Sliding up for the first time: opaque, so what is under it does not show through. */
     private var rising = false
+
+    /** The share of the opening height it starts at, fading in; 0 slides up from below, opaque. */
+    private var fadeFrom = 0f
 
     /** How tall it opens, kept to work out again when the screen's size changes. */
     private var openHeightOf: (Float) -> Float = { it }
@@ -86,6 +99,7 @@ class DragSheet(
     private var lastY = 0f
     private var startV = 0f
     private var dragging = false
+    private var onFooter = false
     private var tracker: VelocityTracker? = null
 
     init {
@@ -111,15 +125,25 @@ class DragSheet(
         content.setPadding(0, gripHeight, 0, 0)
         addView(panel, LayoutParams(MATCH_PARENT, 0, Gravity.BOTTOM))
         addView(below, LayoutParams(MATCH_PARENT, 0, Gravity.BOTTOM))
+        addView(fade, LayoutParams(MATCH_PARENT, ui.dp(FADE), Gravity.BOTTOM))
         footer?.let {
-            addView(fade, LayoutParams(MATCH_PARENT, ui.dp(FADE), Gravity.BOTTOM))
             it.isClickable = true
             addView(it, LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM))
             it.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
-                if (bottom - top != oldBottom - oldTop) post { place() }
+                if (bottom - top != oldBottom - oldTop) {
+                    post {
+                        // The content keeps clear of a footer that grew.
+                        if (opened) content.setPadding(0, gripHeight, 0, it.height)
+                        place()
+                        seek(animate = false)
+                    }
+                }
             }
         }
-        scroll.setOnScrollChangeListener { _, _, _, _, _ -> onScrolled() }
+        scroll.setOnScrollChangeListener { _, _, _, _, _ ->
+            cue()
+            onScrolled()
+        }
         dim.alpha = 0f
         visibility = INVISIBLE
     }
@@ -127,7 +151,10 @@ class DragSheet(
     val scrollY0: Int get() = scroll.scrollY
 
     /** The visible screen between the status bar and the keyboard or navigation bar. */
-    private val full: Float get() = maxOf(0, height - edges.top - edges.bottom).toFloat()
+    private val room: Float get() = maxOf(0, height - edges.top - edges.bottom).toFloat()
+
+    /** As tall as the sheet gets. */
+    private val full: Float get() = if (fitsContent && openH > 0f) minOf(openH, room) else room
 
     fun setEdges(next: ScreenEdges) {
         edges = next
@@ -137,6 +164,7 @@ class DragSheet(
                 v = SheetMotion.height(rest, geometry())
                 apply()
             }
+            seek(animate = false)
         }
     }
 
@@ -150,11 +178,15 @@ class DragSheet(
             bottomMargin = edges.bottom
         }
         below.layoutParams = (below.layoutParams as LayoutParams).apply { height = edges.bottom }
-        footer?.let {
-            it.layoutParams = (it.layoutParams as LayoutParams).apply { bottomMargin = edges.bottom }
-            fade.layoutParams = (fade.layoutParams as LayoutParams).apply { bottomMargin = edges.bottom + it.height }
-            fade.visibility = if (edges.keyboardUp) VISIBLE else GONE
-        }
+        footer?.let { it.layoutParams = (it.layoutParams as LayoutParams).apply { bottomMargin = edges.bottom } }
+        fade.layoutParams = (fade.layoutParams as LayoutParams).apply { bottomMargin = edges.bottom + (footer?.height ?: 0) }
+        cue()
+    }
+
+    /** The fade over the bottom edge: more runs under it. */
+    private fun cue() {
+        val more = if (footer != null) edges.keyboardUp else fitsContent && scroll.scrollY < content.height - full.toInt()
+        fade.visibility = if (more) VISIBLE else GONE
     }
 
     /** A rotation: the edges were placed against the old height. */
@@ -181,8 +213,11 @@ class DragSheet(
      * Slides up to [openHeight] (from the screen's height), worked out once the content is laid out
      * and then kept for this opening.
      */
-    fun open(openHeight: (viewportH: Float) -> Float) {
+    fun open(fadeFrom: Float = 0f, openHeight: (viewportH: Float) -> Float) {
+        this.fadeFrom = fadeFrom
         openHeightOf = openHeight
+        // Focus that moves from here on is someone's who is about to type: it is left there.
+        val held = rootView.findFocus()
         fun ready() {
             place()
             post {
@@ -190,14 +225,17 @@ class DragSheet(
                 post {
                     measureOpenHeight()
                     rising = true
+                    if (fitsContent) place()
+                    v = fadeFrom * minOf(openH, full)
                     apply()
                     visibility = VISIBLE
                     opened = true
-                    requestFocus()
+                    if (rootView.findFocus().let { it == null || it === held }) requestFocus()
                     settle(SheetMotion.Stop.OPEN, OPEN_MS) {
                         rising = false
                         apply()
                         onScrolled()
+                        seek(animate = false)
                     }
                 }
             }
@@ -220,6 +258,7 @@ class DragSheet(
         post {
             if (closing) return@post
             measureOpenHeight()
+            if (fitsContent) place()
             if (dragging) {
                 apply()
             } else {
@@ -245,6 +284,14 @@ class DragSheet(
 
     fun scrollToTop() = scroll.smoothScrollTo(0, 0)
 
+    /** Back to its opening height, from the top. */
+    fun toOpeningHeight() {
+        if (!opened || closing || dragging) return
+        sought = null
+        scroll.scrollTo(0, 0)
+        settle(SheetMotion.Stop.OPEN, SheetMotion.settleMs(minOf(openH, full) - v, ui.density)) { onScrolled() }
+    }
+
     /** Slides to [stop], read from the room of each frame: the keyboard leaving mid-way moves it. */
     private fun settle(stop: SheetMotion.Stop, ms: Long, then: () -> Unit) {
         slide?.removeAllListeners()
@@ -265,12 +312,76 @@ class DragSheet(
         }
     }
 
+    /** Follows the content to its end, as to a Comment just sent. */
+    fun scrollToEnd() {
+        // Before the next draw, so what was just added has been laid out.
+        OneShotPreDrawListener.add(this) { scroll.smoothScrollTo(0, content.height) }
+        invalidate()
+    }
+
+    /**
+     * Raises the sheet, then scrolls, so [view] in the content shows between what is pinned on top
+     * and the footer. It is kept there as the keyboard or the footer changes, until the next touch.
+     */
+    fun reveal(view: View) {
+        sought = view
+        seek(animate = true)
+    }
+
+    /** Before the next draw, so what has just changed has been laid out. */
+    private fun seek(animate: Boolean) {
+        if (sought == null) return
+        OneShotPreDrawListener.add(this) {
+            val view = sought
+            if (view != null && view.isAttachedToWindow && opened && !closing && !dragging && !rising) moveTo(view, animate)
+        }
+        invalidate()
+    }
+
+    private fun moveTo(view: View, animate: Boolean) {
+        var top = 0
+        var at = view
+        while (at !== content) {
+            top += at.top
+            at = at.parent as? View ?: return
+        }
+        val from = SheetMotion.State(v, scroll.scrollY.toFloat())
+        val to = SheetMotion.reveal(
+            from,
+            top.toFloat(),
+            (top + view.height).toFloat(),
+            (gripHeight + pinned.height).toFloat(),
+            (footer?.height ?: 0).toFloat(),
+            geometry(),
+        )
+        rest = if (to.v >= full) SheetMotion.Stop.FULL else SheetMotion.Stop.OPEN
+        slide?.removeAllListeners()
+        slide?.cancel()
+        fun step(share: Float) {
+            v = from.v + (to.v - from.v) * share
+            scroll.scrollTo(0, (from.scroll + (to.scroll - from.scroll) * share).toInt())
+            apply()
+        }
+        if (!animate) return step(1f)
+        slide = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = SheetMotion.settleMs(maxOf(to.v - from.v, to.scroll - from.scroll), ui.density)
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { step(it.animatedValue as Float) }
+            start()
+        }
+    }
+
     private fun apply() {
         val open = minOf(openH, full)
         val shown = (v / maxOf(1f, open)).coerceIn(0f, 1f)
-        dim.alpha = shown
+        val entering = if (fadeFrom > 0f) ((shown - fadeFrom) / (1f - fadeFrom)).coerceIn(0f, 1f) else shown
+        dim.alpha = if (rising) entering else shown
         panel.translationY = full - v
-        val solid = if (rising) 1f else (v / maxOf(1f, open * 0.3f)).coerceIn(0f, 1f)
+        val solid = when {
+            !rising -> (v / maxOf(1f, open * 0.3f)).coerceIn(0f, 1f)
+            fadeFrom > 0f -> entering
+            else -> 1f
+        }
         panel.alpha = solid
         val drop = maxOf(0f, open - v)
         below.translationY = drop
@@ -279,18 +390,31 @@ class DragSheet(
         footer?.alpha = solid
         fade.translationY = drop
         fade.alpha = solid
+        cue()
     }
 
     private fun geometry() = SheetMotion.Geometry(minOf(openH, full), full, maxOf(0f, content.height - full))
 
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+        // Its rows are still on screen while it leaves: none may be tapped again.
+        if (closing) return true
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                if (!footerDrags && footer != null && event.y >= footer.top + footer.translationY) {
+                    dragging = false
+                    tracker?.recycle()
+                    tracker = null
+                    downY = event.y
+                    onFooter = true
+                    return false
+                }
+                onFooter = false
                 start(event)
                 // A finger on a sheet still settling catches it.
                 return slide?.isRunning == true
             }
             MotionEvent.ACTION_MOVE -> {
+                if (onFooter) return false
                 tracker?.addMovement(event)
                 val dy = event.y - downY
                 if (!dragging && Math.abs(dy) > slop && Math.abs(dy) > Math.abs(event.x - downX)) {
@@ -329,6 +453,7 @@ class DragSheet(
 
     private fun start(event: MotionEvent) {
         rising = false
+        sought = null
         slide?.removeAllListeners()
         slide?.cancel()
         // Stops a fling: the second call within the scroller's own gap aborts what the first began.
@@ -349,7 +474,7 @@ class DragSheet(
         tracker?.recycle()
         tracker = null
         // A tap on the dim above the sheet closes it.
-        if (!dragging && Math.abs(event.y - downY) <= slop && downY < edges.top + full - v && event.actionMasked == MotionEvent.ACTION_UP) {
+        if (!dragging && Math.abs(event.y - downY) <= slop && downY < height - edges.bottom - v && event.actionMasked == MotionEvent.ACTION_UP) {
             onDismiss()
             return
         }

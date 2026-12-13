@@ -275,6 +275,8 @@ mod todo_search_tests;
 mod todo_sheet_tests;
 mod widget;
 #[cfg(test)]
+mod widget_sheet_tests;
+#[cfg(test)]
 mod widget_tests;
 #[cfg(desktop)]
 mod window_state;

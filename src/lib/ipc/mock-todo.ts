@@ -902,14 +902,18 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
           return copy(wire(task));
         }
         case 'todo_task_set_when': {
-          const [date, time, rule] = settleWhen(
-            (a.date as string | null) ?? null,
-            (a.time as string | null) ?? null,
-            (a.repeat as RepeatRule | null | undefined) ?? null,
-            a.local as LocalNow,
-          );
           const task = find(a.id);
           if (!task) throw missing();
+          const pickedDate = (a.date as string | null) ?? null;
+          const pickedTime = (a.time as string | null) ?? null;
+          const picked = (a.repeat as RepeatRule | null | undefined) ?? null;
+          // Mirrors `set_when`: the Task's own date and time may stay, past or not.
+          const kept =
+            pickedDate !== null && task.due_date === pickedDate && task.due_time === pickedTime;
+          if (kept) checkClock(a.local as LocalNow);
+          const [date, time, rule] = kept
+            ? [pickedDate, pickedTime, picked && checkRule(picked)]
+            : settleWhen(pickedDate, pickedTime, picked, a.local as LocalNow);
           if (task.state !== 'open') throw fail('validation', 'That Task is already closed');
           applyWhen(task, date, time, rule, task.due_date === date);
           return copy(wire(task));

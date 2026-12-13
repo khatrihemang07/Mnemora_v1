@@ -10,6 +10,7 @@ import android.graphics.drawable.StateListDrawable
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.View
+import android.view.ViewTreeObserver
 import android.view.inputmethod.InputMethodManager
 import android.widget.ImageView
 import android.widget.TextView
@@ -80,7 +81,18 @@ class Ui(val context: Context, val palette: Palette) {
 
     fun showKeyboard(field: View) {
         field.requestFocus()
-        field.post { inputMethods().showSoftInput(field, InputMethodManager.SHOW_IMPLICIT) }
+        fun show() {
+            field.post { inputMethods().showSoftInput(field, InputMethodManager.SHOW_IMPLICIT) }
+        }
+        if (field.hasWindowFocus()) return show()
+        // A window that has only just opened: asked before it has focus, the keyboard stays away.
+        field.viewTreeObserver.addOnWindowFocusChangeListener(object : ViewTreeObserver.OnWindowFocusChangeListener {
+            override fun onWindowFocusChanged(hasFocus: Boolean) {
+                if (!hasFocus) return
+                field.viewTreeObserver.removeOnWindowFocusChangeListener(this)
+                show()
+            }
+        })
     }
 
     fun hideKeyboard(from: View) {

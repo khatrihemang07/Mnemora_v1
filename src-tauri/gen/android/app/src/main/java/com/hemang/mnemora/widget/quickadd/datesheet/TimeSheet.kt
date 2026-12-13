@@ -10,7 +10,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.Toast
 import com.hemang.mnemora.R
-import com.hemang.mnemora.widget.quickadd.QuickAddSession
+import com.hemang.mnemora.widget.quickadd.BridgeThread
 import com.hemang.mnemora.widget.quickadd.QuickResult
 import com.hemang.mnemora.widget.quickadd.ScreenEdges
 import com.hemang.mnemora.widget.quickadd.Ui
@@ -22,7 +22,7 @@ import com.hemang.mnemora.widget.quickadd.Ui
 class TimeSheet(
     private val ui: Ui,
     layer: FrameLayout,
-    private val session: QuickAddSession,
+    private val session: BridgeThread,
     edges: ScreenEdges,
     private val current: String?,
     private val onPick: (String?) -> Unit,

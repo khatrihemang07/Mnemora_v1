@@ -13,23 +13,25 @@ import java.util.concurrent.atomic.AtomicInteger
  * What the card has been told and what Rust made of it: the decisions about typed words, the picks
  * made by hand, the last reading, and the calls to the bridge (one thread, in order).
  */
-class QuickAddSession(private val app: Context, val view: String, private val text: () -> String) {
+class QuickAddSession(private val app: Context, val view: String, private val text: () -> String) :
+    BridgeThread,
+    TitleSource {
     private val main = Handler(Looper.getMainLooper())
     val io = Executors.newSingleThreadExecutor()
     private val sequence = AtomicInteger()
 
-    var words = CaptureWords()
+    override var words = CaptureWords()
     var hand = QuickHand()
 
     /** A run of ⌫ is on (see [CaptureRules.pressBackspace]); null while the last edit was typing. */
-    var streak: DeleteStreak? = null
+    override var streak: DeleteStreak? = null
 
-    var context: QuickContext? = null
+    override var context: QuickContext? = null
         private set
-    var reading: Reading? = null
+    override var reading: Reading? = null
 
     /** The text [reading] was made from. */
-    var readingFor = ""
+    override var readingFor = ""
         private set
 
     /** The bridge's reading arrived; the card draws it. */
@@ -37,10 +39,10 @@ class QuickAddSession(private val app: Context, val view: String, private val te
 
     private var waiting: (() -> Unit)? = null
 
-    fun bridge(request: String): String? = WidgetBridge.call(app, request)
+    override fun bridge(request: String): String? = WidgetBridge.call(app, request)
 
     /** Runs [work] off the main thread, then [then] on it. */
-    fun <T> ask(work: () -> T, then: (T) -> Unit) {
+    override fun <T> ask(work: () -> T, then: (T) -> Unit) {
         if (io.isShutdown) return
         io.execute {
             val got = work()
@@ -57,7 +59,7 @@ class QuickAddSession(private val app: Context, val view: String, private val te
     }
 
     /** Asks Rust what the text means; a newer ask makes the answer to an older one irrelevant. */
-    fun read() {
+    override fun read() {
         val asked = text()
         val draft = QuickDraft(view, asked, words = words, hand = hand)
         val mine = sequence.incrementAndGet()

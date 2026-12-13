@@ -1035,6 +1035,32 @@ fn a_skip_reads_as_skipped_and_not_as_an_occurrence_or_a_date_edit() {
 }
 
 #[test]
+fn a_past_date_can_be_kept_when_the_repeat_goes_but_not_picked() {
+    let app = TestApp::new();
+    let r = create(&app, "r");
+    let set = |date: &str, time: Option<&str>, repeat: Value, today: &str| {
+        app.invoke::<Value>(
+            "todo_task_set_when",
+            json!({ "id": r["id"], "date": date, "time": time, "repeat": repeat,
+                    "local": local(today) }),
+        )
+    };
+    let rule = json!({ "freq": "day", "every": 1, "days": null, "mode": "fixed" });
+    set("2026-10-19", Some("09:00"), rule.clone(), "2026-10-19").unwrap();
+
+    for (date, time) in [("2026-10-18", Some("09:00")), ("2026-10-19", Some("10:00"))] {
+        let refused = set(date, time, Value::Null, TODAY).unwrap_err();
+        assert_eq!(refused["message"], "That date is in the past");
+    }
+    assert_eq!(get(&app, &r)["repeat_freq"], "day");
+
+    let stopped = set("2026-10-19", Some("09:00"), Value::Null, TODAY).unwrap();
+    assert_eq!(stopped["due_date"], "2026-10-19");
+    assert_eq!(stopped["due_time"], "09:00");
+    assert_eq!(stopped["repeat_freq"], Value::Null);
+}
+
+#[test]
 fn history_shows_deleted_and_restored_and_names_a_deleted_list() {
     let app = TestApp::new();
     let list: Value = app

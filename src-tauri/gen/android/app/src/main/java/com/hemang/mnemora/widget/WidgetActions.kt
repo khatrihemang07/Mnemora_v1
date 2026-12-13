@@ -25,9 +25,21 @@ object WidgetActions {
      * row where it was, for [TickedRows.DURATION_MS].
      */
     fun complete(context: Context, id: String, tickSteps: Boolean?): TickReply {
-        val now = System.currentTimeMillis()
         // A second tap on a row that is not redrawn yet: a repeating Task must not be done twice.
-        if (TickedRows.isDone(TickedStore.all(context), id, now)) return TickReply.Completed
+        if (TickedRows.isDone(TickedStore.all(context), id, System.currentTimeMillis())) return TickReply.Completed
+        return strikeAround(context, id, tickSteps) {
+            ReplyParser.parseTick(
+                WidgetBridge.call(context, WidgetRequests.complete(id, tickSteps, System.currentTimeMillis(), ZoneId.systemDefault())),
+            )
+        }
+    }
+
+    /**
+     * Strikes the row of [id] around [write], which completes the Task: the tick's own request, or
+     * the Task sheet's.
+     */
+    fun strikeAround(context: Context, id: String, tickSteps: Boolean?, write: () -> TickReply): TickReply {
+        val now = System.currentTimeMillis()
         // The open-steps dialog may already have struck it.
         var rows = TickedRows.live(TickedStore.all(context), id, now)
         var struck = rows.isNotEmpty()
@@ -39,9 +51,7 @@ object WidgetActions {
             struck = ahead.isNotEmpty()
             strike(context, ahead)
         }
-        val reply = ReplyParser.parseTick(
-            WidgetBridge.call(context, WidgetRequests.complete(id, tickSteps, now, ZoneId.systemDefault())),
-        )
+        val reply = write()
         if (reply != TickReply.Completed) {
             // Nothing was done: take the strike back and show what is true now.
             TickedStore.remove(context, id)

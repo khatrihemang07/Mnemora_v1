@@ -354,7 +354,12 @@ pub struct Reading {
     pub title_limit: Option<String>,
 }
 
-fn marked(span: &ParseSpan, reason: Option<&str>, today: &str, format: TimeFormat) -> Marked {
+pub(crate) fn marked(
+    span: &ParseSpan,
+    reason: Option<&str>,
+    today: &str,
+    format: TimeFormat,
+) -> Marked {
     let meaning = if span.kind == "list" {
         if span.new_list {
             format!("New list “{}”", span.value)
@@ -467,7 +472,7 @@ pub fn read_quick(conn: &Connection, req: &QuickRequest) -> AppResult<Reading> {
 }
 
 /// The line under a title too long to save, counting characters after trimming, as `titleLimit`.
-fn title_limit(text: &str) -> Option<String> {
+pub(crate) fn title_limit(text: &str) -> Option<String> {
     let count = text.trim().chars().count();
     (count > MAX_TITLE_CHARS).then(|| format!("Title limit: {count} / {MAX_TITLE_CHARS}"))
 }

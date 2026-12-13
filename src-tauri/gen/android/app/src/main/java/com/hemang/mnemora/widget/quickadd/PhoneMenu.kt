@@ -39,6 +39,8 @@ class PhoneMenu(private val ui: Ui, private val layer: FrameLayout, private val 
             background = ui.pressable(ui.round(0, 0), 0)
             isSelected = checked
             setOnClickListener {
+                // Still on screen while it fades: a second tap must not pick again.
+                if (!isOpen) return@setOnClickListener
                 close()
                 onPick()
             }

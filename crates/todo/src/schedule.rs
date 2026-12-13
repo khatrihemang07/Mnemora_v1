@@ -197,7 +197,8 @@ pub(crate) fn settle_when(
 
 /// Sets a Task's Due date, time and Repeat, or clears them (no date, no time, no Repeat). A time
 /// without a date means today if still ahead, otherwise tomorrow; a Repeat without a date gives
-/// the first day it lands on. Past dates are refused. Setting what is already there changes and
+/// the first day it lands on. A past date is refused, unless it is the Task's own date and time,
+/// which are kept (so an Overdue Task can stop repeating). Setting what is already there changes and
 /// logs nothing. A date changed by hand is the new anchor of its Repeat; removing the date
 /// removes the Repeat.
 pub fn set_when(
@@ -208,9 +209,18 @@ pub fn set_when(
     repeat: Option<&RepeatRule>,
     local: &LocalNow,
 ) -> AppResult<Task> {
-    let (date, time, rule) = settle_when(date, time, repeat, local)?;
     let tx = conn.transaction()?;
     let mut task = repo::get(&tx, id)?.ok_or(TodoError::TaskNotFound)?;
+    // Only a new pick is held to "not in the past": what the Task already has may stay.
+    let kept =
+        date.is_some() && task.due_date.as_deref() == date && task.due_time.as_deref() == time;
+    let (date, time, rule) = if kept {
+        local.check()?;
+        let rule = repeat.map(RepeatRule::check).transpose()?;
+        (task.due_date.clone(), task.due_time.clone(), rule)
+    } else {
+        settle_when(date, time, repeat, local)?
+    };
     if task.state != TaskState::Open {
         return Err(TodoError::Validation("That Task is already closed").into());
     }

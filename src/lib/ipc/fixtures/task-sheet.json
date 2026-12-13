@@ -1,0 +1,191 @@
+{
+  "_comment": "The Todo widget's Task sheet words and rules: src/modules/todo/task-sheet.fixture.test.ts runs these against the app, crates/todo/src/sheet_fixture_tests.rs against the Rust ports. Instants are read in Asia/Kolkata (UTC+5:30).",
+  "zone": "Asia/Kolkata",
+  "stamps": [
+    {
+      "at": 1796959860000,
+      "today": "2026-12-11",
+      "format": "24h",
+      "stamp": "Today 09:01",
+      "day": "Today",
+      "comment": "Today, 09:01",
+      "created": "11 Dec, 09:01"
+    },
+    {
+      "at": 1796959860000,
+      "today": "2026-12-12",
+      "format": "12h",
+      "stamp": "Yesterday 9:01 AM",
+      "day": "Yesterday",
+      "comment": "Yesterday, 9:01 AM",
+      "created": "11 Dec, 9:01 AM"
+    },
+    {
+      "at": 1796959860000,
+      "today": "2026-12-14",
+      "format": "24h",
+      "stamp": "Fri 09:01",
+      "day": "Fri",
+      "comment": "Fri, 09:01",
+      "created": "11 Dec, 09:01"
+    },
+    {
+      "at": 1796959860000,
+      "today": "2026-12-18",
+      "format": "24h",
+      "stamp": "11 Dec 09:01",
+      "day": "11 Dec",
+      "comment": "11 Dec, 09:01",
+      "created": "11 Dec, 09:01"
+    },
+    {
+      "at": 1796959860000,
+      "today": "2027-01-05",
+      "format": "24h",
+      "stamp": "11 Dec 2026 09:01",
+      "day": "11 Dec 2026",
+      "comment": "11 Dec 2026, 09:01",
+      "created": "11 Dec 2026, 09:01"
+    }
+  ],
+  "toasts": [
+    {
+      "title": "**Pay** the rent",
+      "list": "Home",
+      "next": "2026-12-18",
+      "today": "2026-12-11",
+      "completed": "Completed “Pay the rent”",
+      "completed_repeat": "Completed “Pay the rent” · next Fri 18 Dec",
+      "skipped": "Skipped “Pay the rent” · next Fri 18 Dec",
+      "wont": "Won’t do “Pay the rent”",
+      "deleted": "Deleted “Pay the rent”",
+      "moved": "Moved to “Home”"
+    },
+    {
+      "title": "A title that runs well past thirty-four characters in all",
+      "list": null,
+      "next": "2027-01-01",
+      "today": "2026-12-11",
+      "completed": "Completed “A title that runs well past thirty…”",
+      "completed_repeat": "Completed “A title that runs well past thirty…” · next Fri 1 Jan 2027",
+      "skipped": "Skipped “A title that runs well past thirty…” · next Fri 1 Jan 2027",
+      "wont": "Won’t do “A title that runs well past thirty…”",
+      "deleted": "Deleted “A title that runs well past thirty…”",
+      "moved": "Moved to the Inbox"
+    }
+  ],
+  "unchanged_ranges": [
+    { "old": "Call mum tomorrow", "new": "Call mum tomorrow", "ranges": [[0, 17]] },
+    { "old": "Call mum tomorrow", "new": "Call dad tomorrow", "ranges": [[0, 4], [9, 17]] },
+    { "old": "Call mum", "new": "Call mum friday", "ranges": [[0, 8]] },
+    { "old": "report", "new": "friday report", "ranges": [[7, 13]] },
+    { "old": "Call mum", "new": "Callum", "ranges": [] },
+    { "old": "😀 a b", "new": "😀 a c b", "ranges": [[0, 4], [7, 8]] }
+  ],
+  "toggle": [
+    { "notes": "a\n- [ ] b\n- [ ] c", "line": 2, "out": "a\n- [ ] b\n- [x] c" },
+    { "notes": "  + [X] b", "line": 0, "out": "  + [ ] b" },
+    { "notes": "- [ ]\r\nx", "line": 0, "out": "- [x]\r\nx" },
+    { "notes": "> 1. [ ] q", "line": 0, "out": "> 1. [x] q" },
+    { "notes": "- [ ]x", "line": 0, "out": null },
+    { "notes": "plain", "line": 0, "out": null },
+    { "notes": "- [ ] a", "line": 4, "out": null }
+  ],
+  "marks": [
+    {
+      "name": "words that still hold are underlined, the last occurrence",
+      "title": "tomorrow plan tomorrow 9am p1",
+      "understood": "[{\"word\":\"tomorrow\",\"kind\":\"date\",\"value\":\"2026-12-12\"},{\"word\":\"9am\",\"kind\":\"time\",\"value\":\"09:00\"},{\"word\":\"p1\",\"kind\":\"prio\",\"value\":\"1\"}]",
+      "fields": {
+        "due_date": "2026-12-12",
+        "due_time": "09:00",
+        "repeat_freq": null,
+        "repeat_every": null,
+        "repeat_days": null,
+        "repeat_mode": null,
+        "priority": 2,
+        "list_id": null
+      },
+      "today": "2026-12-11",
+      "format": "12h",
+      "lists": {},
+      "spans": [
+        { "t": "text", "s": "tomorrow plan " },
+        { "t": "text", "s": "tomorrow", "note": "Understood as Sat 12 Dec" },
+        { "t": "text", "s": " " },
+        { "t": "text", "s": "9am", "note": "Understood as 9:00 AM" },
+        { "t": "text", "s": " p1" }
+      ]
+    },
+    {
+      "name": "one word for two fields, a List, inside bold",
+      "title": "**Gym tonight** #home",
+      "understood": "[{\"word\":\"tonight\",\"kind\":\"date\",\"value\":\"2026-12-11\"},{\"word\":\"tonight\",\"kind\":\"time\",\"value\":\"21:00\"},{\"word\":\"#home\",\"kind\":\"list\",\"value\":\"L1\"}]",
+      "fields": {
+        "due_date": "2026-12-11",
+        "due_time": "21:00",
+        "repeat_freq": null,
+        "repeat_every": null,
+        "repeat_days": null,
+        "repeat_mode": null,
+        "priority": 4,
+        "list_id": "L1"
+      },
+      "today": "2026-12-11",
+      "format": "24h",
+      "lists": { "L1": "Home" },
+      "spans": [
+        {
+          "t": "strong",
+          "c": [
+            { "t": "text", "s": "Gym " },
+            { "t": "text", "s": "tonight", "note": "Understood as Fri 11 Dec · 21:00" }
+          ]
+        },
+        { "t": "text", "s": " " },
+        { "t": "text", "s": "#home", "note": "Understood as Home" }
+      ]
+    },
+    {
+      "name": "a repeat holds while the rule is the same",
+      "title": "Water every week",
+      "understood": "[{\"word\":\"every week\",\"kind\":\"repeat\",\"value\":\"{\\\"freq\\\":\\\"week\\\",\\\"every\\\":1,\\\"days\\\":null,\\\"mode\\\":\\\"fixed\\\"}\"}]",
+      "fields": {
+        "due_date": "2026-12-11",
+        "due_time": null,
+        "repeat_freq": "week",
+        "repeat_every": 1,
+        "repeat_days": null,
+        "repeat_mode": "fixed",
+        "priority": 4,
+        "list_id": null
+      },
+      "today": "2026-12-11",
+      "format": "24h",
+      "lists": {},
+      "spans": [
+        { "t": "text", "s": "Water " },
+        { "t": "text", "s": "every week", "note": "Understood as Every week" }
+      ]
+    },
+    {
+      "name": "nothing understood, and a record that cannot be read",
+      "title": "plain",
+      "understood": "nope",
+      "fields": {
+        "due_date": null,
+        "due_time": null,
+        "repeat_freq": null,
+        "repeat_every": null,
+        "repeat_days": null,
+        "repeat_mode": null,
+        "priority": 4,
+        "list_id": null
+      },
+      "today": "2026-12-11",
+      "format": "24h",
+      "lists": {},
+      "spans": [{ "t": "text", "s": "plain" }]
+    }
+  ]
+}
