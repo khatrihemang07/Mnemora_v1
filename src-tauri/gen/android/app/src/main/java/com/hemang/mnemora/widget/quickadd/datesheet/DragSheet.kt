@@ -73,6 +73,9 @@ class DragSheet(
     private var closing = false
     private var slide: ValueAnimator? = null
 
+    /** What [reveal] keeps in view, until the next touch. */
+    private var sought: View? = null
+
     /** Sliding up for the first time: opaque, so what is under it does not show through. */
     private var rising = false
 
@@ -122,8 +125,8 @@ class DragSheet(
         content.setPadding(0, gripHeight, 0, 0)
         addView(panel, LayoutParams(MATCH_PARENT, 0, Gravity.BOTTOM))
         addView(below, LayoutParams(MATCH_PARENT, 0, Gravity.BOTTOM))
+        addView(fade, LayoutParams(MATCH_PARENT, ui.dp(FADE), Gravity.BOTTOM))
         footer?.let {
-            addView(fade, LayoutParams(MATCH_PARENT, ui.dp(FADE), Gravity.BOTTOM))
             it.isClickable = true
             addView(it, LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM))
             it.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
@@ -132,11 +135,15 @@ class DragSheet(
                         // The content keeps clear of a footer that grew.
                         if (opened) content.setPadding(0, gripHeight, 0, it.height)
                         place()
+                        seek(animate = false)
                     }
                 }
             }
         }
-        scroll.setOnScrollChangeListener { _, _, _, _, _ -> onScrolled() }
+        scroll.setOnScrollChangeListener { _, _, _, _, _ ->
+            cue()
+            onScrolled()
+        }
         dim.alpha = 0f
         visibility = INVISIBLE
     }
@@ -157,6 +164,7 @@ class DragSheet(
                 v = SheetMotion.height(rest, geometry())
                 apply()
             }
+            seek(animate = false)
         }
     }
 
@@ -170,11 +178,15 @@ class DragSheet(
             bottomMargin = edges.bottom
         }
         below.layoutParams = (below.layoutParams as LayoutParams).apply { height = edges.bottom }
-        footer?.let {
-            it.layoutParams = (it.layoutParams as LayoutParams).apply { bottomMargin = edges.bottom }
-            fade.layoutParams = (fade.layoutParams as LayoutParams).apply { bottomMargin = edges.bottom + it.height }
-            fade.visibility = if (edges.keyboardUp) VISIBLE else GONE
-        }
+        footer?.let { it.layoutParams = (it.layoutParams as LayoutParams).apply { bottomMargin = edges.bottom } }
+        fade.layoutParams = (fade.layoutParams as LayoutParams).apply { bottomMargin = edges.bottom + (footer?.height ?: 0) }
+        cue()
+    }
+
+    /** The fade over the bottom edge: more runs under it. */
+    private fun cue() {
+        val more = if (footer != null) edges.keyboardUp else fitsContent && scroll.scrollY < content.height - full.toInt()
+        fade.visibility = if (more) VISIBLE else GONE
     }
 
     /** A rotation: the edges were placed against the old height. */
@@ -204,6 +216,8 @@ class DragSheet(
     fun open(fadeFrom: Float = 0f, openHeight: (viewportH: Float) -> Float) {
         this.fadeFrom = fadeFrom
         openHeightOf = openHeight
+        // Focus that moves from here on is someone's who is about to type: it is left there.
+        val held = rootView.findFocus()
         fun ready() {
             place()
             post {
@@ -216,11 +230,12 @@ class DragSheet(
                     apply()
                     visibility = VISIBLE
                     opened = true
-                    requestFocus()
+                    if (rootView.findFocus().let { it == null || it === held }) requestFocus()
                     settle(SheetMotion.Stop.OPEN, OPEN_MS) {
                         rising = false
                         apply()
                         onScrolled()
+                        seek(animate = false)
                     }
                 }
             }
@@ -272,6 +287,7 @@ class DragSheet(
     /** Back to its opening height, from the top. */
     fun toOpeningHeight() {
         if (!opened || closing || dragging) return
+        sought = null
         scroll.scrollTo(0, 0)
         settle(SheetMotion.Stop.OPEN, SheetMotion.settleMs(minOf(openH, full) - v, ui.density)) { onScrolled() }
     }
@@ -303,6 +319,58 @@ class DragSheet(
         invalidate()
     }
 
+    /**
+     * Raises the sheet, then scrolls, so [view] in the content shows between what is pinned on top
+     * and the footer. It is kept there as the keyboard or the footer changes, until the next touch.
+     */
+    fun reveal(view: View) {
+        sought = view
+        seek(animate = true)
+    }
+
+    /** Before the next draw, so what has just changed has been laid out. */
+    private fun seek(animate: Boolean) {
+        if (sought == null) return
+        OneShotPreDrawListener.add(this) {
+            val view = sought
+            if (view != null && view.isAttachedToWindow && opened && !closing && !dragging && !rising) moveTo(view, animate)
+        }
+        invalidate()
+    }
+
+    private fun moveTo(view: View, animate: Boolean) {
+        var top = 0
+        var at = view
+        while (at !== content) {
+            top += at.top
+            at = at.parent as? View ?: return
+        }
+        val from = SheetMotion.State(v, scroll.scrollY.toFloat())
+        val to = SheetMotion.reveal(
+            from,
+            top.toFloat(),
+            (top + view.height).toFloat(),
+            (gripHeight + pinned.height).toFloat(),
+            (footer?.height ?: 0).toFloat(),
+            geometry(),
+        )
+        rest = if (to.v >= full) SheetMotion.Stop.FULL else SheetMotion.Stop.OPEN
+        slide?.removeAllListeners()
+        slide?.cancel()
+        fun step(share: Float) {
+            v = from.v + (to.v - from.v) * share
+            scroll.scrollTo(0, (from.scroll + (to.scroll - from.scroll) * share).toInt())
+            apply()
+        }
+        if (!animate) return step(1f)
+        slide = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = SheetMotion.settleMs(maxOf(to.v - from.v, to.scroll - from.scroll), ui.density)
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { step(it.animatedValue as Float) }
+            start()
+        }
+    }
+
     private fun apply() {
         val open = minOf(openH, full)
         val shown = (v / maxOf(1f, open)).coerceIn(0f, 1f)
@@ -322,6 +390,7 @@ class DragSheet(
         footer?.alpha = solid
         fade.translationY = drop
         fade.alpha = solid
+        cue()
     }
 
     private fun geometry() = SheetMotion.Geometry(minOf(openH, full), full, maxOf(0f, content.height - full))
@@ -384,6 +453,7 @@ class DragSheet(
 
     private fun start(event: MotionEvent) {
         rising = false
+        sought = null
         slide?.removeAllListeners()
         slide?.cancel()
         // Stops a fling: the second call within the scroller's own gap aborts what the first began.

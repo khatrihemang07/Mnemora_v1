@@ -94,6 +94,7 @@ class MainSheet(private val ui: Ui, private val actions: MainActions) {
 
         sheet.pinned.addView(compact.view)
         sheet.onScrolled = { followScroll() }
+        fold.onUnfold = { sheet.reveal(fold.view) }
     }
 
     private fun followScroll() {
@@ -165,6 +166,12 @@ class MainSheet(private val ui: Ui, private val actions: MainActions) {
         setOnClickListener { onClick() }
     }
 
+    /** A closed Task's controls look off, as the app's. */
+    private fun enable(view: View, enabled: Boolean) {
+        view.isEnabled = enabled
+        view.alpha = if (enabled) 1f else DISABLED
+    }
+
     fun bind(data: SheetData) {
         glyph.removeAllViews()
         glyph.addView(SheetKit.listGlyph(ui, data.list.id, data.list.emoji), SheetKit.sized(ui, 20))
@@ -185,20 +192,24 @@ class MainSheet(private val ui: Ui, private val actions: MainActions) {
         whenTime.setTextColor(ink)
         whenTime.visibility = if (date.time == null) View.GONE else View.VISIBLE
         repeat.visibility = if (date.repeats) View.VISIBLE else View.GONE
-        whenRow.isEnabled = date.enabled
+        enable(whenRow, date.enabled)
 
         priorityRow.visibility = if (data.priority.showCard) View.VISIBLE else View.GONE
-        priorityRow.isEnabled = data.priority.enabled
+        enable(priorityRow, data.priority.enabled)
         flag.imageTintList = ColorStateList.valueOf(SheetKit.priorityColor(palette, data.priority.value))
         priorityName.text = data.priority.name
 
         notesChip.visibility = if (data.chips.notes) View.VISIBLE else View.GONE
         priorityChip.visibility = if (data.chips.priority) View.VISIBLE else View.GONE
-        priorityChip.isEnabled = data.priority.enabled
+        enable(priorityChip, data.priority.enabled)
         chips.visibility = if (data.chips.notes || data.chips.priority) View.VISIBLE else View.GONE
 
         fold.bind(data.comments)
         compact.bind(data, label)
         sheet.post { followScroll() }
+    }
+
+    private companion object {
+        const val DISABLED = 0.6f
     }
 }

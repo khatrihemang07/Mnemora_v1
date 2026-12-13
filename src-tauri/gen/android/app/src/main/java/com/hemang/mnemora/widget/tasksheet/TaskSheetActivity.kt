@@ -5,6 +5,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
@@ -13,6 +15,7 @@ import androidx.annotation.RequiresApi
 import androidx.lifecycle.Lifecycle
 import com.hemang.mnemora.R
 import com.hemang.mnemora.widget.DialogWindow
+import com.hemang.mnemora.widget.Look
 import com.hemang.mnemora.widget.Palette
 import com.hemang.mnemora.widget.WidgetConfigStore
 import com.hemang.mnemora.widget.WidgetRenderer
@@ -41,8 +44,11 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions {
     private var busy = false
     private var closing = false
 
-    /** A delete's toast, shown over home once the sheet is gone. */
+    /** The toast whose Undo goes on over home once the sheet is gone. */
     private var undoOverHome: Toast? = null
+
+    /** The last Undo offered in the sheet. */
+    private var offered: Toast? = null
 
     /** Writes not yet answered: the window stays until they are, so their Undo and errors arrive. */
     private var writing = 0
@@ -53,7 +59,7 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions {
     private var stopped = false
     private val ticks = TickQueue()
 
-    private inner class Screen(val ui: Ui) {
+    private inner class Screen(val ui: Ui, val light: Boolean) {
         val layers = SheetLayers(ui)
         val main = MainSheet(ui, this@TaskSheetActivity)
         val dialog = ChoiceDialog(layers)
@@ -61,7 +67,18 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions {
         val menus = MenuSheets(layers, this@TaskSheetActivity)
         val pickers = PickerSheets(layers)
         val comments = CommentsSheet(layers, ::sendComment, ::deleteComment)
-        val editView = EditTaskView(layers, session, dialog, left = { main.sheet.toOpeningHeight() }, store = ::store)
+        val editView = EditTaskView(
+            layers,
+            session,
+            dialog,
+            // Only this view puts the sheet's colour under the status bar: the rest is dimmed home.
+            entered = { DialogWindow.darkStatusIcons(window, light) },
+            left = {
+                DialogWindow.darkStatusIcons(window, false)
+                main.sheet.toOpeningHeight()
+            },
+            store = ::store,
+        )
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -122,9 +139,10 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions {
     private fun build(first: SheetData): Screen {
         WidgetConfigStore.rememberAppTheme(this, first.appTheme)
         val look = WidgetTheme.resolve(WidgetConfigStore.get(this, widgetId), first.appTheme, WidgetRenderer.phoneNight(this))
-        val built = Screen(Ui(this, Palette.from(this, look)))
+        val built = Screen(Ui(this, Palette.from(this, look)), look == Look.LIGHT)
         val layers = built.layers
         setContentView(layers.root)
+        DialogWindow.navigationBar(window, built.ui.palette.pop, built.light)
         layers.main.addView(built.main.sheet, FrameLayout.LayoutParams(MATCH, MATCH))
         layers.toasts.addView(built.toast, ToastBar.params())
         layers.follow { edges: ScreenEdges ->
@@ -187,6 +205,7 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions {
                     if (toast != null) undoOverHome = toast else reply.message?.let { say(it) }
                     dismiss()
                 } else if (toast != null) {
+                    offered = toast
                     screen?.toast?.show(toast.message) { write(SheetAction.Undo(toast.undo)) }
                 }
             }
@@ -327,6 +346,8 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions {
         closing = true
         val shown = screen
         if (shown == null) return leave()
+        // Closed with an Undo still up: it goes on over home.
+        if (undoOverHome == null && shown.toast.offersUndo) undoOverHome = offered
         shown.layers.menu.close()
         shown.editView.letGo()
         shown.comments.close()
@@ -336,6 +357,8 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions {
 
     private fun leave() {
         closed = true
+        // The window may wait for a write: nothing of the sheet's colour stays behind.
+        if (screen != null) DialogWindow.navigationBar(window, Color.TRANSPARENT, false)
         finishWhenAnswered()
     }
 
@@ -364,7 +387,8 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions {
     override fun copyLink() {
         val menu = data?.menu ?: return
         getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(menu.link, menu.link))
-        screen?.toast?.show(menu.linkCopied, null)
+        // From Android 13 the system confirms a copy itself.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) screen?.toast?.show(menu.linkCopied, null)
     }
 
     // --- Comments and Save ---------------------------------------------------------------------------

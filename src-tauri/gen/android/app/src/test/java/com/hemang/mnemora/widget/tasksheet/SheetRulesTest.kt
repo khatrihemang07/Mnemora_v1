@@ -17,6 +17,7 @@ class SheetRulesTest {
     fun aMenuIsAsTallAsItsContentUpTo62Percent() {
         assertEquals(300f, SheetRules.fitHeight(1000f, 300f), 0.01f)
         assertEquals(620f, SheetRules.fitHeight(1000f, 900f), 0.01f)
+        assertEquals(850f, SheetRules.fitHeight(1000f, 900f, SheetRules.MENU_SHARE), 0.01f)
     }
 
     @Test

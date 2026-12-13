@@ -72,8 +72,8 @@ class SheetLayers(val ui: Ui) {
         }
     }
 
-    /** A dimmed sheet as tall as its content, up to the app's share of the screen. */
-    fun fitted(build: (content: android.widget.LinearLayout, close: () -> Unit) -> Unit): Panel {
+    /** A dimmed sheet as tall as its content, up to [share] of the screen; past that it scrolls. */
+    fun fitted(share: Float = SheetRules.FIT_SHARE, build: (content: android.widget.LinearLayout, close: () -> Unit) -> Unit): Panel {
         var panel: Panel? = null
         val sheet = DragSheet(ui, footer = null, dimmed = true) { panel?.close() }
         sheet.fitsContent = true
@@ -81,7 +81,7 @@ class SheetLayers(val ui: Ui) {
         panel = made
         build(sheet.content) { made.close() }
         sheet.content.addView(android.view.View(ui.context), android.widget.LinearLayout.LayoutParams(MATCH_PARENT, ui.dp(12)))
-        made.show { screen -> SheetRules.fitHeight(screen, sheet.content.height.toFloat()) }
+        made.show { screen -> SheetRules.fitHeight(screen, sheet.content.height.toFloat(), share) }
         return made
     }
 }

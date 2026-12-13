@@ -60,7 +60,10 @@ class PickerSheets(private val layers: SheetLayers) {
                     background = ui.pressable(face, 12)
                     val flag = if (option.value == 4) R.drawable.qa_flag else R.drawable.qa_flag_fill
                     addView(SheetKit.icon(ui, flag, color), SheetKit.sized(ui, 24))
-                    addView(ui.text(option.tile, 14f, palette.ink).apply { setPadding(0, ui.dp(8), 0, 0) })
+                    addView(
+                        ui.text(option.tile, 14f, palette.ink).apply { setPadding(0, ui.dp(8), 0, 0) },
+                        LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT),
+                    )
                     contentDescription = option.name
                     isSelected = option.current
                     setOnClickListener {

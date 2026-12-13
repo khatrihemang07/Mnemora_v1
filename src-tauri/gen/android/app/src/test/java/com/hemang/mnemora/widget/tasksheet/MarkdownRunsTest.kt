@@ -37,6 +37,14 @@ class MarkdownRunsTest {
     }
 
     @Test
+    fun aBlockThatFollowsAnotherHasAirAboveIt() {
+        val item = ListItem(null, listOf(p(text("a"))))
+        val rich = MarkdownRuns.blocks(listOf(p(text("one")), Block.ListBlock(false, 1, listOf(item, item)), p(text("two"))))
+        assertEquals("one\na\na\ntwo", rich.text)
+        assertEquals(listOf(4, 8), rich.spans.filter { it.style == Style.Gap }.map { it.start })
+    }
+
+    @Test
     fun aChecklistLineCarriesItsSourceLineAndItsMarker() {
         val list = Block.ListBlock(
             ordered = false,

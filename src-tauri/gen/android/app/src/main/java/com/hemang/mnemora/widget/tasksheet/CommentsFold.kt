@@ -13,6 +13,9 @@ import com.hemang.mnemora.widget.quickadd.Ui
  * asks for the Comments sheet, with the cursor in the composer when true.
  */
 class CommentsFold(private val ui: Ui, private val onOpen: (focus: Boolean) -> Unit) {
+    /** Told when the newest Comment has just unfolded. */
+    var onUnfold: () -> Unit = {}
+
     private var open = false
     private var comments = Comments(0, false, emptyList())
 
@@ -62,6 +65,7 @@ class CommentsFold(private val ui: Ui, private val onOpen: (focus: Boolean) -> U
             FoldTap.FOLD -> open = false
         }
         draw()
+        if (open) onUnfold()
     }
 
     fun bind(next: Comments) {

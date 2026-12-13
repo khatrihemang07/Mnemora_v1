@@ -1,6 +1,7 @@
 package com.hemang.mnemora.widget.tasksheet
 
 import android.annotation.SuppressLint
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -12,12 +13,19 @@ import com.hemang.mnemora.widget.quickadd.Ui
 import kotlin.math.abs
 
 /**
- * The app's toast: one line, with Undo when there is something to take back. It stays 5 s with
+ * The app's toast: two lines at most, with Undo when there is something to take back. It stays 5 s with
  * Undo and 2 s without, and swipes away sideways.
  */
 @SuppressLint("ViewConstructor")
 class ToastBar(private val ui: Ui, private val gone: () -> Unit = {}) : LinearLayout(ui.context) {
-    private val message = ui.oneLine(ui.text("", 14f, ui.palette.ink))
+    private val message = ui.text("", 14f, ui.palette.ink).apply {
+        maxLines = 2
+        ellipsize = TextUtils.TruncateAt.END
+    }
+
+    /** An Undo is on offer: not pressed, swiped away or timed out. */
+    var offersUndo = false
+        private set
     private val undo = ui.text(ui.context.getString(R.string.widget_sheet_undo), 14f, ui.palette.todo, bold = true).apply {
         gravity = Gravity.CENTER
         minHeight = ui.dp(48)
@@ -42,6 +50,7 @@ class ToastBar(private val ui: Ui, private val gone: () -> Unit = {}) : LinearLa
     fun show(words: String, onUndo: (() -> Unit)?) {
         removeCallbacks(later)
         message.text = words
+        offersUndo = onUndo != null
         undo.visibility = if (onUndo == null) View.GONE else View.VISIBLE
         undo.setOnClickListener {
             hide()
@@ -60,6 +69,7 @@ class ToastBar(private val ui: Ui, private val gone: () -> Unit = {}) : LinearLa
 
     fun hide() {
         removeCallbacks(later)
+        offersUndo = false
         animate().alpha(0f).setDuration(MOVE_MS).withEndAction {
             visibility = View.GONE
             gone()

@@ -24,7 +24,7 @@ class MenuSheets(private val layers: SheetLayers, private val actions: MenuActio
     private val palette = ui.palette
 
     fun menu(data: SheetData) {
-        layers.fitted { content, close ->
+        layers.fitted(SheetRules.MENU_SHARE) { content, close ->
             fun row(icon: Int, label: String, ink: Int = palette.ink, iconInk: Int = palette.muted, run: () -> Unit) =
                 content.addView(
                     SheetKit.menuRow(ui, icon, label, ink, iconInk) {

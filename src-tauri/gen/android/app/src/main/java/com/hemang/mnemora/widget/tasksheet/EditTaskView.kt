@@ -36,6 +36,8 @@ class EditTaskView(
     private val layers: SheetLayers,
     private val session: SheetSession,
     private val dialog: ChoiceDialog,
+    /** The view now covers the screen. */
+    private val entered: () -> Unit,
     /** The view has gone: the sheet under it is at part height again. */
     private val left: () -> Unit,
     /** Stores the fields; `done(true)` once stored. */
@@ -127,6 +129,7 @@ class EditTaskView(
         build(o, data)
         layers.edit.addView(o.view, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         layers.follow(o.follower)
+        entered()
         layers.back.push(LayerKind.EDIT, this, keep = true) { back() }
         o.view.alpha = 0f
         o.view.translationY = ui.dp(24).toFloat()

@@ -70,4 +70,24 @@ class SheetMotionTest {
         assertEquals(280L, SheetMotion.settleMs(2000f, density = 1f))
         assertEquals(200L, SheetMotion.settleMs(600f, density = 3f))
     }
+
+    @Test
+    fun revealingRaisesTheSheetThenScrolls() {
+        val g = SheetMotion.Geometry(openH = 600f, full = 900f, maxScroll = 500f)
+        // Already in view: nothing moves.
+        assertEquals(SheetMotion.State(600f, 0f), SheetMotion.reveal(SheetMotion.State(600f, 0f), 300f, 400f, 20f, 100f, g))
+        // 200 under the footer: the sheet rises by it.
+        assertEquals(SheetMotion.State(800f, 0f), SheetMotion.reveal(SheetMotion.State(600f, 0f), 600f, 700f, 20f, 100f, g))
+        // Further than full reaches: the content scrolls the rest.
+        assertEquals(SheetMotion.State(900f, 200f), SheetMotion.reveal(SheetMotion.State(600f, 0f), 900f, 1000f, 20f, 100f, g))
+    }
+
+    @Test
+    fun revealingKeepsTheTopClearOfWhatIsPinned() {
+        val g = SheetMotion.Geometry(openH = 900f, full = 900f, maxScroll = 2000f)
+        // Scrolled past it: back up until its top is under the heading.
+        assertEquals(SheetMotion.State(900f, 80f), SheetMotion.reveal(SheetMotion.State(900f, 600f), 200f, 300f, 120f, 100f, g))
+        // Too tall to show whole: its top stays.
+        assertEquals(SheetMotion.State(900f, 880f), SheetMotion.reveal(SheetMotion.State(900f, 0f), 1000f, 2200f, 120f, 100f, g))
+    }
 }

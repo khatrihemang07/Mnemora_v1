@@ -12,10 +12,12 @@ import android.text.StaticLayout
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.widget.TextView
 import android.widget.Toast
 import com.hemang.mnemora.R
 import com.hemang.mnemora.widget.quickadd.Ui
+import kotlin.math.abs
 
 /**
  * Rendered Markdown in the content font. A tap on a link opens it, on a Checklist box ticks it
@@ -28,6 +30,11 @@ class RichTextView(private val ui: Ui, sp: Float, lineSpacing: Float = 1.25f) : 
 
     private var tapX = 0f
     private var tapY = 0f
+    private var downX = 0f
+    private var downY = 0f
+
+    /** The finger came down with nothing selected: a tap then is not one that clears a selection. */
+    private var freshTap = false
     private val dots = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = ui.density
@@ -42,7 +49,8 @@ class RichTextView(private val ui: Ui, sp: Float, lineSpacing: Float = 1.25f) : 
         includeFontPadding = false
         setLineSpacing(0f, lineSpacing)
         highlightColor = 0
-        setOnClickListener { tapped() }
+        // Selectable text spends its first tap on taking focus: its taps are read from the touch.
+        setOnClickListener { if (!isTextSelectable) tapped() }
     }
 
     fun show(rich: RichText) {
@@ -65,10 +73,22 @@ class RichTextView(private val ui: Ui, sp: Float, lineSpacing: Float = 1.25f) : 
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            downX = event.x
+            downY = event.y
+            freshTap = !hasSelection()
+        }
         tapX = event.x
         tapY = event.y
-        return super.onTouchEvent(event)
+        val handled = super.onTouchEvent(event)
+        if (event.actionMasked == MotionEvent.ACTION_UP && isTextSelectable && freshTap && still(event)) tapped()
+        return handled
     }
+
+    /** Lifted before a long press and without having moved: a tap. */
+    private fun still(up: MotionEvent): Boolean =
+        up.eventTime - up.downTime < ViewConfiguration.getLongPressTimeout() &&
+            maxOf(abs(up.x - downX), abs(up.y - downY)) <= ViewConfiguration.get(context).scaledTouchSlop
 
     private fun tapped() {
         // A long press that selected words is not a tap.

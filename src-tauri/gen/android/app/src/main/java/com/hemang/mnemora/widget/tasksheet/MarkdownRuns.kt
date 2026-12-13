@@ -16,6 +16,9 @@ sealed interface Style {
 
     data object Quote : Style
 
+    /** The first line of a block that follows another: air above it. */
+    data object Gap : Style
+
     /** A divider: its stretch is one space, drawn as a line across. */
     data object Divider : Style
 
@@ -77,7 +80,12 @@ object MarkdownRuns {
         }
 
         fun blocks(list: List<Block>, depth: Int) {
-            for (block in list) block(block, depth)
+            list.forEachIndexed { i, block ->
+                // Where the block's words start, after the break it writes.
+                val start = if (text.isEmpty()) 0 else text.length + 1
+                block(block, depth)
+                if (i > 0 && text.length > start) spans.add(Span(start, start + 1, Style.Gap))
+            }
         }
 
         private fun block(block: Block, depth: Int) {

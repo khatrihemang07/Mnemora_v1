@@ -12,7 +12,10 @@ data class Parting(val toast: Toast? = null, val words: String? = null, val fail
 object SheetRules {
     private const val OPEN_SHARE = 0.64f
     private const val COMMENTS_SHARE = 0.8f
-    private const val FIT_SHARE = 0.62f
+    const val FIT_SHARE = 0.62f
+
+    /** The ⋯ menu of a repeating Task is long: it may stand taller, so Delete is not cut. */
+    const val MENU_SHARE = 0.85f
 
     /** The app's composer limit. */
     const val COMMENT_LIMIT = 5000
@@ -21,8 +24,8 @@ object SheetRules {
 
     fun commentsHeight(screen: Float): Float = COMMENTS_SHARE * screen
 
-    /** A menu or picker: as tall as its content, at most 62% of the screen. */
-    fun fitHeight(screen: Float, content: Float): Float = minOf(content, FIT_SHARE * screen)
+    /** A menu or picker: as tall as its content, at most [share] of the screen. */
+    fun fitHeight(screen: Float, content: Float, share: Float = FIT_SHARE): Float = minOf(content, share * screen)
 
     /**
      * Whether the compact bar shows: the sheet's content has scrolled so far that the title card,

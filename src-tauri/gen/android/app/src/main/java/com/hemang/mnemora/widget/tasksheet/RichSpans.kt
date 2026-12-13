@@ -12,6 +12,7 @@ import android.text.style.BackgroundColorSpan
 import android.text.style.ForegroundColorSpan
 import android.text.style.LeadingMarginSpan
 import android.text.style.LineBackgroundSpan
+import android.text.style.LineHeightSpan
 import android.text.style.RelativeSizeSpan
 import android.text.style.StrikethroughSpan
 import android.text.style.StyleSpan
@@ -25,6 +26,7 @@ object RichSpans {
     private const val MARKER_DP = 26
     private const val NEST_DP = 22
     private const val QUOTE_DP = 14
+    private const val GAP_DP = 7
 
     fun of(ui: Ui, rich: RichText): SpannableString {
         val palette = ui.palette
@@ -44,6 +46,7 @@ object RichSpans {
                     set(Bar(Palette.withAlpha(palette.ink, 0.25f), ui.dp(3), ui.dp(QUOTE_DP)), span)
                     set(ForegroundColorSpan(palette.muted), span)
                 }
+                Style.Gap -> set(Air(ui.dp(GAP_DP)), span)
                 Style.Divider -> set(Line(palette.lineStrong, ui.dp(1).toFloat()), span)
                 // Drawn by the view, under the words.
                 Style.Understood -> set(Understood(), span)
@@ -142,6 +145,14 @@ object RichSpans {
         ) {
             val paint = Paint().apply { color = this@Bar.color }
             c.drawRect(x.toFloat(), top.toFloat(), (x + width).toFloat(), bottom.toFloat(), paint)
+        }
+    }
+
+    private class Air(private val height: Int) : LineHeightSpan {
+        override fun chooseHeight(text: CharSequence, start: Int, end: Int, spanstartv: Int, lineHeight: Int, fm: Paint.FontMetricsInt) {
+            if (!starts(text, start, this)) return
+            fm.ascent -= height
+            fm.top -= height
         }
     }
 

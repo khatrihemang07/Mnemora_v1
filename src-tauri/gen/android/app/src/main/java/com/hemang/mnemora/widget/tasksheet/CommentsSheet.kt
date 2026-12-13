@@ -60,7 +60,10 @@ class CommentsSheet(
 
     fun restore(data: SheetData, draft: CommentDraft) {
         open(data, focus = true)
-        opening?.composer?.restore(draft, data.comments.list.firstOrNull { it.id == draft.editingId })
+        val o = opening ?: return
+        val edited = data.comments.list.indexOfFirst { it.id == draft.editingId }
+        o.composer.restore(draft, data.comments.list.getOrNull(edited))
+        if (edited >= 0) o.sheet.reveal(o.cards.getChildAt(edited))
     }
 
     private fun build(o: Opening) {
@@ -120,12 +123,13 @@ class CommentsSheet(
         }
     }
 
-    private fun card(o: Opening, comment: Comment) = SheetKit.card(ui, LinearLayout.VERTICAL).apply {
+    private fun card(o: Opening, comment: Comment): LinearLayout = SheetKit.card(ui, LinearLayout.VERTICAL).apply {
+        val card = this
         setPadding(ui.dp(16), ui.dp(2), ui.dp(6), ui.dp(2))
         val top = LinearLayout(ui.context).apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(SheetKit.muted(ui, comment.stamp, 13f), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-            val more = SheetKit.iconButton(ui, R.drawable.qa_ellipsis, palette.muted, ui.context.getString(R.string.widget_sheet_comment_actions)) { actions(o, comment) }
+            val more = SheetKit.iconButton(ui, R.drawable.qa_ellipsis, palette.muted, ui.context.getString(R.string.widget_sheet_comment_actions)) { actions(o, comment, card) }
             addView(more, SheetKit.sized(ui, 44))
         }
         addView(top, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
@@ -137,13 +141,14 @@ class CommentsSheet(
         addView(body, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { setMargins(0, 0, ui.dp(10), ui.dp(12)) })
     }
 
-    private fun actions(o: Opening, comment: Comment) {
+    private fun actions(o: Opening, comment: Comment, card: View) {
         ui.hideKeyboard(o.composer.input)
         layers.fitted { content, close ->
             content.addView(
                 SheetKit.menuRow(ui, R.drawable.qa_pencil, ui.context.getString(R.string.widget_sheet_edit)) {
                     close()
                     o.composer.startEdit(comment)
+                    o.sheet.reveal(card)
                 },
             )
             content.addView(

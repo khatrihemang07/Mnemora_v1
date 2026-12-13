@@ -113,7 +113,7 @@ class Composer(private val ui: Ui, private val send: (body: String, editing: Com
 
     private fun shape() {
         val tall = input.hasFocus() || draft.isNotEmpty()
-        val ring = if (input.hasFocus()) Palette.withAlpha(palette.accent, 0.6f) else null
+        val ring = if (input.hasFocus()) Palette.withAlpha(palette.accent, RING) else null
         box.background = ui.round(palette.active, if (tall) 26 else 28, ring, 2f)
         box.minimumHeight = if (tall) ui.dp(112) else 0
         sendRow.visibility = if (tall) View.VISIBLE else View.GONE
@@ -160,5 +160,10 @@ class Composer(private val ui: Ui, private val send: (body: String, editing: Com
     /** The Comment being edited is gone. */
     fun dropIfGone(ids: Set<String>) {
         if (editing != null && editing?.id !in ids) cancelEdit()
+    }
+
+    private companion object {
+        /** The app's `--ring`: the accent, see-through. */
+        const val RING = 0.35f
     }
 }
