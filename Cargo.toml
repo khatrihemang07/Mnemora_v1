@@ -64,6 +64,9 @@ similar = { version = "=2.7.0", default-features = false }
 # feature: ring provider and the bundled Mozilla roots, the stack already in the tree (no OpenSSL,
 # no native TLS, no default gzip or cookie code). Pinned exactly.
 ureq = { version = "=3.3.0", default-features = false, features = ["rustls"] }
+# The Todo widget's native Task sheet draws Markdown from a render model built in Rust (ADR 0014):
+# a CommonMark parser with source offsets. No default features: no HTML output, no CLI.
+pulldown-cmark = { version = "=0.13.0", default-features = false }
 # JNI glue for the Todo widget (ADR 0014); Android only.
 jni = "=0.21.1"
 
