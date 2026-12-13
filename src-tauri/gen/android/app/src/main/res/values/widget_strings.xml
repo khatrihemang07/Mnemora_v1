@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="add_task_shortcut_label">Add task</string>
     <string name="widget_description">Today\'s Tasks from Mnemora, on your home screen.</string>
     <string name="widget_not_set_up_title">Open Mnemora once</string>
     <string name="widget_not_set_up_line">to set up your Todo widget</string>

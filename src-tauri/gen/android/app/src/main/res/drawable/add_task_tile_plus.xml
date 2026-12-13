@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adaptive icon foreground of the "Add task" shortcut in the pinned tile: a small thin plus in the Todo hue. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M44,54H64M54,44V64"
+        android:strokeColor="@color/widget_light_todo"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round" />
+</vector>

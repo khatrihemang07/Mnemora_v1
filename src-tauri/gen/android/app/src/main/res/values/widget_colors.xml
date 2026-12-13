@@ -12,5 +12,8 @@
     <color name="widget_accent">@color/widget_light_accent</color>
     <color name="widget_todo">@color/widget_light_todo</color>
     <color name="widget_on_todo">@color/widget_light_on_todo</color>
+    <!-- The "Add task" shortcut icons, the same in light and dark (a launcher keeps the pinned one). -->
+    <color name="add_task_icon_fill">#FFE5E5E5</color>
+    <color name="add_task_icon_picker_plus">#FF000000</color>
     <color name="widget_sandbox_tag_text">#FF1D1712</color>
 </resources>
