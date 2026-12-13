@@ -3,10 +3,7 @@ package com.hemang.mnemora.widget
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.graphics.Color
@@ -14,11 +11,9 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.annotation.RequiresApi
-import androidx.core.view.WindowCompat
 import com.hemang.mnemora.R
 
 /**
@@ -45,9 +40,7 @@ class StepsDialogActivity : ComponentActivity() {
         val config = WidgetConfigStore.get(this, widgetId)
         val look = WidgetTheme.resolve(config, WidgetConfigStore.appTheme(this), WidgetRenderer.phoneNight(this))
         val palette = Palette.from(this, look)
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        // No grey band behind the navigation bar: the dim reaches the screen's edge.
-        window.isNavigationBarContrastEnforced = false
+        DialogWindow.edgeToEdge(window)
         onBackPressedDispatcher.addCallback(
             this,
             object : OnBackPressedCallback(true) {
@@ -55,29 +48,18 @@ class StepsDialogActivity : ComponentActivity() {
             },
         )
 
-        fun dp(v: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()
-        fun text(value: String, sp: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
-            this.text = value
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
-            setTextColor(color)
-            if (bold) typeface = Typeface.DEFAULT_BOLD
-        }
-
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = GradientDrawable().apply {
-                setColor(palette.background)
-                cornerRadius = dp(24).toFloat()
-            }
-            setPadding(dp(20), dp(20), dp(20), dp(12))
+        val views = DialogViews(this, palette)
+        val card = views.card(CORNER_DP, palette.background).apply {
+            setPadding(views.dp(20), views.dp(20), views.dp(20), views.dp(12))
         }
         val heading = if (count == 1) getString(R.string.widget_steps_one) else getString(R.string.widget_steps_many, count)
-        card.addView(text(heading, 18f, palette.ink, bold = true))
+        card.addView(views.text(heading, 18f, palette.ink, bold = true))
         card.addView(
-            text(getString(R.string.widget_steps_line, title), 13f, palette.muted).apply { setPadding(0, dp(6), 0, dp(14)) },
+            views.text(getString(R.string.widget_steps_line, title), 13f, palette.muted)
+                .apply { setPadding(0, views.dp(6), 0, views.dp(14)) },
         )
-        fun action(label: Int, run: () -> Unit) = text(getString(label), 13.5f, palette.todo, bold = true).apply {
-            setPadding(dp(10), dp(10), dp(10), dp(10))
+        fun action(label: Int, run: () -> Unit) = views.text(getString(label), 13.5f, palette.todo, bold = true).apply {
+            setPadding(views.dp(10), views.dp(10), views.dp(10), views.dp(10))
             gravity = Gravity.END
             isClickable = true
             setOnClickListener { run() }
@@ -90,12 +72,11 @@ class StepsDialogActivity : ComponentActivity() {
         val root = FrameLayout(this)
         root.addView(scrim, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         root.addView(card, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.CENTER).apply {
-            marginStart = dp(20)
-            marginEnd = dp(20)
+            marginStart = views.dp(20)
+            marginEnd = views.dp(20)
         })
         // A tap outside the card is Cancel.
         scrim.setOnClickListener { close() }
-        card.isClickable = true
         setContentView(root)
         this.scrim = scrim
         this.card = card
@@ -129,12 +110,15 @@ class StepsDialogActivity : ComponentActivity() {
     }
 
     companion object {
+        private const val CORNER_DP = 24
         private const val EXTRA_TASK_ID = "task_id"
         private const val EXTRA_TITLE = "title"
         private const val EXTRA_COUNT = "count"
 
         fun intent(context: Context, question: TickReply.OpenSteps, widgetId: Int): Intent =
             Intent(context, StepsDialogActivity::class.java)
+                // Never bring forward a question left open for another Task.
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
                 .putExtra(EXTRA_TASK_ID, question.taskId)
                 .putExtra(EXTRA_TITLE, question.title)
                 .putExtra(EXTRA_COUNT, question.count)

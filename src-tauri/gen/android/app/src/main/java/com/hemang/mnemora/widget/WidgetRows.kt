@@ -155,7 +155,7 @@ class WidgetRows(
         val tone = date?.tone ?: DateTone.NORMAL
         show(views, R.id.row_date_icon, date != null)
         show(views, R.id.row_date, date != null)
-        val timeOnly = date != null && RowFacts.isTimeOnly(date.text)
+        val timeOnly = date?.timeOnly == true
         views.setImageViewResource(R.id.row_date_icon, if (timeOnly) R.drawable.widget_clock else R.drawable.qa_calendar)
         views.setTextViewText(R.id.row_date, date?.text.orEmpty())
         size(views, R.id.row_date, META_SP)

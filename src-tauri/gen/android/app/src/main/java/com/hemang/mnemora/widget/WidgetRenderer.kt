@@ -100,8 +100,7 @@ object WidgetRenderer {
 
     /** Opens the settings screen for one widget (a deleted List's card). */
     private fun setupIntent(context: Context, appWidgetId: Int): PendingIntent {
-        val intent = Intent(context, WidgetSetupActivity::class.java)
-            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+        val intent = WidgetSetupActivity.intent(context, appWidgetId)
         // The widget id is the request code: each widget gets its own PendingIntent.
         return PendingIntent.getActivity(
             context, appWidgetId, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,

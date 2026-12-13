@@ -352,11 +352,13 @@ class WidgetSetupActivity : ComponentActivity() {
     }
 
     companion object {
-        /** The settings of the widget [appWidgetId], as the view picker opens them. */
+        /** The settings of the widget [appWidgetId], as the view picker and a widget's card open them. */
         fun intent(context: Context, appWidgetId: Int): Intent =
             Intent(context, WidgetSetupActivity::class.java)
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                // Intents that differ only in extras share a task: clear it, or another widget's
+                // leftover screen comes forward.
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
 
         private const val STATE_CONFIG = "config"
         private const val STATE_DIALOG = "dialog"

@@ -12,7 +12,7 @@ class ReplyParserTest {
          "groups":[
            {"heading":"Overdue","tone":"overdue","rows":[
              {"id":"a","title":"Renew passport","ring":"p2","overdue":true,
-              "date":{"text":"Mon","tone":"overdue"},"repeats":true,"has_notes":true,"comments":3,
+              "date":{"text":"Mon","tone":"overdue","time_only":false},"repeats":true,"has_notes":true,"comments":3,
               "list":{"name":"Home","emoji":"🏠","inbox":false}}]},
            {"heading":"Saturday, 12 Dec • Today","tone":"normal","rows":[
              {"id":"b","title":"Call mum","ring":"none","overdue":false,"date":null,"repeats":false,
@@ -40,6 +40,13 @@ class ReplyParserTest {
         assertNull(plain.date)
         assertFalse(plain.repeats)
         assertEquals(RowList("Inbox", null, true), plain.list)
+    }
+
+    @Test
+    fun aDateSaysWhetherItIsATimeAlone() {
+        val timed = ok.replace(""""text":"Mon","tone":"overdue","time_only":false""", """"text":"09:30","tone":"overdue","time_only":true""")
+        val snapshot = (ReplyParser.parse(timed) as Reply.Ok).snapshot
+        assertEquals(RowDate("09:30", DateTone.OVERDUE, timeOnly = true), snapshot.groups[0].rows[0].date)
     }
 
     @Test

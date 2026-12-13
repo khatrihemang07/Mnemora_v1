@@ -460,7 +460,8 @@ fn the_date_line_is_worded_and_toned_as_the_apps_task_rows() {
             .unwrap_or_else(|| panic!("no {title}"))["date"]
             .clone()
     };
-    let date = |text: &str, tone: &str| json!({ "text": text, "tone": tone });
+    let date = |text: &str, tone: &str| json!({ "text": text, "tone": tone, "time_only": false });
+    let time = |text: &str, tone: &str| json!({ "text": text, "tone": tone, "time_only": true });
 
     // All groups by List, so every row says its own day.
     let all = view(&bridge, "all");
@@ -479,8 +480,8 @@ fn the_date_line_is_worded_and_toned_as_the_apps_task_rows() {
     // Under the "Today" heading only the time is left to say.
     let today = view(&bridge, "today");
     assert_eq!(line(&today, "today"), Value::Null);
-    assert_eq!(line(&today, "later today"), date("18:00", "normal"));
-    assert_eq!(line(&today, "passed today"), date("09:30", "overdue"));
+    assert_eq!(line(&today, "later today"), time("18:00", "normal"));
+    assert_eq!(line(&today, "passed today"), time("09:30", "overdue"));
     assert_eq!(line(&today, "old"), date("9 Oct", "overdue"));
 }
 

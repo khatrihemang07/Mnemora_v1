@@ -16,7 +16,7 @@ import android.widget.RadioButton
 import android.widget.TextView
 import com.hemang.mnemora.R
 
-/** The pieces the view picker and the settings screen's dialogs are built from, in one palette. */
+/** The pieces the Todo widget's dialogs are built from, in one palette. */
 class DialogViews(private val context: Context, val palette: Palette) {
     /** A dialog's surface: a shade lifted off the screen's. */
     val surface: Int = Palette.blend(palette.ink, palette.card, 0.04f)
@@ -45,10 +45,10 @@ class DialogViews(private val context: Context, val palette: Palette) {
         }
     }
 
-    fun card(radiusDp: Int) = LinearLayout(context).apply {
+    fun card(radiusDp: Int, fill: Int = surface) = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         background = GradientDrawable().apply {
-            setColor(surface)
+            setColor(fill)
             cornerRadius = dp(radiusDp).toFloat()
         }
         // Taps inside are the dialog's own, never the dim around it.

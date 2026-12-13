@@ -21,8 +21,8 @@ enum class DateTone(val key: String) {
     }
 }
 
-/** The date on a row's second line, already worded. */
-data class RowDate(val text: String, val tone: DateTone)
+/** The date on a row's second line, already worded. [timeOnly]: a time with no day beside it. */
+data class RowDate(val text: String, val tone: DateTone, val timeOnly: Boolean = false)
 
 /** The List a row sits in, shown where the view is not that List. */
 data class RowList(val name: String, val emoji: String?, val inbox: Boolean)
@@ -168,7 +168,7 @@ object ReplyParser {
         title = o.getString("title"),
         ring = o.getString("ring"),
         overdue = o.getBoolean("overdue"),
-        date = o.optJSONObject("date")?.let { RowDate(it.getString("text"), DateTone.of(it.getString("tone"))) },
+        date = o.optJSONObject("date")?.let { RowDate(it.getString("text"), DateTone.of(it.getString("tone")), it.getBoolean("time_only")) },
         repeats = o.getBoolean("repeats"),
         hasNotes = o.getBoolean("has_notes"),
         comments = o.getInt("comments"),

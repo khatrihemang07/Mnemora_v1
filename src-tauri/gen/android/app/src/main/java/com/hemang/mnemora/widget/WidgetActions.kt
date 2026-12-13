@@ -20,8 +20,9 @@ object WidgetActions {
 
     /**
      * Ticks the Task [id]. [tickSteps] answers its open steps (null asks first). The row is struck
-     * before the write when nothing can stop it ([TickedRows.canMark]); either way every Todo widget
-     * is redrawn afterwards with the row where it was, for [TickedRows.DURATION_MS].
+     * before the write when nothing can stop it ([TickedRows.toStrike]); otherwise nothing is kept
+     * until the write says it is done. Either way every Todo widget is redrawn afterwards with the
+     * row where it was, for [TickedRows.DURATION_MS].
      */
     fun complete(context: Context, id: String, tickSteps: Boolean?): TickReply {
         val now = System.currentTimeMillis()
@@ -31,11 +32,12 @@ object WidgetActions {
         var rows = TickedRows.live(TickedStore.all(context), id, now)
         var struck = rows.isNotEmpty()
         if (!struck) {
-            // Read where the row is before the database lets it go, and keep it before the write:
-            // the app's own change signal may redraw while the write is still going.
+            // Read where the row is before the database lets it go. A row that is sure to go is kept
+            // before the write: the app's own change signal may redraw while the write is still going.
             rows = capture(context, id, now) { SnapshotCache.get(it) ?: read(context, it, now) }
-            struck = TickedRows.canMark(rows, tickSteps)
-            strike(context, rows.map { it.startedAt(now, TickedRows.DIALOG_GRACE_MS) }, draw = struck)
+            val ahead = TickedRows.toStrike(rows, tickSteps, now)
+            struck = ahead.isNotEmpty()
+            strike(context, ahead)
         }
         val reply = ReplyParser.parseTick(
             WidgetBridge.call(context, WidgetRequests.complete(id, tickSteps, now, ZoneId.systemDefault())),
@@ -46,11 +48,13 @@ object WidgetActions {
             WidgetUpdater.redrawNow(context)
             return reply
         }
-        val done = rows.map { it.copy(done = true) }
+        // A row that had to wait for the answer starts its time now, however long the write took.
+        val answeredAt = System.currentTimeMillis()
+        val done = rows.map { (if (struck) it else it.startedAt(answeredAt)).copy(done = true) }
         TickedStore.put(context, done)
         WidgetUpdater.redrawNow(context)
         lightTick(context)
-        // A row that had to wait for the answer has its time from when it is drawn struck.
+        // And counts it from when it is drawn struck.
         if (!struck) {
             val drawnAt = System.currentTimeMillis()
             TickedStore.put(context, done.map { it.startedAt(drawnAt) })
@@ -66,16 +70,15 @@ object WidgetActions {
     fun mark(context: Context, id: String, tickSteps: Boolean) {
         val now = System.currentTimeMillis()
         val rows = capture(context, id, now) { SnapshotCache.get(it) }
-        if (!TickedRows.canMark(rows, tickSteps)) return
-        strike(context, rows.map { it.startedAt(now, TickedRows.DIALOG_GRACE_MS) }, draw = true)
+        strike(context, TickedRows.toStrike(rows, tickSteps, now))
     }
 
-    private fun strike(context: Context, rows: List<TickedRow>, draw: Boolean) {
+    private fun strike(context: Context, rows: List<TickedRow>) {
         if (rows.isEmpty()) return
         TickedStore.put(context, rows)
         // Armed before the write too: a process that dies now must not leave the row struck.
         WidgetJobs.armExpiry(context)
-        if (draw) WidgetUpdater.drawCached(context, rows.map { it.view }.toSet())
+        WidgetUpdater.drawCached(context, rows.map { it.view }.toSet())
     }
 
     private fun read(context: Context, view: String, now: Long): Snapshot? {

@@ -135,7 +135,7 @@ class TickedRowsTest {
                     "Today", Tone.NORMAL,
                     listOf(
                         TaskRow("a", "A", "p1", true, RowDate("Today", DateTone.TODAY), true, true, 2, RowList("Home", "🏠", false)),
-                        row("b"),
+                        row("b").copy(date = RowDate("09:30", DateTone.NORMAL, timeOnly = true)),
                     ),
                 ),
             ),
@@ -170,5 +170,16 @@ class TickedRowsTest {
         assertTrue(TickedRows.canMark(noted, true))
         assertTrue(TickedRows.canMark(noted, false))
         assertFalse(TickedRows.canMark(emptyList(), true))
+    }
+
+    @Test
+    fun nothingIsKeptAheadOfTheWriteWhileTheTaskMayStillAsk() {
+        val plain = listOf(tick(snapshot("a"), "a"))
+        val noted = plain.map { it.copy(row = it.row.copy(hasNotes = true)) }
+        // Kept rows show on any redraw, so a Task that may ask about open steps keeps none.
+        assertTrue(TickedRows.toStrike(noted, null, now).isEmpty())
+        val kept = plain.map { it.startedAt(now, TickedRows.DIALOG_GRACE_MS) }
+        assertEquals(kept, TickedRows.toStrike(plain, null, now))
+        assertEquals(1, TickedRows.toStrike(noted, false, now).size)
     }
 }

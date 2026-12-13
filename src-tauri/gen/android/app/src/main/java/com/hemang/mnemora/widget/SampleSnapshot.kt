@@ -24,9 +24,9 @@ object SampleSnapshot {
             Group(
                 "Today", Tone.NORMAL,
                 listOf(
-                    TaskRow("sample-2", "Stand-up notes", "none", false, date = RowDate("09:30", DateTone.NORMAL), hasNotes = true, list = inbox),
+                    TaskRow("sample-2", "Stand-up notes", "none", false, date = RowDate("09:30", DateTone.NORMAL, timeOnly = true), hasNotes = true, list = inbox),
                     TaskRow("sample-3", "Pay electricity bill", "p1", false, repeats = true, list = home),
-                    TaskRow("sample-4", "Call mum", "p3", false, date = RowDate("18:00", DateTone.NORMAL), comments = 2, list = inbox),
+                    TaskRow("sample-4", "Call mum", "p3", false, date = RowDate("18:00", DateTone.NORMAL, timeOnly = true), comments = 2, list = inbox),
                     TaskRow("sample-5", "Water the plants", "none", false, list = home),
                 ),
             ),

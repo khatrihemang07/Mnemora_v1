@@ -94,6 +94,8 @@ pub struct WidgetDate {
     pub text: String,
     /// Their colour.
     pub tone: Tone,
+    /// The words are a time alone, with no day beside it: it takes the clock.
+    pub time_only: bool,
 }
 
 /// The List a row sits in, shown where the view is not that List.
@@ -213,6 +215,7 @@ impl Context<'_> {
             Some((_, tone)) => *tone,
             None => Tone::Normal,
         };
+        let time_only = day.is_none() && time.is_some();
         let parts: Vec<String> = [
             day.map(|(label, _)| label),
             time.map(|t| format_hm(t, self.format)),
@@ -223,6 +226,7 @@ impl Context<'_> {
         (!parts.is_empty()).then(|| WidgetDate {
             text: parts.join(" "),
             tone,
+            time_only,
         })
     }
 

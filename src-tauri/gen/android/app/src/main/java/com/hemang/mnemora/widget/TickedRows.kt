@@ -56,6 +56,13 @@ object TickedRows {
     fun canMark(rows: List<TickedRow>, tickSteps: Boolean?): Boolean =
         rows.isNotEmpty() && (tickSteps != null || rows.none { it.row.hasNotes })
 
+    /**
+     * What to keep of [rows] before the write: struck from [now], or nothing while the tick may
+     * still ask ([canMark]). A kept row shows on any redraw.
+     */
+    fun toStrike(rows: List<TickedRow>, tickSteps: Boolean?, now: Long): List<TickedRow> =
+        if (canMark(rows, tickSteps)) rows.map { it.startedAt(now, DIALOG_GRACE_MS) } else emptyList()
+
     /** When the next row goes, or null when none is showing. */
     fun nextExpiry(rows: List<TickedRow>, now: Long): Long? =
         rows.map { it.until }.filter { isShown(it, now) }.minOrNull()
@@ -127,7 +134,7 @@ object TickedRows {
                     .put("title", row.title)
                     .put("ring", row.ring)
                     .put("overdue", row.overdue)
-                    .put("date", row.date?.let { JSONObject().put("text", it.text).put("tone", it.tone.key) })
+                    .put("date", row.date?.let { JSONObject().put("text", it.text).put("tone", it.tone.key).put("time_only", it.timeOnly) })
                     .put("repeats", row.repeats)
                     .put("has_notes", row.hasNotes)
                     .put("comments", row.comments)
@@ -166,7 +173,7 @@ object TickedRows {
                 title = o.getString("title"),
                 ring = o.getString("ring"),
                 overdue = o.getBoolean("overdue"),
-                date = o.optJSONObject("date")?.let { RowDate(it.getString("text"), DateTone.of(it.getString("tone"))) },
+                date = o.optJSONObject("date")?.let { RowDate(it.getString("text"), DateTone.of(it.getString("tone")), it.optBoolean("time_only")) },
                 repeats = o.getBoolean("repeats"),
                 hasNotes = o.getBoolean("has_notes"),
                 comments = o.getInt("comments"),

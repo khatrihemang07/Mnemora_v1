@@ -16,7 +16,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.annotation.RequiresApi
 import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import com.hemang.mnemora.R
 import java.util.concurrent.Executors
@@ -47,9 +46,7 @@ class ViewPickerActivity : ComponentActivity() {
         current = intent.getStringExtra(EXTRA_VIEW)?.takeIf { WidgetConfig.isView(it) } ?: config.view
         defaultsOpen = savedInstanceState?.getBoolean(STATE_DEFAULTS, true) ?: true
         listsOpen = savedInstanceState?.getBoolean(STATE_LISTS) ?: ViewChoices.listsStartOpen(current)
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        // No grey band behind the navigation bar: the dim reaches the screen's edge.
-        window.isNavigationBarContrastEnforced = false
+        DialogWindow.edgeToEdge(window)
         onBackPressedDispatcher.addCallback(
             this,
             object : OnBackPressedCallback(true) {
