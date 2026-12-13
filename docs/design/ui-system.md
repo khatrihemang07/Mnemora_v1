@@ -285,6 +285,14 @@ A preset sets Theme (Mnemora), Appearance, Opacity and Compact mode; nothing abo
 - **After adding**: the card stays, empty, at the view's defaults, the Todo widget redraws behind it, and an `ActionBar` between card and keyboard says Added to “‹place›” with Show (opens the Task sheet on that Task in place of the card) until the next keystroke or 5 s. No Android toast.
 - **Date sheet**: the app's Date sheet (see "Phone sheets over the Task sheet") drawn natively from the bridge's `when_sheet` and `when_times`, without Custom Repeat. It opens from the Date chip, Time and Repeat, over the card's dim, with the keyboard away; the card and keyboard return when it closes. Only Save applies, after which the date, time and Repeat words already typed become text; words typed later win again.
 
+**Add task shortcut** (`AddTaskShortcutActivity`, Android 12+). A copy of Todoist's 1x1 "add task" item. It is not a Todo widget but a pinned shortcut (`CREATE_SHORTCUT`) that the launcher lists among the widgets.
+
+- **In the widget picker**: "Mnemora add task" ("Mnemora Sandbox add task"), 1x1, a light grey (`#E5E5E5`) squircle with a large heavy black plus (about 70% of the icon, stroke 10%).
+- **On the home screen**: "Add task"; the same light squircle with a small thin plus in the light-theme Todo teal (about a third of the icon). The launcher draws it like an app icon and adds the app badge. It looks the same in every theme.
+- **Tap**: Quick add over home on the Inbox with no date, in the default widget settings' look (Theme "Same as app"), with the launcher's own zoom from the icon. The app is not opened.
+- **The draft survives Home**: Android destroys the card when you leave it, so the shortcut's card holds its title, notes, words and picks in memory and the next tap brings them back. Discard, or closing an empty card, holds nothing; so does ending the app's process. Only the shortcut's card holds a draft this way.
+- **Tapped while a card is still alive**: a card with a draft comes back as it is (the Todo widget's + card included); an empty one starts over on the Inbox.
+
 **Task sheet over home** (`widget/tasksheet/`, ADR 0025). A native copy of "The phone Task sheet" above, in the tapped widget's Theme and Appearance (Opacity and Font size do not apply): the same cards in the same order, sheets over it, words and toasts. What is its own:
 
 - **Arriving**: over a dim that reaches behind the system bars, the sheet starts at 70% of its opening height and fades and slides in (280 ms) to 64%; it drags to full and, from at or below the opening height, down to close (fading as it goes). A tap on the dim closes it.

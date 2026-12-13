@@ -29,7 +29,8 @@ import com.hemang.mnemora.widget.tasksheet.TaskSheetActivity
 
 /**
  * Quick add over the home screen: a native copy of the app's phone Quick add card (ADR 0016),
- * opened by the widget's +, in the tapped widget's theme. It docks above the keyboard, stays open
+ * opened by the widget's +, in the tapped widget's theme, or by the "Add task" shortcut, on the
+ * Inbox in the default settings' theme. It docks above the keyboard, stays open
  * after adding, and has the app's Date sheet. It never has rules of its own: the words are read,
  * the sheet is worked out and the Task added by the bridge (the app's Rust rules).
  */
@@ -63,7 +64,8 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
         super.onCreate(savedInstanceState)
         widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         val config = WidgetConfigStore.get(this, widgetId)
-        val view = intent.getStringExtra(EXTRA_VIEW)?.takeIf { WidgetConfig.isView(it) } ?: config.view
+        val asked = if (intent.action == ACTION_ADD_TASK) INBOX else intent.getStringExtra(EXTRA_VIEW)
+        val view = asked?.takeIf { WidgetConfig.isView(it) } ?: config.view
         val look = WidgetTheme.resolve(config, WidgetConfigStore.appTheme(this), WidgetRenderer.phoneNight(this))
         ui = Ui(this, Palette.from(this, look))
         light = look == Look.LIGHT
@@ -71,6 +73,7 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
         DialogWindow.edgeToEdgeForTyping(window)
         session = QuickAddSession(applicationContext, view) { title.text }
         build()
+        if (intent.action == ACTION_ADD_TASK) restoreDraft()
         onBackPressedDispatcher.addCallback(
             this,
             object : OnBackPressedCallback(true) {
@@ -80,6 +83,19 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
         title.field.requestFocus()
         loadContext()
         session.read()
+    }
+
+    /** The shortcut was tapped while a card is still around: a draft is kept, an empty card starts over. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action != ACTION_ADD_TASK || closing) return
+        val fresh = session.view == INBOX && session.hand == QuickHand()
+        if (!fresh && !busy && !CardRules.hasDraft(title.text, card.notesText)) {
+            setIntent(intent)
+            recreate()
+        } else if (!dialog.isOpen && !dateSheet.isOpen) {
+            ui.showKeyboard(currentFocus ?: title.field)
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -99,6 +115,27 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
     override fun onActionModeFinished(mode: ActionMode) {
         super.onActionModeFinished(mode)
         if (textMode === mode) textMode = null
+    }
+
+    /**
+     * Home destroys the shortcut's card (a task kept out of Recents is trimmed), so its draft is held
+     * here for the next tap. Closing it on purpose (Discard, an empty card) holds nothing.
+     */
+    override fun onStop() {
+        super.onStop()
+        if (intent.action != ACTION_ADD_TASK) return
+        val draft = !closing && CardRules.hasDraft(title.text, card.notesText)
+        kept = if (draft) KeptDraft(title.text, card.notesText, session.words, session.hand) else null
+    }
+
+    private fun restoreDraft() {
+        val draft = kept ?: return
+        kept = null
+        session.words = draft.words
+        session.hand = draft.hand
+        title.field.setText(draft.title)
+        title.field.setSelection(title.field.text.length)
+        if (draft.notes.isNotEmpty()) card.appendNotes(draft.notes)
     }
 
     override fun onDestroy() {
@@ -394,8 +431,14 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
         }
     }
 
+    private class KeptDraft(val title: String, val notes: String, val words: CaptureWords, val hand: QuickHand)
+
     companion object {
+        /** In memory only: it lasts as long as the process. */
+        private var kept: KeptDraft? = null
         private const val EXTRA_VIEW = "view"
+        private const val INBOX = "inbox"
+        private const val ACTION_ADD_TASK = "com.hemang.mnemora.widget.ADD_TASK"
         private const val MOVE_MS = 220L
 
         /** The card for the widget showing [view]. A fresh task each time, so a stale draft is never reopened. */
@@ -404,5 +447,15 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
                 .putExtra(EXTRA_VIEW, view)
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+
+        /**
+         * The card for the "Add task" shortcut: always the Inbox. Single top and no clear, so a tap
+         * while a card is alive reaches that card ([onNewIntent]) and its draft survives. The launcher
+         * stores this intent: never rename the action or the class.
+         */
+        fun shortcutIntent(context: Context): Intent =
+            Intent(context, QuickAddActivity::class.java)
+                .setAction(ACTION_ADD_TASK)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }
 }

@@ -29,6 +29,9 @@ android {
         applicationId = "com.hemang.mnemora"
         // The Todo widget's picker label and its SANDBOX tag (Sandbox is a separate app).
         resValue("string", "todo_widget_label", if (isSandbox) "Todo (Sandbox)" else "Todo")
+        // The picker label of the "Add task" shortcut: appLabel is a resource ref for Production, so
+        // it cannot be concatenated in the manifest.
+        resValue("string", "add_task_picker_label", if (isSandbox) "Mnemora Sandbox add task" else "Mnemora add task")
         // The picker's static preview cannot branch at run time, so it takes the Sandbox tag from here.
         resValue("string", "todo_widget_tag_text", if (isSandbox) "SANDBOX" else "")
         resValue("color", "todo_widget_tag_fill", if (isSandbox) "#FFE48E26" else "#00000000")
