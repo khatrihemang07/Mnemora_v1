@@ -6,35 +6,63 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WidgetThemeTest {
+    private val sameAsApp = WidgetConfig()
+    private fun mnemora(appearance: Appearance) = WidgetConfig(theme = ThemeChoice.MNEMORA, appearance = appearance)
+
     @Test
     fun sameAsAppFollowsTheAppsTheme() {
-        assertEquals(Look.LIGHT, WidgetTheme.resolve(ThemeChoice.APP, "light", phoneNight = true))
-        assertEquals(Look.DARK, WidgetTheme.resolve(ThemeChoice.APP, "dark", phoneNight = false))
-        assertEquals(Look.TRUE_BLACK, WidgetTheme.resolve(ThemeChoice.APP, "oled", phoneNight = false))
+        assertEquals(Look.LIGHT, WidgetTheme.resolve(sameAsApp, "light", phoneNight = true))
+        assertEquals(Look.DARK, WidgetTheme.resolve(sameAsApp, "dark", phoneNight = false))
+        assertEquals(Look.TRUE_BLACK, WidgetTheme.resolve(sameAsApp, "oled", phoneNight = false))
     }
 
     @Test
-    fun sameAsAppOnSystemFollowsThePhonesNightMode() {
-        assertEquals(Look.LIGHT, WidgetTheme.resolve(ThemeChoice.APP, "system", phoneNight = false))
-        assertEquals(Look.DARK, WidgetTheme.resolve(ThemeChoice.APP, "system", phoneNight = true))
+    fun sameAsAppIgnoresTheStoredAppearance() {
+        val config = sameAsApp.copy(appearance = Appearance.LIGHT)
+        assertEquals(Look.DARK, WidgetTheme.resolve(config, "dark", phoneNight = false))
     }
 
     @Test
-    fun anUnknownAppThemeFollowsThePhoneToo() {
-        // The app has not run yet, or the reply carried no theme.
-        assertEquals(Look.DARK, WidgetTheme.resolve(ThemeChoice.APP, null, phoneNight = true))
-        assertEquals(Look.LIGHT, WidgetTheme.resolve(ThemeChoice.APP, "neon", phoneNight = false))
+    fun sameAsAppOnSystemOrUnknownFollowsThePhonesNightMode() {
+        for (appTheme in listOf("system", null, "neon")) {
+            assertEquals(Look.LIGHT, WidgetTheme.resolve(sameAsApp, appTheme, phoneNight = false))
+            assertEquals(Look.DARK, WidgetTheme.resolve(sameAsApp, appTheme, phoneNight = true))
+        }
     }
 
     @Test
-    fun anExplicitChoiceIgnoresTheAppAndThePhone() {
+    fun mnemoraWearsItsOwnAppearance() {
         for (appTheme in listOf("light", "dark", "oled", "system", null)) {
             for (night in listOf(true, false)) {
-                assertEquals(Look.LIGHT, WidgetTheme.resolve(ThemeChoice.LIGHT, appTheme, night))
-                assertEquals(Look.DARK, WidgetTheme.resolve(ThemeChoice.DARK, appTheme, night))
-                assertEquals(Look.TRUE_BLACK, WidgetTheme.resolve(ThemeChoice.TRUE_BLACK, appTheme, night))
+                assertEquals(Look.LIGHT, WidgetTheme.resolve(mnemora(Appearance.LIGHT), appTheme, night))
+                assertEquals(Look.DARK, WidgetTheme.resolve(mnemora(Appearance.DARK), appTheme, night))
+                assertEquals(Look.TRUE_BLACK, WidgetTheme.resolve(mnemora(Appearance.TRUE_BLACK), appTheme, night))
             }
         }
+        assertEquals(Look.DARK, WidgetTheme.resolve(mnemora(Appearance.AUTOMATIC), "light", phoneNight = true))
+        assertEquals(Look.LIGHT, WidgetTheme.resolve(mnemora(Appearance.AUTOMATIC), "dark", phoneNight = false))
+    }
+
+    @Test
+    fun onlyAWidgetThatDependsOnThePhoneFollowsItLive() {
+        assertTrue(WidgetTheme.followsPhone(sameAsApp, "system"))
+        assertTrue(WidgetTheme.followsPhone(sameAsApp, null))
+        assertTrue(WidgetTheme.followsPhone(mnemora(Appearance.AUTOMATIC), "dark"))
+        assertFalse(WidgetTheme.followsPhone(sameAsApp, "dark"))
+        assertFalse(WidgetTheme.followsPhone(sameAsApp, "light"))
+        assertFalse(WidgetTheme.followsPhone(sameAsApp, "oled"))
+        assertFalse(WidgetTheme.followsPhone(mnemora(Appearance.DARK), "system"))
+    }
+
+    @Test
+    fun underSameAsAppTheAppearanceRowShowsTheAppsValue() {
+        val config = sameAsApp.copy(appearance = Appearance.LIGHT)
+        assertEquals(Appearance.LIGHT, WidgetTheme.shownAppearance(config, "light"))
+        assertEquals(Appearance.DARK, WidgetTheme.shownAppearance(config, "dark"))
+        assertEquals(Appearance.TRUE_BLACK, WidgetTheme.shownAppearance(config, "oled"))
+        assertEquals(Appearance.AUTOMATIC, WidgetTheme.shownAppearance(config, "system"))
+        assertEquals(Appearance.AUTOMATIC, WidgetTheme.shownAppearance(config, null))
+        assertEquals(Appearance.DARK, WidgetTheme.shownAppearance(mnemora(Appearance.DARK), "light"))
     }
 
     @Test
@@ -43,49 +71,21 @@ class WidgetThemeTest {
         assertTrue(WidgetTheme.isDark(Look.DARK))
         assertTrue(WidgetTheme.isDark(Look.TRUE_BLACK))
     }
-
-    @Test
-    fun backgroundsKeepTheirAlpha() {
-        assertEquals(1f, Background.SOLID.alpha)
-        assertEquals(0.72f, Background.SEE_THROUGH.alpha)
-        assertEquals(0f, Background.NONE.alpha)
-    }
-
-    @Test
-    fun everyChoiceRoundTripsThroughItsKey() {
-        for (choice in ThemeChoice.values()) assertEquals(choice, ThemeChoice.fromKey(choice.key))
-        for (background in Background.values()) assertEquals(background, Background.fromKey(background.key))
-        assertEquals(ThemeChoice.APP, ThemeChoice.fromKey("neon"))
-        // Material You was removed: widgets saved with its keys follow the app's theme.
-        assertEquals(ThemeChoice.APP, ThemeChoice.fromKey("you"))
-        assertEquals(ThemeChoice.APP, ThemeChoice.fromKey("you_dark"))
-        assertEquals(Background.SOLID, Background.fromKey(null))
-    }
 }
 
 class TextEdgeTest {
     @Test
     fun aCardNeedsNoEdgeOnTheText() {
         for (look in Look.values()) {
-            assertEquals(TextEdge.NONE, TextEdge.of(Background.SOLID, look))
-            assertEquals(TextEdge.NONE, TextEdge.of(Background.SEE_THROUGH, look))
+            assertEquals(TextEdge.NONE, TextEdge.of(100, look))
+            assertEquals(TextEdge.NONE, TextEdge.of(1, look))
         }
     }
 
     @Test
-    fun withNoBackgroundDarkThemesGetAShadowAndLightOnesAGlow() {
-        assertEquals(TextEdge.GLOW, TextEdge.of(Background.NONE, Look.LIGHT))
-        assertEquals(TextEdge.SHADOW, TextEdge.of(Background.NONE, Look.DARK))
-        assertEquals(TextEdge.SHADOW, TextEdge.of(Background.NONE, Look.TRUE_BLACK))
-    }
-
-    @Test
-    fun onlySameAsAppOnSystemFollowsThePhoneLive() {
-        assertTrue(WidgetTheme.followsPhone(ThemeChoice.APP, "system"))
-        assertTrue(WidgetTheme.followsPhone(ThemeChoice.APP, null))
-        assertFalse(WidgetTheme.followsPhone(ThemeChoice.APP, "dark"))
-        assertFalse(WidgetTheme.followsPhone(ThemeChoice.APP, "light"))
-        assertFalse(WidgetTheme.followsPhone(ThemeChoice.APP, "oled"))
-        assertFalse(WidgetTheme.followsPhone(ThemeChoice.DARK, "system"))
+    fun atZeroOpacityDarkLooksGetAShadowAndLightOnesAGlow() {
+        assertEquals(TextEdge.GLOW, TextEdge.of(0, Look.LIGHT))
+        assertEquals(TextEdge.SHADOW, TextEdge.of(0, Look.DARK))
+        assertEquals(TextEdge.SHADOW, TextEdge.of(0, Look.TRUE_BLACK))
     }
 }

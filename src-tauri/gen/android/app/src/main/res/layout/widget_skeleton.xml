@@ -5,6 +5,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_card_bg"
+    android:clipToOutline="true"
     android:backgroundTint="@color/widget_bg"
     android:orientation="vertical"
     android:paddingStart="14dp"
@@ -20,15 +21,8 @@
         android:paddingBottom="10dp">
 
         <View
-            android:layout_width="26dp"
-            android:layout_height="26dp"
-            android:background="@drawable/widget_circle"
-            android:backgroundTint="@color/widget_surface2" />
-
-        <View
             android:layout_width="64dp"
             android:layout_height="12dp"
-            android:layout_marginStart="8dp"
             android:background="@drawable/widget_pill"
             android:backgroundTint="@color/widget_surface2" />
     </LinearLayout>

@@ -3,11 +3,29 @@ package com.hemang.mnemora.widget
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** How a piece of text is coloured: the theme's usual colour, or red for something late. */
+/** How a heading is coloured: the theme's usual colour, or red for something late. */
 enum class Tone { NORMAL, OVERDUE }
 
-/** The header's count: "3 left", or a red "2 overdue". */
-data class HeaderCount(val text: String, val tone: Tone)
+/** How a row's date is coloured: the app's colours for a When. */
+enum class DateTone(val key: String) {
+    NORMAL("normal"),
+    OVERDUE("overdue"),
+    TODAY("today"),
+    TOMORROW("tomorrow"),
+    WEEK("week"),
+    ;
+
+    companion object {
+        /** Reads the bridge's key; anything unknown is [NORMAL]. */
+        fun of(key: String): DateTone = values().firstOrNull { it.key == key } ?: NORMAL
+    }
+}
+
+/** The date on a row's second line, already worded. [timeOnly]: a time with no day beside it. */
+data class RowDate(val text: String, val tone: DateTone, val timeOnly: Boolean = false)
+
+/** The List a row sits in, shown where the view is not that List. */
+data class RowList(val name: String, val emoji: String?, val inbox: Boolean)
 
 /** One Task row, with every word already final (the Rust side words it). */
 data class TaskRow(
@@ -16,9 +34,13 @@ data class TaskRow(
     /** "p1", "p2", "p3" or "none". */
     val ring: String,
     val overdue: Boolean,
-    val time: String?,
-    val day: String?,
-    val list: String?,
+    val date: RowDate? = null,
+    val repeats: Boolean = false,
+    val hasNotes: Boolean = false,
+    val comments: Int = 0,
+    val list: RowList? = null,
+    /** Just ticked on the Todo widget and still shown struck through ([TickedRows]); never from the bridge. */
+    val ticked: Boolean = false,
 )
 
 data class Group(val heading: String?, val tone: Tone, val rows: List<TaskRow>)
@@ -29,7 +51,6 @@ data class EmptyState(val title: String, val line: String)
 data class Snapshot(
     val view: String,
     val title: String,
-    val count: HeaderCount?,
     val groups: List<Group>,
     val empty: EmptyState?,
     /** Settings ▸ Theme in the app (`system`, `light`, `dark`, `oled`): what "Same as app" follows. */
@@ -61,15 +82,8 @@ sealed interface Reply {
 
 /** What the bridge answered to a tick. */
 sealed interface TickReply {
-    /** The Task is done (or moved on). [message] is the Undo bar's text, [token] undoes it. */
-    data class Completed(
-        val message: String,
-        /** The bar's title part, which may be cut short to fit. */
-        val lead: String,
-        /** "· next Thu 29 Oct" for a repeating Task, which is never cut; none otherwise. */
-        val suffix: String?,
-        val token: String,
-    ) : TickReply
+    /** The Task is done (or moved on to its next date). */
+    data object Completed : TickReply
 
     /** The Task has unticked steps: ask before doing anything. */
     data class OpenSteps(val taskId: String, val title: String, val count: Int) : TickReply
@@ -102,27 +116,12 @@ object ReplyParser {
         return try {
             val ok = JSONObject(json).optJSONObject("ok") ?: return TickReply.Failed
             when (ok.optString("kind")) {
-                "completed" -> TickReply.Completed(
-                    ok.getString("message"),
-                    ok.getString("lead"),
-                    if (ok.isNull("suffix")) null else ok.getString("suffix"),
-                    ok.getString("token"),
-                )
+                "completed" -> TickReply.Completed
                 "open_steps" -> TickReply.OpenSteps(ok.getString("task_id"), ok.getString("title"), ok.getInt("count"))
                 else -> TickReply.Failed
             }
         } catch (e: Exception) {
             TickReply.Failed
-        }
-    }
-
-    /** Whether an Undo worked. */
-    fun parseUndo(json: String?): Boolean {
-        if (json == null) return false
-        return try {
-            JSONObject(json).optJSONObject("ok")?.optBoolean("undone") == true
-        } catch (e: Exception) {
-            false
         }
     }
 
@@ -150,9 +149,6 @@ object ReplyParser {
     private fun snapshot(o: JSONObject) = Snapshot(
         view = o.getString("view"),
         title = o.getString("title"),
-        count = o.optJSONObject("count")?.let {
-            HeaderCount(it.getString("text"), tone(it.getString("tone")))
-        },
         groups = list(o.getJSONArray("groups")) { group(it) },
         empty = o.optJSONObject("empty")?.let {
             EmptyState(it.getString("title"), it.getString("line"))
@@ -172,9 +168,13 @@ object ReplyParser {
         title = o.getString("title"),
         ring = o.getString("ring"),
         overdue = o.getBoolean("overdue"),
-        time = text(o, "time"),
-        day = text(o, "day"),
-        list = text(o, "list"),
+        date = o.optJSONObject("date")?.let { RowDate(it.getString("text"), DateTone.of(it.getString("tone")), it.getBoolean("time_only")) },
+        repeats = o.getBoolean("repeats"),
+        hasNotes = o.getBoolean("has_notes"),
+        comments = o.getInt("comments"),
+        list = o.optJSONObject("list")?.let {
+            RowList(it.getString("name"), text(it, "emoji"), it.getBoolean("inbox"))
+        },
     )
 
     /** A string field that may be null in the JSON. */

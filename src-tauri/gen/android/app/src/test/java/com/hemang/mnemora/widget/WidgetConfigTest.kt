@@ -1,5 +1,6 @@
 package com.hemang.mnemora.widget
 
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -7,35 +8,68 @@ import org.junit.Test
 
 class WidgetConfigTest {
     @Test
-    fun theDefaultsAreTodaySameAsAppSolid() {
+    fun theDefaultsAreTodaySameAsAppSolidNormalAndPlain() {
         val config = WidgetConfig()
         assertEquals("today", config.view)
         assertEquals(ThemeChoice.APP, config.theme)
-        assertEquals(Background.SOLID, config.background)
+        assertEquals(Appearance.AUTOMATIC, config.appearance)
+        assertEquals(100, config.opacity)
+        assertEquals(FontSize.NORMAL, config.fontSize)
+        assertFalse(config.compact)
+        assertFalse(config.showIcon)
     }
 
     @Test
     fun aConfigRoundTripsThroughJson() {
-        val config = WidgetConfig("list:0199-abc", ThemeChoice.DARK, Background.SEE_THROUGH)
+        val config = WidgetConfig(
+            "list:0199-abc", ThemeChoice.MNEMORA, Appearance.TRUE_BLACK,
+            opacity = 28, fontSize = FontSize.LARGE, compact = true, showIcon = true,
+        )
         assertEquals(config, WidgetConfig.fromJson(config.toJson()))
         for (view in listOf("today", "upcoming", "inbox", "all")) {
-            val c = WidgetConfig(view, ThemeChoice.TRUE_BLACK, Background.NONE)
-            assertEquals(c, WidgetConfig.fromJson(c.toJson()))
+            assertEquals(WidgetConfig(view), WidgetConfig.fromJson(WidgetConfig(view).toJson()))
         }
     }
 
     @Test
-    fun aWidgetSavedWithARetiredMaterialYouThemeFollowsTheApp() {
-        val json = "{\"view\":\"today\",\"theme\":\"you_dark\",\"background\":\"solid\"}"
-        assertEquals(ThemeChoice.APP, WidgetConfig.fromJson(json).theme)
+    fun theJsonUsesStableKeys() {
+        val json = JSONObject(
+            WidgetConfig("inbox", ThemeChoice.MNEMORA, Appearance.TRUE_BLACK, 70, FontSize.SMALL, true, true).toJson(),
+        )
+        assertEquals("inbox", json.getString("view"))
+        assertEquals("mnemora", json.getString("theme"))
+        assertEquals("oled", json.getString("appearance"))
+        assertEquals(70, json.getInt("opacity"))
+        assertEquals("small", json.getString("font_size"))
+        assertTrue(json.getBoolean("compact"))
+        assertTrue(json.getBoolean("show_icon"))
+    }
+
+    private fun old(theme: String, background: String) =
+        WidgetConfig.fromJson("""{"view":"inbox","theme":"$theme","background":"$background"}""")
+
+    @Test
+    fun anOldWidgetThatFollowedTheAppStillDoes() {
+        assertEquals(WidgetConfig("inbox"), old("app", "solid"))
     }
 
     @Test
-    fun theJsonUsesStableKeys() {
-        val json = org.json.JSONObject(WidgetConfig("inbox", ThemeChoice.TRUE_BLACK, Background.SEE_THROUGH).toJson())
-        assertEquals("inbox", json.getString("view"))
-        assertEquals("oled", json.getString("theme"))
-        assertEquals("see_through", json.getString("background"))
+    fun anOldLightDarkOrTrueBlackThemeBecomesMnemoraWithThatAppearance() {
+        assertEquals(ThemeChoice.MNEMORA to Appearance.LIGHT, old("light", "solid").let { it.theme to it.appearance })
+        assertEquals(ThemeChoice.MNEMORA to Appearance.DARK, old("dark", "solid").let { it.theme to it.appearance })
+        assertEquals(ThemeChoice.MNEMORA to Appearance.TRUE_BLACK, old("oled", "solid").let { it.theme to it.appearance })
+    }
+
+    @Test
+    fun anOldBackgroundBecomesAnOpacity() {
+        assertEquals(100, old("app", "solid").opacity)
+        assertEquals(72, old("app", "see_through").opacity)
+        assertEquals(0, old("app", "none").opacity)
+    }
+
+    @Test
+    fun aWidgetSavedWithARetiredMaterialYouThemeFollowsTheApp() {
+        assertEquals(ThemeChoice.APP, old("you_dark", "solid").theme)
     }
 
     @Test
@@ -47,8 +81,11 @@ class WidgetConfigTest {
 
     @Test
     fun unknownValuesFallBackOneByOne() {
-        val config = WidgetConfig.fromJson("""{"view":"narnia","theme":"oled","background":"glass"}""")
-        assertEquals(WidgetConfig("today", ThemeChoice.TRUE_BLACK, Background.SOLID), config)
+        val config = WidgetConfig.fromJson(
+            """{"view":"narnia","theme":"mnemora","appearance":"neon","opacity":900,"font_size":"huge"}""",
+        )
+        assertEquals(WidgetConfig(theme = ThemeChoice.MNEMORA), config)
+        assertEquals(0, WidgetConfig.fromJson("""{"opacity":-4}""").opacity)
         assertEquals("today", WidgetConfig.fromJson("""{"view":"list:"}""").view)
     }
 

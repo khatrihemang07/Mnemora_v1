@@ -33,6 +33,9 @@ export function tooltipAllowed(pointerType: string | null): boolean {
 
 export const tooltipAllowedNow = () => tooltipAllowed(lastPointerType);
 
+/** Whether the most recent input was a key; needs `trackPointerType`. */
+export const keyboardWasLastInput = () => lastInputWasKeyboard;
+
 /**
  * Whether an open caused by focus may show: only keyboard focus (`:focus-visible` after a key
  * press). Focus restored by code, e.g. a Menu or Sheet closing, or a click, must not.

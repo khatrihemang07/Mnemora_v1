@@ -1,5 +1,5 @@
 {
-  "about": "Text rules the Todo widget's Rust code (crates/todo/src/widget_text.rs) shares with the app's TypeScript (src/modules/todo/dates.ts, notes.ts, lib/ui/when-time.ts, when-grid.ts). The same cases run in Rust and in Vitest (widget-text.test.ts). plain_title: a title without its Markdown marks. row_date_label: today, date, label. format_hm: a time as the Setting wants it. row_day_label (Rust only, no TypeScript peer): the day on a widget row for a Task not due today. Known gaps, out of scope here: nested or unbalanced marks, links whose address the app refuses, strikethrough and highlight (kept as text in both). completed_message / completed_repeat_message: the toast after a tick, matching tasks.ts completedMessage and dates.ts completedRepeatMessage (the Undo bar on the Todo widget says the same). landed_in / quick_added_message: the toast after a Quick add (matches dates.ts landedIn and tasks.ts quickAddedMessage). meaning_text / when_chip_label: the Quick add chips (matches understood.ts meaningText and dates.ts whenChipLabel).",
+  "about": "Text rules the Todo widget's Rust code (crates/todo/src/widget_text.rs) shares with the app's TypeScript (src/modules/todo/dates.ts, notes.ts, lib/ui/when-time.ts, when-grid.ts). The same cases run in Rust and in Vitest (widget-text.test.ts). plain_title: a title without its Markdown marks. row_date_label: today, date, label. format_hm: a time as the Setting wants it. when_look: the word and colour of a due date on a row (dates.ts whenLook). Known gaps, out of scope here: nested or unbalanced marks, links whose address the app refuses, strikethrough and highlight (kept as text in both). landed_in / quick_added_message: the toast after a Quick add (matches dates.ts landedIn and tasks.ts quickAddedMessage). meaning_text / when_chip_label: the Quick add chips (matches understood.ts meaningText and dates.ts whenChipLabel).",
   "plain_title": [
     {
       "title": "Call mum",
@@ -93,36 +93,60 @@
       "label": "20 Jan 2027"
     }
   ],
-  "row_day_label": [
+  "when_look": [
+    {
+      "today": "2026-10-21",
+      "date": "2026-10-21",
+      "label": "Today",
+      "tone": "today"
+    },
     {
       "today": "2026-10-21",
       "date": "2026-10-22",
-      "label": "Tomorrow"
+      "label": "Tomorrow",
+      "tone": "tomorrow"
     },
     {
       "today": "2026-10-21",
       "date": "2026-10-23",
-      "label": "Fri"
+      "label": "Friday",
+      "tone": "week"
     },
     {
       "today": "2026-10-21",
       "date": "2026-10-27",
-      "label": "Tue"
+      "label": "Tuesday",
+      "tone": "week"
     },
     {
       "today": "2026-10-21",
       "date": "2026-10-28",
-      "label": "Wed 28 Oct"
-    },
-    {
-      "today": "2026-10-21",
-      "date": "2026-11-04",
-      "label": "Wed 4 Nov"
+      "label": "28 Oct",
+      "tone": "far"
     },
     {
       "today": "2026-12-30",
       "date": "2027-01-20",
-      "label": "Wed 20 Jan 2027"
+      "label": "20 Jan 2027",
+      "tone": "far"
+    },
+    {
+      "today": "2026-10-21",
+      "date": "2026-10-20",
+      "label": "Yesterday",
+      "tone": "overdue"
+    },
+    {
+      "today": "2026-10-21",
+      "date": "2026-10-19",
+      "label": "19 Oct",
+      "tone": "overdue"
+    },
+    {
+      "today": "2026-01-02",
+      "date": "2025-12-30",
+      "label": "30 Dec 2025",
+      "tone": "overdue"
     }
   ],
   "format_hm": [
@@ -155,52 +179,6 @@
       "hm": "21:30",
       "format": "12h",
       "text": "9:30 PM"
-    }
-  ],
-  "completed_message": [
-    {
-      "title": "Buy oat milk",
-      "message": "Completed “Buy oat milk”"
-    },
-    {
-      "title": "Pay **rent** at [the bank](https://x.y)",
-      "message": "Completed “Pay rent at the bank”"
-    },
-    {
-      "title": "Call the plumber about the leaking kitchen tap",
-      "message": "Completed “Call the plumber about the leaking…”"
-    },
-    {
-      "title": "Exactly thirty-four characters ok!",
-      "message": "Completed “Exactly thirty-four characters ok!”"
-    },
-    {
-      "title": "Exactly thirty-four characters ok!!",
-      "message": "Completed “Exactly thirty-four characters ok!…”"
-    },
-    {
-      "title": "Emoji 🎉 title 🎉 that is quite a bit longer",
-      "message": "Completed “Emoji 🎉 title 🎉 that is quite a bi…”"
-    }
-  ],
-  "completed_repeat_message": [
-    {
-      "title": "Water the plants",
-      "next": "2026-10-24",
-      "today": "2026-10-21",
-      "message": "Completed “Water the plants” · next Sat 24 Oct"
-    },
-    {
-      "title": "Call mum",
-      "next": "2026-10-28",
-      "today": "2026-10-21",
-      "message": "Completed “Call mum” · next Wed 28 Oct"
-    },
-    {
-      "title": "Renew **passport**",
-      "next": "2027-01-04",
-      "today": "2026-12-30",
-      "message": "Completed “Renew passport” · next Mon 4 Jan 2027"
     }
   ],
   "landed_in": [

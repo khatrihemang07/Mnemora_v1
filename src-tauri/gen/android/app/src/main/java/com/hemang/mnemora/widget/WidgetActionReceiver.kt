@@ -1,5 +1,6 @@
 package com.hemang.mnemora.widget
 
+import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -9,18 +10,24 @@ import com.hemang.mnemora.MainActivity
 import java.util.concurrent.Executors
 
 /**
- * Taps on the Todo widget that change Tasks: a row's diamond (tick) and the Undo bar. Not exported;
+ * Taps on the Todo widget: a row's diamond ticks, the rest of it opens the Task, and the header's
+ * view name opens the view picker. Not exported;
  * only this app's own PendingIntents reach it. The work runs off the main thread under `goAsync`.
  */
 class WidgetActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val action = intent.action
-        if (action != ACTION_ROW && action != ACTION_UNDO) return
+        if (intent.action == ACTION_PICK) {
+            // Straight away, on the main thread: the launcher's tap is what allows the start.
+            val widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+            context.startQuietly(ViewPickerActivity.intent(context, widgetId))
+            return
+        }
+        if (intent.action != ACTION_ROW) return
         val app = context.applicationContext
         val pending = goAsync()
         executor.execute {
             try {
-                if (action == ACTION_UNDO) WidgetActions.undo(app) else row(app, intent)
+                row(app, intent)
             } catch (e: Throwable) {
                 Log.w(TAG, "widget action failed", e)
             } finally {
@@ -41,11 +48,11 @@ class WidgetActionReceiver : BroadcastReceiver() {
                 val reply = WidgetActions.complete(context, id, null)
                 if (reply is TickReply.OpenSteps) {
                     val widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
-                    context.startActivity(StepsDialogActivity.intent(context, reply, widgetId))
+                    context.startQuietly(StepsDialogActivity.intent(context, reply, widgetId))
                 }
             }
             // Any other part of a row opens that Task over the widget's view.
-            else -> {
+            KIND_OPEN -> {
                 val link = intent.getStringExtra(EXTRA_LINK)
                 val open = if (link != null && WidgetLinks.isLink(link)) {
                     WidgetLinks.intent(context, link)
@@ -62,14 +69,27 @@ class WidgetActionReceiver : BroadcastReceiver() {
     companion object {
         private const val TAG = "TodoWidget"
         const val ACTION_ROW = "com.hemang.mnemora.widget.ROW"
-        const val ACTION_UNDO = "com.hemang.mnemora.widget.UNDO"
+        private const val ACTION_PICK = "com.hemang.mnemora.widget.PICK_VIEW"
         const val EXTRA_KIND = "kind"
         const val EXTRA_TASK_ID = "task_id"
         const val EXTRA_LINK = "link"
         const val KIND_TICK = "tick"
         const val KIND_OPEN = "open"
         const val KIND_COMPLETE = "complete"
+        /** A line that does nothing: a heading, or a row already ticked. */
+        const val KIND_NONE = "none"
         const val EXTRA_TICK_STEPS = "tick_steps"
+
+        /** The header's view name of the widget [appWidgetId]: opens the view picker. */
+        fun pickView(context: Context, appWidgetId: Int): PendingIntent {
+            val intent = Intent(context, WidgetActionReceiver::class.java)
+                .setAction(ACTION_PICK)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+            // The widget id is the request code: each widget gets its own PendingIntent.
+            return PendingIntent.getBroadcast(
+                context, appWidgetId, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
 
         /** The broadcast that completes a Task with the answer to its open steps. Explicit, so only this app's receiver gets it. */
         fun complete(context: Context, taskId: String, tickSteps: Boolean): Intent =

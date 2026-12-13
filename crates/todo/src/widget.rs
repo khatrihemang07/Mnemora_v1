@@ -22,8 +22,7 @@ use crate::service::inbox;
 use crate::task::Task;
 use crate::when::LocalNow;
 use crate::widget_text::{
-    TimeFormat, day_heading, format_hm, overdue_day_label, plain_title, row_date_label,
-    row_day_label,
+    TimeFormat, day_heading, format_hm, plain_title, row_date_label, when_look,
 };
 
 /// How many days ahead the Upcoming view looks.
@@ -34,7 +33,7 @@ const UPCOMING_DAYS: i64 = 7;
 pub enum WidgetView {
     /// Overdue, then what is due today.
     Today,
-    /// Overdue, then each day of the next 7.
+    /// Overdue, then today and each day of the next 7.
     Upcoming,
     /// Tasks with no List, then the undated Tasks that sit in a List.
     Inbox,
@@ -72,7 +71,7 @@ impl WidgetView {
     }
 }
 
-/// How a piece of text should be coloured.
+/// How a piece of text should be coloured: the app's colours for a When.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Tone {
@@ -80,15 +79,34 @@ pub enum Tone {
     Normal,
     /// Red: something is late.
     Overdue,
+    /// Green: due today.
+    Today,
+    /// Amber: due tomorrow.
+    Tomorrow,
+    /// Violet: due within the six days ahead.
+    Week,
 }
 
-/// The header's count: `3 left`, or a red `2 overdue`.
+/// The date on a row's second line: `Tomorrow 11:00`, `9 Dec`, or the time alone.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct HeaderCount {
+pub struct WidgetDate {
     /// The words.
     pub text: String,
-    /// Red when something is Overdue.
+    /// Their colour.
     pub tone: Tone,
+    /// The words are a time alone, with no day beside it: it takes the clock.
+    pub time_only: bool,
+}
+
+/// The List a row sits in, shown where the view is not that List.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct WidgetRowList {
+    /// Its name, or `Inbox`.
+    pub name: String,
+    /// Its emoji. Without one, draw the List glyph (the Inbox glyph when `inbox`).
+    pub emoji: Option<String>,
+    /// The Task has no List.
+    pub inbox: bool,
 }
 
 /// One Task row.
@@ -102,12 +120,16 @@ pub struct WidgetRow {
     pub ring: &'static str,
     /// Whether the Task is Overdue (the diamond's edge turns reddish).
     pub overdue: bool,
-    /// The time on the right, always grey.
-    pub time: Option<String>,
-    /// For an Overdue row, the day it was due, in red: `Mon`, `Yesterday`.
-    pub day: Option<String>,
-    /// The List chip in a mixed view: emoji and name. None in the Inbox and in a List's own view.
-    pub list: Option<String>,
+    /// The date and time, unless the group's heading already says the day and there is no time.
+    pub date: Option<WidgetDate>,
+    /// It has a Repeat.
+    pub repeats: bool,
+    /// It has notes.
+    pub has_notes: bool,
+    /// How many Comments it has.
+    pub comments: u32,
+    /// Its List, in a view that is not that List.
+    pub list: Option<WidgetRowList>,
 }
 
 /// A run of rows under one heading.
@@ -140,8 +162,6 @@ pub struct WidgetSnapshot {
     pub app_theme: String,
     /// The header's name for it.
     pub title: String,
-    /// The header's count, if it has one.
-    pub count: Option<HeaderCount>,
     /// Rows by heading; empty when `empty` is set.
     pub groups: Vec<WidgetGroup>,
     /// Set when there is nothing to list.
@@ -152,16 +172,13 @@ pub struct WidgetSnapshot {
 struct Context<'a> {
     local: &'a LocalNow,
     format: TimeFormat,
-    lists: HashMap<String, String>,
+    lists: HashMap<String, TodoList>,
 }
 
 impl Context<'_> {
-    fn row(&self, task: &Task, show_list: bool, show_day: bool) -> WidgetRow {
-        // Late wherever it shows: the diamond's edge turns reddish and the day it was due is red.
-        let overdue = task
-            .due_date
-            .as_deref()
-            .is_some_and(|d| d < self.local.today.as_str());
+    /// `show_list` in a view that mixes places; `day_said` when the group's heading already
+    /// names the day the rows are due.
+    fn row(&self, task: &Task, show_list: bool, day_said: bool) -> WidgetRow {
         WidgetRow {
             id: task.id.clone(),
             title: plain_title(&task.title),
@@ -171,41 +188,61 @@ impl Context<'_> {
                 3 => "p3",
                 _ => "none",
             },
-            overdue,
-            // An Overdue row shows the day it was due where the time would go.
-            time: self.when(task, overdue, show_day),
-            day: task
+            overdue: task
                 .due_date
                 .as_deref()
-                .filter(|_| overdue)
-                .map(|d| overdue_day_label(d, &self.local.today)),
-            list: task
-                .list_id
-                .as_ref()
-                .filter(|_| show_list)
-                .and_then(|id| self.lists.get(id))
-                .cloned(),
+                .is_some_and(|d| d < self.local.today.as_str()),
+            date: self.date(task, day_said),
+            repeats: task.repeat_freq.is_some(),
+            has_notes: !task.notes.trim().is_empty(),
+            comments: task.comment_count,
+            list: show_list.then(|| self.row_list(task)).flatten(),
         }
     }
-}
 
-impl Context<'_> {
-    /// The grey text on the right: the time, with the day in front when the Task is due on a day
-    /// other than today and the view's heading does not already say it (`Tomorrow 11:00`,
-    /// `Wed 4 Nov`). Overdue rows show their red day instead.
-    fn when(&self, task: &Task, overdue: bool, show_day: bool) -> Option<String> {
-        if overdue {
-            return None;
-        }
-        let time = task.due_time.as_deref().map(|t| format_hm(t, self.format));
-        let day = task
-            .due_date
-            .as_deref()
-            .filter(|d| show_day && *d != self.local.today)
-            .map(|d| row_day_label(d, &self.local.today));
-        match (day, time) {
-            (Some(d), Some(t)) => Some(format!("{d} {t}")),
-            (day, time) => day.or(time),
+    /// The row's date line: the app's word and colour for the day, then the time. A time that has
+    /// passed today is red, as in the app.
+    fn date(&self, task: &Task, day_said: bool) -> Option<WidgetDate> {
+        let due = task.due_date.as_deref();
+        let day = due
+            .filter(|_| !day_said)
+            .map(|d| when_look(d, &self.local.today));
+        let time = task.due_time.as_deref();
+        let passed = due == Some(self.local.today.as_str())
+            && time.is_some_and(|t| t < self.local.now.as_str());
+        let tone = match &day {
+            _ if passed => Tone::Overdue,
+            Some((_, tone)) => *tone,
+            None => Tone::Normal,
+        };
+        let time_only = day.is_none() && time.is_some();
+        let parts: Vec<String> = [
+            day.map(|(label, _)| label),
+            time.map(|t| format_hm(t, self.format)),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        (!parts.is_empty()).then(|| WidgetDate {
+            text: parts.join(" "),
+            tone,
+            time_only,
+        })
+    }
+
+    /// The Task's List, or the Inbox. A List that is gone shows nothing.
+    fn row_list(&self, task: &Task) -> Option<WidgetRowList> {
+        match &task.list_id {
+            None => Some(WidgetRowList {
+                name: "Inbox".to_owned(),
+                emoji: None,
+                inbox: true,
+            }),
+            Some(id) => self.lists.get(id).map(|list| WidgetRowList {
+                name: list.name.clone(),
+                emoji: list.emoji.clone().filter(|e| !e.is_empty()),
+                inbox: false,
+            }),
         }
     }
 }
@@ -283,8 +320,8 @@ pub fn snapshot(
     local.check()?;
     let format = TimeFormat::read(conn)?;
     let lists = list_repo::all(conn)?
-        .iter()
-        .map(|l| (l.id.clone(), list_chip(l)))
+        .into_iter()
+        .map(|l| (l.id.clone(), l))
         .collect();
     let cx = Context {
         local,
@@ -315,27 +352,13 @@ fn today_snapshot(conn: &Connection, cx: &Context<'_>) -> AppResult<WidgetSnapsh
     let app = today(conn, cx.local)?;
     let (mut late, mut due) = (Vec::new(), Vec::new());
     for group in &app.groups {
-        let rows = group.tasks.iter().map(|t| cx.row(t, true, false));
         if group.key == GroupKey::Overdue {
-            late.extend(rows);
+            late.extend(group.tasks.iter().map(|t| cx.row(t, true, false)));
         } else {
             // The app may split Today by Priority or List; the widget shows one run, in that order.
-            due.extend(rows);
+            due.extend(group.tasks.iter().map(|t| cx.row(t, true, true)));
         }
     }
-    let count = if !late.is_empty() {
-        Some(HeaderCount {
-            text: format!("{} overdue", late.len()),
-            tone: Tone::Overdue,
-        })
-    } else if !due.is_empty() {
-        Some(HeaderCount {
-            text: format!("{} left", due.len()),
-            tone: Tone::Normal,
-        })
-    } else {
-        None
-    };
     let mut groups = Vec::new();
     groups.extend(overdue_group(late));
     if !due.is_empty() {
@@ -357,31 +380,23 @@ fn today_snapshot(conn: &Connection, cx: &Context<'_>) -> AppResult<WidgetSnapsh
     } else {
         None
     };
-    Ok(finish("Today".to_owned(), count, groups, empty))
+    Ok(finish("Today".to_owned(), groups, empty))
 }
 
-/// Overdue, then each day of the next seven. Always by day, in the app's date order.
+/// Overdue, then today and each day of the next seven, empty ones too, so it is never empty.
+/// Always by day, in the app's date order.
 fn upcoming_snapshot(conn: &Connection, cx: &Context<'_>) -> AppResult<WidgetSnapshot> {
     let (late, days) = week_ahead(conn, cx.local, UPCOMING_DAYS)?;
     let mut groups = Vec::new();
     groups.extend(overdue_group(
         late.iter().map(|t| cx.row(t, true, false)).collect(),
     ));
-    for day in &days {
-        let GroupKey::Day { date } = &day.key else {
-            continue;
-        };
-        groups.push(WidgetGroup {
-            heading: Some(day_heading(date, &cx.local.today)),
-            tone: Tone::Normal,
-            rows: day.tasks.iter().map(|t| cx.row(t, true, false)).collect(),
-        });
-    }
-    let empty = EmptyState {
-        title: "Nothing coming up".to_owned(),
-        line: "Nothing in the next 7 days".to_owned(),
-    };
-    Ok(counted("Upcoming".to_owned(), groups, empty))
+    groups.extend(days.iter().map(|(date, tasks)| WidgetGroup {
+        heading: Some(day_heading(date, &cx.local.today)),
+        tone: Tone::Normal,
+        rows: tasks.iter().map(|t| cx.row(t, true, true)).collect(),
+    }));
+    Ok(finish("Upcoming".to_owned(), groups, None))
 }
 
 /// The Inbox as the app groups and sorts it, then its "No date, in a List" group.
@@ -400,7 +415,7 @@ fn inbox_snapshot(conn: &Connection, cx: &Context<'_>) -> AppResult<WidgetSnapsh
         title: "Inbox zero".to_owned(),
         line: "Everything has a List".to_owned(),
     };
-    Ok(counted("Inbox".to_owned(), groups, empty))
+    Ok(listed("Inbox".to_owned(), groups, empty))
 }
 
 /// Every open Task by List, the Inbox first, in the sidebar's order of Lists.
@@ -424,7 +439,7 @@ fn all_snapshot(conn: &Connection, cx: &Context<'_>) -> AppResult<WidgetSnapshot
         title: "No open Tasks".to_owned(),
         line: "Everything is done".to_owned(),
     };
-    Ok(counted("All".to_owned(), groups, empty))
+    Ok(listed("All".to_owned(), groups, empty))
 }
 
 /// One List, grouped and sorted as its own page does.
@@ -448,21 +463,28 @@ fn list_snapshot(conn: &Connection, cx: &Context<'_>, id: &str) -> AppResult<Wid
         title: "No open Tasks".to_owned(),
         line: format!("in {title}"),
     };
-    Ok(counted(title, groups, empty))
+    Ok(listed(title, groups, empty))
 }
 
 impl Context<'_> {
     /// One of the app's groups as the widget shows it. Empty groups are dropped by the callers
-    /// through `counted`.
+    /// through `listed`.
     fn group(&self, group: &TaskGroup, show_list: bool) -> WidgetGroup {
         let (heading, tone) = self.heading(&group.key);
+        let day_said = matches!(
+            group.key,
+            GroupKey::Day { .. }
+                | GroupKey::Due {
+                    bucket: DueBucket::Today | DueBucket::Tomorrow
+                }
+        );
         WidgetGroup {
             heading,
             tone,
             rows: group
                 .tasks
                 .iter()
-                .map(|t| self.row(t, show_list, true))
+                .map(|t| self.row(t, show_list, day_said))
                 .collect(),
         }
     }
@@ -476,7 +498,9 @@ impl Context<'_> {
             GroupKey::Priority { priority: 4 } => plain("No priority"),
             GroupKey::Priority { priority } => (Some(format!("P{priority}")), Tone::Normal),
             GroupKey::List { list_id: None } => plain("Inbox"),
-            GroupKey::List { list_id: Some(id) } => (self.lists.get(id).cloned(), Tone::Normal),
+            GroupKey::List { list_id: Some(id) } => {
+                (self.lists.get(id).map(list_chip), Tone::Normal)
+            }
             GroupKey::Day { date } if *date == self.local.today => plain("Today"),
             GroupKey::Day { date } => (Some(day_heading(date, &self.local.today)), Tone::Normal),
             GroupKey::Due { bucket } => match bucket {
@@ -492,31 +516,19 @@ impl Context<'_> {
     }
 }
 
-/// A snapshot whose header counts the rows shown (views other than Today): groups without Tasks
-/// are dropped.
-fn counted(title: String, mut groups: Vec<WidgetGroup>, empty: EmptyState) -> WidgetSnapshot {
+/// A snapshot of the groups that have Tasks, or `empty` when none has.
+fn listed(title: String, mut groups: Vec<WidgetGroup>, empty: EmptyState) -> WidgetSnapshot {
     groups.retain(|g| !g.rows.is_empty());
-    let n: usize = groups.iter().map(|g| g.rows.len()).sum();
-    let count = (n > 0).then(|| HeaderCount {
-        text: n.to_string(),
-        tone: Tone::Normal,
-    });
     let empty = groups.is_empty().then_some(empty);
-    finish(title, count, groups, empty)
+    finish(title, groups, empty)
 }
 
-fn finish(
-    title: String,
-    count: Option<HeaderCount>,
-    groups: Vec<WidgetGroup>,
-    empty: Option<EmptyState>,
-) -> WidgetSnapshot {
+fn finish(title: String, groups: Vec<WidgetGroup>, empty: Option<EmptyState>) -> WidgetSnapshot {
     WidgetSnapshot {
         // `snapshot` names the view and the app's theme.
         view: String::new(),
         app_theme: String::new(),
         title,
-        count,
         groups,
         empty,
     }

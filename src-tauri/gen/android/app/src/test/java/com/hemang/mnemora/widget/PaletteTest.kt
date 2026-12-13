@@ -40,26 +40,23 @@ class PaletteTest {
     }
 
     @Test
-    fun theWashBehindNoBackgroundMatchesTheLook() {
-        val dark = Palette.scrim(Look.DARK)
-        val light = Palette.scrim(Look.LIGHT)
-        assertEquals(0x000000, dark and 0xFFFFFF)
-        assertEquals(0xFFFFFF, light and 0xFFFFFF)
-        // Faint, never a card: well under half opaque.
-        assertTrue((dark ushr 24) in 40..150)
-        assertTrue((light ushr 24) in 40..150)
-        assertEquals(dark, Palette.scrim(Look.TRUE_BLACK))
+    fun aCardThatIsNotOpaqueStepsTheSecondaryTextUp() {
+        val through = palette.seeThrough()
+        assertEquals(Palette.blend(palette.ink, palette.muted, 0.7f), through.muted)
+        assertEquals(Palette.blend(palette.ink, palette.muted, 0.45f), through.faint)
+        // The card keeps its colour, and the Priority colours and the teal are untouched.
+        assertEquals(palette.card, through.card)
+        assertEquals(palette.danger, through.danger)
+        assertEquals(palette.todo, through.todo)
     }
 
     @Test
-    fun noBackgroundStepsTheSecondaryTextUp() {
-        val bare = palette.forWallpaper()
-        assertEquals(0, bare.background)
-        assertEquals(palette.muted, bare.faint)
-        assertEquals(Palette.blend(palette.ink, palette.muted, 0.5f), bare.muted)
-        // Priority colours and the teal are untouched.
-        assertEquals(palette.danger, bare.danger)
-        assertEquals(palette.todo, bare.todo)
+    fun dividersAreAFaintInkThatWeakensWithTheCard() {
+        // 10% of the ink on a solid card, 6% on bare wallpaper.
+        assertEquals(0x19, palette.divider(100) ushr 24)
+        assertEquals(0x0F, palette.divider(0) ushr 24)
+        assertEquals(0x14, palette.divider(50) ushr 24)
+        assertEquals(palette.ink and 0xFFFFFF, palette.divider(0) and 0xFFFFFF)
     }
 
     @Test

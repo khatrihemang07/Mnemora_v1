@@ -1,5 +1,7 @@
 package com.hemang.mnemora.widget
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import android.os.Build
 import android.os.VibrationAttributes
@@ -10,53 +12,90 @@ import android.util.Log
 import java.time.ZoneId
 
 /**
- * What a tap on the Todo widget does to Tasks: tick, Undo. Blocking, so callers run it off the main
- * thread (the receiver's `goAsync`, the steps dialog's own executor).
+ * What a tap on the Todo widget does to Tasks: tick. Blocking, so callers run it off the main
+ * thread (the receiver's `goAsync`).
  */
 object WidgetActions {
     private const val TAG = "TodoWidget"
 
     /**
-     * Ticks the Task [id]. [tickSteps] answers its open steps (null asks first). A completion plays
-     * the light haptic, raises the Undo bar and redraws every Todo widget, so the row is gone and
-     * the other widgets are right too.
+     * Ticks the Task [id]. [tickSteps] answers its open steps (null asks first). The row is struck
+     * before the write when nothing can stop it ([TickedRows.toStrike]); otherwise nothing is kept
+     * until the write says it is done. Either way every Todo widget is redrawn afterwards with the
+     * row where it was, for [TickedRows.DURATION_MS].
      */
     fun complete(context: Context, id: String, tickSteps: Boolean?): TickReply {
-        // An answer from the dialog (tickSteps given) was asked for over a paused launcher.
-        val grace = if (tickSteps != null) UndoBar.DIALOG_GRACE_MS else 0L
         val now = System.currentTimeMillis()
+        // A second tap on a row that is not redrawn yet: a repeating Task must not be done twice.
+        if (TickedRows.isDone(TickedStore.all(context), id, now)) return TickReply.Completed
+        // The open-steps dialog may already have struck it.
+        var rows = TickedRows.live(TickedStore.all(context), id, now)
+        var struck = rows.isNotEmpty()
+        if (!struck) {
+            // Read where the row is before the database lets it go. A row that is sure to go is kept
+            // before the write: the app's own change signal may redraw while the write is still going.
+            rows = capture(context, id, now) { SnapshotCache.get(it) ?: read(context, it, now) }
+            val ahead = TickedRows.toStrike(rows, tickSteps, now)
+            struck = ahead.isNotEmpty()
+            strike(context, ahead)
+        }
         val reply = ReplyParser.parseTick(
             WidgetBridge.call(context, WidgetRequests.complete(id, tickSteps, now, ZoneId.systemDefault())),
         )
-        when (reply) {
-            is TickReply.Completed -> {
-                val bar = UndoState(reply.lead, reply.suffix, reply.token, UndoBar.expiresAt(System.currentTimeMillis()))
-                UndoBar.put(context, bar)
-                WidgetUpdater.redrawNow(context)
-                lightTick(context)
-                // The four seconds run from when the bar was drawn: the read and the draw take a
-                // second or so, which must not come out of the time to Undo.
-                val shown = bar.startedAt(System.currentTimeMillis(), grace)
-                UndoBar.put(context, shown)
-                WidgetUpdater.hideUndoAt(context)
-            }
-            // The Task changed or went away since the widget was drawn: show what is true now.
-            TickReply.Failed -> WidgetUpdater.redrawNow(context)
-            is TickReply.OpenSteps -> Unit
+        if (reply != TickReply.Completed) {
+            // Nothing was done: take the strike back and show what is true now.
+            TickedStore.remove(context, id)
+            WidgetUpdater.redrawNow(context)
+            return reply
         }
+        // A row that had to wait for the answer starts its time now, however long the write took.
+        val answeredAt = System.currentTimeMillis()
+        val done = rows.map { (if (struck) it else it.startedAt(answeredAt)).copy(done = true) }
+        TickedStore.put(context, done)
+        WidgetUpdater.redrawNow(context)
+        lightTick(context)
+        // And counts it from when it is drawn struck.
+        if (!struck) {
+            val drawnAt = System.currentTimeMillis()
+            TickedStore.put(context, done.map { it.startedAt(drawnAt) })
+        }
+        WidgetJobs.armExpiry(context)
         return reply
     }
 
-    /** Takes back the tick the bar shows, if it is still up. */
-    fun undo(context: Context) {
-        val state = UndoBar.get(context, System.currentTimeMillis())
-        UndoBar.clear(context)
-        WidgetJobs.cancelUndoExpiry(context)
-        if (state != null) {
-            val worked = ReplyParser.parseUndo(WidgetBridge.call(context, WidgetRequests.undo(state.token)))
-            if (!worked) Log.w(TAG, "undo failed")
+    /**
+     * Strikes the row the moment the open-steps dialog is answered, from what was last drawn: no
+     * database, so it is safe on the main thread. [complete] writes, and takes it back if it cannot.
+     */
+    fun mark(context: Context, id: String, tickSteps: Boolean) {
+        val now = System.currentTimeMillis()
+        val rows = capture(context, id, now) { SnapshotCache.get(it) }
+        strike(context, TickedRows.toStrike(rows, tickSteps, now))
+    }
+
+    private fun strike(context: Context, rows: List<TickedRow>) {
+        if (rows.isEmpty()) return
+        TickedStore.put(context, rows)
+        // Armed before the write too: a process that dies now must not leave the row struck.
+        WidgetJobs.armExpiry(context)
+        WidgetUpdater.drawCached(context, rows.map { it.view }.toSet())
+    }
+
+    private fun read(context: Context, view: String, now: Long): Snapshot? {
+        val reply = ReplyParser.parse(
+            WidgetBridge.call(context, WidgetRequests.snapshot(view, now, ZoneId.systemDefault())),
+        )
+        return (reply as? Reply.Ok)?.snapshot?.also { SnapshotCache.put(it) }
+    }
+
+    /** The row of [id] in each view a widget shows, as [snapshotOf] that view has it. */
+    private fun capture(context: Context, id: String, now: Long, snapshotOf: (String) -> Snapshot?): List<TickedRow> {
+        val widgets = AppWidgetManager.getInstance(context)
+            .getAppWidgetIds(ComponentName(context, TodoWidgetProvider::class.java))
+        val ticked = TickedStore.all(context)
+        return widgets.map { WidgetConfigStore.get(context, it).view }.distinct().mapNotNull { view ->
+            snapshotOf(view)?.let { TickedRows.capture(TickedRows.merge(it, ticked, now), id, now) }
         }
-        WidgetUpdater.redrawNow(context)
     }
 
     /** A light tick, as in the app. Never fails: a haptic is not worth an error. */

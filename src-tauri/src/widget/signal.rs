@@ -1,5 +1,5 @@
 //! Tells the Todo widget that Todo changed, so it redraws (ADR 0014). One signal is held in app
-//! state and every Todo write command goes through it; reads and Comments never do. Settings do
+//! state and every Todo write command goes through it; reads and Comment edits never do. Settings do
 //! only when they change what the Todo widget draws ([`follow_settings`]).
 
 use std::sync::Arc;

@@ -8,7 +8,8 @@
   way changes nothing, and a Task with no date opens with Today picked. `value` is what is set now;
   `onchange` gets the next value; `counts` and `onrange` serve the dots as in WhenPicker.
   The sheet opens through the bottom of the calendar's second week plus the footer (through the week
-  holding the second upcoming ring when a Repeat is set), at most 90% of the screen.
+  holding the second upcoming ring when it opens with a Repeat), at most 90% of the screen. Setting or
+  clearing a Repeat while it is open keeps that height.
 -->
 <script lang="ts">
   import { tick, untrack } from 'svelte';
@@ -108,6 +109,8 @@
       typed = '';
       bad = false;
       timeOpen = repeatOpen = customOpen = false;
+      // Fixed for this opening, so a Repeat set or cleared later does not move the sheet.
+      openIndex = weekIndex;
     });
   });
 
@@ -131,14 +134,14 @@
   const info = $derived(infoLine(draft.date, today, draft.date ? (counts?.get(draft.date) ?? 0) : 0));
   const shown = $derived(typing ? typed : pickText(draft, today, timeFormat));
 
-  // The opening height follows the repeat rings: a new function each time they move, so the sheet re-measures.
-  // It depends only on the target row, so taps and keystrokes that leave the row alone do not re-measure.
+  // The row the sheet opens through, as the pick and its rings stand; read once per opening.
   const weekIndex = $derived(
     openWeekIndex(
       months.flatMap((m) => m.weeks).map((w) => w.filter((d): d is string => d !== null)),
       rings,
     ),
   );
+  let openIndex = $state(1);
   // The rows exist only after the first render; until then the sheet falls back to 75%. A new function
   // once they are laid out (and after the fonts settle) makes the sheet measure the real week again.
   let laidOut = $state(0);
@@ -150,7 +153,7 @@
   });
   const openHeight = $derived.by(() => {
     void laidOut;
-    const index = weekIndex;
+    const index = openIndex;
     return (viewportH: number): number => {
       const row = body?.querySelectorAll<HTMLElement>('[data-week]')[index];
       const sheet = body?.closest('section');

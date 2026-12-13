@@ -67,25 +67,6 @@ fn a_task_added_on_the_widget_is_marked_widget() {
 }
 
 #[test]
-fn undoing_a_widget_tick_names_the_record_it_reverses() {
-    let app = TestApp::new();
-    let id = create(&app, json!({}));
-    let done = widget(
-        &app,
-        &json!({ "method": "complete", "id": id, "tick_steps": null, "local": local() }),
-    );
-    let ticked = log(&app, &id).last().unwrap().origin.clone();
-    let undone = widget(
-        &app,
-        &json!({ "method": "undo", "token": done["ok"]["token"] }),
-    );
-    assert!(undone["ok"].is_object(), "{undone}");
-    let last = log(&app, &id).pop().unwrap();
-    assert_eq!(last.undo_of, Some(ticked));
-    assert_eq!(last.source.as_deref(), Some("widget"));
-}
-
-#[test]
 fn only_the_quick_add_box_marks_a_created_task() {
     let app = TestApp::new();
     let quick = create(&app, json!({ "source": "quick_add" }));

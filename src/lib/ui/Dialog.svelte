@@ -2,6 +2,8 @@
   Dialog: small modal with a title, body and an actions row. `overSheet` lifts it above a Sheet
   (z-50), for a Dialog opened from inside one: it then dims the whole Sheet, not only the page.
   `locked` keeps it open while work is under way: Escape, a click outside and Back do nothing.
+  When `quietOpen` answers true on opening, the Dialog itself takes focus instead of its first
+  control, so no focus ring shows; Tab still reaches the controls.
 -->
 <script lang="ts">
   import { Dialog } from 'bits-ui';
@@ -20,6 +22,7 @@
     locked?: boolean;
     /** Where focus goes on close, instead of back to what had it. For a Dialog whose opener is gone. */
     restoreFocus?: () => void;
+    quietOpen?: () => boolean;
   }
   let {
     open,
@@ -31,7 +34,12 @@
     overSheet = false,
     locked = false,
     restoreFocus,
+    quietOpen,
   }: Props = $props();
+
+  let content = $state<HTMLElement | null>(null);
+  // Set per opening; `data-bare` keeps the Dialog's own box from drawing a ring.
+  let quiet = $state(false);
 
   closeOnBack(() => open, () => !locked && onclose());
 </script>
@@ -40,6 +48,14 @@
   <Dialog.Portal>
     <Dialog.Overlay class="fixed inset-0 {overSheet ? 'z-60' : 'z-40'} bg-scrim" />
     <Dialog.Content
+      bind:ref={content}
+      data-bare={quiet ? '' : undefined}
+      onOpenAutoFocus={(event) => {
+        quiet = quietOpen?.() ?? false;
+        if (!quiet) return;
+        event.preventDefault();
+        content?.focus({ preventScroll: true });
+      }}
       escapeKeydownBehavior={locked ? 'ignore' : 'close'}
       interactOutsideBehavior={locked ? 'ignore' : 'close'}
       onCloseAutoFocus={(event) => {

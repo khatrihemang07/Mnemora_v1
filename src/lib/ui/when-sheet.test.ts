@@ -131,6 +131,10 @@ describe('infoLine', () => {
     expect(infoLine('2026-12-11', TODAY, 0)).toBe('Fri 11 Dec · No tasks');
   });
 
+  it('names only the day for a past date, whose Tasks are not counted', () => {
+    expect(infoLine('2026-12-09', TODAY, 0)).toBe('Wed 9 Dec');
+  });
+
   it('says No date with none', () => {
     expect(infoLine(null, TODAY, 0)).toBe('No date');
   });

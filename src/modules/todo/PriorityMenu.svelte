@@ -1,6 +1,6 @@
 <!--
   PriorityMenu: the four Priorities next to `anchor`: P1 red, P2 amber, P3 violet flags and "No
-  priority". A menu on desktop (the key 1 to 4 shows beside each), a bottom Sheet on a phone with the four as equal square tiles (a filled flag and "P1"; the current one has a
+  priority". A menu on desktop (the key 1 to 4 shows beside each and picks it), a bottom Sheet on a phone with the four as equal square tiles (a filled flag and "P1"; the current one has a
   stronger border and a lighter fill), where a tap applies and closes. With `phoneMenu` (the capture box) a
   phone instead gets a PhoneMenu above the chip, keeping the keyboard: "Priority 1" to "Priority 4" with
   their flags, no tick. `current` is ticked; `onpick` gets 1 to 4.
@@ -92,5 +92,5 @@
     </div>
   </Sheet>
 {:else}
-  <Menu bind:open {anchor} {items} label="Priority" {returnFocus} />
+  <Menu bind:open {anchor} {items} label="Priority" {returnFocus} pickByKey />
 {/if}

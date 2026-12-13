@@ -1,74 +1,89 @@
 package com.hemang.mnemora.widget
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ReplyParserTest {
     private val ok = """
-        {"ok":{"view":"today","title":"Today",
-         "count":{"text":"2 overdue","tone":"overdue"},
+        {"ok":{"view":"upcoming","app_theme":"oled","title":"Upcoming","empty":null,
          "groups":[
            {"heading":"Overdue","tone":"overdue","rows":[
-             {"id":"a","title":"Renew passport","ring":"p2","overdue":true,"time":null,"day":"Mon","list":null}]},
-           {"heading":"Today","tone":"normal","rows":[
-             {"id":"b","title":"Call mum","ring":"none","overdue":false,"time":"18:00","day":null,"list":"🏠 Home"}]}],
-         "empty":null}}
+             {"id":"a","title":"Renew passport","ring":"p2","overdue":true,
+              "date":{"text":"Mon","tone":"overdue","time_only":false},"repeats":true,"has_notes":true,"comments":3,
+              "list":{"name":"Home","emoji":"🏠","inbox":false}}]},
+           {"heading":"Saturday, 12 Dec • Today","tone":"normal","rows":[
+             {"id":"b","title":"Call mum","ring":"none","overdue":false,"date":null,"repeats":false,
+              "has_notes":false,"comments":0,"list":{"name":"Inbox","emoji":null,"inbox":true}}]},
+           {"heading":"Monday, 14 Dec","tone":"normal","rows":[]}]}}
     """.trimIndent()
+
+    private val snapshot get() = (ReplyParser.parse(ok) as Reply.Ok).snapshot
 
     @Test
     fun readsASnapshot() {
-        val reply = ReplyParser.parse(ok) as Reply.Ok
-        val snapshot = reply.snapshot
-        assertEquals("Today", snapshot.title)
-        assertEquals(HeaderCount("2 overdue", Tone.OVERDUE), snapshot.count)
-        assertEquals(listOf("Overdue", "Today"), snapshot.groups.map { it.heading })
-        assertEquals(Tone.OVERDUE, snapshot.groups[0].tone)
-        val late = snapshot.groups[0].rows[0]
-        assertEquals("Mon", late.day)
-        assertNull(late.time)
-        assertEquals("p2", late.ring)
-        assertTrue(late.overdue)
-        val timed = snapshot.groups[1].rows[0]
-        assertEquals("18:00", timed.time)
-        assertEquals("🏠 Home", timed.list)
+        assertEquals("upcoming", snapshot.view)
+        assertEquals("Upcoming", snapshot.title)
+        assertEquals("oled", snapshot.appTheme)
         assertNull(snapshot.empty)
+        assertEquals(Tone.OVERDUE, snapshot.groups[0].tone)
+        assertEquals(
+            TaskRow(
+                "a", "Renew passport", "p2", true, RowDate("Mon", DateTone.OVERDUE),
+                repeats = true, hasNotes = true, comments = 3, list = RowList("Home", "🏠", false),
+            ),
+            snapshot.groups[0].rows[0],
+        )
+        val plain = snapshot.groups[1].rows[0]
+        assertNull(plain.date)
+        assertFalse(plain.repeats)
+        assertEquals(RowList("Inbox", null, true), plain.list)
+    }
+
+    @Test
+    fun aDateSaysWhetherItIsATimeAlone() {
+        val timed = ok.replace(""""text":"Mon","tone":"overdue","time_only":false""", """"text":"09:30","tone":"overdue","time_only":true""")
+        val snapshot = (ReplyParser.parse(timed) as Reply.Ok).snapshot
+        assertEquals(RowDate("09:30", DateTone.OVERDUE, timeOnly = true), snapshot.groups[0].rows[0].date)
+    }
+
+    @Test
+    fun anEmptyUpcomingDayKeepsItsHeadingWithNoRows() {
+        assertEquals("Monday, 14 Dec", snapshot.groups[2].heading)
+        assertTrue(snapshot.groups[2].rows.isEmpty())
+    }
+
+    @Test
+    fun everyDateToneIsRead() {
+        val tones = mapOf(
+            "normal" to DateTone.NORMAL, "overdue" to DateTone.OVERDUE, "today" to DateTone.TODAY,
+            "tomorrow" to DateTone.TOMORROW, "week" to DateTone.WEEK, "new" to DateTone.NORMAL,
+        )
+        for ((key, tone) in tones) assertEquals(key, tone, DateTone.of(key))
     }
 
     @Test
     fun readsAnEmptyState() {
-        val json = """{"ok":{"view":"today","title":"Today","count":null,"groups":[],
+        val json = """{"ok":{"view":"today","app_theme":"","title":"Today","groups":[],
             "empty":{"title":"Nothing due today","line":"Next: Dentist, tomorrow 11:00"}}}"""
         val snapshot = (ReplyParser.parse(json) as Reply.Ok).snapshot
-        assertNull(snapshot.count)
         assertEquals(EmptyState("Nothing due today", "Next: Dentist, tomorrow 11:00"), snapshot.empty)
+        assertNull(snapshot.appTheme)
+    }
+
+    @Test
+    fun aGroupWithoutAHeadingHasNoHeadingText() {
+        val json = """{"ok":{"view":"inbox","app_theme":null,"title":"Inbox","empty":null,
+            "groups":[{"heading":null,"tone":"normal","rows":[]}]}}"""
+        assertNull((ReplyParser.parse(json) as Reply.Ok).snapshot.groups[0].heading)
     }
 
     @Test
     fun readsTheStatuses() {
         assertEquals(Reply.NotSetUp, ReplyParser.parse("""{"status":"not_set_up"}"""))
         assertEquals(Reply.NeedsUpdate, ReplyParser.parse("""{"status":"needs_update"}"""))
-    }
-
-    @Test
-    fun readsTheAppsThemeFromASnapshot() {
-        val json = """{"ok":{"view":"all","app_theme":"oled","title":"All","count":null,"groups":[],
-            "empty":{"title":"No open Tasks","line":"Everything is done"}}}"""
-        assertEquals("oled", (ReplyParser.parse(json) as Reply.Ok).snapshot.appTheme)
-        assertNull((ReplyParser.parse(ok) as Reply.Ok).snapshot.appTheme)
-    }
-
-    @Test
-    fun aGroupWithoutAHeadingHasNoHeadingText() {
-        val json = """{"ok":{"view":"inbox","title":"Inbox","count":{"text":"1","tone":"normal"},"app_theme":null,
-            "groups":[{"heading":null,"tone":"normal","rows":[
-              {"id":"a","title":"Idea","ring":"none","overdue":false,"time":null,"day":null,"list":null}]}],
-            "empty":null}}"""
-        val snapshot = (ReplyParser.parse(json) as Reply.Ok).snapshot
-        assertNull(snapshot.groups[0].heading)
-        assertNull(snapshot.appTheme)
-        assertEquals(listOf<Item>(Item.Task(snapshot.groups[0].rows[0])), RowItems.flatten(snapshot.groups))
     }
 
     @Test

@@ -412,33 +412,38 @@ pub fn upcoming(conn: &Connection, local: &LocalNow) -> AppResult<UpcomingView> 
     })
 }
 
-/// Upcoming as the Todo widget draws it: the Overdue Tasks, then one group per day from tomorrow
-/// up to `days` ahead. Always by day and in the date order, whatever the Upcoming Preference says.
+/// One day of the Todo widget's Upcoming: `YYYY-MM-DD` and what is due on it.
+pub(crate) type DayAhead = (String, Vec<Task>);
+
+/// Upcoming as the Todo widget draws it: the Overdue Tasks, then every day from today up to
+/// `days` ahead with what is due on it, empty days included. Always by day and in the date order,
+/// whatever the Upcoming Preference says.
 pub(crate) fn week_ahead(
     conn: &Connection,
     local: &LocalNow,
     days: i64,
-) -> AppResult<(Vec<Task>, Vec<TaskGroup>)> {
+) -> AppResult<(Vec<Task>, Vec<DayAhead>)> {
     local.check()?;
-    let last = add_days(&local.today, days).ok_or(TodoError::Validation("Not a valid date"))?;
-    let (mut overdue, mut coming) = (Vec::new(), Vec::new());
+    let mut ahead = (0..=days)
+        .map(|n| add_days(&local.today, n).map(|date| (date, Vec::new())))
+        .collect::<Option<Vec<DayAhead>>>()
+        .ok_or(TodoError::Validation("Not a valid date"))?;
+    let mut overdue = Vec::new();
     for task in repo::open_dated(conn)? {
         let Some(due) = task.due_date.as_deref() else {
             continue;
         };
         if due < local.today.as_str() {
             overdue.push(task);
-        } else if due > local.today.as_str() && due <= last.as_str() {
-            coming.push(task);
+        } else if let Some((_, tasks)) = ahead.iter_mut().find(|(date, _)| date == due) {
+            tasks.push(task);
         }
     }
     overdue.sort_by(by_date_then_day);
-    let ctx = GroupContext {
-        lists: &[],
-        today: &local.today,
-    };
-    let groups = group_tasks(coming, GroupBy::Day, &ctx, &by_date_then_day);
-    Ok((overdue, groups))
+    for (_, tasks) in &mut ahead {
+        tasks.sort_by(by_date_then_day);
+    }
+    Ok((overdue, ahead))
 }
 
 /// Open Tasks per date in `[from, to]` (only dates that have any), leaving out one Task: the When

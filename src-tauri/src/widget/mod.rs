@@ -18,7 +18,7 @@ use mnemora_core::db::Connection;
 use mnemora_core::error::{AppError, ErrorCode};
 use mnemora_core::util::new_id;
 use mnemora_todo::{LocalNow, QuickRequest, WidgetView};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use serde_json::{Value, json};
 
 #[cfg(target_os = "android")]
@@ -40,8 +40,6 @@ enum Request {
         tick_steps: Option<bool>,
         local: LocalNow,
     },
-    /// Undo for a tick: the `token` its reply gave.
-    Undo { token: String },
     /// What the Quick add sheet needs on opening: placeholder, inherited place, Lists, Settings.
     CaptureContext { view: String, local: LocalNow },
     /// Typed text as the Capture box reads it: highlighted words, chips and the fields the Task
@@ -49,15 +47,6 @@ enum Request {
     Parse(QuickRequest),
     /// Adds the Task the sheet describes (the app's Capture box rules, ported).
     Add(QuickRequest),
-}
-
-/// What Undo needs to put a tick back, handed to the widget and returned by it. Opaque to Kotlin.
-#[derive(Serialize, Deserialize)]
-struct UndoToken {
-    /// The Task, or for a repeating one the occurrence it recorded: what is reopened.
-    reopen: String,
-    /// The notes to put back, when "Tick all and complete" changed them.
-    notes: Option<String>,
 }
 
 /// What a request came to.
@@ -128,15 +117,6 @@ pub fn handle(source: &dyn Source, request: &str) -> String {
             tick_steps,
             local,
         } => complete(source, &id, tick_steps, &local),
-        Request::Undo { token } => reply(source.write(&mut |conn| {
-            changelog::marked(
-                Mark {
-                    source: Some(LogSource::Widget),
-                    undo: true,
-                },
-                || undo(conn, &token),
-            )
-        })),
         Request::CaptureContext { view, local } => reply(source.run(&mut |conn| {
             let view = WidgetView::parse(&view)?;
             encode(&mnemora_todo::capture_context(conn, &view, &local)?)
@@ -201,49 +181,11 @@ fn tick(
         let notes = mnemora_todo::tick_all_steps(&task.notes);
         mnemora_todo::update_task(conn, id, &task.title, &notes, &new_id())?;
     }
-    let done = match mnemora_todo::complete_task(conn, id, local) {
-        Ok(done) => done,
-        Err(e) => {
-            if ticked {
-                let _ = mnemora_todo::update_task(conn, id, &task.title, &task.notes, &new_id());
-            }
-            return Err(e);
+    if let Err(e) = mnemora_todo::complete_task(conn, id, local) {
+        if ticked {
+            let _ = mnemora_todo::update_task(conn, id, &task.title, &task.notes, &new_id());
         }
-    };
-    let lead = mnemora_todo::completed_message(&task.title);
-    // A repeating Task says where it went; the widget keeps that part whole and cuts the title.
-    let suffix = match (&done.occurrence, &done.task.due_date) {
-        (Some(_), Some(next)) => {
-            let full = mnemora_todo::completed_repeat_message(&task.title, next, &local.today);
-            full.strip_prefix(&lead)
-                .map(|rest| rest.trim_start().to_owned())
-        }
-        _ => None,
-    };
-    let message = suffix
-        .as_ref()
-        .map_or_else(|| lead.clone(), |s| format!("{lead} {s}"));
-    let token = UndoToken {
-        reopen: done.occurrence.map_or_else(|| id.to_owned(), |o| o.id),
-        notes: ticked.then_some(task.notes),
-    };
-    Ok(json!({
-        "kind": "completed",
-        "message": message,
-        "lead": lead,
-        "suffix": suffix,
-        "token": encode(&token)?.to_string(),
-    }))
-}
-
-/// Reopens what a tick completed and puts back the notes "Tick all" changed.
-fn undo(conn: &mut Connection, token: &str) -> Result<Value, AppError> {
-    let token: UndoToken = serde_json::from_str(token).map_err(|e| {
-        AppError::new(ErrorCode::Validation, "That Undo is not valid").with_details(e)
-    })?;
-    let reopened = mnemora_todo::reopen_task(conn, &token.reopen)?;
-    if let Some(notes) = token.notes.filter(|notes| *notes != reopened.notes) {
-        mnemora_todo::update_task(conn, &reopened.id, &reopened.title, &notes, &new_id())?;
+        return Err(e);
     }
-    Ok(json!({ "undone": true }))
+    Ok(json!({ "kind": "completed" }))
 }

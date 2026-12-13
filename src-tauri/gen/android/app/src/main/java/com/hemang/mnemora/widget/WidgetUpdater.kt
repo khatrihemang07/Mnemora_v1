@@ -67,8 +67,8 @@ object WidgetUpdater {
     }
 
     /**
-     * The launcher reports a new widget size. The responsive RemoteViews already pick the layout
-     * for it, so this only redraws when the process has not drawn lately (see [ResizeRedraw]).
+     * The launcher reports a new widget size. The card stretches by itself, so this only redraws when
+     * the process has not drawn lately (see [ResizeRedraw]).
      */
     fun redrawOnResize(context: Context, pending: BroadcastReceiver.PendingResult?) {
         if (ResizeRedraw.due(lastDrawAt, System.currentTimeMillis())) redrawAsync(context, pending) else pending?.finish()
@@ -84,13 +84,22 @@ object WidgetUpdater {
     }
 
     /**
-     * Makes sure the Undo bar comes down when its time is up, even though the vivo freezer freezes
-     * this process seconds after it goes idle (a frozen process runs no timer and loses its
-     * alarms): a job (see [WidgetJobs]) keeps it running until then and redraws. The draw itself
-     * checks the clock, so all the job has to do is cause a draw.
+     * Redraws the widgets showing [views] from what was last read, with no database: how a ticked row
+     * strikes at once. Not synchronized, so it never waits behind a redraw on the main thread. Never
+     * throws.
      */
-    fun hideUndoAt(context: Context) {
-        WidgetJobs.armUndoExpiry(context)
+    fun drawCached(context: Context, views: Set<String>) {
+        try {
+            val manager = AppWidgetManager.getInstance(context)
+            for (id in manager.getAppWidgetIds(ComponentName(context, TodoWidgetProvider::class.java))) {
+                val config = WidgetConfigStore.get(context, id)
+                if (config.view !in views) continue
+                val snapshot = SnapshotCache.get(config.view) ?: continue
+                draw(context, manager, id, config, Reply.Ok(snapshot))
+            }
+        } catch (e: Throwable) {
+            Log.w(TAG, "cached draw failed", e)
+        }
     }
 
     @Synchronized
@@ -98,8 +107,8 @@ object WidgetUpdater {
         val manager = AppWidgetManager.getInstance(context)
         val ids = manager.getAppWidgetIds(ComponentName(context, TodoWidgetProvider::class.java))
         WidgetConfigStore.retainOnly(context, ids)
-        // A bar that is over goes, with the Undo token (which may hold the Task's notes) it carries.
-        UndoBar.settle(context, System.currentTimeMillis())
+        // A ticked row that is over goes, with the title it carries.
+        TickedStore.settle(context, System.currentTimeMillis())
         if (ids.isEmpty()) {
             WidgetJobs.cancelMidnight(context)
             return
@@ -118,15 +127,28 @@ object WidgetUpdater {
             val reply = replies.getOrPut(config.view) {
                 ReplyParser.parse(WidgetBridge.call(context, WidgetRequests.snapshot(config.view, now, zone)))
             }
-            (reply as? Reply.Ok)?.let { WidgetConfigStore.rememberAppTheme(context, it.snapshot.appTheme) }
-            manager.updateAppWidget(id, WidgetRenderer.responsive(context, reply, config, id))
+            draw(context, manager, id, config, reply)
         }
         lastDrawAt = System.currentTimeMillis()
+    }
+
+    private fun draw(context: Context, manager: AppWidgetManager, id: Int, config: WidgetConfig, reply: Reply) {
+        if (Build.VERSION.SDK_INT < 31) return
+        if (reply !is Reply.Ok) {
+            manager.updateAppWidget(id, WidgetRenderer.render(context, reply, config, id))
+            return
+        }
+        SnapshotCache.put(reply.snapshot)
+        WidgetConfigStore.rememberAppTheme(context, reply.snapshot.appTheme)
+        val shown = TickedRows.merge(reply.snapshot, TickedStore.all(context), System.currentTimeMillis())
+        val newView = WidgetConfigStore.drawnView(context, id) != config.view
+        manager.updateAppWidget(id, WidgetRenderer.render(context, Reply.Ok(shown), config, id, scrollToTop = newView))
+        WidgetConfigStore.rememberDrawnView(context, id, config.view)
     }
 
     /** Called when the last widget is removed. */
     fun cancelMidnight(context: Context) {
         WidgetJobs.cancelMidnight(context)
-        WidgetJobs.cancelUndoExpiry(context)
+        WidgetJobs.cancelExpiry(context)
     }
 }

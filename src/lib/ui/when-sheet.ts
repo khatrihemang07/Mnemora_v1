@@ -116,9 +116,13 @@ export function endlessMonths(today: string, weekStart: WeekStart, count: number
   return blocks;
 }
 
-/** The line under the weekday letters: "Fri 11 Dec · 2 tasks", "Fri 11 Dec · No tasks", or "No date". */
+/**
+ * The line under the weekday letters: "Fri 11 Dec · 2 tasks", "Fri 11 Dec · No tasks", or "No date".
+ * A past day is named alone, as Task counts are only loaded from `today` on.
+ */
 export function infoLine(date: string | null, today: string, count: number): string {
   if (date === null) return 'No date';
+  if (date < today) return dayText(date, today);
   const tasks = count > 0 ? `${count} ${count === 1 ? 'task' : 'tasks'}` : 'No tasks';
   return `${dayText(date, today)} · ${tasks}`;
 }
