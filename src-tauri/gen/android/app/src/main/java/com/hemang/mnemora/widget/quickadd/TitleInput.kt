@@ -19,7 +19,7 @@ import com.hemang.mnemora.widget.Palette
  * The title field and the keyboard side of the app's Capture box: the paste split, ⌫ right after a
  * word, a tap on a word, and the `#` suggestions at the caret.
  */
-class TitleInput(private val ui: Ui, private val session: QuickAddSession, hint: String) {
+class TitleInput(private val ui: Ui, private val session: TitleSource, hint: String) {
     var onChanged: () -> Unit = {}
     var onSubmit: () -> Unit = {}
     var onShiftEnter: () -> Unit = {}

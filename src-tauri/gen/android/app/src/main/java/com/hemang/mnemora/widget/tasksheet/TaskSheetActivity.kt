@@ -1,0 +1,318 @@
+package com.hemang.mnemora.widget.tasksheet
+
+import android.appwidget.AppWidgetManager
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.widget.FrameLayout
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.annotation.RequiresApi
+import com.hemang.mnemora.R
+import com.hemang.mnemora.widget.DialogWindow
+import com.hemang.mnemora.widget.Palette
+import com.hemang.mnemora.widget.WidgetConfigStore
+import com.hemang.mnemora.widget.WidgetRenderer
+import com.hemang.mnemora.widget.WidgetTheme
+import com.hemang.mnemora.widget.quickadd.ScreenEdges
+import com.hemang.mnemora.widget.quickadd.Ui
+import com.hemang.mnemora.widget.quickadd.WindowInsetsFollower
+import com.hemang.mnemora.widget.quickadd.datesheet.DateSheet
+import android.widget.Toast as SystemToast
+
+/**
+ * The Task sheet over the home screen: a native copy of the app's phone Task sheet (ADR 0025),
+ * opened by a tap on a row of the Todo widget, in that widget's theme. It reads and changes the
+ * Task only through the bridge (`sheet`, ADR 0014); nothing here decides what a change means.
+ */
+@RequiresApi(31)
+class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions {
+    private lateinit var session: SheetSession
+    private var widgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+
+    /** Built once the first read says which theme the app is in. */
+    private var screen: Screen? = null
+    private var data: SheetData? = null
+
+    /** A completion or a reopen is in flight: a second tap must not undo it. */
+    private var busy = false
+    private var closing = false
+
+    /** A delete's toast, shown over home once the sheet is gone. */
+    private var undoOverHome: Toast? = null
+
+    private inner class Screen(val ui: Ui) {
+        val layers = SheetLayers(ui)
+        val main = MainSheet(ui, this@TaskSheetActivity)
+        val dialog = ChoiceDialog(layers)
+        val toast = ToastBar(ui)
+        val menus = MenuSheets(layers, this@TaskSheetActivity)
+        val pickers = PickerSheets(layers)
+        val comments = CommentsSheet(layers, ::sendComment, ::deleteComment)
+        val editView = EditTaskView(layers, session, dialog, left = { main.sheet.toOpeningHeight() }, store = ::store)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val taskId = intent.getStringExtra(EXTRA_TASK_ID)
+        if (taskId == null) {
+            finish()
+            return
+        }
+        widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+        session = SheetSession(applicationContext, taskId)
+        setFinishOnTouchOutside(false)
+        DialogWindow.edgeToEdgeForTyping(window)
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    if (screen?.layers?.back?.back() != true) dismiss()
+                }
+            },
+        )
+        session.send(SheetAction.Read) { apply(it) }
+    }
+
+    /** What the app changed while this was behind something else. */
+    override fun onResume() {
+        super.onResume()
+        if (data != null && !closing) session.send(SheetAction.Read) { apply(it) }
+    }
+
+    override fun onDestroy() {
+        screen?.editView?.letGo()
+        if (::session.isInitialized) session.close()
+        super.onDestroy()
+    }
+
+    // --- Drawing -------------------------------------------------------------------------------------
+
+    private fun build(first: SheetData): Screen {
+        WidgetConfigStore.rememberAppTheme(this, first.appTheme)
+        val look = WidgetTheme.resolve(WidgetConfigStore.get(this, widgetId), first.appTheme, WidgetRenderer.phoneNight(this))
+        val built = Screen(Ui(this, Palette.from(this, look)))
+        val layers = built.layers
+        setContentView(layers.root)
+        layers.main.addView(built.main.sheet, FrameLayout.LayoutParams(MATCH, MATCH))
+        layers.toasts.addView(built.toast, ToastBar.params())
+        layers.follow { edges: ScreenEdges ->
+            built.main.sheet.setEdges(edges)
+            built.toast.layoutParams = ToastBar.params().apply {
+                setMargins(built.ui.dp(12), edges.top + built.ui.dp(8), built.ui.dp(12), 0)
+            }
+        }
+        WindowInsetsFollower.follow(layers.root) { layers.setEdges(it) }
+        layers.root.requestApplyInsets()
+        // A rotation: an open menu was placed against the old screen.
+        layers.root.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            if (oldBottom > oldTop && bottom - top != oldBottom - oldTop) layers.menu.close()
+        }
+        return built
+    }
+
+    private fun render(next: SheetData) {
+        data = next
+        val first = screen == null
+        val built = screen ?: build(next).also { screen = it }
+        built.main.bind(next)
+        built.comments.bind(next)
+        if (first) built.main.sheet.open(fadeFrom = ENTER_FROM) { SheetRules.openHeight(it) }
+    }
+
+    /** What a reply of the bridge means for the screen. */
+    private fun apply(result: SheetResult<SheetReply>) {
+        if (closing) return
+        when (result) {
+            is SheetResult.Ok -> {
+                val reply = result.value
+                reply.sheet?.let { render(it) }
+                reply.ask?.let { askSteps(it) }
+                val toast = reply.toast
+                if (reply.close) {
+                    if (toast != null) undoOverHome = toast else reply.message?.let { say(it) }
+                    dismiss()
+                } else if (toast != null) {
+                    screen?.toast?.show(toast.message) { write(SheetAction.Undo(toast.undo)) }
+                }
+            }
+            is SheetResult.NotFound -> {
+                say(result.message)
+                dismiss()
+            }
+            SheetResult.NotSetUp -> fail(getString(R.string.widget_not_set_up_title) + " " + getString(R.string.widget_not_set_up_line))
+            SheetResult.NeedsUpdate -> fail(getString(R.string.widget_needs_update_title))
+            is SheetResult.Failed -> {
+                val words = result.message ?: getString(R.string.widget_sheet_failed)
+                val shown = screen
+                if (shown == null) fail(words) else shown.toast.show(words, null)
+            }
+        }
+    }
+
+    private fun say(words: String) {
+        SystemToast.makeText(applicationContext, words, SystemToast.LENGTH_SHORT).show()
+    }
+
+    private fun fail(words: String) {
+        say(words)
+        dismiss()
+    }
+
+    private fun write(action: SheetAction, done: (Boolean) -> Unit = {}) {
+        session.send(action) {
+            apply(it)
+            done(it is SheetResult.Ok)
+        }
+    }
+
+    // --- The main sheet's taps -----------------------------------------------------------------------
+
+    override fun toggle() {
+        val now = data ?: return
+        complete(if (now.isOpen) SheetAction.Complete(null) else SheetAction.Reopen)
+    }
+
+    private fun complete(action: SheetAction) {
+        if (busy) return
+        busy = true
+        write(action) { busy = false }
+    }
+
+    private fun askSteps(ask: Ask) {
+        screen?.dialog?.show(
+            ask.title,
+            ask.message,
+            listOf(
+                Choice(getString(R.string.widget_steps_cancel)) {},
+                Choice(getString(R.string.widget_steps_tick_all)) { complete(SheetAction.Complete(true)) },
+                Choice(getString(R.string.widget_steps_complete), primary = true) { complete(SheetAction.Complete(false)) },
+            ),
+        )
+    }
+
+    override fun pickList() {
+        session.lists { result ->
+            val rows = (result as? SheetResult.Ok)?.value
+            if (rows == null) {
+                screen?.toast?.show(getString(R.string.widget_sheet_failed), null)
+            } else if (!closing) {
+                screen?.pickers?.lists(rows) { write(SheetAction.Move(it)) }
+            }
+        }
+    }
+
+    override fun moreMenu() {
+        val now = data ?: return
+        screen?.menus?.menu(now)
+    }
+
+    override fun edit(inNotes: Boolean) {
+        val now = data ?: return
+        screen?.editView?.open(now, inNotes)
+    }
+
+    override fun tick(line: Int, checked: Boolean) {
+        val now = data ?: return
+        write(SheetAction.TickStep(line, checked, now.notes.raw, session.id))
+    }
+
+    override fun date() {
+        val now = data ?: return
+        val shown = screen ?: return
+        if (!now.whenCard.enabled) return
+        val layers = shown.layers
+        if (layers.back.has(DATE)) return
+        val sheet = DateSheet(shown.ui, layers.over, layers.menu, session, dimmed = true, exclude = session.taskId)
+        val follower: (ScreenEdges) -> Unit = { sheet.setEdges(it) }
+        layers.follow(follower)
+        layers.back.push(LayerKind.MENU, DATE, keep = true) { if (layers.menu.isOpen) layers.menu.close() else sheet.back() }
+        sheet.open(
+            now.whenCard.value,
+            save = { write(SheetAction.SetWhen(it)) },
+            closed = {
+                layers.back.remove(DATE)
+                layers.drop(follower)
+            },
+        )
+    }
+
+    override fun priority() {
+        val now = data ?: return
+        if (!now.priority.enabled) return
+        screen?.pickers?.priority(now.priority.options) { write(SheetAction.SetPriority(it)) }
+    }
+
+    override fun comments(focus: Boolean) {
+        val now = data ?: return
+        screen?.comments?.open(now, focus)
+    }
+
+    override fun dismiss() {
+        if (closing) return
+        closing = true
+        val shown = screen
+        if (shown == null) return leave()
+        shown.layers.menu.close()
+        shown.editView.letGo()
+        shown.comments.close()
+        shown.ui.hideKeyboard(shown.layers.root)
+        shown.main.sheet.close { leave() }
+    }
+
+    private fun leave() {
+        undoOverHome?.let { startActivity(UndoBarActivity.intent(this, session.taskId, it, widgetId)) }
+        finish()
+        @Suppress("DEPRECATION")
+        overridePendingTransition(0, 0)
+    }
+
+    // --- The ⋯ menu ----------------------------------------------------------------------------------
+
+    override fun edit() = edit(false)
+
+    override fun completeOne() = complete(SheetAction.Complete(null))
+
+    override fun skip() = write(SheetAction.Skip)
+
+    override fun stopRepeating() = write(SheetAction.StopRepeating)
+
+    override fun wontDo() = write(SheetAction.WontDo)
+
+    override fun delete() = write(SheetAction.Delete)
+
+    override fun copyLink() {
+        val menu = data?.menu ?: return
+        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(menu.link, menu.link))
+        screen?.toast?.show(menu.linkCopied, null)
+    }
+
+    // --- Comments and Save ---------------------------------------------------------------------------
+
+    private fun sendComment(body: String, editing: Comment?, done: (Boolean) -> Unit) {
+        val action = if (editing == null) SheetAction.CommentAdd(body) else SheetAction.CommentEdit(editing.id, body)
+        write(action, done)
+    }
+
+    private fun deleteComment(comment: Comment) = write(SheetAction.CommentDelete(comment.id))
+
+    private fun store(fields: EditFields, done: (Boolean) -> Unit) = write(SheetAction.Save(fields, session.id), done)
+
+    companion object {
+        private const val EXTRA_TASK_ID = "task_id"
+        private const val DATE = "date"
+        private const val MATCH = android.view.ViewGroup.LayoutParams.MATCH_PARENT
+
+        /** The share of its height the sheet starts at, fading in, as the reference recordings. */
+        private const val ENTER_FROM = 0.7f
+
+        /** The sheet of [taskId], in the theme of the widget [widgetId]. A fresh task each time. */
+        fun intent(context: Context, taskId: String, widgetId: Int): Intent =
+            Intent(context, TaskSheetActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                .putExtra(EXTRA_TASK_ID, taskId)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+    }
+}

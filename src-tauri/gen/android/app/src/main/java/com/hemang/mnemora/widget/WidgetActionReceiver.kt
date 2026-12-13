@@ -9,11 +9,12 @@ import android.os.Build
 import android.util.Log
 import com.hemang.mnemora.MainActivity
 import com.hemang.mnemora.widget.quickadd.QuickAddActivity
+import com.hemang.mnemora.widget.tasksheet.TaskSheetActivity
 import java.util.concurrent.Executors
 
 /**
- * Taps on the Todo widget: a row's diamond ticks, the rest of it opens the Task, and the header's
- * view name opens the view picker and the + opens Quick add. Not exported;
+ * Taps on the Todo widget: a row's diamond ticks, the rest of it opens the Task sheet over home,
+ * the header's view name opens the view picker and the + opens Quick add. Not exported;
  * only this app's own PendingIntents reach it. The work runs off the main thread under `goAsync`.
  */
 class WidgetActionReceiver : BroadcastReceiver() {
@@ -32,6 +33,13 @@ class WidgetActionReceiver : BroadcastReceiver() {
             return
         }
         if (intent.action != ACTION_ROW) return
+        // A row (not its diamond) opens the Task sheet over home, straight away for the same reason.
+        val taskId = intent.getStringExtra(EXTRA_TASK_ID)
+        if (intent.getStringExtra(EXTRA_KIND) == KIND_SHEET && taskId != null && Build.VERSION.SDK_INT >= 31) {
+            val widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+            context.startQuietly(TaskSheetActivity.intent(context, taskId, widgetId))
+            return
+        }
         val app = context.applicationContext
         val pending = goAsync()
         executor.execute {
@@ -60,7 +68,7 @@ class WidgetActionReceiver : BroadcastReceiver() {
                     context.startQuietly(StepsDialogActivity.intent(context, reply, widgetId))
                 }
             }
-            // Any other part of a row opens that Task over the widget's view.
+            // A heading or the "+N more" line opens the app on the widget's view.
             KIND_OPEN -> {
                 val link = intent.getStringExtra(EXTRA_LINK)
                 val open = if (link != null && WidgetLinks.isLink(link)) {
@@ -86,6 +94,7 @@ class WidgetActionReceiver : BroadcastReceiver() {
         const val EXTRA_LINK = "link"
         const val KIND_TICK = "tick"
         const val KIND_OPEN = "open"
+        const val KIND_SHEET = "sheet"
         const val KIND_COMPLETE = "complete"
         /** A line that does nothing: a heading, or a row already ticked. */
         const val KIND_NONE = "none"

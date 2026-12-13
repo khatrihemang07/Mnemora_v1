@@ -15,6 +15,7 @@ import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import androidx.core.view.OneShotPreDrawListener
 import com.hemang.mnemora.widget.Palette
 import com.hemang.mnemora.widget.quickadd.ScreenEdges
 import com.hemang.mnemora.widget.quickadd.Ui
@@ -33,6 +34,12 @@ class DragSheet(
     private val dimmed: Boolean,
     private val onDismiss: () -> Unit,
 ) : FrameLayout(ui.context) {
+    /** Never taller than its opening height, as a menu or a picker. */
+    var fitsContent = false
+
+    /** A finger that starts on the footer is the footer's, not the sheet's (a composer scrolls). */
+    var footerDrags = true
+
     val content = LinearLayout(ui.context).apply { orientation = LinearLayout.VERTICAL }
     private val scroll = ScrollView(ui.context).apply {
         isVerticalScrollBarEnabled = false
@@ -69,6 +76,9 @@ class DragSheet(
     /** Sliding up for the first time: opaque, so what is under it does not show through. */
     private var rising = false
 
+    /** The share of the opening height it starts at, fading in; 0 slides up from below, opaque. */
+    private var fadeFrom = 0f
+
     /** How tall it opens, kept to work out again when the screen's size changes. */
     private var openHeightOf: (Float) -> Float = { it }
 
@@ -86,6 +96,7 @@ class DragSheet(
     private var lastY = 0f
     private var startV = 0f
     private var dragging = false
+    private var onFooter = false
     private var tracker: VelocityTracker? = null
 
     init {
@@ -116,7 +127,13 @@ class DragSheet(
             it.isClickable = true
             addView(it, LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM))
             it.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
-                if (bottom - top != oldBottom - oldTop) post { place() }
+                if (bottom - top != oldBottom - oldTop) {
+                    post {
+                        // The content keeps clear of a footer that grew.
+                        if (opened) content.setPadding(0, gripHeight, 0, it.height)
+                        place()
+                    }
+                }
             }
         }
         scroll.setOnScrollChangeListener { _, _, _, _, _ -> onScrolled() }
@@ -127,7 +144,10 @@ class DragSheet(
     val scrollY0: Int get() = scroll.scrollY
 
     /** The visible screen between the status bar and the keyboard or navigation bar. */
-    private val full: Float get() = maxOf(0, height - edges.top - edges.bottom).toFloat()
+    private val room: Float get() = maxOf(0, height - edges.top - edges.bottom).toFloat()
+
+    /** As tall as the sheet gets. */
+    private val full: Float get() = if (fitsContent && openH > 0f) minOf(openH, room) else room
 
     fun setEdges(next: ScreenEdges) {
         edges = next
@@ -181,7 +201,8 @@ class DragSheet(
      * Slides up to [openHeight] (from the screen's height), worked out once the content is laid out
      * and then kept for this opening.
      */
-    fun open(openHeight: (viewportH: Float) -> Float) {
+    fun open(fadeFrom: Float = 0f, openHeight: (viewportH: Float) -> Float) {
+        this.fadeFrom = fadeFrom
         openHeightOf = openHeight
         fun ready() {
             place()
@@ -190,6 +211,8 @@ class DragSheet(
                 post {
                     measureOpenHeight()
                     rising = true
+                    if (fitsContent) place()
+                    v = fadeFrom * minOf(openH, full)
                     apply()
                     visibility = VISIBLE
                     opened = true
@@ -220,6 +243,7 @@ class DragSheet(
         post {
             if (closing) return@post
             measureOpenHeight()
+            if (fitsContent) place()
             if (dragging) {
                 apply()
             } else {
@@ -245,6 +269,13 @@ class DragSheet(
 
     fun scrollToTop() = scroll.smoothScrollTo(0, 0)
 
+    /** Back to its opening height, from the top. */
+    fun toOpeningHeight() {
+        if (!opened || closing || dragging) return
+        scroll.scrollTo(0, 0)
+        settle(SheetMotion.Stop.OPEN, SheetMotion.settleMs(minOf(openH, full) - v, ui.density)) { onScrolled() }
+    }
+
     /** Slides to [stop], read from the room of each frame: the keyboard leaving mid-way moves it. */
     private fun settle(stop: SheetMotion.Stop, ms: Long, then: () -> Unit) {
         slide?.removeAllListeners()
@@ -265,12 +296,24 @@ class DragSheet(
         }
     }
 
+    /** Follows the content to its end, as to a Comment just sent. */
+    fun scrollToEnd() {
+        // Before the next draw, so what was just added has been laid out.
+        OneShotPreDrawListener.add(this) { scroll.smoothScrollTo(0, content.height) }
+        invalidate()
+    }
+
     private fun apply() {
         val open = minOf(openH, full)
         val shown = (v / maxOf(1f, open)).coerceIn(0f, 1f)
-        dim.alpha = shown
+        val entering = if (fadeFrom > 0f) ((shown - fadeFrom) / (1f - fadeFrom)).coerceIn(0f, 1f) else shown
+        dim.alpha = if (rising) entering else shown
         panel.translationY = full - v
-        val solid = if (rising) 1f else (v / maxOf(1f, open * 0.3f)).coerceIn(0f, 1f)
+        val solid = when {
+            !rising -> (v / maxOf(1f, open * 0.3f)).coerceIn(0f, 1f)
+            fadeFrom > 0f -> entering
+            else -> 1f
+        }
         panel.alpha = solid
         val drop = maxOf(0f, open - v)
         below.translationY = drop
@@ -286,11 +329,21 @@ class DragSheet(
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                if (!footerDrags && footer != null && event.y >= footer.top + footer.translationY) {
+                    dragging = false
+                    tracker?.recycle()
+                    tracker = null
+                    downY = event.y
+                    onFooter = true
+                    return false
+                }
+                onFooter = false
                 start(event)
                 // A finger on a sheet still settling catches it.
                 return slide?.isRunning == true
             }
             MotionEvent.ACTION_MOVE -> {
+                if (onFooter) return false
                 tracker?.addMovement(event)
                 val dy = event.y - downY
                 if (!dragging && Math.abs(dy) > slop && Math.abs(dy) > Math.abs(event.x - downX)) {
@@ -349,7 +402,7 @@ class DragSheet(
         tracker?.recycle()
         tracker = null
         // A tap on the dim above the sheet closes it.
-        if (!dragging && Math.abs(event.y - downY) <= slop && downY < edges.top + full - v && event.actionMasked == MotionEvent.ACTION_UP) {
+        if (!dragging && Math.abs(event.y - downY) <= slop && downY < height - edges.bottom - v && event.actionMasked == MotionEvent.ACTION_UP) {
             onDismiss()
             return
         }

@@ -9,9 +9,9 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.Toast
 import com.hemang.mnemora.R
+import com.hemang.mnemora.widget.quickadd.BridgeThread
 import com.hemang.mnemora.widget.quickadd.MenuPlacement
 import com.hemang.mnemora.widget.quickadd.PhoneMenu
-import com.hemang.mnemora.widget.quickadd.QuickAddSession
 import com.hemang.mnemora.widget.quickadd.QuickResult
 import com.hemang.mnemora.widget.quickadd.ScreenEdges
 import com.hemang.mnemora.widget.quickadd.Ui
@@ -20,7 +20,7 @@ import java.time.ZoneId
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * The Quick add's Date sheet: the app's When sheet, without Custom repeat. Everything it shows is
+ * The Date sheet of Quick add and of the Task sheet: the app's When sheet, without Custom repeat. Everything it shows is
  * the bridge's `when_sheet`; what was done is sent back with the pick of the last reply. Nothing
  * applies until Save.
  */
@@ -28,7 +28,11 @@ class DateSheet(
     private val ui: Ui,
     private val layer: FrameLayout,
     private val menu: PhoneMenu,
-    private val session: QuickAddSession,
+    private val session: BridgeThread,
+    /** Dims what is behind: off over Quick add's own dim. */
+    private val dimmed: Boolean = false,
+    /** The Task being dated, left out of the calendar's counts. */
+    private val exclude: String? = null,
 ) {
     /** One opening: its views and what it has heard so far. */
     private inner class Opening(val value: WhenPick, val save: (WhenPick) -> Unit, val closed: () -> Unit) {
@@ -59,7 +63,7 @@ class DateSheet(
             onClearRepeat = { act(SheetAction.Repeat(null)) },
             onSave = { onSave() },
         )
-        val sheet = DragSheet(ui, footer, dimmed = false) { close() }
+        val sheet = DragSheet(ui, footer, dimmed) { close() }
         val field = SheetField(ui, R.drawable.qa_calendar, ui.context.getString(R.string.widget_date_hint), 56)
         val quick = LinearLayout(ui.context).apply {
             orientation = LinearLayout.VERTICAL
@@ -200,7 +204,7 @@ class DateSheet(
     private fun read(o: Opening, action: SheetAction?, from: Int, count: Int): QuickResult<SheetModel> =
         DateSheetReplies.sheet(
             session.bridge(
-                DateSheetRequests.sheet(o.value, o.selection, action, from, count, System.currentTimeMillis(), ZoneId.systemDefault()),
+                DateSheetRequests.sheet(o.value, o.selection, action, from, count, System.currentTimeMillis(), ZoneId.systemDefault(), exclude),
             ),
         )
 

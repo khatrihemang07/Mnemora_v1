@@ -93,7 +93,7 @@ _Avoid_: Log, audit trail
 On a phone, the ⋯ of the Task sheet opens a sheet saying when the Task was created, then: Edit task; for a repeating Task, Complete this one, Skip to the next date and Stop repeating; Won't do; Copy link to task; View history (Created, Done and what happened); and, apart, Delete task. On a desktop ⋯ is a small menu with Skip or Won't do, and Delete.
 
 **Task sheet**:
-The centred sheet (a bottom sheet on a phone) that shows one Task: title, List, When and Priority, notes, Comments, History and when it was created and done. It has its own address, `/todo?task=‹id›`, and saves notes and the rest as you make them. On a phone it opens about 62% up the screen; swipe up to fill the screen, down to go back, and further down to close. The phone shows the Task as a stack of cards: the List (tap to move the Task) and ⋯, the title, the notes (four lines, "Show more") when there are any, When, Priority once set, chips for what is unset (Notes, Priority), and a folding Comments row, with "Add a comment" pinned at the bottom. Tapping the title or the notes opens the full-screen Edit task view, where the title and the notes save together with one Save; leaving with changes asks Save, Discard or Keep editing. Created and History live behind ⋯ on a phone: ⋯ opens the **Task sheet ⋯ menu** (see Comment and History), and the Comments row opens the Comments sheet.
+The centred sheet (a bottom sheet on a phone) that shows one Task: title, List, When and Priority, notes, Comments, History and when it was created and done. It has its own address, `/todo?task=‹id›`, and saves notes and the rest as you make them. On a phone it opens about 62% up the screen; swipe up to fill the screen, down to go back, and further down to close. The phone shows the Task as a stack of cards: the List (tap to move the Task) and ⋯, the title, the notes (four lines, "Show more") when there are any, When, Priority once set, chips for what is unset (Notes, Priority), and a folding Comments row, with "Add a comment" pinned at the bottom. Tapping the title or the notes opens the full-screen Edit task view, where the title and the notes save together with one Save; leaving with changes asks Save, Discard or Keep editing. On Android a tap on a Task of the Todo widget opens the same Task sheet over the home screen, without opening the app. Created and History live behind ⋯ on a phone: ⋯ opens the **Task sheet ⋯ menu** (see Comment and History), and the Comments row opens the Comments sheet.
 _Avoid_: Detail view, editor, modal
 
 **Open steps**:
@@ -178,7 +178,7 @@ Pressing G and then T, U, I, A or D within a moment to go to Today, Upcoming, In
 _Avoid_: Leader key, vim keys
 
 **Todo widget**:
-The Android home-screen widget that shows one Todo view (Today, Upcoming, Inbox, All or a List), lets you complete its Tasks in place, add new ones and switch its view. Each one placed on the home screen is set to its own view.
+The Android home-screen widget that shows one Todo view (Today, Upcoming, Inbox, All or a List), lets you complete its Tasks in place, open one in its Task sheet over the home screen, add new ones and switch its view. Each one placed on the home screen is set to its own view.
 _Avoid_: Widget (alone), home card, launcher card
 
 **Todo badge**:

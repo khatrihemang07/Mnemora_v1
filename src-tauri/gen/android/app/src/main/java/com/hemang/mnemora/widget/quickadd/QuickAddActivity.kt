@@ -19,10 +19,11 @@ import com.hemang.mnemora.widget.DialogWindow
 import com.hemang.mnemora.widget.Palette
 import com.hemang.mnemora.widget.WidgetConfig
 import com.hemang.mnemora.widget.WidgetConfigStore
-import com.hemang.mnemora.widget.WidgetLinks
 import com.hemang.mnemora.widget.WidgetRenderer
 import com.hemang.mnemora.widget.WidgetTheme
 import com.hemang.mnemora.widget.quickadd.datesheet.DateSheet
+import com.hemang.mnemora.widget.startQuietly
+import com.hemang.mnemora.widget.tasksheet.TaskSheetActivity
 
 /**
  * Quick add over the home screen: a native copy of the app's phone Quick add card (ADR 0016),
@@ -45,6 +46,7 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
 
     private var edges = ScreenEdges(0, 0, false)
     private var busy = false
+    private var widgetId = AppWidgetManager.INVALID_APPWIDGET_ID
     private var closing = false
     private var keyboardShown = false
 
@@ -56,7 +58,7 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+        widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         val config = WidgetConfigStore.get(this, widgetId)
         val view = intent.getStringExtra(EXTRA_VIEW)?.takeIf { WidgetConfig.isView(it) } ?: config.view
         val look = WidgetTheme.resolve(config, WidgetConfigStore.appTheme(this), WidgetRenderer.phoneNight(this))
@@ -326,11 +328,11 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
         if (reply !is QuickResult.Failed) finish()
     }
 
-    /** Opens the app on the Task just added, over the Todo widget's view. */
+    /** Opens the Task sheet on the Task just added, in place of the card. */
     private fun show(taskId: String) {
-        val link = WidgetLinks.build(session.view, taskId)
-        startActivity(WidgetLinks.intent(this, link).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        close()
+        ui.hideKeyboard(title.field)
+        startQuietly(TaskSheetActivity.intent(this, taskId, widgetId))
+        finish()
     }
 
     // --- Leaving -------------------------------------------------------------------------------------
