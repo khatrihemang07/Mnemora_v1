@@ -45,6 +45,10 @@ class DateSheet(
         var paging = false
         var more = true
         var shown = false
+
+        /** The week the sheet opened through, and the quick rows drawn now: what its height goes by. */
+        var openWeek: Int? = null
+        var quickRows = 0
         var timeSheet: TimeSheet? = null
 
         val footer = DateFooter(
@@ -228,11 +232,15 @@ class DateSheet(
         }
         if (!keepText) write(o, model.fieldText)
         o.model = model
+        val resizes = SheetMotion.dateResizes(o.quickRows, model.quick.size, action is SheetAction.Repeat)
+        o.quickRows = model.quick.size
         render(o, model)
         if (!o.shown) {
             o.shown = true
+            o.openWeek = model.openWeek
             o.sheet.open { viewport -> openHeight(o, viewport) }
         } else {
+            if (resizes) o.sheet.resize()
             o.sheet.post { scrolled(o) }
         }
     }
@@ -254,7 +262,7 @@ class DateSheet(
 
     /** Through the bottom of the week the sheet opens on, plus the footer. */
     private fun openHeight(o: Opening, viewport: Float): Float {
-        val row = o.model?.openWeek?.let { o.calendar.weekRows.getOrNull(it) } ?: return 0.75f * viewport
+        val row = o.openWeek?.let { o.calendar.weekRows.getOrNull(it) } ?: return 0.75f * viewport
         return SheetMotion.dateOpenHeight(
             viewport,
             (topIn(o.sheet.content, row) + row.height).toFloat(),

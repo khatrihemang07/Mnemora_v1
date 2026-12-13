@@ -49,6 +49,22 @@ class SheetMotionTest {
     }
 
     @Test
+    fun `it follows the quick rows, and never a Repeat`() {
+        assertEquals(true, SheetMotion.dateResizes(shownRows = 3, rows = 4, byRepeat = false))
+        assertEquals(true, SheetMotion.dateResizes(shownRows = 4, rows = 3, byRepeat = false))
+        assertEquals(false, SheetMotion.dateResizes(shownRows = 4, rows = 4, byRepeat = false))
+        assertEquals(false, SheetMotion.dateResizes(shownRows = 4, rows = 3, byRepeat = true))
+    }
+
+    @Test
+    fun `a quick row moves the height by itself, up to 90 percent and back`() {
+        fun height(weekBottom: Float) = SheetMotion.dateOpenHeight(viewportH = 1000f, weekBottom, footerH = 100f, air = 6f)
+        assertEquals(54f, height(654f) - height(600f), 0f)
+        assertEquals(900f, height(774f + 54f), 0f)
+        assertEquals(880f, height(774f), 0f)
+    }
+
+    @Test
     fun `a settle takes 180 to 280 ms`() {
         assertEquals(180L, SheetMotion.settleMs(0f, density = 1f))
         assertEquals(280L, SheetMotion.settleMs(2000f, density = 1f))

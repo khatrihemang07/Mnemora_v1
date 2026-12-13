@@ -214,6 +214,24 @@ class DragSheet(
         }
     }
 
+    /** Works the opening height out again, once laid out, and moves there. A sheet at full stays full. */
+    fun resize() {
+        if (!opened || closing) return
+        post {
+            if (closing) return@post
+            measureOpenHeight()
+            if (dragging) {
+                apply()
+            } else {
+                settle(rest, SheetMotion.settleMs(SheetMotion.height(rest, geometry()) - v, ui.density)) {
+                    rising = false
+                    apply()
+                    onScrolled()
+                }
+            }
+        }
+    }
+
     fun close(then: () -> Unit) {
         if (closing) return
         closing = true

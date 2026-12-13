@@ -58,4 +58,10 @@ object SheetMotion {
     /** The sheet's top through the bottom of the chosen week, plus the footer and a little air; at most 90%. */
     fun dateOpenHeight(viewportH: Float, weekBottom: Float, footerH: Float, air: Float): Float =
         min(weekBottom + footerH + air, MAX_OPEN * viewportH)
+
+    /**
+     * Whether the Date sheet's height is worked out again: the quick rows above the calendar went
+     * from [shownRows] to [rows], and the calendar keeps its room. A Repeat never moves the sheet.
+     */
+    fun dateResizes(shownRows: Int, rows: Int, byRepeat: Boolean): Boolean = !byRepeat && rows != shownRows
 }
