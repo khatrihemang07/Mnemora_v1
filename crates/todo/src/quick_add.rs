@@ -17,7 +17,7 @@ use crate::list_repo;
 use crate::list_service::create_list;
 use crate::parse::{ParseRequest, ParseSpan, Parsed};
 use crate::recurrence::RepeatRule;
-use crate::task::{Task, validate_priority};
+use crate::task::{MAX_TITLE_CHARS, Task, validate_priority, validate_title};
 use crate::when::{LocalNow, NewWhen, add_days};
 use crate::widget::{WidgetList, WidgetView, list_chip, lists as widget_lists};
 use crate::widget_text::{
@@ -350,6 +350,8 @@ pub struct Reading {
     pub list_is_new: bool,
     /// The When chip: `Today · 09:00`, or `When`.
     pub when_label: String,
+    /// `Title limit: 510 / 500` while the title is too long to add, else null.
+    pub title_limit: Option<String>,
 }
 
 fn marked(span: &ParseSpan, reason: Option<&str>, today: &str, format: TimeFormat) -> Marked {
@@ -460,7 +462,14 @@ pub fn read_quick(conn: &Connection, req: &QuickRequest) -> AppResult<Reading> {
         list_label,
         list_is_new,
         when_label,
+        title_limit: title_limit(&req.text),
     })
+}
+
+/// The line under a title too long to save, counting characters after trimming, as `titleLimit`.
+fn title_limit(text: &str) -> Option<String> {
+    let count = text.trim().chars().count();
+    (count > MAX_TITLE_CHARS).then(|| format!("Title limit: {count} / {MAX_TITLE_CHARS}"))
 }
 
 /// A Task that was added, and the words for the toast.
@@ -478,7 +487,8 @@ pub struct Added {
 pub fn add_quick(conn: &mut Connection, req: &QuickRequest) -> AppResult<Added> {
     let base = base_of(conn, req)?;
     let (parsed, fields) = read_text(conn, req, &base)?;
-    let title = req.text.trim();
+    // Before a `#Name` makes its List: a refused title must leave nothing behind.
+    let title = validate_title(&req.text)?;
     let list_id = match &fields.new_list {
         Some(name) => Some(create_list(conn, name)?.id),
         None => fields.list_id.clone(),

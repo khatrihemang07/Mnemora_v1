@@ -1,0 +1,365 @@
+{
+  "about": "Rules of the app's Date sheet that the Todo widget's copy of it needs (crates/todo/src/when_sheet_rules.rs ports when-sheet.ts, when-grid.ts, when-repeat.ts, when-time.ts and when-typed.ts). The same cases run in Rust and in Vitest (when-sheet.test.ts). 2026-12-09 is a Wednesday. Month weeks list the drawn days, null for a blank cell. typed: what the sheet's field makes of a text (null: not a date or time).",
+  "quick_rows": [
+    {
+      "name": "undated, today picked",
+      "today": "2026-12-09",
+      "week_start": "mon",
+      "picked": "2026-12-09",
+      "had_date": false,
+      "rows": [
+        ["tomorrow", "Tomorrow", "2026-12-10", "Thu"],
+        ["weekend", "Weekend", "2026-12-12", "Sat"],
+        ["next_week", "Next week", "2026-12-14", "Mon"]
+      ]
+    },
+    {
+      "name": "dated, another day picked",
+      "today": "2026-12-09",
+      "week_start": "mon",
+      "picked": "2026-12-30",
+      "had_date": true,
+      "rows": [
+        ["today", "Today", "2026-12-09", "Wed"],
+        ["tomorrow", "Tomorrow", "2026-12-10", "Thu"],
+        ["weekend", "Weekend", "2026-12-12", "Sat"],
+        ["next_week", "Next week", "2026-12-14", "Mon"],
+        ["none", "No date", null, ""]
+      ]
+    },
+    {
+      "name": "weeks starting Sunday",
+      "today": "2026-12-09",
+      "week_start": "sun",
+      "picked": "2026-12-12",
+      "had_date": true,
+      "rows": [
+        ["today", "Today", "2026-12-09", "Wed"],
+        ["tomorrow", "Tomorrow", "2026-12-10", "Thu"],
+        ["next_week", "Next week", "2026-12-13", "Sun"],
+        ["none", "No date", null, ""]
+      ]
+    },
+    {
+      "name": "Friday: Weekend is Tomorrow",
+      "today": "2026-12-11",
+      "week_start": "mon",
+      "picked": null,
+      "had_date": false,
+      "rows": [
+        ["today", "Today", "2026-12-11", "Fri"],
+        ["tomorrow", "Tomorrow", "2026-12-12", "Sat"],
+        ["next_week", "Next week", "2026-12-14", "Mon"]
+      ]
+    },
+    {
+      "name": "Saturday: Weekend is Today",
+      "today": "2026-12-12",
+      "week_start": "mon",
+      "picked": null,
+      "had_date": true,
+      "rows": [
+        ["today", "Today", "2026-12-12", "Sat"],
+        ["tomorrow", "Tomorrow", "2026-12-13", "Sun"],
+        ["next_week", "Next week", "2026-12-14", "Mon"]
+      ]
+    },
+    {
+      "name": "Sunday: Weekend is Today",
+      "today": "2026-12-13",
+      "week_start": "sun",
+      "picked": "2026-12-13",
+      "had_date": true,
+      "rows": [
+        ["tomorrow", "Tomorrow", "2026-12-14", "Mon"],
+        ["next_week", "Next week", "2026-12-20", "Sun"],
+        ["none", "No date", null, ""]
+      ]
+    }
+  ],
+  "months": [
+    {
+      "name": "this month starts at this week, the next at its own first week",
+      "today": "2026-12-23",
+      "week_start": "mon",
+      "count": 2,
+      "months": [
+        {
+          "key": "2026-12",
+          "title": "December 2026",
+          "weeks": [
+            [null, null, "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27"],
+            ["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", null, null, null]
+          ]
+        },
+        {
+          "key": "2027-01",
+          "title": "January 2027",
+          "weeks": [
+            [null, null, null, null, "2027-01-01", "2027-01-02", "2027-01-03"],
+            [
+              "2027-01-04",
+              "2027-01-05",
+              "2027-01-06",
+              "2027-01-07",
+              "2027-01-08",
+              "2027-01-09",
+              "2027-01-10"
+            ],
+            [
+              "2027-01-11",
+              "2027-01-12",
+              "2027-01-13",
+              "2027-01-14",
+              "2027-01-15",
+              "2027-01-16",
+              "2027-01-17"
+            ],
+            [
+              "2027-01-18",
+              "2027-01-19",
+              "2027-01-20",
+              "2027-01-21",
+              "2027-01-22",
+              "2027-01-23",
+              "2027-01-24"
+            ],
+            [
+              "2027-01-25",
+              "2027-01-26",
+              "2027-01-27",
+              "2027-01-28",
+              "2027-01-29",
+              "2027-01-30",
+              "2027-01-31"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "weeks starting Sunday",
+      "today": "2026-12-30",
+      "week_start": "sun",
+      "count": 1,
+      "months": [
+        {
+          "key": "2026-12",
+          "title": "December 2026",
+          "weeks": [[null, null, null, "2026-12-30", "2026-12-31", null, null]]
+        }
+      ]
+    }
+  ],
+  "info_line": [
+    { "date": "2026-12-12", "today": "2026-12-09", "count": 2, "text": "Sat 12 Dec · 2 tasks" },
+    { "date": "2026-12-12", "today": "2026-12-09", "count": 1, "text": "Sat 12 Dec · 1 task" },
+    { "date": "2026-12-12", "today": "2026-12-09", "count": 0, "text": "Sat 12 Dec · No tasks" },
+    {
+      "date": "2027-01-01",
+      "today": "2026-12-09",
+      "count": 0,
+      "text": "Fri 1 Jan 2027 · No tasks"
+    },
+    { "date": "2026-12-08", "today": "2026-12-09", "count": 3, "text": "Tue 8 Dec" },
+    { "date": null, "today": "2026-12-09", "count": 0, "text": "No date" }
+  ],
+  "pick_text": [
+    {
+      "date": "2026-12-12",
+      "time": null,
+      "repeat": null,
+      "today": "2026-12-09",
+      "format": "24h",
+      "text": "12 Dec"
+    },
+    {
+      "date": "2027-01-15",
+      "time": "09:00",
+      "repeat": null,
+      "today": "2026-12-09",
+      "format": "24h",
+      "text": "15 Jan 2027 at 09:00"
+    },
+    {
+      "date": "2026-12-11",
+      "time": "21:30",
+      "repeat": { "freq": "week", "every": 1, "days": null, "mode": "fixed" },
+      "today": "2026-12-09",
+      "format": "12h",
+      "text": "11 Dec, every Fri at 9:30 PM"
+    },
+    {
+      "date": "2026-12-11",
+      "time": null,
+      "repeat": { "freq": "day", "every": 3, "days": null, "mode": "after" },
+      "today": "2026-12-09",
+      "format": "24h",
+      "text": "11 Dec, every 3 days after done"
+    },
+    {
+      "date": null,
+      "time": null,
+      "repeat": null,
+      "today": "2026-12-09",
+      "format": "24h",
+      "text": ""
+    }
+  ],
+  "repeat_menu": [
+    {
+      "name": "a Friday, the weekly rule ticked",
+      "date": "2026-12-11",
+      "current": { "freq": "week", "every": 1, "days": null, "mode": "fixed" },
+      "options": [
+        ["day", "Every day", "day", null, false],
+        ["week", "Every week on Fri", "week", null, true],
+        ["weekday", "Every weekday (Mon–Fri)", "week", 62, false],
+        ["month", "Every month on the 11th", "month", null, false],
+        ["year", "Every year on Dec 11", "year", null, false]
+      ]
+    },
+    {
+      "name": "counted from when done ticks nothing",
+      "date": "2027-01-02",
+      "current": { "freq": "day", "every": 1, "days": null, "mode": "after" },
+      "options": [
+        ["day", "Every day", "day", null, false],
+        ["week", "Every week on Sat", "week", null, false],
+        ["weekday", "Every weekday (Mon–Fri)", "week", 62, false],
+        ["month", "Every month on the 2nd", "month", null, false],
+        ["year", "Every year on Jan 2", "year", null, false]
+      ]
+    },
+    {
+      "name": "an interval of two is no preset",
+      "date": "2026-12-23",
+      "current": { "freq": "day", "every": 2, "days": null, "mode": "fixed" },
+      "options": [
+        ["day", "Every day", "day", null, false],
+        ["week", "Every week on Wed", "week", null, false],
+        ["weekday", "Every weekday (Mon–Fri)", "week", 62, false],
+        ["month", "Every month on the 23rd", "month", null, false],
+        ["year", "Every year on Dec 23", "year", null, false]
+      ]
+    }
+  ],
+  "short_repeat_label": [
+    {
+      "repeat": { "freq": "day", "every": 1, "days": null, "mode": "fixed" },
+      "date": "2026-12-11",
+      "label": "Every day"
+    },
+    {
+      "repeat": { "freq": "week", "every": 1, "days": 62, "mode": "fixed" },
+      "date": "2026-12-11",
+      "label": "Every weekday"
+    },
+    {
+      "repeat": { "freq": "week", "every": 1, "days": null, "mode": "fixed" },
+      "date": "2026-12-11",
+      "label": "Every Fri"
+    },
+    {
+      "repeat": { "freq": "month", "every": 1, "days": null, "mode": "fixed" },
+      "date": "2026-12-01",
+      "label": "Every 1st"
+    },
+    {
+      "repeat": { "freq": "year", "every": 1, "days": null, "mode": "fixed" },
+      "date": "2026-12-11",
+      "label": "Every Dec 11"
+    },
+    {
+      "repeat": { "freq": "week", "every": 1, "days": 18, "mode": "fixed" },
+      "date": "2026-12-11",
+      "label": "Every Mon, Thu"
+    },
+    {
+      "repeat": { "freq": "week", "every": 2, "days": null, "mode": "fixed" },
+      "date": "2026-12-11",
+      "label": "Every 2 weeks"
+    }
+  ],
+  "rings": [
+    {
+      "name": "weekly, after the pick",
+      "repeat": { "freq": "week", "every": 1, "days": null, "mode": "fixed" },
+      "from": "2026-12-11",
+      "start": "2026-12-09",
+      "to": "2027-01-01",
+      "dates": ["2026-12-18", "2026-12-25", "2027-01-01"]
+    },
+    {
+      "name": "weekdays skip the weekend",
+      "repeat": { "freq": "week", "every": 1, "days": 62, "mode": "fixed" },
+      "from": "2026-12-11",
+      "start": "2026-12-09",
+      "to": "2026-12-16",
+      "dates": ["2026-12-14", "2026-12-15", "2026-12-16"]
+    },
+    {
+      "name": "a month's 31st clamps and stays clamped",
+      "repeat": { "freq": "month", "every": 1, "days": null, "mode": "fixed" },
+      "from": "2027-01-31",
+      "start": "2027-01-01",
+      "to": "2027-04-30",
+      "dates": ["2027-02-28", "2027-03-28", "2027-04-28"]
+    },
+    {
+      "name": "only from the first day drawn",
+      "repeat": { "freq": "day", "every": 1, "days": null, "mode": "fixed" },
+      "from": "2026-12-09",
+      "start": "2026-12-12",
+      "to": "2026-12-13",
+      "dates": ["2026-12-12", "2026-12-13"]
+    }
+  ],
+  "open_week": [
+    { "name": "the second week without a Repeat", "today": "2026-12-09", "rings": [], "index": 1 },
+    {
+      "name": "the week of the second ring",
+      "today": "2026-12-09",
+      "rings": ["2026-12-16", "2026-12-23"],
+      "index": 2
+    },
+    { "name": "one ring only", "today": "2026-12-09", "rings": ["2027-01-04"], "index": 5 },
+    { "name": "a ring not drawn", "today": "2026-12-09", "rings": ["2030-01-01"], "index": 1 }
+  ],
+  "time_suggestions": [
+    { "text": "9", "times": ["09:00", "21:00"] },
+    { "text": "12", "times": ["12:00", "00:00"] },
+    { "text": "0", "times": ["00:00"] },
+    { "text": "17", "times": ["17:00"] },
+    { "text": "930", "times": ["09:30", "21:30"] },
+    { "text": "930p", "times": ["21:30"] },
+    { "text": "1230 am", "times": ["00:30"] },
+    { "text": "2130", "times": ["21:30"] },
+    { "text": "9:05", "times": ["09:05", "21:05"] },
+    { "text": " 9 PM ", "times": ["21:00"] },
+    { "text": "Noon", "times": ["12:00"] },
+    { "text": "midnight", "times": ["00:00"] },
+    { "text": "", "times": [] },
+    { "text": "24", "times": [] },
+    { "text": "13pm", "times": [] },
+    { "text": "9:5", "times": [] },
+    { "text": "975", "times": [] },
+    { "text": "12345", "times": [] },
+    { "text": "later", "times": [] }
+  ],
+  "typed": [
+    { "text": "tomorrow", "expect": { "date": "2026-12-10", "time": null } },
+    { "text": "fri 9am", "expect": { "date": "2026-12-11", "time": "09:00" } },
+    { "text": "9pm", "expect": { "date": null, "time": "21:00" } },
+    { "text": "15 jan.", "expect": { "date": "2027-01-15", "time": null } },
+    { "text": "next week", "expect": { "date": "2026-12-14", "time": null } },
+    { "text": "tonight", "expect": { "date": "2026-12-09", "time": "20:00" } },
+    { "text": "banana", "expect": null },
+    { "text": "call mum tomorrow", "expect": null },
+    { "text": "tomorrow p1", "expect": null },
+    { "text": "every day", "expect": null },
+    { "text": "today or friday", "expect": null },
+    { "text": "1 jan 2020", "expect": null },
+    { "text": "🎉 tomorrow", "expect": null }
+  ]
+}

@@ -35,6 +35,8 @@ mod task_service;
 mod tools;
 mod upgrade;
 mod when;
+mod when_sheet;
+mod when_sheet_rules;
 mod widget;
 mod widget_text;
 
@@ -85,6 +87,7 @@ pub use task_service::{
     delete_task, restore_task, set_priority, set_task_state, task, update_task, wont_do,
 };
 pub use when::{LocalNow, NewWhen};
+pub use when_sheet::{Pick, SheetModel, SheetRequest, TimeSheet, when_sheet, when_times};
 pub use widget::{
     EmptyState, Tone, WidgetDate, WidgetGroup, WidgetList, WidgetLists, WidgetRow, WidgetRowList,
     WidgetSnapshot, WidgetView, lists as widget_lists, settings_affect_widget, snapshot,
