@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cardMaxHeight, swipeCloses } from './quick-add-card';
+import { cardDropDelayMs, cardMaxHeight, swipeCloses } from './quick-add-card';
 
 describe('cardMaxHeight', () => {
   it('keeps the whole card within 40% of the screen above the keyboard', () => {
@@ -25,5 +25,22 @@ describe('swipeCloses (dy > 0 is the finger moving down, velocity in px per ms)'
   });
   it('an upward move never closes', () => {
     expect(swipeCloses({ dy: -90, velocity: -1 })).toBe(false);
+  });
+});
+
+describe('cardDropDelayMs (when the card goes to the bottom of the screen)', () => {
+  const away = { keyboardOpen: false, pickerUp: false, pickerSinceKeyboard: false };
+
+  it('drops at once when the keyboard is hidden by the person', () => {
+    expect(cardDropDelayMs(away)).toBe(100);
+  });
+  it('stays while the keyboard is up', () => {
+    expect(cardDropDelayMs({ ...away, keyboardOpen: true })).toBeNull();
+  });
+  it('holds its place while a menu, picker or question is up', () => {
+    expect(cardDropDelayMs({ ...away, pickerUp: true, pickerSinceKeyboard: true })).toBeNull();
+  });
+  it('gives the keyboard time to come back after a picker', () => {
+    expect(cardDropDelayMs({ ...away, pickerSinceKeyboard: true })).toBe(600);
   });
 });
