@@ -90,8 +90,12 @@ impl WeekStart {
 const TOAST_TITLE_CHARS: usize = 34;
 
 /// A title without its marks in curly quotes, cut at 34 characters: port of `quotedTitle`.
-fn quoted_title(title: &str) -> String {
-    let plain = plain_title(title);
+pub(crate) fn quoted_title(title: &str) -> String {
+    quoted(&plain_title(title))
+}
+
+/// A name in curly quotes, cut at 34 characters: port of `quoted`.
+pub(crate) fn quoted(plain: &str) -> String {
     let cut: String = plain.chars().take(TOAST_TITLE_CHARS).collect();
     let more = if plain.chars().count() > TOAST_TITLE_CHARS {
         "…"

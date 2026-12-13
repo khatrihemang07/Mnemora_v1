@@ -1,0 +1,1523 @@
+{
+  "_comment": "The Markdown render model: src/lib/ui/markdown/model.fixture.test.ts runs these against ast.ts and inline.ts, crates/todo/src/markdown.rs against its Rust port (the Todo widget Task sheet).",
+  "blocks": [
+    {
+      "source": "",
+      "model": []
+    },
+    {
+      "source": "one\ntwo\n\nthree",
+      "model": [
+        {
+          "t": "p",
+          "c": [
+            {
+              "t": "text",
+              "s": "one\ntwo"
+            }
+          ]
+        },
+        {
+          "t": "p",
+          "c": [
+            {
+              "t": "text",
+              "s": "three"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "# A\n## B **x**\n### C ###",
+      "model": [
+        {
+          "t": "h",
+          "level": 1,
+          "c": [
+            {
+              "t": "text",
+              "s": "A"
+            }
+          ]
+        },
+        {
+          "t": "h",
+          "level": 2,
+          "c": [
+            {
+              "t": "text",
+              "s": "B "
+            },
+            {
+              "t": "strong",
+              "c": [
+                {
+                  "t": "text",
+                  "s": "x"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "h",
+          "level": 3,
+          "c": [
+            {
+              "t": "text",
+              "s": "C"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "#### D",
+      "model": [
+        {
+          "t": "p",
+          "c": [
+            {
+              "t": "text",
+              "s": "#### D"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "Title\n=====",
+      "model": [
+        {
+          "t": "p",
+          "c": [
+            {
+              "t": "text",
+              "s": "Title\n====="
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "    indented code",
+      "model": [
+        {
+          "t": "p",
+          "c": [
+            {
+              "t": "text",
+              "s": "    indented code"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "**b** *i* _e_ __s__ ~~s~~ ~one~ ==h== `c`",
+      "model": [
+        {
+          "t": "p",
+          "c": [
+            {
+              "t": "strong",
+              "c": [
+                {
+                  "t": "text",
+                  "s": "b"
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "s": " "
+            },
+            {
+              "t": "em",
+              "c": [
+                {
+                  "t": "text",
+                  "s": "i"
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "s": " "
+            },
+            {
+              "t": "em",
+              "c": [
+                {
+                  "t": "text",
+                  "s": "e"
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "s": " "
+            },
+            {
+              "t": "strong",
+              "c": [
+                {
+                  "t": "text",
+                  "s": "s"
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "s": " "
+            },
+            {
+              "t": "del",
+              "c": [
+                {
+                  "t": "text",
+                  "s": "s"
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "s": " ~one~ "
+            },
+            {
+              "t": "mark",
+              "c": [
+                {
+                  "t": "text",
+                  "s": "h"
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "s": " "
+            },
+            {
+              "t": "code",
+              "s": "c"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "a == b == c",
+      "model": [
+        {
+          "t": "p",
+          "c": [
+            {
+              "t": "text",
+              "s": "a == b == c"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "==**bold** and *it*== x === y",
+      "model": [
+        {
+          "t": "p",
+          "c": [
+            {
+              "t": "mark",
+              "c": [
+                {
+                  "t": "strong",
+                  "c": [
+                    {
+                      "t": "text",
+                      "s": "bold"
+                    }
+                  ]
+                },
+                {
+                  "t": "text",
+                  "s": " and "
+                },
+                {
+                  "t": "em",
+                  "c": [
+                    {
+                      "t": "text",
+                      "s": "it"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "s": " x === y"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "***both*** snake_case_name 2*3*4",
+      "model": [
+        {
+          "t": "p",
+          "c": [
+            {
+              "t": "em",
+              "c": [
+                {
+                  "t": "strong",
+                  "c": [
+                    {
+                      "t": "text",
+                      "s": "both"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "s": " snake_case_name 2"
+            },
+            {
+              "t": "em",
+              "c": [
+                {
+                  "t": "text",
+                  "s": "3"
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "s": "4"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "a `` co`de `` b ` spaced `",
+      "model": [
+        {
+          "t": "p",
+          "c": [
+            {
+              "t": "text",
+              "s": "a "
+            },
+            {
+              "t": "code",
+              "s": " co`de "
+            },
+            {
+              "t": "text",
+              "s": " b "
+            },
+            {
+              "t": "code",
+              "s": " spaced "
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "`a\nb`",
+      "model": [
+        {
+          "t": "p",
+          "c": [
+            {
+              "t": "code",
+              "s": "a\nb"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "[a](https://x.y) https://z.com/p. <https://a.b> [m](mailto:a@b.co)",
+      "model": [
+        {
+          "t": "p",
+          "c": [
+            {
+              "t": "link",
+              "href": "https://x.y",
+              "c": [
+                {
+                  "t": "text",
+                  "s": "a"
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "s": " "
+            },
+            {
+              "t": "link",
+              "href": "https://z.com/p",
+              "c": [
+                {
+                  "t": "text",
+                  "s": "https://z.com/p"
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "s": ". "
+            },
+            {
+              "t": "link",
+              "href": "https://a.b",
+              "c": [
+                {
+                  "t": "text",
+                  "s": "https://a.b"
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "s": " "
+            },
+            {
+              "t": "link",
+              "href": "mailto:a@b.co",
+              "c": [
+                {
+                  "t": "text",
+                  "s": "m"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "[a](javascript:alert(1)) [rel](/path) www.example.com a@b.com <a@b.com> mailto:a@b.co",
+      "model": [
+        {
+          "t": "p",
+          "c": [
+            {
+              "t": "text",
+              "s": "[a](javascript:alert(1)) [rel](/path) www.example.com a@b.com <a@b.com> "
+            },
+            {
+              "t": "link",
+              "href": "mailto:a@b.co",
+              "c": [
+                {
+                  "t": "text",
+                  "s": "mailto:a@b.co"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "(https://en.wikipedia.org/wiki/A_(b)) http://localhost:3000 https://a.com/x?q=1&r=2!",
+      "model": [
+        {
+          "t": "p",
+          "c": [
+            {
+              "t": "text",
+              "s": "("
+            },
+            {
+              "t": "link",
+              "href": "https://en.wikipedia.org/wiki/A_(b)",
+              "c": [
+                {
+                  "t": "text",
+                  "s": "https://en.wikipedia.org/wiki/A_(b)"
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "s": ") http://localhost:3000 "
+            },
+            {
+              "t": "link",
+              "href": "https://a.com/x?q=1&r=2",
+              "c": [
+                {
+                  "t": "text",
+                  "s": "https://a.com/x?q=1&r=2"
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "s": "!"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "[ref][1] and [1]\n\n[1]: https://x.y",
+      "model": [
+        {
+          "t": "p",
+          "c": [
+            {
+              "t": "text",
+              "s": "[ref][1] and [1]"
+            }
+          ]
+        },
+        {
+          "t": "p",
+          "c": [
+            {
+              "t": "text",
+              "s": "[1]: https://x.y"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "![img](https://x.y/a.png) <b>x</b> &amp; \\*not\\* \\# h",
+      "model": [
+        {
+          "t": "p",
+          "c": [
+            {
+              "t": "text",
+              "s": "![img](https://x.y/a.png) <b>x</b> &amp; *not* # h"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "line  \nbreak\\\nagain",
+      "model": [
+        {
+          "t": "p",
+          "c": [
+            {
+              "t": "text",
+              "s": "line\nbreak\nagain"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "> a\n> b\n>\n> - c",
+      "model": [
+        {
+          "t": "quote",
+          "c": [
+            {
+              "t": "p",
+              "c": [
+                {
+                  "t": "text",
+                  "s": "a\nb"
+                }
+              ]
+            },
+            {
+              "t": "list",
+              "ordered": false,
+              "start": 1,
+              "items": [
+                {
+                  "task": null,
+                  "c": [
+                    {
+                      "t": "p",
+                      "c": [
+                        {
+                          "t": "text",
+                          "s": "c"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "- a\n- b",
+      "model": [
+        {
+          "t": "list",
+          "ordered": false,
+          "start": 1,
+          "items": [
+            {
+              "task": null,
+              "c": [
+                {
+                  "t": "p",
+                  "c": [
+                    {
+                      "t": "text",
+                      "s": "a"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "task": null,
+              "c": [
+                {
+                  "t": "p",
+                  "c": [
+                    {
+                      "t": "text",
+                      "s": "b"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "3. x\n4. y",
+      "model": [
+        {
+          "t": "list",
+          "ordered": true,
+          "start": 3,
+          "items": [
+            {
+              "task": null,
+              "c": [
+                {
+                  "t": "p",
+                  "c": [
+                    {
+                      "t": "text",
+                      "s": "x"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "task": null,
+              "c": [
+                {
+                  "t": "p",
+                  "c": [
+                    {
+                      "t": "text",
+                      "s": "y"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "1) one",
+      "model": [
+        {
+          "t": "list",
+          "ordered": true,
+          "start": 1,
+          "items": [
+            {
+              "task": null,
+              "c": [
+                {
+                  "t": "p",
+                  "c": [
+                    {
+                      "t": "text",
+                      "s": "one"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "hi\n\n- [ ] a\n- [x] b\n- [X] c",
+      "model": [
+        {
+          "t": "p",
+          "c": [
+            {
+              "t": "text",
+              "s": "hi"
+            }
+          ]
+        },
+        {
+          "t": "list",
+          "ordered": false,
+          "start": 1,
+          "items": [
+            {
+              "task": {
+                "checked": false,
+                "line": 2
+              },
+              "c": [
+                {
+                  "t": "p",
+                  "c": [
+                    {
+                      "t": "text",
+                      "s": "a"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "task": {
+                "checked": true,
+                "line": 3
+              },
+              "c": [
+                {
+                  "t": "p",
+                  "c": [
+                    {
+                      "t": "text",
+                      "s": "b"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "task": {
+                "checked": true,
+                "line": 4
+              },
+              "c": [
+                {
+                  "t": "p",
+                  "c": [
+                    {
+                      "t": "text",
+                      "s": "c"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "- [ ]\n- [x]nospace\n1. [ ] numbered",
+      "model": [
+        {
+          "t": "list",
+          "ordered": false,
+          "start": 1,
+          "items": [
+            {
+              "task": null,
+              "c": [
+                {
+                  "t": "p",
+                  "c": [
+                    {
+                      "t": "text",
+                      "s": "[ ]"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "task": null,
+              "c": [
+                {
+                  "t": "p",
+                  "c": [
+                    {
+                      "t": "text",
+                      "s": "[x]nospace"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "list",
+          "ordered": true,
+          "start": 1,
+          "items": [
+            {
+              "task": {
+                "checked": false,
+                "line": 2
+              },
+              "c": [
+                {
+                  "t": "p",
+                  "c": [
+                    {
+                      "t": "text",
+                      "s": "numbered"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "- a\n  - [ ] nested **b**\n    more\n  - d\n- e",
+      "model": [
+        {
+          "t": "list",
+          "ordered": false,
+          "start": 1,
+          "items": [
+            {
+              "task": null,
+              "c": [
+                {
+                  "t": "p",
+                  "c": [
+                    {
+                      "t": "text",
+                      "s": "a"
+                    }
+                  ]
+                },
+                {
+                  "t": "list",
+                  "ordered": false,
+                  "start": 1,
+                  "items": [
+                    {
+                      "task": {
+                        "checked": false,
+                        "line": 1
+                      },
+                      "c": [
+                        {
+                          "t": "p",
+                          "c": [
+                            {
+                              "t": "text",
+                              "s": "nested "
+                            },
+                            {
+                              "t": "strong",
+                              "c": [
+                                {
+                                  "t": "text",
+                                  "s": "b"
+                                }
+                              ]
+                            },
+                            {
+                              "t": "text",
+                              "s": "\nmore"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "task": null,
+                      "c": [
+                        {
+                          "t": "p",
+                          "c": [
+                            {
+                              "t": "text",
+                              "s": "d"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "task": null,
+              "c": [
+                {
+                  "t": "p",
+                  "c": [
+                    {
+                      "t": "text",
+                      "s": "e"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "- loose\n\n- items\n\n  second para",
+      "model": [
+        {
+          "t": "list",
+          "ordered": false,
+          "start": 1,
+          "items": [
+            {
+              "task": null,
+              "c": [
+                {
+                  "t": "p",
+                  "c": [
+                    {
+                      "t": "text",
+                      "s": "loose"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "task": null,
+              "c": [
+                {
+                  "t": "p",
+                  "c": [
+                    {
+                      "t": "text",
+                      "s": "items"
+                    }
+                  ]
+                },
+                {
+                  "t": "p",
+                  "c": [
+                    {
+                      "t": "text",
+                      "s": "second para"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "-\n- x",
+      "model": [
+        {
+          "t": "list",
+          "ordered": false,
+          "start": 1,
+          "items": [
+            {
+              "task": null,
+              "c": []
+            },
+            {
+              "task": null,
+              "c": [
+                {
+                  "t": "p",
+                  "c": [
+                    {
+                      "t": "text",
+                      "s": "x"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "a\n\n---\n\n```js\nlet x = 1\n```",
+      "model": [
+        {
+          "t": "p",
+          "c": [
+            {
+              "t": "text",
+              "s": "a"
+            }
+          ]
+        },
+        {
+          "t": "hr"
+        },
+        {
+          "t": "code",
+          "s": "let x = 1"
+        }
+      ]
+    },
+    {
+      "source": "```\n```",
+      "model": [
+        {
+          "t": "code",
+          "s": ""
+        }
+      ]
+    },
+    {
+      "source": "~~~\n  a\n\n  b\n~~~",
+      "model": [
+        {
+          "t": "code",
+          "s": "  a\n\n  b"
+        }
+      ]
+    },
+    {
+      "source": "- ```\n  in item\n  ```",
+      "model": [
+        {
+          "t": "list",
+          "ordered": false,
+          "start": 1,
+          "items": [
+            {
+              "task": null,
+              "c": [
+                {
+                  "t": "code",
+                  "s": "in item"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "| a | b |\n|---|---|\n| 1 | 2 |",
+      "model": [
+        {
+          "t": "p",
+          "c": [
+            {
+              "t": "text",
+              "s": "| a | b |\n|---|---|\n| 1 | 2 |"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "<div>x</div>",
+      "model": [
+        {
+          "t": "p",
+          "c": [
+            {
+              "t": "text",
+              "s": "<div>x</div>"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "see:\n- one\ntail lazy",
+      "model": [
+        {
+          "t": "p",
+          "c": [
+            {
+              "t": "text",
+              "s": "see:"
+            }
+          ]
+        },
+        {
+          "t": "list",
+          "ordered": false,
+          "start": 1,
+          "items": [
+            {
+              "task": null,
+              "c": [
+                {
+                  "t": "p",
+                  "c": [
+                    {
+                      "t": "text",
+                      "s": "one\ntail lazy"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "héllo 😀 **wörld**\n- [ ] ünï 😀",
+      "model": [
+        {
+          "t": "p",
+          "c": [
+            {
+              "t": "text",
+              "s": "héllo 😀 "
+            },
+            {
+              "t": "strong",
+              "c": [
+                {
+                  "t": "text",
+                  "s": "wörld"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "list",
+          "ordered": false,
+          "start": 1,
+          "items": [
+            {
+              "task": {
+                "checked": false,
+                "line": 1
+              },
+              "c": [
+                {
+                  "t": "p",
+                  "c": [
+                    {
+                      "t": "text",
+                      "s": "ünï 😀"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "text\n## Head\ntext",
+      "model": [
+        {
+          "t": "p",
+          "c": [
+            {
+              "t": "text",
+              "s": "text"
+            }
+          ]
+        },
+        {
+          "t": "h",
+          "level": 2,
+          "c": [
+            {
+              "t": "text",
+              "s": "Head"
+            }
+          ]
+        },
+        {
+          "t": "p",
+          "c": [
+            {
+              "t": "text",
+              "s": "text"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "- [ ] [link](https://x.y) and https://q.io/a_b_c",
+      "model": [
+        {
+          "t": "list",
+          "ordered": false,
+          "start": 1,
+          "items": [
+            {
+              "task": {
+                "checked": false,
+                "line": 0
+              },
+              "c": [
+                {
+                  "t": "p",
+                  "c": [
+                    {
+                      "t": "link",
+                      "href": "https://x.y",
+                      "c": [
+                        {
+                          "t": "text",
+                          "s": "link"
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "s": " and "
+                    },
+                    {
+                      "t": "link",
+                      "href": "https://q.io/a_b_c",
+                      "c": [
+                        {
+                          "t": "text",
+                          "s": "https://q.io/a_b_c"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "* star\n+ plus",
+      "model": [
+        {
+          "t": "list",
+          "ordered": false,
+          "start": 1,
+          "items": [
+            {
+              "task": null,
+              "c": [
+                {
+                  "t": "p",
+                  "c": [
+                    {
+                      "t": "text",
+                      "s": "star"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "list",
+          "ordered": false,
+          "start": 1,
+          "items": [
+            {
+              "task": null,
+              "c": [
+                {
+                  "t": "p",
+                  "c": [
+                    {
+                      "t": "text",
+                      "s": "plus"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "inline": [
+    {
+      "source": "",
+      "model": []
+    },
+    {
+      "source": "plain",
+      "model": [
+        {
+          "t": "text",
+          "s": "plain"
+        }
+      ]
+    },
+    {
+      "source": "**Pay** the _rent_",
+      "model": [
+        {
+          "t": "strong",
+          "c": [
+            {
+              "t": "text",
+              "s": "Pay"
+            }
+          ]
+        },
+        {
+          "t": "text",
+          "s": " the "
+        },
+        {
+          "t": "em",
+          "c": [
+            {
+              "t": "text",
+              "s": "rent"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "# not a heading",
+      "model": [
+        {
+          "t": "text",
+          "s": "# not a heading"
+        }
+      ]
+    },
+    {
+      "source": "- not a list",
+      "model": [
+        {
+          "t": "text",
+          "s": "- not a list"
+        }
+      ]
+    },
+    {
+      "source": "1. not numbered",
+      "model": [
+        {
+          "t": "text",
+          "s": "1. not numbered"
+        }
+      ]
+    },
+    {
+      "source": "> not quote",
+      "model": [
+        {
+          "t": "text",
+          "s": "> not quote"
+        }
+      ]
+    },
+    {
+      "source": "---",
+      "model": [
+        {
+          "t": "text",
+          "s": "---"
+        }
+      ]
+    },
+    {
+      "source": "[x]: y",
+      "model": [
+        {
+          "t": "text",
+          "s": "[x]: y"
+        }
+      ]
+    },
+    {
+      "source": "<div>",
+      "model": [
+        {
+          "t": "text",
+          "s": "<div>"
+        }
+      ]
+    },
+    {
+      "source": "``` not fence",
+      "model": [
+        {
+          "t": "text",
+          "s": "``` not fence"
+        }
+      ]
+    },
+    {
+      "source": "~~no~~ ==no==",
+      "model": [
+        {
+          "t": "text",
+          "s": "~~no~~ ==no=="
+        }
+      ]
+    },
+    {
+      "source": "see https://x.y/a and [docs](https://d.io)",
+      "model": [
+        {
+          "t": "text",
+          "s": "see "
+        },
+        {
+          "t": "link",
+          "href": "https://x.y/a",
+          "c": [
+            {
+              "t": "text",
+              "s": "https://x.y/a"
+            }
+          ]
+        },
+        {
+          "t": "text",
+          "s": " and "
+        },
+        {
+          "t": "link",
+          "href": "https://d.io",
+          "c": [
+            {
+              "t": "text",
+              "s": "docs"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "`code` **[b](https://x.y)**",
+      "model": [
+        {
+          "t": "code",
+          "s": "code"
+        },
+        {
+          "t": "text",
+          "s": " "
+        },
+        {
+          "t": "strong",
+          "c": [
+            {
+              "t": "link",
+              "href": "https://x.y",
+              "c": [
+                {
+                  "t": "text",
+                  "s": "b"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "two\nlines\n\n\nthree",
+      "model": [
+        {
+          "t": "text",
+          "s": "two\nlines\n\nthree"
+        }
+      ]
+    },
+    {
+      "source": "    four spaces",
+      "model": [
+        {
+          "t": "text",
+          "s": "    four spaces"
+        }
+      ]
+    },
+    {
+      "source": "- [ ] box",
+      "model": [
+        {
+          "t": "text",
+          "s": "- [ ] box"
+        }
+      ]
+    },
+    {
+      "source": "héllo 😀 *wörld*",
+      "model": [
+        {
+          "t": "text",
+          "s": "héllo 😀 "
+        },
+        {
+          "t": "em",
+          "c": [
+            {
+              "t": "text",
+              "s": "wörld"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "a  b   ",
+      "model": [
+        {
+          "t": "text",
+          "s": "a  b   "
+        }
+      ]
+    },
+    {
+      "source": "  lead",
+      "model": [
+        {
+          "t": "text",
+          "s": "lead"
+        }
+      ]
+    }
+  ]
+}

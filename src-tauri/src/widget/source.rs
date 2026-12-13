@@ -3,20 +3,22 @@
 //! migrates (ADR 0014).
 
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use mnemora_core::db::{self, Connection};
-use mnemora_core::device::DeviceSettings;
+use mnemora_core::device::{DeviceSettings, DeviceStore};
 use mnemora_core::env::Environment;
 use mnemora_core::error::{AppError, ErrorCode};
 use mnemora_core::module::Module;
 use mnemora_core::paths::AppPaths;
+use mnemora_sync::Modules;
 use serde_json::Value;
 use tauri::{AppHandle, Manager, Runtime};
 use tauri_specta::Event;
 
 use super::{Outcome, Status};
 use crate::TodoChangedEvent;
+use crate::editing;
 use crate::env_guard;
 use crate::state::{AppState, lock};
 
@@ -33,6 +35,21 @@ pub trait Source {
 
     /// Settings ▸ Theme, which lives in the device file: `system`, `light`, `dark` or `oled`.
     fn app_theme(&self) -> String;
+
+    /// This device's file: its id, its name and whether Sync is on.
+    fn device(&self) -> Option<Arc<DeviceStore>>;
+
+    /// Every Module, for merging what an editing hold kept back.
+    fn modules(&self) -> Modules {
+        Arc::new(crate::modules())
+    }
+
+    /// Todo data changed: a running app redraws its Todo widgets, as after its own commands.
+    /// With no app in the process the Android side redraws after its call.
+    fn changed(&self) {}
+
+    /// Merged changes of these Modules: a running app refreshes its screens.
+    fn announce(&self, _changed: Vec<String>) {}
 }
 
 /// The saved theme if it is one the widget knows, else `system`.
@@ -73,6 +90,31 @@ impl<R: Runtime> Source for Live<R> {
             .try_state::<AppState>()
             .and_then(|state| state.device.get().look.theme);
         known_theme(saved)
+    }
+
+    fn device(&self) -> Option<Arc<DeviceStore>> {
+        self.0
+            .try_state::<AppState>()
+            .map(|state| Arc::clone(&state.device))
+    }
+
+    fn modules(&self) -> Modules {
+        self.0.try_state::<AppState>().map_or_else(
+            || Arc::new(crate::modules()),
+            |state| Arc::clone(&state.modules),
+        )
+    }
+
+    fn changed(&self) {
+        if let Some(state) = self.0.try_state::<AppState>() {
+            state.widgets.todo_changed();
+        }
+    }
+
+    fn announce(&self, changed: Vec<String>) {
+        if let Some(state) = self.0.try_state::<AppState>() {
+            editing::announce(&state.bus, changed);
+        }
     }
 
     fn write(&self, job: &mut dyn FnMut(&mut Connection) -> Result<Value, AppError>) -> Outcome {
@@ -155,6 +197,13 @@ impl Source for Standalone {
             *cached = None;
         }
         into_outcome(result)
+    }
+
+    fn device(&self) -> Option<Arc<DeviceStore>> {
+        let boot = AppPaths::resolve(self.env, &self.base, None);
+        let file = boot.device_file();
+        let settings = DeviceSettings::load(&file);
+        Some(Arc::new(DeviceStore::new(file, settings)))
     }
 
     fn app_theme(&self) -> String {

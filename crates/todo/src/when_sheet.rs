@@ -83,6 +83,9 @@ const fn first_months() -> u32 {
 /// One look at the sheet.
 #[derive(Debug, Clone, Deserialize)]
 pub struct SheetRequest {
+    /// The Task the date is for, left out of the calendar's counts, as the app's When sheet does.
+    #[serde(default)]
+    pub exclude: Option<String>,
     /// What the Task had when the sheet opened (`parse`'s `fields`).
     pub value: Pick,
     /// The pick so far; left out on opening, which starts from `value`, or Today when undated.
@@ -279,10 +282,11 @@ fn calendar(
                 (Some(rule), Some(date)) => rings(rule, date, today, last),
                 _ => Vec::new(),
             };
-            let counts: HashMap<String, u32> = day_counts(conn, first, last, None)?
-                .into_iter()
-                .map(|c| (c.date, c.count))
-                .collect();
+            let counts: HashMap<String, u32> =
+                day_counts(conn, first, last, req.exclude.as_deref())?
+                    .into_iter()
+                    .map(|c| (c.date, c.count))
+                    .collect();
             (ringed, counts)
         }
         None => (Vec::new(), HashMap::new()),
@@ -360,7 +364,9 @@ pub fn when_sheet(conn: &Connection, req: &SheetRequest) -> AppResult<SheetModel
 
     // The picked day is counted even when its month is not drawn.
     let picked_count = match date {
-        Some(d) => day_counts(conn, d, d, None)?.first().map_or(0, |c| c.count),
+        Some(d) => day_counts(conn, d, d, req.exclude.as_deref())?
+            .first()
+            .map_or(0, |c| c.count),
         None => 0,
     };
     let calendar = calendar(conn, req, &pick, week_start)?;
