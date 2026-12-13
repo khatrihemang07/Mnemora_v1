@@ -6,7 +6,7 @@ A tap on a row of the Todo widget opens the Task sheet over the home screen, wit
 
 **What exists twice.** The screens: Android views instead of the Svelte `TaskSheet`, `TaskSheetBody`, `TaskNotesCard`, `TaskCommentsFold`, `CommentsSheet`, `TaskMenuSheet`, `ListPicker`, `PriorityMenu` and the dialogs, with their words copied into `widget_strings.xml`. The few rules of the screen that need no database, as pure Kotlin with JUnit cases: the opening heights (64%, 80%, at most 62% for menus), when the compact bar shows, what the Comments row does, when Send and Save are offered and leaving asks (`SheetRules`), what Back closes first (`BackStack`), and the parsed Markdown turned into styled stretches of text (`MarkdownRuns`). The sheet's finger rules are Quick add's copy (`SheetMotion`, `DragSheet`), and its Date sheet, Capture field (`TitleInput`, `CaptureRules`) and reading chips are Quick add's own classes, not a third copy.
 
-**How parity is kept.** The `sheet` replies are tested at the bridge's JSON entry point against a temporary database (`widget_sheet_tests.rs`, ADR 0009), including that each write leaves what the app's command would. `SheetRepliesTest` reads the same shapes on the Kotlin side. Wording cannot drift for anything Rust words; a change to a label, a control or the order of cards in the Svelte Task sheet has to be made here by hand, and the phone checklist (W18 to W27 in the standards) walks both.
+**How parity is kept.** The `sheet` replies are tested at the bridge's JSON entry point against a temporary database (`widget_sheet_tests.rs`, ADR 0009), including that each write leaves what the app's command would. `SheetRepliesTest` reads the same shapes on the Kotlin side. Wording cannot drift for anything Rust words; a change to a label, a control or the order of cards in the Svelte Task sheet has to be made here by hand, and the phone checklist (W20 to W29 in the standards) walks both.
 
 **Known differences from the app.**
 
@@ -15,7 +15,7 @@ A tap on a row of the Todo widget opens the Task sheet over the home screen, wit
 3. The Date sheet has no Custom Repeat (as ADR 0016).
 4. The current Priority tile is outlined and tinted in its own colour, as the reference recordings, not with the app's `active` fill.
 5. The questions' buttons are stacked.
-6. A theme changed while the sheet is open shows at the next opening. A draft survives a rotation, not the process being killed.
+6. A theme changed while the sheet is open shows at the next opening. An unsaved Edit task draft or half-typed Comment is kept per Task in Android preferences when the sheet is left (Home, a tap on another row, the process being killed) and comes back at that Task's next opening.
 
 **Delete's Undo.** The sheet closes, and the toast moves to a window of its own, no bigger than the bar, over the home screen (`UndoBarActivity`). It takes no permission; an overlay would need "Display over other apps" and a notification would need the notification permission.
 

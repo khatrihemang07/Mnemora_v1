@@ -47,6 +47,8 @@ class ChoiceDialog(private val layers: SheetLayers) {
                 isEnabled = choice.enabled
                 alpha = if (choice.enabled) 1f else 0.4f
                 setOnClickListener {
+                    // Still on screen while it leaves: a second tap must not run it again.
+                    if (shown?.second !== card) return@setOnClickListener
                     dismiss()
                     choice.run()
                 }

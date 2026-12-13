@@ -38,7 +38,7 @@ class Composer(private val ui: Ui, private val send: (body: String, editing: Com
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
             InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT
         imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI
-        filters = arrayOf(InputFilter.LengthFilter(SheetRules.COMMENT_LIMIT))
+        filters = arrayOf(limit())
         gravity = Gravity.TOP
         maxHeight = ui.dp(150)
         setPadding(ui.dp(20), ui.dp(14), ui.dp(20), ui.dp(14))
@@ -83,6 +83,34 @@ class Composer(private val ui: Ui, private val send: (body: String, editing: Com
 
     private val draft: String get() = input.text.toString()
 
+    /** The app's limit, counted as Rust counts it. */
+    private fun limit() = InputFilter { source, start, end, dest, dstart, dend ->
+        SheetRules.fitComment(
+            rest = dest.substring(0, dstart) + dest.substring(dend),
+            replaced = dest.substring(dstart, dend),
+            incoming = source.substring(start, end),
+        )
+    }
+
+    /** Puts stored words in the field whole: the limit is for typing, not for what is already there. */
+    private fun load(text: String) {
+        val filters = input.filters
+        input.filters = arrayOf()
+        input.setText(text)
+        input.filters = filters
+        input.setSelection(input.length())
+    }
+
+    /** What is typed and not yet stored. */
+    fun unsaved(): CommentDraft? = if (draft.isBlank()) null else CommentDraft(draft, editing?.id, sending)
+
+    /** Puts an [unsaved] draft back; [comment] is the one it was rewriting. */
+    fun restore(unsaved: CommentDraft, comment: Comment?) {
+        editing = comment
+        editingRow.visibility = if (comment == null) View.GONE else View.VISIBLE
+        load(unsaved.body)
+    }
+
     private fun shape() {
         val tall = input.hasFocus() || draft.isNotEmpty()
         val ring = if (input.hasFocus()) Palette.withAlpha(palette.accent, 0.6f) else null
@@ -119,8 +147,7 @@ class Composer(private val ui: Ui, private val send: (body: String, editing: Com
     fun startEdit(comment: Comment) {
         editing = comment
         editingRow.visibility = View.VISIBLE
-        input.setText(comment.raw)
-        input.setSelection(input.length())
+        load(comment.raw)
         ui.showKeyboard(input)
     }
 

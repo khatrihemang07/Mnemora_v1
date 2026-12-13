@@ -327,6 +327,8 @@ class DragSheet(
     private fun geometry() = SheetMotion.Geometry(minOf(openH, full), full, maxOf(0f, content.height - full))
 
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+        // Its rows are still on screen while it leaves: none may be tapped again.
+        if (closing) return true
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 if (!footerDrags && footer != null && event.y >= footer.top + footer.translationY) {

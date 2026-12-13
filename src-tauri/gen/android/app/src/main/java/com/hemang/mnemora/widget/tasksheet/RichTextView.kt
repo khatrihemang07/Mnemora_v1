@@ -18,7 +18,7 @@ import com.hemang.mnemora.R
 import com.hemang.mnemora.widget.quickadd.Ui
 
 /**
- * Rendered Markdown in the content font. A tap on a link opens it, on a Checklist line ticks it
+ * Rendered Markdown in the content font. A tap on a link opens it, on a Checklist box ticks it
  * ([onCheck]), and anywhere else does [onElsewhere].
  */
 @SuppressLint("ViewConstructor", "AppCompatCustomView")
@@ -89,7 +89,9 @@ class RichTextView(private val ui: Ui, sp: Float, lineSpacing: Float = 1.25f) : 
             if (check != null) {
                 val from = l.getLineStart(line)
                 spanned.getSpans(from, l.getLineEnd(line), RichSpans.CheckRange::class.java)
-                    .firstOrNull { from >= spanned.getSpanStart(it) && from < spanned.getSpanEnd(it) }
+                    // The box is drawn on the item's first line only.
+                    .firstOrNull { from == spanned.getSpanStart(it) }
+                    ?.takeIf { SheetRules.onBox(x, l.getParagraphLeft(line).toFloat(), it.boxWidth.toFloat()) }
                     ?.let { return check(it.line, !it.checked) }
             }
         }

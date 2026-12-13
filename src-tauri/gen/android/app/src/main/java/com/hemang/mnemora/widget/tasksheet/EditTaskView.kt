@@ -19,6 +19,7 @@ import com.hemang.mnemora.widget.Palette
 import com.hemang.mnemora.widget.quickadd.CaptureEditText
 import com.hemang.mnemora.widget.quickadd.CardRules
 import com.hemang.mnemora.widget.quickadd.CaptureRules
+import com.hemang.mnemora.widget.quickadd.CaptureWords
 import com.hemang.mnemora.widget.quickadd.ReadingChips
 import com.hemang.mnemora.widget.quickadd.ScreenEdges
 import com.hemang.mnemora.widget.quickadd.Suggestion
@@ -43,9 +44,15 @@ class EditTaskView(
     private val ui = layers.ui
     private val palette = ui.palette
 
-    /** One opening: its views and draft. */
-    private inner class Opening(data: SheetData) {
-        val draft = EditDraft(session, data.title.raw, data.notes.raw, { title.text }, { notes.text.toString() })
+    /** One opening: its views and draft; [restored] is one left unsaved earlier. */
+    private inner class Opening(data: SheetData, val restored: EditFields?) {
+        val draft = EditDraft(
+            session,
+            restored?.baseTitle ?: data.title.raw,
+            restored?.baseNotes ?: data.notes.raw,
+            { title.text },
+            { notes.text.toString() },
+        ).apply { restored?.let { words = CaptureWords(it.ignored, it.prefer) } }
         val title: TitleInput = TitleInput(ui, draft, ui.context.getString(R.string.widget_quick_add_task_name))
         val notes = CaptureEditText(ui.context)
         val limit = ui.text("", 12f, palette.danger).apply { visibility = View.GONE }
@@ -75,29 +82,47 @@ class EditTaskView(
             isClickable = true
         }
         var saving = false
-        /** Still renewing the holds; false once let go, or with Sync off. */
-        var held = true
         val follower: (ScreenEdges) -> Unit = { edges ->
             view.setPadding(0, edges.top, 0, edges.bottom)
             val above = ui.context.resources.displayMetrics.heightPixels - edges.top - edges.bottom
             title.field.maxHeight = ui.dp(CardRules.titleMaxHeight((above / ui.density).toInt()) + 48)
         }
-        val renew = object : Runnable {
-            override fun run() {
-                if (!held) return
-                HoldScope.values().forEach { scope -> session.hold(scope) { held = it } }
-                view.postDelayed(this, HOLD_RENEW_MS)
-            }
-        }
+        val holds = HoldRenewal(
+            hold = session::hold,
+            release = session::release,
+            later = { run ->
+                val next = Runnable { run() }
+                view.postDelayed(next, HOLD_RENEW_MS)
+                val cancel = { view.removeCallbacks(next); Unit }
+                cancel
+            },
+            visible = visible,
+        )
     }
 
     private var opening: Opening? = null
 
+    /** The window shows: a hidden one renews no hold. */
+    private var visible = true
+
     val isOpen: Boolean get() = opening != null
 
-    fun open(data: SheetData, inNotes: Boolean) {
+    fun pause() {
+        visible = false
+        opening?.holds?.pause()
+    }
+
+    fun resume() {
+        visible = true
+        opening?.holds?.resume()
+    }
+
+    /** What is typed and not yet saved. */
+    fun unsaved(): EditFields? = opening?.draft?.fields()?.takeIf { SheetRules.dirty(it.title, it.notes, it.baseTitle, it.baseNotes) }
+
+    fun open(data: SheetData, inNotes: Boolean, restored: EditFields? = null) {
         if (opening != null) return
-        val o = Opening(data)
+        val o = Opening(data, restored)
         opening = o
         build(o, data)
         layers.edit.addView(o.view, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
@@ -106,7 +131,7 @@ class EditTaskView(
         o.view.alpha = 0f
         o.view.translationY = ui.dp(24).toFloat()
         o.view.animate().alpha(1f).translationY(0f).setDuration(MOVE_MS)
-        o.renew.run()
+        o.holds.start()
         o.draft.read()
         session.captureContext {
             o.draft.context = it
@@ -168,7 +193,7 @@ class EditTaskView(
             imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI
             gravity = Gravity.TOP
             setPadding(ui.dp(16), 0, 0, 0)
-            setText(data.notes.raw)
+            setText(o.restored?.notes ?: data.notes.raw)
         }
         val notesCard = SheetKit.card(ui).apply {
             setPadding(ui.dp(16), ui.dp(14), ui.dp(16), ui.dp(12))
@@ -184,7 +209,7 @@ class EditTaskView(
     }
 
     private fun wire(o: Opening) {
-        o.title.field.setText(o.draft.baseTitle)
+        o.title.field.setText(o.restored?.title ?: o.draft.baseTitle)
         o.title.onChanged = {
             o.draft.read()
             offer(o)
@@ -294,11 +319,7 @@ class EditTaskView(
 
     /** The view is done with its parts: what waited from other devices is merged. */
     fun letGo() {
-        val o = opening ?: return
-        if (!o.held) return
-        o.held = false
-        o.view.removeCallbacks(o.renew)
-        HoldScope.values().forEach { session.release(it) }
+        opening?.holds?.letGo()
     }
 
     private fun close() {

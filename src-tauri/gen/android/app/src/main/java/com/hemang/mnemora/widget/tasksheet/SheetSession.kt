@@ -81,8 +81,9 @@ class SheetSession(private val app: Context, val taskId: String) : BridgeThread 
         ask({ SheetReplies.lists(call(SheetAction.Lists)) }, then)
     }
 
-    fun hold(scope: HoldScope, then: (Boolean) -> Unit) {
-        ask({ SheetReplies.held(call(SheetAction.Hold(scope))) }) { then((it as? SheetResult.Ok)?.value == true) }
+    /** [then] gets false with Sync off, null when the call failed. */
+    fun hold(scope: HoldScope, then: (Boolean?) -> Unit) {
+        ask({ SheetReplies.held(call(SheetAction.Hold(scope))) }) { then((it as? SheetResult.Ok)?.value) }
     }
 
     /** Lets what waited in, then redraws: with the app closed nothing else would. */

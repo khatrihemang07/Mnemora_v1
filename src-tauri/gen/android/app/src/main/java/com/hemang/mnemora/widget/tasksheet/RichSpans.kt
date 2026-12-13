@@ -57,7 +57,7 @@ object RichSpans {
                     set(StyleSpan(Typeface.BOLD), span)
                 }
                 is Style.Check -> {
-                    set(CheckRange(style.line, style.checked), span)
+                    set(CheckRange(style.line, style.checked, ui.dp(MARKER_DP)), span)
                     set(Box(ui, style.checked, ui.dp(style.depth * NEST_DP), ui.dp(MARKER_DP)), span)
                     if (style.checked) {
                         set(ForegroundColorSpan(palette.muted), span)
@@ -75,7 +75,7 @@ object RichSpans {
     class LinkRange(val href: String)
 
     /** Where a Checklist line is, for taps. */
-    class CheckRange(val line: Int, val checked: Boolean)
+    class CheckRange(val line: Int, val checked: Boolean, val boxWidth: Int)
 
     /** A word to underline with dots. */
     class Understood

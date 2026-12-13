@@ -56,6 +56,13 @@ class CommentsSheet(
         if (focus) o.sheet.postDelayed({ if (opening === o) ui.showKeyboard(o.composer.input) }, FOCUS_DELAY_MS)
     }
 
+    fun unsaved(): CommentDraft? = opening?.composer?.unsaved()
+
+    fun restore(data: SheetData, draft: CommentDraft) {
+        open(data, focus = true)
+        opening?.composer?.restore(draft, data.comments.list.firstOrNull { it.id == draft.editingId })
+    }
+
     private fun build(o: Opening) {
         o.sheet.footerDrags = false
         val space = View(ui.context)

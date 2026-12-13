@@ -10,6 +10,7 @@ import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.annotation.RequiresApi
+import androidx.lifecycle.Lifecycle
 import com.hemang.mnemora.R
 import com.hemang.mnemora.widget.DialogWindow
 import com.hemang.mnemora.widget.Palette
@@ -42,6 +43,15 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions {
 
     /** A delete's toast, shown over home once the sheet is gone. */
     private var undoOverHome: Toast? = null
+
+    /** Writes not yet answered: the window stays until they are, so their Undo and errors arrive. */
+    private var writing = 0
+
+    /** The sheet has slid away. */
+    private var closed = false
+
+    private var stopped = false
+    private val ticks = TickQueue()
 
     private inner class Screen(val ui: Ui) {
         val layers = SheetLayers(ui)
@@ -82,6 +92,25 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions {
         if (data != null && !closing) session.send(SheetAction.Read) { apply(it) }
     }
 
+    override fun onStart() {
+        super.onStart()
+        stopped = false
+        screen?.editView?.resume()
+    }
+
+    /** What is unsaved outlives this window: kept before a new opening of the sheet could read it. */
+    override fun onPause() {
+        keepDraft()
+        super.onPause()
+    }
+
+    /** Hidden: no hold is renewed. */
+    override fun onStop() {
+        stopped = true
+        screen?.editView?.pause()
+        super.onStop()
+    }
+
     override fun onDestroy() {
         screen?.editView?.letGo()
         if (::session.isInitialized) session.close()
@@ -119,12 +148,35 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions {
         val built = screen ?: build(next).also { screen = it }
         built.main.bind(next)
         built.comments.bind(next)
-        if (first) built.main.sheet.open(fadeFrom = ENTER_FROM) { SheetRules.openHeight(it) }
+        if (first) {
+            built.main.sheet.open(fadeFrom = ENTER_FROM) { SheetRules.openHeight(it) }
+            if (stopped) built.editView.pause()
+            restoreDraft(built, next)
+        }
+    }
+
+    /** Until the first read has drawn the sheet, the stored draft is left as it is. */
+    private fun keepDraft() {
+        val shown = screen ?: return
+        val draft = if (closing) SheetDraft() else SheetDraft(shown.editView.unsaved(), shown.comments.unsaved())
+        DraftStore.put(this, session.taskId, draft)
+    }
+
+    private fun restoreDraft(shown: Screen, now: SheetData) {
+        val draft = SheetDrafts.restore(
+            DraftStore.get(this, session.taskId),
+            now.title.raw,
+            now.notes.raw,
+            now.comments.list.associate { it.id to it.raw },
+        )
+        draft.edit?.let { shown.editView.open(now, inNotes = false, restored = it) }
+        draft.comment?.let { shown.comments.restore(now, it) }
     }
 
     /** What a reply of the bridge means for the screen. */
     private fun apply(result: SheetResult<SheetReply>) {
-        if (closing) return
+        if (result is SheetResult.NotFound) DraftStore.put(this, session.taskId, SheetDraft())
+        if (closing) return partWith(result)
         when (result) {
             is SheetResult.Ok -> {
                 val reply = result.value
@@ -152,6 +204,14 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions {
         }
     }
 
+    /** A reply to a closing sheet draws nothing, but its Undo and its errors still arrive. */
+    private fun partWith(result: SheetResult<SheetReply>) {
+        val parting = SheetRules.parting(result)
+        parting.toast?.let { undoOverHome = it }
+        val words = parting.words ?: getString(R.string.widget_sheet_failed).takeIf { parting.failed }
+        words?.let { say(it) }
+    }
+
     private fun say(words: String) {
         SystemToast.makeText(applicationContext, words, SystemToast.LENGTH_SHORT).show()
     }
@@ -161,10 +221,15 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions {
         dismiss()
     }
 
-    private fun write(action: SheetAction, done: (Boolean) -> Unit = {}) {
+    private fun write(action: SheetAction, done: (SheetResult<SheetReply>) -> Unit = {}) {
+        writing++
         session.send(action) {
+            writing--
             apply(it)
-            done(it is SheetResult.Ok)
+            done(it)
+            // Saved or sent while behind something: the stored draft must not offer it again.
+            if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) keepDraft()
+            finishWhenAnswered()
         }
     }
 
@@ -216,7 +281,14 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions {
 
     override fun tick(line: Int, checked: Boolean) {
         val now = data ?: return
-        write(SheetAction.TickStep(line, checked, now.notes.raw, session.id))
+        ticks.tap(line, checked, now.notes.raw)?.let { send(it) }
+    }
+
+    private fun send(tick: TickSend) {
+        write(SheetAction.TickStep(tick.line, tick.checked, tick.baseNotes, session.id)) { result ->
+            val reply = (result as? SheetResult.Ok)?.value
+            ticks.answered(reply?.takeUnless { it.stale }?.sheet?.notes?.raw)?.let { send(it) }
+        }
     }
 
     override fun date() {
@@ -263,6 +335,12 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions {
     }
 
     private fun leave() {
+        closed = true
+        finishWhenAnswered()
+    }
+
+    private fun finishWhenAnswered() {
+        if (!closed || writing > 0 || isFinishing) return
         undoOverHome?.let { startActivity(UndoBarActivity.intent(this, session.taskId, it, widgetId)) }
         finish()
         @Suppress("DEPRECATION")
@@ -293,12 +371,12 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions {
 
     private fun sendComment(body: String, editing: Comment?, done: (Boolean) -> Unit) {
         val action = if (editing == null) SheetAction.CommentAdd(body) else SheetAction.CommentEdit(editing.id, body)
-        write(action, done)
+        write(action) { done(it is SheetResult.Ok) }
     }
 
     private fun deleteComment(comment: Comment) = write(SheetAction.CommentDelete(comment.id))
 
-    private fun store(fields: EditFields, done: (Boolean) -> Unit) = write(SheetAction.Save(fields, session.id), done)
+    private fun store(fields: EditFields, done: (Boolean) -> Unit) = write(SheetAction.Save(fields, session.id)) { done(it is SheetResult.Ok) }
 
     companion object {
         private const val EXTRA_TASK_ID = "task_id"
