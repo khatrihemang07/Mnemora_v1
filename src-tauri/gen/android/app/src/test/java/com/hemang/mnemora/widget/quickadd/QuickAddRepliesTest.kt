@@ -110,4 +110,33 @@ class QuickAddRepliesTest {
         assertEquals("capture_context", o.getString("method"))
         assertEquals("upcoming", o.getString("view"))
     }
+
+    @Test
+    fun theDateSheetsPickGoesInHandWithItsNulls() {
+        val draft = QuickDraft("today", "x", hand = QuickHand(picked = WhenPick("2026-12-09", null, null)))
+        val hand = JSONObject(QuickAddRequests.add(draft, 0L, zone)).getJSONObject("hand")
+        assertEquals("2026-12-09", hand.getString("date"))
+        assertTrue(hand.has("time") && hand.isNull("time"))
+        assertTrue(hand.has("repeat") && hand.isNull("repeat"))
+        val untouched = JSONObject(QuickAddRequests.add(QuickDraft("today", "x"), 0L, zone)).getJSONObject("hand")
+        assertFalse(untouched.has("date"))
+    }
+
+    @Test
+    fun aReadingCarriesTheTitleLimitAndTheWhenAsItStands() {
+        val json = """{"ok":{"spans":[],"alternatives":[],"ignored":[],
+            "fields":{"date":"2026-10-22","time":"09:00","repeat":{"freq":"day","every":1,"days":null,"mode":"fixed"},"priority":4,"list_id":null,"new_list":null},
+            "list_label":"Inbox","list_is_new":false,"when_label":"Thu","title_limit":"Title limit: 509 / 500"}}"""
+        val got = (QuickAddReplies.reading(json) as QuickResult.Ok).value
+        assertEquals("Title limit: 509 / 500", got.titleLimit)
+        val pick = got.fields.pick
+        assertEquals("09:00", pick.time)
+        assertEquals("day", JSONObject(pick.repeat!!).getString("freq"))
+    }
+
+    @Test
+    fun anAddedTaskKeepsItsIdForShow() {
+        val got = QuickAddReplies.added("""{"ok":{"message":"Added “x” to Inbox","task":{"id":"t1"}}}""")
+        assertEquals("t1", (got as QuickResult.Ok).value.taskId)
+    }
 }

@@ -18,4 +18,14 @@ object DialogWindow {
         @Suppress("DEPRECATION")
         window.navigationBarColor = Color.TRANSPARENT
     }
+
+    /** The same for a window that types: without "no limits", which would keep the keyboard's size from it. */
+    @RequiresApi(31)
+    fun edgeToEdgeForTyping(window: Window) {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.isNavigationBarContrastEnforced = false
+        @Suppress("DEPRECATION")
+        window.navigationBarColor = Color.TRANSPARENT
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+    }
 }

@@ -22,6 +22,14 @@ data class Palette(
     @ColorInt val success: Int = todo,
     @ColorInt val warningInk: Int = warning,
     @ColorInt val hueAi: Int = accent,
+    /** A raised surface, as the app's `--pop`: the Quick add card, its menus and sheets. */
+    @ColorInt val pop: Int = surface2,
+    @ColorInt val line: Int = surface2,
+    @ColorInt val lineStrong: Int = faint,
+    /** The app's `--active` wash: a chip, a field, a pressed row. See-through. */
+    @ColorInt val active: Int = 0,
+    /** The dim behind the card and the sheets. */
+    @ColorInt val scrim: Int = 0,
 ) {
     /** The colour of a row's date, as the app colours a When (`WHEN_TONE_TEXT` in `dates.ts`). */
     @ColorInt
@@ -85,6 +93,8 @@ data class Palette(
                     c(R.color.widget_light_todo),
                     c(R.color.widget_light_on_todo),
                     success = c(R.color.widget_light_success), warningInk = c(R.color.widget_light_warning_ink), hueAi = c(R.color.widget_light_hue_ai),
+                    pop = c(R.color.widget_light_pop), line = c(R.color.widget_light_line), lineStrong = c(R.color.widget_light_line_strong),
+                    active = c(R.color.widget_light_active), scrim = c(R.color.widget_light_scrim),
                 )
                 Look.DARK -> Palette(
                     c(R.color.widget_dark_bg),
@@ -98,6 +108,8 @@ data class Palette(
                     c(R.color.widget_dark_todo),
                     c(R.color.widget_dark_on_todo),
                     success = c(R.color.widget_dark_success), warningInk = c(R.color.widget_dark_warning_ink), hueAi = c(R.color.widget_dark_hue_ai),
+                    pop = c(R.color.widget_dark_pop), line = c(R.color.widget_dark_line), lineStrong = c(R.color.widget_dark_line_strong),
+                    active = c(R.color.widget_dark_active), scrim = c(R.color.widget_dark_scrim),
                 )
                 Look.TRUE_BLACK -> Palette(
                     c(R.color.widget_oled_bg),
@@ -111,6 +123,8 @@ data class Palette(
                     c(R.color.widget_oled_todo),
                     c(R.color.widget_oled_on_todo),
                     success = c(R.color.widget_oled_success), warningInk = c(R.color.widget_oled_warning_ink), hueAi = c(R.color.widget_oled_hue_ai),
+                    pop = c(R.color.widget_oled_pop), line = c(R.color.widget_oled_line), lineStrong = c(R.color.widget_oled_line_strong),
+                    active = c(R.color.widget_oled_active), scrim = c(R.color.widget_oled_scrim),
                 )
             }
             return if (translucent) palette.seeThrough() else palette

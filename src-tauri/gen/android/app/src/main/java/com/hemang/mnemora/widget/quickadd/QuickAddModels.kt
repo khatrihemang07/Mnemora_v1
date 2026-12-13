@@ -36,9 +36,31 @@ data class QuickFields(
     val priority: Int,
     val listId: String?,
     val newList: String?,
+    /** The Repeat as Rust wrote it (JSON), sent back unread. */
+    val repeat: String? = null,
+) {
     /** A Repeat was read: the When chip then shows the Repeat icon, as the app's does. */
-    val hasRepeat: Boolean = false,
-)
+    val hasRepeat: Boolean get() = repeat != null
+
+    /** The date, time and Repeat as they stand, which the Date sheet opens on. */
+    val pick: WhenPick get() = WhenPick(date, time, repeat)
+}
+
+/** A date, time and Repeat (the bridge's `Pick`); [repeat] is its JSON, which only Rust reads. */
+data class WhenPick(val date: String?, val time: String?, val repeat: String?) {
+    fun json(): JSONObject = JSONObject()
+        .put("date", date ?: JSONObject.NULL)
+        .put("time", time ?: JSONObject.NULL)
+        .put("repeat", repeat?.let { JSONObject(it) } ?: JSONObject.NULL)
+
+    companion object {
+        fun read(o: JSONObject): WhenPick = WhenPick(
+            date = if (o.isNull("date")) null else o.getString("date"),
+            time = if (o.isNull("time")) null else o.getString("time"),
+            repeat = if (o.isNull("repeat")) null else o.getJSONObject("repeat").toString(),
+        )
+    }
+}
 
 /** What the sheet shows for the text so far (the bridge's `parse`). */
 data class Reading(
@@ -49,10 +71,12 @@ data class Reading(
     val listLabel: String,
     val listIsNew: Boolean,
     val whenLabel: String,
+    /** "Title limit: 509 / 500" while the title is too long to add. */
+    val titleLimit: String? = null,
 )
 
-/** A Task that was added, and the toast's words. */
-data class Added(val message: String)
+/** A Task that was added: the reply's words and the Task's id. */
+data class Added(val message: String, val taskId: String? = null)
 
 /** What the bridge answered, for the sheet. */
 sealed interface QuickResult<out T> {
@@ -68,12 +92,14 @@ sealed interface QuickResult<out T> {
     data class Failed(val message: String?) : QuickResult<Nothing>
 }
 
-/** The chips used by hand: the List and the Priority (there is no When picker). */
+/** The chips used by hand: the List, the Priority and what was saved in the Date sheet. */
 data class QuickHand(
     /** Whether the List chip was used; [listId] null then means the Inbox. */
     val listTouched: Boolean = false,
     val listId: String? = null,
     val priority: Int? = null,
+    /** Saved in the Date sheet: its date, time and Repeat, nulls included. */
+    val picked: WhenPick? = null,
 )
 
 /** Everything a `parse` or `add` request is made of. */
@@ -102,6 +128,7 @@ object QuickAddRequests {
         // A key is there only for a chip that was used; null is the Inbox.
         if (d.hand.listTouched) hand.put("list_id", d.hand.listId ?: JSONObject.NULL)
         d.hand.priority?.let { hand.put("priority", it) }
+        d.hand.picked?.json()?.let { picked -> picked.keys().forEach { hand.put(it, picked.get(it)) } }
         return JSONObject()
             .put("method", method)
             .put("view", d.view)
@@ -139,17 +166,20 @@ object QuickAddReplies {
                 priority = fields.getInt("priority"),
                 listId = text(fields, "list_id"),
                 newList = text(fields, "new_list"),
-                hasRepeat = !fields.isNull("repeat"),
+                repeat = WhenPick.read(fields).repeat,
             ),
             listLabel = ok.getString("list_label"),
             listIsNew = ok.getBoolean("list_is_new"),
             whenLabel = ok.getString("when_label"),
+            titleLimit = text(ok, "title_limit"),
         )
     }
 
-    fun added(json: String?): QuickResult<Added> = read(json) { Added(it.getString("message")) }
+    fun added(json: String?): QuickResult<Added> = read(json) {
+        Added(it.getString("message"), it.optJSONObject("task")?.optString("id")?.ifEmpty { null })
+    }
 
-    private fun <T> read(json: String?, parse: (JSONObject) -> T): QuickResult<T> {
+    internal fun <T> read(json: String?, parse: (JSONObject) -> T): QuickResult<T> {
         if (json == null) return QuickResult.Failed(null)
         return try {
             val root = JSONObject(json)

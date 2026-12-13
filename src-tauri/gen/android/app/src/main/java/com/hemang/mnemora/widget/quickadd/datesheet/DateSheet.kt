@@ -1,0 +1,341 @@
+package com.hemang.mnemora.widget.quickadd.datesheet
+
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.Toast
+import com.hemang.mnemora.R
+import com.hemang.mnemora.widget.quickadd.MenuPlacement
+import com.hemang.mnemora.widget.quickadd.PhoneMenu
+import com.hemang.mnemora.widget.quickadd.QuickAddSession
+import com.hemang.mnemora.widget.quickadd.QuickResult
+import com.hemang.mnemora.widget.quickadd.ScreenEdges
+import com.hemang.mnemora.widget.quickadd.Ui
+import com.hemang.mnemora.widget.quickadd.WhenPick
+import java.time.ZoneId
+import java.util.concurrent.atomic.AtomicInteger
+
+/**
+ * The Quick add's Date sheet: the app's When sheet, without Custom repeat. Everything it shows is
+ * the bridge's `when_sheet`; what was done is sent back with the pick of the last reply. Nothing
+ * applies until Save.
+ */
+class DateSheet(
+    private val ui: Ui,
+    private val layer: FrameLayout,
+    private val menu: PhoneMenu,
+    private val session: QuickAddSession,
+) {
+    /** One opening: its views and what it has heard so far. */
+    private inner class Opening(val value: WhenPick, val save: (WhenPick) -> Unit, val closed: () -> Unit) {
+        /** The pick of the last reply. Only the bridge's thread reads or writes it. */
+        var selection: WhenPick? = null
+
+        /** Months drawn; only the bridge's thread writes it after opening. */
+        var loaded = FIRST_MONTHS
+
+        val typed = AtomicInteger()
+        var model: SheetModel? = null
+        var typedPending = false
+        var unreadable = false
+        var writing = false
+        var paging = false
+        var more = true
+        var shown = false
+        var timeSheet: TimeSheet? = null
+
+        val footer = DateFooter(
+            ui,
+            onTime = { openTimes() },
+            onClearTime = { act(SheetAction.Time(null)) },
+            onRepeat = { openRepeat() },
+            onClearRepeat = { act(SheetAction.Repeat(null)) },
+            onSave = { onSave() },
+        )
+        val sheet = DragSheet(ui, footer, dimmed = false) { close() }
+        val field = SheetField(ui, R.drawable.qa_calendar, ui.context.getString(R.string.widget_date_hint), 56)
+        val quick = LinearLayout(ui.context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(ui.dp(8), 0, ui.dp(8), 0)
+        }
+        val calendar = CalendarCard(ui) { act(SheetAction.Day(it)) }
+        val sticky = StickyMonth(ui) { sheet.scrollToTop() }
+    }
+
+    private var opening: Opening? = null
+    private var edges = ScreenEdges(0, 0, false)
+
+    val isOpen: Boolean get() = opening != null
+
+    fun setEdges(next: ScreenEdges) {
+        edges = next
+        opening?.sheet?.setEdges(next)
+        opening?.timeSheet?.setEdges(next)
+    }
+
+    fun open(value: WhenPick, save: (WhenPick) -> Unit, closed: () -> Unit) {
+        if (opening != null) return
+        val o = Opening(value, save, closed)
+        opening = o
+        build(o)
+        layer.addView(o.sheet, fill())
+        o.sheet.setEdges(edges)
+        o.sheet.requestFocus()
+        ask(o, null)
+    }
+
+    /** Back: the Time sheet first, then this one, changing nothing. */
+    fun back() {
+        val o = opening ?: return
+        o.timeSheet?.close() ?: close()
+    }
+
+    private fun close() {
+        val o = opening ?: return
+        menu.close()
+        o.timeSheet?.close()
+        ui.hideKeyboard(o.sheet)
+        o.sheet.close {
+            opening = null
+            o.closed()
+        }
+    }
+
+    private fun onSave() {
+        val o = opening ?: return
+        val pick = o.model?.selection ?: return
+        if (!DateRules.canSave(o.unreadable, o.typedPending)) return
+        o.save(pick)
+        close()
+    }
+
+    private fun build(o: Opening) {
+        val content = o.sheet.content
+        content.addView(sheetHeading(ui, ui.context.getString(R.string.widget_date_title)))
+        content.addView(o.field, sheetFieldParams(ui))
+        content.addView(o.quick, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        content.addView(
+            o.calendar,
+            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { setMargins(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8)) },
+        )
+        o.sheet.pinned.addView(o.sticky.view)
+        o.sheet.onScrolled = { scrolled(o) }
+        typing(o)
+    }
+
+    // --- The field -----------------------------------------------------------------------------------
+
+    private fun typing(o: Opening) {
+        val input = o.field.input
+        input.setOnFocusChangeListener { _, focused ->
+            if (focused) {
+                write(o, o.model?.fieldText.orEmpty())
+                input.post { input.selectAll() }
+            } else if (!o.unreadable && !o.typedPending) {
+                write(o, o.model?.fieldText.orEmpty())
+            }
+        }
+        input.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                if (o.writing) return
+                o.unreadable = false
+                o.field.warn(false)
+                o.typedPending = true
+                ask(o, SheetAction.Typed(s?.toString().orEmpty()))
+            }
+        })
+        // Enter drops the focus, and the keyboard with it.
+        input.setOnEditorActionListener { _, _, _ ->
+            ui.hideKeyboard(input)
+            o.sheet.requestFocus()
+            true
+        }
+    }
+
+    private fun write(o: Opening, words: String) {
+        o.writing = true
+        o.field.input.setText(words)
+        o.writing = false
+    }
+
+    // --- The bridge ----------------------------------------------------------------------------------
+
+    private fun act(action: SheetAction) {
+        opening?.let { ask(it, action) }
+    }
+
+    /** Sends [action] with the pick as the bridge last gave it, for every month drawn. */
+    private fun ask(o: Opening, action: SheetAction?) {
+        val typed = if (action is SheetAction.Typed) o.typed.incrementAndGet() else null
+        session.ask({
+            // A text that has been typed over is not worth reading.
+            if (typed != null && typed != o.typed.get()) {
+                null
+            } else {
+                val reply = read(o, action, 0, o.loaded)
+                val stale = typed != null && typed != o.typed.get()
+                if (reply is QuickResult.Ok && !stale) o.selection = reply.value.selection
+                if (stale) null else reply
+            }
+        }) { reply -> if (reply != null && opening === o) answered(o, action, reply) }
+    }
+
+    private fun read(o: Opening, action: SheetAction?, from: Int, count: Int): QuickResult<SheetModel> =
+        DateSheetReplies.sheet(
+            session.bridge(
+                DateSheetRequests.sheet(o.value, o.selection, action, from, count, System.currentTimeMillis(), ZoneId.systemDefault()),
+            ),
+        )
+
+    private fun answered(o: Opening, action: SheetAction?, reply: QuickResult<SheetModel>) {
+        if (reply !is QuickResult.Ok) {
+            if (action is SheetAction.Typed) {
+                o.typedPending = false
+                o.unreadable = true
+                o.field.warn(true)
+            }
+            val words = (reply as? QuickResult.Failed)?.message ?: ui.context.getString(R.string.widget_quick_add_failed)
+            Toast.makeText(ui.context.applicationContext, words, Toast.LENGTH_SHORT).show()
+            if (!o.shown) close()
+            return
+        }
+        val model = reply.value
+        if (action is SheetAction.Typed) {
+            o.typedPending = false
+            o.unreadable = model.typedUnreadable
+            if (!o.unreadable && !o.field.input.hasFocus()) write(o, model.fieldText)
+        } else if (action != null) {
+            // A pick by tap takes the field back from what was typed.
+            o.typedPending = false
+            o.unreadable = false
+            write(o, model.fieldText)
+        } else {
+            write(o, model.fieldText)
+        }
+        o.field.warn(o.unreadable)
+        o.model = model
+        render(o, model)
+        if (!o.shown) {
+            o.shown = true
+            o.sheet.open { viewport -> openHeight(o, viewport) }
+        } else {
+            o.sheet.post { scrolled(o) }
+        }
+    }
+
+    private fun render(o: Opening, model: SheetModel) {
+        o.quick.removeAllViews()
+        model.quick.forEach { row ->
+            o.quick.addView(
+                quickRow(ui, row) { act(SheetAction.Day(row.date)) },
+                LinearLayout.LayoutParams(MATCH_PARENT, ui.dp(52)).apply { bottomMargin = ui.dp(2) },
+            )
+        }
+        o.calendar.bindHead(model.weekdays, model.info)
+        o.calendar.show(model.months)
+        o.sticky.head.bind(model.weekdays, model.info)
+        o.footer.bind(model.timeChip, model.repeatChip)
+        o.more = model.moreMonths
+    }
+
+    /** Through the bottom of the week the sheet opens on, plus the footer. */
+    private fun openHeight(o: Opening, viewport: Float): Float {
+        val row = o.model?.openWeek?.let { o.calendar.weekRows.getOrNull(it) } ?: return 0.75f * viewport
+        return SheetMotion.dateOpenHeight(
+            viewport,
+            (topIn(o.sheet.content, row) + row.height).toFloat(),
+            o.footer.height.toFloat(),
+            ui.dp(6).toFloat(),
+        )
+    }
+
+    // --- Scrolling: the sticky month and more months -------------------------------------------------
+
+    private fun topIn(ancestor: View, view: View): Int {
+        var top = 0
+        var at = view
+        while (at !== ancestor) {
+            top += at.top
+            at = at.parent as? View ?: break
+        }
+        return top
+    }
+
+    private fun scrolled(o: Opening) {
+        if (opening !== o || !o.shown) return
+        val content = o.sheet.content
+        val scrollY = o.sheet.scrollY0
+        more(o, content.height - scrollY - o.sheet.height)
+        val stuck = scrollY + o.sheet.gripHeight + o.sticky.titleHeight > topIn(content, o.calendar) + 1
+        val under = scrollY + o.sheet.gripHeight + o.sticky.view.height + 1
+        val current = o.calendar.months.lastOrNull { month -> month.label?.let { topIn(content, it) <= under } ?: true }
+        o.sticky.show(stuck, current?.title.orEmpty())
+        // The month in view is named once: its own label hides while it sticks.
+        o.calendar.months.forEach { it.label?.visibility = if (stuck && it === current) View.INVISIBLE else View.VISIBLE }
+    }
+
+    /** One more month whenever the end comes within a screen or so, to ten years. */
+    private fun more(o: Opening, left: Int) {
+        if (!o.more || o.paging || o.model == null || left >= ui.dp(NEAR_END)) return
+        o.paging = true
+        session.ask({
+            val reply = read(o, null, o.loaded, 1)
+            if (reply is QuickResult.Ok) o.loaded += 1
+            reply
+        }) { reply ->
+            o.paging = false
+            if (opening !== o || reply !is QuickResult.Ok) return@ask
+            o.more = reply.value.moreMonths
+            o.calendar.append(reply.value.months)
+            o.sheet.post { scrolled(o) }
+        }
+    }
+
+    // --- Time and Repeat -----------------------------------------------------------------------------
+
+    private fun openTimes() {
+        val o = opening ?: return
+        if (o.timeSheet != null) return
+        ui.hideKeyboard(o.sheet)
+        o.sheet.requestFocus()
+        o.timeSheet = TimeSheet(
+            ui,
+            layer,
+            session,
+            edges,
+            current = o.model?.selection?.time,
+            onPick = { act(SheetAction.Time(it)) },
+            onClosed = {
+                o.timeSheet = null
+                o.sheet.requestFocus()
+            },
+        )
+    }
+
+    private fun openRepeat() {
+        val o = opening ?: return
+        val choices = o.model?.repeatMenu ?: return
+        val todo = ui.palette.todo
+        val rows = choices.options.map { option ->
+            menu.row(option.label, null, ui.palette.ink, checked = option.checked, tick = todo) { act(SheetAction.Repeat(option.repeat)) }
+        }.toMutableList()
+        if (choices.clear) {
+            rows.add(menu.separator())
+            rows.add(menu.row(ui.context.getString(R.string.widget_date_clear), null, todo, bold = true) { act(SheetAction.Repeat(null)) })
+        }
+        val anchor = o.footer.repeatRow
+        anchor.isActivated = true
+        menu.show(anchor, null, MenuPlacement.Align.END, rows, minOf(ui.dp(336), layer.width - ui.dp(64))) { anchor.isActivated = false }
+    }
+
+    private companion object {
+        const val FIRST_MONTHS = 3
+        const val NEAR_END = 900
+    }
+}
