@@ -18,7 +18,7 @@ import com.hemang.mnemora.widget.quickadd.datesheet.DragSheet
 /** What a tap on the main sheet asks for. */
 interface MainActions {
     fun toggle()
-    fun pickList()
+    fun openList()
     fun moreMenu()
     fun edit(inNotes: Boolean)
     fun tick(line: Int, checked: Boolean)
@@ -119,7 +119,7 @@ class MainSheet(private val ui: Ui, private val actions: MainActions) {
             addView(glyph, SheetKit.sized(ui, 20, end = 12))
             addView(listName)
             addView(SheetKit.icon(ui, R.drawable.qa_chevron_right, palette.muted), SheetKit.sized(ui, 16, start = 6))
-            setOnClickListener { actions.pickList() }
+            setOnClickListener { actions.openList() }
         }
         addView(list, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         addView(View(ui.context), LinearLayout.LayoutParams(0, 1, 1f))

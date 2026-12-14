@@ -14,6 +14,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.annotation.RequiresApi
 import androidx.lifecycle.Lifecycle
 import com.hemang.mnemora.R
+import com.hemang.mnemora.widget.WidgetLinks
 import com.hemang.mnemora.widget.DialogWindow
 import com.hemang.mnemora.widget.Look
 import com.hemang.mnemora.widget.Palette
@@ -277,7 +278,16 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions {
         )
     }
 
-    override fun pickList() {
+    /** The List name: the sheet closes and the app opens on that List (the Inbox for a loose Task). */
+    override fun openList() {
+        val now = data ?: return
+        if (closing) return
+        startActivity(WidgetLinks.intent(this, WidgetLinks.forList(now.list.id)))
+        dismiss()
+    }
+
+    /** ⋯ ▸ Move to…: the List picker. */
+    override fun moveToList() {
         session.lists { result ->
             val rows = (result as? SheetResult.Ok)?.value
             if (rows == null) {

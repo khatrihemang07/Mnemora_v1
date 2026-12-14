@@ -115,6 +115,16 @@
             android:paddingBottom="8dp"
             android:visibility="gone">
 
+            <!-- The empty state's tick; hidden for errors and status messages. -->
+            <ImageView
+                android:id="@+id/message_icon"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:layout_marginBottom="6dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/qa_circle_check"
+                android:visibility="gone" />
+
             <TextView
                 android:id="@+id/message_title"
                 android:layout_width="wrap_content"

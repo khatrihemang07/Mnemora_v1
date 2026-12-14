@@ -128,6 +128,7 @@
     <string name="widget_sheet_history">History</string>
     <string name="widget_sheet_no_changes">No changes yet</string>
     <string name="widget_sheet_move">Move to list</string>
+    <string name="widget_sheet_move_to">Move to…</string>
     <string name="widget_sheet_undo">Undo</string>
     <string name="widget_sheet_failed">Couldn\'t save your changes. Try again.</string>
     <string name="widget_sheet_no_link">Couldn\'t open the link</string>

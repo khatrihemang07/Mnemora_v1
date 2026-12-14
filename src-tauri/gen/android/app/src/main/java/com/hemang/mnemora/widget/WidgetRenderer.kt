@@ -127,8 +127,11 @@ object WidgetRenderer {
         tap: PendingIntent,
         title: String,
         line: String,
+        icon: Boolean = false,
     ) {
         views.setViewVisibility(R.id.message, View.VISIBLE)
+        views.setViewVisibility(R.id.message_icon, if (icon) View.VISIBLE else View.GONE)
+        if (icon) colors.tint(views, R.id.message_icon, "setImageTintList") { palette.muted }
         views.setOnClickPendingIntent(R.id.message, tap)
         views.setTextViewText(R.id.message_title, title)
         views.setTextViewTextSize(R.id.message_title, TypedValue.COMPLEX_UNIT_SP, MESSAGE_TITLE_SP * config.fontSize.scale)
@@ -152,7 +155,7 @@ object WidgetRenderer {
         val empty = snapshot.empty
         if (empty != null) {
             views.setViewVisibility(R.id.list, View.GONE)
-            showMessage(views, colors, config, openApp(context), empty.title, empty.line)
+            showMessage(views, colors, config, openApp(context), empty.title, empty.line, icon = true)
             return
         }
         views.setViewVisibility(R.id.message, View.GONE)
