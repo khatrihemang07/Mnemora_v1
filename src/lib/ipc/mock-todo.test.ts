@@ -17,7 +17,6 @@ import type {
   ListDeletion,
   ListView,
   LocalNow,
-  OverdueMove,
   SidebarView,
   RepeatRule,
   Task,
@@ -51,7 +50,6 @@ interface Step {
     | 'list_restore'
     | 'set_when'
     | 'move_overdue'
-    | 'undo_move'
     | 'skip'
     | 'reopen_occurrence'
     | 'wont_do'
@@ -85,7 +83,6 @@ interface Step {
   time?: string | null;
   today?: string;
   now?: string;
-  move?: number;
   name?: string;
   emoji?: string;
   task?: number | string;
@@ -165,7 +162,6 @@ function run(c: Case) {
   const tasks: string[] = [];
   const lists: string[] = [];
   const deletions: ListDeletion[] = [];
-  const moves: OverdueMove[] = [];
   const occurrences: string[] = [];
   const comments: string[] = [];
   // The clock steps run against: the case's, unless a step pins its own.
@@ -211,15 +207,12 @@ function run(c: Case) {
           mock.handle('todo_task_reopen', { id: pick(step.occurrence, occurrences) });
           break;
         case 'move_overdue':
-          moves.push(
-            mock.handle('todo_tasks_move_overdue', {
-              date: step.date,
-              local: clock(step),
-            }) as OverdueMove,
-          );
-          break;
-        case 'undo_move':
-          mock.handle('todo_tasks_restore_when', { changes: moves[step.move ?? 0]?.previous });
+          mock.handle('todo_tasks_move_overdue', {
+            date: step.date ?? null,
+            time: step.time ?? null,
+            repeat: wireRepeat(step.repeat),
+            local: clock(step),
+          });
           break;
         case 'move':
           mock.handle('todo_task_move', { id, listId: list });

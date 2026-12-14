@@ -36,7 +36,6 @@ import type {
   LocalNow,
   NewTaskDetails,
   NewWhen,
-  OverdueMove,
   ParseRequest,
   QuickEdit,
   SidebarView,
@@ -999,23 +998,28 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
         }
         case 'todo_tasks_move_overdue': {
           const local = a.local as LocalNow;
-          const date = a.date as string;
+          const date = (a.date as string | null) ?? null;
+          const time = (a.time as string | null) ?? null;
+          if (time !== null && !isTime(time)) throw fail('validation', 'Not a valid time');
+          const repeat = a.repeat ? checkRule(a.repeat as RepeatRule) : null;
           checkClock(local);
-          if (epochDay(date) === null) throw fail('validation', 'Not a valid date');
-          if (date < local.today) throw fail('validation', 'That date is in the past');
-          const previous: DueChange[] = [];
-          for (const task of openDated().filter((t) => (t.due_date as string) < local.today)) {
-            const rule = ruleOf(task);
-            previous.push({
-              id: task.id,
-              due_date: task.due_date,
-              due_time: task.due_time,
-              repeat: rule && settleRule(rule),
-            });
-            applyWhen(task, date, task.due_time, rule, false);
+          if (date === null) {
+            if (time !== null || repeat !== null) {
+              throw fail('validation', 'A time or Repeat needs a date');
+            }
+          } else {
+            if (epochDay(date) === null) throw fail('validation', 'Not a valid date');
+            if (date < local.today) throw fail('validation', 'That date is in the past');
           }
-          const moved: OverdueMove = { to_date: date, previous };
-          return copy(moved);
+          let moved = 0;
+          for (const task of openDated().filter((t) => (t.due_date as string) < local.today)) {
+            const changed =
+              date === null
+                ? applyWhen(task, null, null, null, false)
+                : applyWhen(task, date, time ?? task.due_time, repeat ?? ruleOf(task), false);
+            if (changed) moved += 1;
+          }
+          return moved;
         }
         case 'todo_today': {
           const local = a.local as LocalNow;

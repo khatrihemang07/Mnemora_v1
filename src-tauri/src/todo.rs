@@ -4,8 +4,8 @@ use mnemora_core::changelog::{self, Mark, Source};
 use mnemora_core::error::AppError;
 use mnemora_todo::{
     AllView, Comment, Completion, DayCount, DeleteChoice, DoneView, DueChange, GroupBy, GroupKey,
-    InboxView, ListDeletion, ListView, LocalNow, NewTaskDetails, NewWhen, OverdueMove,
-    ParseRequest, Parsed, QuickEdit, RepeatRule, SidebarView, Task, TaskSearchResults, TaskSort,
+    InboxView, ListDeletion, ListView, LocalNow, NewTaskDetails, NewWhen, ParseRequest,
+    Reschedule, Parsed, QuickEdit, RepeatRule, SidebarView, Task, TaskSearchResults, TaskSort,
     TodayView, TodoCounts, TodoList, UpcomingView,
 };
 use tauri::State;
@@ -153,16 +153,27 @@ pub fn todo_tasks_restore_when(
     })
 }
 
-/// Moves every Overdue Task to `date` (today or later), keeping times. Returns what
-/// `todo_tasks_restore_when` needs to undo it. Records an `update` change for each Task.
+/// Reschedules every Overdue Task: to `date` (today or later), or clears their dates when it is
+/// null. A `time` applies to all, otherwise each keeps its own; a `repeat` replaces every rule,
+/// otherwise each keeps its own, counted from the new date. Returns how many moved. There is no
+/// Undo. Records an `update` change for each Task.
 #[tauri::command]
 #[specta::specta]
 pub fn todo_tasks_move_overdue(
     state: State<'_, AppState>,
-    date: String,
+    date: Option<String>,
+    time: Option<String>,
+    repeat: Option<RepeatRule>,
     local: LocalNow,
-) -> Result<OverdueMove, AppError> {
-    write(&state, |db| mnemora_todo::move_overdue(db, &date, &local))
+) -> Result<u32, AppError> {
+    write(&state, |db| {
+        let to = Reschedule {
+            date: date.as_deref(),
+            time: time.as_deref(),
+            repeat: repeat.as_ref(),
+        };
+        mnemora_todo::move_overdue(db, to, &local)
+    })
 }
 
 /// Today: Overdue first, then today's Tasks (timed by time, then manual order), then the Tasks
@@ -1361,7 +1372,7 @@ mod tests {
     }
 
     #[test]
-    fn move_all_logs_each_change_and_undo_logs_them_again() {
+    fn rescheduling_overdue_logs_one_change_per_moved_task_and_has_no_undo_data() {
         let app = TestApp::new();
         let (a, b) = (create(&app, "a").unwrap(), create(&app, "b").unwrap());
         for (t, d) in [(&a, "2026-10-19"), (&b, "2026-10-20")] {
@@ -1375,28 +1386,16 @@ mod tests {
                 json!({ "date": "2026-10-21", "local": local("2026-10-21", "14:05") }),
             )
             .unwrap();
-        assert_eq!(moved["to_date"], "2026-10-21");
-        assert_eq!(moved["previous"].as_array().unwrap().len(), 2);
-        let restored: Value = app
+        assert_eq!(moved, 2);
+        assert_eq!(ops_since(&app, before).len(), 2, "one change per Task");
+        let again: Value = app
             .invoke(
-                "todo_tasks_restore_when",
-                json!({ "changes": moved["previous"] }),
+                "todo_tasks_move_overdue",
+                json!({ "date": "2026-10-21", "local": local("2026-10-21", "14:05") }),
             )
             .unwrap();
-        assert_eq!(restored.as_array().unwrap().len(), 2);
-        assert_eq!(restored[0]["due_date"], "2026-10-19");
-        assert_eq!(ops_since(&app, before).len(), 4, "two moves and two undos");
-        // Nothing is left to undo the second time.
-        app.invoke::<Value>(
-            "todo_tasks_restore_when",
-            json!({ "changes": moved["previous"] }),
-        )
-        .unwrap();
-        assert_eq!(
-            ops_since(&app, before).len(),
-            4,
-            "an unchanged restore logs nothing"
-        );
+        assert_eq!(again, 0, "nothing is overdue any more");
+        assert_eq!(ops_since(&app, before).len(), 2);
     }
 
     #[test]
@@ -1789,7 +1788,7 @@ mod tests {
     }
 
     #[test]
-    fn move_all_overdue_keeps_the_repeat_and_undo_restores_the_old_date_and_anchor() {
+    fn rescheduling_overdue_keeps_the_repeat_and_anchors_it_on_the_new_date() {
         let app = TestApp::new();
         let a = repeating(
             &app,
@@ -1798,27 +1797,15 @@ mod tests {
             rule("month", 1, Value::Null, "fixed"),
         );
         backdate(&app, &a, "2026-10-10");
-        let moved: Value = app
-            .invoke(
-                "todo_tasks_move_overdue",
-                json!({ "date": "2026-10-21", "local": local(DEFAULT_TODAY, DEFAULT_NOW) }),
-            )
-            .unwrap();
+        app.invoke::<Value>(
+            "todo_tasks_move_overdue",
+            json!({ "date": "2026-10-21", "local": local(DEFAULT_TODAY, DEFAULT_NOW) }),
+        )
+        .unwrap();
         let now = open_task(&app, &a);
         assert_eq!(
             (now["due_date"].clone(), now["repeat_days"].clone()),
             (json!("2026-10-21"), json!(21))
-        );
-        assert_eq!(moved["previous"][0]["repeat"]["days"], 31);
-        app.invoke::<Value>(
-            "todo_tasks_restore_when",
-            json!({ "changes": moved["previous"] }),
-        )
-        .unwrap();
-        let back = open_task(&app, &a);
-        assert_eq!(
-            (back["due_date"].clone(), back["repeat_days"].clone()),
-            (json!("2026-10-10"), json!(31))
         );
     }
 
@@ -2505,7 +2492,6 @@ mod tests {
         let mut tasks: Vec<Value> = Vec::new();
         let mut lists: Vec<Value> = Vec::new();
         let mut deletions: Vec<Value> = Vec::new();
-        let mut moves: Vec<Value> = Vec::new();
         let mut occurrences: Vec<Value> = Vec::new();
         let mut comments: Vec<Value> = Vec::new();
         // The change-log ops each `reorder` step recorded.
@@ -2554,11 +2540,10 @@ mod tests {
                 ),
                 "move_overdue" => app.invoke(
                     "todo_tasks_move_overdue",
-                    json!({ "date": step["date"], "local": clock(step) }),
-                ),
-                "undo_move" => app.invoke(
-                    "todo_tasks_restore_when",
-                    json!({ "changes": moves[usize::try_from(step["move"].as_u64().unwrap()).unwrap()]["previous"] }),
+                    json!({
+                        "date": step["date"], "time": step["time"],
+                        "repeat": wire_repeat(&step["repeat"]), "local": clock(step)
+                    }),
                 ),
                 "move" => app.invoke("todo_task_move", json!({ "id": task, "listId": list })),
                 "priority" => app.invoke(
@@ -2672,7 +2657,6 @@ mod tests {
                         "list_create" => lists.push(out["id"].clone()),
                         "list_delete" => deletions.push(out),
                         "comment_add" => comments.push(out["id"].clone()),
-                        "move_overdue" => moves.push(out),
                         "complete" if !out["occurrence"].is_null() => {
                             occurrences.push(out["occurrence"]["id"].clone());
                         }

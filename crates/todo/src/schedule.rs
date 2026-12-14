@@ -90,15 +90,6 @@ pub struct DueChange {
     pub repeat: Option<RepeatRule>,
 }
 
-/// What "Move all" did: hand `previous` to `todo_tasks_restore_when` to undo it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
-pub struct OverdueMove {
-    /// The date they were moved to.
-    pub to_date: String,
-    /// The Tasks moved, with the date and time each had.
-    pub previous: Vec<DueChange>,
-}
-
 /// Timed Tasks first, by time; then the rest. Within one time block (the same time, or no time)
 /// the more urgent Priority goes first; ties keep the manual order.
 fn in_day(a: &Task, b: &Task) -> Ordering {
@@ -262,29 +253,47 @@ pub fn restore_when(conn: &mut Connection, changes: &[DueChange]) -> AppResult<V
     Ok(restored)
 }
 
-/// Moves every Overdue Task to `date` (today or later), keeping each one's time. Nothing overdue
-/// moves nothing. Each change is logged.
-pub fn move_overdue(conn: &mut Connection, date: &str, local: &LocalNow) -> AppResult<OverdueMove> {
+/// What Reschedule sets on every Overdue Task.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Reschedule<'a> {
+    /// The new Due date (today or later); `None` clears the date, time and Repeat (No date).
+    pub date: Option<&'a str>,
+    /// A time for every Task; `None` leaves each Task's own time.
+    pub time: Option<&'a str>,
+    /// A Repeat for every Task; `None` leaves each Task's own rule, counted from the new date.
+    pub repeat: Option<&'a RepeatRule>,
+}
+
+/// Reschedules every Overdue Task (see [`Reschedule`]) in one transaction, logging each change.
+/// Returns how many Tasks were moved; nothing overdue moves nothing. A past date is refused, and
+/// a time or Repeat needs a date.
+pub fn move_overdue(conn: &mut Connection, to: Reschedule<'_>, local: &LocalNow) -> AppResult<u32> {
     local.check()?;
-    validate_pickable(date, &local.today)?;
+    let time = to.time.map(validate_time).transpose()?;
+    let rule = to.repeat.map(RepeatRule::check).transpose()?;
+    match to.date {
+        Some(date) => validate_pickable(date, &local.today)?,
+        None if time.is_some() || rule.is_some() => {
+            return Err(TodoError::Validation("A time or Repeat needs a date").into());
+        }
+        None => {}
+    }
     let tx = conn.transaction()?;
-    let mut previous = Vec::new();
+    let mut moved = 0;
     for mut task in repo::overdue(&tx, &local.today)? {
-        let rule = stored_rule(&task)?;
-        previous.push(DueChange {
-            id: task.id.clone(),
-            due_date: task.due_date.clone(),
-            due_time: task.due_time.clone(),
-            repeat: rule.map(Rule::to_wire),
-        });
-        let time = task.due_time.clone();
-        apply(&tx, &mut task, Some(date.to_owned()), time, rule, false)?;
+        let (time, rule) = match to.date {
+            Some(_) => (
+                time.map(str::to_owned).or_else(|| task.due_time.clone()),
+                rule.or(stored_rule(&task)?),
+            ),
+            None => (None, None),
+        };
+        if apply(&tx, &mut task, to.date.map(str::to_owned), time, rule, false)? {
+            moved += 1;
+        }
     }
     tx.commit()?;
-    Ok(OverdueMove {
-        to_date: date.to_owned(),
-        previous,
-    })
+    Ok(moved)
 }
 
 /// The group of Tasks that are late, which only reorders: Overdue never takes a past date.

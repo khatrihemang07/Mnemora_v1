@@ -1,5 +1,5 @@
 {
-  "about": "Rules shared by the Rust commands (src-tauri/src/todo.rs) and the browser mock (src/lib/ipc/mock-todo.test.ts). See ADR 0009. steps run in order. Tasks and Lists are referenced by the index of the n-th successfully created one (`task`, `list`; a literal string is used as an id, null is the Inbox). ops: create{title,list?}, complete, reopen, move{task,list}, list_create{name}, list_rename{list,name}, list_emoji{list,emoji}, list_delete{list,choice: 'delete'|'inbox'|{list: n}} (the n-th deletion is kept for list_restore{deletion}). results: 'ok' or the error code of each step. inbox: titles in the Inbox. lists: List names in order. emojis: their emoji. counts: [Inbox open count, then each List's]. all: the All view as [[group name, [titles]]] (Inbox first, empty groups left out). expect lists just the keys to check. Dates: a case may pin `today` and `now` (default 2026-10-21 14:05, a Wednesday); a step may pin its own, which is how Overdue Tasks are made (set a past date while 'today' is in the past). create{title,list?,date?,time?}, set_when{task,date?,time?}, move_overdue{date} (the n-th is kept for undo_move{move}). dues: every open Task as [title, due date, due time] in the All view's order. today: {overdue, tasks} titles (Tasks done today depend on the real clock, so Rust and Vitest test those apart). upcoming: {overdue, days: [[date, titles]]}. day_counts: [[date, open Tasks]] from today to the end of 2027. sidebar_today: [Today's count (open Tasks due today plus Overdue), the Overdue part]. Repeat: set_when{task,date?,time?,repeat?: {freq,every,weekdays?,anchor?,mode}}; complete and skip take the step's clock (today); reopen_occurrence{occurrence: n} reopens the n-th occurrence copy recorded by a complete. repeats: every open repeating Task as [title, freq, every, days (weekday bitmask or day of month), mode]. done: titles in Done, newest first. Sheet: priority{task,priority}, wont_do{task}, delete{task}, restore{task}, update{task,title,notes,session} (autosave of the sheet), comment_add{task,body}, comment_edit{comment,body}, comment_delete{comment}, comment_restore{comment} (comments are referenced by the index of the n-th added). priorities: every open Task as [title, priority] in the All view's order. wont: titles of Won't do Tasks in Done. comments: [[owner, [bodies, a * after edited ones]]] for every live created Task (an occurrence copy is 'title (occurrence)'). history: the lines of the case's `history_of` Task (default the first), newest first. Keep fixtures free of a session edit interleaved with other writes to the same Task: ties in the change log's millisecond clock would order them differently in Rust and the mock.",
+  "about": "Rules shared by the Rust commands (src-tauri/src/todo.rs) and the browser mock (src/lib/ipc/mock-todo.test.ts). See ADR 0009. steps run in order. Tasks and Lists are referenced by the index of the n-th successfully created one (`task`, `list`; a literal string is used as an id, null is the Inbox). ops: create{title,list?}, complete, reopen, move{task,list}, list_create{name}, list_rename{list,name}, list_emoji{list,emoji}, list_delete{list,choice: 'delete'|'inbox'|{list: n}} (the n-th deletion is kept for list_restore{deletion}). results: 'ok' or the error code of each step. inbox: titles in the Inbox. lists: List names in order. emojis: their emoji. counts: [Inbox open count, then each List's]. all: the All view as [[group name, [titles]]] (Inbox first, empty groups left out). expect lists just the keys to check. Dates: a case may pin `today` and `now` (default 2026-10-21 14:05, a Wednesday); a step may pin its own, which is how Overdue Tasks are made (set a past date while 'today' is in the past). create{title,list?,date?,time?}, set_when{task,date?,time?}, move_overdue{date?,time?,repeat?} (Reschedule: no date clears them; no undo). dues: every open Task as [title, due date, due time] in the All view's order. today: {overdue, tasks} titles (Tasks done today depend on the real clock, so Rust and Vitest test those apart). upcoming: {overdue, days: [[date, titles]]}. day_counts: [[date, open Tasks]] from today to the end of 2027. sidebar_today: [Today's count (open Tasks due today plus Overdue), the Overdue part]. Repeat: set_when{task,date?,time?,repeat?: {freq,every,weekdays?,anchor?,mode}}; complete and skip take the step's clock (today); reopen_occurrence{occurrence: n} reopens the n-th occurrence copy recorded by a complete. repeats: every open repeating Task as [title, freq, every, days (weekday bitmask or day of month), mode]. done: titles in Done, newest first. Sheet: priority{task,priority}, wont_do{task}, delete{task}, restore{task}, update{task,title,notes,session} (autosave of the sheet), comment_add{task,body}, comment_edit{comment,body}, comment_delete{comment}, comment_restore{comment} (comments are referenced by the index of the n-th added). priorities: every open Task as [title, priority] in the All view's order. wont: titles of Won't do Tasks in Done. comments: [[owner, [bodies, a * after edited ones]]] for every live created Task (an occurrence copy is 'title (occurrence)'). history: the lines of the case's `history_of` Task (default the first), newest first. Keep fixtures free of a session edit interleaved with other writes to the same Task: ties in the change log's millisecond clock would order them differently in Rust and the mock.",
   "cases": [
     {
       "rule": "title.blank",
@@ -1922,7 +1922,7 @@
       }
     },
     {
-      "rule": "overdue.move_all",
+      "rule": "overdue.reschedule",
       "name": "Move all to Today keeps each time",
       "steps": [
         {
@@ -1964,8 +1964,8 @@
       }
     },
     {
-      "rule": "overdue.move_all",
-      "name": "Move all to a picked date",
+      "rule": "overdue.reschedule",
+      "name": "Reschedule to a picked date",
       "steps": [
         {
           "op": "create",
@@ -1995,7 +1995,7 @@
       }
     },
     {
-      "rule": "overdue.move_all",
+      "rule": "overdue.reschedule",
       "name": "a past target date is refused and nothing moves",
       "steps": [
         {
@@ -2016,8 +2016,8 @@
       }
     },
     {
-      "rule": "overdue.move_all",
-      "name": "Undo puts each Task back on its past date",
+      "rule": "overdue.reschedule",
+      "name": "a time applies to every Task, otherwise each keeps its own",
       "steps": [
         {
           "op": "create",
@@ -2036,24 +2036,152 @@
         },
         {
           "op": "move_overdue",
-          "date": "2026-10-21"
-        },
-        {
-          "op": "undo_move",
-          "move": 0
+          "date": "2026-10-22"
         }
       ],
       "expect": {
-        "results": ["ok", "ok", "ok", "ok"],
-        "dues": [["A", "2026-10-19", "08:00"], ["B", "2026-10-20", null]],
-        "today": {
-          "overdue": ["A", "B"],
-          "tasks": []
-        }
+        "dues": [["A", "2026-10-22", "08:00"], ["B", "2026-10-22", null]]
       }
     },
     {
-      "rule": "overdue.move_all",
+      "rule": "overdue.reschedule",
+      "name": "a picked time replaces each Task's own",
+      "steps": [
+        {
+          "op": "create",
+          "title": "A",
+          "date": "2026-10-19",
+          "time": "08:00",
+          "today": "2026-10-10",
+          "now": "09:00"
+        },
+        {
+          "op": "create",
+          "title": "B",
+          "date": "2026-10-20",
+          "today": "2026-10-10",
+          "now": "09:00"
+        },
+        {
+          "op": "move_overdue",
+          "date": "2026-10-22",
+          "time": "17:30"
+        }
+      ],
+      "expect": {
+        "dues": [["A", "2026-10-22", "17:30"], ["B", "2026-10-22", "17:30"]]
+      }
+    },
+    {
+      "rule": "overdue.reschedule",
+      "name": "No date clears the date, time and Repeat of every Overdue Task",
+      "steps": [
+        {
+          "op": "create",
+          "title": "A",
+          "date": "2026-10-19",
+          "time": "08:00",
+          "today": "2026-10-10",
+          "now": "09:00"
+        },
+        {
+          "op": "create",
+          "title": "B",
+          "date": "2026-10-20",
+          "today": "2026-10-10",
+          "now": "09:00"
+        },
+        {
+          "op": "set_when",
+          "task": 1,
+          "date": "2026-10-20",
+          "repeat": { "freq": "day", "every": 3, "mode": "fixed" },
+          "today": "2026-10-10",
+          "now": "09:00"
+        },
+        {
+          "op": "create",
+          "title": "Future",
+          "date": "2026-10-23"
+        },
+        {
+          "op": "move_overdue"
+        }
+      ],
+      "expect": {
+        "results": ["ok", "ok", "ok", "ok", "ok"],
+        "dues": [["A", null, null], ["B", null, null], ["Future", "2026-10-23", null]],
+        "repeats": []
+      }
+    },
+    {
+      "rule": "overdue.reschedule",
+      "name": "a Repeat left alone is kept and counted from the new date",
+      "steps": [
+        {
+          "op": "create",
+          "title": "Gym",
+          "date": "2026-10-10",
+          "today": "2026-10-10",
+          "now": "09:00"
+        },
+        {
+          "op": "set_when",
+          "task": 0,
+          "date": "2026-10-10",
+          "repeat": { "freq": "day", "every": 3, "mode": "fixed" },
+          "today": "2026-10-10",
+          "now": "09:00"
+        },
+        {
+          "op": "move_overdue",
+          "date": "2026-10-21"
+        }
+      ],
+      "expect": {
+        "dues": [["Gym", "2026-10-21", null]],
+        "repeats": [["Gym", "day", 3, null, "fixed"]]
+      }
+    },
+    {
+      "rule": "overdue.reschedule",
+      "name": "a picked Repeat replaces every moved Task's rule",
+      "steps": [
+        {
+          "op": "create",
+          "title": "Gym",
+          "date": "2026-10-10",
+          "today": "2026-10-10",
+          "now": "09:00"
+        },
+        {
+          "op": "create",
+          "title": "Plain",
+          "date": "2026-10-11",
+          "today": "2026-10-10",
+          "now": "09:00"
+        },
+        {
+          "op": "set_when",
+          "task": 0,
+          "date": "2026-10-10",
+          "repeat": { "freq": "day", "every": 3, "mode": "fixed" },
+          "today": "2026-10-10",
+          "now": "09:00"
+        },
+        {
+          "op": "move_overdue",
+          "date": "2026-10-21",
+          "repeat": { "freq": "week", "every": 1, "mode": "fixed", "weekdays": [1] }
+        }
+      ],
+      "expect": {
+        "dues": [["Gym", "2026-10-21", null], ["Plain", "2026-10-21", null]],
+        "repeats": [["Gym", "week", 1, 2, "fixed"], ["Plain", "week", 1, 2, "fixed"]]
+      }
+    },
+    {
+      "rule": "overdue.reschedule",
       "name": "done and future Tasks are left alone",
       "steps": [
         {
@@ -2083,7 +2211,7 @@
       }
     },
     {
-      "rule": "overdue.move_all",
+      "rule": "overdue.reschedule",
       "name": "with nothing overdue nothing moves",
       "steps": [
         {
@@ -2202,7 +2330,7 @@
     },
     {
       "rule": "sidebar.today",
-      "name": "Move all turns the Overdue part to zero without changing the total",
+      "name": "Reschedule turns the Overdue part to zero without changing the total",
       "steps": [
         {
           "op": "create",
