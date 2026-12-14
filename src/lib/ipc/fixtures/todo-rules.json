@@ -1869,6 +1869,7 @@
         "upcoming": {
           "overdue": [],
           "days": [
+            ["2026-10-21", ["Today"]],
             ["2026-10-22", ["Timed", "Untimed"]],
             ["2026-10-25", ["Weekend"]],
             ["2026-11-02", ["Later"]]
@@ -1878,7 +1879,7 @@
     },
     {
       "rule": "view.upcoming",
-      "name": "Overdue is on top and today is not a day",
+      "name": "Overdue is on top and today is the first day",
       "steps": [
         {
           "op": "create",
@@ -1901,7 +1902,10 @@
       "expect": {
         "upcoming": {
           "overdue": ["Late"],
-          "days": [["2026-10-23", ["Next"]]]
+          "days": [
+            ["2026-10-21", ["Today"]],
+            ["2026-10-23", ["Next"]]
+          ]
         }
       }
     },

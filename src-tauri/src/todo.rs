@@ -194,7 +194,7 @@ pub fn todo_counts(state: State<'_, AppState>, local: LocalNow) -> Result<TodoCo
     mnemora_todo::counts(&lock(&state.db), &local)
 }
 
-/// Upcoming: Overdue on top, then each day after today that has Tasks.
+/// Upcoming: Overdue on top, then each day from today on that has Tasks.
 #[tauri::command]
 #[specta::specta]
 pub fn todo_upcoming(

@@ -1792,6 +1792,7 @@
         "views": {
           "upcoming": [
             ["overdue", ["Late fee"]],
+            ["day:2026-10-21", ["Report", "Call mum"]],
             ["day:2026-10-22", ["Pay rent"]],
             ["day:2026-10-25", ["Dentist"]],
             ["day:2026-11-15", ["Archive"]]
@@ -1901,8 +1902,9 @@
           "upcoming": [
             ["overdue", ["Late fee"]],
             ["p1", ["Pay rent"]],
+            ["p2", ["Report"]],
             ["p3", ["Dentist"]],
-            ["p4", ["Archive"]]
+            ["p4", ["Call mum", "Archive"]]
           ]
         }
       }
@@ -2008,8 +2010,9 @@
         "views": {
           "upcoming": [
             ["overdue", ["Late fee"]],
-            ["list:Inbox", ["Pay rent", "Archive"]],
-            ["list:Home", ["Dentist"]]
+            ["list:Inbox", ["Call mum", "Pay rent", "Archive"]],
+            ["list:Home", ["Dentist"]],
+            ["list:Work", ["Report"]]
           ]
         }
       }
@@ -3367,8 +3370,9 @@
           "upcoming": [
             ["overdue", ["Late fee"]],
             ["p1", ["Pay rent"]],
+            ["p2", ["Report"]],
             ["p3", ["Dentist"]],
-            ["p4", ["Archive"]]
+            ["p4", ["Call mum", "Archive"]]
           ],
           "all": [
             [

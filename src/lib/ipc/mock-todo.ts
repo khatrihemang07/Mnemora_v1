@@ -1100,7 +1100,7 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
               : [];
           groups.push(
             ...groupTasks(
-              dated.filter((t) => (t.due_date as string) > local.today).map(wire),
+              dated.filter((t) => (t.due_date as string) >= local.today).map(wire),
               p.group_upcoming,
               ctx,
               byDateThenDay,
