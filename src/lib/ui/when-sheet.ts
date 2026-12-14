@@ -64,10 +64,27 @@ export function phoneQuickRows(a: {
         !(q.key === 'weekend' && (q.date === a.today || q.date === tomorrow)),
     )
     .map((q) => ({ key: q.key, label: q.label, date: q.date, hint: q.hint }));
-  if ((a.hadDate || a.alwaysClear) && a.allowClear && a.picked !== null) {
+  if (a.allowClear && (a.alwaysClear || (a.hadDate && a.picked !== null))) {
     rows.push({ key: 'none', label: 'No date', date: null, hint: '' });
   }
   return rows;
+}
+
+/**
+ * What the sheet opens on: the value, or Today when nothing is set. Reschedule (`alwaysClear`) opens
+ * with nothing picked.
+ */
+export function openingDraft(value: WhenValue, today: string, alwaysClear: boolean): WhenValue {
+  if (alwaysClear) return { date: value.date, time: value.time, repeat: value.repeat ?? null };
+  return { date: value.date ?? today, time: value.time, repeat: value.repeat ?? null };
+}
+
+/**
+ * Whether Save applies the draft. Reschedule opens with nothing picked: Save then only closes,
+ * unless No date was chosen on purpose (`cleared`).
+ */
+export function savesPick(draft: WhenValue, alwaysClear: boolean, cleared: boolean): boolean {
+  return !alwaysClear || draft.date !== null || cleared;
 }
 
 /** "January 2027" for `2027-01`. */

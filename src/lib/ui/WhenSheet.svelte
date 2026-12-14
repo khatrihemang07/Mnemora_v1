@@ -40,7 +40,9 @@
     FIRST_MONTHS,
     infoLine,
     openWeekIndex,
+    openingDraft,
     phoneQuickRows,
+    savesPick,
     pickText,
   } from './when-sheet';
   import { formatHm } from './when-time';
@@ -90,6 +92,8 @@
 
   let draft = $state<WhenValue>({ date: null, time: null, repeat: null });
   let hadDate = $state(false);
+  /** No date was chosen on purpose: Reschedule's Save then clears instead of doing nothing. */
+  let cleared = $state(false);
   let monthCount = $state(FIRST_MONTHS);
   let typing = $state(false);
   let typed = $state('');
@@ -105,7 +109,8 @@
   $effect(() => {
     if (!open) return;
     untrack(() => {
-      draft = { date: value.date ?? today, time: value.time, repeat: value.repeat ?? null };
+      draft = openingDraft(value, today, alwaysClear);
+      cleared = false;
       hadDate = value.date !== null;
       monthCount = FIRST_MONTHS;
       typing = false;
@@ -175,6 +180,7 @@
 
   function pickDay(date: string | null) {
     if (date !== null && date < today) return;
+    cleared = date === null;
     draft = date === null ? { date: null, time: null, repeat: null } : { ...draft, date };
     typing = false;
     bad = false;
@@ -197,6 +203,7 @@
       bad = true;
       return;
     }
+    cleared = false;
     draft = {
       ...draft,
       date: answer.date ?? draft.date ?? today,
@@ -225,6 +232,10 @@
     // Text still being read counts; text that cannot be read is not saved over the old pick.
     await pending;
     if (bad) return;
+    if (!savesPick(draft, alwaysClear, cleared)) {
+      open = false;
+      return;
+    }
     const date = draft.date;
     onchange(date ? { date, time: draft.time, repeat: draft.repeat } : { date: null, time: null, repeat: null });
     open = false;
