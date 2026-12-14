@@ -26,7 +26,7 @@ export interface UndoOptions {
   group?: string;
   /** The merged message for `n` things, and where they all went (null when to different places). */
   many?: (n: number, where: string | null) => string;
-  /** How many things this action covers (default 1; Move all covers several). */
+  /** How many things this action covers (default 1; Reschedule covers several). */
   count?: number;
   /** Where this action put them, for the merged message. */
   where?: string;

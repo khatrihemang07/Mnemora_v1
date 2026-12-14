@@ -1,17 +1,12 @@
 import { lightTick } from '../../lib/haptic';
 import type { Completion, DueChange, GroupKey, Task, TodoList } from '../../lib/ipc/bindings';
 import { IpcError } from '../../lib/ipc/unwrap';
-import { notifyError, notifyUndo } from '../../lib/ui/toast';
+import { notify, notifyError, notifyUndo } from '../../lib/ui/toast';
+import type { WhenValue } from '../../lib/ui/WhenPicker.svelte';
 import type { RepeatRule } from '../../lib/ui/when-repeat';
 import { viewport } from '../../lib/viewport.svelte';
 import { todoClock } from './clock.svelte';
-import {
-  completedRepeatMessage,
-  movedAllMessage,
-  movedDayLabel,
-  skippedMessage,
-  taskRepeat,
-} from './dates';
+import { completedRepeatMessage, rescheduledMessage, skippedMessage, taskRepeat } from './dates';
 import type { Neighbours } from './drag-math';
 import { movedMessage } from './lists';
 import { openSteps, tickAllSteps } from './notes';
@@ -231,28 +226,20 @@ export async function skipRepeating(
   );
 }
 
-/** Moves every Overdue Task to `date` (today or a picked day); Undo puts each one back. */
-export async function moveAllOverdue(date: string): Promise<void> {
-  let moved: Awaited<ReturnType<typeof moveOverdue>>;
+/**
+ * Reschedule: moves every Overdue Task to the picked When (no date clears them), then says where.
+ * No Undo: the toast is a plain one.
+ */
+export async function rescheduleOverdue(when: WhenValue): Promise<void> {
   try {
-    moved = await moveOverdue(date);
+    await moveOverdue(when.date, when.time, when.repeat ?? null);
   } catch (e) {
-    notifyError(e instanceof IpcError ? e.message : "Couldn't move the Tasks");
+    notifyError(e instanceof IpcError ? e.message : "Couldn't reschedule the Tasks");
     return;
   } finally {
     void invalidateTodo();
   }
-  if (moved.previous.length === 0) return;
-  notifyUndo(
-    movedAllMessage(moved.previous.length, date, todoClock.today),
-    () => undoWhen(moved.previous, "Couldn't undo the move"),
-    {
-      group: 'move-day',
-      count: moved.previous.length,
-      where: movedDayLabel(date, todoClock.today),
-      many: (n, where) => `${n} Tasks moved${where ? ` to ${where}` : ''}`,
-    },
-  );
+  notify(rescheduledMessage(when.date));
 }
 
 /**

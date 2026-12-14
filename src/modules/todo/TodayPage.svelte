@@ -1,6 +1,6 @@
 <!--
   TodayPage: what is due today. Headed with the full date, a thin progress bar and "N of M done".
-  A red Overdue group sits on top with "Move all to Today" and "Move all to…" (Undo); then today's
+  A red Overdue group sits on top with a red "Reschedule" link; then today's
   Tasks (timed ones first, by time, then the rest in manual order), grouped by Priority, by List or
   not at all ("Group:" at the right, remembered); a Task due today whose time has passed stays here
   with its time in red. Tasks done today sit struck through under "Completed today". "+ New task"
@@ -22,12 +22,12 @@
   import NewTaskRow from './NewTaskRow.svelte';
   import { countsQuery, savePreference, todayQuery } from './queries';
   import { useSidebar } from './sidebar.svelte';
-  import { moveAllOverdue, tickTask, untickTask } from './task-actions';
+  import { tickTask, untickTask } from './task-actions';
   import TaskGroups from './TaskGroups.svelte';
   import TaskRow from './TaskRow.svelte';
   import ViewOptions from './ViewOptions.svelte';
   import { VIEW_ICONS } from './view-icons';
-  import WhenHost from './WhenHost.svelte';
+  import RescheduleLink from './RescheduleLink.svelte';
 
   const today = createQuery(() => todayQuery(todoClock.today));
   // Whether any Task exists at all: with none, the empty page hints at how to start.
@@ -45,11 +45,6 @@
   const done = $derived(view?.done.length ?? 0);
   const percent = $derived(view && view.total > 0 ? Math.round((done / view.total) * 100) : 0);
 
-  let moveOpen = $state(false);
-  let moveButton = $state<HTMLButtonElement | null>(null);
-
-  const link =
-    'cursor-pointer rounded-sm px-1.5 py-0.5 text-xs font-semibold text-hue-todo transition-colors duration-(--dur) ease-out hover:bg-hover';
 </script>
 
 <PageHeader title="Today" icon={VIEW_ICONS.today} hue="--hue-todo" moduleActions>
@@ -100,12 +95,7 @@
       hideDate={(g) => g.key.kind !== 'overdue'}
     >
       {#snippet overdueActions()}
-        <button type="button" bind:this={moveButton} class={link} onclick={() => (moveOpen = true)}>
-          Move all to…
-        </button>
-        <button type="button" class={link} onclick={() => void moveAllOverdue(todoClock.today)}>
-          Move all to Today
-        </button>
+        <RescheduleLink />
       {/snippet}
     </TaskGroups>
     {#if !view.groups.some(groupTakesTasks)}
@@ -134,10 +124,3 @@
   {/if}
 </div>
 
-<WhenHost
-  bind:open={moveOpen}
-  anchor={moveButton}
-  title="Move all to…"
-  dateOnly
-  onchange={(next) => next.date && void moveAllOverdue(next.date)}
-/>

@@ -36,7 +36,7 @@
     hideDate?: (group: TaskGroup) => boolean;
     /** The words of "+ New task" at the end of a group. */
     addLabel?: (group: TaskGroup) => string;
-    /** The Overdue group's actions, at the right of its heading ("Move all"). */
+    /** The Overdue group's actions, at the right of its heading ("Reschedule"). */
     overdueActions?: Snippet;
   }
   let {

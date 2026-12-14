@@ -21,7 +21,11 @@ vi.mock('./queries', () => ({
   invalidateTodo: vi.fn(async () => {}),
   removeCachedTask: vi.fn(),
   deleteTask: vi.fn(),
-  moveOverdue: vi.fn(async () => ({ previous: [{ id: 't1' }] })),
+  moveOverdue: vi.fn(async (date: string | null, time: string | null, repeat: unknown) => {
+    calls.push(`overdue ${date} ${time} ${JSON.stringify(repeat)}`);
+    if (date === 'bad') throw new Error('nope');
+    return 2;
+  }),
   moveTask: vi.fn(async () => {}),
   reorderTask: vi.fn(),
   restoreTask: vi.fn(),
@@ -32,6 +36,7 @@ vi.mock('./queries', () => ({
   wontDo: vi.fn(),
 }));
 vi.mock('../../lib/ui/toast', () => ({
+  notify: vi.fn((m: string) => calls.push(`notify ${m}`)),
   notifyError: vi.fn((m: string) => calls.push(`error ${m}`)),
   notifyUndo: vi.fn((_m: string, undo: () => void, opts?: { group?: string }) => {
     undos.push(undo);
@@ -44,7 +49,7 @@ vi.mock('./clock.svelte', () => ({ todoClock: { today: '2026-10-21' } }));
 vi.mock('./prefs.svelte', () => ({ todoPrefs: {} }));
 vi.mock('./steps-prompt.svelte', () => ({ stepsPrompt: { ask: vi.fn() } }));
 
-import { moveAllOverdue, moveTaskTo, tickAllAndComplete } from './task-actions';
+import { rescheduleOverdue, tickAllAndComplete } from './task-actions';
 
 const task = (notes: string): Task =>
   ({ id: 't1', title: 'Pack', notes, state: 'open', repeat_freq: null }) as Task;
@@ -69,11 +74,26 @@ describe('Undo after "Tick all and complete"', () => {
   });
 });
 
-describe('Undo toast groups for moves', () => {
-  it('keeps moving Tasks to a List and moving Tasks to a day in separate groups', async () => {
-    await moveTaskTo({ id: 't1', list_id: null } as Task, { id: 'l1', name: 'Work' } as never);
-    await moveAllOverdue('2026-10-21');
-    expect(groups).toHaveLength(2);
-    expect(new Set(groups).size).toBe(2);
+describe('Reschedule', () => {
+  it('moves the Overdue Tasks and says where, with no Undo', async () => {
+    await rescheduleOverdue({ date: '2026-12-15', time: '09:30', repeat: null });
+    expect(calls).toEqual(['overdue 2026-12-15 09:30 null', 'notify Scheduled for Tue 15 Dec.']);
+    expect(undos).toHaveLength(0);
+  });
+
+  it('says the date was removed for No date', async () => {
+    await rescheduleOverdue({ date: null, time: null, repeat: null });
+    expect(calls).toEqual(['overdue null null null', 'notify Date removed.']);
+  });
+
+  it('passes a picked Repeat on', async () => {
+    const repeat = { freq: 'day', every: 3, mode: 'fixed' } as never;
+    await rescheduleOverdue({ date: '2026-12-15', time: null, repeat });
+    expect(calls[0]).toBe(`overdue 2026-12-15 null ${JSON.stringify(repeat)}`);
+  });
+
+  it('reports a failure instead of a success toast', async () => {
+    await rescheduleOverdue({ date: 'bad', time: null, repeat: null });
+    expect(calls.at(-1)).toBe("error Couldn't reschedule the Tasks");
   });
 });

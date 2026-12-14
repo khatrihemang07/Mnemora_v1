@@ -1,6 +1,6 @@
 <!--
   UpcomingPage: dated Tasks from tomorrow on, only days that have Tasks, each under a serif day
-  header with a small date, Overdue on top (with Move all, like Today). "Group:" at the right
+  header with a small date, Overdue on top (with Reschedule, like Today). "Group:" at the right
   regroups them by Priority or List instead (remembered); the week strip shows only grouped by Day.
   A sticky week strip above shows a dot on days with Tasks; clicking a day scrolls to it, and an
   empty day appears with an add row while it is selected (picking it again lets it go). "Add to this
@@ -21,12 +21,11 @@
   import { todoPrefs } from './prefs.svelte';
   import { savePreference, upcomingQuery } from './queries';
   import { useSidebar } from './sidebar.svelte';
-  import { moveAllOverdue } from './task-actions';
   import TaskGroups from './TaskGroups.svelte';
   import ViewOptions from './ViewOptions.svelte';
   import { VIEW_ICONS } from './view-icons';
   import WeekStrip from './WeekStrip.svelte';
-  import WhenHost from './WhenHost.svelte';
+  import RescheduleLink from './RescheduleLink.svelte';
 
   const upcoming = createQuery(() => upcomingQuery(todoClock.today));
   const sidebar = useSidebar();
@@ -68,11 +67,6 @@
       ?.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
   }
 
-  let moveOpen = $state(false);
-  let moveButton = $state<HTMLButtonElement | null>(null);
-
-  const link =
-    'cursor-pointer rounded-sm px-1.5 py-0.5 text-xs font-semibold text-hue-todo transition-colors duration-(--dur) ease-out hover:bg-hover';
 </script>
 
 <PageHeader title="Upcoming" icon={VIEW_ICONS.upcoming} hue="--hue-todo" moduleActions>
@@ -122,21 +116,9 @@
       addLabel={(g) => (g.key.kind === 'day' ? 'Add to this day' : 'New task')}
     >
       {#snippet overdueActions()}
-        <button type="button" bind:this={moveButton} class={link} onclick={() => (moveOpen = true)}>
-          Move all to…
-        </button>
-        <button type="button" class={link} onclick={() => void moveAllOverdue(todoClock.today)}>
-          Move all to Today
-        </button>
+        <RescheduleLink />
       {/snippet}
     </TaskGroups>
   {/if}
 </div>
 
-<WhenHost
-  bind:open={moveOpen}
-  anchor={moveButton}
-  title="Move all to…"
-  dateOnly
-  onchange={(next) => next.date && void moveAllOverdue(next.date)}
-/>

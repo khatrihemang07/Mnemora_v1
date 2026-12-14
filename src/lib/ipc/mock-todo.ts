@@ -413,10 +413,11 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
     time: string | null,
     rule: RepeatRule | null,
     keepDay: boolean,
-  ) => {
-    if (!assignWhen(task, date, time, rule, keepDay)) return;
+  ): boolean => {
+    if (!assignWhen(task, date, time, rule, keepDay)) return false;
     task.updated_at = Date.now();
     record(task, 'update');
+    return true;
   };
   /** A Task without the mock's own flag, like the wire shape. */
   const wire = (t: Stored): Task => {

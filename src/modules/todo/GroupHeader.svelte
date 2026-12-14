@@ -1,6 +1,6 @@
 <!--
   GroupHeader: the GroupLabel (small uppercase label and hairline) over a group of Tasks, with its
-  count and, at the right, the group's actions (Overdue's "Move all"). `tone="danger"` is the red Overdue look. A Priority
+  count and, at the right, the group's actions (Overdue's "Reschedule"). `tone="danger"` is the red Overdue look. A Priority
   group (`priority` 1 to 3) wears the flag of that Priority; `icon="calendar-off"` marks the Inbox's
   "No date, in a List".
 -->

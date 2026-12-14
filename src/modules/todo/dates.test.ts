@@ -6,7 +6,7 @@ import {
   isOverdue,
   landedIn,
   localNow,
-  movedAllMessage,
+  rescheduledMessage,
   rowDateLabel,
   stampLabel,
   timePassed,
@@ -89,9 +89,11 @@ describe('messages', () => {
     );
   });
 
-  it('counts the Tasks Move all moved', () => {
-    expect(movedAllMessage(3, TODAY, TODAY)).toBe('Moved 3 Tasks to Today');
-    expect(movedAllMessage(1, '2026-10-25', TODAY)).toBe('Moved 1 Task to Sun');
+  it('says where Reschedule put the Tasks, with a full stop and no Undo', () => {
+    expect(rescheduledMessage('2026-12-15')).toBe('Scheduled for Tue 15 Dec.');
+    expect(rescheduledMessage('2026-10-21')).toBe('Scheduled for Wed 21 Oct.');
+    expect(rescheduledMessage('2027-01-04')).toBe('Scheduled for Mon 4 Jan.');
+    expect(rescheduledMessage(null)).toBe('Date removed.');
   });
 
   it('shows the time a Task was closed on the device clock', () => {

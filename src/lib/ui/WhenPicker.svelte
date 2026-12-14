@@ -12,7 +12,7 @@
   the caller dates it to the first matching day).
   `counts` holds open Tasks per day for the visible weeks, which `onrange` asks for. Dates are
   `YYYY-MM-DD`, times `HH:MM`. `showTime={false}`, `showRepeat={false}` and `allowClear={false}` serve
-  moving many Tasks to one date. `hue` is a Module hue token name.
+  a date-only pick. `hue` is a Module hue token name.
 -->
 <script lang="ts">
   import { type Snippet, tick, untrack } from 'svelte';
