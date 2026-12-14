@@ -55,12 +55,12 @@ pub struct TodoCounts {
     pub any_tasks: bool,
 }
 
-/// Upcoming: Overdue on top, then the Tasks from tomorrow on in groups.
+/// Upcoming: Overdue on top, then the Tasks from today on in groups.
 #[derive(Debug, Clone, PartialEq, Serialize, Type)]
 pub struct UpcomingView {
     /// How the coming Tasks are grouped (a Preference): by day unless changed.
     pub group_by: GroupBy,
-    /// Overdue first, then the groups. By day, only days that have Tasks, earliest first; inside
+    /// Overdue first, then the groups. By day, only days that have Tasks (today included), earliest first; inside
     /// any group Tasks run by date, timed ones by time, then the manual order.
     pub groups: Vec<TaskGroup>,
 }
@@ -407,7 +407,7 @@ pub(crate) fn by_date_then_day(a: &Task, b: &Task) -> Ordering {
     a.due_date.cmp(&b.due_date).then_with(|| in_day(a, b))
 }
 
-/// Upcoming's groups: Overdue, then the Tasks after today.
+/// Upcoming's groups: Overdue, then the Tasks from today on.
 pub fn upcoming(conn: &Connection, local: &LocalNow) -> AppResult<UpcomingView> {
     local.check()?;
     let prefs = ViewPrefs::read(conn)?;
@@ -420,7 +420,7 @@ pub fn upcoming(conn: &Connection, local: &LocalNow) -> AppResult<UpcomingView> 
             .map(|d| d.cmp(local.today.as_str()))
         {
             Some(Ordering::Less) => overdue.push(task),
-            Some(Ordering::Greater) => future.push(task),
+            Some(Ordering::Greater | Ordering::Equal) => future.push(task),
             _ => {}
         }
     }

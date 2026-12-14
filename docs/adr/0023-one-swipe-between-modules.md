@@ -10,6 +10,10 @@ Each Module remembers its last route and scroll position for the session, and a 
 
 The Mac has no wheel or trackpad navigation any more, over the sidebar or over Todo's page: the wheel only scrolls. The flat sidebar and Todo's bar with the Lists menu stay.
 
+## Amendment (2026-12-14): Upcoming's week strip changes week by swipe
+
+Upcoming's week strip is a `data-no-pager` region: a swipe that starts on it changes week, not Module (so "the Upcoming weeks are tap-only" above no longer holds; the earlier strip swipe was removed for the reasons given, and this one is the pager's own gesture on a smaller track). It reuses `createPagerGesture` from `src/lib/swipe.ts` with the strip's width: the same axis lock, commit at a third of the width or on a flick, release velocity and rubber band, with no previous week before this week and none past the last pickable day. The week follows the finger, then slides out and the next slides in; the click that ends a swipe is swallowed. Swipes anywhere else still change Module, a vertical start stays a native scroll, and the open month grid is also `data-no-pager`. The ‹ › buttons stay for the Mac. The history above is kept.
+
 ## Consequences
 
 - The router no longer draws pages. sv-router renders stub pages (`RouterRoot`), and its `beforeLoad` fills a page cache (`page-cache.ts`); `PageView` draws the cached page inside a `PageSlot` (the page's own address, `active` flag and phone bar). This is what lets the pager hold two pages side by side, one instance each. It relies on sv-router 0.19.0 awaiting `beforeLoad` before it changes location; the version is pinned and a test covers the cache fill. If it ever stops holding, the fallback is to remount the page on commit.
