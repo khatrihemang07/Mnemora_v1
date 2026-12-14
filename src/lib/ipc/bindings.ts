@@ -317,10 +317,26 @@ export const commands = {
 	 */
 	todoTasksRestoreWhen: (changes: DueChange[], undo: boolean | null) => typedError<Task[], AppError>(__TAURI_INVOKE("todo_tasks_restore_when", { changes, undo })),
 	/**
-	 *  Moves every Overdue Task to `date` (today or later), keeping times. Returns what
-	 *  `todo_tasks_restore_when` needs to undo it. Records an `update` change for each Task.
+	 *  Reschedules every Overdue Task: to `date` (today or later), or clears their dates when it is
+	 *  null. A `time` applies to all, otherwise each keeps its own; a `repeat` replaces every rule,
+	 *  otherwise each keeps its own, counted from the new date. Returns how many moved and the settled
+	 *  date (none when cleared). There is no
+	 *  Undo. Records an `update` change for each Task.
 	 */
-	todoTasksMoveOverdue: (date: string, local: LocalNow) => typedError<OverdueMove, AppError>(__TAURI_INVOKE("todo_tasks_move_overdue", { date, local })),
+	todoTasksMoveOverdue: (date: string | null, time: string | null, repeat: {
+	/**  `day`, `week`, `month` or `year`. */
+	freq: string,
+	/**  The interval, 1 to 99. */
+	every: number,
+	/**
+	 *  Weeks: a bitmask of the weekdays (Sunday is bit 0), none meaning the Due date's own
+	 *  weekday. Months and years: the day of the month the Repeat keeps to (31 clamps to the
+	 *  last day of a short month and comes back), set from the Due date.
+	 */
+	days: number | null,
+	/**  `fixed` (from the Due date) or `after` (from the day it was done). */
+	mode: string,
+} | null, local: LocalNow) => typedError<Rescheduled, AppError>(__TAURI_INVOKE("todo_tasks_move_overdue", { date, time, repeat, local })),
 	/**
 	 *  Today: Overdue first, then today's Tasks (timed by time, then manual order), then the Tasks
 	 *  done today.
@@ -1635,14 +1651,6 @@ export type Older =
 /**  Each is older in some Module. */
 "both";
 
-/**  What "Move all" did: hand `previous` to `todo_tasks_restore_when` to undo it. */
-export type OverdueMove = {
-	/**  The date they were moved to. */
-	to_date: string,
-	/**  The Tasks moved, with the date and time each had. */
-	previous: DueChange[],
-};
-
 /**  All Entries of one date, oldest first. */
 export type Page = {
 	/**  `YYYY-MM-DD`. */
@@ -2048,6 +2056,17 @@ export type RepeatRule = {
 	days: number | null,
 	/**  `fixed` (from the Due date) or `after` (from the day it was done). */
 	mode: string,
+};
+
+/**  What Reschedule did. */
+export type Rescheduled = {
+	/**  How many Tasks changed. */
+	moved: number,
+	/**
+	 *  The date they now have after settling the pick (a time alone or a Repeat alone is dated),
+	 *  or none when their dates were cleared. The toast names it.
+	 */
+	date: string | null,
 };
 
 /**  The icon a row wears. */

@@ -2,7 +2,7 @@
  * In-memory Todo for the browser-only IPC mock. Mirrors the rules in crates/todo (titles are
  * non-blank, one line and at most 500 characters; new Tasks go last; complete and reopen; Lists
  * with folded-unique names, delete choices with restore, and moving Tasks; Due dates with the
- * past-date and time-only rules, Today and Upcoming groups, Move all overdue; Repeats that record
+ * past-date and time-only rules, Today and Upcoming groups, Reschedule of the Overdue Tasks; Repeats that record
  * done copies, rewind, skip and the paged Done view). Every
  * result is a JSON copy, like real IPC: handing out live objects would let the UI mutate the
  * "database". The shared rule fixtures (fixtures/todo-rules.json) keep it in step with Rust.
@@ -36,9 +36,9 @@ import type {
   LocalNow,
   NewTaskDetails,
   NewWhen,
-  OverdueMove,
   ParseRequest,
   QuickEdit,
+  Rescheduled,
   SidebarView,
   Task,
   TaskGroup,
@@ -414,10 +414,11 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
     time: string | null,
     rule: RepeatRule | null,
     keepDay: boolean,
-  ) => {
-    if (!assignWhen(task, date, time, rule, keepDay)) return;
+  ): boolean => {
+    if (!assignWhen(task, date, time, rule, keepDay)) return false;
     task.updated_at = Date.now();
     record(task, 'update');
+    return true;
   };
   /** A Task without the mock's own flag, like the wire shape. */
   const wire = (t: Stored): Task => {
@@ -999,23 +1000,22 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
         }
         case 'todo_tasks_move_overdue': {
           const local = a.local as LocalNow;
-          const date = a.date as string;
-          checkClock(local);
-          if (epochDay(date) === null) throw fail('validation', 'Not a valid date');
-          if (date < local.today) throw fail('validation', 'That date is in the past');
-          const previous: DueChange[] = [];
+          const [date, time, rule] = settleWhen(
+            (a.date as string | null) ?? null,
+            (a.time as string | null) ?? null,
+            (a.repeat as RepeatRule | null) ?? null,
+            local,
+          );
+          let moved = 0;
           for (const task of openDated().filter((t) => (t.due_date as string) < local.today)) {
-            const rule = ruleOf(task);
-            previous.push({
-              id: task.id,
-              due_date: task.due_date,
-              due_time: task.due_time,
-              repeat: rule && settleRule(rule),
-            });
-            applyWhen(task, date, task.due_time, rule, false);
+            const changed =
+              date === null
+                ? applyWhen(task, null, null, null, false)
+                : applyWhen(task, date, time ?? task.due_time, rule ?? ruleOf(task), false);
+            if (changed) moved += 1;
           }
-          const moved: OverdueMove = { to_date: date, previous };
-          return copy(moved);
+          const done: Rescheduled = { moved, date };
+          return copy(done);
         }
         case 'todo_today': {
           const local = a.local as LocalNow;

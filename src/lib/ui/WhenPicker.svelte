@@ -12,7 +12,7 @@
   the caller dates it to the first matching day).
   `counts` holds open Tasks per day for the visible weeks, which `onrange` asks for. Dates are
   `YYYY-MM-DD`, times `HH:MM`. `showTime={false}`, `showRepeat={false}` and `allowClear={false}` serve
-  moving many Tasks to one date. `hue` is a Module hue token name.
+  a date-only pick. `hue` is a Module hue token name.
 -->
 <script lang="ts">
   import { type Snippet, tick, untrack } from 'svelte';
@@ -68,6 +68,13 @@
     showTime?: boolean;
     showRepeat?: boolean;
     allowClear?: boolean;
+    /** Offer "No date" on the phone sheet even when none is set (Reschedule). */
+    alwaysClear?: boolean;
+    /**
+     * The pick that ends it, after `onchange`: a day or typed words, or Save on the phone. A Time or
+     * Repeat pick only calls `onchange`, so a caller that moves many Tasks can wait for this.
+     */
+    ondone?: (next: WhenValue) => void;
     hue?: string;
     restoreFocus?: () => void;
     /** More chips for the bar, after Time. */
@@ -89,6 +96,8 @@
     showTime = true,
     showRepeat = true,
     allowClear = true,
+    alwaysClear = false,
+    ondone,
     hue = '--hue-todo',
     restoreFocus,
     bar,
@@ -163,10 +172,16 @@
     return time ? `${day} · ${time}` : day;
   }
 
+  /** A pick that ends the picker. */
+  function done(next: WhenValue) {
+    onchange(next);
+    ondone?.(next);
+  }
+
   function pickDay(date: string | null) {
     if (date !== null && date < today) return;
     // A date keeps the time already set; no date takes the time with it.
-    onchange(
+    done(
       date === null
         ? { date: null, time: null, repeat: null }
         : { date, time: value.time, repeat },
@@ -179,7 +194,7 @@
       ? await Promise.resolve(parse(typed, { today, now, weekStart })).catch(() => null)
       : null;
     if (!read) return;
-    onchange({
+    done({
       date: read.date ?? value.date,
       time: read.time ?? (read.date ? value.time : null),
       repeat,
@@ -308,9 +323,9 @@
           <button
             type="button"
             onclick={() => pickDay(null)}
-            aria-pressed={value.date === null && value.time === null}
+            aria-pressed={!alwaysClear && value.date === null && value.time === null}
             class="grid cursor-pointer grid-cols-[18px_1fr_auto] items-center gap-1.75 rounded-sm px-1.75 py-1.25 text-left text-xs font-medium transition-colors duration-(--dur) ease-out hover:bg-hover phone:py-2
-              {value.date === null && value.time === null ? 'bg-active' : ''}"
+              {!alwaysClear && value.date === null && value.time === null ? 'bg-active' : ''}"
           >
             <CircleSlash class="size-3.5 text-faint" />
             <span>No date</span>
@@ -489,12 +504,13 @@
     {weekStart}
     {timeFormat}
     {counts}
-    {onchange}
+    onchange={done}
     {onrange}
     {parse}
     {showTime}
     {showRepeat}
     {allowClear}
+    {alwaysClear}
     {restoreFocus}
   />
 {:else}

@@ -13,10 +13,10 @@ import {
   type InboxView,
   type ListDeletion,
   type ListView,
-  type OverdueMove,
   type Parsed,
   type QuickEdit,
   type RepeatRule,
+  type Rescheduled,
   type Task,
   type TaskSort,
   type TextRange,
@@ -272,9 +272,16 @@ export function restoreWhen(changes: DueChange[]): Promise<Task[]> {
   return unwrap(commands.todoTasksRestoreWhen(changes, true));
 }
 
-/** Moves every Overdue Task to `date`. */
-export function moveOverdue(date: string): Promise<OverdueMove> {
-  return unwrap(commands.todoTasksMoveOverdue(date, todoClock.local()));
+/**
+ * Reschedules every Overdue Task: a null `date` clears their dates; a `time` or `repeat` applies
+ * to all, otherwise each keeps its own. Resolves to how many changed and the date they now have.
+ */
+export function moveOverdue(
+  date: string | null,
+  time: string | null,
+  repeat: RepeatRule | null,
+): Promise<Rescheduled> {
+  return unwrap(commands.todoTasksMoveOverdue(date, time, repeat, todoClock.local()));
 }
 
 /** Ticks a Task. A repeating one stays open on its next date and the result holds its copy. */

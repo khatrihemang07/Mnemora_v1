@@ -40,7 +40,10 @@
     FIRST_MONTHS,
     infoLine,
     openWeekIndex,
+    fieldText,
+    openingDraft,
     phoneQuickRows,
+    savesPick,
     pickText,
   } from './when-sheet';
   import { formatHm } from './when-time';
@@ -60,6 +63,8 @@
     showTime?: boolean;
     showRepeat?: boolean;
     allowClear?: boolean;
+    /** Offer "No date" even when none is set: Reschedule clears many Tasks at once. */
+    alwaysClear?: boolean;
     restoreFocus?: () => void;
   }
   let {
@@ -77,6 +82,7 @@
     showTime = true,
     showRepeat = true,
     allowClear = true,
+    alwaysClear = false,
     restoreFocus,
   }: Props = $props();
 
@@ -87,6 +93,8 @@
 
   let draft = $state<WhenValue>({ date: null, time: null, repeat: null });
   let hadDate = $state(false);
+  /** No date was chosen on purpose: Reschedule's Save then clears instead of doing nothing. */
+  let cleared = $state(false);
   let monthCount = $state(FIRST_MONTHS);
   let typing = $state(false);
   let typed = $state('');
@@ -102,7 +110,8 @@
   $effect(() => {
     if (!open) return;
     untrack(() => {
-      draft = { date: value.date ?? today, time: value.time, repeat: value.repeat ?? null };
+      draft = openingDraft(value, today, alwaysClear);
+      cleared = false;
       hadDate = value.date !== null;
       monthCount = FIRST_MONTHS;
       typing = false;
@@ -129,10 +138,10 @@
   );
   const ringSet = $derived(new Set(rings));
   const quick = $derived(
-    phoneQuickRows({ today, weekStart, picked: draft.date, hadDate, allowClear }),
+    phoneQuickRows({ today, weekStart, picked: draft.date, hadDate, allowClear, alwaysClear }),
   );
   const info = $derived(infoLine(draft.date, today, draft.date ? (counts?.get(draft.date) ?? 0) : 0));
-  const shown = $derived(typing ? typed : pickText(draft, today, timeFormat));
+  const shown = $derived(typing ? typed : fieldText(draft, today, timeFormat, cleared));
 
   // The row the sheet opens through, as the pick and its rings stand; read once per opening.
   const weekIndex = $derived(
@@ -172,6 +181,7 @@
 
   function pickDay(date: string | null) {
     if (date !== null && date < today) return;
+    cleared = date === null;
     draft = date === null ? { date: null, time: null, repeat: null } : { ...draft, date };
     typing = false;
     bad = false;
@@ -194,6 +204,7 @@
       bad = true;
       return;
     }
+    cleared = false;
     draft = {
       ...draft,
       date: answer.date ?? draft.date ?? today,
@@ -222,13 +233,17 @@
     // Text still being read counts; text that cannot be read is not saved over the old pick.
     await pending;
     if (bad) return;
+    if (!savesPick(draft, alwaysClear, cleared)) {
+      open = false;
+      return;
+    }
     const date = draft.date;
     onchange(date ? { date, time: draft.time, repeat: draft.repeat } : { date: null, time: null, repeat: null });
     open = false;
   }
 
   const card =
-    'flex min-h-13 w-full cursor-pointer items-center gap-4 rounded-md border border-line bg-surface-2 px-4 text-left text-md shadow-card transition-colors duration-(--dur) ease-out active:bg-active';
+    'flex min-h-13 w-full cursor-pointer items-center gap-4 rounded-md border border-line px-4 text-left text-md shadow-card transition-colors duration-(--dur) ease-out active:bg-active';
 </script>
 
 <!-- A footer row: the whole card opens its choices; the chip's × is a button of its own on top of it. The ×
@@ -351,7 +366,12 @@
     <div class="flex flex-col gap-0.5 px-2">
       {#each quick as q (q.key)}
         {@const Icon = QUICK_ICONS[q.key]}
-        <button type="button" onclick={() => pickDay(q.date)} class="{card} font-semibold">
+        <button
+          type="button"
+          onclick={() => pickDay(q.date)}
+          aria-pressed={q.key === 'none' ? cleared : undefined}
+          class="{card} font-semibold {q.key === 'none' && cleared ? 'bg-active' : 'bg-surface-2'}"
+        >
           <Icon class="size-6 shrink-0 {QUICK_TONES[q.key]}" />
           <span>{q.label}</span>
           {#if q.hint}<em class="ml-auto text-base font-normal text-muted not-italic">{q.hint}</em>{/if}

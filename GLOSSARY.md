@@ -112,6 +112,10 @@ _Avoid_: Deadline, when, scheduled date
 An open Task whose Due date is before today. A Task due today is never Overdue, even when its time has passed: it stays in Today with the time shown in red.
 _Avoid_: Late, missed
 
+**Reschedule**:
+The red link at the end of the Overdue heading of Today and Upcoming (the widget's too) that moves every Overdue Task at once. It opens the full When picker (the Date sheet on a phone and in the widget): pick a day, and optionally a time and a Repeat, or No date. A time applies to all; without one each Task keeps its own. A Repeat replaces every moved Task's rule; without one each keeps its own, counted from the new date. No date clears every Overdue Task's date. Past days are refused. The toast says "Scheduled for Tue 15 Dec." (today included) or "Date removed." and offers no Undo.
+_Avoid_: Move all, bulk move, reschedule all
+
 **When picker**:
 The picker that sets a Task's Due date, time and Repeat. On a desktop it is compact: a typed field, quick days, a rolling five-week calendar from this week (days a Repeat lands on are ringed), and a Time and a Repeat chip whose panels float over the calendar. On a phone it is the **Date sheet**: a typed field showing the pick, quick days as rows (the one you already picked is left out; "No date" appears when the Task has a date), and an endless calendar of months from this week. Nothing is applied until Save, and closing any other way changes nothing; a Task with no date opens with Today picked. A time ("Add time") and a Repeat (Every day, Every week on ‹weekday›, Every weekday, Every month on the ‹date›, Every year on ‹date›, or Custom…) sit pinned under the calendar as chips you can remove. Past days cannot be picked.
 _Avoid_: Date picker (that is the Journal's), scheduler

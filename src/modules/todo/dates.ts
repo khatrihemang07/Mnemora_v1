@@ -135,14 +135,11 @@ export const completedRepeatMessage = (title: string, next: string, today: strin
 export const skippedMessage = (title: string, next: string, today: string): string =>
   `Skipped ${quotedTitle(title)} · next ${nextText(next, today)}`;
 
-/** A day a Task was moved to, as a toast says it: `Today`, `Mon 7 Dec`. */
-export const movedDayLabel = (date: string, today: string): string =>
-  date === today ? 'Today' : rowDateLabel(date, today);
-
-/** The toast after Move all: `Moved 3 Tasks to Today`. */
-export function movedAllMessage(count: number, date: string, today: string): string {
-  return `Moved ${count} ${count === 1 ? 'Task' : 'Tasks'} to ${movedDayLabel(date, today)}`;
-}
+/** The toast after Reschedule: `Scheduled for Tue 15 Dec.`, or `Date removed.` for No date. */
+export const rescheduledMessage = (date: string | null): string =>
+  date === null
+    ? 'Date removed.'
+    : `Scheduled for ${weekdayShort(date)} ${Number(date.slice(8, 10))} ${monthShort(date)}.`;
 
 /**
  * When something happened, for the sheet's footer and History: `Today 09:12`, `Yesterday 18:40`,

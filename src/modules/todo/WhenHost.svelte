@@ -1,7 +1,7 @@
 <!--
   WhenHost: the When picker wired to Todo: today and the clock, the Week start and time format
   Settings, Rust's parser for the "Type a date" field, and the dots, loaded for the weeks on show (leaving out `exclude`, the Task being
-  dated). The row hover icon, the row menu and Move all use it, so the picker works the same
+  dated). The row hover icon, the row menu and Reschedule use it, so the picker works the same
   everywhere. `onchange` gets the next date and time.
 -->
 <script lang="ts">
@@ -19,9 +19,11 @@
     /** The Task being dated, so its own date does not add a dot. */
     exclude?: string | null;
     title?: string;
-    /** False for Move all: a date only, and no way to clear it. */
-    dateOnly?: boolean;
+    /** Offer "No date" on a phone even when none is set (Reschedule). */
+    alwaysClear?: boolean;
     restoreFocus?: () => void;
+    /** The pick that ends the picker (see WhenPicker); `onchange` also hears Time and Repeat picks. */
+    ondone?: (next: WhenValue) => void;
     onchange: (next: WhenValue) => void;
   }
   let {
@@ -30,9 +32,10 @@
     value = { date: null, time: null, repeat: null },
     exclude = null,
     title = 'When',
-    dateOnly = false,
+    alwaysClear = false,
     restoreFocus,
     onchange,
+    ondone,
   }: Props = $props();
 
   let range = $state.raw<{ from: string; to: string } | null>(null);
@@ -54,10 +57,9 @@
   timeFormat={todoPrefs.timeFormat}
   parse={typedWhen}
   counts={dots}
-  showTime={!dateOnly}
-  showRepeat={!dateOnly}
-  allowClear={!dateOnly}
+  {alwaysClear}
   {restoreFocus}
   {onchange}
+  {ondone}
   onrange={(from, to) => (range = { from, to })}
 />

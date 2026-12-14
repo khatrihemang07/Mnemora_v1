@@ -43,7 +43,8 @@ data class TaskRow(
     val ticked: Boolean = false,
 )
 
-data class Group(val heading: String?, val tone: Tone, val rows: List<TaskRow>)
+/** [reschedule]: the heading carries the red "Reschedule" (Overdue in Today and Upcoming). */
+data class Group(val heading: String?, val tone: Tone, val rows: List<TaskRow>, val reschedule: Boolean = false)
 
 data class EmptyState(val title: String, val line: String)
 
@@ -161,6 +162,7 @@ object ReplyParser {
         heading = text(o, "heading")?.ifEmpty { null },
         tone = tone(o.getString("tone")),
         rows = list(o.getJSONArray("rows")) { row(it) },
+        reschedule = o.optBoolean("reschedule", false),
     )
 
     private fun row(o: JSONObject) = TaskRow(

@@ -269,6 +269,9 @@ fn today_shows_overdue_then_today_in_the_apps_order_with_done_hidden() {
     assert_eq!(headings(&snap), ["Overdue", "Today"]);
     assert_eq!(snap["groups"][0]["tone"], "overdue");
     assert_eq!(snap["groups"][1]["tone"], "normal");
+    // Only the Overdue heading carries the red Reschedule link.
+    assert_eq!(snap["groups"][0]["reschedule"], true);
+    assert_eq!(snap["groups"][1]["reschedule"], false);
     assert_eq!(snap["empty"], Value::Null);
     // Overdue: oldest date first, each naming the day it was due, and its time.
     assert_eq!(
@@ -663,6 +666,8 @@ fn upcoming_is_overdue_then_today_and_each_of_the_next_seven_days_empty_or_not()
     assert_eq!(headings(&snap), expected);
     assert_eq!(snap["groups"][0]["tone"], "overdue");
     assert_eq!(snap["groups"][1]["tone"], "normal");
+    assert_eq!(snap["groups"][0]["reschedule"], true);
+    assert_eq!(snap["groups"][1]["reschedule"], false);
     assert_eq!(rows(&snap["groups"][0]), [("Late".into(), "19 Oct".into())]);
     // The heading says the day, so a row has at most its time.
     assert_eq!(
@@ -748,6 +753,13 @@ fn inbox_has_a_second_group_of_undated_tasks_in_lists() {
     let snap = view(&phone.bridge(), "inbox");
 
     assert_eq!(snap["title"], "Inbox");
+    assert!(
+        snap["groups"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|g| g["reschedule"] == false)
+    );
     assert_eq!(
         all_headings(&snap),
         [Value::Null, json!("No date, in a List")]
@@ -2305,6 +2317,71 @@ fn an_undated_task_opens_on_today_with_the_apps_rows_and_texts() {
 }
 
 #[test]
+fn reschedule_opens_with_nothing_picked_and_every_quick_row() {
+    let (phone, _conn) = Phone::migrated();
+    let got = sheet(
+        &phone.bridge(),
+        &value(None, None, &Value::Null),
+        json!({ "always_clear": true }),
+    );
+    assert_eq!(
+        got["selection"],
+        json!({ "date": null, "time": null, "repeat": null })
+    );
+    assert_eq!(got["field_text"], "");
+    let keys: Vec<&str> = got["quick"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["key"].as_str().unwrap())
+        .collect();
+    assert_eq!(keys, ["today", "tomorrow", "weekend", "next_week", "none"]);
+    // A time on top of nothing dates the pick today, as in the app.
+    let timed = sheet(
+        &phone.bridge(),
+        &value(None, None, &Value::Null),
+        json!({ "always_clear": true, "action": { "type": "time", "time": "09:00" } }),
+    );
+    assert_eq!(timed["selection"]["date"], TODAY);
+}
+
+#[test]
+fn reschedule_that_picked_no_date_says_so_in_the_field() {
+    let (phone, _conn) = Phone::migrated();
+    let none = value(None, None, &Value::Null);
+    let picked = sheet(
+        &phone.bridge(),
+        &none,
+        json!({ "always_clear": true, "action": { "type": "day", "date": null } }),
+    );
+    assert_eq!(picked["field_text"], "No date");
+    assert_eq!(picked["selection"]["date"], Value::Null);
+    // Empty keeps the hint, and the Task sheet's own No date is unchanged.
+    let empty = sheet(&phone.bridge(), &none, json!({ "always_clear": true }));
+    assert_eq!(empty["field_text"], "");
+    let plain = sheet(
+        &phone.bridge(),
+        &none,
+        json!({ "action": { "type": "day", "date": null } }),
+    );
+    assert_eq!(plain["field_text"], "");
+}
+
+#[test]
+fn reschedule_asks_for_no_date_even_though_nothing_has_one() {
+    let (phone, _conn) = Phone::migrated();
+    let got = sheet(
+        &phone.bridge(),
+        &value(None, None, &Value::Null),
+        json!({ "always_clear": true }),
+    );
+    assert_eq!(
+        got["quick"].as_array().unwrap().last().unwrap(),
+        &json!({ "key": "none", "label": "No date", "date": null, "hint": "" })
+    );
+}
+
+#[test]
 fn the_calendar_starts_at_this_week_and_pages_by_months() {
     let (phone, _conn) = Phone::migrated();
     let bridge = phone.bridge();
@@ -2708,4 +2785,67 @@ fn a_title_over_the_limit_is_said_by_parse_and_refused_by_add_with_no_new_list()
     );
     assert_eq!(lists(&conn), before);
     let _ = &mut conn;
+}
+
+#[test]
+fn reschedule_moves_every_overdue_task_and_says_where() {
+    let (phone, mut conn) = Phone::migrated();
+    add(
+        &mut conn,
+        "Late",
+        Some("2026-10-19"),
+        Some("08:00"),
+        None,
+        None,
+    );
+    add(&mut conn, "Later", Some("2026-10-20"), None, None, None);
+    let reply = call(
+        &phone.bridge(),
+        &json!({ "method": "reschedule", "date": "2026-12-15", "time": null, "repeat": null,
+                 "local": at_json(TODAY) }),
+    );
+    assert_eq!(reply["ok"]["moved"], 2, "{reply}");
+    assert_eq!(reply["ok"]["message"], "Scheduled for Tue 15 Dec.");
+    let snap = view(&phone.bridge(), "today");
+    assert_eq!(snap["empty"]["title"], "Nothing due today");
+}
+
+#[test]
+fn reschedule_without_a_date_clears_them_and_says_so() {
+    let (phone, mut conn) = Phone::migrated();
+    add(&mut conn, "Late", Some("2026-10-19"), None, None, None);
+    let reply = call(
+        &phone.bridge(),
+        &json!({ "method": "reschedule", "date": null, "time": null, "repeat": null,
+                 "local": at_json(TODAY) }),
+    );
+    assert_eq!(reply["ok"]["moved"], 1, "{reply}");
+    assert_eq!(reply["ok"]["message"], "Date removed.");
+}
+
+#[test]
+fn reschedule_to_a_past_day_is_refused_and_moves_nothing() {
+    let (phone, mut conn) = Phone::migrated();
+    add(&mut conn, "Late", Some("2026-10-19"), None, None, None);
+    let reply = call(
+        &phone.bridge(),
+        &json!({ "method": "reschedule", "date": "2026-10-20", "time": null, "repeat": null,
+                 "local": at_json(TODAY) }),
+    );
+    assert_eq!(reply["err"]["code"], "validation", "{reply}");
+    let snap = view(&phone.bridge(), "today");
+    assert_eq!(snap["groups"][0]["heading"], "Overdue");
+}
+
+#[test]
+fn reschedule_with_only_a_time_says_the_day_it_landed_on() {
+    let (phone, mut conn) = Phone::migrated();
+    add(&mut conn, "Late", Some("2026-10-19"), None, None, None);
+    let reply = call(
+        &phone.bridge(),
+        &json!({ "method": "reschedule", "date": null, "time": "18:00", "repeat": null,
+                 "local": at_json(TODAY) }),
+    );
+    assert_eq!(reply["ok"]["moved"], 1, "{reply}");
+    assert_eq!(reply["ok"]["message"], "Scheduled for Wed 21 Oct.");
 }

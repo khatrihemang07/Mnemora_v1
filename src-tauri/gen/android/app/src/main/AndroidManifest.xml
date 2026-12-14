@@ -118,6 +118,17 @@
             android:theme="@style/Theme.TodoWidgetPicker"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Reschedule (the red link on the widget's Overdue heading): the Date sheet over home, no Task
+             behind it. Same window as Quick add; closing it changes nothing. -->
+        <activity
+            android:name=".widget.quickadd.RescheduleActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity="${applicationId}.reschedule"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode|fontScale|density|locale|layoutDirection"
+            android:theme="@style/Theme.TodoWidgetPicker"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- The "Add task" shortcut (ADR 0016): a 1x1 entry in the launcher's widget picker that pins a
              shortcut to Quick add. Exported because the launcher starts it; it reads nothing from the
              caller and only hands back that one shortcut. Enabled on Android 12+ only. -->

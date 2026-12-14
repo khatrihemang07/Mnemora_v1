@@ -2,8 +2,8 @@ package com.hemang.mnemora.widget
 
 /** One line of the widget's list: a group heading or a Task. */
 sealed interface Item {
-    /** [dimmed] for an Upcoming day with nothing in it. */
-    data class Heading(val text: String, val tone: Tone, val dimmed: Boolean) : Item
+    /** [dimmed] for an Upcoming day with nothing in it; [reschedule] draws the red link at its end. */
+    data class Heading(val text: String, val tone: Tone, val dimmed: Boolean, val reschedule: Boolean = false) : Item
 
     data class Task(val row: TaskRow) : Item
 
@@ -20,7 +20,7 @@ object RowItems {
         val bare = view == "today" && groups.size == 1 && groups[0].tone == Tone.NORMAL
         val items = ArrayList<Item>()
         for (group in groups) {
-            if (!bare) group.heading?.let { items.add(Item.Heading(it, group.tone, group.rows.isEmpty())) }
+            if (!bare) group.heading?.let { items.add(Item.Heading(it, group.tone, group.rows.isEmpty(), group.reschedule)) }
             for (row in group.rows) items.add(Item.Task(row))
         }
         return items

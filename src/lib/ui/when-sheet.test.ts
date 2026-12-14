@@ -3,11 +3,14 @@ import {
   countsRange,
   dateOpenHeight,
   endlessMonths,
+  fieldText,
   infoLine,
   monthTitle,
+  openingDraft,
   openWeekIndex,
   phoneQuickRows,
   pickText,
+  savesPick,
 } from './when-sheet';
 
 // 11 December 2026 is a Friday.
@@ -45,6 +48,39 @@ describe('phoneQuickRows', () => {
       allowClear: false,
     });
     expect(noClear.map((r) => r.key)).not.toContain('none');
+  });
+
+  it('offers No date when asked to, even for a pick that had no date', () => {
+    const rows = phoneQuickRows({
+      today: WED,
+      weekStart: 'mon',
+      picked: WED,
+      hadDate: false,
+      allowClear: true,
+      alwaysClear: true,
+    });
+    expect(rows.map((r) => r.key)).toContain('none');
+    const noClear = phoneQuickRows({
+      today: WED,
+      weekStart: 'mon',
+      picked: WED,
+      hadDate: false,
+      allowClear: false,
+      alwaysClear: true,
+    });
+    expect(noClear.map((r) => r.key)).not.toContain('none');
+  });
+
+  it('offers every row, No date last, when Reschedule opens with nothing picked', () => {
+    const rows = phoneQuickRows({
+      today: WED,
+      weekStart: 'mon',
+      picked: null,
+      hadDate: false,
+      allowClear: true,
+      alwaysClear: true,
+    });
+    expect(rows.map((r) => r.key)).toEqual(['today', 'tomorrow', 'weekend', 'next_week', 'none']);
   });
 
   it('shows the weekday on the right', () => {
@@ -235,5 +271,31 @@ describe('countsRange', () => {
     expect(countsRange(TODAY, 3)).toEqual({ from: TODAY, to: '2027-05-31' });
     expect(countsRange(TODAY, 6)).toEqual({ from: TODAY, to: '2027-05-31' });
     expect(countsRange(TODAY, 7)).toEqual({ from: TODAY, to: '2027-11-30' });
+  });
+});
+
+describe('the field of a Reschedule that picked No date', () => {
+  const none = { date: null, time: null, repeat: null };
+  it('reads No date once chosen, and stays empty (its hint) when nothing was picked', () => {
+    expect(fieldText(none, TODAY, '24h', true)).toBe('No date');
+    expect(fieldText(none, TODAY, '24h', false)).toBe('');
+    expect(fieldText({ ...none, date: '2026-12-14' }, TODAY, '24h', true)).toBe('14 Dec');
+  });
+});
+
+describe('Reschedule opening and saving', () => {
+  const none = { date: null, time: null, repeat: null };
+
+  it('opens on the value, or Today when nothing is set, except in Reschedule mode', () => {
+    expect(openingDraft(none, TODAY, false).date).toBe(TODAY);
+    expect(openingDraft({ ...none, date: '2026-12-20' }, TODAY, false).date).toBe('2026-12-20');
+    expect(openingDraft(none, TODAY, true)).toEqual(none);
+  });
+
+  it('saves nothing in Reschedule mode until a day, or No date, was chosen', () => {
+    expect(savesPick(none, true, false)).toBe(false);
+    expect(savesPick(none, true, true)).toBe(true);
+    expect(savesPick({ ...none, date: TODAY }, true, false)).toBe(true);
+    expect(savesPick(none, false, false)).toBe(true);
   });
 });

@@ -17,7 +17,7 @@ mod tick;
 
 use mnemora_core::changelog::{self, Mark, Source as LogSource};
 use mnemora_core::error::{AppError, ErrorCode};
-use mnemora_todo::{LocalNow, QuickRequest, SheetRequest, WidgetView};
+use mnemora_todo::{LocalNow, QuickRequest, RepeatRule, Reschedule, SheetRequest, WidgetView};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -49,6 +49,14 @@ enum Request {
     Add(QuickRequest),
     /// The Quick add's Date sheet: the pick after `action`, and everything it draws. Writes nothing.
     WhenSheet(SheetRequest),
+    /// Reschedule: every Overdue Task to the date sheet's pick (no date clears them), as the app
+    /// does. Replies with how many changed and the toast's words.
+    Reschedule {
+        date: Option<String>,
+        time: Option<String>,
+        repeat: Option<RepeatRule>,
+        local: LocalNow,
+    },
     /// The native Task sheet: one Task, read or changed.
     Sheet(sheet::SheetRequest),
     /// The Date sheet's "Add time" sheet, for the text typed in it.
@@ -146,6 +154,25 @@ pub fn handle(source: &dyn Source, request: &str) -> String {
         Request::WhenTimes { text } => {
             reply(source.run(&mut |conn| encode(&mnemora_todo::when_times(conn, &text)?)))
         }
+        Request::Reschedule {
+            date,
+            time,
+            repeat,
+            local,
+        } => reply(source.write(&mut |conn| {
+            changelog::marked(widget_mark(), || {
+                let to = Reschedule {
+                    date: date.as_deref(),
+                    time: time.as_deref(),
+                    repeat: repeat.as_ref(),
+                };
+                let done = mnemora_todo::move_overdue(conn, to, &local)?;
+                Ok(json!({
+                    "moved": done.moved,
+                    "message": mnemora_todo::rescheduled_message(done.date.as_deref()),
+                }))
+            })
+        })),
         Request::Add(request) => reply(source.write(&mut |conn| {
             changelog::marked(widget_mark(), || {
                 let added = mnemora_todo::add_quick(conn, &request)?;

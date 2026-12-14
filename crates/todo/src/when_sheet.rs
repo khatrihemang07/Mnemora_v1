@@ -92,6 +92,10 @@ pub struct SheetRequest {
     pub selection: Option<Pick>,
     /// What was just done, applied to the pick.
     pub action: Option<SheetAction>,
+    /// Reschedule mode: opens with nothing picked and always offers "No date", because it
+    /// clears many Tasks at once.
+    #[serde(default)]
+    pub always_clear: bool,
     /// The first month wanted, 0 being this one.
     #[serde(default)]
     pub month_from: u32,
@@ -346,6 +350,8 @@ pub fn when_sheet(conn: &Connection, req: &SheetRequest) -> AppResult<SheetModel
             selection.check()?;
             selection.clone()
         }
+        // Reschedule opens with nothing picked: Save does nothing until a day is.
+        None if req.always_clear => req.value.clone(),
         None => Pick {
             date: Some(
                 req.value
@@ -361,6 +367,10 @@ pub fn when_sheet(conn: &Connection, req: &SheetRequest) -> AppResult<SheetModel
         None => true,
     };
     let date = pick.date.as_deref();
+    // Reschedule: a No date picked on purpose reads "No date" in the field; empty keeps the hint.
+    let chose_none = req.always_clear
+        && matches!(&req.action, Some(SheetAction::Day { date: None }))
+        && date.is_none();
 
     // The picked day is counted even when its month is not drawn.
     let picked_count = match date {
@@ -373,15 +383,25 @@ pub fn when_sheet(conn: &Connection, req: &SheetRequest) -> AppResult<SheetModel
 
     let menu_date = date.unwrap_or(today);
     Ok(SheetModel {
-        field_text: pick_text(
-            date,
-            pick.time.as_deref(),
-            pick.repeat.as_ref(),
-            today,
-            format,
-        ),
+        field_text: if chose_none {
+            "No date".to_owned()
+        } else {
+            pick_text(
+                date,
+                pick.time.as_deref(),
+                pick.repeat.as_ref(),
+                today,
+                format,
+            )
+        },
         typed_unreadable: !read,
-        quick: quick_rows(today, week_start, date, req.value.date.is_some()),
+        quick: quick_rows(
+            today,
+            week_start,
+            date,
+            req.value.date.is_some(),
+            req.always_clear,
+        ),
         info: info_line(date, today, picked_count),
         weekdays: match week_start {
             WeekStart::Mon => ["M", "T", "W", "T", "F", "S", "S"],
