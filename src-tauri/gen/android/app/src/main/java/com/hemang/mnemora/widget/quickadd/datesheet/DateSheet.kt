@@ -33,7 +33,7 @@ class DateSheet(
     private val dimmed: Boolean = false,
     /** The Task being dated, left out of the calendar's counts. */
     private val exclude: String? = null,
-    /** Offer No date although nothing has a date: Reschedule clears many Tasks at once. */
+    /** Reschedule mode: opens with nothing picked, always offers No date (it clears many Tasks at once). */
     private val alwaysClear: Boolean = false,
 ) {
     /** One opening: its views and what it has heard so far. */
@@ -51,6 +51,9 @@ class DateSheet(
         var paging = false
         var more = true
         var shown = false
+
+        /** No date was tapped (or typed over it): in Reschedule mode a pick with no date is then meant. */
+        var cleared = false
 
         /** The week the sheet opened through, and the quick rows drawn now: what its height goes by. */
         var openWeek: Int? = null
@@ -121,6 +124,8 @@ class DateSheet(
 
     private fun saveAndClose(o: Opening) {
         val pick = o.model?.selection ?: return
+        // Reschedule opens with nothing picked: Save then changes nothing, unless No date was chosen.
+        if (alwaysClear && pick.date == null && !o.cleared) return close()
         o.save(pick)
         close()
     }
@@ -156,6 +161,7 @@ class DateSheet(
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
             override fun afterTextChanged(s: Editable?) {
                 if (o.writing) return
+                o.cleared = false
                 ask(o, SheetAction.Typed(s?.toString().orEmpty()))
                 warn(o)
             }
@@ -183,7 +189,14 @@ class DateSheet(
     // --- The bridge ----------------------------------------------------------------------------------
 
     private fun act(action: SheetAction) {
-        opening?.let { ask(it, action) }
+        opening?.let {
+            when (action) {
+                is SheetAction.Day -> it.cleared = action.date == null
+                is SheetAction.Typed -> it.cleared = false
+                else -> Unit
+            }
+            ask(it, action)
+        }
     }
 
     /** Sends [action] with the pick as the bridge last gave it, for every month drawn. */

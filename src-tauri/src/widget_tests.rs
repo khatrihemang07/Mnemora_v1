@@ -2317,6 +2317,35 @@ fn an_undated_task_opens_on_today_with_the_apps_rows_and_texts() {
 }
 
 #[test]
+fn reschedule_opens_with_nothing_picked_and_every_quick_row() {
+    let (phone, _conn) = Phone::migrated();
+    let got = sheet(
+        &phone.bridge(),
+        &value(None, None, &Value::Null),
+        json!({ "always_clear": true }),
+    );
+    assert_eq!(
+        got["selection"],
+        json!({ "date": null, "time": null, "repeat": null })
+    );
+    assert_eq!(got["field_text"], "");
+    let keys: Vec<&str> = got["quick"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["key"].as_str().unwrap())
+        .collect();
+    assert_eq!(keys, ["today", "tomorrow", "weekend", "next_week", "none"]);
+    // A time on top of nothing dates the pick today, as in the app.
+    let timed = sheet(
+        &phone.bridge(),
+        &value(None, None, &Value::Null),
+        json!({ "always_clear": true, "action": { "type": "time", "time": "09:00" } }),
+    );
+    assert_eq!(timed["selection"]["date"], TODAY);
+}
+
+#[test]
 fn reschedule_asks_for_no_date_even_though_nothing_has_one() {
     let (phone, _conn) = Phone::migrated();
     let got = sheet(

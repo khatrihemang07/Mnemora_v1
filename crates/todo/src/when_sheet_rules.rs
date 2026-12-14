@@ -58,7 +58,7 @@ fn week_start_of(date: &str, week_start: WeekStart) -> Option<String> {
 
 /// The quick rows: Today, Tomorrow, Weekend and Next week, each without the one that is the current
 /// pick, Weekend also without when it is Today or Tomorrow, then "No date" when the Task had a date
-/// and one is still picked (`always_clear`: also when it had none, for Reschedule). Port of
+/// and one is still picked (`always_clear`, for Reschedule: always). Port of
 /// `phoneQuickRows`.
 pub fn quick_rows(
     today: &str,
@@ -94,7 +94,7 @@ pub fn quick_rows(
         })
     })
     .collect();
-    if (had_date || always_clear) && picked.is_some() {
+    if always_clear || (had_date && picked.is_some()) {
         rows.push(QuickRow {
             key: "none",
             label: "No date",

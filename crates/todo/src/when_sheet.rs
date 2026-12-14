@@ -92,7 +92,8 @@ pub struct SheetRequest {
     pub selection: Option<Pick>,
     /// What was just done, applied to the pick.
     pub action: Option<SheetAction>,
-    /// Offer "No date" although nothing had a date: Reschedule clears many Tasks at once.
+    /// Reschedule mode: opens with nothing picked and always offers "No date", because it
+    /// clears many Tasks at once.
     #[serde(default)]
     pub always_clear: bool,
     /// The first month wanted, 0 being this one.
@@ -349,6 +350,8 @@ pub fn when_sheet(conn: &Connection, req: &SheetRequest) -> AppResult<SheetModel
             selection.check()?;
             selection.clone()
         }
+        // Reschedule opens with nothing picked: Save does nothing until a day is.
+        None if req.always_clear => req.value.clone(),
         None => Pick {
             date: Some(
                 req.value
