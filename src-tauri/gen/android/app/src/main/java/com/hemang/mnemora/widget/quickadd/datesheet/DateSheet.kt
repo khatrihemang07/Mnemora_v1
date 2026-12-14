@@ -251,6 +251,8 @@ class DateSheet(
         }
         if (!keepText) write(o, model.fieldText)
         o.model = model
+        // A day came of a time or Repeat on top of No date: it is no longer cleared.
+        if (model.selection.date != null) o.cleared = false
         val resizes = SheetMotion.dateResizes(o.quickRows, model.quick.size, action is SheetAction.Repeat)
         o.quickRows = model.quick.size
         render(o, model)
@@ -268,7 +270,7 @@ class DateSheet(
         o.quick.removeAllViews()
         model.quick.forEach { row ->
             o.quick.addView(
-                quickRow(ui, row) { act(SheetAction.Day(row.date)) },
+                quickRow(ui, row, picked = row.key == "none" && o.cleared) { act(SheetAction.Day(row.date)) },
                 LinearLayout.LayoutParams(MATCH_PARENT, ui.dp(52)).apply { bottomMargin = ui.dp(2) },
             )
         }

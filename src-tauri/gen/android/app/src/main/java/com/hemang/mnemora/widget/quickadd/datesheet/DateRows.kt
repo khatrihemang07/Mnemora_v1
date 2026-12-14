@@ -55,8 +55,8 @@ class SheetField(private val ui: Ui, icon: Int, hint: String, minHeight: Int) : 
     }
 }
 
-/** A quick day: its icon in its own colour, the words and the weekday. */
-fun quickRow(ui: Ui, row: QuickRow, onPick: () -> Unit): View {
+/** A quick day: its icon in its own colour, the words and the weekday. [picked] lights it (Reschedule's No date). */
+fun quickRow(ui: Ui, row: QuickRow, picked: Boolean = false, onPick: () -> Unit): View {
     val (icon, tone) = when (row.key) {
         "today" -> R.drawable.qa_calendar_check to ui.palette.success
         "tomorrow" -> R.drawable.qa_sun to ui.palette.warning
@@ -68,7 +68,8 @@ fun quickRow(ui: Ui, row: QuickRow, onPick: () -> Unit): View {
         gravity = Gravity.CENTER_VERTICAL
         minimumHeight = ui.dp(52)
         setPadding(ui.dp(16), 0, ui.dp(16), 0)
-        background = ui.pressable(ui.round(ui.palette.surface2, 12, ui.palette.line), 12)
+        background = ui.pressable(ui.round(if (picked) ui.palette.active else ui.palette.surface2, 12, ui.palette.line), 12)
+        isSelected = picked
         addView(ui.image(icon, tone), LinearLayout.LayoutParams(ui.dp(24), ui.dp(24)).apply { marginEnd = ui.dp(16) })
         addView(ui.oneLine(ui.text(row.label, 17f, ui.palette.ink, bold = true)), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         if (row.hint.isNotEmpty()) addView(ui.text(row.hint, 15f, ui.palette.muted))

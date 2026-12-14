@@ -367,6 +367,10 @@ pub fn when_sheet(conn: &Connection, req: &SheetRequest) -> AppResult<SheetModel
         None => true,
     };
     let date = pick.date.as_deref();
+    // Reschedule: a No date picked on purpose reads "No date" in the field; empty keeps the hint.
+    let chose_none = req.always_clear
+        && matches!(&req.action, Some(SheetAction::Day { date: None }))
+        && date.is_none();
 
     // The picked day is counted even when its month is not drawn.
     let picked_count = match date {
@@ -379,13 +383,17 @@ pub fn when_sheet(conn: &Connection, req: &SheetRequest) -> AppResult<SheetModel
 
     let menu_date = date.unwrap_or(today);
     Ok(SheetModel {
-        field_text: pick_text(
-            date,
-            pick.time.as_deref(),
-            pick.repeat.as_ref(),
-            today,
-            format,
-        ),
+        field_text: if chose_none {
+            "No date".to_owned()
+        } else {
+            pick_text(
+                date,
+                pick.time.as_deref(),
+                pick.repeat.as_ref(),
+                today,
+                format,
+            )
+        },
         typed_unreadable: !read,
         quick: quick_rows(
             today,

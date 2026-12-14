@@ -2346,6 +2346,28 @@ fn reschedule_opens_with_nothing_picked_and_every_quick_row() {
 }
 
 #[test]
+fn reschedule_that_picked_no_date_says_so_in_the_field() {
+    let (phone, _conn) = Phone::migrated();
+    let none = value(None, None, &Value::Null);
+    let picked = sheet(
+        &phone.bridge(),
+        &none,
+        json!({ "always_clear": true, "action": { "type": "day", "date": null } }),
+    );
+    assert_eq!(picked["field_text"], "No date");
+    assert_eq!(picked["selection"]["date"], Value::Null);
+    // Empty keeps the hint, and the Task sheet's own No date is unchanged.
+    let empty = sheet(&phone.bridge(), &none, json!({ "always_clear": true }));
+    assert_eq!(empty["field_text"], "");
+    let plain = sheet(
+        &phone.bridge(),
+        &none,
+        json!({ "action": { "type": "day", "date": null } }),
+    );
+    assert_eq!(plain["field_text"], "");
+}
+
+#[test]
 fn reschedule_asks_for_no_date_even_though_nothing_has_one() {
     let (phone, _conn) = Phone::migrated();
     let got = sheet(
