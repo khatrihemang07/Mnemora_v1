@@ -473,7 +473,7 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
         private const val INBOX = "inbox"
         private const val ACTION_ADD_TASK = "com.hemang.mnemora.widget.ADD_TASK"
         private const val MOVE_MS = 220L
-        private const val REVEAL_WAIT_MS = 250L
+        private const val REVEAL_WAIT_MS = 600L
 
         /** The card for the widget showing [view]. A fresh task each time, so a stale draft is never reopened. */
         fun intent(context: Context, view: String, widgetId: Int): Intent =
