@@ -112,7 +112,7 @@ class QuickAddSession(private val app: Context, val view: String, private val te
     }
 
     /** Adds the Task. The Todo widgets redraw even if the card is gone by then. */
-    fun add(title: String, notes: String, then: (QuickResult<Added>) -> Unit) {
+    fun add(title: String, notes: String, then: (QuickResult<Unit>) -> Unit) {
         val draft = QuickDraft(view, title, notes, words, hand)
         ask({
             val reply = QuickAddReplies.added(bridge(QuickAddRequests.add(draft, System.currentTimeMillis(), ZoneId.systemDefault())))

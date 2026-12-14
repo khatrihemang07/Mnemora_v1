@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Task, TaskGroup } from '../../lib/ipc/bindings';
 import {
-  addedToMessage,
   completedMessage,
   deletedMessage,
   priorityMessage,
@@ -77,12 +76,5 @@ describe('toast wording', () => {
 
   it('colours the ring for P1 to P3 only', () => {
     expect([1, 2, 3, 4].map(priorityTone)).toEqual(['p1', 'p2', 'p3', 'plain']);
-  });
-});
-
-describe('addedToMessage', () => {
-  it('names only where the Task went, for the bar under the phone’s Quick add', () => {
-    expect(addedToMessage('Inbox')).toBe('Added to “Inbox”');
-    expect(addedToMessage('Upcoming · Thu 22 Oct')).toBe('Added to “Upcoming · Thu 22 Oct”');
   });
 });

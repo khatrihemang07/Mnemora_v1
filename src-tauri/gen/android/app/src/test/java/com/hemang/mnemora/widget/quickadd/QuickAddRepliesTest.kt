@@ -63,9 +63,9 @@ class QuickAddRepliesTest {
     }
 
     @Test
-    fun readsWhereTheTaskLanded() {
+    fun anAddedTaskIsJustOk() {
         val got = QuickAddReplies.added("""{"ok":{"message":"Added “Call plumber” to Today","place":"Today","task":{}}}""")
-        assertEquals("Today", (got as QuickResult.Ok).value.place)
+        assertEquals(QuickResult.Ok(Unit), got)
     }
 
     @Test
@@ -131,11 +131,5 @@ class QuickAddRepliesTest {
         val pick = got.fields.pick
         assertEquals("09:00", pick.time)
         assertEquals("day", JSONObject(pick.repeat!!).getString("freq"))
-    }
-
-    @Test
-    fun anAddedTaskKeepsItsIdForShow() {
-        val got = QuickAddReplies.added("""{"ok":{"message":"Added “x” to Inbox","place":"Inbox","task":{"id":"t1"}}}""")
-        assertEquals("t1", (got as QuickResult.Ok).value.taskId)
     }
 }

@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.ActionMode
 import android.view.Gravity
 import android.view.View
@@ -24,8 +25,6 @@ import com.hemang.mnemora.widget.WidgetConfigStore
 import com.hemang.mnemora.widget.WidgetRenderer
 import com.hemang.mnemora.widget.WidgetTheme
 import com.hemang.mnemora.widget.quickadd.datesheet.DateSheet
-import com.hemang.mnemora.widget.startQuietly
-import com.hemang.mnemora.widget.tasksheet.TaskSheetActivity
 
 /**
  * Quick add over the home screen: a native copy of the app's phone Quick add card (ADR 0016),
@@ -48,6 +47,10 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
     private lateinit var root: FrameLayout
 
     private var edges = ScreenEdges(0, 0, false)
+    private val dock = CardDock(shown = 0)
+    private val reveal = CardReveal()
+    private var focusedAt = 0L
+    private val revealRunnable = Runnable { revealWhenQuiet() }
     private var busy = false
     private var widgetId = AppWidgetManager.INVALID_APPWIDGET_ID
     private var closing = false
@@ -104,6 +107,7 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
         if (hasFocus && !keyboardShown) {
             keyboardShown = true
             ui.showKeyboard(title.field)
+            focusedAt = SystemClock.elapsedRealtime()
         }
     }
 
@@ -139,6 +143,7 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
     }
 
     override fun onDestroy() {
+        root.removeCallbacks(revealRunnable)
         session.close()
         super.onDestroy()
     }
@@ -152,7 +157,7 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
             setOnClickListener { requestClose() }
         }
         title = TitleInput(ui, session, getString(R.string.widget_quick_add_task_name))
-        card = CardView(ui, title, ActionBarView(ui), this)
+        card = CardView(ui, title, this)
         val sheetLayer = FrameLayout(this)
         val menuLayer = FrameLayout(this)
         val dialogLayer = FrameLayout(this)
@@ -171,7 +176,15 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
         root.addView(dialogLayer, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         setContentView(root)
 
-        WindowInsetsFollower.follow(root) { onEdges(it) }
+        WindowInsetsFollower.follow(
+            root,
+            object : EdgesListener {
+                override fun onTarget(edges: ScreenEdges, sliding: Boolean) = layOutAt(edges, sliding)
+                override fun onSlideStart() = showCard()
+                override fun onFrame(edges: ScreenEdges) = ride(edges)
+                override fun onEnd(edges: ScreenEdges) = settle(edges)
+            },
+        )
         // A rotation: the insets arrive before the new height does.
         root.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
             if (oldBottom > oldTop && bottom - top != oldBottom - oldTop) {
@@ -185,7 +198,6 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
 
     private fun wire() {
         title.onChanged = {
-            card.bar.hide()
             menu.close()
             session.read()
             refresh()
@@ -199,26 +211,72 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
         session.onReading = { draw() }
     }
 
-    private fun onEdges(next: ScreenEdges) {
-        edges = next
+    /**
+     * The card is laid out once, at where the keyboard ends up; [ride] then moves it with
+     * translationY, which relayouts nothing, so it keeps to the keyboard frame for frame.
+     */
+    private fun layOutAt(target: ScreenEdges, sliding: Boolean) {
         val column = card.column.layoutParams as FrameLayout.LayoutParams
-        column.bottomMargin = next.bottom + ui.dp(8)
-        card.column.layoutParams = column
-        fitCard()
-        dateSheet.setEdges(next)
+        val margin = target.bottom + ui.dp(8)
+        if (column.bottomMargin != margin) {
+            column.bottomMargin = margin
+            card.column.layoutParams = column
+        }
+        card.column.translationY = dock.target(target.bottom, sliding)
+        if (!sliding) edges = target
+        // An IME that sends no animation: it jumped here, once, with nothing per frame after it.
+        if (!sliding && reveal.jumped(target.keyboardUp)) fadeIn()
+        // Sized once for the smaller room of where it is and where it goes, so a tall draft never
+        // grows under the status bar as the keyboard hides, and nothing refits per frame.
+        fitCard(if (sliding) ScreenEdges(target.top, maxOf(target.bottom, edges.bottom), target.keyboardUp) else target)
+        dateSheet.setEdges(if (sliding) edges else target)
     }
 
-    private fun fitCard() {
+    private fun ride(frame: ScreenEdges) {
+        edges = frame
+        card.column.translationY = dock.frame(frame.bottom)
+        dateSheet.setEdges(frame)
+    }
+
+    private fun settle(end: ScreenEdges) {
+        edges = end
+        card.column.translationY = dock.end()
+        fitCard(end)
+        dateSheet.setEdges(end)
+    }
+
+    private fun fitCard(at: ScreenEdges = edges) {
         val height = root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
-        card.fit(height - edges.bottom)
+        card.fit(height - at.bottom)
     }
 
     private fun enter() {
         scrim.alpha = 0f
         card.column.alpha = 0f
-        card.column.translationY = ui.dp(60).toFloat()
         scrim.animate().alpha(1f).setDuration(MOVE_MS)
-        card.column.animate().alpha(1f).translationY(0f).setDuration(MOVE_MS)
+        root.postDelayed(revealRunnable, REVEAL_WAIT_MS)
+        // The card stays invisible until the keyboard moves ([reveal]); its translationY is the keyboard's alone.
+    }
+
+    /** The keyboard started moving: fade the card in as it rides. */
+    private fun showCard() {
+        if (closing) return
+        if (reveal.reveal()) fadeIn()
+    }
+
+    private fun fadeIn() {
+        if (closing) return
+        card.column.animate().alpha(1f).setDuration(MOVE_MS)
+    }
+
+    /**
+     * No keyboard came (hidden, or an IME that does nothing): show the card where it is. The wait
+     * counts from when the window got focus, which is when the keyboard is asked for.
+     */
+    private fun revealWhenQuiet() {
+        if (closing) return
+        val waited = if (focusedAt == 0L) 0L else SystemClock.elapsedRealtime() - focusedAt
+        if (waited >= REVEAL_WAIT_MS) showCard() else root.postDelayed(revealRunnable, REVEAL_WAIT_MS - waited)
     }
 
     // --- Drawing -------------------------------------------------------------------------------------
@@ -336,9 +394,7 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
         session.read()
     }
 
-    override fun notesChanged() {
-        card.bar.hide()
-    }
+    override fun notesChanged() = Unit
 
     override fun add() {
         // While suggestions show, Enter takes the first one and never adds the Task.
@@ -349,19 +405,18 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
         refresh()
         session.add(typed, card.notesText) { reply ->
             busy = false
-            if (reply is QuickResult.Ok) added(reply.value, typed) else failed(reply)
+            if (reply is QuickResult.Ok) added(typed) else failed(reply)
         }
     }
 
-    private fun added(added: Added, typed: String) {
+    /** The card stays where it is and only clears: no bar, no toast, the keyboard stays up. */
+    private fun added(typed: String) {
         session.reset()
         card.closeNotes()
         card.chips.rewind()
         // What was typed while it was being added is kept.
         if (title.text == typed) title.field.setText("") else session.read()
         refresh()
-        val words = getString(R.string.widget_quick_add_added, added.place)
-        card.bar.show(words, added.taskId?.let { id -> { show(id) } })
     }
 
     /** Nothing was added: say why and keep what was typed. */
@@ -369,13 +424,6 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
         refresh()
         toast(failureText(reply))
         if (reply !is QuickResult.Failed) finish()
-    }
-
-    /** Opens the Task sheet on the Task just added, in place of the card. */
-    private fun show(taskId: String) {
-        ui.hideKeyboard(title.field)
-        startQuietly(TaskSheetActivity.intent(this, taskId, widgetId))
-        finish()
     }
 
     // --- Leaving -------------------------------------------------------------------------------------
@@ -422,9 +470,11 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
     private fun close() {
         if (closing) return
         closing = true
+        reveal.cancel()
+        root.removeCallbacks(revealRunnable)
         ui.hideKeyboard(title.field)
         scrim.animate().alpha(0f).setDuration(MOVE_MS)
-        card.column.animate().alpha(0f).translationY(ui.dp(60).toFloat()).setDuration(MOVE_MS).withEndAction {
+        card.column.animate().alpha(0f).setDuration(MOVE_MS).withEndAction {
             finish()
             @Suppress("DEPRECATION")
             overridePendingTransition(0, 0)
@@ -440,6 +490,7 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
         private const val INBOX = "inbox"
         private const val ACTION_ADD_TASK = "com.hemang.mnemora.widget.ADD_TASK"
         private const val MOVE_MS = 220L
+        private const val REVEAL_WAIT_MS = 600L
 
         /** The card for the widget showing [view]. A fresh task each time, so a stale draft is never reopened. */
         fun intent(context: Context, view: String, widgetId: Int): Intent =

@@ -17,12 +17,11 @@ import com.hemang.mnemora.widget.Palette
 
 /**
  * The docked card and what hangs around it, as one column: the `#` suggestions above, the card
- * (title, notes, the reading chips, then +, List, Date, Priority and Add) and the bar below.
+ * (title, notes, the reading chips, then +, List, Date, Priority and Add).
  */
 class CardView(
     private val ui: Ui,
     val title: TitleInput,
-    val bar: ActionBarView,
     private val actions: Actions,
 ) {
     /** What a tap on the card asks for. */
@@ -93,7 +92,6 @@ class CardView(
 
         column.addView(suggestionPanel, LinearLayout.LayoutParams(ui.dp(240), WRAP_CONTENT).apply { bottomMargin = ui.dp(4); marginStart = ui.dp(8) })
         column.addView(card, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        column.addView(bar, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
     }
 
     private fun buildNotes() {
