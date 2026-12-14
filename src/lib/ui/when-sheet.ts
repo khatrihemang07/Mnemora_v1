@@ -53,6 +53,8 @@ export function phoneQuickRows(a: {
   picked: string | null;
   hadDate: boolean;
   allowClear: boolean;
+  /** Offer No date even when nothing had a date (Reschedule: it clears many Tasks). */
+  alwaysClear?: boolean;
 }): PhoneQuickRow[] {
   const tomorrow = addDays(a.today, 1);
   const rows: PhoneQuickRow[] = quickDays(a.today, a.weekStart)
@@ -62,7 +64,7 @@ export function phoneQuickRows(a: {
         !(q.key === 'weekend' && (q.date === a.today || q.date === tomorrow)),
     )
     .map((q) => ({ key: q.key, label: q.label, date: q.date, hint: q.hint }));
-  if (a.hadDate && a.allowClear && a.picked !== null) {
+  if ((a.hadDate || a.alwaysClear) && a.allowClear && a.picked !== null) {
     rows.push({ key: 'none', label: 'No date', date: null, hint: '' });
   }
   return rows;

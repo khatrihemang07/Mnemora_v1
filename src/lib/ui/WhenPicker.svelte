@@ -68,6 +68,13 @@
     showTime?: boolean;
     showRepeat?: boolean;
     allowClear?: boolean;
+    /** Offer "No date" on the phone sheet even when none is set (Reschedule). */
+    alwaysClear?: boolean;
+    /**
+     * The pick that ends it, after `onchange`: a day or typed words, or Save on the phone. A Time or
+     * Repeat pick only calls `onchange`, so a caller that moves many Tasks can wait for this.
+     */
+    ondone?: (next: WhenValue) => void;
     hue?: string;
     restoreFocus?: () => void;
     /** More chips for the bar, after Time. */
@@ -89,6 +96,8 @@
     showTime = true,
     showRepeat = true,
     allowClear = true,
+    alwaysClear = false,
+    ondone,
     hue = '--hue-todo',
     restoreFocus,
     bar,
@@ -163,10 +172,16 @@
     return time ? `${day} · ${time}` : day;
   }
 
+  /** A pick that ends the picker. */
+  function done(next: WhenValue) {
+    onchange(next);
+    ondone?.(next);
+  }
+
   function pickDay(date: string | null) {
     if (date !== null && date < today) return;
     // A date keeps the time already set; no date takes the time with it.
-    onchange(
+    done(
       date === null
         ? { date: null, time: null, repeat: null }
         : { date, time: value.time, repeat },
@@ -179,7 +194,7 @@
       ? await Promise.resolve(parse(typed, { today, now, weekStart })).catch(() => null)
       : null;
     if (!read) return;
-    onchange({
+    done({
       date: read.date ?? value.date,
       time: read.time ?? (read.date ? value.time : null),
       repeat,
@@ -489,12 +504,13 @@
     {weekStart}
     {timeFormat}
     {counts}
-    {onchange}
+    onchange={done}
     {onrange}
     {parse}
     {showTime}
     {showRepeat}
     {allowClear}
+    {alwaysClear}
     {restoreFocus}
   />
 {:else}

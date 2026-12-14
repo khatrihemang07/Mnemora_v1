@@ -24,7 +24,9 @@ vi.mock('./queries', () => ({
   moveOverdue: vi.fn(async (date: string | null, time: string | null, repeat: unknown) => {
     calls.push(`overdue ${date} ${time} ${JSON.stringify(repeat)}`);
     if (date === 'bad') throw new Error('nope');
-    return 2;
+    if (date === 'none') return { moved: 0, date: null };
+    // A time alone is dated by Rust: the answer says which day.
+    return { moved: 2, date: date ?? (time ? '2026-10-21' : null) };
   }),
   moveTask: vi.fn(async () => {}),
   reorderTask: vi.fn(),
@@ -90,6 +92,16 @@ describe('Reschedule', () => {
     const repeat = { freq: 'day', every: 3, mode: 'fixed' } as never;
     await rescheduleOverdue({ date: '2026-12-15', time: null, repeat });
     expect(calls[0]).toBe(`overdue 2026-12-15 null ${JSON.stringify(repeat)}`);
+  });
+
+  it('says the day Rust settled on when only a time or Repeat was picked', async () => {
+    await rescheduleOverdue({ date: null, time: '18:00', repeat: null });
+    expect(calls.at(-1)).toBe('notify Scheduled for Wed 21 Oct.');
+  });
+
+  it('says nothing when no Task moved', async () => {
+    await rescheduleOverdue({ date: 'none', time: null, repeat: null });
+    expect(calls).toEqual(['overdue none null null']);
   });
 
   it('reports a failure instead of a success toast', async () => {

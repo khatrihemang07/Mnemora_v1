@@ -60,6 +60,8 @@
     showTime?: boolean;
     showRepeat?: boolean;
     allowClear?: boolean;
+    /** Offer "No date" even when none is set: Reschedule clears many Tasks at once. */
+    alwaysClear?: boolean;
     restoreFocus?: () => void;
   }
   let {
@@ -77,6 +79,7 @@
     showTime = true,
     showRepeat = true,
     allowClear = true,
+    alwaysClear = false,
     restoreFocus,
   }: Props = $props();
 
@@ -129,7 +132,7 @@
   );
   const ringSet = $derived(new Set(rings));
   const quick = $derived(
-    phoneQuickRows({ today, weekStart, picked: draft.date, hadDate, allowClear }),
+    phoneQuickRows({ today, weekStart, picked: draft.date, hadDate, allowClear, alwaysClear }),
   );
   const info = $derived(infoLine(draft.date, today, draft.date ? (counts?.get(draft.date) ?? 0) : 0));
   const shown = $derived(typing ? typed : pickText(draft, today, timeFormat));

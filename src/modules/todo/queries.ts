@@ -16,6 +16,7 @@ import {
   type Parsed,
   type QuickEdit,
   type RepeatRule,
+  type Rescheduled,
   type Task,
   type TaskSort,
   type TextRange,
@@ -273,13 +274,13 @@ export function restoreWhen(changes: DueChange[]): Promise<Task[]> {
 
 /**
  * Reschedules every Overdue Task: a null `date` clears their dates; a `time` or `repeat` applies
- * to all, otherwise each keeps its own. Resolves to how many moved.
+ * to all, otherwise each keeps its own. Resolves to how many changed and the date they now have.
  */
 export function moveOverdue(
   date: string | null,
   time: string | null,
   repeat: RepeatRule | null,
-): Promise<number> {
+): Promise<Rescheduled> {
   return unwrap(commands.todoTasksMoveOverdue(date, time, repeat, todoClock.local()));
 }
 

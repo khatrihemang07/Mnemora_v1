@@ -231,15 +231,17 @@ export async function skipRepeating(
  * No Undo: the toast is a plain one.
  */
 export async function rescheduleOverdue(when: WhenValue): Promise<void> {
+  let done: Awaited<ReturnType<typeof moveOverdue>>;
   try {
-    await moveOverdue(when.date, when.time, when.repeat ?? null);
+    done = await moveOverdue(when.date, when.time, when.repeat ?? null);
   } catch (e) {
     notifyError(e instanceof IpcError ? e.message : "Couldn't reschedule the Tasks");
     return;
   } finally {
     void invalidateTodo();
   }
-  notify(rescheduledMessage(when.date));
+  // Nothing was Overdue any more: nothing to say. The day is Rust's, as a time alone is dated there.
+  if (done.moved > 0) notify(rescheduledMessage(done.date));
 }
 
 /**

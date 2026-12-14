@@ -19,7 +19,11 @@
     /** The Task being dated, so its own date does not add a dot. */
     exclude?: string | null;
     title?: string;
+    /** Offer "No date" on a phone even when none is set (Reschedule). */
+    alwaysClear?: boolean;
     restoreFocus?: () => void;
+    /** The pick that ends the picker (see WhenPicker); `onchange` also hears Time and Repeat picks. */
+    ondone?: (next: WhenValue) => void;
     onchange: (next: WhenValue) => void;
   }
   let {
@@ -28,8 +32,10 @@
     value = { date: null, time: null, repeat: null },
     exclude = null,
     title = 'When',
+    alwaysClear = false,
     restoreFocus,
     onchange,
+    ondone,
   }: Props = $props();
 
   let range = $state.raw<{ from: string; to: string } | null>(null);
@@ -51,7 +57,9 @@
   timeFormat={todoPrefs.timeFormat}
   parse={typedWhen}
   counts={dots}
+  {alwaysClear}
   {restoreFocus}
   {onchange}
+  {ondone}
   onrange={(from, to) => (range = { from, to })}
 />

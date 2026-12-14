@@ -47,6 +47,27 @@ describe('phoneQuickRows', () => {
     expect(noClear.map((r) => r.key)).not.toContain('none');
   });
 
+  it('offers No date when asked to, even for a pick that had no date', () => {
+    const rows = phoneQuickRows({
+      today: WED,
+      weekStart: 'mon',
+      picked: WED,
+      hadDate: false,
+      allowClear: true,
+      alwaysClear: true,
+    });
+    expect(rows.map((r) => r.key)).toContain('none');
+    const noClear = phoneQuickRows({
+      today: WED,
+      weekStart: 'mon',
+      picked: WED,
+      hadDate: false,
+      allowClear: false,
+      alwaysClear: true,
+    });
+    expect(noClear.map((r) => r.key)).not.toContain('none');
+  });
+
   it('shows the weekday on the right', () => {
     const rows = phoneQuickRows({
       today: WED,
