@@ -953,3 +953,42 @@ describe('the Task sheet’s editing hold (R10, Rust held.rs, story 94)', () => 
     expect(clash).not.toHaveBeenCalled();
   });
 });
+
+describe('todo_tasks_move_overdue answers like the command', () => {
+  const clock = { today: '2026-10-21', now: '14:05', offset_min: 0 };
+  const overdue = () => {
+    const mock = createTodoMock();
+    mock.handle('todo_task_create', {
+      title: 'Late',
+      when: { date: '2026-10-19', time: null, local: { ...clock, today: '2026-10-19' } },
+    });
+    return mock;
+  };
+  const move = (mock: ReturnType<typeof createTodoMock>, args: Record<string, unknown>) =>
+    mock.handle('todo_tasks_move_overdue', {
+      date: null,
+      time: null,
+      repeat: null,
+      local: clock,
+      ...args,
+    });
+
+  it('says how many moved and the day they landed on', () => {
+    expect(move(overdue(), { date: '2026-12-15' })).toEqual({ moved: 1, date: '2026-12-15' });
+  });
+
+  it('dates a time alone to today and says so', () => {
+    expect(move(overdue(), { time: '18:00' })).toEqual({ moved: 1, date: '2026-10-21' });
+  });
+
+  it('dates a Repeat alone to its first matching day', () => {
+    const got = move(overdue(), { repeat: { freq: 'day', every: 1, days: null, mode: 'fixed' } });
+    expect(got).toEqual({ moved: 1, date: '2026-10-21' });
+  });
+
+  it('says no date and moves the Tasks when clearing, and nothing when none is Overdue', () => {
+    const mock = overdue();
+    expect(move(mock, {})).toEqual({ moved: 1, date: null });
+    expect(move(mock, {})).toEqual({ moved: 0, date: null });
+  });
+});

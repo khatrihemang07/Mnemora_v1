@@ -38,6 +38,7 @@ import type {
   NewWhen,
   ParseRequest,
   QuickEdit,
+  Rescheduled,
   SidebarView,
   Task,
   TaskGroup,
@@ -1013,7 +1014,8 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
                 : applyWhen(task, date, time ?? task.due_time, rule ?? ruleOf(task), false);
             if (changed) moved += 1;
           }
-          return moved;
+          const done: Rescheduled = { moved, date };
+          return copy(done);
         }
         case 'todo_today': {
           const local = a.local as LocalNow;

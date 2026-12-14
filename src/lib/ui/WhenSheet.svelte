@@ -40,6 +40,7 @@
     FIRST_MONTHS,
     infoLine,
     openWeekIndex,
+    fieldText,
     openingDraft,
     phoneQuickRows,
     savesPick,
@@ -140,7 +141,7 @@
     phoneQuickRows({ today, weekStart, picked: draft.date, hadDate, allowClear, alwaysClear }),
   );
   const info = $derived(infoLine(draft.date, today, draft.date ? (counts?.get(draft.date) ?? 0) : 0));
-  const shown = $derived(typing ? typed : pickText(draft, today, timeFormat));
+  const shown = $derived(typing ? typed : fieldText(draft, today, timeFormat, cleared));
 
   // The row the sheet opens through, as the pick and its rings stand; read once per opening.
   const weekIndex = $derived(
@@ -365,7 +366,12 @@
     <div class="flex flex-col gap-0.5 px-2">
       {#each quick as q (q.key)}
         {@const Icon = QUICK_ICONS[q.key]}
-        <button type="button" onclick={() => pickDay(q.date)} class="{card} font-semibold">
+        <button
+          type="button"
+          onclick={() => pickDay(q.date)}
+          aria-pressed={q.key === 'none' ? cleared : undefined}
+          class="{card} font-semibold {q.key === 'none' && cleared ? 'bg-active' : ''}"
+        >
           <Icon class="size-6 shrink-0 {QUICK_TONES[q.key]}" />
           <span>{q.label}</span>
           {#if q.hint}<em class="ml-auto text-base font-normal text-muted not-italic">{q.hint}</em>{/if}

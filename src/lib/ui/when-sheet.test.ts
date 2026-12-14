@@ -3,6 +3,7 @@ import {
   countsRange,
   dateOpenHeight,
   endlessMonths,
+  fieldText,
   infoLine,
   monthTitle,
   openingDraft,
@@ -270,6 +271,15 @@ describe('countsRange', () => {
     expect(countsRange(TODAY, 3)).toEqual({ from: TODAY, to: '2027-05-31' });
     expect(countsRange(TODAY, 6)).toEqual({ from: TODAY, to: '2027-05-31' });
     expect(countsRange(TODAY, 7)).toEqual({ from: TODAY, to: '2027-11-30' });
+  });
+});
+
+describe('the field of a Reschedule that picked No date', () => {
+  const none = { date: null, time: null, repeat: null };
+  it('reads No date once chosen, and stays empty (its hint) when nothing was picked', () => {
+    expect(fieldText(none, TODAY, '24h', true)).toBe('No date');
+    expect(fieldText(none, TODAY, '24h', false)).toBe('');
+    expect(fieldText({ ...none, date: '2026-12-14' }, TODAY, '24h', true)).toBe('14 Dec');
   });
 });
 

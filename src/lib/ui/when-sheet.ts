@@ -70,6 +70,16 @@ export function phoneQuickRows(a: {
   return rows;
 }
 
+/** The field's text: the pick, or "No date" once that was chosen on purpose; empty shows the hint. */
+export function fieldText(
+  v: WhenValue,
+  today: string,
+  format: TimeFormat,
+  cleared: boolean,
+): string {
+  return v.date === null && cleared ? 'No date' : pickText(v, today, format);
+}
+
 /**
  * What the sheet opens on: the value, or Today when nothing is set. Reschedule (`alwaysClear`) opens
  * with nothing picked.

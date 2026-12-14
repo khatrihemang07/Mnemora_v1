@@ -323,9 +323,9 @@
           <button
             type="button"
             onclick={() => pickDay(null)}
-            aria-pressed={value.date === null && value.time === null}
+            aria-pressed={!alwaysClear && value.date === null && value.time === null}
             class="grid cursor-pointer grid-cols-[18px_1fr_auto] items-center gap-1.75 rounded-sm px-1.75 py-1.25 text-left text-xs font-medium transition-colors duration-(--dur) ease-out hover:bg-hover phone:py-2
-              {value.date === null && value.time === null ? 'bg-active' : ''}"
+              {!alwaysClear && value.date === null && value.time === null ? 'bg-active' : ''}"
           >
             <CircleSlash class="size-3.5 text-faint" />
             <span>No date</span>
