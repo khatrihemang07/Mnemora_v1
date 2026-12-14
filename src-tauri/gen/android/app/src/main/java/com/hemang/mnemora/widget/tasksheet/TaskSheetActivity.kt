@@ -48,6 +48,9 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions {
     /** The toast whose Undo goes on over home once the sheet is gone. */
     private var undoOverHome: Toast? = null
 
+    /** The sheet is closing to open the app on a List: its draft stays and no Undo bar follows it. */
+    private var toApp = false
+
     /** The last Undo offered in the sheet. */
     private var offered: Toast? = null
 
@@ -177,6 +180,7 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions {
     /** Until the first read has drawn the sheet, the stored draft is left as it is. */
     private fun keepDraft() {
         val shown = screen ?: return
+        if (toApp) return
         val draft = if (closing) SheetDraft() else SheetDraft(shown.editView.unsaved(), shown.comments.unsaved())
         DraftStore.put(this, session.taskId, draft)
     }
@@ -282,6 +286,11 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions {
     override fun openList() {
         val now = data ?: return
         if (closing) return
+        // Like leaving by Home: the unsaved edit or comment stays in memory for the next opening.
+        keepDraft()
+        toApp = true
+        // No Undo bar over the app: a pending one lapses quietly.
+        undoOverHome = null
         startActivity(WidgetLinks.intent(this, WidgetLinks.forList(now.list.id)))
         dismiss()
     }
@@ -374,7 +383,7 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions {
 
     private fun finishWhenAnswered() {
         if (!closed || writing > 0 || isFinishing) return
-        undoOverHome?.let { startActivity(UndoBarActivity.intent(this, session.taskId, it, widgetId)) }
+        undoOverHome?.takeUnless { toApp }?.let { startActivity(UndoBarActivity.intent(this, session.taskId, it, widgetId)) }
         finish()
         @Suppress("DEPRECATION")
         overridePendingTransition(0, 0)

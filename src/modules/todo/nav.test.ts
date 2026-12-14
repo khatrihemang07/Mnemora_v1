@@ -50,4 +50,11 @@ describe('todoNav origin', () => {
     todoNav.backControl?.onclick();
     expect(todoNav.view).toEqual(smartView('upcoming'));
   });
+
+  it('opening the origin itself is plain navigation, with no way back to where you are', () => {
+    todoNav.openFromHere(smartView('inbox'));
+    todoNav.openFromHere(smartView('today'));
+    expect(todoNav.view).toEqual(smartView('today'));
+    expect(todoNav.origin).toBeNull();
+  });
 });

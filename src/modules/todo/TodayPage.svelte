@@ -106,7 +106,9 @@
     {#if dueToday === 0 && overdue === null}
       <EmptyState
         title="What do you need to get done today?"
-        description="By default, tasks added here will be scheduled for today."
+        description={done > 0
+          ? `You finished ${done} ${done === 1 ? 'task' : 'tasks'} today.`
+          : 'By default, tasks added here will be scheduled for today.'}
       >
         {#snippet illustration()}<TodayEmptyArt />{/snippet}
       </EmptyState>

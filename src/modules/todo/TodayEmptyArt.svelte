@@ -1,6 +1,6 @@
 <!--
   TodayEmptyArt: the drawing on Today when nothing is due: a mug with a sleepy face beside a vase of
-  leaves, a few berries and a tick. Flat shapes in Mnemora tokens only: the vase and mug take mixes
+  leaves, a few berries and a tick in the Todo hue. Flat shapes in Mnemora tokens only: the vase and mug take mixes
   of the text colour (so light and dark both read), the leaves and berries the Todo hue and the
   warning colour. Decorative, hidden from screen readers.
 -->
@@ -29,5 +29,5 @@
     <path d="M52 97 q5 4 10 0" />
   </g>
   <!-- tick -->
-  <path d="M26 44 l7 7 l14 -16" fill="none" stroke="var(--danger)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M26 44 l7 7 l14 -16" fill="none" stroke="var(--hue-todo)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
 </svg>

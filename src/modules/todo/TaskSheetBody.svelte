@@ -287,7 +287,7 @@
   async function openList() {
     if (!(await requestLeave())) return;
     taskSheet.close();
-    todoNav.openFromHere(stored?.list_id ? listView(stored.list_id) : smartView('inbox'));
+    todoNav.openFromHere(list ? listView(list.id) : smartView('inbox'));
   }
 
   // Android Back leaves the Edit task view instead of closing the sheet.
@@ -1012,7 +1012,7 @@
       skipTo={skipTo ? nextText(skipTo, todoClock.today) : null}
       onclose={() => (phoneMenuOpen = false)}
       onedit={() => void openEdit('title')}
-      onmove={() => (listOpen = true)}
+      onmove={() => queueMicrotask(() => (listOpen = true))}
       oncompleteone={() => void toggleDone()}
       onskip={() => void skipRepeating(current)}
       onstop={() => void setTaskWhen(current, stored.due_date, stored.due_time, null)}

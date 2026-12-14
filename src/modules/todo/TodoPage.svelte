@@ -172,7 +172,7 @@
   }
 
   function onkeydown(e: KeyboardEvent) {
-    if (e.metaKey && e.key === '[' && !isTyping(e.target) && slot.active && todoNav.back()) {
+    if (e.metaKey && e.key === '[' && !isTyping(e.target) && canStepBack() && todoNav.back()) {
       e.preventDefault();
       return;
     }
@@ -243,9 +243,19 @@
     }
   }
 
-  /** The mouse's back button (button 3): the same step back as ←. */
+  /** ← by ⌘[ or the mouse: only on the bare page, so the top sheet, menu or Dialog gets its own Back. */
+  function canStepBack(): boolean {
+    return slot.active && taskSheet.id === null && !overlayOpen(false);
+  }
+
+  /**
+   * The mouse's back button (button 3): the same step back as ←. While a page was opened from
+   * another it never reaches the WebView's own history, even when an overlay is up and swallows it.
+   */
   function onmouseback(e: MouseEvent) {
-    if (e.button === 3 && slot.active && todoNav.back()) e.preventDefault();
+    if (e.button !== 3 || !slot.active || todoNav.origin === null) return;
+    e.preventDefault();
+    if (canStepBack()) todoNav.back();
   }
 
   // A button takes Space on key-up: keep ⇧Space from also pressing the focused diamond.
@@ -265,7 +275,7 @@
   };
 </script>
 
-<svelte:window {onkeydown} {onkeyup} {onfocusin} {onpointerdown} onmouseup={onmouseback} />
+<svelte:window {onkeydown} {onkeyup} {onfocusin} {onpointerdown} onmouseup={onmouseback} onauxclick={(e) => e.button === 3 && slot.active && todoNav.origin !== null && e.preventDefault()} />
 
 {#snippet segments()}
   <PhoneSegments onmore={() => (listsOpen = true)} moreOpen={listsOpen} />

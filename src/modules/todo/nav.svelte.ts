@@ -24,6 +24,7 @@ class TodoNav {
   /** Opens `view` as a step forward from the current one, so ← and Back can return. */
   openFromHere(view: TodoView) {
     if (sameView(this.view, view)) return;
+    if (this.origin && sameView(this.origin, view)) return this.go(view);
     const from = this.origin ?? this.view;
     this.view = view;
     this.origin = from;
