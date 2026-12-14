@@ -48,22 +48,15 @@ export function withEmptyDays(
   return [...out, ...later];
 }
 
-/** The day heading nearest above the line: the last whose top has reached it, else the first. */
-export function topmostDay(
-  tops: readonly { date: string; top: number }[],
-  line: number,
-): string | null {
-  let lo = 0;
-  let hi = tops.length - 1;
-  let found = 0;
-  while (lo <= hi) {
-    const mid = (lo + hi) >> 1;
-    if ((tops[mid]?.top ?? 0) <= line) {
-      found = mid;
-      lo = mid + 1;
-    } else hi = mid - 1;
-  }
-  return tops[found]?.date ?? null;
+/**
+ * The `extra` days to hold so that `date` is listed with at least `EXTEND_DAYS` of the list still
+ * below it (the page can then scroll it to the top without the list's end pulling it back). Never
+ * less than `extra` already is, in whole `EXTEND_DAYS` steps.
+ */
+export function extraToReach(today: string, date: string, extra: number): number {
+  const need = daysBetween(today, date) + EXTEND_DAYS - INITIAL_DAYS;
+  if (need <= extra) return extra;
+  return Math.min(Math.ceil(need / EXTEND_DAYS) * EXTEND_DAYS, MAX_DAYS);
 }
 
 /** How many weeks after this week the week of `date` is (0 for this week or earlier). */

@@ -67,7 +67,15 @@
     })),
   );
   const isOff = (date: string) => date < today || date > last;
-  const tabDate = $derived(selected && !isOff(selected) ? selected : today);
+  /** The last day the keyboard moved to: the one day in the tab order, until the selection moves. */
+  let focusDate = $state<string | null>(null);
+  const tabDate = $derived(
+    focusDate && !isOff(focusDate)
+      ? focusDate
+      : selected && !isOff(selected)
+        ? selected
+        : today,
+  );
 
   let scroller = $state<HTMLDivElement | null>(null);
   let frame = 0;
@@ -94,6 +102,7 @@
     if (moved === null) return;
     e.preventDefault();
     const next = moved < today ? today : moved > last ? last : moved;
+    focusDate = next;
     await tick();
     scroller?.querySelector<HTMLElement>(`[data-date="${next}"]`)?.focus();
   }

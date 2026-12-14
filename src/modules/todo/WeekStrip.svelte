@@ -110,8 +110,13 @@
   }
 
   let x = 0;
+  /** Where the track's left edge was when the finger went down: the gesture's x is track-relative. */
+  let originX = 0;
+  /** A settle is running: a new touch waits for it. */
+  let settling = false;
   function onpointerdown(e: PointerEvent) {
-    if (e.pointerType !== 'touch' || !viewport.isPhone || !track || !e.isPrimary) return;
+    if (e.pointerType !== 'touch' || !viewport.isPhone || !track || !e.isPrimary || settling) return;
+    originX = track.getBoundingClientRect().left;
     gesture = createPagerGesture({
       width: track.clientWidth,
       hasPrev: offset > 0,
@@ -119,12 +124,12 @@
     });
     pointer = e.pointerId;
     locked = false;
-    gesture.down(e.clientX, e.clientY, e.timeStamp);
+    gesture.down(e.clientX - originX, e.clientY, e.timeStamp);
   }
 
   function onpointermove(e: PointerEvent) {
     if (!gesture || e.pointerId !== pointer) return;
-    const r = gesture.move(e.clientX, e.clientY, e.timeStamp);
+    const r = gesture.move(e.clientX - originX, e.clientY, e.timeStamp);
     if (r.phase === 'vertical') return abort();
     if (r.phase !== 'locked') return;
     locked = true;
@@ -134,17 +139,38 @@
 
   async function onpointerup(e: PointerEvent) {
     if (!gesture || e.pointerId !== pointer) return;
-    const step = gesture.up(e.clientX, e.clientY, e.timeStamp);
+    const step = gesture.up(e.clientX - originX, e.clientY, e.timeStamp);
     const wasLocked = locked;
     abort();
     if (!wasLocked || !track) return;
     clickGuardUntil = performance.now() + CLICK_GUARD_MS;
     const width = track.clientWidth;
-    if (step === 0) return slide(x, 0);
-    // Out the way the finger went, then the next week comes in from the other side.
-    await slide(x, -step * width);
-    offset += step;
-    await slide(step * width, 0);
+    settling = true;
+    try {
+      if (step === 0) return await slide(x, 0);
+      // The target is fixed now: the week the finger committed to, within the range.
+      const target = Math.max(0, Math.min(maxOffset, offset + step));
+      // Out the way the finger went, then the next week comes in from the other side.
+      await slide(x, -step * width);
+      offset = target;
+      await slide(step * width, 0);
+    } finally {
+      settling = false;
+    }
+  }
+
+  /** The system took the touch: a locked drag settles back where it was. */
+  async function onpointercancel(e: PointerEvent) {
+    if (e.pointerId !== pointer) return;
+    const wasLocked = locked;
+    abort();
+    if (!wasLocked) return;
+    settling = true;
+    try {
+      await slide(x, 0);
+    } finally {
+      settling = false;
+    }
   }
 
   function abort() {
@@ -223,11 +249,11 @@
           {onpointerdown}
           {onpointermove}
           {onpointerup}
-          onpointercancel={abort}
+          {onpointercancel}
           {onclickcapture}
         >
           {#each days as date (date)}
-            {@const off = date < today}
+            {@const off = date < today || date > last}
             {@const chosen = selected === date}
             <button
               type="button"

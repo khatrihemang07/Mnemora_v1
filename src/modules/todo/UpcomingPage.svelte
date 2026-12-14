@@ -5,8 +5,8 @@
   The list covers INITIAL_DAYS and grows by EXTEND_DAYS each time you scroll to its end, never past
   MAX_DAYS (a busy day further out is still listed). A sticky strip above (month label, week, month
   grid) follows the list: the day at the top of the screen is the highlighted one and its week is
-  shown. Picking a day in the strip or grid scrolls the list to it; while that scroll runs the list
-  does not move the highlight. "Add to this day" is shown on days with Tasks and on the picked day,
+  shown. Picking a day in the strip or grid scrolls the list to it, and the highlight stays on it until you scroll
+  or press a key yourself (the clamp at the list's end cannot pull it back). "Add to this day" is shown on days with Tasks and on the picked day,
   and dragging a Task onto a day sets its date. Midnight rolls the page over by itself.
 -->
 <script lang="ts">
@@ -16,7 +16,6 @@
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
   import PageHeader from '../../lib/ui/PageHeader.svelte';
   import { prefersReducedMotion } from '../../lib/ui/reduced-motion';
-  import { daysBetween } from '../../lib/ui/when-grid';
   import { viewport } from '../../lib/viewport.svelte';
   import TodoActions from './TodoActions.svelte';
   import Skeleton from '../../lib/ui/Skeleton.svelte';
@@ -28,20 +27,17 @@
   import TaskGroups from './TaskGroups.svelte';
   import {
     EXTEND_DAYS,
+    extraToReach,
     horizonEnd,
     INITIAL_DAYS,
     lastPickable,
     MAX_DAYS,
-    topmostDay,
     withEmptyDays,
   } from './upcoming-days';
   import ViewOptions from './ViewOptions.svelte';
   import { VIEW_ICONS } from './view-icons';
   import WeekStrip from './WeekStrip.svelte';
   import RescheduleLink from './RescheduleLink.svelte';
-
-  /** A programmatic scroll is given this long to report `scrollend` before the list follows again. */
-  const SCROLL_SETTLE_MS = 900;
 
   const upcoming = createQuery(() => upcomingQuery(todoClock.today));
   const sidebar = useSidebar();
@@ -74,17 +70,19 @@
   );
 
   function reach(date: string) {
-    const need = daysBetween(todoClock.today, date) - INITIAL_DAYS;
-    if (need > extra) extra = Math.ceil(need / EXTEND_DAYS) * EXTEND_DAYS;
+    extra = extraToReach(todoClock.today, date, extra);
   }
 
   let column = $state<HTMLElement | null>(null);
   let header = $state<HTMLElement | null>(null);
   let sentinel = $state<HTMLElement | null>(null);
-  let scroller: HTMLElement | Window | null = null;
-  let programmatic = false;
-  let settleTimer = 0;
-  let frame = 0;
+  let scroller = $state<HTMLElement | Window | null>(null);
+  /**
+   * The day last picked: while set, the list's own scrolling (the smooth scroll to it, or the
+   * clamp at the end of the list) does not move the highlight. The person's own scroll or key
+   * ends it, so it needs no `scrollend` (not every WebView has one) and no timer.
+   */
+  let hold: string | null = null;
   /** Where the sticky header's lower edge sits below the top of the scroller, plus a gap. */
   let groupTop = $state(80);
 
@@ -94,7 +92,6 @@
     }
     return window;
   };
-  const scrollerTop = () => (scroller instanceof HTMLElement ? scroller.getBoundingClientRect().top : 0);
 
   function measure() {
     if (!header) return;
@@ -103,35 +100,15 @@
     groupTop = stuck + 8;
   }
 
-  /** The highlighted day follows the day heading at the top of the list. */
-  function follow() {
-    frame = 0;
-    if (programmatic || !byDay || !column) return;
-    const line = scrollerTop() + groupTop;
-    const tops = [...column.querySelectorAll<HTMLElement>('section[id^="upcoming-"]')].map((el) => ({
-      date: el.id.slice('upcoming-'.length),
-      top: el.getBoundingClientRect().top,
-    }));
-    const date = topmostDay(tops, line + 1);
-    if (date !== null && date >= todoClock.today) selected = date;
-  }
-
-  function onscroll() {
-    if (!frame) frame = requestAnimationFrame(follow);
-  }
-
-  function release() {
-    clearTimeout(settleTimer);
-    programmatic = false;
-  }
+  const letGo = () => {
+    hold = null;
+  };
 
   async function pick(date: string) {
     reach(date);
     selected = date;
     picked = date;
-    programmatic = true;
-    clearTimeout(settleTimer);
-    settleTimer = window.setTimeout(release, SCROLL_SETTLE_MS);
+    hold = date;
     await tick();
     document.getElementById(`upcoming-${date}`)?.scrollIntoView({
       block: 'start',
@@ -141,19 +118,40 @@
 
   onMount(() => {
     if (!column) return;
-    scroller = scrollParent(column);
-    scroller.addEventListener('scroll', onscroll, { passive: true });
-    scroller.addEventListener('scrollend', release);
+    const parent = scrollParent(column);
+    const events = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+    for (const name of events) parent.addEventListener(name, letGo, { passive: true });
+    scroller = parent;
     const resize = new ResizeObserver(measure);
     if (header) resize.observe(header);
     measure();
     return () => {
-      scroller?.removeEventListener('scroll', onscroll);
-      scroller?.removeEventListener('scrollend', release);
+      for (const name of events) parent.removeEventListener(name, letGo);
       resize.disconnect();
-      cancelAnimationFrame(frame);
-      clearTimeout(settleTimer);
     };
+  });
+
+  // The highlighted day is the day whose section crosses a one-pixel band just under the sticky
+  // header: the browser reports when a section enters it, so nothing is measured per scroll frame.
+  // Sections are contiguous, so one is always in the band (730 days stay cheap).
+  $effect(() => {
+    void groups;
+    const root = scroller;
+    if (!column || !byDay || root === null) return;
+    const height = root instanceof HTMLElement ? root.clientHeight : window.innerHeight;
+    const below = Math.max(0, height - groupTop - 1);
+    const watch = new IntersectionObserver(
+      (entries) => {
+        if (hold !== null) return;
+        for (const e of entries) {
+          const date = e.isIntersecting ? e.target.id.slice('upcoming-'.length) : '';
+          if (date >= todoClock.today && date !== '') selected = date;
+        }
+      },
+      { root: root instanceof HTMLElement ? root : null, rootMargin: `-${groupTop}px 0px -${below}px 0px` },
+    );
+    for (const el of column.querySelectorAll('section[id^="upcoming-"]')) watch.observe(el);
+    return () => watch.disconnect();
   });
 
   // The list grows when its end comes near; a new observer per length also fires for an end that
@@ -208,7 +206,7 @@
   {:else if upcoming.isError}
     <ErrorBanner message="Upcoming couldn't load." error={upcoming.error} onretry={() => upcoming.refetch()} />
   {:else if view}
-    {#if groups.length === 0}
+    {#if view.groups.length === 0}
       <EmptyLine>Nothing coming up. Tasks with a date from today on appear here.</EmptyLine>
     {/if}
 

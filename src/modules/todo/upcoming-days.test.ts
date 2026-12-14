@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Task, TaskGroup } from '../../lib/ipc/bindings';
 import {
+  extraToReach,
   horizonEnd,
   INITIAL_DAYS,
   lastPickable,
   MAX_DAYS,
-  topmostDay,
   weekOffset,
   withEmptyDays,
 } from './upcoming-days';
@@ -45,24 +45,6 @@ describe('the horizon', () => {
   });
 });
 
-describe('topmostDay', () => {
-  const tops = [
-    { date: 'a', top: -120 },
-    { date: 'b', top: -60 },
-    { date: 'c', top: 10 },
-    { date: 'd', top: 70 },
-  ];
-  it('is the last day whose top has reached the line', () => {
-    expect(topmostDay(tops, 0)).toBe('b');
-    expect(topmostDay(tops, 10)).toBe('c');
-    expect(topmostDay(tops, 69)).toBe('c');
-  });
-  it('is the first day when none has reached it, null for no days', () => {
-    expect(topmostDay(tops, -500)).toBe('a');
-    expect(topmostDay([], 0)).toBeNull();
-  });
-});
-
 describe('weekOffset', () => {
   it('counts weeks from the week of today, never negative', () => {
     expect(weekOffset('2026-12-14', '2026-12-14', 'mon')).toBe(0);
@@ -71,5 +53,20 @@ describe('weekOffset', () => {
     expect(weekOffset('2026-12-16', '2027-01-11', 'mon')).toBe(4);
     expect(weekOffset('2026-12-14', '2026-12-01', 'mon')).toBe(0);
     expect(weekOffset('2026-12-14', '2026-12-20', 'sun')).toBe(1);
+  });
+});
+
+describe('extraToReach', () => {
+  it('keeps what is listed when the day is already well inside', () => {
+    expect(extraToReach('2026-12-14', '2026-12-20', 0)).toBe(0);
+  });
+  it('grows in whole steps until at least a step lies beyond the day', () => {
+    // 2027-01-30 is 47 days on; 47 + 30 beyond needs 77 - 60 = 17 extra, rounded up to a step.
+    expect(extraToReach('2026-12-14', '2027-01-30', 0)).toBe(30);
+    expect(extraToReach('2026-12-14', '2027-01-30', 60)).toBe(60);
+  });
+  it('never goes back, and stops at the cap', () => {
+    expect(extraToReach('2026-12-14', '2026-12-15', 90)).toBe(90);
+    expect(extraToReach('2026-12-14', '2028-12-12', 0)).toBeLessThanOrEqual(MAX_DAYS);
   });
 });
