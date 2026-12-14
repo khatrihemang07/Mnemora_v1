@@ -17,6 +17,8 @@ A tap on a row of the Todo widget opens the Task sheet over the home screen, wit
 5. The questions' buttons are stacked.
 6. A theme changed while the sheet is open shows at the next opening. An unsaved Edit task draft or half-typed Comment is kept per Task in Android preferences when the sheet is left (Home, a tap on another row, the process being killed) and comes back at that Task's next opening.
 
+**The List name and Move to….** Tapping the List name closes the sheet and opens the app on that List through `WidgetLinks.forList` (`list:‹id›`, or `inbox`), as in the app's sheet. Moving the Task is the ⋯ menu's "Move to…", which opens the same List picker.
+
 **Delete's Undo.** The sheet closes, and the toast moves to a window of its own, no bigger than the bar, over the home screen (`UndoBarActivity`). It takes no permission; an overlay would need "Display over other apps" and a notification would need the notification permission.
 
 ## Considered Options
