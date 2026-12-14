@@ -7,11 +7,14 @@ package com.hemang.mnemora.widget.quickadd
  */
 class CardDock(private var shown: Int) {
     private var target = shown
+    private var seeded = false
 
     /** The insets the layout is placed at. Sliding keeps the card drawn where it was. */
     fun target(next: Int, sliding: Boolean): Float {
         target = next
-        if (!sliding) shown = next
+        // The first real insets say where the card is; a slide cannot be measured against a guess.
+        if (!sliding || !seeded) shown = next
+        seeded = true
         return shift()
     }
 
@@ -39,6 +42,11 @@ class CardReveal {
 
     /** True the first time only: the moment to start the fade. */
     fun reveal(): Boolean = !shown.also { shown = true }
+
+    /** The card closed before it showed: it never shows. */
+    fun cancel() {
+        shown = true
+    }
 
     /** An edge change with no animation: only one that lands the keyboard up is worth showing for. */
     fun jumped(keyboardUp: Boolean): Boolean = keyboardUp && reveal()

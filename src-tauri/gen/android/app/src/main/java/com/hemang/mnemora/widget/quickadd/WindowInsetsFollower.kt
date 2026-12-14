@@ -40,6 +40,7 @@ object WindowInsetsFollower {
 
     fun follow(root: View, listener: EdgesListener) {
         var sliding = false
+        var last = ScreenEdges(0, 0, false)
         fun edges(insets: WindowInsets): ScreenEdges {
             val ime = insets.getInsets(WindowInsets.Type.ime()).bottom
             val bars = insets.getInsets(WindowInsets.Type.systemBars())
@@ -47,7 +48,8 @@ object WindowInsetsFollower {
         }
         root.setOnApplyWindowInsetsListener { _, insets ->
             // While it slides, this one already holds where it will end up.
-            listener.onTarget(edges(insets), sliding)
+            last = edges(insets)
+            listener.onTarget(last, sliding)
             insets
         }
         root.setWindowInsetsAnimationCallback(object : WindowInsetsAnimation.Callback(DISPATCH_MODE_STOP) {
@@ -63,7 +65,8 @@ object WindowInsetsFollower {
 
             override fun onEnd(animation: WindowInsetsAnimation) {
                 sliding = false
-                root.rootWindowInsets?.let { listener.onEnd(edges(it)) }
+                // Always settle: with no insets to read, the last target is where it ended.
+                listener.onEnd(root.rootWindowInsets?.let { edges(it) } ?: last)
             }
         })
     }

@@ -19,14 +19,11 @@
   import { landedIn } from './dates';
   import { quickAddedMessage } from './tasks';
 
-  
-
   // The box reads the Week start and the recognition Preference, even outside Todo's pages.
   followCoreSettings();
 
   let guard = $state({ escape: false });
   let boxRef = $state<ReturnType<typeof CaptureBox> | null>(null);
-
 </script>
 
 {#snippet box(maxHeight: number | null, docked: boolean)}

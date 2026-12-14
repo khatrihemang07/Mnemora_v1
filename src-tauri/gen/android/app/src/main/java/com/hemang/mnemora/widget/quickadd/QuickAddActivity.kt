@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.ActionMode
 import android.view.Gravity
 import android.view.View
@@ -48,6 +49,8 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
     private var edges = ScreenEdges(0, 0, false)
     private val dock = CardDock(shown = 0)
     private val reveal = CardReveal()
+    private var focusedAt = 0L
+    private val revealRunnable = Runnable { revealWhenQuiet() }
     private var busy = false
     private var widgetId = AppWidgetManager.INVALID_APPWIDGET_ID
     private var closing = false
@@ -104,7 +107,7 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
         if (hasFocus && !keyboardShown) {
             keyboardShown = true
             ui.showKeyboard(title.field)
-            revealLater()
+            focusedAt = SystemClock.elapsedRealtime()
         }
     }
 
@@ -140,6 +143,7 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
     }
 
     override fun onDestroy() {
+        root.removeCallbacks(revealRunnable)
         session.close()
         super.onDestroy()
     }
@@ -222,7 +226,9 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
         if (!sliding) edges = target
         // An IME that sends no animation: it jumped here, once, with nothing per frame after it.
         if (!sliding && reveal.jumped(target.keyboardUp)) fadeIn()
-        fitCard(target)
+        // Sized once for the smaller room of where it is and where it goes, so a tall draft never
+        // grows under the status bar as the keyboard hides, and nothing refits per frame.
+        fitCard(if (sliding) ScreenEdges(target.top, maxOf(target.bottom, edges.bottom), target.keyboardUp) else target)
         dateSheet.setEdges(if (sliding) edges else target)
     }
 
@@ -235,6 +241,7 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
     private fun settle(end: ScreenEdges) {
         edges = end
         card.column.translationY = dock.end()
+        fitCard(end)
         dateSheet.setEdges(end)
     }
 
@@ -247,21 +254,29 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
         scrim.alpha = 0f
         card.column.alpha = 0f
         scrim.animate().alpha(1f).setDuration(MOVE_MS)
+        root.postDelayed(revealRunnable, REVEAL_WAIT_MS)
         // The card stays invisible until the keyboard moves ([reveal]); its translationY is the keyboard's alone.
     }
 
     /** The keyboard started moving: fade the card in as it rides. */
     private fun showCard() {
+        if (closing) return
         if (reveal.reveal()) fadeIn()
     }
 
     private fun fadeIn() {
+        if (closing) return
         card.column.animate().alpha(1f).setDuration(MOVE_MS)
     }
 
-    /** No keyboard came (hidden, or an IME that does nothing): show the card where it is. */
-    private fun revealLater() {
-        root.postDelayed({ showCard() }, REVEAL_WAIT_MS)
+    /**
+     * No keyboard came (hidden, or an IME that does nothing): show the card where it is. The wait
+     * counts from when the window got focus, which is when the keyboard is asked for.
+     */
+    private fun revealWhenQuiet() {
+        if (closing) return
+        val waited = if (focusedAt == 0L) 0L else SystemClock.elapsedRealtime() - focusedAt
+        if (waited >= REVEAL_WAIT_MS) showCard() else root.postDelayed(revealRunnable, REVEAL_WAIT_MS - waited)
     }
 
     // --- Drawing -------------------------------------------------------------------------------------
@@ -455,6 +470,8 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
     private fun close() {
         if (closing) return
         closing = true
+        reveal.cancel()
+        root.removeCallbacks(revealRunnable)
         ui.hideKeyboard(title.field)
         scrim.animate().alpha(0f).setDuration(MOVE_MS)
         card.column.animate().alpha(0f).setDuration(MOVE_MS).withEndAction {
