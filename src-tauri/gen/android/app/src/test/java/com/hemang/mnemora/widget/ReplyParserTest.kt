@@ -67,9 +67,9 @@ class ReplyParserTest {
     @Test
     fun readsAnEmptyState() {
         val json = """{"ok":{"view":"today","app_theme":"","title":"Today","groups":[],
-            "empty":{"title":"Nothing due today","line":"Next: Dentist, tomorrow 11:00"}}}"""
+            "empty":{"title":"No tasks","line":"Next: Dentist, tomorrow 11:00"}}}"""
         val snapshot = (ReplyParser.parse(json) as Reply.Ok).snapshot
-        assertEquals(EmptyState("Nothing due today", "Next: Dentist, tomorrow 11:00"), snapshot.empty)
+        assertEquals(EmptyState("No tasks", "Next: Dentist, tomorrow 11:00"), snapshot.empty)
         assertNull(snapshot.appTheme)
     }
 
