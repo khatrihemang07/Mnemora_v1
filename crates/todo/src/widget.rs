@@ -139,6 +139,8 @@ pub struct WidgetGroup {
     pub heading: Option<String>,
     /// Red for Overdue.
     pub tone: Tone,
+    /// The heading carries the red "Reschedule" link: the Overdue group of Today and Upcoming.
+    pub reschedule: bool,
     /// Its Tasks, in the app's order.
     pub rows: Vec<WidgetRow>,
 }
@@ -344,6 +346,7 @@ fn overdue_group(rows: Vec<WidgetRow>) -> Option<WidgetGroup> {
     (!rows.is_empty()).then(|| WidgetGroup {
         heading: Some("Overdue".to_owned()),
         tone: Tone::Overdue,
+        reschedule: true,
         rows,
     })
 }
@@ -365,6 +368,7 @@ fn today_snapshot(conn: &Connection, cx: &Context<'_>) -> AppResult<WidgetSnapsh
         groups.push(WidgetGroup {
             heading: Some("Today".to_owned()),
             tone: Tone::Normal,
+            reschedule: false,
             rows: due,
         });
     }
@@ -394,6 +398,7 @@ fn upcoming_snapshot(conn: &Connection, cx: &Context<'_>) -> AppResult<WidgetSna
     groups.extend(days.iter().map(|(date, tasks)| WidgetGroup {
         heading: Some(day_heading(date, &cx.local.today)),
         tone: Tone::Normal,
+        reschedule: false,
         rows: tasks.iter().map(|t| cx.row(t, true, true)).collect(),
     }));
     Ok(finish("Upcoming".to_owned(), groups, None))
@@ -481,6 +486,7 @@ impl Context<'_> {
         WidgetGroup {
             heading,
             tone,
+            reschedule: false,
             rows: group
                 .tasks
                 .iter()

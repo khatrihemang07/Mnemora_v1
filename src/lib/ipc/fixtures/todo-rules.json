@@ -2074,6 +2074,26 @@
     },
     {
       "rule": "overdue.reschedule",
+      "name": "a time alone dates every Task today when it is still ahead",
+      "steps": [
+        {
+          "op": "create",
+          "title": "A",
+          "date": "2026-10-19",
+          "today": "2026-10-10",
+          "now": "09:00"
+        },
+        {
+          "op": "move_overdue",
+          "time": "18:00"
+        }
+      ],
+      "expect": {
+        "dues": [["A", "2026-10-21", "18:00"]]
+      }
+    },
+    {
+      "rule": "overdue.reschedule",
       "name": "No date clears the date, time and Repeat of every Overdue Task",
       "steps": [
         {

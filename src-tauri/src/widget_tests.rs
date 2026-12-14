@@ -269,6 +269,9 @@ fn today_shows_overdue_then_today_in_the_apps_order_with_done_hidden() {
     assert_eq!(headings(&snap), ["Overdue", "Today"]);
     assert_eq!(snap["groups"][0]["tone"], "overdue");
     assert_eq!(snap["groups"][1]["tone"], "normal");
+    // Only the Overdue heading carries the red Reschedule link.
+    assert_eq!(snap["groups"][0]["reschedule"], true);
+    assert_eq!(snap["groups"][1]["reschedule"], false);
     assert_eq!(snap["empty"], Value::Null);
     // Overdue: oldest date first, each naming the day it was due, and its time.
     assert_eq!(
@@ -663,6 +666,8 @@ fn upcoming_is_overdue_then_today_and_each_of_the_next_seven_days_empty_or_not()
     assert_eq!(headings(&snap), expected);
     assert_eq!(snap["groups"][0]["tone"], "overdue");
     assert_eq!(snap["groups"][1]["tone"], "normal");
+    assert_eq!(snap["groups"][0]["reschedule"], true);
+    assert_eq!(snap["groups"][1]["reschedule"], false);
     assert_eq!(rows(&snap["groups"][0]), [("Late".into(), "19 Oct".into())]);
     // The heading says the day, so a row has at most its time.
     assert_eq!(
@@ -748,6 +753,13 @@ fn inbox_has_a_second_group_of_undated_tasks_in_lists() {
     let snap = view(&phone.bridge(), "inbox");
 
     assert_eq!(snap["title"], "Inbox");
+    assert!(
+        snap["groups"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|g| g["reschedule"] == false)
+    );
     assert_eq!(
         all_headings(&snap),
         [Value::Null, json!("No date, in a List")]
@@ -2708,4 +2720,54 @@ fn a_title_over_the_limit_is_said_by_parse_and_refused_by_add_with_no_new_list()
     );
     assert_eq!(lists(&conn), before);
     let _ = &mut conn;
+}
+
+#[test]
+fn reschedule_moves_every_overdue_task_and_says_where() {
+    let (phone, mut conn) = Phone::migrated();
+    add(
+        &mut conn,
+        "Late",
+        Some("2026-10-19"),
+        Some("08:00"),
+        None,
+        None,
+    );
+    add(&mut conn, "Later", Some("2026-10-20"), None, None, None);
+    let reply = call(
+        &phone.bridge(),
+        &json!({ "method": "reschedule", "date": "2026-12-15", "time": null, "repeat": null,
+                 "local": at_json(TODAY) }),
+    );
+    assert_eq!(reply["ok"]["moved"], 2, "{reply}");
+    assert_eq!(reply["ok"]["message"], "Scheduled for Tue 15 Dec.");
+    let snap = view(&phone.bridge(), "today");
+    assert_eq!(snap["empty"]["title"], "Nothing due today");
+}
+
+#[test]
+fn reschedule_without_a_date_clears_them_and_says_so() {
+    let (phone, mut conn) = Phone::migrated();
+    add(&mut conn, "Late", Some("2026-10-19"), None, None, None);
+    let reply = call(
+        &phone.bridge(),
+        &json!({ "method": "reschedule", "date": null, "time": null, "repeat": null,
+                 "local": at_json(TODAY) }),
+    );
+    assert_eq!(reply["ok"]["moved"], 1, "{reply}");
+    assert_eq!(reply["ok"]["message"], "Date removed.");
+}
+
+#[test]
+fn reschedule_to_a_past_day_is_refused_and_moves_nothing() {
+    let (phone, mut conn) = Phone::migrated();
+    add(&mut conn, "Late", Some("2026-10-19"), None, None, None);
+    let reply = call(
+        &phone.bridge(),
+        &json!({ "method": "reschedule", "date": "2026-10-20", "time": null, "repeat": null,
+                 "local": at_json(TODAY) }),
+    );
+    assert_eq!(reply["err"]["code"], "validation", "{reply}");
+    let snap = view(&phone.bridge(), "today");
+    assert_eq!(snap["groups"][0]["heading"], "Overdue");
 }

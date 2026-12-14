@@ -999,25 +999,18 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
         }
         case 'todo_tasks_move_overdue': {
           const local = a.local as LocalNow;
-          const date = (a.date as string | null) ?? null;
-          const time = (a.time as string | null) ?? null;
-          if (time !== null && !isTime(time)) throw fail('validation', 'Not a valid time');
-          const repeat = a.repeat ? checkRule(a.repeat as RepeatRule) : null;
-          checkClock(local);
-          if (date === null) {
-            if (time !== null || repeat !== null) {
-              throw fail('validation', 'A time or Repeat needs a date');
-            }
-          } else {
-            if (epochDay(date) === null) throw fail('validation', 'Not a valid date');
-            if (date < local.today) throw fail('validation', 'That date is in the past');
-          }
+          const [date, time, rule] = settleWhen(
+            (a.date as string | null) ?? null,
+            (a.time as string | null) ?? null,
+            (a.repeat as RepeatRule | null) ?? null,
+            local,
+          );
           let moved = 0;
           for (const task of openDated().filter((t) => (t.due_date as string) < local.today)) {
             const changed =
               date === null
                 ? applyWhen(task, null, null, null, false)
-                : applyWhen(task, date, time ?? task.due_time, repeat ?? ruleOf(task), false);
+                : applyWhen(task, date, time ?? task.due_time, rule ?? ruleOf(task), false);
             if (changed) moved += 1;
           }
           return moved;

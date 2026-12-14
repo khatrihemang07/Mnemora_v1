@@ -4,9 +4,9 @@ use mnemora_core::changelog::{self, Mark, Source};
 use mnemora_core::error::AppError;
 use mnemora_todo::{
     AllView, Comment, Completion, DayCount, DeleteChoice, DoneView, DueChange, GroupBy, GroupKey,
-    InboxView, ListDeletion, ListView, LocalNow, NewTaskDetails, NewWhen, ParseRequest,
-    Reschedule, Parsed, QuickEdit, RepeatRule, SidebarView, Task, TaskSearchResults, TaskSort,
-    TodayView, TodoCounts, TodoList, UpcomingView,
+    InboxView, ListDeletion, ListView, LocalNow, NewTaskDetails, NewWhen, ParseRequest, Parsed,
+    QuickEdit, RepeatRule, Reschedule, SidebarView, Task, TaskSearchResults, TaskSort, TodayView,
+    TodoCounts, TodoList, UpcomingView,
 };
 use tauri::State;
 

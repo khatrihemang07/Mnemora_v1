@@ -32,7 +32,7 @@ const MONTHS: [&str; 12] = [
 const WEEKDAYS: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 /// `Thu 22 Oct` for a `YYYY-MM-DD` date; anything else as it is.
-fn day_text(date: &str) -> String {
+pub(crate) fn day_text(date: &str) -> String {
     let (Some(epoch), Ok(month), Ok(day)) = (
         epoch_day(date),
         date.get(5..7).unwrap_or("").parse::<usize>(),

@@ -86,7 +86,7 @@ pub use reorder::{reorder_list, reorder_task};
 pub use repeat::{Completion, DoneDay, DoneView, done, skip_task};
 pub use schedule::{
     DayCount, DueChange, Reschedule, TodayView, TodoCounts, UpcomingView, counts, day_counts,
-    move_overdue, restore_when, set_when, today, upcoming,
+    move_overdue, rescheduled_message, restore_when, set_when, today, upcoming,
 };
 pub use search::{SnippetSource, TaskHit, TaskSearchResults, search};
 pub use service::{complete_task, create_task, inbox, move_task, reopen_task};

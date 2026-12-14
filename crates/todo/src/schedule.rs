@@ -256,7 +256,8 @@ pub fn restore_when(conn: &mut Connection, changes: &[DueChange]) -> AppResult<V
 /// What Reschedule sets on every Overdue Task.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Reschedule<'a> {
-    /// The new Due date (today or later); `None` clears the date, time and Repeat (No date).
+    /// The new Due date (today or later); `None` with no time or Repeat clears the date, time and
+    /// Repeat (No date).
     pub date: Option<&'a str>,
     /// A time for every Task; `None` leaves each Task's own time.
     pub time: Option<&'a str>,
@@ -265,35 +266,36 @@ pub struct Reschedule<'a> {
 }
 
 /// Reschedules every Overdue Task (see [`Reschedule`]) in one transaction, logging each change.
-/// Returns how many Tasks were moved; nothing overdue moves nothing. A past date is refused, and
-/// a time or Repeat needs a date.
+/// Returns how many Tasks changed; nothing overdue changes nothing. A pick is settled as for one
+/// Task (`settle_when`): a past date is refused, a time or Repeat without a date is dated.
 pub fn move_overdue(conn: &mut Connection, to: Reschedule<'_>, local: &LocalNow) -> AppResult<u32> {
-    local.check()?;
-    let time = to.time.map(validate_time).transpose()?;
-    let rule = to.repeat.map(RepeatRule::check).transpose()?;
-    match to.date {
-        Some(date) => validate_pickable(date, &local.today)?,
-        None if time.is_some() || rule.is_some() => {
-            return Err(TodoError::Validation("A time or Repeat needs a date").into());
-        }
-        None => {}
-    }
+    let (date, time, rule) = settle_when(to.date, to.time, to.repeat, local)?;
     let tx = conn.transaction()?;
     let mut moved = 0;
     for mut task in repo::overdue(&tx, &local.today)? {
-        let (time, rule) = match to.date {
-            Some(_) => (
-                time.map(str::to_owned).or_else(|| task.due_time.clone()),
+        let (time, rule) = if date.is_some() {
+            (
+                time.clone().or_else(|| task.due_time.clone()),
                 rule.or(stored_rule(&task)?),
-            ),
-            None => (None, None),
+            )
+        } else {
+            (None, None)
         };
-        if apply(&tx, &mut task, to.date.map(str::to_owned), time, rule, false)? {
+        if apply(&tx, &mut task, date.clone(), time, rule, false)? {
             moved += 1;
         }
     }
     tx.commit()?;
     Ok(moved)
+}
+
+/// The toast after Reschedule: `Scheduled for Tue 15 Dec.`, or `Date removed.` for No date. The
+/// app's `rescheduledMessage` says the same.
+pub fn rescheduled_message(date: Option<&str>) -> String {
+    date.map_or_else(
+        || "Date removed.".to_owned(),
+        |d| format!("Scheduled for {}.", crate::history::day_text(d)),
+    )
 }
 
 /// The group of Tasks that are late, which only reorders: Overdue never takes a past date.
