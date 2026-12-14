@@ -243,7 +243,7 @@
   }
 
   const card =
-    'flex min-h-13 w-full cursor-pointer items-center gap-4 rounded-md border border-line bg-surface-2 px-4 text-left text-md shadow-card transition-colors duration-(--dur) ease-out active:bg-active';
+    'flex min-h-13 w-full cursor-pointer items-center gap-4 rounded-md border border-line px-4 text-left text-md shadow-card transition-colors duration-(--dur) ease-out active:bg-active';
 </script>
 
 <!-- A footer row: the whole card opens its choices; the chip's × is a button of its own on top of it. The ×
@@ -370,7 +370,7 @@
           type="button"
           onclick={() => pickDay(q.date)}
           aria-pressed={q.key === 'none' ? cleared : undefined}
-          class="{card} font-semibold {q.key === 'none' && cleared ? 'bg-active' : ''}"
+          class="{card} font-semibold {q.key === 'none' && cleared ? 'bg-active' : 'bg-surface-2'}"
         >
           <Icon class="size-6 shrink-0 {QUICK_TONES[q.key]}" />
           <span>{q.label}</span>
