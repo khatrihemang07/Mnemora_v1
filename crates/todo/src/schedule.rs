@@ -19,9 +19,7 @@ use crate::repeat::rule_of;
 use crate::repo;
 use crate::service::record_at;
 use crate::task::{Task, TaskState};
-use crate::when::{
-    LocalNow, add_days, resolve_when, validate_date, validate_pickable, validate_time,
-};
+use crate::when::{LocalNow, add_days, resolve_when, validate_date, validate_time};
 
 /// Today: what is late, what is due, and what is already done.
 #[derive(Debug, Clone, PartialEq, Serialize, Type)]
