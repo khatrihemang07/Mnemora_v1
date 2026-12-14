@@ -45,22 +45,21 @@
 </svg>
 
 <style>
+  /* Mixes run in oklab: in oklch an achromatic base (white, ink) makes the hue sweep and turns teal lavender. */
   .art {
     --paper: light-dark(var(--surface), var(--ink));
-    --cream: color-mix(in oklch, var(--warning) 14%, var(--paper));
-    --sage: color-mix(in oklch, var(--hue-todo) 32%, var(--paper));
-    --sage-deep: color-mix(in oklch, var(--hue-todo) 55%, light-dark(var(--surface-2), var(--muted)));
-    --edge: color-mix(in oklch, var(--ink) 22%, transparent);
+    --cream: color-mix(in oklab, var(--warning) 14%, var(--paper));
+    --sage: color-mix(in oklab, var(--hue-todo) 30%, var(--cream));
+    --sage-deep: color-mix(in oklab, var(--hue-todo) 55%, light-dark(var(--surface-2), var(--muted)));
+    --edge: color-mix(in oklab, var(--ink) 16%, var(--cream));
   }
   .mug {
     fill: var(--cream);
     stroke: var(--edge);
-    stroke-width: 1.5;
+    stroke-width: 1;
   }
   .mug-rim {
-    fill: color-mix(in oklch, var(--cream) 80%, var(--ink));
-    stroke: var(--edge);
-    stroke-width: 1.5;
+    fill: color-mix(in oklab, var(--cream) 92%, var(--ink));
   }
   .handle {
     fill: none;
@@ -70,15 +69,13 @@
   }
   .vase {
     fill: var(--sage);
-    stroke: var(--edge);
-    stroke-width: 1.5;
   }
   .vase-rim {
-    fill: color-mix(in oklch, var(--sage) 75%, var(--ink));
+    fill: color-mix(in oklab, var(--sage) 88%, var(--ink));
   }
   .vase-line {
     fill: none;
-    stroke: color-mix(in oklch, var(--paper) 55%, transparent);
+    stroke: color-mix(in oklab, var(--paper) 55%, var(--sage));
     stroke-width: 2;
     stroke-linecap: round;
   }
@@ -86,7 +83,7 @@
     fill: var(--sage-deep);
   }
   .leaf-back {
-    fill: color-mix(in oklch, var(--sage-deep) 70%, var(--paper));
+    fill: color-mix(in oklab, var(--sage-deep) 70%, var(--cream));
   }
   .stem {
     fill: none;
@@ -95,8 +92,8 @@
     stroke-linecap: round;
   }
   .steam {
-    fill: color-mix(in oklch, var(--hue-todo) 22%, var(--muted));
-    opacity: 0.6;
+    fill: var(--sage-deep);
+    opacity: 0.5;
   }
   .berry-yellow {
     fill: var(--warning);
@@ -104,14 +101,15 @@
   .berry-red {
     fill: var(--hue-journal);
   }
+  /* Dark ink on the cream mug in light themes, the dark surface in dark ones: about 4:1 either way. */
   .face {
     fill: none;
-    stroke: color-mix(in oklch, var(--ink) 60%, var(--cream));
+    stroke: color-mix(in oklab, light-dark(var(--ink), var(--surface)) 78%, var(--cream));
     stroke-width: 2;
     stroke-linecap: round;
   }
   .tick-dot {
-    fill: color-mix(in oklch, var(--ink) 18%, transparent);
+    fill: color-mix(in oklab, var(--ink) 18%, transparent);
   }
   .tick {
     fill: none;
