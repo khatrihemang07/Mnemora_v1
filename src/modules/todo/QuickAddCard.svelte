@@ -4,21 +4,18 @@
   tap on it, Android Back or a swipe down on the card closes it, each asking first through `canClose`
   when there is a draft. Putting the keyboard away keeps the card: it goes to the bottom of the screen
   with its draft, so the first Back hides the keyboard (Android takes it) and the second closes. After
-  an add the host calls `announce`, and a bar under the card says where the Task went, until the next
-  keystroke or a few seconds. The card slides up and fades in as the keyboard rises, and out again on
-  close. `children` gets the tallest the title field may grow, 40% of the screen above the keyboard
+  an add the card stays where it is and only clears (the capture box empties, the keyboard stays up):
+  nothing is announced. The card fades in and out and never slides of its own, so it only ever moves
+  with the keyboard. `children` gets the tallest the title field may grow, 40% of the screen above the keyboard
   (quick-add-card.ts), so the card never covers the status bar and the buttons stay visible.
 -->
 <script lang="ts">
   import { type Snippet, untrack } from 'svelte';
-  import { slide } from 'svelte/transition';
   import { keyboard } from '../../lib/keyboard.svelte';
   import { closeOnBack } from '../../lib/router/back-button.svelte';
-  import ActionBar from '../../lib/ui/ActionBar.svelte';
   import { prefersReducedMotion } from '../../lib/ui/reduced-motion';
   import { createVelocity } from '../../lib/ui/sheet-drag';
   import { openSheets } from '../../lib/ui/sheet-open.svelte';
-  import { IMPORTANT_MS } from '../../lib/ui/toast';
   import { cardDropDelayMs, cardMaxHeight, cardPosition, SETTLE_MS, swipeCloses } from './quick-add-card';
 
   interface Props {
@@ -94,28 +91,6 @@
 
   closeOnBack(() => true, () => void requestClose());
 
-  interface Added {
-    message: string;
-    onshow: () => void;
-  }
-  // A new object per add, so each one restarts the bar's time. It is kept while the bar leaves.
-  let added = $state.raw<Added | null>(null);
-  let barUp = $state(false);
-  $effect(() => {
-    if (!barUp || !added) return;
-    const timer = setTimeout(() => (barUp = false), IMPORTANT_MS);
-    return () => clearTimeout(timer);
-  });
-
-  /** Shows the bar under the card: what just happened, with Show (which closes the card first). */
-  export function announce(message: string, onshow: () => void) {
-    added = { message, onshow };
-    barUp = true;
-  }
-  async function show(then: () => void) {
-    if (await requestClose()) then();
-  }
-
   // A touch on the card's own padding must not take focus from the title: the keyboard would go.
   function keepFocus(e: Event) {
     if (!(e.target instanceof Element && e.target.closest('textarea, input, button, a, [role="menuitem"], [role="option"]'))) e.preventDefault();
@@ -178,12 +153,11 @@
     bind:this={card}
     onpointerdown={keepFocus}
     onmousedown={keepFocus}
-    oninput={() => (barUp = false)}
     {ontouchstart}
     ontouchend={ontouchend}
     ontouchcancel={ontouchend}
     style:bottom={position.bottom}
-    style:transform="translateY({shown ? dragY : 60}px)"
+    style:transform="translateY({shown ? dragY : 0}px)"
     style:opacity={shown ? Math.max(0, 1 - dragY / 240) : 0}
     style:transition={dragging
       ? 'none'
@@ -193,10 +167,5 @@
     <div class="rounded-lg bg-pop shadow-pop">
       {@render children(maxHeight)}
     </div>
-    {#if barUp && added}
-      <div class="py-1.5" transition:slide={{ duration: ms() }}>
-        <ActionBar message={added.message} action="Show" onaction={() => added && void show(added.onshow)} />
-      </div>
-    {/if}
   </div>
 </div>
