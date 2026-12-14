@@ -533,7 +533,7 @@ fn an_empty_today_says_what_comes_next() {
     assert_eq!(snap["groups"], json!([]));
     assert_eq!(
         snap["empty"],
-        json!({ "title": "Nothing due today", "line": "Next: Dentist, tomorrow 11:00" })
+        json!({ "title": "No tasks", "line": "Next: Dentist, tomorrow 11:00" })
     );
 }
 
@@ -544,7 +544,7 @@ fn an_empty_today_with_nothing_ahead_says_so() {
     let snap = snapshot(&phone.bridge(), TODAY, "14:05");
     assert_eq!(
         snap["empty"],
-        json!({ "title": "Nothing due today", "line": "Nothing coming up" })
+        json!({ "title": "No tasks", "line": "Anything to add?" })
     );
 }
 
@@ -2807,7 +2807,7 @@ fn reschedule_moves_every_overdue_task_and_says_where() {
     assert_eq!(reply["ok"]["moved"], 2, "{reply}");
     assert_eq!(reply["ok"]["message"], "Scheduled for Tue 15 Dec.");
     let snap = view(&phone.bridge(), "today");
-    assert_eq!(snap["empty"]["title"], "Nothing due today");
+    assert_eq!(snap["empty"]["title"], "No tasks");
 }
 
 #[test]

@@ -4,6 +4,7 @@
   Phone: renders a large title at the top of the content.
   An optional `icon` (with its Module `hue`) is drawn before the title on both. An optional `heading`
   snippet replaces icon and title with the page's own (a List's emoji and click-to-rename title).
+  An optional `back` ({label, onclick}) draws a ← before the title (phone here, the top bar on desktop).
   `moduleActions` asks the desktop top bar to also show the buttons other Modules offer ("New entry"
   and "New task"); a phone has no top bar, so it ignores it.
   On a phone a bar the page pinned (`slot.phoneBar`, Todo's view segments) follows the title row. A
@@ -12,7 +13,9 @@
 -->
 <script lang="ts">
   import type { Component, Snippet } from 'svelte';
+  import ArrowLeft from '~icons/lucide/arrow-left';
   import EnvBadge from './EnvBadge.svelte';
+  import IconButton from './IconButton.svelte';
   import { viewport } from '../viewport.svelte';
   import { usePageSlot } from '../router/page-slot.svelte';
   import { pageHeader } from './page-header.svelte';
@@ -26,6 +29,7 @@
     actions,
     heading,
     moduleActions,
+    back,
   }: {
     title: string;
     icon?: Component<{ class?: string }>;
@@ -33,17 +37,21 @@
     actions?: Snippet;
     heading?: Snippet;
     moduleActions?: true;
+    back?: { label: string; onclick: () => void };
   } = $props();
 
   $effect(() => {
     if (viewport.isPhone || !slot.active) return;
-    return pageHeader.set({ title, icon: Icon, hue, actions, heading, moduleActions });
+    return pageHeader.set({ title, icon: Icon, hue, actions, heading, moduleActions, back });
   });
 </script>
 
 {#if viewport.isPhone}
   <div class="mb-3 flex items-center justify-between gap-3">
     <div class="flex min-w-0 items-center gap-2">
+      {#if back}
+        <IconButton icon={ArrowLeft} label={back.label} class="-ml-2 size-11 shrink-0" onclick={back.onclick} />
+      {/if}
       {#if heading}
         {@render heading()}
       {:else}

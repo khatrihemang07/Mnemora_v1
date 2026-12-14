@@ -35,6 +35,12 @@ class WidgetLinksTest {
     }
 
     @Test
+    fun aListLinkOpensThatListAndANoListTaskOpensTheInbox() {
+        assertEquals("mnemora://todo?view=list:01HZ", WidgetLinks.forList("01HZ"))
+        assertEquals("mnemora://todo?view=inbox", WidgetLinks.forList(null))
+    }
+
+    @Test
     fun onlyTodoLinksAreAccepted() {
         assertTrue(WidgetLinks.isLink("mnemora://todo"))
         assertFalse(WidgetLinks.isLink("mnemora://todox?view=today"))

@@ -14,6 +14,7 @@
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import { canDrag, GROUP_OPTIONS, GROUP_PREF_KEYS, INBOX_SORT_PREF } from './arrange';
   import { todoClock } from './clock.svelte';
+  import { todoNav } from './nav.svelte';
   import TodoActions from './TodoActions.svelte';
   import { inboxQuery, savePreference } from './queries';
   import { useSidebar } from './sidebar.svelte';
@@ -32,7 +33,7 @@
   );
 </script>
 
-<PageHeader title="Inbox" icon={VIEW_ICONS.inbox} hue="--hue-todo" moduleActions>
+<PageHeader title="Inbox" icon={VIEW_ICONS.inbox} hue="--hue-todo" moduleActions back={todoNav.backControl}>
   {#snippet actions()}<TodoActions />{/snippet}
 </PageHeader>
 <div class="page-column">

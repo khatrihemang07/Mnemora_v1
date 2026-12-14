@@ -375,10 +375,10 @@ fn today_snapshot(conn: &Connection, cx: &Context<'_>) -> AppResult<WidgetSnapsh
     let empty = if groups.is_empty() {
         let line = match counts(conn, cx.local)?.next {
             Some(next) => next_line(&next, cx),
-            None => "Nothing coming up".to_owned(),
+            None => "Anything to add?".to_owned(),
         };
         Some(EmptyState {
-            title: "Nothing due today".to_owned(),
+            title: "No tasks".to_owned(),
             line,
         })
     } else {

@@ -25,6 +25,9 @@ object WidgetLinks {
         return link.toString()
     }
 
+    /** The link that opens a List's page: `list:‹id›`, or `inbox` for a Task with no List. */
+    fun forList(listId: String?): String = build(if (listId == null) "inbox" else "list:$listId")
+
     fun isLink(url: String?): Boolean = url != null && (url == PREFIX || url.startsWith("$PREFIX?"))
 
     /** Percent-encodes [text] for a query value; spaces are %20, and [keep] stays as it is. */

@@ -120,7 +120,7 @@
   {/if}
 {/snippet}
 
-<PageHeader title={list?.name ?? 'List'} {heading} moduleActions>
+<PageHeader title={list?.name ?? 'List'} {heading} moduleActions back={todoNav.backControl}>
   {#snippet actions()}<TodoActions />{/snippet}
 </PageHeader>
 <EmojiPicker spellcheck={spellcheck.on} bind:open={emojiOpen} anchor={emojiButton} value={list?.emoji ?? null} onpick={pickEmoji} />

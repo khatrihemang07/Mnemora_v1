@@ -19,6 +19,7 @@
   import { isMac, shortcutLabel } from '../lib/platform';
   import { appInfoQuery } from '../lib/settings/queries';
   import CommandPalette from '../lib/ui/CommandPalette.svelte';
+  import ArrowLeft from '~icons/lucide/arrow-left';
   import IconButton from '../lib/ui/IconButton.svelte';
   import Kbd from '../lib/ui/Kbd.svelte';
   import { pageHeader } from '../lib/ui/page-header.svelte';
@@ -144,6 +145,14 @@
                   onclick={() => shell.toggleSidebar()}
                 />
               </div>
+              {#if pageHeader.current?.back}
+                <IconButton
+                  icon={ArrowLeft}
+                  label={pageHeader.current.back.label}
+                  class="ml-1"
+                  onclick={pageHeader.current.back.onclick}
+                />
+              {/if}
               {#if pageHeader.current?.heading}
                 <div class="ml-2 flex min-w-0 items-center gap-2">{@render pageHeader.current?.heading?.()}</div>
               {:else if pageHeader.current}

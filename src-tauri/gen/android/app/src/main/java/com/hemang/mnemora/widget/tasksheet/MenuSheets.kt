@@ -10,6 +10,7 @@ import com.hemang.mnemora.widget.quickadd.datesheet.sheetHeading
 /** What the ⋯ menu's rows do. */
 interface MenuActions {
     fun edit()
+    fun moveToList()
     fun completeOne()
     fun skip()
     fun stopRepeating()
@@ -37,6 +38,7 @@ class MenuSheets(private val layers: SheetLayers, private val actions: MenuActio
             content.addView(SheetKit.muted(ui, menu.created, 14f).apply { setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(16)) })
             content.addView(SheetKit.hairline(ui))
             row(R.drawable.qa_pencil, text(R.string.widget_sheet_edit_task)) { actions.edit() }
+            row(R.drawable.qa_folder_input, text(R.string.widget_sheet_move_to)) { actions.moveToList() }
             if (menu.repeating && data.isOpen) {
                 content.addView(SheetKit.hairline(ui))
                 content.addView(
