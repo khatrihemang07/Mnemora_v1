@@ -28,6 +28,27 @@ class WidgetRequestsTest {
     }
 
     @Test
+    fun rescheduleSendsThePickAndTheClock() {
+        val repeat = """{"freq":"day","every":3,"mode":"fixed"}"""
+        val json = JSONObject(
+            WidgetRequests.reschedule("2026-12-15", "09:30", repeat, ms("2026-10-21T09:00:00Z"), ZoneId.of("UTC")),
+        )
+        assertEquals("reschedule", json.getString("method"))
+        assertEquals("2026-12-15", json.getString("date"))
+        assertEquals("09:30", json.getString("time"))
+        assertEquals(3, json.getJSONObject("repeat").getInt("every"))
+        assertEquals("2026-10-21", json.getJSONObject("local").getString("today"))
+    }
+
+    @Test
+    fun rescheduleWithNoDateSendsNulls() {
+        val json = JSONObject(WidgetRequests.reschedule(null, null, null, ms("2026-10-21T09:00:00Z"), ZoneId.of("UTC")))
+        assertTrue(json.isNull("date"))
+        assertTrue(json.isNull("time"))
+        assertTrue(json.isNull("repeat"))
+    }
+
+    @Test
     fun snapshotRequestNamesTheMethodAndView() {
         val json = JSONObject(WidgetRequests.snapshot("today", ms("2026-10-21T09:00:00Z"), ZoneId.of("UTC")))
         assertEquals("snapshot", json.getString("method"))

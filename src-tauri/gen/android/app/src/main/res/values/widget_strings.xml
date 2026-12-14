@@ -80,6 +80,9 @@
     <string name="widget_quick_add_discard">Discard</string>
     <string name="widget_quick_add_kept">\u201C%1$s\u201D kept as text</string>
     <string name="widget_date_title">Date</string>
+    <!-- The red link at the end of the Overdue heading: moves every Overdue Task. -->
+    <string name="widget_reschedule">Reschedule</string>
+    <string name="widget_reschedule_failed">Couldn\'t reschedule the Tasks</string>
     <string name="widget_date_hint">Type a date: tomorrow, fri, 15 jan</string>
     <string name="widget_date_add_time">Add time</string>
     <string name="widget_date_remove_time">Remove the time</string>

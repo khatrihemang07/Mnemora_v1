@@ -81,6 +81,19 @@ class ReplyParserTest {
     }
 
     @Test
+    fun onlyTheOverdueHeadingCarriesTheRescheduleLink() {
+        val json = """{"ok":{"view":"today","app_theme":null,"title":"Today","empty":null,
+            "groups":[{"heading":"Overdue","tone":"overdue","reschedule":true,"rows":[]},
+                      {"heading":"Today","tone":"normal","reschedule":false,"rows":[]},
+                      {"heading":"Inbox","tone":"normal","rows":[]}]}}"""
+        val groups = (ReplyParser.parse(json) as Reply.Ok).snapshot.groups
+        assertTrue(groups[0].reschedule)
+        assertFalse(groups[1].reschedule)
+        // A snapshot from before the link existed has no flag.
+        assertFalse(groups[2].reschedule)
+    }
+
+    @Test
     fun readsTheStatuses() {
         assertEquals(Reply.NotSetUp, ReplyParser.parse("""{"status":"not_set_up"}"""))
         assertEquals(Reply.NeedsUpdate, ReplyParser.parse("""{"status":"needs_update"}"""))

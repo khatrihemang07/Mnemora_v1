@@ -24,6 +24,19 @@ class RowItemsTest {
     }
 
     @Test
+    fun theOverdueHeadingKeepsItsRescheduleLinkAndOtherHeadingsHaveNone() {
+        val items = RowItems.flatten(
+            "today",
+            listOf(
+                Group("Overdue", Tone.OVERDUE, listOf(row("a")), reschedule = true),
+                Group("Today", Tone.NORMAL, listOf(row("b"))),
+            ),
+        )
+        assertEquals(Item.Heading("Overdue", Tone.OVERDUE, dimmed = false, reschedule = true), items[0])
+        assertEquals(Item.Heading("Today", Tone.NORMAL, dimmed = false), items[2])
+    }
+
+    @Test
     fun anEmptyDaysHeadingIsDimmed() {
         val items = RowItems.flatten("upcoming", listOf(Group("Monday, 14 Dec", Tone.NORMAL, emptyList())))
         assertEquals(listOf<Item>(Item.Heading("Monday, 14 Dec", Tone.NORMAL, dimmed = true)), items)

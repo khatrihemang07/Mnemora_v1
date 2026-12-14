@@ -58,7 +58,7 @@ class WidgetRows(
         .putExtra(WidgetActionReceiver.EXTRA_TASK_ID, task)
         .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
 
-    private fun group(text: String, color: Shade.() -> Int, tap: Intent): RemoteViews {
+    private fun group(text: String, color: Shade.() -> Int, tap: Intent, action: Intent? = null): RemoteViews {
         val views = RemoteViews(context.packageName, edge.group)
         views.setTextViewText(R.id.group_title, text)
         size(views, R.id.group_title, HEADING_SP)
@@ -71,6 +71,14 @@ class WidgetRows(
         show(views, R.id.divider, !config.compact)
         colors.tint(views, R.id.divider, "setBackgroundTintList") { palette.divider(config.opacity) }
         views.setOnClickFillInIntent(R.id.group_title, tap)
+        // Every line sets the link too: a recycled view may still show another heading's.
+        show(views, R.id.group_action, action != null)
+        if (action != null) {
+            views.setTextViewText(R.id.group_action, context.getString(R.string.widget_reschedule))
+            size(views, R.id.group_action, HEADING_SP)
+            colors.text(views, R.id.group_action) { palette.danger }
+            views.setOnClickFillInIntent(R.id.group_action, action)
+        }
         return views
     }
 
@@ -84,7 +92,11 @@ class WidgetRows(
             }
         },
         fill(WidgetActionReceiver.KIND_NONE),
+        if (line.reschedule) rescheduleFill() else null,
     )
+
+    private fun rescheduleFill() = fill(WidgetActionReceiver.KIND_RESCHEDULE)
+        .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
 
     /** "+N more · Open Mnemora": the end of a list that was cut; a tap opens the view in the app. */
     private fun more(line: Item.More): RemoteViews =

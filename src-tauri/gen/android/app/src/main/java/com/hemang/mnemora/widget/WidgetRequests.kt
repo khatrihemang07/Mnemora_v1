@@ -41,4 +41,17 @@ object WidgetRequests {
             .put("tick_steps", tickSteps ?: JSONObject.NULL)
             .put("local", local(epochMs, zone))
             .toString()
+
+    /**
+     * Reschedule: every Overdue Task to the Date sheet's pick. A null date clears them; a time or
+     * Repeat applies to all, otherwise each keeps its own. [repeat] is the Repeat's JSON.
+     */
+    fun reschedule(date: String?, time: String?, repeat: String?, epochMs: Long, zone: ZoneId): String =
+        JSONObject()
+            .put("method", "reschedule")
+            .put("date", date ?: JSONObject.NULL)
+            .put("time", time ?: JSONObject.NULL)
+            .put("repeat", repeat?.let { JSONObject(it) } ?: JSONObject.NULL)
+            .put("local", local(epochMs, zone))
+            .toString()
 }
