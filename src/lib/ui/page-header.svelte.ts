@@ -12,6 +12,8 @@ export interface PageHeaderEntry {
   moduleActions?: true;
   /** Replaces the icon and title with the page's own heading (a renamable List title). */
   heading?: Snippet;
+  /** A ← before the title that returns to the page you came from. */
+  back?: { label: string; onclick: () => void };
 }
 
 /** What the desktop top bar shows. Written by `PageHeader`, read by the shell's top bar. */

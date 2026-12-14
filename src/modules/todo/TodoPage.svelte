@@ -23,7 +23,7 @@
   import { keyboard } from '../../lib/keyboard.svelte';
   import { addDays } from '../../lib/ui/calendar';
   import { phoneFab } from '../../lib/ui/sheet-open.svelte';
-  import { usePageSlot } from '../../lib/router';
+  import { interceptBack, usePageSlot } from '../../lib/router';
   import { viewport } from '../../lib/viewport.svelte';
   import { clock } from '../../lib/time/clock.svelte';
   import { createQuery } from '@tanstack/svelte-query';
@@ -87,6 +87,13 @@
   onDestroy(() => {
     todoSearch.close();
     taskFocus.id = null;
+  });
+
+  // A page opened from another (a Task sheet's List link) goes back to it: Android Back, ⌘[ and the
+  // mouse's back button do what the header's ← does. Overlays that open later take Back first.
+  $effect(() => {
+    if (!slot.active || todoNav.origin === null) return;
+    return interceptBack(() => void todoNav.back());
   });
 
   let searchView = $state<ReturnType<typeof TodoSearch> | null>(null);
@@ -165,6 +172,10 @@
   }
 
   function onkeydown(e: KeyboardEvent) {
+    if (e.metaKey && e.key === '[' && !isTyping(e.target) && slot.active && todoNav.back()) {
+      e.preventDefault();
+      return;
+    }
     const { scene, task } = sceneFor(e);
     const result = reduceKey(keys, e, scene, Date.now());
     keys = result.state;
@@ -232,6 +243,11 @@
     }
   }
 
+  /** The mouse's back button (button 3): the same step back as ←. */
+  function onmouseback(e: MouseEvent) {
+    if (e.button === 3 && slot.active && todoNav.back()) e.preventDefault();
+  }
+
   // A button takes Space on key-up: keep ⇧Space from also pressing the focused diamond.
   const onkeyup = (e: KeyboardEvent) =>
     e.key === ' ' && e.shiftKey && !isTyping(e.target) && keyTarget(e).task !== null && e.preventDefault();
@@ -249,7 +265,7 @@
   };
 </script>
 
-<svelte:window {onkeydown} {onkeyup} {onfocusin} {onpointerdown} />
+<svelte:window {onkeydown} {onkeyup} {onfocusin} {onpointerdown} onmouseup={onmouseback} />
 
 {#snippet segments()}
   <PhoneSegments onmore={() => (listsOpen = true)} moreOpen={listsOpen} />

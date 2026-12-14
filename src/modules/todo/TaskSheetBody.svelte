@@ -28,6 +28,7 @@
   import CircleX from '~icons/lucide/circle-x';
   import Ellipsis from '~icons/lucide/ellipsis';
   import Flag from '~icons/lucide/flag';
+  import FolderInput from '~icons/lucide/folder-input';
   import Inbox from '~icons/lucide/inbox';
   import Repeat from '~icons/lucide/repeat';
   import StickyNote from '~icons/lucide/sticky-note';
@@ -71,6 +72,8 @@
   import TaskMenuSheet from './TaskMenuSheet.svelte';
   import ListGlyph from './ListGlyph.svelte';
   import ListPicker from './ListPicker.svelte';
+  import { todoNav } from './nav.svelte';
+  import { listView, smartView } from './views';
   import { nextDue } from '../../lib/ui/when-repeat';
   import PriorityMenu from './PriorityMenu.svelte';
   import { todoPrefs } from './prefs.svelte';
@@ -280,6 +283,13 @@
     if (await requestLeave()) taskSheet.close();
   }
 
+  /** The List chip: closes the sheet and shows that List (the Inbox for a loose Task), with ← back. */
+  async function openList() {
+    if (!(await requestLeave())) return;
+    taskSheet.close();
+    todoNav.openFromHere(stored?.list_id ? listView(stored.list_id) : smartView('inbox'));
+  }
+
   // Android Back leaves the Edit task view instead of closing the sheet.
   $effect(() => {
     if (!editView) return;
@@ -453,6 +463,12 @@
   let menuOpen = $state(false);
 
   const items = $derived<MenuItem[]>([
+    {
+      label: 'Move to…',
+      icon: FolderInput,
+      // The menu is closing as this runs; open the picker once it has let go of focus.
+      onselect: () => queueMicrotask(() => (listOpen = true)),
+    },
     ...(skipTo
       ? [
           {
@@ -476,7 +492,7 @@
       label: 'Delete',
       icon: Trash2,
       danger: true,
-      separatorBefore: isOpen,
+      separatorBefore: true,
       onselect: () => void remove(),
     },
   ]);
@@ -766,9 +782,8 @@
       <button
         bind:this={listChip}
         type="button"
-        aria-label="List: {list?.name ?? 'Inbox'}. Move to another list"
-        aria-haspopup="dialog"
-        onclick={() => (listOpen = true)}
+        aria-label="List: {list?.name ?? 'Inbox'}. Open this list"
+        onclick={() => void openList()}
         class="flex min-h-11 min-w-0 cursor-pointer items-center gap-3.5 rounded-md px-2.5 text-md font-medium text-ink transition-colors duration-(--dur) ease-out active:bg-active"
       >
         {#if list}<ListGlyph emoji={list.emoji} class="[&_span]:text-lg [&_svg]:size-5" />{:else}<Inbox class="size-5 shrink-0 text-muted" />{/if}
@@ -918,9 +933,8 @@
     <div class="flex flex-wrap gap-1.5">
       <Chip
         bind:ref={listChip}
-        aria-label="List: {list?.name ?? 'Inbox'}. Move to another list"
-        aria-haspopup="dialog"
-        onclick={() => (listOpen = true)}
+        aria-label="List: {list?.name ?? 'Inbox'}. Open this list"
+        onclick={() => void openList()}
       >
         {#if list}<ListGlyph emoji={list.emoji} class="[&_span]:text-sm [&_svg]:size-3.5" />{:else}<Inbox class="size-3.5" />{/if}
         <span class="max-w-40 truncate">{list?.name ?? 'Inbox'}</span>
@@ -998,6 +1012,7 @@
       skipTo={skipTo ? nextText(skipTo, todoClock.today) : null}
       onclose={() => (phoneMenuOpen = false)}
       onedit={() => void openEdit('title')}
+      onmove={() => (listOpen = true)}
       oncompleteone={() => void toggleDone()}
       onskip={() => void skipRepeating(current)}
       onstop={() => void setTaskWhen(current, stored.due_date, stored.due_time, null)}
@@ -1017,7 +1032,7 @@
   {/if}
   <ListPicker
     bind:open={listOpen}
-    anchor={listChip}
+    anchor={viewport.isPhone ? listChip : moreButton}
     current={stored.list_id}
     onpick={(picked) => void moveTaskTo(current, picked)}
   />

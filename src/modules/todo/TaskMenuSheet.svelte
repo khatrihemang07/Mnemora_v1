@@ -3,13 +3,14 @@
   sheet with no cards: "Created 11 Dec, 12:31" in muted text, then full-width groups separated by
   hairlines, each row about 56px with an outline icon: Edit task; for a repeating Task a bold
   "Repeating task" group (Complete this one, Skip to ‹date›, Stop repeating); Won't do; Copy link to
-  task; View history (a History sheet over this one: Created, Done and what happened); then, after a
+  task; Move to… (the List picker); View history (a History sheet over this one: Created, Done and what happened); then, after a
   divider, "Delete task" in danger. It opens as tall as its content (at most 62%) and never rises past
   it. Every row closes the sheet first, then does what the host passes in.
 -->
 <script lang="ts">
   import Ban from '~icons/lucide/ban';
   import CircleCheck from '~icons/lucide/circle-check';
+  import FolderInput from '~icons/lucide/folder-input';
   import History from '~icons/lucide/history';
   import Link from '~icons/lucide/link';
   import Pencil from '~icons/lucide/pencil';
@@ -34,6 +35,7 @@
     repeating: boolean;
     onclose: () => void;
     onedit: () => void;
+    onmove: () => void;
     oncompleteone: () => void;
     onskip: () => void;
     onstop: () => void;
@@ -51,6 +53,7 @@
     repeating,
     onclose,
     onedit,
+    onmove,
     oncompleteone,
     onskip,
     onstop,
@@ -78,6 +81,7 @@
     <p class="px-5 pt-3 pb-4 text-sm text-muted">Created {created}</p>
     <div class={group}>
       <button type="button" onclick={run(onedit)} class={row}><Pencil class={icon} /><span>Edit task</span></button>
+      <button type="button" onclick={run(onmove)} class={row}><FolderInput class={icon} /><span>Move to…</span></button>
     </div>
     {#if repeating && isOpen}
       <div class={group}>
