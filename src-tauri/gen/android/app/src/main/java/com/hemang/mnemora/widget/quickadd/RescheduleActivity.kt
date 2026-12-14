@@ -58,7 +58,7 @@ class RescheduleActivity : ComponentActivity() {
         val sheetLayer = FrameLayout(this)
         val menuLayer = FrameLayout(this)
         val menu = PhoneMenu(ui, menuLayer) { edges }
-        dateSheet = DateSheet(ui, sheetLayer, menu, session, dimmed = true)
+        dateSheet = DateSheet(ui, sheetLayer, menu, session, dimmed = true, alwaysClear = true)
         root.addView(sheetLayer, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         root.addView(menuLayer, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         setContentView(root)
@@ -87,11 +87,11 @@ class RescheduleActivity : ComponentActivity() {
         }) { reply ->
             saving = false
             say(
-                when (reply) {
-                    is QuickResult.Ok -> reply.value.message
+                RescheduleRules.words(reply) ?: when (reply) {
                     is QuickResult.Failed -> reply.message ?: getString(R.string.widget_reschedule_failed)
                     QuickResult.NotSetUp -> getString(R.string.widget_not_set_up_title) + " " + getString(R.string.widget_not_set_up_line)
                     QuickResult.NeedsUpdate -> getString(R.string.widget_needs_update_title)
+                    is QuickResult.Ok -> null
                 },
             )
             leaveWhenDone()
@@ -112,7 +112,9 @@ class RescheduleActivity : ComponentActivity() {
         overridePendingTransition(0, 0)
     }
 
-    private fun say(words: String) {
+    private fun say(words: String?) {
+        // Nothing was Overdue any more: no success to announce.
+        if (words == null) return
         Toast.makeText(applicationContext, words, Toast.LENGTH_SHORT).show()
     }
 

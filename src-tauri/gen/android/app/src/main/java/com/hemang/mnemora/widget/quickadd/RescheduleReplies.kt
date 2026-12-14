@@ -8,3 +8,9 @@ object RescheduleReplies {
         Rescheduled(it.getInt("moved"), it.getString("message"))
     }
 }
+
+object RescheduleRules {
+    /** The toast's words for a successful reply, or null when no Task moved (nothing to announce). */
+    fun words(reply: QuickResult<Rescheduled>): String? =
+        (reply as? QuickResult.Ok)?.value?.takeIf { it.moved > 0 }?.message
+}

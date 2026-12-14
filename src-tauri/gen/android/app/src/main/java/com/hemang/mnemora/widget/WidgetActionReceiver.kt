@@ -43,9 +43,12 @@ class WidgetActionReceiver : BroadcastReceiver() {
             return
         }
         // The red "Reschedule" on the Overdue heading opens the Date sheet over home, in the same way.
-        if (intent.getStringExtra(EXTRA_KIND) == KIND_RESCHEDULE && Build.VERSION.SDK_INT >= 31) {
-            val widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
-            context.startQuietly(RescheduleActivity.intent(context, widgetId))
+        // Never reaches row(): below Android 12 there is no such widget, and nothing is done.
+        if (intent.getStringExtra(EXTRA_KIND) == KIND_RESCHEDULE) {
+            if (Build.VERSION.SDK_INT >= 31) {
+                val widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+                context.startQuietly(RescheduleActivity.intent(context, widgetId))
+            }
             return
         }
         val app = context.applicationContext

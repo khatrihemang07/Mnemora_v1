@@ -33,6 +33,8 @@ class DateSheet(
     private val dimmed: Boolean = false,
     /** The Task being dated, left out of the calendar's counts. */
     private val exclude: String? = null,
+    /** Offer No date although nothing has a date: Reschedule clears many Tasks at once. */
+    private val alwaysClear: Boolean = false,
 ) {
     /** One opening: its views and what it has heard so far. */
     private inner class Opening(val value: WhenPick, val save: (WhenPick) -> Unit, val closed: () -> Unit) {
@@ -204,7 +206,7 @@ class DateSheet(
     private fun read(o: Opening, action: SheetAction?, from: Int, count: Int): QuickResult<SheetModel> =
         DateSheetReplies.sheet(
             session.bridge(
-                DateSheetRequests.sheet(o.value, o.selection, action, from, count, System.currentTimeMillis(), ZoneId.systemDefault(), exclude),
+                DateSheetRequests.sheet(o.value, o.selection, action, from, count, System.currentTimeMillis(), ZoneId.systemDefault(), exclude, alwaysClear),
             ),
         )
 

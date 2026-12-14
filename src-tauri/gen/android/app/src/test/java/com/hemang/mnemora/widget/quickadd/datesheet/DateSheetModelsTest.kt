@@ -19,6 +19,18 @@ class DateSheetModelsTest {
         JSONObject(DateSheetRequests.sheet(value, selection, action, monthFrom = 0, monthCount = 3, epochMs = 0L, zone = zone))
 
     @Test
+    fun `reschedule asks for No date to be offered`() {
+        val plain = request(WhenPick(null, null, null), null, null)
+        assertFalse(plain.has("always_clear"))
+        val asked = JSONObject(
+            DateSheetRequests.sheet(
+                WhenPick(null, null, null), null, null, monthFrom = 0, monthCount = 3, epochMs = 0L, zone = zone, alwaysClear = true,
+            ),
+        )
+        assertTrue(asked.getBoolean("always_clear"))
+    }
+
+    @Test
     fun `opening sends the value and no selection`() {
         val got = request(WhenPick(null, null, null), null, null)
         assertEquals("when_sheet", got.getString("method"))
