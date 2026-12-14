@@ -74,9 +74,16 @@
     () => setOpen(false),
   );
 
-  function pick(date: string) {
+  async function pick(date: string) {
+    const wasOpen = open;
     setOpen(false);
+    // The strip shows the picked day's week even when the highlight was already on that day.
+    offset = Math.min(weekOffset(today, date, weekStart), maxOffset);
     onpick(date);
+    if (!wasOpen) return;
+    // The grid's day button is gone: focus goes back to the label that opened it.
+    await tick();
+    label?.focus();
   }
 
   async function onkeydown(e: KeyboardEvent) {
@@ -206,7 +213,7 @@
       aria-controls="upcoming-month-grid"
       aria-label="{month}, {open ? 'close' : 'open'} the month grid"
       onclick={() => setOpen(!open)}
-      class="inline-flex cursor-pointer items-center gap-1 rounded-sm px-1.5 py-1 text-sm font-semibold text-hue-todo transition-colors duration-(--dur) ease-out hover:bg-hover"
+      class="inline-flex cursor-pointer items-center gap-1 rounded-sm px-1.5 py-1 text-sm font-semibold text-[color-mix(in_oklab,var(--hue-todo)_65%,var(--ink))] transition-colors duration-(--dur) ease-out hover:bg-hover"
     >
       {month}
       <ChevronDown
