@@ -14,6 +14,9 @@ interface EdgesListener {
     /** The edges the layout is placed at: where the keyboard ends up. [sliding]: it is on its way there. */
     fun onTarget(edges: ScreenEdges, sliding: Boolean)
 
+    /** The keyboard starts to slide (an IME that sends no animation never calls this). */
+    fun onSlideStart() = Unit
+
     /** One frame of the slide. */
     fun onFrame(edges: ScreenEdges)
 
@@ -50,6 +53,7 @@ object WindowInsetsFollower {
         root.setWindowInsetsAnimationCallback(object : WindowInsetsAnimation.Callback(DISPATCH_MODE_STOP) {
             override fun onPrepare(animation: WindowInsetsAnimation) {
                 sliding = true
+                listener.onSlideStart()
             }
 
             override fun onProgress(insets: WindowInsets, running: MutableList<WindowInsetsAnimation>): WindowInsets {

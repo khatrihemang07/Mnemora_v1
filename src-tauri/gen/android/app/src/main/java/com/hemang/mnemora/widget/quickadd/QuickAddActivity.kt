@@ -47,6 +47,7 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
 
     private var edges = ScreenEdges(0, 0, false)
     private val dock = CardDock(shown = 0)
+    private val reveal = CardReveal()
     private var busy = false
     private var widgetId = AppWidgetManager.INVALID_APPWIDGET_ID
     private var closing = false
@@ -103,6 +104,7 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
         if (hasFocus && !keyboardShown) {
             keyboardShown = true
             ui.showKeyboard(title.field)
+            revealLater()
         }
     }
 
@@ -174,6 +176,7 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
             root,
             object : EdgesListener {
                 override fun onTarget(edges: ScreenEdges, sliding: Boolean) = layOutAt(edges, sliding)
+                override fun onSlideStart() = showCard()
                 override fun onFrame(edges: ScreenEdges) = ride(edges)
                 override fun onEnd(edges: ScreenEdges) = settle(edges)
             },
@@ -217,6 +220,8 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
         }
         card.column.translationY = dock.target(target.bottom, sliding)
         if (!sliding) edges = target
+        // An IME that sends no animation: it jumped here, once, with nothing per frame after it.
+        if (!sliding && reveal.jumped(target.keyboardUp)) fadeIn()
         fitCard(target)
         dateSheet.setEdges(if (sliding) edges else target)
     }
@@ -242,8 +247,21 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
         scrim.alpha = 0f
         card.column.alpha = 0f
         scrim.animate().alpha(1f).setDuration(MOVE_MS)
-        // A fade only: the card's translationY is the keyboard's alone ([CardDock]).
+        // The card stays invisible until the keyboard moves ([reveal]); its translationY is the keyboard's alone.
+    }
+
+    /** The keyboard started moving: fade the card in as it rides. */
+    private fun showCard() {
+        if (reveal.reveal()) fadeIn()
+    }
+
+    private fun fadeIn() {
         card.column.animate().alpha(1f).setDuration(MOVE_MS)
+    }
+
+    /** No keyboard came (hidden, or an IME that does nothing): show the card where it is. */
+    private fun revealLater() {
+        root.postDelayed({ showCard() }, REVEAL_WAIT_MS)
     }
 
     // --- Drawing -------------------------------------------------------------------------------------
@@ -455,6 +473,7 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
         private const val INBOX = "inbox"
         private const val ACTION_ADD_TASK = "com.hemang.mnemora.widget.ADD_TASK"
         private const val MOVE_MS = 220L
+        private const val REVEAL_WAIT_MS = 250L
 
         /** The card for the widget showing [view]. A fresh task each time, so a stale draft is never reopened. */
         fun intent(context: Context, view: String, widgetId: Int): Intent =

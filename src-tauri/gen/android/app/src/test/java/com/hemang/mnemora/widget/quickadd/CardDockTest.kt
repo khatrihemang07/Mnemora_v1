@@ -1,6 +1,8 @@
 package com.hemang.mnemora.widget.quickadd
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CardDockTest {
@@ -46,5 +48,24 @@ class CardDockTest {
         dock.frame(400)
         // The keyboard changes its mind (say a taller one): shown 400, now ending at 900.
         assertEquals(500f, dock.target(900, sliding = true), 0f)
+    }
+
+    @Test
+    fun `an IME with no animation jumps the card once, with no shift`() {
+        val dock = CardDock(shown = 0)
+        val reveal = CardReveal()
+        // Only the apply-insets jump arrives, never a frame.
+        assertEquals(0f, dock.target(800, sliding = false), 0f)
+        assertTrue(reveal.jumped(keyboardUp = true))
+        assertEquals(0f, dock.target(800, sliding = false), 0f)
+        assertFalse(reveal.jumped(keyboardUp = true))
+    }
+
+    @Test
+    fun `the card shows once, on the first of the keyboard moving or the wait`() {
+        val reveal = CardReveal()
+        assertFalse(reveal.jumped(keyboardUp = false))
+        assertTrue(reveal.reveal())
+        assertFalse(reveal.reveal())
     }
 }

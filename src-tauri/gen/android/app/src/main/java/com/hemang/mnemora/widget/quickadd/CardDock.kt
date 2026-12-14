@@ -29,3 +29,17 @@ class CardDock(private var shown: Int) {
 
     private fun shift(): Float = (target - shown).toFloat()
 }
+
+/**
+ * When the card first shows. It stays invisible until the keyboard starts moving, jumps, or a short
+ * wait with no keyboard passes, so it is never seen parked at the bottom first; then it fades in once.
+ */
+class CardReveal {
+    private var shown = false
+
+    /** True the first time only: the moment to start the fade. */
+    fun reveal(): Boolean = !shown.also { shown = true }
+
+    /** An edge change with no animation: only one that lands the keyboard up is worth showing for. */
+    fun jumped(keyboardUp: Boolean): Boolean = keyboardUp && reveal()
+}
