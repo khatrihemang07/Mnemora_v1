@@ -1,6 +1,6 @@
 <!--
   TodayPage: what is due today. Headed with the full date, a thin progress bar and "N of M done".
-  A red Overdue group sits on top with a red "Reschedule" link; then today's
+  With nothing due and nothing Overdue it shows the EmptyState (cup and vase drawing, "What do you need to get done today?"). A red Overdue group sits on top with a red "Reschedule" link; then today's
   Tasks (timed ones first, by time, then the rest in manual order), grouped by Priority, by List or
   not at all ("Group:" at the right, remembered); a Task due today whose time has passed stays here
   with its time in red. Tasks done today sit struck through under "Completed today". "+ New task"
@@ -11,9 +11,11 @@
   import { createQuery } from '@tanstack/svelte-query';
   import DayHeading from '../../lib/ui/DayHeading.svelte';
   import EmptyLine from '../../lib/ui/EmptyLine.svelte';
+  import EmptyState from '../../lib/ui/EmptyState.svelte';
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
   import Kbd from '../../lib/ui/Kbd.svelte';
   import PageHeader from '../../lib/ui/PageHeader.svelte';
+  import TodayEmptyArt from './TodayEmptyArt.svelte';
   import TodoActions from './TodoActions.svelte';
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import { todoClock } from './clock.svelte';
@@ -102,10 +104,12 @@
       <NewTaskRow date={todoClock.today} />
     {/if}
     {#if dueToday === 0 && overdue === null}
-      <EmptyLine>
-        Nothing due today.
-        {done > 0 ? `You finished ${done} today.` : 'Enjoy the space, or plan something.'}
-      </EmptyLine>
+      <EmptyState
+        title="What do you need to get done today?"
+        description="By default, tasks added here will be scheduled for today."
+      >
+        {#snippet illustration()}<TodayEmptyArt />{/snippet}
+      </EmptyState>
       {#if firstRun}
         <EmptyLine data-first-run>
           Try: <span class="text-muted">Call mum tomorrow 6pm p2</span>. Press <Kbd keys="Q" /> to add a Task from anywhere.
