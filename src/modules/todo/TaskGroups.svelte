@@ -38,6 +38,12 @@
     addLabel?: (group: TaskGroup) => string;
     /** The Overdue group's actions, at the right of its heading ("Reschedule"). */
     overdueActions?: Snippet;
+    /** Today's day group gets a day heading with its Today badge (Upcoming starts with today). */
+    todayAsDay?: boolean;
+    /** A day without Tasks shows its heading dimmed and without a count. */
+    dimEmpty?: boolean;
+    /** Whether a group shows its "+ New task" row (default: all). */
+    addShown?: (group: TaskGroup) => boolean;
   }
   let {
     groups,
@@ -49,6 +55,9 @@
     hideDate = () => false,
     addLabel = () => 'New task',
     overdueActions,
+    todayAsDay = false,
+    dimEmpty = false,
+    addShown = () => true,
   }: Props = $props();
 
   const InboxIcon = VIEW_ICONS.inbox;
@@ -58,10 +67,10 @@
 </script>
 
 {#each groups as group (idOf(group))}
-  {@const heading = groupHeading(group.key, { today, lists, showToday })}
+  {@const heading = groupHeading(group.key, { today, lists, showToday, todayAsDay })}
   {@const day = dateOf(group)}
   <section
-    id={day && day !== today ? `upcoming-${day}` : undefined}
+    id={day ? `upcoming-${day}` : undefined}
     aria-label={heading.kind === 'label'
       ? heading.label
       : heading.kind === 'day'
@@ -72,7 +81,7 @@
     data-task-group
     data-adopt={JSON.stringify(group.adopt)}
     data-drag={arrangeable ? undefined : 'off'}
-    class="scroll-mt-20"
+    class="scroll-mt-[var(--group-top,5rem)]"
   >
     {#if heading.kind === 'label'}
       <GroupHeader
@@ -84,7 +93,12 @@
         actions={group.key.kind === 'overdue' ? overdueActions : undefined}
       />
     {:else if heading.kind === 'day'}
-      <DayHeading date={heading.date} {today} summary={countLabel(group.tasks.length, 'task')} />
+      <DayHeading
+        date={heading.date}
+        {today}
+        summary={dimEmpty && group.tasks.length === 0 ? undefined : countLabel(group.tasks.length, 'task')}
+        class={dimEmpty && group.tasks.length === 0 ? 'opacity-45' : ''}
+      />
     {:else if heading.kind === 'list'}
       <GroupLabel>
         <button
@@ -114,7 +128,7 @@
       />
     {/each}
     <div data-group-end>
-      {#if groupTakesTasks(group)}
+      {#if groupTakesTasks(group) && addShown(group)}
         {@const defaults = addDefaults(group.adopt)}
         <NewTaskRow date={defaults.date} listId={defaults.listId ?? null} label={addLabel(group)} />
       {/if}

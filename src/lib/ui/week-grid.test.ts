@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gridWeeks, monthLabel, monthAtRow, rowAtScroll, rowOf } from './week-grid';
+import { gridWeeks, monthAtRow, monthLabel, rowAtScroll, rowOf } from './week-grid';
 
 describe('gridWeeks', () => {
   it('lists the week starts from the week of `from` to the week of `to`', () => {

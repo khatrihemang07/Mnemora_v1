@@ -16,7 +16,8 @@ const day = (date: string, n = 0): TaskGroup => ({
   tasks: Array.from({ length: n }, (_, i) => ({ id: `${date}-${i}` }) as Task),
 });
 const overdue: TaskGroup = { key: { kind: 'overdue' }, adopt: [], tasks: [] };
-const dates = (groups: TaskGroup[]) => groups.map((g) => (g.key.kind === 'day' ? g.key.date : g.key.kind));
+const dates = (groups: TaskGroup[]) =>
+  groups.map((g) => (g.key.kind === 'day' ? g.key.date : g.key.kind));
 
 describe('withEmptyDays', () => {
   it('lists every day from today to the end, empty ones included, Overdue first', () => {

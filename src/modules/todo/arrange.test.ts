@@ -112,6 +112,15 @@ describe('group headings', () => {
     expect(at(today, true)).toMatchObject({ label: 'Today' });
     expect(at({ kind: 'day', date: '2026-10-22' })).toEqual({ kind: 'day', date: '2026-10-22' });
   });
+
+  it('give today a day heading (with its Today badge) where the page lists days from today', () => {
+    expect(
+      groupHeading(
+        { kind: 'day', date: TODAY },
+        { today: TODAY, lists, showToday: false, todayAsDay: true },
+      ),
+    ).toEqual({ kind: 'day', date: TODAY });
+  });
 });
 
 describe('adding and dropping in a group', () => {

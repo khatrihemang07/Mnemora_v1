@@ -1,83 +1,267 @@
 <!--
-  WeekStrip: Upcoming's sticky strip of one week. Seven days with a dot under each that has Tasks;
-  today and days before it are disabled; ‹ › move by a week, to any future week but never before
-  this one. `selected` is filled. Picking a day tells the page, which scrolls to it. The week starts
-  on the Week start Setting.
+  WeekStrip: Upcoming's sticky header. A month label ("December 2026 ⌄") with a today button, over a
+  strip of one week: seven days with a dot under each that has Tasks; days before today are
+  disabled, today can be picked; ‹ › move by a week (desktop) and, on a phone, a swipe on the strip
+  does too: the week follows the finger and settles (the Module pager's maths, lib/swipe.ts), and
+  the strip is a `data-no-pager` region so that swipe never changes Module. Tapping the label opens a
+  scrolling month grid (`WeekGrid`) in place of the strip; the label then follows the month in view,
+  the chevron flips, picking a day (or the label again, or Esc) closes it. `selected` is filled and
+  the strip shows its week whenever it changes (the page sets it as the list scrolls). Picking a day
+  tells the page, which scrolls to it. The week starts on the Week start Setting.
 -->
 <script lang="ts">
+  import { tick } from 'svelte';
+  import CalendarDays from '~icons/lucide/calendar-days';
+  import ChevronDown from '~icons/lucide/chevron-down';
   import ChevronLeft from '~icons/lucide/chevron-left';
   import ChevronRight from '~icons/lucide/chevron-right';
+  import { cssTimeMs } from '../../lib/css-time';
+  import { createPagerGesture, type PagerGesture } from '../../lib/swipe';
   import { addDays, type WeekStart } from '../../lib/ui/calendar';
   import IconButton from '../../lib/ui/IconButton.svelte';
+  import WeekGrid from '../../lib/ui/WeekGrid.svelte';
+  import { monthLabel } from '../../lib/ui/week-grid';
   import { dayText, weekdayShort, weekStartOf } from '../../lib/ui/when-grid';
+  import { viewport } from '../../lib/viewport.svelte';
+  import { weekOffset } from './upcoming-days';
 
   interface Props {
     today: string;
     weekStart: WeekStart;
+    /** The last day that can be picked. */
+    last: string;
     /** Days that have Tasks. */
     busy: ReadonlySet<string>;
     selected: string | null;
     onpick: (date: string) => void;
   }
-  let { today, weekStart, busy, selected, onpick }: Props = $props();
+  let { today, weekStart, last, busy, selected, onpick }: Props = $props();
+
+  /** A release settles over this many `--dur`, as the Module pager does. */
+  const SETTLE_DURS = 2;
+  /** A click this soon after a week swipe is its tail and must not pick a day. */
+  const CLICK_GUARD_MS = 350;
 
   /** Weeks after this one. */
   let offset = $state(0);
+  let open = $state(false);
+  let gridMonth = $state('');
+  let label = $state<HTMLButtonElement | null>(null);
+  let track = $state<HTMLDivElement | null>(null);
 
+  const maxOffset = $derived(weekOffset(today, last, weekStart));
   const start = $derived(addDays(weekStartOf(today, weekStart), offset * 7));
   const days = $derived(Array.from({ length: 7 }, (_, i) => addDays(start, i)));
-  const month = $derived(
-    new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
-      new Date(`${start}T00:00:00Z`),
-    ),
-  );
+  const month = $derived(monthLabel(open && gridMonth ? gridMonth : start));
+
+  // The strip shows the week of the day the page highlights, when that changes.
+  $effect(() => {
+    if (selected !== null) offset = Math.min(weekOffset(today, selected, weekStart), maxOffset);
+  });
+
+  function toggle() {
+    if (!open) gridMonth = (selected ?? today).slice(0, 7);
+    open = !open;
+  }
+
+  function pick(date: string) {
+    open = false;
+    onpick(date);
+  }
+
+  async function onkeydown(e: KeyboardEvent) {
+    if (e.key !== 'Escape' || !open) return;
+    e.stopPropagation();
+    open = false;
+    await tick();
+    label?.focus();
+  }
+
+  // --- the swipe (phone) ---
+  let gesture: PagerGesture | null = null;
+  let pointer = -1;
+  let locked = false;
+  let clickGuardUntil = 0;
+
+  const dur = () =>
+    cssTimeMs(getComputedStyle(document.documentElement).getPropertyValue('--dur')) * SETTLE_DURS;
+  const easing = () =>
+    getComputedStyle(document.documentElement).getPropertyValue('--ease').trim() || 'ease-out';
+
+  function place(x: number) {
+    if (track) track.style.transform = x === 0 ? '' : `translate3d(${x}px,0,0)`;
+  }
+
+  /** Slides the track between two offsets, then leaves it at the second. */
+  async function slide(from: number, to: number) {
+    const ms = dur();
+    if (!track || ms <= 0 || from === to) return place(to);
+    const a = track.animate(
+      [{ transform: `translate3d(${from}px,0,0)` }, { transform: `translate3d(${to}px,0,0)` }],
+      { duration: ms, easing: easing(), fill: 'forwards' },
+    );
+    try {
+      await a.finished;
+    } catch {
+      // cancelled: fall through to the end state
+    }
+    place(to);
+    a.cancel();
+  }
+
+  let x = 0;
+  function onpointerdown(e: PointerEvent) {
+    if (e.pointerType !== 'touch' || !viewport.isPhone || !track || !e.isPrimary) return;
+    gesture = createPagerGesture({
+      width: track.clientWidth,
+      hasPrev: offset > 0,
+      hasNext: offset < maxOffset,
+    });
+    pointer = e.pointerId;
+    locked = false;
+    gesture.down(e.clientX, e.clientY, e.timeStamp);
+  }
+
+  function onpointermove(e: PointerEvent) {
+    if (!gesture || e.pointerId !== pointer) return;
+    const r = gesture.move(e.clientX, e.clientY, e.timeStamp);
+    if (r.phase === 'vertical') return abort();
+    if (r.phase !== 'locked') return;
+    locked = true;
+    x = r.offset;
+    place(x);
+  }
+
+  async function onpointerup(e: PointerEvent) {
+    if (!gesture || e.pointerId !== pointer) return;
+    const step = gesture.up(e.clientX, e.clientY, e.timeStamp);
+    const wasLocked = locked;
+    abort();
+    if (!wasLocked || !track) return;
+    clickGuardUntil = performance.now() + CLICK_GUARD_MS;
+    const width = track.clientWidth;
+    if (step === 0) return slide(x, 0);
+    // Out the way the finger went, then the next week comes in from the other side.
+    await slide(x, -step * width);
+    offset += step;
+    await slide(step * width, 0);
+  }
+
+  function abort() {
+    gesture?.cancel();
+    gesture = null;
+    pointer = -1;
+    locked = false;
+  }
+
+  function onclickcapture(e: MouseEvent) {
+    if (performance.now() >= clickGuardUntil) return;
+    e.preventDefault();
+    e.stopPropagation();
+  }
 </script>
 
-<div
-  class="grid grid-cols-[28px_repeat(7,1fr)_28px] items-center gap-0.5 border-b border-line py-1.5 phone:grid-cols-[24px_repeat(7,1fr)_24px]"
-  role="group"
-  aria-label="Week of {month}"
-  title={month}
->
-  <IconButton
-    icon={ChevronLeft}
-    label="Previous week"
-    size="sm"
-    disabled={offset === 0}
-    onclick={() => (offset -= 1)}
-    class="text-faint"
-  />
-  {#each days as date (date)}
-    {@const off = date <= today}
-    {@const chosen = selected === date}
+<div data-no-pager {onkeydown} role="presentation">
+  <div class="flex items-center justify-between gap-2 pt-1">
     <button
+      bind:this={label}
       type="button"
-      disabled={off}
-      aria-pressed={chosen}
-      aria-label={dayText(date, today) + (busy.has(date) ? ', has Tasks' : '')}
-      onclick={() => onpick(date)}
-      class="relative flex cursor-pointer flex-col items-center gap-px rounded-sm pt-1 pb-1.5 transition-colors duration-(--dur) ease-out
-        hover:bg-hover disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent"
+      aria-expanded={open}
+      aria-controls="upcoming-month-grid"
+      aria-label="{month}, {open ? 'close' : 'open'} the month grid"
+      onclick={toggle}
+      class="inline-flex cursor-pointer items-center gap-1 rounded-sm px-1.5 py-1 font-content text-base leading-normal text-ink transition-colors duration-(--dur) ease-out hover:bg-hover"
+      style="font-weight: var(--display-weight)"
     >
-      <small class="text-2xs font-semibold text-faint uppercase">{weekdayShort(date)}</small>
-      <b
-        class="grid size-7 place-items-center rounded-full text-sm font-semibold tabular-nums
-          {date === today ? 'shadow-[inset_0_0_0_1.5px_var(--hue-todo)]' : ''}
-          {chosen ? 'bg-hue-todo text-on-accent' : ''}"
-      >
-        {Number(date.slice(8))}
-      </b>
-      <i
-        aria-hidden="true"
-        class="absolute bottom-0.5 size-1 rounded-full {busy.has(date) ? 'bg-hue-todo' : 'bg-transparent'}"
-      ></i>
+      {month}
+      <ChevronDown
+        class="size-3.5 text-faint transition-transform duration-(--dur) ease-out {open ? 'rotate-180' : ''}"
+      />
     </button>
-  {/each}
-  <IconButton
-    icon={ChevronRight}
-    label="Next week"
-    size="sm"
-    onclick={() => (offset += 1)}
-    class="text-faint"
-  />
+    <IconButton
+      icon={CalendarDays}
+      label="Go to today"
+      size="sm"
+      onclick={() => pick(today)}
+      class="text-faint"
+    />
+  </div>
+
+  {#if open}
+    <WeekGrid
+      id="upcoming-month-grid"
+      {today}
+      {last}
+      {weekStart}
+      {selected}
+      marked={busy}
+      reveal={selected ?? today}
+      hue="--hue-todo"
+      onpick={pick}
+      onmonth={(m) => (gridMonth = m)}
+      class="border-b border-line pb-1.5"
+    />
+  {:else}
+    <div
+      class="grid grid-cols-[28px_1fr_28px] items-center gap-0.5 border-b border-line py-1.5 phone:grid-cols-[1fr]"
+      role="group"
+      aria-label="Week of {month}"
+    >
+      <IconButton
+        icon={ChevronLeft}
+        label="Previous week"
+        size="sm"
+        disabled={offset === 0}
+        onclick={() => (offset -= 1)}
+        class="text-faint phone:hidden"
+      />
+      <div class="overflow-hidden">
+        <div
+          bind:this={track}
+          role="presentation"
+          class="grid grid-cols-7 gap-0.5 touch-pan-y"
+          {onpointerdown}
+          {onpointermove}
+          {onpointerup}
+          onpointercancel={abort}
+          {onclickcapture}
+        >
+          {#each days as date (date)}
+            {@const off = date < today}
+            {@const chosen = selected === date}
+            <button
+              type="button"
+              disabled={off}
+              aria-pressed={chosen}
+              aria-label={dayText(date, today) + (busy.has(date) ? ', has Tasks' : '')}
+              onclick={() => pick(date)}
+              class="relative flex cursor-pointer flex-col items-center gap-px rounded-sm pt-1 pb-1.5 transition-colors duration-(--dur) ease-out
+                hover:bg-hover disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent"
+            >
+              <small class="text-2xs font-semibold text-faint uppercase">{weekdayShort(date)}</small>
+              <b
+                class="grid size-7 place-items-center rounded-full text-sm font-semibold tabular-nums
+                  {date === today ? 'shadow-[inset_0_0_0_1.5px_var(--hue-todo)]' : ''}
+                  {chosen ? 'bg-hue-todo text-on-accent' : ''}"
+              >
+                {Number(date.slice(8))}
+              </b>
+              <i
+                aria-hidden="true"
+                class="absolute bottom-0.5 size-1 rounded-full {busy.has(date) ? 'bg-hue-todo' : 'bg-transparent'}"
+              ></i>
+            </button>
+          {/each}
+        </div>
+      </div>
+      <IconButton
+        icon={ChevronRight}
+        label="Next week"
+        size="sm"
+        disabled={offset >= maxOffset}
+        onclick={() => (offset += 1)}
+        class="text-faint phone:hidden"
+      />
+    </div>
+  {/if}
 </div>

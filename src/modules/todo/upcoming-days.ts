@@ -26,7 +26,11 @@ export function horizonEnd(today: string, extra: number): string {
  * The day groups with every day from `today` to `through` present, empty ones too, after Overdue.
  * A group beyond `through` is kept: a Task is never hidden by the horizon.
  */
-export function withEmptyDays(groups: readonly TaskGroup[], today: string, through: string): TaskGroup[] {
+export function withEmptyDays(
+  groups: readonly TaskGroup[],
+  today: string,
+  through: string,
+): TaskGroup[] {
   const head = groups.filter((g) => g.key.kind !== 'day');
   const busy = new Map<string, TaskGroup>();
   for (const g of groups) if (g.key.kind === 'day') busy.set(g.key.date, g);
@@ -38,12 +42,17 @@ export function withEmptyDays(groups: readonly TaskGroup[], today: string, throu
     out.push(busy.get(date) ?? { key, adopt: [key], tasks: [] });
     busy.delete(date);
   }
-  const later = [...busy.values()].sort((a, b) => (a.key.kind === 'day' && b.key.kind === 'day' ? a.key.date.localeCompare(b.key.date) : 0));
+  const later = [...busy.values()].sort((a, b) =>
+    a.key.kind === 'day' && b.key.kind === 'day' ? a.key.date.localeCompare(b.key.date) : 0,
+  );
   return [...out, ...later];
 }
 
 /** The day heading nearest above the line: the last whose top has reached it, else the first. */
-export function topmostDay(tops: readonly { date: string; top: number }[], line: number): string | null {
+export function topmostDay(
+  tops: readonly { date: string; top: number }[],
+  line: number,
+): string | null {
   let lo = 0;
   let hi = tops.length - 1;
   let found = 0;

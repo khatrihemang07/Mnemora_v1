@@ -145,7 +145,13 @@ const DUE_LABELS: Record<DueBucket, string> = {
  */
 export function groupHeading(
   key: GroupKey,
-  ctx: { today: string; lists: ReadonlyMap<string, TodoList>; showToday: boolean },
+  ctx: {
+    today: string;
+    lists: ReadonlyMap<string, TodoList>;
+    showToday: boolean;
+    /** Today's group is headed like any other day (Upcoming starts with it). */
+    todayAsDay?: boolean;
+  },
 ): GroupHeading {
   switch (key.kind) {
     case 'plain':
@@ -165,7 +171,7 @@ export function groupHeading(
         list: key.list_id === null ? null : (ctx.lists.get(key.list_id) ?? null),
       };
     case 'day':
-      if (key.date === ctx.today) {
+      if (key.date === ctx.today && !ctx.todayAsDay) {
         return ctx.showToday ? { kind: 'label', label: 'Today', tone: 'plain' } : { kind: 'none' };
       }
       return { kind: 'day', date: key.date };
