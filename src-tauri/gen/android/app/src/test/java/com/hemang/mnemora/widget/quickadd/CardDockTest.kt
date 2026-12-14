@@ -1,0 +1,50 @@
+package com.hemang.mnemora.widget.quickadd
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class CardDockTest {
+    @Test
+    fun `laid out at the end, the card is shifted by how far the keyboard still has to go`() {
+        val dock = CardDock(shown = 0)
+        // The keyboard will end 800 up: the card is laid out there and pushed back down to where it was.
+        assertEquals(800f, dock.target(800, sliding = true), 0f)
+        assertEquals(500f, dock.frame(300), 0f)
+        assertEquals(100f, dock.frame(700), 0f)
+        assertEquals(0f, dock.frame(800), 0f)
+    }
+
+    @Test
+    fun `hiding the keyboard carries the card down by the same maths`() {
+        val dock = CardDock(shown = 800)
+        assertEquals(-800f, dock.target(0, sliding = true), 0f)
+        assertEquals(-500f, dock.frame(500), 0f)
+        assertEquals(0f, dock.end(), 0f)
+        assertEquals(0f, dock.frame(0), 0f)
+    }
+
+    @Test
+    fun `an edge change with no animation does not move the card`() {
+        val dock = CardDock(shown = 0)
+        assertEquals(0f, dock.target(120, sliding = false), 0f)
+        assertEquals(0f, dock.target(0, sliding = false), 0f)
+    }
+
+    @Test
+    fun `the end of a slide lands the card on its layout with nothing left to shift`() {
+        val dock = CardDock(shown = 0)
+        dock.target(800, sliding = true)
+        dock.frame(790)
+        assertEquals(0f, dock.end(), 0f)
+        assertEquals(0f, dock.target(800, sliding = false), 0f)
+    }
+
+    @Test
+    fun `a new target mid-slide keeps the card where it is drawn`() {
+        val dock = CardDock(shown = 0)
+        dock.target(800, sliding = true)
+        dock.frame(400)
+        // The keyboard changes its mind (say a taller one): shown 400, now ending at 900.
+        assertEquals(500f, dock.target(900, sliding = true), 0f)
+    }
+}

@@ -72,8 +72,6 @@
     <string name="widget_quick_add_time">Time</string>
     <string name="widget_quick_add_repeat">Repeat</string>
     <string name="widget_quick_add_list">List</string>
-    <string name="widget_quick_add_show">Show</string>
-    <string name="widget_quick_add_added">Added to \u201C%1$s\u201D</string>
     <string name="widget_quick_add_discard_title">Discard changes?</string>
     <string name="widget_quick_add_discard_line">The changes you\'ve made will not be saved.</string>
     <string name="widget_quick_add_cancel">Cancel</string>
