@@ -39,6 +39,10 @@
   import WeekStrip from './WeekStrip.svelte';
   import RescheduleLink from './RescheduleLink.svelte';
 
+  /** Frames to wait for a scroll to stop (about two seconds), and the error left alone. */
+  const SETTLE_FRAMES = 120;
+  const RESTING_SLOP_PX = 3;
+
   const upcoming = createQuery(() => upcomingQuery(todoClock.today));
   const sidebar = useSidebar();
 
@@ -104,16 +108,45 @@
     hold = null;
   };
 
+  const frame = () => new Promise<void>((done) => requestAnimationFrame(() => done()));
+  const scrollerTop = () => (scroller instanceof HTMLElement ? scroller.getBoundingClientRect().top : 0);
+  const scrollTopNow = () =>
+    scroller instanceof HTMLElement ? scroller.scrollTop : window.scrollY;
+
+  /** How far the day's heading sits below where it should rest (just under the sticky header). */
+  const restingError = (el: Element) => el.getBoundingClientRect().top - (scrollerTop() + groupTop);
+
   async function pick(date: string) {
     reach(date);
     selected = date;
     picked = date;
     hold = date;
+    // Days added by reach() and a grid that has just closed change the layout: let both land, and
+    // read the header's new height, before the scroll computes where "the top" is.
     await tick();
-    document.getElementById(`upcoming-${date}`)?.scrollIntoView({
-      block: 'start',
-      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-    });
+    await frame();
+    await frame();
+    measure();
+    await tick();
+    const el = document.getElementById(`upcoming-${date}`);
+    if (!el) return;
+    const smooth = !prefersReducedMotion();
+    el.scrollIntoView({ block: 'start', behavior: smooth ? 'smooth' : 'auto' });
+    // Once the scroll has stopped (the position the same for three frames; not every WebView has
+    // `scrollend`), put the heading right if layout shifted under it.
+    let still = 0;
+    let before = scrollTopNow();
+    for (let n = 0; n < SETTLE_FRAMES && still < 3; n++) {
+      await frame();
+      const now = scrollTopNow();
+      still = now === before ? still + 1 : 0;
+      before = now;
+    }
+    const error = restingError(el);
+    if (Math.abs(error) > RESTING_SLOP_PX) {
+      if (scroller instanceof HTMLElement) scroller.scrollBy({ top: error, behavior: 'auto' });
+      else window.scrollBy({ top: error, behavior: 'auto' });
+    }
   }
 
   onMount(() => {
@@ -186,6 +219,7 @@
         {busy}
         {selected}
         onpick={(date) => void pick(date)}
+        onexpand={() => (hold = selected)}
       />
     {/if}
     {#if view}

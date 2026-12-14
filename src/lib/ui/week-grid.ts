@@ -39,3 +39,12 @@ export function monthLabel(date: string): string {
   const [y = 1970, m = 1] = date.split('-').map(Number);
   return LABEL.format(new Date(Date.UTC(y, m - 1, 1)));
 }
+
+/**
+ * The row the grid opens on for `date`: the row holding the first of its month, so the month
+ * starts at the top. For the current month that is before the grid starts, so row 0 (this week,
+ * with today in it).
+ */
+export function revealRow(weeks: readonly string[], date: string): number {
+  return rowOf(weeks, `${date.slice(0, 7)}-01`);
+}

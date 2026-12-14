@@ -11,11 +11,11 @@
 -->
 <script lang="ts">
   import { tick } from 'svelte';
-  import CalendarDays from '~icons/lucide/calendar-days';
   import ChevronDown from '~icons/lucide/chevron-down';
   import ChevronLeft from '~icons/lucide/chevron-left';
   import ChevronRight from '~icons/lucide/chevron-right';
   import { cssTimeMs } from '../../lib/css-time';
+  import { closeOnBack } from '../../lib/router';
   import { createPagerGesture, type PagerGesture } from '../../lib/swipe';
   import { addDays, type WeekStart } from '../../lib/ui/calendar';
   import IconButton from '../../lib/ui/IconButton.svelte';
@@ -34,8 +34,10 @@
     busy: ReadonlySet<string>;
     selected: string | null;
     onpick: (date: string) => void;
+    /** The grid opened or closed: the page keeps the highlight where it is while the layout moves. */
+    onexpand?: () => void;
   }
-  let { today, weekStart, last, busy, selected, onpick }: Props = $props();
+  let { today, weekStart, last, busy, selected, onpick, onexpand }: Props = $props();
 
   /** A release settles over this many `--dur`, as the Module pager does. */
   const SETTLE_DURS = 2;
@@ -59,20 +61,28 @@
     if (selected !== null) offset = Math.min(weekOffset(today, selected, weekStart), maxOffset);
   });
 
-  function toggle() {
-    if (!open) gridMonth = (selected ?? today).slice(0, 7);
-    open = !open;
+  function setOpen(next: boolean) {
+    if (next === open) return;
+    if (next) gridMonth = (selected ?? today).slice(0, 7);
+    open = next;
+    onexpand?.();
   }
 
+  // Android Back closes the grid before it leaves the page.
+  closeOnBack(
+    () => open,
+    () => setOpen(false),
+  );
+
   function pick(date: string) {
-    open = false;
+    setOpen(false);
     onpick(date);
   }
 
   async function onkeydown(e: KeyboardEvent) {
     if (e.key !== 'Escape' || !open) return;
     e.stopPropagation();
-    open = false;
+    setOpen(false);
     await tick();
     label?.focus();
   }
@@ -195,22 +205,28 @@
       aria-expanded={open}
       aria-controls="upcoming-month-grid"
       aria-label="{month}, {open ? 'close' : 'open'} the month grid"
-      onclick={toggle}
-      class="inline-flex cursor-pointer items-center gap-1 rounded-sm px-1.5 py-1 font-content text-base leading-normal text-ink transition-colors duration-(--dur) ease-out hover:bg-hover"
-      style="font-weight: var(--display-weight)"
+      onclick={() => setOpen(!open)}
+      class="inline-flex cursor-pointer items-center gap-1 rounded-sm px-1.5 py-1 text-sm font-semibold text-hue-todo transition-colors duration-(--dur) ease-out hover:bg-hover"
     >
       {month}
       <ChevronDown
-        class="size-3.5 text-faint transition-transform duration-(--dur) ease-out {open ? 'rotate-180' : ''}"
+        class="size-3.5 transition-transform duration-(--dur) ease-out {open ? 'rotate-180' : ''}"
       />
     </button>
-    <IconButton
-      icon={CalendarDays}
-      label="Go to today"
-      size="sm"
+    <button
+      type="button"
+      aria-label="Go to today"
+      title="Go to today"
       onclick={() => pick(today)}
-      class="text-faint"
-    />
+      class="grid size-8 cursor-pointer place-items-center rounded-sm transition-colors duration-(--dur) ease-out hover:bg-hover"
+    >
+      <span
+        aria-hidden="true"
+        class="grid size-5 place-items-center rounded-[5px] border-[1.5px] border-t-[5px] border-hue-todo pt-px text-2xs leading-none font-semibold text-hue-todo tabular-nums"
+      >
+        {Number(today.slice(8))}
+      </span>
+    </button>
   </div>
 
   {#if open}

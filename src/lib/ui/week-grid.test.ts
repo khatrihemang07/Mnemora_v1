@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gridWeeks, monthAtRow, monthLabel, rowAtScroll, rowOf } from './week-grid';
+import { gridWeeks, monthAtRow, monthLabel, revealRow, rowAtScroll, rowOf } from './week-grid';
 
 describe('gridWeeks', () => {
   it('lists the week starts from the week of `from` to the week of `to`', () => {
@@ -56,5 +56,17 @@ describe('monthLabel', () => {
   it('writes the month and year', () => {
     expect(monthLabel('2026-12')).toBe('December 2026');
     expect(monthLabel('2027-01-05')).toBe('January 2027');
+  });
+});
+
+describe('revealRow', () => {
+  const weeks = gridWeeks('2026-12-14', '2027-06-30', 'mon');
+  it('opens on the row holding the first of the shown month, so the month starts at the top', () => {
+    expect(weeks[revealRow(weeks, '2027-02-05')]).toBe('2027-02-01'); // Mon 1 Feb
+    expect(weeks[revealRow(weeks, '2027-03-10')]).toBe('2027-03-01'); // Mon 1 Mar
+  });
+  it('opens on this week for a day in the current month, so today is in view', () => {
+    expect(revealRow(weeks, '2026-12-25')).toBe(0);
+    expect(revealRow(weeks, '2026-12-14')).toBe(0);
   });
 });

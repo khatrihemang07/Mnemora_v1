@@ -3,15 +3,15 @@
   months (the first of a month carries its short name, "Feb 1"). It starts at the week of `from`
   (today) and ends at the week of `last`; days outside that range are greyed out and cannot be
   picked. `selected` is filled, today wears a ring, `marked` days get a dot. `onmonth` reports the
-  month (`YYYY-MM`) of the row at the top as it scrolls, for a label above. `reveal` is the day
-  scrolled to the top when the grid opens. Keyboard: arrows move by day or week, PageUp/PageDown by
+  month (`YYYY-MM`) of the row at the top as it scrolls, for a label above. `reveal` is a day whose month starts at the
+  top when the grid opens (the current month opens on this week, so today shows). Keyboard: arrows move by day or week, PageUp/PageDown by
   month, Home/End to the week's ends, Enter or Space picks; each day is a button in an ARIA grid.
   Date maths is in calendar.ts and week-grid.ts. `hue` is a Module hue token name for the fill.
 -->
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { addDays, moveFocus, type WeekStart, weekdayLabels } from './calendar';
-  import { gridWeeks, monthAtRow, rowAtScroll, rowOf } from './week-grid';
+  import { gridWeeks, monthAtRow, revealRow, rowAtScroll } from './week-grid';
 
   interface Props {
     today: string;
@@ -21,7 +21,7 @@
     selected: string | null;
     /** Days to mark with a dot. */
     marked?: ReadonlySet<string>;
-    /** The day scrolled to the top when the grid is shown. */
+    /** A day whose month starts at the top when the grid is shown (this week for the current month). */
     reveal: string;
     hue?: string;
     onpick: (date: string) => void;
@@ -44,8 +44,8 @@
     class: cls = '',
   }: Props = $props();
 
-  /** A row is this tall (the `h-10.5` of a day), and this many show at once. */
-  const ROW_PX = 42;
+  /** A row is this tall (the `h-10` of a day), and this many show at once. */
+  const ROW_PX = 40;
   const VISIBLE_ROWS = 5;
   const long = new Intl.DateTimeFormat('en-GB', {
     weekday: 'long',
@@ -91,7 +91,7 @@
   }
 
   onMount(() => {
-    if (scroller) scroller.scrollTop = rowOf(weeks, reveal) * ROW_PX;
+    if (scroller) scroller.scrollTop = revealRow(weeks, reveal) * ROW_PX;
     report();
     return () => cancelAnimationFrame(frame);
   });
@@ -140,7 +140,7 @@
                 disabled={off}
                 {onkeydown}
                 onclick={() => onpick(d.date)}
-                class="relative grid size-9 cursor-pointer place-items-center rounded-full text-sm leading-none tabular-nums transition-colors duration-(--dur) ease-out
+                class="relative grid size-8 cursor-pointer place-items-center rounded-full text-sm leading-none tabular-nums transition-colors duration-(--dur) ease-out
                   disabled:cursor-default disabled:opacity-35
                   {chosen ? 'bg-(--cal-hue) font-semibold text-on-accent' : off ? 'text-faint' : 'text-ink hover:bg-hover'}
                   {d.date === today && !chosen ? 'font-semibold shadow-[inset_0_0_0_1.5px_var(--cal-hue)]' : ''}"
