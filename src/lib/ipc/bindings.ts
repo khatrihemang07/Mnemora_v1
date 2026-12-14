@@ -319,7 +319,8 @@ export const commands = {
 	/**
 	 *  Reschedules every Overdue Task: to `date` (today or later), or clears their dates when it is
 	 *  null. A `time` applies to all, otherwise each keeps its own; a `repeat` replaces every rule,
-	 *  otherwise each keeps its own, counted from the new date. Returns how many moved. There is no
+	 *  otherwise each keeps its own, counted from the new date. Returns how many moved and the settled
+	 *  date (none when cleared). There is no
 	 *  Undo. Records an `update` change for each Task.
 	 */
 	todoTasksMoveOverdue: (date: string | null, time: string | null, repeat: {
@@ -335,7 +336,7 @@ export const commands = {
 	days: number | null,
 	/**  `fixed` (from the Due date) or `after` (from the day it was done). */
 	mode: string,
-} | null, local: LocalNow) => typedError<number, AppError>(__TAURI_INVOKE("todo_tasks_move_overdue", { date, time, repeat, local })),
+} | null, local: LocalNow) => typedError<Rescheduled, AppError>(__TAURI_INVOKE("todo_tasks_move_overdue", { date, time, repeat, local })),
 	/**
 	 *  Today: Overdue first, then today's Tasks (timed by time, then manual order), then the Tasks
 	 *  done today.
@@ -2055,6 +2056,17 @@ export type RepeatRule = {
 	days: number | null,
 	/**  `fixed` (from the Due date) or `after` (from the day it was done). */
 	mode: string,
+};
+
+/**  What Reschedule did. */
+export type Rescheduled = {
+	/**  How many Tasks changed. */
+	moved: number,
+	/**
+	 *  The date they now have after settling the pick (a time alone or a Repeat alone is dated),
+	 *  or none when their dates were cleared. The toast names it.
+	 */
+	date: string | null,
 };
 
 /**  The icon a row wears. */

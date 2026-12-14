@@ -92,6 +92,9 @@ pub struct SheetRequest {
     pub selection: Option<Pick>,
     /// What was just done, applied to the pick.
     pub action: Option<SheetAction>,
+    /// Offer "No date" although nothing had a date: Reschedule clears many Tasks at once.
+    #[serde(default)]
+    pub always_clear: bool,
     /// The first month wanted, 0 being this one.
     #[serde(default)]
     pub month_from: u32,
@@ -381,7 +384,13 @@ pub fn when_sheet(conn: &Connection, req: &SheetRequest) -> AppResult<SheetModel
             format,
         ),
         typed_unreadable: !read,
-        quick: quick_rows(today, week_start, date, req.value.date.is_some()),
+        quick: quick_rows(
+            today,
+            week_start,
+            date,
+            req.value.date.is_some(),
+            req.always_clear,
+        ),
         info: info_line(date, today, picked_count),
         weekdays: match week_start {
             WeekStart::Mon => ["M", "T", "W", "T", "F", "S", "S"],

@@ -5,8 +5,8 @@ use mnemora_core::error::AppError;
 use mnemora_todo::{
     AllView, Comment, Completion, DayCount, DeleteChoice, DoneView, DueChange, GroupBy, GroupKey,
     InboxView, ListDeletion, ListView, LocalNow, NewTaskDetails, NewWhen, ParseRequest, Parsed,
-    QuickEdit, RepeatRule, Reschedule, SidebarView, Task, TaskSearchResults, TaskSort, TodayView,
-    TodoCounts, TodoList, UpcomingView,
+    QuickEdit, RepeatRule, Reschedule, Rescheduled, SidebarView, Task, TaskSearchResults, TaskSort,
+    TodayView, TodoCounts, TodoList, UpcomingView,
 };
 use tauri::State;
 
@@ -155,7 +155,8 @@ pub fn todo_tasks_restore_when(
 
 /// Reschedules every Overdue Task: to `date` (today or later), or clears their dates when it is
 /// null. A `time` applies to all, otherwise each keeps its own; a `repeat` replaces every rule,
-/// otherwise each keeps its own, counted from the new date. Returns how many moved. There is no
+/// otherwise each keeps its own, counted from the new date. Returns how many moved and the settled
+/// date (none when cleared). There is no
 /// Undo. Records an `update` change for each Task.
 #[tauri::command]
 #[specta::specta]
@@ -165,7 +166,7 @@ pub fn todo_tasks_move_overdue(
     time: Option<String>,
     repeat: Option<RepeatRule>,
     local: LocalNow,
-) -> Result<u32, AppError> {
+) -> Result<Rescheduled, AppError> {
     write(&state, |db| {
         let to = Reschedule {
             date: date.as_deref(),
@@ -1386,7 +1387,7 @@ mod tests {
                 json!({ "date": "2026-10-21", "local": local("2026-10-21", "14:05") }),
             )
             .unwrap();
-        assert_eq!(moved, 2);
+        assert_eq!(moved, json!({ "moved": 2, "date": "2026-10-21" }));
         assert_eq!(ops_since(&app, before).len(), 2, "one change per Task");
         let again: Value = app
             .invoke(
@@ -1394,8 +1395,26 @@ mod tests {
                 json!({ "date": "2026-10-21", "local": local("2026-10-21", "14:05") }),
             )
             .unwrap();
-        assert_eq!(again, 0, "nothing is overdue any more");
+        assert_eq!(again["moved"], 0, "nothing is overdue any more");
         assert_eq!(ops_since(&app, before).len(), 2);
+        // A time alone dates them, and the answer says which day.
+        let c = create(&app, "c").unwrap();
+        set_when(&app, &c, json!("2026-10-21"), Value::Null, "2026-10-21");
+        backdate(&app, &c, "2026-10-19");
+        let timed: Value = app
+            .invoke(
+                "todo_tasks_move_overdue",
+                json!({ "time": "18:00", "local": local("2026-10-21", "14:05") }),
+            )
+            .unwrap();
+        assert_eq!(timed, json!({ "moved": 1, "date": "2026-10-21" }));
+        let cleared: Value = app
+            .invoke(
+                "todo_tasks_move_overdue",
+                json!({ "local": local("2026-10-21", "14:05") }),
+            )
+            .unwrap();
+        assert_eq!(cleared, json!({ "moved": 0, "date": null }));
     }
 
     #[test]

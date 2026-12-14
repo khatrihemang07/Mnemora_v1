@@ -166,10 +166,10 @@ pub fn handle(source: &dyn Source, request: &str) -> String {
                     time: time.as_deref(),
                     repeat: repeat.as_ref(),
                 };
-                let moved = mnemora_todo::move_overdue(conn, to, &local)?;
+                let done = mnemora_todo::move_overdue(conn, to, &local)?;
                 Ok(json!({
-                    "moved": moved,
-                    "message": mnemora_todo::rescheduled_message(date.as_deref()),
+                    "moved": done.moved,
+                    "message": mnemora_todo::rescheduled_message(done.date.as_deref()),
                 }))
             })
         })),

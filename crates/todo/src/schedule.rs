@@ -263,19 +263,34 @@ pub struct Reschedule<'a> {
     pub repeat: Option<&'a RepeatRule>,
 }
 
+/// What Reschedule did.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct Rescheduled {
+    /// How many Tasks changed.
+    pub moved: u32,
+    /// The date they now have after settling the pick (a time alone or a Repeat alone is dated),
+    /// or none when their dates were cleared. The toast names it.
+    pub date: Option<String>,
+}
+
 /// Reschedules every Overdue Task (see [`Reschedule`]) in one transaction, logging each change.
-/// Returns how many Tasks changed; nothing overdue changes nothing. A pick is settled as for one
-/// Task (`settle_when`): a past date is refused, a time or Repeat without a date is dated.
-pub fn move_overdue(conn: &mut Connection, to: Reschedule<'_>, local: &LocalNow) -> AppResult<u32> {
+/// Nothing overdue changes nothing. A pick is settled as for one Task (`settle_when`): a past date
+/// is refused, a time or Repeat without a date is dated.
+pub fn move_overdue(
+    conn: &mut Connection,
+    to: Reschedule<'_>,
+    local: &LocalNow,
+) -> AppResult<Rescheduled> {
     let (date, time, rule) = settle_when(to.date, to.time, to.repeat, local)?;
     let tx = conn.transaction()?;
     let mut moved = 0;
     for mut task in repo::overdue(&tx, &local.today)? {
         let (time, rule) = if date.is_some() {
-            (
-                time.clone().or_else(|| task.due_time.clone()),
-                rule.or(stored_rule(&task)?),
-            )
+            let rule = match rule {
+                Some(picked) => Some(picked),
+                None => stored_rule(&task)?,
+            };
+            (time.clone().or_else(|| task.due_time.clone()), rule)
         } else {
             (None, None)
         };
@@ -284,7 +299,7 @@ pub fn move_overdue(conn: &mut Connection, to: Reschedule<'_>, local: &LocalNow)
         }
     }
     tx.commit()?;
-    Ok(moved)
+    Ok(Rescheduled { moved, date })
 }
 
 /// The toast after Reschedule: `Scheduled for Tue 15 Dec.`, or `Date removed.` for No date. The

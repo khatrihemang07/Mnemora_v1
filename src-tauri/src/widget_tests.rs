@@ -2317,6 +2317,20 @@ fn an_undated_task_opens_on_today_with_the_apps_rows_and_texts() {
 }
 
 #[test]
+fn reschedule_asks_for_no_date_even_though_nothing_has_one() {
+    let (phone, _conn) = Phone::migrated();
+    let got = sheet(
+        &phone.bridge(),
+        &value(None, None, &Value::Null),
+        json!({ "always_clear": true }),
+    );
+    assert_eq!(
+        got["quick"].as_array().unwrap().last().unwrap(),
+        &json!({ "key": "none", "label": "No date", "date": null, "hint": "" })
+    );
+}
+
+#[test]
 fn the_calendar_starts_at_this_week_and_pages_by_months() {
     let (phone, _conn) = Phone::migrated();
     let bridge = phone.bridge();
@@ -2770,4 +2784,17 @@ fn reschedule_to_a_past_day_is_refused_and_moves_nothing() {
     assert_eq!(reply["err"]["code"], "validation", "{reply}");
     let snap = view(&phone.bridge(), "today");
     assert_eq!(snap["groups"][0]["heading"], "Overdue");
+}
+
+#[test]
+fn reschedule_with_only_a_time_says_the_day_it_landed_on() {
+    let (phone, mut conn) = Phone::migrated();
+    add(&mut conn, "Late", Some("2026-10-19"), None, None, None);
+    let reply = call(
+        &phone.bridge(),
+        &json!({ "method": "reschedule", "date": null, "time": "18:00", "repeat": null,
+                 "local": at_json(TODAY) }),
+    );
+    assert_eq!(reply["ok"]["moved"], 1, "{reply}");
+    assert_eq!(reply["ok"]["message"], "Scheduled for Wed 21 Oct.");
 }
