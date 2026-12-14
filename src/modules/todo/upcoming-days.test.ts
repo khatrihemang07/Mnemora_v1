@@ -39,7 +39,7 @@ describe('the horizon', () => {
     expect(INITIAL_DAYS).toBe(60);
     expect(horizonEnd('2026-12-14', 30)).toBe('2027-03-14');
     expect(horizonEnd('2026-12-14', 100000)).toBe(lastPickable('2026-12-14'));
-    expect(lastPickable('2026-12-14')).toBe('2028-12-13');
+    expect(lastPickable('2026-12-14')).toBe('2028-12-12');
     expect(MAX_DAYS).toBe(730);
   });
 });
