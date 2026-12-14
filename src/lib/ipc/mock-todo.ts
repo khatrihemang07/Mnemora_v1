@@ -2,7 +2,7 @@
  * In-memory Todo for the browser-only IPC mock. Mirrors the rules in crates/todo (titles are
  * non-blank, one line and at most 500 characters; new Tasks go last; complete and reopen; Lists
  * with folded-unique names, delete choices with restore, and moving Tasks; Due dates with the
- * past-date and time-only rules, Today and Upcoming groups, Move all overdue; Repeats that record
+ * past-date and time-only rules, Today and Upcoming groups, Reschedule of the Overdue Tasks; Repeats that record
  * done copies, rewind, skip and the paged Done view). Every
  * result is a JSON copy, like real IPC: handing out live objects would let the UI mutate the
  * "database". The shared rule fixtures (fixtures/todo-rules.json) keep it in step with Rust.

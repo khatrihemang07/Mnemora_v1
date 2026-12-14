@@ -1923,7 +1923,7 @@
     },
     {
       "rule": "overdue.reschedule",
-      "name": "Move all to Today keeps each time",
+      "name": "Reschedule to today keeps each time",
       "steps": [
         {
           "op": "create",
