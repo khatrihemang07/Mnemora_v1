@@ -1,4 +1,4 @@
-import { DEFAULT_VIEW, sameView, viewLabel, type TodoView } from './views';
+import { DEFAULT_VIEW, sameView, type TodoView, viewLabel } from './views';
 
 /**
  * The view Todo is showing. Todo is one route, so the view is state here, kept for the session:
