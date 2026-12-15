@@ -66,6 +66,8 @@
   --radius-sm: var(--r1);
   --radius-md: var(--r2);
   --radius-lg: var(--r3);
+  /* The phone's Quick add card, as rounded as the reference's. */
+  --radius-card: 34px;
   --radius-full: 9999px;
 
   --shadow-card: var(--elev-card);

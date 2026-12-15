@@ -3,7 +3,7 @@
 /** The whole card never grows past this share of the screen above the keyboard. */
 const MAX_SHARE = 0.4;
 /** What the card holds besides the title field (button row, paddings, a reading-chips line), in px. */
-const CHROME_PX = 112;
+const CHROME_PX = 102;
 const MIN_HEIGHT_PX = 72;
 /** A pull down this far (px) closes the card. */
 const CLOSE_PULL_PX = 64;
@@ -57,4 +57,53 @@ export function cardPosition(s: { keyboardOpen: boolean; inset: number; heldHeig
   if (s.keyboardOpen) return { bottom: `${s.inset}px`, slides: false };
   if (s.heldHeight > 0) return { bottom: `max(${s.heldHeight}px, ${CARD_REST})`, slides: false };
   return { bottom: CARD_REST, slides: true };
+}
+
+/** The Added bar's motion, measured on the reference recording (px and ms). */
+export const BAR = {
+  /** The bar (48) and the gap above it (16): how far the card lifts. */
+  liftPx: 64,
+  heightPx: 48,
+  liftMs: 300,
+  scaleFrom: 0.92,
+  fadeOutMs: 100,
+  /** The card drops 150 ms after the bar has gone. */
+  dropAfterKeyMs: 250,
+  dropMs: 300,
+} as const;
+
+export type BarStep = 'show' | 'update' | 'leave' | 'none';
+
+/**
+ * The bar's state: up after an add, gone on the first keystroke. A second add while it is up only
+ * changes its text; there is no timer. Mirrors the widget's `AddedBarState`.
+ */
+export function createAddedBar() {
+  let phase: 'hidden' | 'up' | 'leaving' = 'hidden';
+  return {
+    get up() {
+      return phase === 'up';
+    },
+    added(): BarStep {
+      if (phase === 'up') return 'update';
+      phase = 'up';
+      return 'show';
+    },
+    typed(): BarStep {
+      if (phase !== 'up') return 'none';
+      phase = 'leaving';
+      return 'leave';
+    },
+    dropped() {
+      if (phase === 'leaving') phase = 'hidden';
+    },
+    closed() {
+      phase = 'hidden';
+    },
+  };
+}
+
+/** The Date chip's words: the label while something is set, "Date" while nothing is. */
+export function dateChipLabel(fields: { date: string | null; time: string | null; repeat: unknown }, label: string): string {
+  return fields.date === null && fields.time === null && !fields.repeat ? 'Date' : label;
 }

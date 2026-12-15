@@ -3,11 +3,12 @@
   anywhere outside Todo's own pages (and inside Todo where the page has no "+ New task" row): the
   same capture box as the inline one, in a centred panel (on a phone, the docked QuickAddCard above the keyboard), adding to the
   Inbox unless the text says otherwise; Home's Add opens it due today. On desktop the Task is added and the box closes, and the
-  toast names the Task and where it went (its day when it has one). On a phone the card stays open for the next one and only
-  clears: no bar, toast or haptic. On a phone the + button opens it for the view
+  toast names the Task and where it went (its day when it has one). On a phone the card stays open for the next one, lifts, and a bar
+  under it says where the Task went, with Show (the Task sheet). On a phone the + button opens it for the view
   on show (Today: due today, Upcoming: tomorrow, a List: in it). Esc closes it.
 -->
 <script lang="ts">
+  import type { ModuleContext } from '../../lib/router';
   import { viewport } from '../../lib/viewport.svelte';
   import Sheet from '../../lib/ui/Sheet.svelte';
   import { notify } from '../../lib/ui/toast';
@@ -17,19 +18,29 @@
   import { quickAdd } from './quick-add.svelte';
   import { todoClock } from './clock.svelte';
   import { landedIn } from './dates';
-  import { quickAddedMessage } from './tasks';
+  import { addedToMessage, quickAddedMessage } from './tasks';
+  import { taskSheet } from './task-sheet.svelte';
+
+  let { ctx }: { ctx: ModuleContext } = $props();
 
   // The box reads the Week start and the recognition Preference, even outside Todo's pages.
   followCoreSettings();
 
   let guard = $state({ escape: false });
   let boxRef = $state<ReturnType<typeof CaptureBox> | null>(null);
+  let cardRef = $state<ReturnType<typeof QuickAddCard> | null>(null);
+
+  /** Todo's page holds the Task sheet: from elsewhere it is navigated to. */
+  function showTask(id: string) {
+    if (ctx.isActive('/todo')) taskSheet.open(id);
+    else ctx.navigate(`/todo?task=${encodeURIComponent(id)}`);
+  }
 </script>
 
 {#snippet box(maxHeight: number | null, docked: boolean)}
   <CaptureBox
     bind:this={boxRef}
-    class={docked ? 'px-3.5 pt-3 pb-3 text-md font-content' : 'bg-transparent shadow-none'}
+    class={docked ? 'px-4 pt-[25px] pb-5 text-[22px] font-content' : 'bg-transparent shadow-none'}
     {docked}
     {maxHeight}
     leaveOnBlur={!docked}
@@ -40,10 +51,14 @@
     placeholder={docked ? 'Task name' : quickAdd.date ? 'Quick add, due ' + (quickAdd.date === todoClock.today ? 'today' : 'tomorrow') : 'Quick add to Inbox'}
     onclose={() => quickAdd.close()}
     onadded={(task, where) => {
-      // The phone's card stays open for the next Task and only clears; the desktop box closes and says where.
-      if (docked) return;
+      const place = landedIn(task, where === 'Inbox' ? null : where, todoClock.today);
+      // The phone's card stays open for the next Task and says it itself; the desktop box closes.
+      if (docked) {
+        cardRef?.announce(addedToMessage(place), () => showTask(task.id));
+        return;
+      }
       quickAdd.close();
-      notify(quickAddedMessage(task.title, landedIn(task, where === 'Inbox' ? null : where, todoClock.today)));
+      notify(quickAddedMessage(task.title, place));
     }}
   />
 {/snippet}
@@ -51,6 +66,7 @@
 {#if quickAdd.floating}
   {#if viewport.isPhone}
     <QuickAddCard
+      bind:this={cardRef}
       onclose={() => quickAdd.close()}
       canClose={() => boxRef?.requestLeave() ?? true}
       pickerOpen={() => boxRef?.isPickerOpen() ?? false}

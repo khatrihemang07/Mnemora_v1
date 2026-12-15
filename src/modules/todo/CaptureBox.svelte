@@ -91,6 +91,7 @@
     titleLimit,
     unchangedRanges,
   } from './capture';
+  import { dateChipLabel } from './quick-add-card';
   import { landedIn, taskRepeat, whenChipLabel } from './dates';
   import { todoNav } from './nav.svelte';
   import ListGlyph from './ListGlyph.svelte';
@@ -183,7 +184,7 @@
   const spellcheck = useSpellcheck();
   const editing = $derived(mode === 'edit' && task !== null);
   // The mirror and the field share one type setting, so the highlights line up with the text.
-  const fieldType = $derived(titleOnly ? cls : 'py-[3px] leading-[1.45]');
+  const fieldType = $derived(titleOnly ? cls : docked ? 'py-0 leading-[26px]' : 'py-[3px] leading-[1.45]');
   const PRIORITY_HUE = ['--danger', '--warning', '--accent'];
   const KIND_ICON = { date: Calendar, time: Clock, repeat: Repeat, list: List, prio: Flag } as const;
   const warmChip =
@@ -999,6 +1000,7 @@
     {#snippet propertyChips(c: string)}
       <Chip
         class={c}
+        square={docked}
         aria-expanded={listOpen}
         bind:ref={listChip}
         tone={chosenList || fields.newList ? 'warm' : 'plain'}
@@ -1018,12 +1020,13 @@
           <ListGlyph emoji={chosenList.emoji} class="[&_span]:text-sm [&_svg]:size-3.5" />
           <span class="max-w-40 truncate">{chosenList.name}</span>
         {:else}
-          <Inbox class="size-3.5" />
+          <Inbox class={docked ? 'size-5' : 'size-3.5'} />
           Inbox
         {/if}
       </Chip>
       <Chip
         class={c}
+        square={docked}
         bind:ref={whenChip}
         icon={fields.repeat ? Repeat : Calendar}
         tone={fields.date || fields.time ? 'warm' : 'plain'}
@@ -1036,10 +1039,11 @@
           whenOpen = true;
         }}
       >
-        {whenLabel}
+        {docked ? dateChipLabel(fields, whenLabel) : whenLabel}
       </Chip>
       <Chip
         class={c}
+        square={docked}
         aria-expanded={priorityOpen}
         bind:ref={priorityChip}
         icon={Flag}
@@ -1057,7 +1061,7 @@
       </Chip>
     {/snippet}
     {#if docked}
-      <div class="mt-2.5 flex items-center gap-2">
+      <div class="mt-4 flex items-center gap-2">
         <IconButton
           bind:ref={plusBtn}
           icon={Plus}
@@ -1067,10 +1071,10 @@
           aria-expanded={plusOpen}
           onpointerdown={keepFocus}
           onclick={() => (plusOpen = !plusOpen)}
-          class="size-10! flex-none rounded-full! bg-active text-ink! hover:bg-active! [&_svg]:size-5"
+          class="size-8! flex-none rounded-sm! bg-active text-ink! hover:bg-active! [&_svg]:size-5"
         />
         <div bind:this={chipStrip} class="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {@render propertyChips('min-h-10 flex-none scroll-mx-1 border-transparent bg-active px-3 text-sm')}
+          {@render propertyChips('flex-none scroll-mx-1 border-transparent bg-active')}
         </div>
         <IconButton
           icon={ArrowUp}
@@ -1078,7 +1082,7 @@
           variant="solid"
           hue="--hue-todo"
           aria-disabled={!text.trim() || busy || blocked}
-          class="size-10! flex-none {!text.trim() || busy || blocked ? 'opacity-50' : ''}"
+          class="size-10! flex-none rounded-[11px]! {!text.trim() || busy || blocked ? '[&_svg]:opacity-45' : ''}"
           onpointerdown={keepFocus}
           onclick={submitByTap}
         />

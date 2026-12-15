@@ -4,18 +4,21 @@ import {
   cardDropDelayMs,
   cardMaxHeight,
   cardPosition,
+  createAddedBar,
+  dateChipLabel,
+  BAR,
   swipeCloses,
 } from './quick-add-card';
 
 describe('cardMaxHeight', () => {
   it('keeps the whole card within 40% of the screen above the keyboard', () => {
-    expect(cardMaxHeight(2000, 800)).toBe(368);
+    expect(cardMaxHeight(2000, 800)).toBe(378);
   });
   it('never goes under 72px, even with a huge keyboard', () => {
     expect(cardMaxHeight(600, 560)).toBe(72);
   });
   it('without a keyboard it is 40% of the whole screen', () => {
-    expect(cardMaxHeight(1000, 0)).toBe(288);
+    expect(cardMaxHeight(1000, 0)).toBe(298);
   });
 });
 
@@ -76,5 +79,67 @@ describe('cardPosition (where the bottom of the card goes, and whether it may sl
   });
   it('slides only on its way to the bottom', () => {
     expect(cardPosition(down)).toEqual({ bottom: CARD_REST, slides: true });
+  });
+});
+
+describe('the Added bar state', () => {
+  it('the first add shows the bar and lifts the card', () => {
+    const bar = createAddedBar();
+    expect(bar.added()).toBe('show');
+    expect(bar.up).toBe(true);
+  });
+  it('a second add while the bar is up only updates its text', () => {
+    const bar = createAddedBar();
+    bar.added();
+    expect(bar.added()).toBe('update');
+  });
+  it('the first keystroke leaves; further ones and typing with no bar do nothing', () => {
+    const bar = createAddedBar();
+    expect(bar.typed()).toBe('none');
+    bar.added();
+    expect(bar.typed()).toBe('leave');
+    expect(bar.typed()).toBe('none');
+  });
+  it('an add while it leaves lifts the card again; after the drop the next add shows it anew', () => {
+    const bar = createAddedBar();
+    bar.added();
+    bar.typed();
+    expect(bar.added()).toBe('show');
+    bar.typed();
+    bar.dropped();
+    expect(bar.added()).toBe('show');
+  });
+  it('closing resets it', () => {
+    const bar = createAddedBar();
+    bar.added();
+    bar.closed();
+    expect(bar.up).toBe(false);
+    expect(bar.added()).toBe('show');
+  });
+});
+
+describe('the Added bar motion, as measured on the reference', () => {
+  it('lifts the card by the bar and its gap, in 300 ms', () => {
+    expect(BAR.liftPx).toBe(64);
+    expect(BAR.liftMs).toBe(300);
+  });
+  it('fades out in 100 ms and drops the card 150 ms later over 300 ms', () => {
+    expect(BAR.fadeOutMs).toBe(100);
+    expect(BAR.dropAfterKeyMs).toBe(250);
+    expect(BAR.dropMs).toBe(300);
+  });
+  it('scales in from 92%', () => {
+    expect(BAR.scaleFrom).toBe(0.92);
+  });
+});
+
+describe('dateChipLabel', () => {
+  it('reads Date while nothing is set', () => {
+    expect(dateChipLabel({ date: null, time: null, repeat: null }, 'When')).toBe('Date');
+  });
+  it('keeps the label once a date, time or repeat is set', () => {
+    expect(dateChipLabel({ date: '2026-12-16', time: null, repeat: null }, 'Tomorrow')).toBe('Tomorrow');
+    expect(dateChipLabel({ date: null, time: '09:00', repeat: null }, '9:00')).toBe('9:00');
+    expect(dateChipLabel({ date: null, time: null, repeat: {} }, 'Every day')).toBe('Every day');
   });
 });
