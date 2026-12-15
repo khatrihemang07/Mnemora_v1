@@ -10,16 +10,16 @@ import com.hemang.mnemora.R
 import com.hemang.mnemora.widget.Palette
 
 /**
- * The app's `ActionBar` under the card: "Added to “Inbox”" and Show, a light bar with dark text. It
+ * The app's `ActionBar` under the card: "Added to “Inbox”" and Show, on the card's own surface (it follows the widget's theme). It
  * is a window of its own height that [QuickAddActivity] places under the card, above the keyboard;
  * it fades and scales in with the card's lift, and fades out on the first keystroke. No timer.
  */
 class ActionBarView(private val ui: Ui) : FrameLayout(ui.context) {
-    private val message = ui.oneLine(ui.text("", 16f, ui.palette.pop))
+    private val message = ui.oneLine(ui.text("", 16f, ui.palette.ink))
     private val action = ui.text(
         ui.context.getString(R.string.widget_quick_add_show),
         16f,
-        Palette.blend(ui.palette.todo, ui.palette.pop, 0.65f),
+        Palette.blend(ui.palette.todo, ui.palette.ink, 0.65f),
         bold = true,
     )
     private var anim: ValueAnimator? = null
@@ -28,7 +28,7 @@ class ActionBarView(private val ui: Ui) : FrameLayout(ui.context) {
         visibility = View.GONE
         val bar = LinearLayout(ui.context).apply {
             gravity = Gravity.CENTER_VERTICAL
-            background = ui.round(Palette.withAlpha(ui.palette.ink, 0.92f), 4)
+            background = ui.round(ui.palette.pop, 4)
             setPadding(ui.dp(16), 0, ui.dp(8), 0)
             isClickable = true
         }

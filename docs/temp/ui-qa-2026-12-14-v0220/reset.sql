@@ -1,0 +1,9 @@
+DELETE FROM todo_tasks WHERE id LIKE 'qa0220-%';
+INSERT INTO todo_tasks(id,title,due_date,due_time,repeat_freq,repeat_every,repeat_mode,sort_key,created_at,updated_at) VALUES
+('qa0220-01','R plain overdue','2026-12-10',NULL,NULL,NULL,NULL,'zz1',1797200000000,1797200000000),
+('qa0220-02','R timed 0900','2026-12-11','09:00',NULL,NULL,NULL,'zz2',1797200000000,1797200000000),
+('qa0220-03','R timed 2015','2026-12-12','20:15',NULL,NULL,NULL,'zz3',1797200000000,1797200000000),
+('qa0220-04','R every 3 days','2026-12-12',NULL,'day',3,'fixed','zz4',1797200000000,1797200000000),
+('qa0220-05','R monthly','2026-12-01',NULL,'month',1,'fixed','zz5',1797200000000,1797200000000),
+('qa0220-06','R due today','2026-12-14',NULL,NULL,NULL,NULL,'zz6',1797200000000,1797200000000),
+('qa0220-07','R future','2026-12-20',NULL,NULL,NULL,NULL,'zz7',1797200000000,1797200000000);
