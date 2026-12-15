@@ -1,0 +1,1 @@
+reduce-motion on: /->journal 4 slots at 0.3s and 1s; todo 5/5; ai 5/5

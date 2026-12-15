@@ -1,0 +1,1 @@
+v0.2.20 device QA notes. SQL: park.sql (moved pre-existing overdue open tasks to 2027-06-01), reset.sql (inserts qa0220-01..07). Applied by pulling the db, sqlite3, wal_checkpoint, adb push to /data/local/tmp then run-as cp, app force-stopped.

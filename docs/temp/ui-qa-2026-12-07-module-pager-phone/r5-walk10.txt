@@ -1,0 +1,31 @@
+long tasks 5 41232:116ms 43153:67ms 46962:201ms 54584:125ms 58447:89ms
+swipe 0: frames 63, gaps>24ms: t+94 33ms slots=2 | t+211 100ms slots=2 | t+277 50ms slots=2  maxMoveLag 30
+   settle frame dts: 17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17
+   settle transforms: -198* -198* -239.704* -280.83* -313.47* -336.457* -352.188* -363.341* -371.419* -377.368* -381.84* -385.237* -387.78* -389.683* -391.062* -392.021* -392.619* -392.931* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none*
+swipe 1: frames 69, gaps>24ms: t+177 66ms slots=3  maxMoveLag 30
+   settle frame dts: 17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17
+   settle transforms: -198* -198* -239.904* -280.333* -313.104* -336.092* -351.934* -363.159* -371.286* -377.269* -381.765* -385.181* -387.751* -389.642* -391.033* -391.987* -392.603* -392.924* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none*
+swipe 2: frames 72, gaps>24ms:   maxMoveLag 24
+   settle frame dts: 17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17
+   settle transforms: -199.333* -199.333* -240.739* -281.139* -313.512* -336.499* -352.227* -363.372* -371.4* -377.381* -381.845* -385.237* -387.776* -389.676* -391.055* -392.004* -392.611* -392.925* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none*
+swipe 3: frames 63, gaps>24ms: t+266 183ms slots=3 | t+332 33ms slots=3  maxMoveLag 50
+   settle frame dts: 17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17
+   settle transforms: -200* -241.535* -281.542* -313.963* -336.815* -352.53* -363.535* -371.56* -377.468* -381.932* -385.282* -387.808* -389.708* -391.069* -392.013* -392.615* -392.927* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none*
+swipe 4: frames 72, gaps>24ms:   maxMoveLag 31
+   settle frame dts: 17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17
+   settle transforms: -194* -194* -236.709* -277.974* -311.43* -334.9* -351.155* -362.535* -370.831* -376.939* -381.505* -384.998* -387.613* -389.561* -390.984* -391.965* -392.594* -392.922* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none*
+swipe 5: frames 72, gaps>24ms:   maxMoveLag 27
+   settle frame dts: 17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17
+   settle transforms: -199.333* -199.333* -240.853* -281.016* -313.586* -336.437* -352.263* -363.341* -371.377* -377.364* -381.856* -385.227* -387.782* -389.681* -391.058* -392.006* -392.612* -392.926* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none*
+swipe 6: frames 72, gaps>24ms:   maxMoveLag 25
+   settle frame dts: 17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17
+   settle transforms: 199.333* 199.333* 240.696* 281.101* 313.484* 336.593* 352.292* 363.307* 371.393* 377.407* 381.865* 385.234* 387.8* 389.684* 391.053* 392.003* 392.611* 392.925* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none*
+swipe 7: frames 67, gaps>24ms: t+137 117ms slots=3  maxMoveLag 30
+   settle frame dts: 17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17
+   settle transforms: 203.333* 203.333* 244.04* 283.588* 315.256* 337.625* 353.118* 364.019* 371.831* 377.723* 382.09* 385.391* 387.892* 389.741* 391.085* 392.023* 392.616* 392.927* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none*
+swipe 8: frames 69, gaps>24ms: t+57 33ms slots=3 | t+639 33ms slots=2 | t+689 33ms slots=2  maxMoveLag 22
+   settle frame dts: 17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,33,17,33,17,17,17
+   settle transforms: 195.333* 195.333* 237.497* 278.742* 311.806* 335.288* 351.435* 362.796* 370.937* 377.047* 381.63* 385.052* 387.649* 389.604* 391.005* 391.977* 392.599* 392.923* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none*
+swipe 9: frames 69, gaps>24ms: t+105 83ms slots=3  maxMoveLag 26
+   settle frame dts: 17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17
+   settle transforms: 203.333* 203.333* 244.01* 283.342* 315.075* 337.723* 353.031* 363.957* 371.866* 377.719* 382.087* 385.389* 387.89* 389.75* 391.091* 392.027* 392.621* 392.928* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none*

@@ -1,0 +1,9 @@
+UPDATE todo_tasks SET due_date='2026-12-01', due_time=NULL WHERE id='qa0220-05';
+UPDATE todo_tasks SET due_date='2026-12-10', due_time=NULL WHERE id='qa0220-01';
+UPDATE todo_tasks SET due_date='2026-12-11', due_time='09:00' WHERE id='qa0220-02';
+UPDATE todo_tasks SET due_date='2026-12-12', due_time='20:15' WHERE id='qa0220-03';
+UPDATE todo_tasks SET due_date='2026-12-12', due_time=NULL WHERE id='qa0220-04';
+UPDATE todo_tasks SET due_date='2026-12-14', due_time=NULL WHERE id='01a240df-8114-7417-9683-ea753e03e209';
+UPDATE todo_tasks SET due_date='2026-12-14', due_time=NULL WHERE id='01a264de-0c93-73d6-8125-e795841087f6';
+UPDATE todo_tasks SET due_date='2026-12-14', due_time=NULL WHERE id='01a26ad1-8252-7677-a56a-95cf00a7560e';
+UPDATE todo_tasks SET due_date='2026-12-14', due_time=NULL WHERE id='qa0220-06';

@@ -1,0 +1,1516 @@
+--------- beginning of main
+12-08 10:02:36.451 E/cmd     (30439): BBinder_init Processname  cmd  
+12-08 10:02:36.451 E/cmd     (30439): BBinder_init hasGetProcessName  cmd
+12-08 10:02:36.491 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:36.491 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:36.502 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:36.502 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:36.538 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:36.538 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:36.607 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:36.608 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:36.618 I/ScrollIdentify(25516): on fling
+12-08 10:02:36.650 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:36.650 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+--------- beginning of system
+12-08 10:02:36.841 W/BatteryStatsService( 1750): Unknown sensor handle 0 received in noteWakeupSensorEvent
+12-08 10:02:36.973 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:36.973 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:36.974 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:37.886 E/cmd     (30448): BBinder_init Processname  cmd  
+12-08 10:02:37.886 E/cmd     (30448): BBinder_init hasGetProcessName  cmd
+12-08 10:02:37.952 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:37.952 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:37.952 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:37.952 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:37.952 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:37.952 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:37.952 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:37.952 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:37.952 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:37.952 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:37.952 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:37.955 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:38.050 I/ScrollIdentify(25516): on fling
+12-08 10:02:38.063 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:38.082 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:38.083 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:38.412 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:38.412 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:38.412 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:38.412 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:38.412 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:38.413 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:38.413 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:38.413 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:39.371 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:39.371 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:39.371 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:39.371 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:39.371 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:39.371 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:39.481 I/ScrollIdentify(25516): on fling
+12-08 10:02:39.495 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:39.495 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:39.495 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:39.514 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:39.514 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:39.832 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:39.832 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:39.832 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:40.314 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:40.812 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:40.812 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:40.812 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:40.812 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:40.812 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:40.812 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:40.812 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:40.812 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:40.812 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:40.812 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:40.812 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:40.813 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:40.813 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:40.813 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:40.813 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:40.813 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:40.813 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:40.817 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:40.817 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:40.913 I/ScrollIdentify(25516): on fling
+12-08 10:02:40.919 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:40.919 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:40.946 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:40.946 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:41.269 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:41.269 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:41.269 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:41.269 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:41.269 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:41.269 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:41.269 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:41.269 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:41.276 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:41.310 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:41.327 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:41.344 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:41.361 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:41.377 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:41.395 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:42.179 E/cmd     (30477): BBinder_init Processname  cmd  
+12-08 10:02:42.179 E/cmd     (30477): BBinder_init hasGetProcessName  cmd
+12-08 10:02:42.285 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:42.285 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:42.285 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:42.285 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:42.479 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:42.480 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:42.694 I/ScrollIdentify(25516): on fling
+12-08 10:02:42.728 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:42.728 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:42.924 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:42.925 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:43.027 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:43.027 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:43.027 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:43.966 E/cmd     (30487): BBinder_init Processname  cmd  
+12-08 10:02:43.967 E/cmd     (30487): BBinder_init hasGetProcessName  cmd
+12-08 10:02:44.065 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:44.065 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:44.065 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:44.065 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:44.277 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:44.278 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:44.476 I/ScrollIdentify(25516): on fling
+12-08 10:02:44.508 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:44.508 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:44.707 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:44.707 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:44.810 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:44.810 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:44.810 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:45.749 E/cmd     (30498): BBinder_init Processname  cmd  
+12-08 10:02:45.749 E/cmd     (30498): BBinder_init hasGetProcessName  cmd
+12-08 10:02:45.848 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:45.848 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:45.848 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:45.848 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:46.060 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:46.060 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:46.256 I/ScrollIdentify(25516): on fling
+12-08 10:02:46.289 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:46.289 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:46.487 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:46.488 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:46.592 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:46.592 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:46.592 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:47.528 E/cmd     (30507): BBinder_init Processname  cmd  
+12-08 10:02:47.528 E/cmd     (30507): BBinder_init hasGetProcessName  cmd
+12-08 10:02:47.629 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:47.629 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:47.630 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:47.630 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:47.630 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:47.630 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:47.630 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:47.630 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:47.671 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:48.038 I/ScrollIdentify(25516): on fling
+12-08 10:02:48.072 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:48.072 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:48.371 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:48.371 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:48.371 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:49.304 E/cmd     (30518): BBinder_init Processname  cmd  
+12-08 10:02:49.305 E/cmd     (30518): BBinder_init hasGetProcessName  cmd
+12-08 10:02:49.411 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:49.411 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:49.411 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:49.411 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:49.411 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:49.411 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:49.411 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:49.412 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:49.453 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:49.820 I/ScrollIdentify(25516): on fling
+12-08 10:02:49.853 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:49.853 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:50.155 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:50.155 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:50.155 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:51.088 E/cmd     (30527): BBinder_init Processname  cmd  
+12-08 10:02:51.089 E/cmd     (30527): BBinder_init hasGetProcessName  cmd
+12-08 10:02:51.193 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:51.193 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:51.193 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:51.193 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:51.194 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:51.194 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:51.194 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:51.194 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:51.235 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:51.601 I/ScrollIdentify(25516): on fling
+12-08 10:02:51.635 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:51.635 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:51.936 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:51.936 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:02:51.936 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:01.364 E/cmd     (30542): BBinder_init Processname  cmd  
+12-08 10:03:01.364 E/cmd     (30542): BBinder_init hasGetProcessName  cmd
+12-08 10:03:01.441 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:01.441 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:01.441 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:01.441 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:01.441 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:01.441 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:01.441 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:01.441 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:01.441 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:01.524 I/ScrollIdentify(25516): on fling
+12-08 10:03:01.561 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:01.561 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:01.572 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:01.573 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:01.879 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:01.880 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:01.880 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:01.880 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:01.880 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:01.905 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:01.923 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:01.939 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:01.956 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:01.973 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:01.989 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:02.006 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:02.793 E/cmd     (30552): BBinder_init Processname  cmd  
+12-08 10:03:02.793 E/cmd     (30552): BBinder_init hasGetProcessName  cmd
+12-08 10:03:02.859 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:02.859 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:02.859 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:02.859 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:02.859 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:02.859 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:02.859 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:02.859 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:02.859 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:02.860 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:02.955 I/ScrollIdentify(25516): on fling
+12-08 10:03:02.970 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:02.970 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:02.970 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:02.988 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:02.988 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:03.041 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:03.303 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:03.303 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:03.303 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:03.303 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:03.353 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:03.370 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:03.388 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:03.403 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:03.421 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:03.437 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:04.046 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:04.523 E/cmd     (30564): BBinder_init Processname  cmd  
+12-08 10:03:04.523 E/cmd     (30564): BBinder_init hasGetProcessName  cmd
+12-08 10:03:04.836 I/ScrollIdentify(25516): on fling
+12-08 10:03:05.036 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:05.688 E/cmd     (30577): BBinder_init Processname  cmd  
+12-08 10:03:05.689 E/cmd     (30577): BBinder_init hasGetProcessName  cmd
+12-08 10:03:06.001 I/ScrollIdentify(25516): on fling
+12-08 10:03:06.034 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:07.033 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:08.044 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:09.040 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:10.041 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:11.037 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:12.037 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:13.036 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:14.034 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:14.139 E/cmd     (30587): BBinder_init Processname  cmd  
+12-08 10:03:14.140 E/cmd     (30587): BBinder_init hasGetProcessName  cmd
+12-08 10:03:14.557 I/ScrollIdentify(25516): on fling
+12-08 10:03:15.025 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:16.024 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:17.037 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:18.046 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:19.042 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:20.042 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:21.040 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:22.039 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:22.616 E/cmd     (30598): BBinder_init Processname  cmd  
+12-08 10:03:22.617 E/cmd     (30598): BBinder_init hasGetProcessName  cmd
+12-08 10:03:22.695 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:22.696 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:22.696 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:22.696 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:22.696 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:22.696 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:22.696 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:22.696 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:22.696 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:22.696 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:22.696 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:22.697 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:22.697 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:22.783 I/ScrollIdentify(25516): on fling
+12-08 10:03:22.828 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:22.828 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:22.844 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:22.844 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:23.043 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:23.127 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:23.127 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:23.127 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:23.127 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:23.144 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:23.162 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:23.179 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:23.196 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:23.213 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:23.229 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:23.245 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:23.262 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:24.352 E/cmd     (30610): BBinder_init Processname  cmd  
+12-08 10:03:24.353 E/cmd     (30610): BBinder_init hasGetProcessName  cmd
+12-08 10:03:24.445 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:24.460 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:24.460 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:24.460 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:24.460 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:24.594 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:24.609 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:24.627 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:24.644 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:24.659 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:24.677 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:24.760 I/ScrollIdentify(25516): on fling
+12-08 10:03:24.858 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:24.875 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:24.892 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:24.908 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:24.925 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:24.942 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:25.009 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:25.613 E/cmd     (30625): BBinder_init Processname  cmd  
+12-08 10:03:25.613 E/cmd     (30625): BBinder_init hasGetProcessName  cmd
+12-08 10:03:25.724 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:25.741 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:25.758 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:25.774 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:25.841 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:25.857 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:25.858 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:25.875 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:25.891 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:25.907 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:26.025 I/ScrollIdentify(25516): on fling
+12-08 10:03:30.540 E/cmd     (30637): BBinder_init Processname  cmd  
+12-08 10:03:30.541 E/cmd     (30637): BBinder_init hasGetProcessName  cmd
+12-08 10:03:30.612 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:30.612 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:30.612 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:30.612 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:30.612 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:30.612 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:30.612 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:30.612 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:30.612 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:30.612 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:30.612 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:30.612 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:30.705 I/ScrollIdentify(25516): on fling
+12-08 10:03:30.750 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:30.750 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:30.800 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:31.066 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:31.066 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:31.066 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:31.066 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:31.066 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:31.067 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:31.067 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:31.067 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:31.070 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:31.084 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:31.102 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:31.118 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:31.135 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:31.152 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:31.167 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:31.185 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:32.276 E/cmd     (30648): BBinder_init Processname  cmd  
+12-08 10:03:32.276 E/cmd     (30648): BBinder_init hasGetProcessName  cmd
+12-08 10:03:32.324 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:32.324 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:32.324 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:32.324 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:32.324 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:32.333 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:32.435 I/ScrollIdentify(25516): on fling
+12-08 10:03:32.466 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:32.466 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:32.482 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:32.482 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:32.782 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:32.782 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:32.782 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:32.782 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:32.815 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:32.833 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:32.849 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:32.865 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:32.882 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:32.899 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:32.916 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:33.964 I/NullBinder(20844): NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl, calling uid: 1000, calling pid: 0
+12-08 10:03:33.965 W/gle.android.gms(20844): Large reply transaction of 1056768 bytes, interface descriptor , code 1
+12-08 10:03:33.969 I/NullBinder(20844): NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl, calling uid: 1000, calling pid: 0
+12-08 10:03:33.969 W/gle.android.gms(20844): Large reply transaction of 1056768 bytes, interface descriptor , code 1
+12-08 10:03:33.973 I/NullBinder(20844): NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl, calling uid: 1000, calling pid: 0
+12-08 10:03:33.973 W/gle.android.gms(20844): Large reply transaction of 1056768 bytes, interface descriptor , code 1
+12-08 10:03:33.973 I/MagicTether(20844): (REDACTED) [ActiveNetworkTracker] setActiveNetwork: %s
+12-08 10:03:33.973 I/MagicTether(20844): (REDACTED) [TetherService] onActiveNetworkChanged: network=%s isLost=%s
+12-08 10:03:33.980 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:03:33.981 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:03:33.982 I/WifiSync(20844): [WifiSyncService] Scheduling merge operation. [CONTEXT service_id=276 ]
+12-08 10:03:33.983 I/MagicTether(20844): [WifiConnectionHandler] Ignoring getWifiConfigurationByNetworkId when checking connected state [CONTEXT service_id=276 ]
+12-08 10:03:33.983 I/MagicTether(20844): [WifiConnectionHandler] No networkId set, can't be connected. [CONTEXT service_id=276 ]
+12-08 10:03:33.984 I/MagicTether(20844): (REDACTED) [TetherService] TRANSPORT_CELLULAR [%s], TRANSPORT_ETHERNET [%s], TRANSPORT_WIFI [%s]
+12-08 10:03:33.984 I/NearbyMediums(20844): Wifi changed new SSID: "Pata nahi Boyz_5G"
+12-08 10:03:33.984 I/NearbyMediums(20844): WifiLanConnectivityInfo is not changed, skip notify.
+12-08 10:03:33.984 I/MagicTether(20844): (REDACTED) [TetherService] setRoles hasActiveNetworkConnection=%s canActiveNetworkBeTethered=%s isConnectedToInstantTether=%s isWifiEnabled=%s isHosting=%s
+12-08 10:03:33.985 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:03:33.988 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:03:33.988 I/MagicTether(20844): (REDACTED) [TidepoolFeatureStatusManager] isInstantHotspotEnabled=%s
+12-08 10:03:33.988 I/MagicTether(20844): (REDACTED) [TidepoolFeatureStatusManager] isInstantWifiEnabled=%s
+12-08 10:03:33.988 I/MagicTether(20844): (REDACTED) [TetherService] startNearbyClientRole: start: %s isInstantHotspotEnabled: %s isInstantWifiEnabled: %s
+12-08 10:03:33.988 I/MagicTether(20844): [TetherService] Stopping Nearby client role [CONTEXT service_id=276 ]
+12-08 10:03:33.988 I/MagicTether(20844): [ClientTetherRole] Client role already stopped [CONTEXT service_id=276 ]
+12-08 10:03:33.989 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:03:33.989 I/MagicTether(20844): (REDACTED) [TidepoolFeatureStatusManager] isInstantHotspotEnabled=%s
+12-08 10:03:33.989 I/MagicTether(20844): (REDACTED) [TidepoolFeatureStatusManager] isInstantWifiEnabled=%s
+12-08 10:03:33.989 I/MagicTether(20844): (REDACTED) [TetherService] startNearbyHostRole: start: %s isInstantHotspotEnabled: %s isInstantWifiEnabled: %s
+12-08 10:03:33.989 I/MagicTether(20844): (REDACTED) [TidepoolFeatureStatusManager] isInstantHotspotEnabled=%s
+12-08 10:03:33.989 I/MagicTether(20844): [HostTetherRole] Nearby host role already started [CONTEXT service_id=276 ]
+12-08 10:03:34.478 I/NearbySharing(20844): Network state changed: NetworkState(isRestricted=false, isOnline=true, isCongested=false, isMetered=false, isWifiConnected=true)
+12-08 10:03:37.041 I/NullBinder(20844): NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl, calling uid: 1000, calling pid: 0
+12-08 10:03:37.041 W/gle.android.gms(20844): Large reply transaction of 1056768 bytes, interface descriptor , code 1
+12-08 10:03:37.044 I/NullBinder(20844): NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl, calling uid: 1000, calling pid: 0
+12-08 10:03:37.044 W/gle.android.gms(20844): Large reply transaction of 1056768 bytes, interface descriptor , code 1
+12-08 10:03:37.047 W/BatteryStatsService( 1750): Unknown sensor handle 0 received in noteWakeupSensorEvent
+12-08 10:03:37.047 I/NullBinder(20844): NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl, calling uid: 1000, calling pid: 0
+12-08 10:03:37.047 W/gle.android.gms(20844): Large reply transaction of 1056768 bytes, interface descriptor , code 1
+12-08 10:03:37.048 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:03:37.049 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:03:37.050 I/WifiSync(20844): [WifiSyncService] Scheduling merge operation. [CONTEXT service_id=276 ]
+12-08 10:03:37.051 I/MagicTether(20844): (REDACTED) [ActiveNetworkTracker] setActiveNetwork: %s
+12-08 10:03:37.051 I/MagicTether(20844): (REDACTED) [TetherService] onActiveNetworkChanged: network=%s isLost=%s
+12-08 10:03:37.054 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:03:37.054 I/MagicTether(20844): [WifiConnectionHandler] Ignoring getWifiConfigurationByNetworkId when checking connected state [CONTEXT service_id=276 ]
+12-08 10:03:37.055 I/MagicTether(20844): [WifiConnectionHandler] No networkId set, can't be connected. [CONTEXT service_id=276 ]
+12-08 10:03:37.057 I/NearbyMediums(20844): Wifi changed new SSID: "Pata nahi Boyz_5G"
+12-08 10:03:37.057 I/NearbyMediums(20844): WifiLanConnectivityInfo is not changed, skip notify.
+12-08 10:03:37.057 I/MagicTether(20844): (REDACTED) [TetherService] TRANSPORT_CELLULAR [%s], TRANSPORT_ETHERNET [%s], TRANSPORT_WIFI [%s]
+12-08 10:03:37.058 I/MagicTether(20844): (REDACTED) [TetherService] setRoles hasActiveNetworkConnection=%s canActiveNetworkBeTethered=%s isConnectedToInstantTether=%s isWifiEnabled=%s isHosting=%s
+12-08 10:03:37.062 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:03:37.062 I/MagicTether(20844): (REDACTED) [TidepoolFeatureStatusManager] isInstantHotspotEnabled=%s
+12-08 10:03:37.062 I/MagicTether(20844): (REDACTED) [TidepoolFeatureStatusManager] isInstantWifiEnabled=%s
+12-08 10:03:37.062 I/MagicTether(20844): (REDACTED) [TetherService] startNearbyClientRole: start: %s isInstantHotspotEnabled: %s isInstantWifiEnabled: %s
+12-08 10:03:37.062 I/MagicTether(20844): [TetherService] Stopping Nearby client role [CONTEXT service_id=276 ]
+12-08 10:03:37.062 I/MagicTether(20844): [ClientTetherRole] Client role already stopped [CONTEXT service_id=276 ]
+12-08 10:03:37.063 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:03:37.063 I/MagicTether(20844): (REDACTED) [TidepoolFeatureStatusManager] isInstantHotspotEnabled=%s
+12-08 10:03:37.063 I/MagicTether(20844): (REDACTED) [TidepoolFeatureStatusManager] isInstantWifiEnabled=%s
+12-08 10:03:37.063 I/MagicTether(20844): (REDACTED) [TetherService] startNearbyHostRole: start: %s isInstantHotspotEnabled: %s isInstantWifiEnabled: %s
+12-08 10:03:37.063 I/MagicTether(20844): (REDACTED) [TidepoolFeatureStatusManager] isInstantHotspotEnabled=%s
+12-08 10:03:37.063 I/MagicTether(20844): [HostTetherRole] Nearby host role already started [CONTEXT service_id=276 ]
+12-08 10:03:37.551 I/NearbySharing(20844): Network state changed: NetworkState(isRestricted=false, isOnline=true, isCongested=false, isMetered=false, isWifiConnected=true)
+12-08 10:03:42.051 I/WifiSync(20844): [MergeOperation] Running merge operation. [CONTEXT service_id=276 ]
+12-08 10:03:42.077 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:03:42.078 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:03:42.084 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:03:42.086 I/MagicTether(20844): (REDACTED) [TidepoolFeatureStatusManager] isInstantWifiEnabled=%s
+12-08 10:03:42.113 I/SyncManager(20844): (REDACTED) Executing sync(type=%s%s)
+12-08 10:03:42.129 I/SyncManager(20844): (REDACTED) Executing sync(type=%s) finished in %s
+12-08 10:03:42.138 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:03:42.140 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:03:42.146 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:03:42.147 I/MagicTether(20844): (REDACTED) [TidepoolFeatureStatusManager] isInstantWifiEnabled=%s
+12-08 10:03:42.153 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:03:42.155 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:03:42.164 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:03:42.177 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:03:42.178 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:03:42.183 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:03:47.093 W/BatteryStatsService( 1750): Unknown sensor handle 0 received in noteWakeupSensorEvent
+12-08 10:03:50.725 E/cmd     (30669): BBinder_init Processname  cmd  
+12-08 10:03:50.726 E/cmd     (30669): BBinder_init hasGetProcessName  cmd
+12-08 10:03:50.805 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:50.841 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:50.841 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:50.841 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:50.841 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:50.975 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:50.992 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:51.008 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:51.024 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:51.059 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:51.143 I/ScrollIdentify(25516): on fling
+12-08 10:03:51.223 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:51.241 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:51.256 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:51.273 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:51.290 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:51.307 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:51.357 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:52.343 I/NullBinder(20844): NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl, calling uid: 1000, calling pid: 0
+12-08 10:03:52.343 W/gle.android.gms(20844): Large reply transaction of 1056768 bytes, interface descriptor , code 1
+12-08 10:03:52.349 I/NullBinder(20844): NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl, calling uid: 1000, calling pid: 0
+12-08 10:03:52.349 W/gle.android.gms(20844): Large reply transaction of 1056768 bytes, interface descriptor , code 1
+12-08 10:03:52.350 I/NullBinder(20844): NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl, calling uid: 1000, calling pid: 0
+12-08 10:03:52.350 W/gle.android.gms(20844): Large reply transaction of 1056768 bytes, interface descriptor , code 1
+12-08 10:03:52.356 I/MagicTether(20844): (REDACTED) [ActiveNetworkTracker] setActiveNetwork: %s
+12-08 10:03:52.356 I/MagicTether(20844): (REDACTED) [TetherService] onActiveNetworkChanged: network=%s isLost=%s
+12-08 10:03:52.357 I/MagicTether(20844): [WifiConnectionHandler] Ignoring getWifiConfigurationByNetworkId when checking connected state [CONTEXT service_id=276 ]
+12-08 10:03:52.358 I/MagicTether(20844): [WifiConnectionHandler] No networkId set, can't be connected. [CONTEXT service_id=276 ]
+12-08 10:03:52.358 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:03:52.359 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:03:52.359 I/MagicTether(20844): (REDACTED) [TetherService] TRANSPORT_CELLULAR [%s], TRANSPORT_ETHERNET [%s], TRANSPORT_WIFI [%s]
+12-08 10:03:52.360 I/WifiSync(20844): [WifiSyncService] Scheduling merge operation. [CONTEXT service_id=276 ]
+12-08 10:03:52.360 I/NearbyMediums(20844): Wifi changed new SSID: "Pata nahi Boyz_5G"
+12-08 10:03:52.360 I/NearbyMediums(20844): WifiLanConnectivityInfo is not changed, skip notify.
+12-08 10:03:52.360 I/MagicTether(20844): (REDACTED) [TetherService] setRoles hasActiveNetworkConnection=%s canActiveNetworkBeTethered=%s isConnectedToInstantTether=%s isWifiEnabled=%s isHosting=%s
+12-08 10:03:52.362 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:03:52.363 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:03:52.363 I/MagicTether(20844): (REDACTED) [TidepoolFeatureStatusManager] isInstantHotspotEnabled=%s
+12-08 10:03:52.363 I/MagicTether(20844): (REDACTED) [TidepoolFeatureStatusManager] isInstantWifiEnabled=%s
+12-08 10:03:52.364 I/MagicTether(20844): (REDACTED) [TetherService] startNearbyClientRole: start: %s isInstantHotspotEnabled: %s isInstantWifiEnabled: %s
+12-08 10:03:52.364 I/MagicTether(20844): [TetherService] Stopping Nearby client role [CONTEXT service_id=276 ]
+12-08 10:03:52.364 I/MagicTether(20844): [ClientTetherRole] Client role already stopped [CONTEXT service_id=276 ]
+12-08 10:03:52.364 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:03:52.364 I/MagicTether(20844): (REDACTED) [TidepoolFeatureStatusManager] isInstantHotspotEnabled=%s
+12-08 10:03:52.364 I/MagicTether(20844): (REDACTED) [TidepoolFeatureStatusManager] isInstantWifiEnabled=%s
+12-08 10:03:52.365 I/MagicTether(20844): (REDACTED) [TetherService] startNearbyHostRole: start: %s isInstantHotspotEnabled: %s isInstantWifiEnabled: %s
+12-08 10:03:52.365 I/MagicTether(20844): (REDACTED) [TidepoolFeatureStatusManager] isInstantHotspotEnabled=%s
+12-08 10:03:52.365 I/MagicTether(20844): [HostTetherRole] Nearby host role already started [CONTEXT service_id=276 ]
+12-08 10:03:52.858 E/cmd     (30698): BBinder_init Processname  cmd  
+12-08 10:03:52.858 E/cmd     (30698): BBinder_init hasGetProcessName  cmd
+12-08 10:03:52.858 I/NearbySharing(20844): Network state changed: NetworkState(isRestricted=false, isOnline=true, isCongested=false, isMetered=false, isWifiConnected=true)
+12-08 10:03:52.919 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:52.919 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:52.919 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:52.919 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:52.920 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:52.920 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:52.920 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:52.920 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:52.920 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:52.920 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:52.920 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:52.920 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:52.920 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:53.025 I/ScrollIdentify(25516): on fling
+12-08 10:03:53.070 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:53.070 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:53.121 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:53.376 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:53.376 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:53.376 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:53.389 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:53.405 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:53.422 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:53.439 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:53.456 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:53.472 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:53.488 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:53.506 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:03:55.405 I/NullBinder(20844): NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl, calling uid: 1000, calling pid: 0
+12-08 10:03:55.405 W/gle.android.gms(20844): Large reply transaction of 1056768 bytes, interface descriptor , code 1
+12-08 10:03:55.408 I/NullBinder(20844): NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl, calling uid: 1000, calling pid: 0
+12-08 10:03:55.408 W/gle.android.gms(20844): Large reply transaction of 1056768 bytes, interface descriptor , code 1
+12-08 10:03:55.409 I/MagicTether(20844): (REDACTED) [ActiveNetworkTracker] setActiveNetwork: %s
+12-08 10:03:55.409 I/MagicTether(20844): (REDACTED) [TetherService] onActiveNetworkChanged: network=%s isLost=%s
+12-08 10:03:55.411 I/NullBinder(20844): NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl, calling uid: 1000, calling pid: 0
+12-08 10:03:55.411 W/gle.android.gms(20844): Large reply transaction of 1056768 bytes, interface descriptor , code 1
+12-08 10:03:55.412 I/MagicTether(20844): [WifiConnectionHandler] Ignoring getWifiConfigurationByNetworkId when checking connected state [CONTEXT service_id=276 ]
+12-08 10:03:55.412 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:03:55.412 I/MagicTether(20844): [WifiConnectionHandler] No networkId set, can't be connected. [CONTEXT service_id=276 ]
+12-08 10:03:55.412 I/MagicTether(20844): (REDACTED) [TetherService] TRANSPORT_CELLULAR [%s], TRANSPORT_ETHERNET [%s], TRANSPORT_WIFI [%s]
+12-08 10:03:55.412 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:03:55.413 I/WifiSync(20844): [WifiSyncService] Scheduling merge operation. [CONTEXT service_id=276 ]
+12-08 10:03:55.413 I/MagicTether(20844): (REDACTED) [TetherService] setRoles hasActiveNetworkConnection=%s canActiveNetworkBeTethered=%s isConnectedToInstantTether=%s isWifiEnabled=%s isHosting=%s
+12-08 10:03:55.418 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:03:55.419 I/NearbyMediums(20844): Wifi changed new SSID: "Pata nahi Boyz_5G"
+12-08 10:03:55.419 I/NearbyMediums(20844): WifiLanConnectivityInfo is not changed, skip notify.
+12-08 10:03:55.419 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:03:55.420 I/MagicTether(20844): (REDACTED) [TidepoolFeatureStatusManager] isInstantHotspotEnabled=%s
+12-08 10:03:55.420 I/MagicTether(20844): (REDACTED) [TidepoolFeatureStatusManager] isInstantWifiEnabled=%s
+12-08 10:03:55.420 I/MagicTether(20844): (REDACTED) [TetherService] startNearbyClientRole: start: %s isInstantHotspotEnabled: %s isInstantWifiEnabled: %s
+12-08 10:03:55.420 I/MagicTether(20844): [TetherService] Stopping Nearby client role [CONTEXT service_id=276 ]
+12-08 10:03:55.420 I/MagicTether(20844): [ClientTetherRole] Client role already stopped [CONTEXT service_id=276 ]
+12-08 10:03:55.420 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:03:55.420 I/MagicTether(20844): (REDACTED) [TidepoolFeatureStatusManager] isInstantHotspotEnabled=%s
+12-08 10:03:55.421 I/MagicTether(20844): (REDACTED) [TidepoolFeatureStatusManager] isInstantWifiEnabled=%s
+12-08 10:03:55.421 I/MagicTether(20844): (REDACTED) [TetherService] startNearbyHostRole: start: %s isInstantHotspotEnabled: %s isInstantWifiEnabled: %s
+12-08 10:03:55.421 I/MagicTether(20844): (REDACTED) [TidepoolFeatureStatusManager] isInstantHotspotEnabled=%s
+12-08 10:03:55.421 I/MagicTether(20844): [HostTetherRole] Nearby host role already started [CONTEXT service_id=276 ]
+12-08 10:03:55.909 I/NearbySharing(20844): Network state changed: NetworkState(isRestricted=false, isOnline=true, isCongested=false, isMetered=false, isWifiConnected=true)
+12-08 10:04:00.415 I/WifiSync(20844): [MergeOperation] Running merge operation. [CONTEXT service_id=276 ]
+12-08 10:04:00.434 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:04:00.435 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:04:00.441 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:04:00.441 I/MagicTether(20844): (REDACTED) [TidepoolFeatureStatusManager] isInstantWifiEnabled=%s
+12-08 10:04:00.459 I/SyncManager(20844): (REDACTED) Executing sync(type=%s%s)
+12-08 10:04:00.473 I/SyncManager(20844): (REDACTED) Executing sync(type=%s) finished in %s
+12-08 10:04:00.483 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:04:00.485 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:04:00.492 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:04:00.493 I/MagicTether(20844): (REDACTED) [TidepoolFeatureStatusManager] isInstantWifiEnabled=%s
+12-08 10:04:00.500 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:04:00.503 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:04:00.509 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:04:00.520 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:04:00.521 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:04:00.524 I/MagicTether(20844): (REDACTED) [LaunchUtils] Instant Wifi for status account: name: %s | type: %s | isLaunched: %s
+12-08 10:04:00.884 E/cmd     (30723): BBinder_init Processname  cmd  
+12-08 10:04:00.884 E/cmd     (30723): BBinder_init hasGetProcessName  cmd
+12-08 10:04:00.957 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:00.958 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:00.958 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:00.958 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:00.958 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:00.958 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:00.958 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:00.962 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:00.962 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:01.050 I/ScrollIdentify(25516): on fling
+12-08 10:04:01.079 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:01.079 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:01.095 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:01.095 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:01.401 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:01.401 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:01.401 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:01.401 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:01.401 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:01.410 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:01.430 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:01.447 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:01.463 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:01.480 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:01.497 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:01.513 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:01.530 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:21.768 E/cmd     (30735): BBinder_init Processname  cmd  
+12-08 10:04:21.769 E/cmd     (30735): BBinder_init hasGetProcessName  cmd
+12-08 10:04:21.841 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:21.857 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:22.022 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:22.039 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:22.056 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:22.073 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:22.089 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:22.191 I/ScrollIdentify(25516): on fling
+12-08 10:04:22.271 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:22.287 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:22.304 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:22.320 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:22.337 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:22.388 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:23.904 E/cmd     (30747): BBinder_init Processname  cmd  
+12-08 10:04:23.904 E/cmd     (30747): BBinder_init hasGetProcessName  cmd
+12-08 10:04:23.983 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:23.983 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:23.983 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:23.983 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:23.983 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:23.983 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:23.983 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:23.984 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:23.984 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:23.984 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:23.984 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:23.984 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:23.984 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:24.071 I/ScrollIdentify(25516): on fling
+12-08 10:04:24.118 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:24.118 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:24.167 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:24.419 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:24.419 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:24.419 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:24.452 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:24.468 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:24.485 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:24.502 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:24.518 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:24.535 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:24.552 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:34.613 E/cmd     (30758): BBinder_init Processname  cmd  
+12-08 10:04:34.613 E/cmd     (30758): BBinder_init hasGetProcessName  cmd
+12-08 10:04:34.681 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:34.682 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:34.755 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:34.756 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:34.756 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:34.756 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:35.963 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:35.963 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:35.963 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:35.963 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:35.964 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:35.964 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:35.964 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:35.964 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:35.964 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:35.964 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:35.964 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:35.964 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:35.987 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:35.987 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:36.053 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:36.053 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:36.058 I/ScrollIdentify(25516): on fling
+12-08 10:04:36.102 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:36.102 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:36.119 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:36.119 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:36.120 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:36.407 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:36.407 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:36.407 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:36.422 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:36.472 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:36.490 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:36.504 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:36.523 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:36.539 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:37.621 E/cmd     (30772): BBinder_init Processname  cmd  
+12-08 10:04:37.621 E/cmd     (30772): BBinder_init hasGetProcessName  cmd
+12-08 10:04:37.678 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:37.678 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:37.678 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:37.678 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:37.678 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:37.678 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:37.678 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:37.678 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:37.678 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:37.678 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:37.678 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:37.678 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:37.689 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:37.689 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:37.787 I/ScrollIdentify(25516): on fling
+12-08 10:04:37.789 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:37.789 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:37.800 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:37.801 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:37.801 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:37.819 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:37.819 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:38.135 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:38.135 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:38.135 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:38.135 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:38.168 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:38.185 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:38.202 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:38.218 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:38.236 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:38.253 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:38.268 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:47.311 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:47.312 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:47.312 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:47.312 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:47.312 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:47.312 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:47.312 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:47.312 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:47.312 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:47.312 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:47.312 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:47.312 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:47.357 I/ScrollIdentify(25516): on fling
+12-08 10:04:47.363 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:47.363 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:47.394 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:47.394 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:47.406 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:47.406 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:47.406 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:47.711 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:47.711 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:47.711 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:47.723 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:47.741 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:47.757 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:47.775 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:47.792 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:47.809 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:47.826 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:47.842 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:52.892 E/cmd     (30795): BBinder_init Processname  cmd  
+12-08 10:04:52.892 E/cmd     (30795): BBinder_init hasGetProcessName  cmd
+12-08 10:04:52.931 I/ImeTracker(25516): com.hemang.mnemora.sandbox:751ec226: onRequestShow at ORIGIN_CLIENT reason SHOW_SOFT_INPUT fromUser false
+12-08 10:04:52.939 I/ThemeUtil(27846): ThemeUtil.applyThemeStyle():149 Theme style FocusRingsOverride is applied dynamically
+12-08 10:04:52.940 I/ThemeUtil(27846): ThemeUtil.applyThemeStyle():149 Theme style FocusRingsOverride is applied dynamically
+12-08 10:04:52.940 I/ThemeUtil(27846): ThemeUtil.applyThemeStyle():149 Theme style FocusRingsOverride is applied dynamically
+12-08 10:04:52.940 I/ThemeUtil(27846): ThemeUtil.applyThemeStyle():149 Theme style FocusRingsOverride is applied dynamically
+12-08 10:04:52.941 I/ThemeUtil(27846): ThemeUtil.applyThemeStyle():149 Theme style FocusRingsOverride is applied dynamically
+12-08 10:04:52.941 I/ThemeUtil(27846): ThemeUtil.applyThemeStyle():149 Theme style FocusRingsOverride is applied dynamically
+12-08 10:04:52.941 I/ThemeUtil(27846): ThemeUtil.applyThemeStyle():149 Theme style FocusRingsOverride is applied dynamically
+12-08 10:04:52.941 I/ThemeUtil(27846): ThemeUtil.applyThemeStyle():149 Theme style FocusRingsOverride is applied dynamically
+12-08 10:04:52.941 I/ThemeUtil(27846): ThemeUtil.applyThemeStyle():149 Theme style FocusRingsOverride is applied dynamically
+12-08 10:04:52.942 I/ThemeUtil(27846): ThemeUtil.applyThemeStyle():149 Theme style FocusRingsOverride is applied dynamically
+12-08 10:04:52.942 I/ThemeUtil(27846): ThemeUtil.applyThemeStyle():149 Theme style FocusRingsOverride is applied dynamically
+12-08 10:04:52.942 I/ThemeUtil(27846): ThemeUtil.applyThemeStyle():149 Theme style FocusRingsOverride is applied dynamically
+12-08 10:04:52.942 I/ThemeUtil(27846): ThemeUtil.applyThemeStyle():149 Theme style FocusRingsOverride is applied dynamically
+12-08 10:04:52.942 I/ThemeUtil(27846): ThemeUtil.applyThemeStyle():149 Theme style FocusRingsOverride is applied dynamically
+12-08 10:04:52.942 I/ThemeUtil(27846): ThemeUtil.applyThemeStyle():149 Theme style FocusRingsOverride is applied dynamically
+12-08 10:04:52.943 I/DeviceIntelligenceInlineSuggestionsRequest(27846): DeviceIntelligenceInlineSuggestionsRequest.<init>():75 DI Request: headerHeight=121.000000, chipHeight=93.500000, density=2.750000, paddingDp=5, chipInsetVertical=13, KeyboardHeaderHeightPx=121, minSize=94x121, maxSize=660x121
+12-08 10:04:52.946 I/AssistStructure(25516): Flattened final assist data: 2184 bytes, containing 1 windows, 5 views
+12-08 10:04:52.947 I/GoogleInputMethodService(27846): GoogleInputMethodService.onStartInput():1614 onStartInput(EditorInfo{EditorInfo{packageName=com.hemang.mnemora.sandbox, inputType=2c0a1, inputTypeString=WebEditText[MultiLine|CapSentences|AutoCorrect], enableLearning=true, autoCorrection=true, autoComplete=true, imeOptions=12000001, privateImeOptions=null, actionName=NONE, actionLabel=null, initialSelStart=0, initialSelEnd=0, initialCapsMode=0, label=null, fieldId=-1, fieldName=null, extras=null, hintText=null, hintLocales=[], initialToolType=1}}, true)
+12-08 10:04:52.947 W/SessionManager(27846): SessionManager.beginSession():73 Try to begin an already begun session [INPUT_SESSION], end it first
+12-08 10:04:52.948 W/LatinInputMethodServiceBase(27846): LatinInputMethodServiceBase.updateInputViewCoverNavigation():369 Null input view, cannot update padding!
+12-08 10:04:52.948 I/HardKeyTracker(27846): HardKeyTracker.unregisterKeySequence():259 Unregister key sequence qxb{labelResId=2132020435, callback=ggc@5efe30f, lastModifier=2, keyCodes=[56], actions=[0]}
+12-08 10:04:52.948 I/HardKeyTracker(27846): HardKeyTracker.unregisterKeySequence():259 Unregister key sequence qxb{labelResId=2132020435, callback=ggc@aec6f9c, lastModifier=0, keyCodes=[317], actions=[0]}
+12-08 10:04:52.949 I/HardKeyTracker(27846): HardKeyTracker.registerKeySequence():201 Register key sequence qxb{labelResId=2132020435, callback=ggc@1a69ef2, lastModifier=2, keyCodes=[56], actions=[0]}
+12-08 10:04:52.949 I/HardKeyTracker(27846): HardKeyTracker.registerKeySequence():201 Register key sequence qxb{labelResId=2132020435, callback=ggc@98b9943, lastModifier=0, keyCodes=[317], actions=[0]}
+12-08 10:04:52.950 I/Module  (27846): DeviceLockedStatusModuleProvider$Module.updateDeviceLockedStatusInternal():119 repeatCheckTimes = 1, locked = false
+12-08 10:04:52.952 W/ModuleManager(27846): ModuleManager.loadModule():608 Module qzq is not available
+12-08 10:04:52.953 I/GoogleInputMethodService(27846): GoogleInputMethodService.onCreateInputView():1549 onCreateInputView()
+12-08 10:04:52.958 I/GmsCoreXrpcWrapper(20844): (REDACTED) Returning a channel provider with trafficStatsTag=%d trafficStatsUid=%d
+12-08 10:04:52.963 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:52.965 I/LatinInputMethodServiceBase(27846): LatinInputMethodServiceBase.updateInputViewCoverNavigation():364 Update input view padding, isNavbarOverInputWindow=false, bottom inset=116
+12-08 10:04:52.966 I/GoogleInputMethodService(27846): GoogleInputMethodService.onStartInputView():1700 onStartInputView(EditorInfo{EditorInfo{packageName=com.hemang.mnemora.sandbox, inputType=2c0a1, inputTypeString=WebEditText[MultiLine|CapSentences|AutoCorrect], enableLearning=true, autoCorrection=true, autoComplete=true, imeOptions=12000001, privateImeOptions=null, actionName=NONE, actionLabel=null, initialSelStart=0, initialSelEnd=0, initialCapsMode=0, label=null, fieldId=-1, fieldName=null, extras=null, hintText=null, hintLocales=[], initialToolType=1}}, false)
+12-08 10:04:52.966 W/ModuleManager(27846): ModuleManager.loadModule():608 Module qzq is not available
+12-08 10:04:52.966 I/KeyboardHeightUtil(27846): KeyboardHeightUtil.getOemKeyboardHeightRatio():81 systemKeyboardHeightRatio:1.000000.
+12-08 10:04:52.970 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:52.972 W/ModuleManager(27846): ModuleManager.loadModule():608 Module ryi is not available
+12-08 10:04:52.974 I/InputBundleManager(27846): InputBundleManager.startInput():356 startInput2 restarting=false
+12-08 10:04:52.974 I/InputBundleManager(27846): InputBundleManager.loadActiveInputBundleId():552 loadActiveInputBundleId: en-US, ime_english_united_states
+12-08 10:04:52.975 I/InputBundle(27846): InputBundle.activateIme():605 activateIme: INACTIVE, keyboardType=prime
+12-08 10:04:52.978 I/LatinIme(27846): LatinIme.<init>():446 Language = en-US
+12-08 10:04:52.980 I/Delight5Facilitator(27846): Delight5Facilitator.initializeForIme():748 initializeForIme() : Locale = [en_US], layout = qwerty
+12-08 10:04:52.982 I/ImeInterfacePrivate(27846): IIme.createImeWithClassName():63 IIme created from HiltImeFactory: com.google.android.apps.inputmethod.libs.latin5.LatinIme
+12-08 10:04:52.982 I/AbstractIme(27846): AbstractIme.onActivate():111 LatinIme.onActivate() : EditorInfo = EditorInfo{packageName=com.hemang.mnemora.sandbox, inputType=2c0a1, inputTypeString=WebEditText[MultiLine|CapSentences|AutoCorrect], enableLearning=true, autoCorrection=true, autoComplete=true, imeOptions=12000001, privateImeOptions=null, actionName=NONE, actionLabel=null, initialSelStart=0, initialSelEnd=0, initialCapsMode=0, label=null, fieldId=-1, fieldName=null, extras=null, hintText=null, hintLocales=[], initialToolType=1}, IncognitoMode = false, DeviceLocked = false
+12-08 10:04:52.982 I/InputBundle(27846): InputBundle.consumeEvent():1068 Skip consuming an event as keyboard status is INACTIVE
+12-08 10:04:52.982 I/NebulaeTrainingCacheMetricsProcessor(27846): NebulaeTrainingCacheMetricsProcessor.processBeginSession():292 Begin training cache session: /
+12-08 10:04:52.985 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:52.988 I/GmsCoreXrpcWrapper(20844): (REDACTED) Returning a channel provider with trafficStatsTag=%d trafficStatsUid=%d
+12-08 10:04:52.994 I/native  (27846): I0000 00:00:1796704492.994216   27846 input-context-store.cc:270] Using roll back input context for operation: [AbortComposing] rolled back operation: [CreateOrResetDecoder] reason: client [-1] vs decoder [2205]
+12-08 10:04:52.997 I/InputBundle(27846): InputBundle.consumeEvent():1068 Skip consuming an event as keyboard status is INACTIVE
+12-08 10:04:52.998 I/LatinIme(27846): LatinIme.updateEnableInlineSuggestionsOnDecoderSideFlags():1331 inline flag updated to:false
+12-08 10:04:52.999 I/LatinIme(27846): LatinIme.updateEnableInlineSuggestionsOnDecoderSideFlags():1331 inline flag updated to:false
+12-08 10:04:53.002 I/InputBundle(27846): InputBundle.consumeEvent():1068 Skip consuming an event as keyboard status is INACTIVE
+12-08 10:04:53.002 I/LatinIme(27846): LatinIme.resetInputContext():2700 resetInputContext(): reason=1, externalEditsInfo=ExternalEditsInfo{action=0, offset=-1, textLength=0, originalTextLength=0, hasEdits=false}
+12-08 10:04:53.002 I/InputBundle(27846): InputBundle.consumeEvent():1068 Skip consuming an event as keyboard status is INACTIVE
+12-08 10:04:53.002 I/InputBundle(27846): InputBundle.activateKeyboard():668 activateKeyboard: ACTIVE, type=KeyboardTypeAndPayload(keyboardType=prime, payload=null)
+12-08 10:04:53.002 I/KeyboardWrapper(27846): KeyboardWrapper.activateKeyboard():593 activateKeyboard(): type=prime, status=INACTIVE, imeDef=ImeDef{stringId=ime_english_united_states, language=en-US, languageTag=en-US, processedConditions={device=phone, enable_pk_simulator=false, true=true, writing_helper_enable_by_word_revert=false, enable_number_row=true}, className=com.google.android.apps.inputmethod.libs.latin5.LatinIme, label=0, keyEventInterpreter=null, inlineComposing=true, autoCapital=true, announceAutoSelectedCandidate=true, statusIcon=0, indicatorIcon=0, indicatorLabel=US, displayAppCompletions=true, extraValues=pun{#0x7f0b02e7=TypedValue{t=0x3/d=0x0 "com.google.android.apps.inputmethod.libs.latin5.LatinIme"}}, processors=com.google.android.libraries.inputmethod.metadata.ProcessorsDef@d82dc29, unacceptableMetaKeys=4098, languageSpecificSettings=0, asciiCapable=true, alwaysShowSuggestions=false, useAsciiPasswordKeyboard=false, keyboardGroupDef=KeyboardGroupDef(variant=qwerty, variantLabel=0, pkLanguageTag=, pkLayoutType=, dynamicLayout=null, layoutSpecificSettings=[], layoutSpecificTheme=2132083600, order=0, supportsSplitMode=true, supportsOneHandedMode=true, isVariantNameMandatory=false, keyboardDefInfos={prime=KeyboardDefInfo(kbType=prime, initialStates=0, keyboardSources=[Xml(resId=2132215125), Xml(resId=2132215787)], extraValues=pun{}), digit=KeyboardDefInfo(kbType=digit, initialStates=0, keyboardSources=[Xml(resId=2132215748)], extraValues=pun{}), symbol=KeyboardDefInfo(kbType=symbol, initialStates=0, keyboardSources=[Xml(resId=2132215928)], extraValues=pun{})}, overrideKeyboardXmlConditions=com.google.android.libraries.inputmethod.metadata.OverrideKeyboardXmlConditionsDef@1), phenotypeFlagId=0, localizationLanguageTag=null, supportsInlineSuggestion=true}
+12-08 10:04:53.003 I/KeyboardManager(27846): KeyboardManager.requestKeyboard():250 Creating keyboard prime, imeId=ime_english_united_states, cacheKey=theme,!gsf,!pgsans,!pgsf,!use_system_font,BORDER,FLAVOR_DPI=XXHDPI,KEYBOARD_WIDTH_CATEGORY=NORMAL,KEY_BORDER_SHAPE=1,LIGHT_THEME=false,PHYSICAL_DIAGONAL=5.799573,POPUP,SCREEN_SHORTEST_WIDTH=393,SCREEN_SHORTEST_WIDTH_NO_SCALE=393,XXHDPI,bottom4dp,density_2.75,enable_popup_on_keypress=true,font_scale_1.0,gsans,noshadow,overlay_builtin_dynamic_color_dark_base.binarypb:gm3-dark-ff121318-ffb7caff-03739404f1189b28aed05fb048a8b8af,silkpopup
+12-08 10:04:53.003 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:53.003 I/KeyboardDefManager(27846): KeyboardDefManager.requestKeyboardDef():143 requestKeyboardDef(): type=prime, info=pvy{defIds=[#0x7f170555, #0x7f1707eb], defIdsCacheKey=2132215125,2132215787}
+12-08 10:04:53.003 I/KeyboardDefManager(27846): KeyboardDefManager.requestKeyboardDef():232 requestKeyboardDef(): getOrCreate from cache, info=pvy{defIds=[#0x7f170555, #0x7f1707eb], defIdsCacheKey=2132215125,2132215787}
+12-08 10:04:53.003 I/KeyboardDefManager(27846): KeyboardDefManager$Companion$addFutureCallbackForKeyboardDefReceiver$<anonymous>.onSuccess():524 requestKeyboardDef onSuccess(): info=pvy{defIds=[#0x7f170555, #0x7f1707eb], defIdsCacheKey=2132215125,2132215787}
+12-08 10:04:53.004 I/KeyboardWrapper(27846): KeyboardWrapper.onKeyboardReady():226 onKeyboardReady(): type=null(prime), kb=com.google.android.apps.inputmethod.latin.keyboard.LatinPrimeKeyboard@525276
+12-08 10:04:53.004 I/KeyboardWrapper(27846): KeyboardWrapper.doActivateKeyboard():625 doActivateKeyboard(): prime
+12-08 10:04:53.017 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:53.029 W/Glide   (20844): Failed to find GeneratedAppGlideModule. You should include an annotationProcessor compile dependency on com.github.bumptech.glide:compiler in your application and a @GlideModule annotated AppGlideModule implementation or LibraryGlideModules will be silently ignored
+12-08 10:04:53.034 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:53.040 I/AutofillModule(20844): PersonalContext flight data fill is disabled [CONTEXT service_id=177 ]
+12-08 10:04:53.040 I/AutofillModule(20844): PersonalContext loyalty card data fill is disabled [CONTEXT service_id=177 ]
+12-08 10:04:53.040 I/AutofillModule(20844): PersonalContext vehicle info data fill is disabled [CONTEXT service_id=177 ]
+12-08 10:04:53.040 I/AutofillModule(20844): PersonalContext passport data fill is disabled [CONTEXT service_id=177 ]
+12-08 10:04:53.040 I/AutofillModule(20844): PersonalContext driver license data fill is disabled [CONTEXT service_id=177 ]
+12-08 10:04:53.042 I/PersonalizeTopBarHandler(27846): PersonalizeTopBarHandler.getAccessPointsOrder():285 remainedAccessPoints [], additionalRemainedAccessPoints [clipboard, translate, settings], highInvestmentFeature null, previousAccessPointsOnBar [sticker, gif_search, settings, translate, theme_setting]
+12-08 10:04:53.049 I/GmsCoreXrpcWrapper(20844): (REDACTED) Creating an unauthenticated channel provider with trafficStatsTag=%d trafficStatsUid=%d
+12-08 10:04:53.053 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:53.067 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:53.078 W/axxz    (20844): Failed to retrieve prediction data. [CONTEXT service_id=177 ]
+12-08 10:04:53.078 W/axxz    (20844): java.util.concurrent.ExecutionException: hifm: No data was found for the table autofill-domain-predictions-prod-spanner.
+12-08 10:04:53.078 W/axxz    (20844): 	at ioii.k(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):21)
+12-08 10:04:53.078 W/axxz    (20844): 	at ioiq.v(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):110)
+12-08 10:04:53.078 W/axxz    (20844): 	at ioii.get(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):6)
+12-08 10:04:53.078 W/axxz    (20844): 	at axxz.g(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):85)
+12-08 10:04:53.078 W/axxz    (20844): 	at axxz.a(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):130)
+12-08 10:04:53.078 W/axxz    (20844): 	at axtf.call(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):5)
+12-08 10:04:53.078 W/axxz    (20844): 	at java.util.concurrent.FutureTask.run(FutureTask.java:328)
+12-08 10:04:53.078 W/axxz    (20844): 	at buba.d(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):50)
+12-08 10:04:53.078 W/axxz    (20844): 	at buba.c(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):5)
+12-08 10:04:53.078 W/axxz    (20844): 	at buba.run(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):32)
+12-08 10:04:53.078 W/axxz    (20844): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1100)
+12-08 10:04:53.078 W/axxz    (20844): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:624)
+12-08 10:04:53.078 W/axxz    (20844): 	at buhe.run(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):8)
+12-08 10:04:53.078 W/axxz    (20844): 	at java.lang.Thread.run(Thread.java:1571)
+12-08 10:04:53.078 W/axxz    (20844): Caused by: hifm: No data was found for the table autofill-domain-predictions-prod-spanner.
+12-08 10:04:53.078 W/axxz    (20844): 	at higd.a(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):125)
+12-08 10:04:53.078 W/axxz    (20844): 	at iois.d(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):3)
+12-08 10:04:53.078 W/axxz    (20844): 	at ioiu.run(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):45)
+12-08 10:04:53.078 W/axxz    (20844): 	at ioki.execute(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):1)
+12-08 10:04:53.078 W/axxz    (20844): 	at ioii.f(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):1)
+12-08 10:04:53.078 W/axxz    (20844): 	at ioii.n(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):95)
+12-08 10:04:53.078 W/axxz    (20844): 	at ioii.q(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):15)
+12-08 10:04:53.078 W/axxz    (20844): 	at ioit.e(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):1)
+12-08 10:04:53.078 W/axxz    (20844): 	at ioiu.run(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):51)
+12-08 10:04:53.078 W/axxz    (20844): 	at ioki.execute(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):1)
+12-08 10:04:53.078 W/axxz    (20844): 	at ioii.f(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):1)
+12-08 10:04:53.078 W/axxz    (20844): 	at ioii.n(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):95)
+12-08 10:04:53.078 W/axxz    (20844): 	at ioii.t(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):28)
+12-08 10:04:53.078 W/axxz    (20844): 	at iois.e(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):3)
+12-08 10:04:53.078 W/axxz    (20844): 	at ioiu.run(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):51)
+12-08 10:04:53.078 W/axxz    (20844): 	at ioki.execute(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):1)
+12-08 10:04:53.078 W/axxz    (20844): 	at ioii.f(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):1)
+12-08 10:04:53.078 W/axxz    (20844): 	at ioii.n(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):95)
+12-08 10:04:53.078 W/axxz    (20844): 	at ioii.t(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):28)
+12-08 10:04:53.078 W/axxz    (20844): 	at iois.e(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):3)
+12-08 10:04:53.078 W/axxz    (20844): 	at ioiu.run(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):51)
+12-08 10:04:53.078 W/axxz    (20844): 	at ioki.execute(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):1)
+12-08 10:04:53.078 W/axxz    (20844): 	at ioii.f(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):1)
+12-08 10:04:53.078 W/axxz    (20844): 	at ioii.n(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):95)
+12-08 10:04:53.078 W/axxz    (20844): 	at ioii.q(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):15)
+12-08 10:04:53.078 W/axxz    (20844): 	at ioia.run(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):125)
+12-08 10:04:53.078 W/axxz    (20844): 	at ioki.execute(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):1)
+12-08 10:04:53.078 W/axxz    (20844): 	at ioii.f(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):1)
+12-08 10:04:53.078 W/axxz    (20844): 	at ioii.n(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):95)
+12-08 10:04:53.078 W/axxz    (20844): 	at ioii.q(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):15)
+12-08 10:04:53.078 W/axxz    (20844): 	at ioit.e(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):1)
+12-08 10:04:53.078 W/axxz    (20844): 	at ioiu.run(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):51)
+12-08 10:04:53.078 W/axxz    (20844): 	at ioki.execute(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):1)
+12-08 10:04:53.078 W/axxz    (20844): 	at ioii.f(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):1)
+12-08 10:04:53.078 W/axxz    (20844): 	at ioii.n(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):95)
+12-08 10:04:53.078 W/axxz    (20844): 	at ioic.run(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):26)
+12-08 10:04:53.078 W/axxz    (20844): 	at ioki.execute(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):1)
+12-08 10:04:53.078 W/axxz    (20844): 	at iokm.c(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):1)
+12-08 10:04:53.078 W/axxz    (20844): 	at iokm.b(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):34)
+12-08 10:04:53.078 W/axxz    (20844): 	at iolw.done(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):3)
+12-08 10:04:53.078 W/axxz    (20844): 	at java.util.concurrent.FutureTask.finishCompletion(FutureTask.java:445)
+12-08 10:04:53.078 W/axxz    (20844): 	at java.util.concurrent.FutureTask.set(FutureTask.java:296)
+12-08 10:04:53.078 W/axxz    (20844): 	at java.util.concurrent.FutureTask.run(FutureTask.java:336)
+12-08 10:04:53.078 W/axxz    (20844): 	at iomj.run(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):3)
+12-08 10:04:53.078 W/axxz    (20844): 	at iomk.run(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):63)
+12-08 10:04:53.078 W/axxz    (20844): 	... 7 more
+12-08 10:04:53.091 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:53.096 I/KeyboardViewHelper(27846): KeyboardViewHelper.getView():188 Get view with height ratio:1.000000
+12-08 10:04:53.117 I/IPCThreadState(20844): oneway function results for code 1 on binder at 0xb4000078c006bf30 will be dropped but finished with status UNKNOWN_TRANSACTION and reply parcel size 80
+12-08 10:04:53.119 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:04:53.119 I/SoftKeyboardView(27846): SoftKeyboardView.setMaxHeight():1129 Set max keyboard height:1808.
+12-08 10:04:53.121 I/KeyboardModeUtils(27846): KeyboardModeUtils.getKeyboardBottomOffset():450 inch: 0.000000 ydpi: 408.907013 adjustKeyboardBottomByDisplaySize: false currentDensityDpi: 440 defaultDensityDpi: 440 keyboardBottomToScreenPx: 0 keyboardBottomToNavBarPx: -116 navBarHeight: 116
+12-08 10:04:53.121 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:04:53.121 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:04:53.121 I/KeyboardViewManager(27846): KeyboardViewManager.updateKeyboardBottomFrame():491 Set bottomFrameHeight = 5 while holderPaddingBottom = 5; navigationHeight = 116
+12-08 10:04:53.121 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:04:53.121 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:04:53.121 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:04:53.121 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:04:53.122 I/PersonalizeTopBarHandler(27846): PersonalizeTopBarHandler.getAccessPointsOrder():285 remainedAccessPoints [], additionalRemainedAccessPoints [clipboard, translate, settings], highInvestmentFeature null, previousAccessPointsOnBar [sticker, gif_search, settings, translate, theme_setting]
+12-08 10:04:53.122 W/KeyboardDef(27846): KeyboardDef.getKeyboardViewDef():445 KeyboardViewDef is not found: keyboardDef=KeyboardDef{processedConditions={device=phone, enable_pk_simulator=false, free_cursor_del_swipe_delete=false, android_software_xr_api_spatial=false, free_cursor=false, enable_free_cursor_by_long_press_space=true, enable_scrub_move=true, layout_9key_split=false, expressions=normal, language=en-US, variant=qwerty, free_cursor_in_split_keyboard_gap=false, show_comma_key=true, show_period_key=true, keyboard_mode=normal, pref_enable_flick_symbols=false, show_secondary_digits=false, enable_secondary_symbols=false, enable_number_row=true}, globalConditions={global_theme_key=theme,!gsf,!pgsans,!pgsf,!use_system_font,BORDER,FLAVOR_DPI=XXHDPI,KEYBOARD_WIDTH_CATEGORY=NORMAL,KEY_BORDER_SHAPE=1,LIGHT_THEME=false,PHYSICAL_DIAGONAL=5.799573,POPUP,SCREEN_SHORTEST_WIDTH=393,SCREEN_SHORTEST_WIDTH_NO_SCALE=393,XXHDPI,bottom4dp,density_2.75,enable_popup_on_keypress=true,font_scale_1.0,gsans,noshadow,overlay_builtin_dynamic_color_dark_base.binarypb:gm3-dark-ff121318-ffb7caff-03739404f1189b28aed05fb048a8b8af,silkpopup, global_locale=en_US, global_density_dpi=440, global_orientation=1}, className=.latin.keyboard.LatinPrimeKeyboard, sources=[Xml(resId=2132215125), Xml(resId=2132215787)], initialStates=0, keyboardViewDefs=[KeyboardViewDef{direction=null, id=#0x7f0b0213, isScalable=true, layoutId=#0x7f0e02df, type=BODY, touchable=true, defaultShow=true}, KeyboardViewDef{direction=null, id=#0x7f0b0213, isScalable=false, layoutId=#0x7f0e0239, type=FLOATING_CANDIDATES, touchable=false, defaultShow=false}, KeyboardViewDef{direction=LOCALE, id=#0x7f0b0213, isScalable=false, layoutId=#0x7f0e053f, type=HEADER, touchable=true, defaultShow=true}], persistentStates=0, persistentStatesPrefKey=null, popupBubbleLayoutId=#0x7f0e0627, recentKeyLayoutId=#0x0, recentKeyPopupLayoutId=#0x0, recentKeyType=null, rememberRecentKey=NONE, sessionStates=6597069766656}, type=WIDGET, id=2131427859
+12-08 10:04:53.123 W/Keyboard(27846): Keyboard.getKeyboardViewHelper():622 null helper is returned: keyboardDef=KeyboardDef{processedConditions={device=phone, enable_pk_simulator=false, free_cursor_del_swipe_delete=false, android_software_xr_api_spatial=false, free_cursor=false, enable_free_cursor_by_long_press_space=true, enable_scrub_move=true, layout_9key_split=false, expressions=normal, language=en-US, variant=qwerty, free_cursor_in_split_keyboard_gap=false, show_comma_key=true, show_period_key=true, keyboard_mode=normal, pref_enable_flick_symbols=false, show_secondary_digits=false, enable_secondary_symbols=false, enable_number_row=true}, globalConditions={global_theme_key=theme,!gsf,!pgsans,!pgsf,!use_system_font,BORDER,FLAVOR_DPI=XXHDPI,KEYBOARD_WIDTH_CATEGORY=NORMAL,KEY_BORDER_SHAPE=1,LIGHT_THEME=false,PHYSICAL_DIAGONAL=5.799573,POPUP,SCREEN_SHORTEST_WIDTH=393,SCREEN_SHORTEST_WIDTH_NO_SCALE=393,XXHDPI,bottom4dp,density_2.75,enable_popup_on_keypress=true,font_scale_1.0,gsans,noshadow,overlay_builtin_dynamic_color_dark_base.binarypb:gm3-dark-ff121318-ffb7caff-03739404f1189b28aed05fb048a8b8af,silkpopup, global_locale=en_US, global_density_dpi=440, global_orientation=1}, className=.latin.keyboard.LatinPrimeKeyboard, sources=[Xml(resId=2132215125), Xml(resId=2132215787)], initialStates=0, keyboardViewDefs=[KeyboardViewDef{direction=null, id=#0x7f0b0213, isScalable=true, layoutId=#0x7f0e02df, type=BODY, touchable=true, defaultShow=true}, KeyboardViewDef{direction=null, id=#0x7f0b0213, isScalable=false, layoutId=#0x7f0e0239, type=FLOATING_CANDIDATES, touchable=false, defaultShow=false}, KeyboardViewDef{direction=LOCALE, id=#0x7f0b0213, isScalable=false, layoutId=#0x7f0e053f, type=HEADER, touchable=true, defaultShow=true}], persistentStates=0, persistentStatesPrefKey=null, popupBubbleLayoutId=#0x7f0e0627, recentKeyLayoutId=#0x0, recentKeyPopupLayoutId=#0x0, recentKeyType=null, rememberRecentKey=NONE, sessionStates=6597069766656}, type=WIDGET, helpersCreated={HEADER=pfv@caf28f4, BODY=pfv@5c6f81d, FLOATING_CANDIDATES=pfv@8beaa92}, context.getResources().getConfiguration(): {1.0 ?mcc0mnc [en_US] ldltr sw393dp w393dp h799dp 440dpi nrml long widecg port night finger -keyb/v/h -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2400) mAppBounds=Rect(0, 87 - 1080, 2284) mMaxBounds=Rect(0, 0 - 1080, 2400) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0 isEmbedding:false} s.146 fontWeightAdjustment=0 themeId=2 themeParameter=0 nightModeLevel = -1 typefaceChanged=0.0 ?spacesystem eaMode=1}
+12-08 10:04:53.123 I/MotionEventHandlerManager(27846): MotionEventHandlerManager.newHandlerInstance():576 Created handler instance from HiltMotionEventHandlerFactory .libs.latin5.handler.HeaderMotionEventHandler
+12-08 10:04:53.123 I/MotionEventHandlerManager(27846): MotionEventHandlerManager.newHandlerInstance():576 Created handler instance from HiltMotionEventHandlerFactory .libs.latin5.handler.LatinMotionEventHandler
+12-08 10:04:53.123 I/MotionEventHandlerManager(27846): MotionEventHandlerManager.newHandlerInstance():576 Created handler instance from HiltMotionEventHandlerFactory .libs.latin5.handler.LatinPreemptiveDecodeHandler
+12-08 10:04:53.123 I/MotionEventHandlerManager(27846): MotionEventHandlerManager.newHandlerInstance():576 Created handler instance from HiltMotionEventHandlerFactory .libs.latin5.handler.LatinGestureMotionEventHandler
+12-08 10:04:53.123 I/MotionEventHandlerManager(27846): MotionEventHandlerManager.newHandlerInstance():576 Created handler instance from HiltMotionEventHandlerFactory .motioneventhandler.scrubmove.ScrubDeleteMotionEventHandler
+12-08 10:04:53.123 I/MotionEventHandlerManager(27846): MotionEventHandlerManager.newHandlerInstance():576 Created handler instance from HiltMotionEventHandlerFactory .inlinesuggestion.InlineSuggestionScrubSpaceMotionEventHandler
+12-08 10:04:53.123 I/MotionEventHandlerManager(27846): MotionEventHandlerManager.newHandlerInstance():576 Created handler instance from HiltMotionEventHandlerFactory .motioneventhandler.scrubmove.ScrubMoveMotionEventHandler
+12-08 10:04:53.123 I/MotionEventHandlerManager(27846): MotionEventHandlerManager.newHandlerInstance():588 Created handler instance from reflection .libs.latin5.handler.LatinKeyboardLayoutHandler: com.google.android.apps.inputmethod.libs.latin5.handler.LatinKeyboardLayoutHandler@1ee0dd5
+12-08 10:04:53.123 I/MotionEventHandlerManager(27846): MotionEventHandlerManager.newHandlerInstance():576 Created handler instance from HiltMotionEventHandlerFactory com.google.android.libraries.inputmethod.motioneventhandler.BasicMotionEventHandler
+12-08 10:04:53.123 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:04:53.127 I/KeyboardDefManager(27846): KeyboardDefManager.requestKeyboardDef():143 requestKeyboardDef(): type=symbol, info=pvy{defIds=[#0x7f170878], defIdsCacheKey=2132215928}
+12-08 10:04:53.127 I/KeyboardDefManager(27846): KeyboardDefManager.requestKeyboardDef():232 requestKeyboardDef(): getOrCreate from cache, info=pvy{defIds=[#0x7f170878], defIdsCacheKey=2132215928}
+12-08 10:04:53.127 I/KeyboardDefManager(27846): KeyboardDefManager$Companion$addFutureCallbackForKeyboardDefReceiver$<anonymous>.onSuccess():524 requestKeyboardDef onSuccess(): info=pvy{defIds=[#0x7f170878], defIdsCacheKey=2132215928}
+12-08 10:04:53.127 I/KeyboardInterfacePrivate(27846): IKeyboard.createKeyboard():71 Keyboard created from HiltKeyboardFactory: com.google.android.apps.inputmethod.latin.keyboard.LatinSymbolsKeyboard
+12-08 10:04:53.127 I/KeyboardDefManager(27846): KeyboardDefManager.requestKeyboardDef():143 requestKeyboardDef(): type=digit, info=pvy{defIds=[#0x7f1707c4], defIdsCacheKey=2132215748}
+12-08 10:04:53.127 I/KeyboardDefManager(27846): KeyboardDefManager.requestKeyboardDef():232 requestKeyboardDef(): getOrCreate from cache, info=pvy{defIds=[#0x7f1707c4], defIdsCacheKey=2132215748}
+12-08 10:04:53.127 I/KeyboardDefManager(27846): KeyboardDefManager$Companion$addFutureCallbackForKeyboardDefReceiver$<anonymous>.onSuccess():524 requestKeyboardDef onSuccess(): info=pvy{defIds=[#0x7f1707c4], defIdsCacheKey=2132215748}
+12-08 10:04:53.127 I/KeyboardInterfacePrivate(27846): IKeyboard.createKeyboard():71 Keyboard created from HiltKeyboardFactory: com.google.android.apps.inputmethod.latin.keyboard.LatinDigitsKeyboard
+12-08 10:04:53.128 I/InputBundleManager(27846): InputBundleManager.startInput():371 startInput() with KeyboardTypeAndPayload(keyboardType=prime, payload=null)
+12-08 10:04:53.128 I/PkModeUpdater(27846): PkModeUpdater.onActivate():95 End PK mode: disablePkMode=false, entry=oyz{languageTag=en-US, variant=qwerty, hasLocalizedResources=true, conditionCacheKey=_android_software_xr_api_spatial=false_device=phone_device_size=default_enable_free_cursor_by_long_press_space=true_enable_number_row=true_enable_number_row_in_password=true_enable_pk_simulator=false_enable_pk_simulator_setting=false_enable_scrub_move=true_enable_secondary_digits=true_enable_secondary_symbols=false_enable_simplified_expression_keyboard=false_expressions=normal_four_or_more_letter_rows=false_free_cursor=false_free_cursor_del_swipe_delete=false_free_cursor_in_split_keyboard_gap=false_keyboard_font_size_setting=_keyboard_mode=normal_language=en-US_layout_9key_split=false_orientation=portrait_physical_keyboard=nokeys_pk_simulator_vk_ready=false_pref_enable_flick_symbols=false_rtl_layout=false_show_comma_key=true_show_period_key=true_show_secondary_digits=false_show_suggestion_strip=true_show_suggestions=true_split_with_duplicate_keys=true_true=true_variant=qwerty_writing_helper_enable_by_word_revert=false, imeDef.stringId=ime_english_united_states, imeDef.className=com.google.android.apps.inputmethod.libs.latin5.LatinIme, imeDef.languageTag=en-US}, editorInfo=android.view.inputmethod.EditorInfo@ab640f9
+12-08 10:04:53.128 I/AccessoryInputModeManager(27846): AccessoryInputModeManager.onModeStarted():331 Accessory input mode started: null
+12-08 10:04:53.128 W/SupplementaryKeyboardsWrapper(27846): SupplementaryKeyboardsWrapper.deactivateKeyboard():162 keyboard accessory_candidates_consumer is not activated before!
+12-08 10:04:53.128 I/EmojiAndGlobeKeyExtension(27846): EmojiAndGlobeKeyExtension.onActivate():146 
+12-08 10:04:53.128 I/KeyboardModeUtils(27846): KeyboardModeUtils.getKeyboardBottomOffset():450 inch: 0.000000 ydpi: 408.907013 adjustKeyboardBottomByDisplaySize: false currentDensityDpi: 440 defaultDensityDpi: 440 keyboardBottomToScreenPx: 0 keyboardBottomToNavBarPx: -116 navBarHeight: 116
+12-08 10:04:53.129 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:04:53.129 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:04:53.129 I/KeyboardViewManager(27846): KeyboardViewManager.updateKeyboardBottomFrame():491 Set bottomFrameHeight = 5 while holderPaddingBottom = 5; navigationHeight = 116
+12-08 10:04:53.129 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:04:53.129 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:04:53.129 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:04:53.129 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:04:53.129 W/ExtensionWrapper(27846): ExtensionWrapper.setExtensionViewVisibility():956 interface pjr is not activate
+12-08 10:04:53.129 I/NewLanguagePromptExtension(27846): NewLanguagePromptExtension.onActivate():194 Not activated NewLanguagePromptExtension: both the Gboard globe key and the system globe key are disabled.
+12-08 10:04:53.129 I/OnBackCallbackManagerExtension(27846): OnBackCallbackManagerExtension.updateDispositionForBack():226 setBackDisposition: 0
+12-08 10:04:53.130 I/VoiceInputManagerWrapper(27846): VoiceInputManagerWrapper.cancelShutdown():111 cancelShutdown() [RD]
+12-08 10:04:53.130 I/VoiceInputManagerWrapper(27846): VoiceInputManagerWrapper.syncLanguagePacks():123 syncLanguagePacks() [RD]
+12-08 10:04:53.130 I/NetworkInfoNotification(27846): NetworkInfoNotification$Listener.onReceive():107 onNetworkAvailable: networkState = NON_METERED, isAirplaneModeOn = false
+12-08 10:04:53.130 I/VoiceInputManager(27846): VoiceInputManager.onKeyboardActivated():1359 onKeyboardActivated() [UD]
+12-08 10:04:53.130 I/UniversalDictationUiProvider(27846): UniversalDictationUiProvider.onActivate():63 onActivate() [UD]
+12-08 10:04:53.130 I/SpeechFactory(27846): SpeechRecognitionFactory.maybeScheduleAutoPackDownloadForFallback():260 maybeScheduleAutoPackDownloadForFallback()
+12-08 10:04:53.130 I/FallbackOnDeviceRecognitionProvider(27846): FallbackOnDeviceRecognitionProvider.maybeScheduleAutoPackDownload():208 maybeScheduleAutoPackDownload() for language tag en-US
+12-08 10:04:53.132 W/AccessPointsManager(27846): AccessPointsManager.addAccessPoint():1104 The holder controller #0x7f0b2925 is not registered
+12-08 10:04:53.132 I/Module  (27846): DeviceLockedStatusModuleProvider$Module.updateDeviceLockedStatusInternal():119 repeatCheckTimes = 1, locked = false
+12-08 10:04:53.132 I/VoiceImeUtils(27846): VoiceImeUtils.shouldStartVoiceInputAutomaticallyInCurrentInputBox():152 No private IME option set to start voice input. [RD]
+12-08 10:04:53.132 I/GoogleInputMethodService(27846): GoogleInputMethodService.onWindowShown():2629 
+12-08 10:04:53.160 I/BLASTBufferQueue(27846): QoSAllocBuff Successful. Ret 0 
+12-08 10:04:53.162 I/KeyboardModeUtils(27846): KeyboardModeUtils.getKeyboardBottomOffset():450 inch: 0.000000 ydpi: 408.907013 adjustKeyboardBottomByDisplaySize: false currentDensityDpi: 440 defaultDensityDpi: 440 keyboardBottomToScreenPx: 0 keyboardBottomToNavBarPx: -116 navBarHeight: 116
+12-08 10:04:53.162 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:04:53.162 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:04:53.162 I/KeyboardViewManager(27846): KeyboardViewManager.updateKeyboardBottomFrame():491 Set bottomFrameHeight = 5 while holderPaddingBottom = 5; navigationHeight = 116
+12-08 10:04:53.162 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:04:53.162 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:04:53.163 I/KeyboardModeUtils(27846): KeyboardModeUtils.getKeyboardBottomOffset():450 inch: 0.000000 ydpi: 408.907013 adjustKeyboardBottomByDisplaySize: false currentDensityDpi: 440 defaultDensityDpi: 440 keyboardBottomToScreenPx: 0 keyboardBottomToNavBarPx: -116 navBarHeight: 116
+12-08 10:04:53.163 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:04:53.163 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:04:53.163 I/KeyboardViewManager(27846): KeyboardViewManager.saveKeyboardBottomGap():325 windowHeight: 2196 windowHeightInInches: 4.990909
+12-08 10:04:53.163 I/KeyboardViewManager(27846): keyboardHolderHeight: 781 navigationHeight: 116
+12-08 10:04:53.163 I/KeyboardViewManager(27846): getKeyboardBodyViewHolderPaddingBottom(): 5
+12-08 10:04:53.163 I/KeyboardViewManager(27846): keyboardBottomGap: 116 bodyViewHolderBottomPadding: 0
+12-08 10:04:53.163 I/KeyboardViewManager(27846): decorViewStableInsetBottom: 116 updated: true
+12-08 10:04:53.163 I/KeyboardModeUtils(27846): KeyboardModeUtils.getKeyboardBottomOffset():450 inch: 0.000000 ydpi: 408.907013 adjustKeyboardBottomByDisplaySize: false currentDensityDpi: 440 defaultDensityDpi: 440 keyboardBottomToScreenPx: 0 keyboardBottomToNavBarPx: -116 navBarHeight: 116
+12-08 10:04:53.163 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:04:53.163 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:04:53.163 I/KeyboardViewManager(27846): KeyboardViewManager.updateKeyboardBottomFrame():491 Set bottomFrameHeight = 5 while holderPaddingBottom = 5; navigationHeight = 116
+12-08 10:04:53.164 I/KeyboardModeUtils(27846): KeyboardModeUtils.getKeyboardBottomOffset():450 inch: 0.000000 ydpi: 408.907013 adjustKeyboardBottomByDisplaySize: false currentDensityDpi: 440 defaultDensityDpi: 440 keyboardBottomToScreenPx: 0 keyboardBottomToNavBarPx: -116 navBarHeight: 116
+12-08 10:04:53.164 I/WindowMetricsNotification(27846): WindowMetricsNotification.notifyWithWindow():176 
+12-08 10:04:53.164 I/DeviceModeModule(27846): DeviceModeModule.calculateAndNotify():243 Device mode 'phone' from display metrics 'DisplayMetrics{density=0.0, width=1080, height=2400, scaledDensity=0.0, xdpi=409.274, ydpi=408.907}' or smallestScreenWidthDp: 393
+12-08 10:04:53.164 I/KeyboardModeUtils(27846): KeyboardModeUtils.getKeyboardBottomOffset():450 inch: 0.000000 ydpi: 408.907013 adjustKeyboardBottomByDisplaySize: false currentDensityDpi: 440 defaultDensityDpi: 440 keyboardBottomToScreenPx: 0 keyboardBottomToNavBarPx: -116 navBarHeight: 116
+12-08 10:04:53.165 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:04:53.165 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:04:53.165 I/KeyboardViewManager(27846): KeyboardViewManager.updateKeyboardBottomFrame():491 Set bottomFrameHeight = 5 while holderPaddingBottom = 5; navigationHeight = 116
+12-08 10:04:53.165 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:04:53.165 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:04:53.165 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:04:53.165 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:04:53.165 I/GoogleInputMethodService(27846): GoogleInputMethodService$8.onWindowMetricsChanged():872 windowMetrics: bounds() = Rect(0, 88 - 1080, 2400), insets() = Rect(0, 0 - 0, 116)
+12-08 10:04:53.165 I/LatinInputMethodServiceBase(27846): LatinInputMethodServiceBase.updateInputViewCoverNavigation():364 Update input view padding, isNavbarOverInputWindow=false, bottom inset=116
+12-08 10:04:53.165 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:04:53.165 I/WindowMetricsNotification(27846): WindowMetricsNotification.notify():169 tgm[bounds=Rect(0, 88 - 1080, 2400), insets=Rect(0, 0 - 0, 116), decorBounds=Rect(0, 88 - 1080, 2400), densityDpi=440, smallestScreenWidthDp=393, displayWidth=1080, displayHeight=2400, xdpi=409.274, ydpi=408.907, isTrustable=true, displayId=0]; DisplayMetrics{density=2.75, width=1080, height=2400, scaledDensity=2.75, xdpi=409.274, ydpi=408.907}
+12-08 10:04:53.165 W/View    (27846): requestLayout() improperly called by com.google.android.libraries.inputmethod.widgets.scaledkeyboard.ScaledKeyboardViewInner{b374038 V.E...... ......ID 13,0-1067,121 #7f0b03a6 app:id/0_resource_name_obfuscated} during layout: running second layout pass
+12-08 10:04:53.165 W/View    (27846): requestLayout() improperly called by com.google.android.libraries.inputmethod.widgets.SoftKeyView{f679811 VFE...C.. ......ID 6,0-122,121 #7f0b04ef app:id/key_pos_header_access_points_menu} during layout: running second layout pass
+12-08 10:04:53.165 W/View    (27846): requestLayout() improperly called by com.google.android.libraries.inputmethod.widgets.CopyImageSourceView{d971d76 V.ED..... ......ID 6,0-1048,121 #7f0b01eb app:id/0_resource_name_obfuscated} during layout: running second layout pass
+12-08 10:04:53.165 W/View    (27846): requestLayout() improperly called by android.widget.LinearLayout{395af77 V.E...... ......ID 122,0-932,121 #7f0b03a8 app:id/0_resource_name_obfuscated} during layout: running second layout pass
+12-08 10:04:53.165 W/View    (27846): requestLayout() improperly called by com.google.android.libraries.inputmethod.widgets.SoftKeyView{f3c27e4 VFE...C.. ......ID 932,0-1048,121 #7f0b04f6 app:id/key_pos_header_power_key} during layout: running second layout pass
+12-08 10:04:53.165 W/View    (27846): requestLayout() improperly called by com.google.android.libraries.inputmethod.widgets.KeyboardHolder{f1ca44d V.E...... ......ID 0,0-1080,781 #7f0b05d8 app:id/keyboard_holder} during layout: running second layout pass
+12-08 10:04:53.165 W/View    (27846): requestLayout() improperly called by com.google.android.libraries.inputmethod.keyboard.impl.KeyboardViewHolder{9cf9b02 V.E...... ......ID 0,0-1080,121 #7f0b05d7 app:id/keyboard_header_view_holder} during layout: running second layout pass
+12-08 10:04:53.165 W/View    (27846): requestLayout() improperly called by com.google.android.libraries.inputmethod.keyboard.impl.KeyboardViewHolder{42bcc13 V.E...... ......ID 0,121-1080,781 #7f0b05b5 app:id/0_resource_name_obfuscated} during layout: running second layout pass
+12-08 10:04:53.165 W/View    (27846): requestLayout() improperly called by android.widget.LinearLayout{885de50 V.E...... ......ID 0,0-1080,786} during layout: running second layout pass
+12-08 10:04:53.165 W/View    (27846): requestLayout() improperly called by android.widget.FrameLayout{c9c3849 V.E...... ......ID 0,1410-1080,2196 #7f0b05b2 app:id/0_resource_name_obfuscated} during layout: running second layout pass
+12-08 10:04:53.166 E/DisplayUtil(27846): DisplayUtil.getDisplayFromUiContext():153 failed to get display from Context: com.google.android.apps.inputmethod.latin.HiltLatinApp@5c516d4>android.app.ContextImpl@2fd9875
+12-08 10:04:53.166 E/DisplayUtil(27846): java.lang.UnsupportedOperationException: Tried to obtain display from a Context not associated with one. Only visual Contexts (such as Activity or one created with Context#createWindowContext) or ones created with Context#createDisplayContext are associated with displays. Other types of Contexts are typically related to background entities and may return an arbitrary display.
+12-08 10:04:53.166 E/DisplayUtil(27846): 	at android.app.ContextImpl.getDisplay(ContextImpl.java:3172)
+12-08 10:04:53.166 E/DisplayUtil(27846): 	at android.content.ContextWrapper.getDisplay(ContextWrapper.java:1221)
+12-08 10:04:53.166 E/DisplayUtil(27846): 	at android.content.ContextWrapper.getDisplay(ContextWrapper.java:1221)
+12-08 10:04:53.166 E/DisplayUtil(27846): 	at a$$ExternalSyntheticApiModelOutline1.m(D8$$SyntheticClass:27)
+12-08 10:04:53.166 E/DisplayUtil(27846): 	at mzs.d(PG:9)
+12-08 10:04:53.166 E/DisplayUtil(27846): 	at pex.g(PG:1)
+12-08 10:04:53.166 E/DisplayUtil(27846): 	at pex.a(PG:8)
+12-08 10:04:53.166 E/DisplayUtil(27846): 	at pex.m(PG:10)
+12-08 10:04:53.166 E/DisplayUtil(27846): 	at pmm.x(PG:11)
+12-08 10:04:53.166 E/DisplayUtil(27846): 	at pmm.d(PG:151)
+12-08 10:04:53.166 E/DisplayUtil(27846): 	at idj.ar(PG:35)
+12-08 10:04:53.166 E/DisplayUtil(27846): 	at idk.b(PG:220)
+12-08 10:04:53.166 E/DisplayUtil(27846): 	at pxn.g(PG:9)
+12-08 10:04:53.166 E/DisplayUtil(27846): 	at idj.f(PG:5)
+12-08 10:04:53.166 E/DisplayUtil(27846): 	at pzi.l(PG:83)
+12-08 10:04:53.166 E/DisplayUtil(27846): 	at pfw.run(PG:449)
+12-08 10:04:53.166 E/DisplayUtil(27846): 	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:520)
+12-08 10:04:53.166 E/DisplayUtil(27846): 	at xkv.a(PG:3)
+12-08 10:04:53.166 E/DisplayUtil(27846): 	at xjz.run(PG:18)
+12-08 10:04:53.166 E/DisplayUtil(27846): 	at xkw.run(PG:5)
+12-08 10:04:53.166 E/DisplayUtil(27846): 	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:520)
+12-08 10:04:53.166 E/DisplayUtil(27846): 	at java.util.concurrent.FutureTask.run(FutureTask.java:328)
+12-08 10:04:53.166 E/DisplayUtil(27846): 	at java.util.concurrent.ScheduledThreadPoolExecutor$ScheduledFutureTask.run(ScheduledThreadPoolExecutor.java:323)
+12-08 10:04:53.166 E/DisplayUtil(27846): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1100)
+12-08 10:04:53.166 E/DisplayUtil(27846): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:624)
+12-08 10:04:53.166 E/DisplayUtil(27846): 	at java.lang.Thread.run(Thread.java:1571)
+12-08 10:04:53.166 E/DisplayUtil(27846): 	at nhh.run(PG:8)
+12-08 10:04:53.166 W/DisplayUtil(27846): DisplayUtil.getDisplayFromUiContext():159 Context com.google.android.apps.inputmethod.latin.HiltLatinApp@5c516d4>android.app.ContextImpl@2fd9875 is not associated with display
+12-08 10:04:53.166 I/KeyboardModeUtils(27846): KeyboardModeUtils.getKeyboardBottomOffset():450 inch: 0.000000 ydpi: 408.907013 adjustKeyboardBottomByDisplaySize: false currentDensityDpi: 440 defaultDensityDpi: 440 keyboardBottomToScreenPx: 0 keyboardBottomToNavBarPx: -116 navBarHeight: 116
+12-08 10:04:53.166 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:04:53.166 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:04:53.166 I/KeyboardViewManager(27846): KeyboardViewManager.updateKeyboardBottomFrame():491 Set bottomFrameHeight = 5 while holderPaddingBottom = 5; navigationHeight = 116
+12-08 10:04:53.215 I/GoogleInputMethodService(27846): GoogleInputMethodService$1.onKeyboardViewShown():359 onKeyboardViewShown: keyboardType=prime, keyboardViewType=HEADER keyboardView=com.google.android.libraries.inputmethod.widgets.SoftKeyboardView{f2c4d7b V.E...... ........ 0,0-1080,121}
+12-08 10:04:53.216 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:04:53.216 I/GoogleInputMethodService(27846): GoogleInputMethodService$1.onKeyboardViewShown():359 onKeyboardViewShown: keyboardType=prime, keyboardViewType=BODY keyboardView=com.google.android.libraries.inputmethod.widgets.SoftKeyboardView{94026e V.E...... ........ 0,0-1080,660}
+12-08 10:04:53.216 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:04:53.216 I/NewLanguagePromptExtension(27846): NewLanguagePromptExtension$1.onKeyboardViewShown():88 Not show new language banner: not prime keyboard, or the extension not activated.
+12-08 10:04:53.217 I/Delight5Decoder(27846): Delight5DecoderWrapper.setKeyboardLayout():688 setKeyboardLayout()
+12-08 10:04:53.217 I/PerfettoTriggerMetricsProcessor(27846): PerfettoTriggerMetricsProcessor.processOpenKeyboardLatency():71 Triggering Perfetto trace for com.google.android.inputmethod.latin.slow-open-keyboard-hot
+12-08 10:04:53.235 W/InteractionJankMonitor(25516): Initializing without READ_DEVICE_CONFIG permission. enabled=false, interval=1, missedFrameThreshold=3, frameTimeThreshold=64, package=com.hemang.mnemora.sandbox
+12-08 10:04:53.238 I/Delight5Decoder(27846): Delight5DecoderWrapper.setKeyboardLayout():688 setKeyboardLayout()
+12-08 10:04:53.275 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:53.275 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:53.275 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:04:53.468 I/ImeTracker(25516): com.hemang.mnemora.sandbox:751ec226: onShown
+12-08 10:04:54.489 E/cmd     (30850): BBinder_init Processname  cmd  
+12-08 10:04:54.489 E/cmd     (30850): BBinder_init hasGetProcessName  cmd
+12-08 10:04:54.648 I/ScrollIdentify(25516): on fling
+12-08 10:04:56.219 E/cmd     (30861): BBinder_init Processname  cmd  
+12-08 10:04:56.220 E/cmd     (30861): BBinder_init hasGetProcessName  cmd
+12-08 10:04:56.379 I/ScrollIdentify(25516): on fling
+12-08 10:04:57.362 W/BatteryStatsService( 1750): Unknown sensor handle 0 received in noteWakeupSensorEvent
+12-08 10:04:58.148 W/PackageUtil(27846): PackageUtil.getPackageInfo():46 Package com.google.android.aicore not found.
+12-08 10:04:58.151 W/PackageUtil(27846): PackageUtil.getPackageInfo():46 Package com.google.android.apps.pixel.creativeassistant not found.
+12-08 10:04:58.152 W/PackageUtil(27846): PackageUtil.getPackageInfo():46 Package com.google.android.apps.pixel.customizationbundle not found.
+12-08 10:04:58.154 W/PackageUtil(27846): PackageUtil.getPackageInfo():46 Package com.google.android.accessibility.talkback not found.
+12-08 10:04:58.154 W/PackageUtil(27846): PackageUtil.getPackageInfo():46 Package com.google.android.apps.village.boond not found.
+12-08 10:04:58.164 W/ModuleManager(27846): ModuleManager.loadModule():608 Module ryi is not available
+12-08 10:04:58.168 I/PersonalizeTopBarHandler(27846): PersonalizeTopBarHandler.getAccessPointsOrder():285 remainedAccessPoints [], additionalRemainedAccessPoints [clipboard, translate, settings], highInvestmentFeature null, previousAccessPointsOnBar [sticker, gif_search, settings, translate, theme_setting]
+12-08 10:04:58.177 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:04:58.178 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:04:58.178 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:04:58.301 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:04:58.301 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:04:58.301 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:04:58.328 I/KeyboardModeUtils(27846): KeyboardModeUtils.getKeyboardBottomOffset():450 inch: 0.000000 ydpi: 408.907013 adjustKeyboardBottomByDisplaySize: false currentDensityDpi: 440 defaultDensityDpi: 440 keyboardBottomToScreenPx: 0 keyboardBottomToNavBarPx: -116 navBarHeight: 116
+12-08 10:04:58.328 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:04:58.328 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:04:58.328 I/KeyboardViewManager(27846): KeyboardViewManager.updateKeyboardBottomFrame():491 Set bottomFrameHeight = 5 while holderPaddingBottom = 5; navigationHeight = 116
+12-08 10:05:05.077 E/cmd     (30880): BBinder_init Processname  cmd  
+12-08 10:05:05.077 E/cmd     (30880): BBinder_init hasGetProcessName  cmd
+12-08 10:05:05.102 W/ModuleManager(27846): ModuleManager.loadModule():608 Module qzq is not available
+12-08 10:05:05.114 I/ImeTracker(27846): com.google.android.inputmethod.latin:703bb633: onRequestHide at ORIGIN_IME reason HIDE_SOFT_INPUT_BY_BACK_KEY fromUser true
+12-08 10:05:05.123 I/GoogleInputMethodService(27846): GoogleInputMethodService.onFinishInputView():1857 onFinishInputView(false)
+12-08 10:05:05.124 I/EmojiAndGlobeKeyExtension(27846): EmojiAndGlobeKeyExtension.onDeactivate():153 
+12-08 10:05:05.124 W/TooltipLifecycleManager(27846): TooltipLifecycleManager.dismissTooltips():152 Tooltip with id spell_check_add_to_dictionary not found in tooltipManager.
+12-08 10:05:05.124 I/VoiceInputManagerWrapper(27846): VoiceInputManagerWrapper.shutdown():137 shutdown() : SHUTDOWN_UNIVERSAL_EXTENSION_ON_DEACTIVATE [RD]
+12-08 10:05:05.124 I/VoiceInputManagerWrapper(27846): VoiceInputManagerWrapper.cancelShutdown():111 cancelShutdown() [RD]
+12-08 10:05:05.125 I/UniversalDictationUiProvider(27846): UniversalDictationUiProvider.onDeactivate():69 onDeactivate() [UD]
+12-08 10:05:05.125 I/InputBundle(27846): InputBundle.consumeEvent():1068 Skip consuming an event as keyboard status is INACTIVE
+12-08 10:05:05.125 I/AbstractIme(27846): AbstractIme.onDeactivate():229 LatinIme.onDeactivate()
+12-08 10:05:05.126 W/TooltipLifecycleManager(27846): TooltipLifecycleManager.dismissTooltips():152 Tooltip with id undo_access_point_promotion_banner not found in tooltipManager.
+12-08 10:05:05.126 I/GoogleInputMethodService(27846): GoogleInputMethodService.onWindowHidden():2621 
+12-08 10:05:05.127 I/NebulaeTrainingCacheMetricsProcessor(27846): NebulaeTrainingCacheMetricsProcessor.processEndSession():751 End training cache session: /
+12-08 10:05:05.128 I/NebulaeTrainingCacheMetricsProcessor(27846): NebulaeTrainingCacheMetricsProcessor.checkInputActions():1123 checkInputActions: no text change
+12-08 10:05:05.128 W/NebulaeTrainingCacheMetricsProcessor(27846): NebulaeTrainingCacheMetricsProcessor.logInputActionCollection():913 checkInputActions failed
+12-08 10:05:05.128 I/NebulaeTrainingCacheMetricsProcessor(27846): NebulaeTrainingCacheMetricsProcessor.resolveConversationId():1273 Use dominating conversation id:  with count 4 / 4, all conversation ids: []
+12-08 10:05:05.128 I/NebulaeTrainingCacheMetricsProcessor(27846): NebulaeTrainingCacheMetricsProcessor.processEndSession():804 No input action collection / expression events / mozc commands in this session, skip logging.
+12-08 10:05:05.146 I/KeyboardModeUtils(27846): KeyboardModeUtils.getKeyboardBottomOffset():450 inch: 0.000000 ydpi: 408.907013 adjustKeyboardBottomByDisplaySize: false currentDensityDpi: 440 defaultDensityDpi: 440 keyboardBottomToScreenPx: 0 keyboardBottomToNavBarPx: -116 navBarHeight: 116
+12-08 10:05:05.146 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:05:05.146 I/BaseKeyboardSizeHelper(27846): BaseKeyboardSizeHelper.calculateMaxKeyboardBodyHeight():79 leave 267 height for app when ime window height:2196, header height:121 and isFullscreenMode:false, so the max keyboard body height is:1808
+12-08 10:05:05.146 I/KeyboardViewManager(27846): KeyboardViewManager.updateKeyboardBottomFrame():491 Set bottomFrameHeight = 5 while holderPaddingBottom = 5; navigationHeight = 116
+12-08 10:05:05.204 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:05.204 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:05.204 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:05.357 I/ImeTracker(25516): com.hemang.mnemora.sandbox:c8543e5b: onRequestHide at ORIGIN_CLIENT reason HIDE_SOFT_INPUT_ON_ANIMATION_STATE_CHANGED fromUser false
+12-08 10:05:05.359 I/ImeTracker(25516): com.google.android.inputmethod.latin:703bb633: onHidden
+12-08 10:05:05.866 W/TooltipLifecycleManager(27846): TooltipLifecycleManager.dismissTooltips():152 Tooltip with id undo_access_point_promotion_banner not found in tooltipManager.
+12-08 10:05:06.293 I/ImeTracker(25516): com.hemang.mnemora.sandbox:d612c3f7: onRequestHide at ORIGIN_CLIENT reason HIDE_SOFT_INPUT fromUser false
+12-08 10:05:06.302 I/GoogleInputMethodService(27846): GoogleInputMethodService.onStartInput():1614 onStartInput(EditorInfo{EditorInfo{packageName=com.hemang.mnemora.sandbox, inputType=0, inputTypeString=NULL, enableLearning=false, autoCorrection=false, autoComplete=false, imeOptions=12000000, privateImeOptions=null, actionName=UNSPECIFIED, actionLabel=null, initialSelStart=-1, initialSelEnd=-1, initialCapsMode=0, label=null, fieldId=0, fieldName=null, extras=null, hintText=null, hintLocales=[], initialToolType=1}}, true)
+12-08 10:05:06.302 W/SessionManager(27846): SessionManager.beginSession():73 Try to begin an already begun session [INPUT_SESSION], end it first
+12-08 10:05:06.302 I/LatinInputMethodServiceBase(27846): LatinInputMethodServiceBase.updateInputViewCoverNavigation():364 Update input view padding, isNavbarOverInputWindow=false, bottom inset=116
+12-08 10:05:06.306 I/HardKeyTracker(27846): HardKeyTracker.unregisterKeySequence():259 Unregister key sequence qxb{labelResId=2132020435, callback=ggc@1a69ef2, lastModifier=2, keyCodes=[56], actions=[0]}
+12-08 10:05:06.306 I/HardKeyTracker(27846): HardKeyTracker.unregisterKeySequence():259 Unregister key sequence qxb{labelResId=2132020435, callback=ggc@98b9943, lastModifier=0, keyCodes=[317], actions=[0]}
+12-08 10:05:06.306 I/HardKeyTracker(27846): HardKeyTracker.registerKeySequence():201 Register key sequence qxb{labelResId=2132020435, callback=ggc@a27a139, lastModifier=2, keyCodes=[56], actions=[0]}
+12-08 10:05:06.306 I/HardKeyTracker(27846): HardKeyTracker.registerKeySequence():201 Register key sequence qxb{labelResId=2132020435, callback=ggc@115337e, lastModifier=0, keyCodes=[317], actions=[0]}
+12-08 10:05:06.307 I/Module  (27846): DeviceLockedStatusModuleProvider$Module.updateDeviceLockedStatusInternal():119 repeatCheckTimes = 1, locked = false
+12-08 10:05:06.316 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:06.322 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:06.335 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:06.357 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:06.359 E/cmd     (30892): BBinder_init Processname  cmd  
+12-08 10:05:06.359 E/cmd     (30892): BBinder_init hasGetProcessName  cmd
+12-08 10:05:06.371 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:06.392 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:06.404 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:06.447 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:06.447 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:06.447 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:06.447 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:06.448 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:06.448 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:06.448 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:06.448 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:06.448 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:06.448 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:06.448 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:06.448 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:06.448 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:06.448 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:06.467 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:06.467 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:06.467 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:06.467 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:06.478 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:06.478 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:06.478 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:06.478 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:06.522 I/ScrollIdentify(25516): on fling
+12-08 10:05:06.566 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:06.566 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:06.583 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:06.880 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:06.880 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:06.880 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:06.880 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:06.880 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:06.881 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:06.881 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:06.881 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:07.411 W/BatteryStatsService( 1750): Unknown sensor handle 0 received in noteWakeupSensorEvent
+12-08 10:05:07.595 E/cmd     (30902): BBinder_init Processname  cmd  
+12-08 10:05:07.595 E/cmd     (30902): BBinder_init hasGetProcessName  cmd
+12-08 10:05:07.652 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:07.653 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:07.653 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:07.653 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:07.653 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:07.752 I/ScrollIdentify(25516): on fling
+12-08 10:05:07.784 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:07.785 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:07.799 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:07.799 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:08.102 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:08.102 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:08.103 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:08.821 E/cmd     (30933): BBinder_init Processname  cmd  
+12-08 10:05:08.822 E/cmd     (30933): BBinder_init hasGetProcessName  cmd
+12-08 10:05:08.898 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:08.898 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:08.898 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:08.898 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:08.898 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:08.898 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:08.898 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:08.898 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:08.898 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:08.898 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:08.972 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:08.972 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:08.984 I/ScrollIdentify(25516): on fling
+12-08 10:05:09.017 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:09.017 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:09.342 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:09.343 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:09.343 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:09.343 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:09.343 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:09.343 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:10.055 E/cmd     (30957): BBinder_init Processname  cmd  
+12-08 10:05:10.056 E/cmd     (30957): BBinder_init hasGetProcessName  cmd
+12-08 10:05:10.103 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:10.103 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:10.217 I/ScrollIdentify(25516): on fling
+12-08 10:05:10.549 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:10.549 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:11.295 E/cmd     (30975): BBinder_init Processname  cmd  
+12-08 10:05:11.295 E/cmd     (30975): BBinder_init hasGetProcessName  cmd
+12-08 10:05:11.335 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:11.335 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:11.466 I/ScrollIdentify(25516): on fling
+12-08 10:05:11.799 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:11.799 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:12.537 E/cmd     (30984): BBinder_init Processname  cmd  
+12-08 10:05:12.538 E/cmd     (30984): BBinder_init hasGetProcessName  cmd
+12-08 10:05:12.584 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:12.584 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:12.697 I/ScrollIdentify(25516): on fling
+12-08 10:05:13.030 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:13.030 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:13.769 E/cmd     (30994): BBinder_init Processname  cmd  
+12-08 10:05:13.769 E/cmd     (30994): BBinder_init hasGetProcessName  cmd
+12-08 10:05:13.828 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:13.829 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:13.930 I/ScrollIdentify(25516): on fling
+12-08 10:05:14.263 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:14.263 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:14.995 E/cmd     (31003): BBinder_init Processname  cmd  
+12-08 10:05:14.995 E/cmd     (31003): BBinder_init hasGetProcessName  cmd
+12-08 10:05:15.032 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:15.032 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:15.161 I/ScrollIdentify(25516): on fling
+12-08 10:05:15.494 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:15.494 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:16.232 E/cmd     (31012): BBinder_init Processname  cmd  
+12-08 10:05:16.233 E/cmd     (31012): BBinder_init hasGetProcessName  cmd
+12-08 10:05:16.277 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:16.277 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:16.392 I/ScrollIdentify(25516): on fling
+12-08 10:05:16.725 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:16.725 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:17.670 E/cmd     (31025): BBinder_init Processname  cmd  
+12-08 10:05:17.671 E/cmd     (31025): BBinder_init hasGetProcessName  cmd
+12-08 10:05:17.711 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:17.711 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:17.724 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:17.724 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:17.763 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:17.763 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:17.828 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:17.828 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:17.840 I/ScrollIdentify(25516): on fling
+12-08 10:05:17.873 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:17.873 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:18.202 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:18.203 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:18.203 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:18.927 E/cmd     (31034): BBinder_init Processname  cmd  
+12-08 10:05:18.927 E/cmd     (31034): BBinder_init hasGetProcessName  cmd
+12-08 10:05:18.995 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:18.995 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:18.995 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:18.996 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:18.996 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:18.996 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:18.996 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:18.996 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:18.996 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:18.996 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:18.996 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:19.000 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:19.090 I/ScrollIdentify(25516): on fling
+12-08 10:05:19.104 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:19.123 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:19.123 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:19.454 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:19.454 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:19.454 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:19.454 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:19.454 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:19.454 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:19.454 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:19.455 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:20.158 E/cmd     (31043): BBinder_init Processname  cmd  
+12-08 10:05:20.158 E/cmd     (31043): BBinder_init hasGetProcessName  cmd
+12-08 10:05:20.212 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:20.212 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:20.212 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:20.212 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:20.212 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:20.212 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:20.223 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:20.223 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:20.223 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:20.223 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:20.240 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:20.240 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:20.240 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:20.241 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:20.258 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:20.258 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:20.258 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:20.258 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:20.272 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:20.272 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:20.272 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:20.273 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:20.322 I/ScrollIdentify(25516): on fling
+12-08 10:05:20.336 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:20.336 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:20.336 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:20.355 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:20.355 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:20.673 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:20.673 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:20.673 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:21.116 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:21.391 E/cmd     (31052): BBinder_init Processname  cmd  
+12-08 10:05:21.391 E/cmd     (31052): BBinder_init hasGetProcessName  cmd
+12-08 10:05:21.459 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:21.459 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:21.459 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:21.459 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:21.459 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:21.459 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:21.459 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:21.460 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:21.460 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:21.460 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:21.460 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:21.460 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:21.554 I/ScrollIdentify(25516): on fling
+12-08 10:05:21.557 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:21.557 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:21.568 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:21.568 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:21.568 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:21.586 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:21.586 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:21.909 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:21.910 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:21.910 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:21.910 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:21.917 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:21.951 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:21.970 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:21.986 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:22.002 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:22.020 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:22.036 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:22.624 E/cmd     (31063): BBinder_init Processname  cmd  
+12-08 10:05:22.625 E/cmd     (31063): BBinder_init hasGetProcessName  cmd
+12-08 10:05:22.705 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:22.706 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:22.706 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:22.706 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:22.706 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:22.706 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:22.706 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:22.706 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:22.706 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:22.706 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:22.706 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:22.706 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:22.706 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:22.706 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:22.706 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:22.706 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:22.706 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:22.706 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:22.785 I/ScrollIdentify(25516): on fling
+12-08 10:05:22.800 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:22.800 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:22.818 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:22.818 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:23.149 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:23.150 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:23.150 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:23.150 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:23.150 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:23.150 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:23.150 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:23.150 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:23.184 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:23.203 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:23.218 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:23.235 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:23.252 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:23.268 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:23.857 E/cmd     (31072): BBinder_init Processname  cmd  
+12-08 10:05:23.857 E/cmd     (31072): BBinder_init hasGetProcessName  cmd
+12-08 10:05:23.916 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:23.916 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:23.916 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:23.916 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:23.916 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:23.916 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:23.916 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:23.916 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:23.916 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:23.916 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:23.916 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:24.017 I/ScrollIdentify(25516): on fling
+12-08 10:05:24.035 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:24.049 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:24.049 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:24.066 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:24.066 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:24.066 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:24.366 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:24.366 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:24.366 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:24.366 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:24.382 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:24.397 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:24.415 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:24.432 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:24.448 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:24.465 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:24.481 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:24.498 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:25.055 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:25.088 E/cmd     (31084): BBinder_init Processname  cmd  
+12-08 10:05:25.088 E/cmd     (31084): BBinder_init hasGetProcessName  cmd
+12-08 10:05:25.140 I/VoiceInputManagerWrapper(27846): VoiceInputManagerWrapper.shutdownVoiceInternal():155 shutdownVoiceInternal() [RD]
+12-08 10:05:25.159 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:25.159 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:25.159 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:25.159 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:25.159 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:25.159 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:25.159 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:25.159 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:25.250 I/ScrollIdentify(25516): on fling
+12-08 10:05:25.283 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:25.284 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:25.584 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:25.584 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:25.584 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:25.584 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:26.039 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:26.324 E/cmd     (31093): BBinder_init Processname  cmd  
+12-08 10:05:26.325 E/cmd     (31093): BBinder_init hasGetProcessName  cmd
+12-08 10:05:26.371 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:26.371 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:26.371 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:26.371 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:26.371 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:26.371 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:26.371 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:26.371 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:26.482 I/ScrollIdentify(25516): on fling
+12-08 10:05:26.515 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:26.515 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:26.816 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:26.816 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:26.816 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:26.816 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:27.034 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:27.543 E/cmd     (31105): BBinder_init Processname  cmd  
+12-08 10:05:27.543 E/cmd     (31105): BBinder_init hasGetProcessName  cmd
+12-08 10:05:27.596 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:27.596 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:27.596 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:27.596 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:27.596 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:27.596 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:27.596 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:27.596 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:27.714 I/ScrollIdentify(25516): on fling
+12-08 10:05:27.746 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:27.746 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:28.030 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:28.048 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:28.049 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:28.049 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:28.049 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:29.036 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:30.033 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:31.038 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb
+12-08 10:05:32.031 E/GPUAUX  (25516): [AUX]GuiExtAuxCheckAuxPath:682: Null anb

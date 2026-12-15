@@ -1,0 +1,13 @@
+long tasks 0 
+swipe 0: frames 72, gaps>24ms:   maxMoveLag 20
+   settle frame dts: 17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17
+   settle transforms: -183.333* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none*
+swipe 1: frames 72, gaps>24ms:   maxMoveLag 21
+   settle frame dts: 17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17
+   settle transforms: 198* 198* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none*
+swipe 2: frames 73, gaps>24ms:   maxMoveLag 25
+   settle frame dts: 17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17
+   settle transforms: -200.667* -200.667* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none*
+swipe 3: frames 72, gaps>24ms:   maxMoveLag 19
+   settle frame dts: 17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17,17
+   settle transforms: 184.667* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none* none*
