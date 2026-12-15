@@ -35,8 +35,20 @@ class CardRulesTest {
 
     @Test
     fun `the title grows to 40 percent of the screen above the keyboard, less the rest of the card`() {
-        assertEquals(208, CardRules.titleMaxHeight(screenAboveKeyboard = 800))
+        assertEquals(218, CardRules.titleMaxHeight(screenAboveKeyboard = 800))
         assertEquals(72, CardRules.titleMaxHeight(screenAboveKeyboard = 300))
+    }
+
+    @Test
+    fun `an unset date chip reads Date`() {
+        assertEquals("Date", CardRules.dateLabel(QuickFields(null, null, 4, null), "When"))
+    }
+
+    @Test
+    fun `a set date, time or repeat keeps its label`() {
+        assertEquals("Tomorrow", CardRules.dateLabel(QuickFields("2026-12-16", null, 4, null), "Tomorrow"))
+        assertEquals("9:00", CardRules.dateLabel(QuickFields(null, "09:00", 4, null), "9:00"))
+        assertEquals("Every day", CardRules.dateLabel(QuickFields(null, null, 4, null, repeat = "{}"), "Every day"))
     }
 
     private val reading = Reading(

@@ -43,15 +43,16 @@ class TitleInput(private val ui: Ui, private val session: TitleSource, hint: Str
     @SuppressLint("ClickableViewAccessibility")
     val field = CaptureEditText(ui.context).apply {
         background = null
-        setPadding(0, ui.dp(3), 0, ui.dp(3))
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+        setPadding(0, 0, 0, 0)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+        setLineHeight(ui.dp(26))
         typeface = Typeface.SERIF
         setTextColor(ui.palette.ink)
         setHintTextColor(ui.palette.faint)
         this.hint = hint
         highlightColor = Palette.withAlpha(ui.palette.todo, 0.3f)
         setHighlight(Palette.withAlpha(ui.palette.todo, 0.24f))
-        textCursorDrawable = GradientDrawable().apply { setColor(ui.palette.todo); setSize(ui.dp(2), 0) }
+        textCursorDrawable = GradientDrawable().apply { setColor(ui.palette.todo); setSize(maxOf(1, ui.dp(1.5f)), 0) }
         // A title is never more than one paragraph (Enter adds), but it wraps.
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT
         setHorizontallyScrolling(false)

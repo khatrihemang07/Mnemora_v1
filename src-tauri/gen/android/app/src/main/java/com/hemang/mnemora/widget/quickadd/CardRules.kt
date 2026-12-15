@@ -14,7 +14,7 @@ object CardRules {
     private const val MAX_SHARE = 0.4f
 
     /** What the card holds besides the title field. */
-    private const val CHROME = 112
+    private const val CHROME = 102
     private const val MIN_TITLE = 72
     private const val MIN_DATE_CHIP = 96
     private const val MAX_CHIP = 220
@@ -34,6 +34,12 @@ object CardRules {
     /** The tallest the title field grows, so the card stays within 40% of the screen above the keyboard. */
     fun titleMaxHeight(screenAboveKeyboard: Int): Int =
         max(MIN_TITLE, (screenAboveKeyboard * MAX_SHARE).roundToInt() - CHROME)
+
+    /** The Date chip's words: the reading's when something is set, "Date" when nothing is. */
+    fun dateLabel(fields: QuickFields, label: String): String =
+        if (fields.date == null && fields.time == null && !fields.hasRepeat) UNSET_DATE else label
+
+    private const val UNSET_DATE = "Date"
 
     /**
      * A tap on a word at [offset] of the text [reading] was made from: a highlighted word becomes
