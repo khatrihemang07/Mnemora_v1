@@ -211,7 +211,8 @@ class WidgetRows(
         const val ROW_SP = 13.5f
         const val META_SP = 11f
         const val HEADING_SP = 12.5f
-        const val HEADING_DP = 40f
+        /** The reference's 40 dp, as the launcher draws it: it renders a widget about 10% small, as the recordings show. */
+        const val HEADING_DP = 44f
         const val COMPACT_HEADING_DP = 22f
     }
 }

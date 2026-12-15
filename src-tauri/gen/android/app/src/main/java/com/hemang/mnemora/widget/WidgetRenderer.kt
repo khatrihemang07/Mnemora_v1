@@ -20,7 +20,7 @@ object WidgetRenderer {
     private const val COMPACT_TITLE_SP = 12f
     private const val MESSAGE_TITLE_SP = 16f
     private const val MESSAGE_LINE_SP = 13f
-    private const val HEADER_DP = 41f
+    private const val HEADER_DP = 45f
     private const val COMPACT_HEADER_DP = 26f
     private const val HEADER_START_DP = 6
     private const val COMPACT_HEADER_START_DP = 8
