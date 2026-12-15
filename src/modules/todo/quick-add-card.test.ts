@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BAR,
   CARD_REST,
   cardDropDelayMs,
   cardMaxHeight,
   cardPosition,
   createAddedBar,
   dateChipLabel,
-  BAR,
   swipeCloses,
 } from './quick-add-card';
 
@@ -138,7 +138,9 @@ describe('dateChipLabel', () => {
     expect(dateChipLabel({ date: null, time: null, repeat: null }, 'When')).toBe('Date');
   });
   it('keeps the label once a date, time or repeat is set', () => {
-    expect(dateChipLabel({ date: '2026-12-16', time: null, repeat: null }, 'Tomorrow')).toBe('Tomorrow');
+    expect(dateChipLabel({ date: '2026-12-16', time: null, repeat: null }, 'Tomorrow')).toBe(
+      'Tomorrow',
+    );
     expect(dateChipLabel({ date: null, time: '09:00', repeat: null }, '9:00')).toBe('9:00');
     expect(dateChipLabel({ date: null, time: null, repeat: {} }, 'Every day')).toBe('Every day');
   });

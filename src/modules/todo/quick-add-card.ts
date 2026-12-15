@@ -104,6 +104,9 @@ export function createAddedBar() {
 }
 
 /** The Date chip's words: the label while something is set, "Date" while nothing is. */
-export function dateChipLabel(fields: { date: string | null; time: string | null; repeat: unknown }, label: string): string {
+export function dateChipLabel(
+  fields: { date: string | null; time: string | null; repeat: unknown },
+  label: string,
+): string {
   return fields.date === null && fields.time === null && !fields.repeat ? 'Date' : label;
 }
