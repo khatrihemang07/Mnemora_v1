@@ -17,7 +17,7 @@ import com.hemang.mnemora.widget.Palette
 
 /**
  * The docked card and what hangs around it, as one column: the `#` suggestions above, the card
- * (title, notes, the reading chips, then +, List, Date, Priority and Add).
+ * (title, notes, then +, List, Date, Priority and Add).
  */
 class CardView(
     private val ui: Ui,
@@ -32,9 +32,6 @@ class CardView(
         fun date()
         fun priority(anchor: View)
         fun add()
-        fun keep(word: MarkedWord)
-        fun use(word: MarkedWord)
-        fun readAgain(word: MarkedWord)
         fun notesChanged()
         fun back(): Boolean
     }
@@ -43,7 +40,6 @@ class CardView(
     val card = SwipeCard(ui.context) { actions.swipedDown() }
     val column = LinearLayout(ui.context).apply { orientation = LinearLayout.VERTICAL }
     val chips = PropertyChips(ui, actions::list, actions::date, actions::priority)
-    private val readingChips = ReadingChips(ui, actions::keep, actions::use, actions::readAgain)
     private val limit = ui.text("", 12f, palette.danger).apply {
         setPadding(0, ui.dp(4), 0, 0)
         visibility = View.GONE
@@ -81,7 +77,6 @@ class CardView(
         card.addView(limit, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         buildNotes()
         card.addView(notesBox, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        card.addView(readingChips.view, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
 
         plus.background = ui.pressable(ui.round(palette.active, CHIP_RADIUS_DP), CHIP_RADIUS_DP)
         plus.setOnClickListener { actions.plus(it) }
@@ -167,7 +162,6 @@ class CardView(
     }
 
     fun render(reading: Reading?, lists: List<PickList>) {
-        readingChips.render(reading)
         if (reading != null) chips.render(reading, lists)
     }
 

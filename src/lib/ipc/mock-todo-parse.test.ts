@@ -40,7 +40,6 @@ describe('the mock parser', () => {
       {
         text,
         ignored: [],
-        prefer: {},
         frozen: [],
         today: '2026-10-21',
         now: '14:05',
@@ -65,7 +64,7 @@ describe('the mock parser', () => {
     }
   });
 
-  it('numbers repeated words so each can be kept as text on its own', () => {
+  it('numbers repeated words so each can be dismissed on its own', () => {
     const p = read('tomorrow and tomorrow');
     expect(p.alternatives[0]?.key).toBe('date:tomorrow:1');
     expect(p.spans[0]?.key).toBe('date:tomorrow:2');

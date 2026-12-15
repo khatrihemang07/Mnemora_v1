@@ -10,7 +10,8 @@ import com.hemang.mnemora.widget.Palette
 
 /**
  * The List, Date and Priority chips of the docked card, as the app draws them: pills that scroll
- * sideways, tinted when they hold something other than the default.
+ * sideways on the neutral wash, their letters tinted when they hold something other than the default. The Date chip's words and
+ * colour follow a row's date: Today green, Tomorrow amber, the week ahead violet.
  */
 class PropertyChips(
     private val ui: Ui,
@@ -88,8 +89,15 @@ class PropertyChips(
         }
         paint(list, reading.listLabel, listIcon, palette.todo.takeIf { chosen })
         list.contentDescription = "List: ${reading.listLabel}. Choose a List"
-        val dated = fields.date != null || fields.time != null
-        paint(date, CardRules.dateLabel(fields, reading.whenLabel), if (fields.hasRepeat) R.drawable.qa_repeat else R.drawable.qa_calendar, palette.todo.takeIf { dated })
+        // The words and their colour are Rust's `whenLook`, as a row's date has them.
+        val tone = reading.whenTone
+        paint(
+            date,
+            CardRules.dateLabel(fields, reading.whenLabel),
+            if (fields.hasRepeat) R.drawable.qa_repeat else R.drawable.qa_calendar,
+            null,
+            palette.dateColor(tone),
+        )
         date.contentDescription = "When: ${CardRules.dateLabel(fields, reading.whenLabel)}"
         val p = fields.priority
         val hue = when (p) {
@@ -111,9 +119,10 @@ class PropertyChips(
         compoundDrawablePadding = ui.dp(8)
     }
 
-    private fun paint(chip: android.widget.TextView, label: String, iconRes: Int?, hue: Int?) {
-        val ink = if (hue == null) palette.ink else Palette.blend(hue, palette.ink, 0.65f)
-        val fill = if (hue == null) palette.active else Palette.withAlpha(hue, 0.24f)
+    private fun paint(chip: android.widget.TextView, label: String, iconRes: Int?, hue: Int?, inkHue: Int? = null) {
+        val ink = inkHue ?: if (hue == null) palette.ink else Palette.blend(hue, palette.ink, 0.65f)
+        // The docked chip's fill is the neutral wash in every state; only the letters carry the hue.
+        val fill = palette.active
         chip.text = label
         chip.setTextColor(ink)
         chip.background = ui.pressable(ui.round(fill, RADIUS), RADIUS)

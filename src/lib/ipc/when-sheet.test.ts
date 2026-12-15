@@ -79,7 +79,6 @@ describe('when-sheet fixture, against the app', () => {
     const request: ParseRequest = {
       text,
       ignored: [],
-      prefer: {},
       frozen: [],
       today: '2026-12-09',
       now: '14:05',

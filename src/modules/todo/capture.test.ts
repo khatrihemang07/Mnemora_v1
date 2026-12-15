@@ -1,30 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import type { Parsed, ParseSpan, RepeatRule } from '../../lib/ipc/bindings';
 import resolveFixture from '../../lib/ipc/fixtures/capture-resolve.json';
+import { foldName } from '../../lib/ipc/mock-todo';
+import { parseText } from '../../lib/ipc/mock-todo-parse';
 import {
   applySuggestion,
-  backspaceTarget,
   type CaptureBase,
   type CaptureHand,
   captureLeave,
-  carryStreak,
-  type DeleteStreak,
   foldTag,
   hashQuery,
   ignoreKinds,
   ignoreWord,
-  isBackspaceEdit,
   listSuggestions,
   markSegments,
   NO_WORDS,
   pasteIntoTitle,
   pasteParts,
-  preferWord,
-  pressBackspace,
   pruneWords,
-  recogniseAgain,
   resolveFields,
   singleLine,
+  spanAt,
   suggestionKey,
   tagOf,
   titleLimit,
@@ -52,32 +48,17 @@ const parsed = (over: Partial<Parsed> = {}): Parsed => ({
   time: null,
   repeat: null,
   priority: null,
+  title: '',
   list_id: null,
   new_list: null,
   ...over,
 });
 
-describe('words kept as text', () => {
+describe('dismissed words', () => {
   it('keeps a word as text, once', () => {
     const w = ignoreWord(NO_WORDS, 'date:tomorrow:1');
     expect(w.ignored).toEqual(['date:tomorrow:1']);
     expect(ignoreWord(w, 'date:tomorrow:1')).toBe(w);
-  });
-
-  it('reads a word again', () => {
-    const w = recogniseAgain(ignoreWord(NO_WORDS, 'a'), 'a');
-    expect(w.ignored).toEqual([]);
-  });
-
-  it('forgets a "use instead" pick for a word that is kept as text', () => {
-    const picked = preferWord(NO_WORDS, span({}));
-    expect(picked.prefer).toEqual({ date: 'date:tomorrow:1' });
-    expect(ignoreWord(picked, 'date:tomorrow:1').prefer).toEqual({});
-  });
-
-  it('a "use instead" pick replaces the earlier pick of its kind', () => {
-    const w = preferWord(preferWord(NO_WORDS, span({ key: 'a' })), span({ key: 'b' }));
-    expect(w.prefer).toEqual({ date: 'b' });
   });
 
   it('a chip picked by hand turns the words of its kinds into text', () => {
@@ -85,59 +66,47 @@ describe('words kept as text', () => {
       spans: [span({ key: 'date:today:1' }), span({ key: 'prio:p1:1', kind: 'prio' })],
       alternatives: [{ ...span({ key: 'date:tomorrow:1' }), reason: 'conflict' }],
     });
-    const w = ignoreKinds({ ignored: [], prefer: { date: 'date:tomorrow:1', prio: 'x' } }, p, [
-      'date',
-    ]);
+    const w = ignoreKinds(NO_WORDS, p, ['date']);
     expect(w.ignored.sort()).toEqual(['date:today:1', 'date:tomorrow:1']);
-    expect(w.prefer).toEqual({ prio: 'x' });
     expect(ignoreKinds(NO_WORDS, null, ['date'])).toEqual(NO_WORDS);
   });
 
   it('forgets decisions about words that are no longer in the text', () => {
-    const w = { ignored: ['a', 'gone'], prefer: { date: 'a', prio: 'gone' } };
-    expect(pruneWords(w, [span({ key: 'a' })])).toEqual({ ignored: ['a'], prefer: { date: 'a' } });
-    const same = { ignored: ['a'], prefer: {} };
+    const w = { ignored: ['a', 'gone'] };
+    expect(pruneWords(w, [span({ key: 'a' })])).toEqual({ ignored: ['a'] });
+    const same = { ignored: ['a'] };
     expect(pruneWords(same, [span({ key: 'a' })])).toBe(same);
+  });
+
+  it('a word typed again later is a new word: it is read, the dismissed one stays plain', () => {
+    const read = (text: string, ignored: string[]) =>
+      parseText(
+        { text, ignored, frozen: [], today: '2026-12-15', now: '10:00', week_start: 'mon' },
+        [],
+        foldName,
+      );
+    const first = read('tod', []);
+    const dismissed = ignoreWord(NO_WORDS, first.spans[0]?.key ?? '');
+    const again = read('tod x tod', dismissed.ignored);
+    expect(again.ignored.map((x) => x.start)).toEqual([0]);
+    expect(again.spans.map((x) => [x.word, x.start, x.key])).toEqual([['tod', 6, 'date:tod:2']]);
   });
 });
 
-describe('⌫ right after a recognised word', () => {
-  const base = {
-    text: 'Pay rent tomorrow',
-    selectionStart: 17,
-    selectionEnd: 17,
-    spans: [{ key: 'date:tomorrow:1', end: 17 }],
-    justUnrecognised: false,
-  };
-
-  it('un-recognises the word the caret follows', () => {
-    expect(backspaceTarget(base)).toBe('date:tomorrow:1');
+describe('spanAt: the highlight a tap landed in', () => {
+  const spans = [
+    span({ start: 4, end: 7 }),
+    span({ key: 'prio:p1:1', kind: 'prio', start: 8, end: 10 }),
+  ];
+  it('finds the span the offset is on, its start edge included', () => {
+    expect(spanAt(spans, 4)).toBe(spans[0]);
+    expect(spanAt(spans, 5)).toBe(spans[0]);
+    expect(spanAt(spans, 9)).toBe(spans[1]);
   });
-
-  it('also when one space sits between the word and the caret', () => {
-    expect(
-      backspaceTarget({
-        ...base,
-        text: 'Pay rent tomorrow ',
-        selectionStart: 18,
-        selectionEnd: 18,
-      }),
-    ).toBe('date:tomorrow:1');
-    expect(
-      backspaceTarget({
-        ...base,
-        text: 'Pay rent tomorrow  ',
-        selectionStart: 19,
-        selectionEnd: 19,
-      }),
-    ).toBeNull();
-  });
-
-  it('deletes as usual the second time, mid-word, or with a selection', () => {
-    expect(backspaceTarget({ ...base, justUnrecognised: true })).toBeNull();
-    expect(backspaceTarget({ ...base, selectionStart: 14, selectionEnd: 14 })).toBeNull();
-    expect(backspaceTarget({ ...base, selectionStart: 9 })).toBeNull();
-    expect(backspaceTarget({ ...base, spans: [] })).toBeNull();
+  it('is beside a span, not on it, at its end edge and in the gap', () => {
+    expect(spanAt(spans, 7)).toBeNull();
+    expect(spanAt(spans, 0)).toBeNull();
+    expect(spanAt([], 3)).toBeNull();
   });
 });
 
@@ -500,133 +469,6 @@ describe('the highlight behind the field', () => {
 
   it('ignores a span that no longer fits the text', () => {
     expect(markSegments('hi', [{ start: 0, end: 9 }])).toEqual([{ text: 'hi', mark: false }]);
-  });
-});
-
-describe('⌫ in a run: intent, not blink', () => {
-  type Spans = Pick<ParseSpan, 'kind' | 'key' | 'start' | 'end'>[];
-
-  /** A stand-in for the parser: `#w…` is the List "Work" by prefix, "tomorrow" is a date. */
-  function read(text: string): Spans {
-    const out: Spans = [];
-    const tag = /#(w\w*)$/i.exec(text);
-    if (tag && 'work'.startsWith((tag[1] as string).toLowerCase())) {
-      const start = tag.index;
-      out.push({ kind: 'list', key: `list:${tag[0].toLowerCase()}:1`, start, end: text.length });
-    }
-    const at = text.indexOf('tomorrow');
-    if (at >= 0) out.push({ kind: 'date', key: 'date:tomorrow:1', start: at, end: at + 8 });
-    return out;
-  }
-
-  /** The box: a caret at the end of the text, the parser, and what is decided about words. */
-  function box(initial: string) {
-    let text = initial;
-    let words = NO_WORDS;
-    let streak: DeleteStreak | null = null;
-    const settle = () => {
-      const all = read(text);
-      const seen = () => all.filter((s) => !words.ignored.includes(s.key));
-      const carried = carryStreak(words, streak, all);
-      if (carried !== words) words = carried;
-      words = pruneWords(words, all as ParseSpan[]);
-      return seen().map((s) => s.key);
-    };
-    settle();
-    return {
-      get text() {
-        return text;
-      },
-      backspace() {
-        const shown = read(text).filter((s) => !words.ignored.includes(s.key));
-        const r = pressBackspace(
-          { words, streak },
-          { text, selectionStart: text.length, selectionEnd: text.length, spans: shown },
-        );
-        words = r.words;
-        streak = r.streak;
-        if (r.deletes) text = text.slice(0, -1);
-        return settle();
-      },
-      type(c: string) {
-        text += c;
-        streak = null;
-        return settle();
-      },
-    };
-  }
-
-  it('keeps #Work as text, then deletes, and the shrinking word stays plain', () => {
-    const b = box('Call Bob #Work');
-    expect(b.backspace()).toEqual([]);
-    expect(b.text).toBe('Call Bob #Work');
-    expect(b.backspace()).toEqual([]);
-    expect(b.text).toBe('Call Bob #Wor');
-    expect(b.backspace()).toEqual([]);
-    expect(b.backspace()).toEqual([]);
-    expect(b.text).toBe('Call Bob #W');
-  });
-
-  it('reads the word again once a character is typed', () => {
-    const b = box('Call Bob #Work');
-    for (let i = 0; i < 3; i++) b.backspace();
-    expect(b.text).toBe('Call Bob #Wo');
-    expect(b.type('r')).toEqual(['list:#wor:1']);
-  });
-
-  it('does the same for a date word', () => {
-    const b = box('Pay rent tomorrow');
-    expect(b.backspace()).toEqual([]);
-    expect(b.text).toBe('Pay rent tomorrow');
-    expect(b.backspace()).toEqual([]);
-    expect(b.text).toBe('Pay rent tomorro');
-    expect(b.type('w')).toEqual(['date:tomorrow:1']);
-  });
-
-  it('un-recognises again after typing, not after a deletion', () => {
-    const b = box('Pay rent tomorrow');
-    b.backspace();
-    b.backspace();
-    b.type('w');
-    expect(b.backspace()).toEqual([]);
-    expect(b.text).toBe('Pay rent tomorrow');
-  });
-
-  it('a run of deletions through spaces goes on deleting', () => {
-    const b = box('Pay rent tomorrow x');
-    expect(b.backspace()).toEqual(['date:tomorrow:1']);
-    expect(b.text).toBe('Pay rent tomorrow ');
-    expect(b.backspace()).toEqual(['date:tomorrow:1']);
-    expect(b.text).toBe('Pay rent tomorrow');
-  });
-
-  it('carries the decision over to the word at the same place and kind only', () => {
-    const streak: DeleteStreak = { word: { kind: 'list', start: 9 } };
-    const known = [
-      { kind: 'list', key: 'list:#wor:1', start: 9, end: 13 },
-      { kind: 'list', key: 'list:#x:1', start: 20, end: 22 },
-      { kind: 'date', key: 'date:today:1', start: 9, end: 14 },
-    ];
-    expect(carryStreak(NO_WORDS, streak, known).ignored).toEqual(['list:#wor:1']);
-    expect(carryStreak(NO_WORDS, null, known)).toBe(NO_WORDS);
-  });
-});
-
-describe("isBackspaceEdit: a composing keyboard's ⌫", () => {
-  it('is one character gone right before the old caret', () => {
-    expect(isBackspaceEdit('Call #Work', 10, 'Call #Wor')).toBe(true);
-    expect(isBackspaceEdit('Call #Work', 6, 'Call Work')).toBe(true);
-    expect(isBackspaceEdit('a😀', 3, 'a')).toBe(true);
-  });
-
-  it('is not a swapped suggestion, typing, a selection, or nothing', () => {
-    expect(isBackspaceEdit('Call #Work', 10, 'Call #Wo')).toBe(false);
-    expect(isBackspaceEdit('Call #Work', 10, 'Call #Wirk')).toBe(false);
-    expect(isBackspaceEdit('Call #Work', 10, 'Call #Works')).toBe(false);
-    expect(isBackspaceEdit('Call #Work', 10, 'Call #Work')).toBe(false);
-    expect(isBackspaceEdit('Call #Work', 4, 'Call #Work')).toBe(false);
-    expect(isBackspaceEdit('Call #Work', 5, 'Call Work')).toBe(false);
-    expect(isBackspaceEdit('', 0, '')).toBe(false);
   });
 });
 

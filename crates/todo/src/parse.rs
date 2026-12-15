@@ -5,9 +5,9 @@
 //!
 //! Every candidate of every kind is collected first (text inside quotes or backticks is never
 //! read, and neither are numeric dates or bare numbers), then one winner per kind is chosen: the
-//! last one, unless the user picked another ("use instead"). The losers come back as alternatives
-//! so the UI can offer them; words the user kept as text come back as `ignored` so the UI can
-//! offer to read them again. Titles keep the typed words: nothing here rewrites the text.
+//! last one. The losers come back as alternatives; words the user dismissed come back as
+//! `ignored`. `Parsed.title` is the text with the winning words cut out and the spaces tidied (the trimmed text when nothing would be left):
+//! dismissed and frozen words stay in it.
 //!
 //! Offsets are UTF-16 code units, because the text lives in a JavaScript string.
 
@@ -45,9 +45,6 @@ pub struct ParseRequest {
     /// Keys of words the user keeps as text.
     #[serde(default)]
     pub ignored: Vec<String>,
-    /// Per kind, the key of the word the user picked over the last one ("use instead").
-    #[serde(default)]
-    pub prefer: HashMap<String, String>,
     /// Stretches already read before (Quick edit's old title): candidates inside them are dropped.
     #[serde(default)]
     pub frozen: Vec<TextRange>,
@@ -115,6 +112,8 @@ pub struct Parsed {
     pub repeat: Option<RepeatRule>,
     /// 1 to 4.
     pub priority: Option<u32>,
+    /// The text with the words that won cut out and the spaces around each cut tidied.
+    pub title: String,
     /// The List a `#Name` matched.
     pub list_id: Option<String>,
     /// A `#Name` that matched nothing: the List to create.
@@ -308,6 +307,14 @@ fn ymd(date: &str) -> (i64, u32, u32) {
     )
 }
 
+/// A date, with the day pulled back to the month's last day when the month is shorter.
+fn clamped(year: i64, month: u32, day: u32) -> Option<String> {
+    (1..=day).rev().take(4).find_map(|d| {
+        let date = format!("{year:04}-{month:02}-{d:02}");
+        epoch_day(&date).map(|_| date)
+    })
+}
+
 /// The calendar and clock the words are read against.
 struct Context<'a> {
     today: &'a str,
@@ -337,10 +344,36 @@ impl Context<'_> {
             .find(|d| d.as_str() >= self.today)
     }
 
-    fn next_month(&self) -> String {
-        let (y, m, _) = ymd(self.today);
+    /// Today's day of the month in the next month, or that month's last day when it is shorter.
+    fn next_month(&self) -> Option<String> {
+        let (y, m, d) = ymd(self.today);
         let (y, m) = if m == 12 { (y + 1, 1) } else { (y, m + 1) };
-        format!("{y:04}-{m:02}-01")
+        clamped(y, m, d)
+    }
+
+    /// Today's day and month next year (29 February becomes 28 February).
+    fn next_year(&self) -> Option<String> {
+        let (y, m, d) = ymd(self.today);
+        clamped(y + 1, m, d)
+    }
+
+    /// The coming `weekday`, today counting.
+    fn coming(&self, weekday: u32) -> Option<String> {
+        add_days(
+            self.today,
+            i64::from((weekday + 7 - weekday_of(self.today)) % 7),
+        )
+    }
+
+    /// The Saturday of this weekend: today on a Saturday or Sunday.
+    fn weekend(&self) -> Option<String> {
+        let wd = weekday_of(self.today);
+        let to_sat = if wd == 0 || wd == 6 {
+            0
+        } else {
+            i64::from(6 - wd)
+        };
+        add_days(self.today, to_sat)
     }
 }
 
@@ -439,35 +472,22 @@ fn read_date(t: &[Token], i: usize, cx: &Context) -> Option<Match> {
                 vec![Meaning::Date(today.into()), Meaning::Time(TONIGHT.into())],
             ));
         }
-        "on" => {
-            let w = weekday_name(at(i + 1)?)?;
-            return date(
-                2,
-                add_days(today, i64::from((w + 7 - weekday_of(today)) % 7))?,
-            );
+        "on" | "this" => {
+            // "this weekend" is a date of its own; "this <weekday>" reads like the bare weekday.
+            if first == "this" && at(i + 1) == Some("weekend") {
+                return date(2, cx.weekend()?);
+            }
+            return date(2, cx.coming(weekday_name(at(i + 1)?)?)?);
         }
+        "weekend" => return date(1, cx.weekend()?),
         "next" => {
-            let next_week = add_days(&cx.start_of_week(today), 7)?;
             return match at(i + 1)? {
-                "week" => date(2, next_week),
-                "month" => date(2, cx.next_month()),
-                word => {
-                    let w = weekday_name(word)?;
-                    date(
-                        2,
-                        add_days(&next_week, i64::from((w + 7 - cx.week_start) % 7))?,
-                    )
-                }
+                "week" => date(2, add_days(&cx.start_of_week(today), 7)?),
+                "month" => date(2, cx.next_month()?),
+                "year" => date(2, cx.next_year()?),
+                "weekend" => date(2, add_days(&cx.weekend()?, 7)?),
+                word => date(2, add_days(&cx.coming(weekday_name(word)?)?, 7)?),
             };
-        }
-        "this" if at(i + 1) == Some("weekend") => {
-            let wd = weekday_of(today);
-            let to_sat = if wd == 0 || wd == 6 {
-                0
-            } else {
-                i64::from(6 - wd)
-            };
-            return date(2, add_days(today, to_sat)?);
         }
         "in" => {
             let n = i64::from(digits(at(i + 1)?, 3).filter(|n| *n > 0)?);
@@ -481,10 +501,7 @@ fn read_date(t: &[Token], i: usize, cx: &Context) -> Option<Match> {
         _ => {}
     }
     if let Some(w) = weekday_name(first) {
-        return date(
-            1,
-            add_days(today, i64::from((w + 7 - weekday_of(today)) % 7))?,
-        );
+        return date(1, cx.coming(w)?);
     }
     // "21 oct", "21st october 2027" and "oct 21", "oct 21st 2027".
     let day_of = |word: &str| {
@@ -694,15 +711,10 @@ pub fn parse(req: &ParseRequest, lists: &[ListRef]) -> Parsed {
 
     let mut won: Vec<Cand> = Vec::new();
     let mut lost: Vec<Cand> = Vec::new();
-    // One winner per kind: the user's pick, else the last; earlier ones are overridden.
+    // One winner per kind: the last; earlier ones are overridden.
     for kind in KINDS {
         let of_kind: Vec<&Cand> = live.iter().filter(|c| c.meaning.kind() == kind).collect();
-        let Some(winner) = req
-            .prefer
-            .get(kind)
-            .and_then(|key| of_kind.iter().find(|c| &c.key == key))
-            .or(of_kind.last())
-        else {
+        let Some(winner) = of_kind.last() else {
             continue;
         };
         won.push((*winner).clone());
@@ -718,6 +730,7 @@ pub fn parse(req: &ParseRequest, lists: &[ListRef]) -> Parsed {
         spans: Vec::new(),
         alternatives: Vec::new(),
         ignored: Vec::new(),
+        title: String::new(),
         date: None,
         time: None,
         repeat: None,
@@ -755,7 +768,53 @@ pub fn parse(req: &ParseRequest, lists: &[ListRef]) -> Parsed {
         })
         .collect();
     out.ignored = ignored.iter().map(Cand::span).collect();
+    out.title = strip(&req.text, &out.spans);
+    // Nothing would be left: the words are the title.
+    if out.title.is_empty() {
+        req.text.trim().clone_into(&mut out.title);
+    }
     out
+}
+
+/// `text` with the `spans` (UTF-16 ranges, in order, not overlapping) cut out. Whitespace beside a
+/// cut collapses to one space, none before closing punctuation; the ends are trimmed. Text with
+/// nothing to cut comes back as typed.
+fn strip(text: &str, spans: &[ParseSpan]) -> String {
+    if spans.is_empty() {
+        return text.to_owned();
+    }
+    let units: Vec<u16> = text.encode_utf16().collect();
+    let mut cuts: Vec<(usize, usize)> = spans
+        .iter()
+        .map(|s| (s.start as usize, (s.end as usize).min(units.len())))
+        .collect();
+    cuts.sort_unstable();
+    let mut from = 0usize;
+    let mut pieces: Vec<String> = Vec::new();
+    for (start, end) in cuts {
+        if start < from || start > end {
+            continue;
+        }
+        pieces.push(String::from_utf16_lossy(&units[from..start]));
+        from = end;
+    }
+    pieces.push(String::from_utf16_lossy(&units[from..]));
+    // Each piece loses the space beside the cuts it touches: the first keeps its start, the last
+    // its end, as typed.
+    let last = pieces.len() - 1;
+    let mut out = String::new();
+    for (n, piece) in pieces.iter().enumerate() {
+        let piece = if n > 0 { piece.trim_start() } else { piece };
+        let piece = if n < last { piece.trim_end() } else { piece };
+        if piece.is_empty() {
+            continue;
+        }
+        if !out.is_empty() && !piece.starts_with([',', '.', ';', ':', '!', '?', ')', ']', '}']) {
+            out.push(' ');
+        }
+        out.push_str(piece);
+    }
+    out.trim().to_owned()
 }
 
 #[cfg(test)]
@@ -769,7 +828,6 @@ mod tests {
         ParseRequest {
             text: text.into(),
             ignored: vec![],
-            prefer: HashMap::new(),
             frozen: vec![],
             today: "2026-10-21".into(),
             now: "14:05".into(),
@@ -824,14 +882,14 @@ mod tests {
     }
 
     #[test]
-    fn next_weekday_is_that_day_of_next_week() {
+    fn next_weekday_is_the_coming_one_plus_a_week() {
         assert_eq!(date("Gym next fri").as_deref(), Some("2026-10-30"));
-        // With weeks starting on Monday, next Sunday ends next week.
         assert_eq!(date("Gym next sun").as_deref(), Some("2026-11-01"));
         assert_eq!(date("Gym next wed").as_deref(), Some("2026-10-28"));
+        // The week start does not move it.
         let mut sun = request("Gym next sun");
         sun.week_start = "sun".into();
-        assert_eq!(parse(&sun, &[]).date.as_deref(), Some("2026-10-25"));
+        assert_eq!(parse(&sun, &[]).date.as_deref(), Some("2026-11-01"));
     }
 
     #[test]
@@ -864,10 +922,39 @@ mod tests {
         sun.week_start = "sun".into();
         assert_eq!(parse(&sun, &[]).date.as_deref(), Some("2026-10-25"));
         assert_eq!(date("Hike this weekend").as_deref(), Some("2026-10-24"));
-        assert_eq!(date("Review next month").as_deref(), Some("2026-11-01"));
+        assert_eq!(date("Review next month").as_deref(), Some("2026-11-21"));
         let mut dec = request("Review next month");
         dec.today = "2026-12-15".into();
-        assert_eq!(parse(&dec, &[]).date.as_deref(), Some("2027-01-01"));
+        assert_eq!(parse(&dec, &[]).date.as_deref(), Some("2027-01-15"));
+    }
+
+    #[test]
+    fn next_month_clamps_to_the_last_day_and_next_year_keeps_the_day() {
+        let on = |text: &str, today: &str| {
+            let mut req = request(text);
+            req.today = today.into();
+            parse(&req, &[]).date
+        };
+        assert_eq!(
+            on("x next month", "2027-01-31").as_deref(),
+            Some("2027-02-28")
+        );
+        assert_eq!(
+            on("x next month", "2028-01-31").as_deref(),
+            Some("2028-02-29")
+        );
+        assert_eq!(
+            on("x next month", "2026-10-31").as_deref(),
+            Some("2026-11-30")
+        );
+        assert_eq!(
+            on("x next year", "2026-12-15").as_deref(),
+            Some("2027-12-15")
+        );
+        assert_eq!(
+            on("x next year", "2028-02-29").as_deref(),
+            Some("2029-02-28")
+        );
     }
 
     #[test]
@@ -1123,24 +1210,6 @@ mod tests {
     }
 
     #[test]
-    fn a_use_instead_pick_beats_the_last() {
-        let first = read("Pay rent tomorrow to tell today");
-        let key = first.alternatives[0].span.key.clone();
-        let mut req = request("Pay rent tomorrow to tell today");
-        req.prefer.insert("date".into(), key);
-        let p = parse(&req, &[]);
-        assert_eq!(p.date.as_deref(), Some("2026-10-22"));
-        assert_eq!(p.alternatives[0].span.word, "today");
-    }
-
-    #[test]
-    fn a_pick_for_a_word_that_is_gone_falls_back_to_the_last() {
-        let mut req = request("Pay rent tomorrow to tell today");
-        req.prefer.insert("date".into(), "date:friday:1".into());
-        assert_eq!(parse(&req, &[]).date.as_deref(), Some("2026-10-21"));
-    }
-
-    #[test]
     fn a_word_kept_as_text_has_no_effect_and_comes_back_as_ignored() {
         let mut req = request("Pay rent tomorrow");
         req.ignored.push("date:tomorrow:1".into());
@@ -1217,6 +1286,157 @@ mod tests {
     fn empty_text_reads_nothing() {
         assert!(read("").spans.is_empty());
         assert!(read("   ").spans.is_empty());
+    }
+
+    // Reference cases: today is Tuesday 15 December 2026, weeks start on Monday.
+    fn dec(text: &str) -> Parsed {
+        let mut req = request(text);
+        req.today = "2026-12-15".into();
+        parse(&req, &lists())
+    }
+
+    fn dec_date(text: &str) -> Option<String> {
+        dec(text).date
+    }
+
+    #[test]
+    fn the_reference_vocabulary_for_a_tuesday() {
+        let table = [
+            ("tod", "2026-12-15"),
+            ("today", "2026-12-15"),
+            ("tom", "2026-12-16"),
+            ("tue", "2026-12-15"),
+            ("tues", "2026-12-15"),
+            ("wed", "2026-12-16"),
+            ("mon", "2026-12-21"),
+            ("monday", "2026-12-21"),
+            ("sunday", "2026-12-20"),
+            ("next week", "2026-12-21"),
+            ("weekend", "2026-12-19"),
+            ("this weekend", "2026-12-19"),
+            ("this Sunday", "2026-12-20"),
+            ("this sun", "2026-12-20"),
+            ("next weekend", "2026-12-26"),
+            ("next sun", "2026-12-27"),
+            ("next tues", "2026-12-22"),
+            ("next Monday", "2026-12-28"),
+            ("next mon", "2026-12-28"),
+            ("next month", "2027-01-15"),
+            ("next year", "2027-12-15"),
+        ];
+        for (text, want) in table {
+            assert_eq!(dec_date(text).as_deref(), Some(want), "{text}");
+            assert_eq!(
+                dec_date(&format!("Do it {text}")).as_deref(),
+                Some(want),
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn weekend_on_a_weekend_is_today_and_next_weekend_a_week_on() {
+        let mut sun = request("weekend");
+        sun.today = "2026-12-20".into();
+        assert_eq!(parse(&sun, &[]).date.as_deref(), Some("2026-12-20"));
+        let mut sat = request("next weekend");
+        sat.today = "2026-12-19".into();
+        assert_eq!(parse(&sat, &[]).date.as_deref(), Some("2026-12-26"));
+    }
+
+    #[test]
+    fn this_weekday_is_one_two_word_span() {
+        let p = dec("Go this Sunday");
+        assert_eq!(p.spans.len(), 1);
+        assert_eq!(p.spans[0].word, "this Sunday");
+        assert_eq!(p.spans[0].value, "2026-12-20");
+        assert_eq!(dec("weekend").spans[0].word, "weekend");
+        assert_eq!(dec("current weekend").spans[0].word, "weekend");
+    }
+
+    #[test]
+    fn partial_words_never_match() {
+        for text in [
+            "mond",
+            "monda",
+            "sund",
+            "next mond",
+            "next w",
+            "next weeke",
+            "next su",
+            "we'd",
+            "tomo",
+            "next mon0",
+            "this sund",
+        ] {
+            assert_eq!(dec_date(text), None, "{text}");
+            assert!(dec(text).spans.is_empty(), "{text}");
+        }
+    }
+
+    #[test]
+    fn the_title_is_the_text_without_the_winning_words() {
+        let title = |text: &str| dec(text).title;
+        assert_eq!(title("Pay rent tomorrow to tell"), "Pay rent to tell");
+        assert_eq!(title("tomorrow pay rent"), "pay rent");
+        assert_eq!(title("pay rent tomorrow"), "pay rent");
+        assert_eq!(title("pay  rent   tomorrow   now"), "pay  rent now");
+        assert_eq!(title("pay rent p1 tomorrow"), "pay rent");
+        assert_eq!(title("p1 pay tomorrow rent"), "pay rent");
+        assert_eq!(title("Call tomorrow, then email"), "Call, then email");
+        assert_eq!(title("plain text"), "plain text");
+        // Only the winner of a kind is cut: the earlier word stays in the title.
+        assert_eq!(title("tom pay today"), "tom pay");
+        // Quoted words are never read, so they stay.
+        assert_eq!(title("say \"tomorrow\" tod"), "say \"tomorrow\"");
+        // Offsets count UTF-16 units, so an emoji before the word does not shift the cut.
+        assert_eq!(title("🎉 party tomorrow"), "🎉 party");
+    }
+
+    #[test]
+    fn a_title_of_only_words_keeps_the_text() {
+        let p = dec("tomorrow");
+        assert_eq!(p.title, "tomorrow");
+        assert_eq!(p.date.as_deref(), Some("2026-12-16"));
+        let p = dec("  p1 tomorrow ");
+        assert_eq!(p.title, "p1 tomorrow");
+        assert_eq!(p.priority, Some(1));
+        assert_eq!(p.date.as_deref(), Some("2026-12-16"));
+    }
+
+    #[test]
+    fn a_dismissed_word_stays_in_the_title() {
+        let mut req = request("Pay rent tomorrow");
+        req.ignored.push("date:tomorrow:1".into());
+        assert_eq!(parse(&req, &[]).title, "Pay rent tomorrow");
+        let mut req = request("Pay tomorrow rent today");
+        req.ignored.push("date:today:1".into());
+        assert_eq!(parse(&req, &[]).title, "Pay rent today");
+    }
+
+    #[test]
+    fn a_frozen_word_stays_in_the_title() {
+        let mut req = request("Pay rent tomorrow fri");
+        req.frozen.push(TextRange { start: 0, end: 17 });
+        assert_eq!(parse(&req, &[]).title, "Pay rent tomorrow");
+    }
+
+    #[test]
+    fn the_reference_titles() {
+        let p = dec(
+            "Ndksne tom tod next weekend this Sunday next sun current weekend tod tom sun monday",
+        );
+        assert_eq!(
+            p.title,
+            "Ndksne tom tod next weekend this Sunday next sun current weekend tod tom sun"
+        );
+        assert_eq!(p.date.as_deref(), Some("2026-12-21"));
+        let p = dec("Jdjs tod tom sun mon next month");
+        assert_eq!(p.title, "Jdjs tod tom sun mon");
+        assert_eq!(p.date.as_deref(), Some("2027-01-15"));
+        let p = dec("Mdjs tod today tom sunday sun mon we'd next month next year");
+        assert_eq!(p.title, "Mdjs tod today tom sunday sun mon we'd next month");
+        assert_eq!(p.date.as_deref(), Some("2027-12-15"));
     }
 
     // Shared fixtures: src/lib/ipc/fixtures/parse-cases.json runs here and in

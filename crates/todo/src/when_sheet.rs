@@ -195,7 +195,6 @@ fn apply_typed(
         &ParseRequest {
             text: text.to_owned(),
             ignored: Vec::new(),
-            prefer: HashMap::new(),
             frozen: Vec::new(),
             today: local.today.clone(),
             now: local.now.clone(),

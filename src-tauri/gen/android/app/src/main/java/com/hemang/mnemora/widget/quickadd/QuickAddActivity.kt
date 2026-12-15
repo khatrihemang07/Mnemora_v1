@@ -228,7 +228,6 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
         title.onSubmit = { add() }
         title.onShiftEnter = { card.openNotes(focus = true) }
         title.onPastedNotes = { card.appendNotes(it) }
-        title.onMarksChanged = { draw() }
         title.onCaret = { card.showSuggestions(title.suggestions()) { title.accept(it) } }
         title.field.onBack = { back() }
         session.onReading = { draw() }
@@ -348,7 +347,7 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
 
     // --- Drawing -------------------------------------------------------------------------------------
 
-    /** The reading arrived, or was changed by ⌫. */
+    /** The reading arrived. */
     private fun draw() {
         val reading = session.reading
         val fresh = title.text == session.readingFor
@@ -430,7 +429,6 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
                 save = { picked ->
                     session.hand = session.hand.copy(picked = picked)
                     session.decided("date", "time", "repeat")
-                    session.streak = null
                     session.read()
                 },
                 closed = {
@@ -443,23 +441,6 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
                 },
             )
         }
-    }
-
-    override fun keep(word: MarkedWord) {
-        session.words = CaptureRules.ignoreWord(session.words, word.key)
-        session.read()
-    }
-
-    override fun use(word: MarkedWord) {
-        session.words = CaptureRules.preferWord(session.words, WordRef(word.kind, word.key))
-        session.read()
-    }
-
-    override fun readAgain(word: MarkedWord) {
-        // Reading it again ends a run of ⌫, which would keep it as text again.
-        session.streak = null
-        session.words = CaptureRules.recogniseAgain(session.words, word.key)
-        session.read()
     }
 
     override fun notesChanged() {

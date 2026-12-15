@@ -31,6 +31,17 @@ data class Palette(
     /** The dim behind the card and the sheets. */
     @ColorInt val scrim: Int = 0,
 ) {
+    /**
+     * The highlight on a word the title field read: one dark red in both themes, as the app's
+     * `--capture-mark` (#6C2220).
+     */
+    @ColorInt
+    val captureMark: Int = 0xFF6C2220.toInt()
+
+    /** The letters on [captureMark]: white. */
+    @ColorInt
+    val onCaptureMark: Int = 0xFFFFFFFF.toInt()
+
     /** The colour of a row's date, as the app colours a When (`WHEN_TONE_TEXT` in `dates.ts`). */
     @ColorInt
     fun dateColor(tone: DateTone): Int = when (tone) {

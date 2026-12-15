@@ -4,7 +4,7 @@
   tap on it, Android Back or a swipe down on the card closes it, each asking first through `canClose`
   when there is a draft. Putting the keyboard away keeps the card: it goes to the bottom of the screen
   with its draft, so the first Back hides the keyboard (Android takes it) and the second closes. After
-  an add the host calls `announce`: the card lifts 64px (FastOutSlowIn, 300 ms) and a 48px bar under it
+  an add that the page behind does not show, the host calls `announce`: the card lifts 64px (FastOutSlowIn, 300 ms) and a 48px bar under it
   fades and scales in with "Added to “Inbox”" and Show; the first keystroke fades the bar out (100 ms)
   and the card drops back 150 ms later (BAR in quick-add-card.ts). A second add only changes the text.
   The card is there at once, opaque, and moves only with the keyboard (it fades out on close).

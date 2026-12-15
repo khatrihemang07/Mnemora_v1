@@ -185,8 +185,6 @@ export interface NewTask {
   /** 1 to 4; none or 4 is no Priority. */
   priority?: number | null;
   notes?: string;
-  /** The record of understood words, as JSON. */
-  understood?: string | null;
   /** `quick_add` when the floating Quick add box made it; otherwise none (typed in the app). */
   source?: 'quick_add' | null;
 }
@@ -209,7 +207,7 @@ export function createTask(task: NewTask): Promise<Task> {
     notes: task.notes ?? '',
     priority: priority !== null && priority < 4 ? priority : null,
     repeat,
-    understood: task.understood ?? null,
+    understood: null,
   };
   return unwrap(
     commands.todoTaskCreate(task.title, task.listId ?? null, when, details, task.source ?? null),
@@ -218,11 +216,11 @@ export function createTask(task: NewTask): Promise<Task> {
 
 /**
  * Reads typed text for the capture box. `frozen` are stretches of an old title that must not be
- * read again (Quick edit); `ignored` and `prefer` are the user's decisions about words.
+ * read again (Quick edit); `ignored` are the words the user tapped away.
  */
 export function parseCapture(
   text: string,
-  words: { ignored: string[]; prefer: Record<string, string> },
+  words: { ignored: string[] },
   frozen: TextRange[] = [],
   at?: { today: string; now: string; weekStart: string },
 ): Promise<Parsed> {
@@ -231,7 +229,6 @@ export function parseCapture(
     commands.todoParse({
       text,
       ignored: words.ignored,
-      prefer: words.prefer,
       frozen,
       today: at?.today ?? local.today,
       now: at?.now ?? local.now,

@@ -8,12 +8,9 @@ interface BridgeThread {
     fun bridge(request: String): String?
 }
 
-/** What a [TitleInput] reads from and writes to: the words decided on and the last reading. */
+/** What a [TitleInput] reads from and writes to: the words dismissed by a tap and the last reading. */
 interface TitleSource {
     var words: CaptureWords
-
-    /** A run of ⌫ is on; null while the last edit was typing. */
-    var streak: DeleteStreak?
 
     var reading: Reading?
 

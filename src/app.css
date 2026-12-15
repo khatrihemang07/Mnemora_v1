@@ -44,6 +44,8 @@
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-on-danger: var(--on-danger);
+  --color-capture-mark: var(--capture-mark);
+  --color-on-capture-mark: var(--on-capture-mark);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-warning-ink: var(--warning-ink);

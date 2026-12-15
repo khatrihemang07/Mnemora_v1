@@ -3,7 +3,8 @@
   anywhere outside Todo's own pages (and inside Todo where the page has no "+ New task" row): the
   same capture box as the inline one, in a centred panel (on a phone, the docked QuickAddCard above the keyboard), adding to the
   Inbox unless the text says otherwise; Home's Add opens it due today. On desktop the Task is added and the box closes, and the
-  toast names the Task and where it went (its day when it has one). On a phone the card stays open for the next one, lifts, and a bar
+  toast names the Task and where it went (its day when it has one). On a phone the card stays open for the next one. When the page
+  behind shows the new Task it scrolls to it and that is all; otherwise the card lifts and a bar
   under it says where the Task went, with Show (the Task sheet). On a phone the + button opens it for the view
   on show (Today: due today, Upcoming: tomorrow, a List: in it). Esc closes it.
 -->
@@ -18,6 +19,9 @@
   import { quickAdd } from './quick-add.svelte';
   import { todoClock } from './clock.svelte';
   import { landedIn } from './dates';
+  import { todoNav } from './nav.svelte';
+  import { taskFocus } from './task-focus.svelte';
+  import { visibleOn } from './views';
   import { addedToMessage, quickAddedMessage } from './tasks';
   import { taskSheet } from './task-sheet.svelte';
 
@@ -54,6 +58,11 @@
       const place = landedIn(task, where === 'Inbox' ? null : where, todoClock.today);
       // The phone's card stays open for the next Task and says it itself; the desktop box closes.
       if (docked) {
+        // The page behind shows the Task: scroll to it, no bar. Otherwise the bar says where it went.
+        if (ctx.isActive('/todo') && visibleOn(todoNav.view, task, todoClock.today)) {
+          taskFocus.reveal(task.id);
+          return;
+        }
         cardRef?.announce(addedToMessage(place), () => showTask(task.id));
         return;
       }

@@ -62,24 +62,23 @@ class CardRulesTest {
     )
 
     @Test
-    fun `a tap on a highlighted word keeps it as text`() {
+    fun `a tap on a highlighted word dismisses it`() {
         assertEquals(CaptureWords(listOf("date:tom")), CardRules.tapWord(CaptureWords(), reading, 5))
+        assertEquals(CaptureWords(listOf("date:tom")), CardRules.tapWord(CaptureWords(), reading, 6))
+        // The caret of a tap on the left half of the first letter sits at the word's start.
+        assertEquals(CaptureWords(listOf("date:tom")), CardRules.tapWord(CaptureWords(), reading, 4))
     }
 
     @Test
-    fun `a tap on a word that lost uses it instead`() {
-        assertEquals(CaptureWords(prefer = mapOf("date" to "date:fri")), CardRules.tapWord(CaptureWords(), reading, 9))
+    fun `a tap on a word that lost or was dismissed does nothing`() {
+        assertNull(CardRules.tapWord(CaptureWords(), reading, 9))
+        assertNull(CardRules.tapWord(CaptureWords(listOf("prio:p1")), reading, 13))
     }
 
     @Test
-    fun `a tap on a word kept as text reads it again`() {
-        assertEquals(CaptureWords(), CardRules.tapWord(CaptureWords(listOf("prio:p1")), reading, 13))
-    }
-
-    @Test
-    fun `a tap elsewhere changes nothing`() {
+    fun `a tap elsewhere or past a highlight's end changes nothing`() {
         assertNull(CardRules.tapWord(CaptureWords(), reading, 1))
-        // The end of a word is where the caret goes to type on.
+        // The end edge is where the caret goes to type on.
         assertNull(CardRules.tapWord(CaptureWords(), reading, 7))
     }
 

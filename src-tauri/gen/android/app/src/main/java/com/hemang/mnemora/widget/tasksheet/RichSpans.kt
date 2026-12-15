@@ -48,8 +48,6 @@ object RichSpans {
                 }
                 Style.Gap -> set(Air(ui.dp(GAP_DP)), span)
                 Style.Divider -> set(Line(palette.lineStrong, ui.dp(1).toFloat()), span)
-                // Drawn by the view, under the words.
-                Style.Understood -> set(Understood(), span)
                 is Style.Link -> {
                     set(LinkRange(style.href), span)
                     set(ForegroundColorSpan(palette.accent), span)
@@ -79,9 +77,6 @@ object RichSpans {
 
     /** Where a Checklist line is, for taps. */
     class CheckRange(val line: Int, val checked: Boolean, val boxWidth: Int)
-
-    /** A word to underline with dots. */
-    class Understood
 
     /** True on the first drawn line of [span]'s own stretch. */
     private fun starts(text: CharSequence, start: Int, span: Any) = (text as Spanned).getSpanStart(span) == start

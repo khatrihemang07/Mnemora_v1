@@ -64,8 +64,6 @@
     <string name="widget_quick_add_notes">Notes</string>
     <string name="widget_quick_add_inbox">Inbox</string>
     <string name="widget_quick_add_priority">Priority</string>
-    <string name="widget_quick_add_use_instead">use instead</string>
-    <string name="widget_quick_add_keep_as_text">Keep \u201C%1$s\u201D as text</string>
     <string name="widget_quick_add_new_list">New list \u201C%1$s\u201D</string>
     <string name="widget_quick_add_task_name">Task name</string>
     <string name="widget_quick_add_more">More: notes, time, repeat</string>
@@ -78,7 +76,6 @@
     <string name="widget_quick_add_discard_line">The changes you\'ve made will not be saved.</string>
     <string name="widget_quick_add_cancel">Cancel</string>
     <string name="widget_quick_add_discard">Discard</string>
-    <string name="widget_quick_add_kept">\u201C%1$s\u201D kept as text</string>
     <string name="widget_date_title">Date</string>
     <!-- The red link at the end of the Overdue heading: moves every Overdue Task. -->
     <string name="widget_reschedule">Reschedule</string>

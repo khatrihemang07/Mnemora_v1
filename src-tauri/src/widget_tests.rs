@@ -1214,7 +1214,7 @@ fn todo_reads_and_settings_never_signal_the_widget() {
         &app,
         "todo_parse",
         json!({ "request": {
-            "text": "Call mum tomorrow", "ignored": [], "prefer": {}, "frozen": [],
+            "text": "Call mum tomorrow", "ignored": [], "frozen": [],
             "today": TODAY, "now": "14:05", "week_start": "mon",
         } }),
     );
@@ -1807,6 +1807,7 @@ fn parse_reads_the_words_as_the_app_does_and_says_what_they_mean() {
     assert_eq!(got["list_label"], "🏠 Home");
     assert_eq!(got["list_is_new"], false);
     assert_eq!(got["when_label"], "Tomorrow · 09:00");
+    assert_eq!(got["when_tone"], "tomorrow");
 }
 
 #[test]
@@ -1848,7 +1849,7 @@ fn parse_words_follow_the_time_format_and_offsets_count_utf16_units() {
 }
 
 #[test]
-fn parse_honours_kept_as_text_and_use_instead() {
+fn parse_honours_kept_as_text() {
     let (phone, _conn) = Phone::migrated();
     let bridge = phone.bridge();
 
@@ -1858,15 +1859,6 @@ fn parse_honours_kept_as_text_and_use_instead() {
     assert_eq!(both["alternatives"][0]["reason"], "conflict");
     let loser = both["alternatives"][0]["key"].as_str().unwrap().to_owned();
     let winner = both["spans"][0]["key"].as_str().unwrap().to_owned();
-
-    let swapped = read(
-        &bridge,
-        "inbox",
-        "dinner tomorrow or friday",
-        json!({ "prefer": { "date": loser } }),
-    );
-    assert_eq!(swapped["spans"][0]["key"], loser);
-    assert_eq!(swapped["alternatives"][0]["key"], winner);
 
     let kept = read(
         &bridge,
@@ -1997,7 +1989,8 @@ fn typed_words_beat_where_the_view_opened() {
         json!({}),
     );
     let task = the_task(&conn, &got);
-    assert_eq!(task.title, "Call plumber tomorrow 9am #Work p1");
+    // The words that were read are cut out of the title, whatever their kind.
+    assert_eq!(task.title, "Call plumber");
     assert_eq!(task.due_date.as_deref(), Some("2026-10-22"));
     assert_eq!(task.due_time.as_deref(), Some("09:00"));
     assert_eq!(task.priority, 1);
@@ -2005,18 +1998,24 @@ fn typed_words_beat_where_the_view_opened() {
     // It is not due today, so the toast says where it went.
     assert_eq!(
         got["message"],
-        "Added “Call plumber tomorrow 9am #Work p1” to Upcoming · Thu 22 Oct"
+        "Added “Call plumber” to Upcoming · Thu 22 Oct"
     );
-    let understood: Value = serde_json::from_str(task.understood.as_deref().unwrap()).unwrap();
+    assert_eq!(task.understood, None);
+}
+
+#[test]
+fn a_title_of_only_words_is_added_as_typed_with_its_fields() {
+    let (phone, conn) = Phone::migrated();
+    let bridge = phone.bridge();
     assert_eq!(
-        understood,
-        json!([
-            { "word": "tomorrow", "kind": "date", "value": "2026-10-22" },
-            { "word": "9am", "kind": "time", "value": "09:00" },
-            { "word": "#Work", "kind": "list", "value": work.id },
-            { "word": "p1", "kind": "prio", "value": "1" },
-        ])
+        read(&bridge, "inbox", "tomorrow", json!({}))["title_limit"],
+        Value::Null
     );
+    let got = added(&bridge, "inbox", "p1 tomorrow", json!({}));
+    let task = the_task(&conn, &got);
+    assert_eq!(task.title, "p1 tomorrow");
+    assert_eq!(task.priority, 1);
+    assert_eq!(task.due_date.as_deref(), Some("2026-10-22"));
 }
 
 #[test]
@@ -2044,12 +2043,9 @@ fn a_hash_name_that_matches_no_list_makes_one() {
     assert_eq!(lists.len(), before + 1);
     let garage = lists.iter().find(|e| e.list.name == "Garage").unwrap();
     assert_eq!(task.list_id.as_deref(), Some(garage.list.id.as_str()));
-    assert_eq!(got["message"], "Added “Buy bolts #Garage” to Garage");
-    let understood: Value = serde_json::from_str(task.understood.as_deref().unwrap()).unwrap();
-    assert_eq!(
-        understood,
-        json!([{ "word": "#Garage", "kind": "list", "value": garage.list.id }])
-    );
+    assert_eq!(task.title, "Buy bolts");
+    assert_eq!(got["message"], "Added “Buy bolts” to Garage");
+    assert_eq!(task.understood, None);
 
     // The second time the List exists and is reused, not made again.
     let again = added(&bridge, "inbox", "More bolts #garage", json!({}));
@@ -2153,12 +2149,12 @@ fn a_task_added_by_the_widget_is_the_task_the_app_would_add() {
         .invoke(
             "todo_task_create",
             json!({
-                "title": "Call plumber tomorrow 9am p2",
+                "title": "Call plumber",
                 "listId": null,
                 "when": { "date": "2026-10-22", "time": "09:00", "local": at_json(TODAY) },
                 "details": {
                     "notes": "ring twice", "priority": 2, "repeat": null,
-                    "understood": "[{\"word\":\"tomorrow\",\"kind\":\"date\",\"value\":\"2026-10-22\"},{\"word\":\"9am\",\"kind\":\"time\",\"value\":\"09:00\"},{\"word\":\"p2\",\"kind\":\"prio\",\"value\":\"2\"}]",
+                    "understood": null,
                 },
             }),
         )
@@ -2771,10 +2767,11 @@ fn a_title_over_the_limit_is_said_by_parse_and_refused_by_add_with_no_new_list()
         read(&bridge, "inbox", &format!("  {fits} "), json!({}))["title_limit"],
         Value::Null
     );
+    // The #Garage tag is cut from the title, so only the 501 letters count.
     let long = format!("{} #Garage", "x".repeat(501));
     assert_eq!(
         read(&bridge, "inbox", &long, json!({}))["title_limit"],
-        "Title limit: 509 / 500"
+        "Title limit: 501 / 500"
     );
 
     let before = lists(&conn);

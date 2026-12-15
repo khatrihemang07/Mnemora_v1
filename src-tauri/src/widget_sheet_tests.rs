@@ -424,34 +424,54 @@ fn save(base_title: &str, base_notes: &str, title: &str, notes: &str) -> Value {
 }
 
 #[test]
-fn save_reads_the_new_words_of_the_title_and_underlines_them() {
+fn save_reads_the_new_words_of_the_title_and_cuts_them_out() {
     let mut s = Sheet::new();
-    // "tomorrow" was there before, so it is never read again.
+    // "tomorrow" was there before, so it is never read again and stays in the title.
     let id = s.task("Plan tomorrow");
     let saved = s.act(
         &id,
         save("Plan tomorrow", "", "Plan tomorrow p1 friday", "- [ ] one"),
     );
     let task = s.stored(&id);
-    assert_eq!(task.title, "Plan tomorrow p1 friday");
+    assert_eq!(task.title, "Plan tomorrow");
     assert_eq!(task.notes, "- [ ] one");
     assert_eq!(task.priority, 1);
     assert_eq!(task.due_date.as_deref(), Some("2026-10-23"));
+    assert_eq!(task.understood, None);
     assert_eq!(saved["toast"], Value::Null);
-    let noted: Vec<&str> = saved["sheet"]["title"]["spans"]
+    let noted = saved["sheet"]["title"]["spans"]
         .as_array()
         .unwrap()
         .iter()
         .filter(|n| n["note"].is_string())
-        .map(|n| n["s"].as_str().unwrap())
-        .collect();
-    assert_eq!(noted, ["p1", "friday"]);
+        .count();
+    assert_eq!(noted, 0);
     let history = lines(&saved["sheet"]);
     assert!(history.iter().any(|l| l == "Notes edited"), "{history:?}");
     assert!(
         history.iter().any(|l| l == "Priority P4 → P1"),
         "{history:?}"
     );
+}
+
+#[test]
+fn save_accepts_a_title_of_only_words() {
+    let mut s = Sheet::new();
+    let id = s.task("Plan");
+    s.act(&id, save("Plan", "", "tomorrow", ""));
+    let task = s.stored(&id);
+    assert_eq!(task.title, "tomorrow");
+    assert_eq!(task.due_date.as_deref(), Some("2026-10-22"));
+}
+
+#[test]
+fn save_cuts_a_word_from_the_middle_and_keeps_the_spacing_tidy() {
+    let mut s = Sheet::new();
+    let id = s.task("Plan");
+    s.act(&id, save("Plan", "", "Plan friday the trip", ""));
+    let task = s.stored(&id);
+    assert_eq!(task.title, "Plan the trip");
+    assert_eq!(task.due_date.as_deref(), Some("2026-10-23"));
 }
 
 #[test]

@@ -26,6 +26,7 @@ const parsed = (spans: ParseSpan[], over: Partial<Parsed> = {}): Parsed => ({
   time: null,
   repeat: null,
   priority: null,
+  title: '',
   list_id: null,
   new_list: null,
   ...over,

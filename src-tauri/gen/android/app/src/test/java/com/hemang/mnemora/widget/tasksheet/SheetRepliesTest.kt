@@ -2,6 +2,7 @@ package com.hemang.mnemora.widget.tasksheet
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -39,7 +40,7 @@ class SheetRepliesTest {
         assertNull(data.list.id)
         assertEquals("Inbox", data.list.name)
         assertEquals("Pay **rent**", data.title.raw)
-        assertEquals(Inline.Strong(listOf(Inline.Text("rent", null))), data.title.spans[1])
+        assertEquals(Inline.Strong(listOf(Inline.Text("rent"))), data.title.spans[1])
         assertEquals("p2", data.checkbox.tone)
         assertEquals("09:00", data.whenCard.time)
         assertEquals("2026-10-22", data.whenCard.value.date)
@@ -129,13 +130,13 @@ class SheetRepliesTest {
 
     @Test
     fun savingSendsWhatTheViewHoldsAndOpenedWith() {
-        val draft = EditFields("new", "notes", "old", "", listOf("k"), mapOf("date" to "d"))
+        val draft = EditFields("new", "notes", "old", "", listOf("k"))
         val action = SheetRequests.action(SheetAction.Save(draft, "opening-1"))
         assertEquals("save", action.getString("type"))
         assertEquals("new", action.getString("title"))
         assertEquals("old", action.getString("base_title"))
         assertEquals("k", action.getJSONArray("ignored").getString(0))
-        assertEquals("d", action.getJSONObject("prefer").getString("date"))
+        assertFalse(action.has("prefer"))
         assertEquals("opening-1", action.getString("session_id"))
     }
 

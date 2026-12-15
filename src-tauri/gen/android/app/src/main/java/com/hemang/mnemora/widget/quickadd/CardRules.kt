@@ -35,23 +35,23 @@ object CardRules {
     fun titleMaxHeight(screenAboveKeyboard: Int): Int =
         max(MIN_TITLE, (screenAboveKeyboard * MAX_SHARE).roundToInt() - CHROME)
 
-    /** The Date chip's words: the reading's when something is set, "Date" when nothing is. */
+    /**
+     * The Date chip's words: the reading's (Rust words them as the app's `whenLook` does: Today,
+     * Tomorrow, the weekday, "26 Dec"), "Date" when nothing is set.
+     */
     fun dateLabel(fields: QuickFields, label: String): String =
         if (fields.date == null && fields.time == null && !fields.hasRepeat) UNSET_DATE else label
 
     private const val UNSET_DATE = "Date"
 
     /**
-     * A tap on a word at [offset] of the text [reading] was made from: a highlighted word becomes
-     * text, a word kept as text is read again, a word that lost is used instead. Null when the tap
-     * is on none of them. The end of a word is not the word: that is where the caret goes to type on.
+     * A tap at [offset] of the text [reading] was made from: a tap on a highlight dismisses it (it
+     * becomes plain text). Null when the tap is on no highlight. A word's start is on it; its
+     * end is not: that is where the caret goes to type on.
      */
     fun tapWord(words: CaptureWords, reading: Reading, offset: Int): CaptureWords? {
-        fun List<MarkedWord>.at() = firstOrNull { offset >= it.start && offset < it.end }
-        reading.spans.at()?.let { return CaptureRules.ignoreWord(words, it.key) }
-        reading.ignored.at()?.let { return CaptureRules.recogniseAgain(words, it.key) }
-        reading.alternatives.at()?.let { return CaptureRules.preferWord(words, WordRef(it.kind, it.key)) }
-        return null
+        val hit = CaptureRules.spanAt(reading.spans.map { TextSpan(it.start, it.end) }, offset) ?: return null
+        return CaptureRules.ignoreWord(words, reading.spans[hit].key)
     }
 
     /**

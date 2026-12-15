@@ -18,7 +18,6 @@ use crate::repeat::rule_of;
 use crate::sheet_text::Clock;
 use crate::task::{Task, TaskState};
 use crate::task_service::task;
-use crate::understood::{Held, mark_title, title_marks};
 use crate::when::LocalNow;
 use crate::when_sheet::Pick;
 use crate::widget::Tone;
@@ -59,7 +58,7 @@ pub struct SheetTitle {
     pub raw: String,
     /// Without its Markdown marks.
     pub plain: String,
-    /// As drawn, with understood words noted.
+    /// As drawn.
     pub spans: Vec<Inline>,
 }
 
@@ -381,28 +380,12 @@ fn list_of(conn: &Connection, task: &Task) -> AppResult<SheetList> {
     })
 }
 
-/// The title with the words capture understood underlined while their fields still match.
-fn title(
-    conn: &Connection,
-    task: &Task,
-    rule: Option<Rule>,
-    today: &str,
-    format: TimeFormat,
-) -> SheetTitle {
-    let held = Held {
-        due_date: task.due_date.as_deref(),
-        due_time: task.due_time.as_deref(),
-        repeat: rule.map(Rule::to_wire),
-        priority: task.priority,
-        list_id: task.list_id.as_deref(),
-    };
-    let marks = title_marks(task.understood.as_deref(), &held, today, format, |id| {
-        list_repo::get(conn, id).ok().flatten().map(|l| l.name)
-    });
+/// The title, as stored, plain and drawn.
+fn title(task: &Task) -> SheetTitle {
     SheetTitle {
         raw: task.title.clone(),
         plain: plain_title(&task.title),
-        spans: mark_title(parse_inline(&task.title), &marks),
+        spans: parse_inline(&task.title),
     }
 }
 
@@ -446,7 +429,7 @@ pub fn sheet(conn: &Connection, id: &str, cx: &SheetContext<'_>) -> AppResult<Op
     Ok(Some(Sheet {
         state: task.state,
         list: list_of(conn, &task)?,
-        title: title(conn, &task, rule, today, format),
+        title: title(&task),
         checkbox: checkbox(&task, today),
         when: when(&task, rule, today, format),
         priority: priority(&task),

@@ -577,7 +577,6 @@ mod tests {
             let request = ParseRequest {
                 text: text(&case, "text").to_owned(),
                 ignored: Vec::new(),
-                prefer: std::collections::HashMap::new(),
                 frozen: Vec::new(),
                 today: "2026-12-09".to_owned(),
                 now: "14:05".to_owned(),

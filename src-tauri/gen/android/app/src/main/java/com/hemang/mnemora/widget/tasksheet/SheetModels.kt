@@ -81,7 +81,7 @@ data class TaskMark(val checked: Boolean, val line: Int)
 data class ListItem(val task: TaskMark?, val c: List<Block>)
 
 sealed interface Inline {
-    data class Text(val s: String, val note: String?) : Inline
+    data class Text(val s: String) : Inline
 
     data class Code(val s: String) : Inline
 

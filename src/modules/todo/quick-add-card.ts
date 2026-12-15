@@ -1,3 +1,9 @@
+import type { RepeatRule } from '../../lib/ipc/bindings';
+import type { TimeFormat } from '../../lib/time/format';
+import { repeatLabel } from '../../lib/ui/when-repeat';
+import { formatHm } from '../../lib/ui/when-time';
+import { type WhenTone, whenLook } from './dates';
+
 /** The pure rules of the phone's docked Quick add card (see QuickAddCard.svelte). */
 
 /** The whole card never grows past this share of the screen above the keyboard. */
@@ -110,10 +116,21 @@ export function createAddedBar() {
   };
 }
 
-/** The Date chip's words: the label while something is set, "Date" while nothing is. */
-export function dateChipLabel(
-  fields: { date: string | null; time: string | null; repeat: unknown },
-  label: string,
-): string {
-  return fields.date === null && fields.time === null && !fields.repeat ? 'Date' : label;
+/**
+ * The Date chip (docked card and desktop box): the date as `whenLook` says it, with its tone
+ * (Today green, Tomorrow amber, the days ahead the full weekday in violet, later "26 Dec" plain),
+ * then the time and the Repeat after it. "Date" in the muted tone while nothing is set.
+ */
+export function dateChip(
+  fields: { date: string | null; time: string | null; repeat: RepeatRule | null },
+  today: string,
+  format: TimeFormat,
+): { label: string; tone: WhenTone } {
+  const look = whenLook(fields.date, today);
+  const parts = [
+    fields.date === null ? null : look.label,
+    fields.time === null ? null : formatHm(fields.time, format),
+    fields.repeat ? repeatLabel(fields.repeat) : null,
+  ].filter((p) => p !== null);
+  return { label: parts.join(' · ') || look.label, tone: look.tone };
 }

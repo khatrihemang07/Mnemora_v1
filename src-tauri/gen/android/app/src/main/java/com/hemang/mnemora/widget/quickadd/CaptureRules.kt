@@ -6,39 +6,18 @@ import java.text.Normalizer
  * The Quick add sheet's pure rules: a Kotlin copy of the app's Capture box helpers in
  * `src/modules/todo/capture.ts` (ADR 0016). `src/lib/ipc/fixtures/capture-ui.json` runs the same
  * cases against both. Reading the words stays in Rust; offsets are UTF-16 units, which is what a
- * Kotlin `String` index is.
+ * Kotlin `String` index is. A recognised word is one highlight per kind; a tap dismisses it
+ * ([ignoreWord]); ⌫ is the field's own, and the text is read again.
  */
 
 /** What the user has decided about the words the parser found. */
 data class CaptureWords(
-    /** Keys of words kept as text. */
+    /** Keys of words dismissed (tapped away): they stay plain text. */
     val ignored: List<String> = emptyList(),
-    /** Per kind, the key of the word chosen over the last one. */
-    val prefer: Map<String, String> = emptyMap(),
 )
 
 /** A word the parser found, as far as the rules care: its kind and its key. */
 data class WordRef(val kind: String, val key: String)
-
-/** Where a word ends in the text. */
-data class SpanEnd(val key: String, val end: Int)
-
-/** A recognised word as ⌫ sees it: its kind, key and place. */
-data class StreakSpan(val kind: String, val key: String, val start: Int, val end: Int)
-
-/**
- * A run of ⌫ is on: every ⌫ deletes, and the word the first one kept as text ([word]: its kind and
- * where it starts, as its text shrinks) stays plain. Typing, or moving the caret away, ends it.
- */
-data class DeleteStreak(val word: StreakWord? = null)
-
-data class StreakWord(val kind: String, val start: Int)
-
-/** What the user has decided, and the run of ⌫ that is on. */
-data class BackspaceState(val words: CaptureWords, val streak: DeleteStreak?)
-
-/** What one ⌫ did: the new state, and whether it deletes a character. */
-data class BackspaceResult(val state: BackspaceState, val deletes: Boolean)
 
 /** A recognised word's place in the text: [start] up to, not including, [end]. */
 data class TextSpan(val start: Int, val end: Int)
@@ -66,112 +45,38 @@ object CaptureRules {
     /** Longest title; Rust enforces it too. */
     const val MAX_TITLE = 500
 
-    // --- Words kept as text, and "use instead" ---------------------------------------------------
+    // --- Dismissed words -------------------------------------------------------------------------
 
-    /** Keeps a word as text (× on its chip, or ⌫ right after it). */
-    fun ignoreWord(words: CaptureWords, key: String): CaptureWords {
-        if (key in words.ignored) return words
-        return CaptureWords(words.ignored + key, words.prefer.filterValues { it != key })
-    }
-
-    /** Reads a word again (the "kept as text ↺" chip). */
-    fun recogniseAgain(words: CaptureWords, key: String): CaptureWords =
-        words.copy(ignored = words.ignored.filter { it != key })
-
-    /** Chooses a word over the one that would win ("use instead"). */
-    fun preferWord(words: CaptureWords, span: WordRef): CaptureWords =
-        words.copy(prefer = words.prefer + (span.kind to span.key))
+    /** Dismisses a word (a tap on its highlight): it becomes plain text. */
+    fun ignoreWord(words: CaptureWords, key: String): CaptureWords =
+        if (key in words.ignored) words else CaptureWords(words.ignored + key)
 
     /**
      * The user set these [kinds] by hand (a property chip): the words of those kinds in the text
-     * become text, so the choice is not overruled by them, and any "use instead" for them is
-     * forgotten. [found] are the winning words, then the losing ones.
+     * become text, so the choice is not overruled by them. [found] are the winning words, then the
+     * losing ones.
      */
     fun ignoreKinds(words: CaptureWords, found: List<WordRef>, kinds: List<String>): CaptureWords {
         val keys = found.filter { it.kind in kinds }.map { it.key }
-        val prefer = words.prefer.filterKeys { it !in kinds }
-        return CaptureWords((words.ignored + keys).distinct(), prefer)
+        return CaptureWords((words.ignored + keys).distinct())
     }
 
     /** Words that no longer appear in the text cannot be told apart from new ones: forget them. */
     fun pruneWords(words: CaptureWords, knownKeys: List<String>): CaptureWords {
         val known = knownKeys.toSet()
         val ignored = words.ignored.filter { it in known }
-        val prefer = words.prefer.filterValues { it in known }
-        return if (ignored.size == words.ignored.size && prefer.size == words.prefer.size) {
-            words
-        } else {
-            CaptureWords(ignored, prefer)
-        }
+        return if (ignored.size == words.ignored.size) words else CaptureWords(ignored)
     }
 
-    // --- ⌫ right after a recognised word ---------------------------------------------------------
+    // --- The highlight under a tap ---------------------------------------------------------------
 
     /**
-     * The word ⌫ should keep as text instead of deleting a character: the caret is right after it,
-     * or after the one space that follows it. The first ⌫ un-recognises; the second deletes as
-     * usual. Only with a caret, never with a selection.
+     * The highlight a tap landed in: the index of the span holding the caret [offset], or null.
+     * The start is included (a tap on the left half of the first letter puts the caret there) and
+     * the end excluded, so a tap on the blank after the last word never counts. Port of `spanAt`.
      */
-    fun backspaceTarget(
-        text: String,
-        selectionStart: Int,
-        selectionEnd: Int,
-        spans: List<SpanEnd>,
-        justUnrecognised: Boolean,
-    ): String? {
-        if (justUnrecognised || selectionStart != selectionEnd) return null
-        val caret = selectionStart
-        return spans.firstOrNull {
-            it.end == caret || (it.end == caret - 1 && text.getOrNull(caret - 1) == ' ')
-        }?.key
-    }
-
-    /**
-     * What one ⌫ at the caret does. Right after typing, a recognised word the caret follows (or
-     * follows with one space between) is kept as text and nothing is deleted. After a deletion (a
-     * run), it deletes and the run goes on.
-     */
-    fun pressBackspace(
-        state: BackspaceState,
-        text: String,
-        selectionStart: Int,
-        selectionEnd: Int,
-        spans: List<StreakSpan>,
-    ): BackspaceResult {
-        val key = backspaceTarget(text, selectionStart, selectionEnd, spans.map { SpanEnd(it.key, it.end) }, state.streak != null)
-        val hit = key?.let { k -> spans.firstOrNull { it.key == k } }
-        if (hit != null) {
-            val next = BackspaceState(ignoreWord(state.words, hit.key), DeleteStreak(StreakWord(hit.kind, hit.start)))
-            return BackspaceResult(next, false)
-        }
-        return BackspaceResult(state.copy(streak = state.streak ?: DeleteStreak()), true)
-    }
-
-    /**
-     * A composing keyboard deletes by swapping the word it is composing: the edit is a ⌫ only when
-     * [after] is [before] with exactly one character gone right before [caret]. A shorter
-     * suggestion swapped in is not.
-     */
-    fun isBackspaceEdit(before: String, caret: Int, after: String): Boolean {
-        for (n in 1..2) {
-            val from = caret - n
-            if (from < 0 || caret > before.length) continue
-            // Two units are one character only as a surrogate pair.
-            if (n == 2 && !(before[from].isHighSurrogate() && before[from + 1].isLowSurrogate())) continue
-            if (after == before.substring(0, from) + before.substring(caret)) return true
-        }
-        return false
-    }
-
-    /**
-     * While a run of ⌫ shrinks a word kept as text, the shrunk word has a new key: keep it as text
-     * too. It is the word of the same kind that starts in the same place.
-     */
-    fun carryStreak(words: CaptureWords, streak: DeleteStreak?, known: List<StreakSpan>): CaptureWords {
-        val w = streak?.word ?: return words
-        return known.filter { it.kind == w.kind && it.start == w.start }
-            .fold(words) { acc, s -> ignoreWord(acc, s.key) }
-    }
+    fun spanAt(spans: List<TextSpan>, offset: Int): Int? =
+        spans.indexOfFirst { offset >= it.start && offset < it.end }.takeIf { it >= 0 }
 
     // --- #List suggestions -----------------------------------------------------------------------
 

@@ -6,7 +6,7 @@ import {
   cardMaxHeight,
   cardPosition,
   createAddedBar,
-  dateChipLabel,
+  dateChip,
   swipeCloses,
 } from './quick-add-card';
 
@@ -139,15 +139,29 @@ describe('the Added bar motion, as measured on the reference', () => {
   });
 });
 
-describe('dateChipLabel', () => {
-  it('reads Date while nothing is set', () => {
-    expect(dateChipLabel({ date: null, time: null, repeat: null }, 'When')).toBe('Date');
+describe('dateChip', () => {
+  const none = { date: null, time: null, repeat: null };
+  // Today is Tuesday 15 Dec 2026.
+  const chip = (f: object, format: '12h' | '24h' = '24h') =>
+    dateChip({ ...none, ...f }, '2026-12-15', format);
+  it('reads Date, muted, while nothing is set', () => {
+    expect(chip({})).toEqual({ label: 'Date', tone: 'none' });
   });
-  it('keeps the label once a date, time or repeat is set', () => {
-    expect(dateChipLabel({ date: '2026-12-16', time: null, repeat: null }, 'Tomorrow')).toBe(
-      'Tomorrow',
-    );
-    expect(dateChipLabel({ date: null, time: '09:00', repeat: null }, '9:00')).toBe('9:00');
-    expect(dateChipLabel({ date: null, time: null, repeat: {} }, 'Every day')).toBe('Every day');
+  it('Today is green and Tomorrow amber', () => {
+    expect(chip({ date: '2026-12-15' })).toEqual({ label: 'Today', tone: 'today' });
+    expect(chip({ date: '2026-12-16' })).toEqual({ label: 'Tomorrow', tone: 'tomorrow' });
+  });
+  it('two to six days ahead is the full weekday, violet', () => {
+    expect(chip({ date: '2026-12-19' })).toEqual({ label: 'Saturday', tone: 'week' });
+    expect(chip({ date: '2026-12-21' })).toEqual({ label: 'Monday', tone: 'week' });
+  });
+  it('later dates are plain "26 Dec"', () => {
+    expect(chip({ date: '2026-12-26' })).toEqual({ label: '26 Dec', tone: 'far' });
+  });
+  it('appends the time and the Repeat', () => {
+    expect(chip({ date: '2026-12-16', time: '09:00' }).label).toBe('Tomorrow · 09:00');
+    expect(chip({ time: '09:00' })).toEqual({ label: '09:00', tone: 'none' });
+    const every = { freq: 'day', every: 1, days: null, mode: 'fixed' } as const;
+    expect(chip({ repeat: every }).label).toBe('Every day');
   });
 });

@@ -24,6 +24,10 @@
   --hover: oklch(30% 0.03 60 / 0.06); /* N2-A neutral tint */
   --active: oklch(30% 0.03 60 / 0.1);
 
+  /* Primitives shared by both themes (rgb(108 34 32) and white). */
+  --red-deep: oklch(36.7% 0.106 25.4);
+  --white: oklch(100% 0 0);
+
   /* Brand + feedback */
   --accent: oklch(55% 0.19 280);
   --on-accent: oklch(99% 0 0);
@@ -32,6 +36,9 @@
   --danger: oklch(52% 0.2 27);
   --danger-soft: oklch(52% 0.2 27 / 0.1);
   --on-danger: oklch(99% 0 0);
+  /* The capture box's highlight on a word it read: one dark red with white letters, in both themes. */
+  --capture-mark: var(--red-deep);
+  --on-capture-mark: var(--white);
   --success: oklch(50% 0.13 160);
   --warning: oklch(72% 0.15 65);
   --on-warning: oklch(20% 0.03 60);

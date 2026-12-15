@@ -16,7 +16,7 @@ fn parse(app: &TestApp, text: &str) -> Value {
     app.invoke(
         "todo_parse",
         json!({ "request": {
-            "text": text, "ignored": [], "prefer": {}, "frozen": [],
+            "text": text, "ignored": [], "frozen": [],
             "today": TODAY, "now": "14:05", "week_start": "mon",
         } }),
     )
@@ -118,14 +118,14 @@ fn parse_ignores_deleted_lists_and_writes_nothing() {
 }
 
 #[test]
-fn parse_honours_ignored_prefer_and_frozen_words() {
+fn parse_honours_ignored_and_frozen_words() {
     let app = TestApp::new();
     let parsed: Value = app
         .invoke(
             "todo_parse",
             json!({ "request": {
                 "text": "Pay rent tomorrow to tell today", "ignored": ["date:today:1"],
-                "prefer": {}, "frozen": [], "today": TODAY, "now": "14:05", "week_start": "mon",
+                "frozen": [], "today": TODAY, "now": "14:05", "week_start": "mon",
             } }),
         )
         .unwrap();
