@@ -1,5 +1,6 @@
 package com.hemang.mnemora.widget.quickadd
 
+import com.hemang.mnemora.widget.DateTone
 import com.hemang.mnemora.widget.WidgetRequests
 import org.json.JSONArray
 import org.json.JSONObject
@@ -16,7 +17,7 @@ data class QuickContext(
     val parseDates: Boolean,
 )
 
-/** A recognised word with its meaning in words, ready for a chip. */
+/** A recognised word: its key, kind and place in the text (and its meaning, which only Rust words). */
 data class MarkedWord(
     val key: String,
     val kind: String,
@@ -67,10 +68,13 @@ data class Reading(
     val listLabel: String,
     val listIsNew: Boolean,
     val whenLabel: String,
+    /** The Date chip's colour: Today green, Tomorrow amber, the week ahead violet, else plain. */
+    val whenTone: DateTone = DateTone.NORMAL,
     /** "Title limit: 509 / 500" while the title is too long to add. */
     val titleLimit: String? = null,
 )
-
+/** A Task that was added: where it landed ("Today", a List's name) and the Task's id. */
+data class Added(val place: String, val taskId: String? = null)
 
 /** What the bridge answered, for the sheet. */
 sealed interface QuickResult<out T> {
@@ -129,7 +133,6 @@ object QuickAddRequests {
             .put("text", d.text)
             .put("notes", d.notes)
             .put("ignored", JSONArray(d.words.ignored))
-            .put("prefer", JSONObject(d.words.prefer))
             .put("hand", hand)
             .put("local", WidgetRequests.local(epochMs, zone))
             .toString()
@@ -163,12 +166,14 @@ object QuickAddReplies {
             listLabel = ok.getString("list_label"),
             listIsNew = ok.getBoolean("list_is_new"),
             whenLabel = ok.getString("when_label"),
+            whenTone = DateTone.of(ok.optString("when_tone")),
             titleLimit = text(ok, "title_limit"),
         )
     }
 
-    /** Whether the Task was added: the card says nothing more, it only clears. */
-    fun added(json: String?): QuickResult<Unit> = read(json) {}
+    fun added(json: String?): QuickResult<Added> = read(json) {
+        Added(it.getString("place"), it.optJSONObject("task")?.optString("id")?.ifEmpty { null })
+    }
 
     internal fun <T> read(json: String?, parse: (JSONObject) -> T): QuickResult<T> {
         if (json == null) return QuickResult.Failed(null)

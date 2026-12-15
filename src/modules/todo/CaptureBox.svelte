@@ -2,16 +2,18 @@
   CaptureBox: the one box that adds a Task or edits one in place. "+ New task", Q (inline in the
   view, or floating as Quick add anywhere) and Quick edit all use it, so there is one thing to
   learn. As you type it reads dates, weekdays, times, Repeats, #List and p1-p4 (Rust does the
-  reading, see `parseCapture`): recognised words are highlighted in the text, and "word → meaning"
-  chips below say how each was read. × on a chip, or ⌫ right after the word (when the last edit was
-  typing), keeps it as text, and a "kept as text ↺" chip reads it again. Every further ⌫ in a row
-  deletes, and the shrinking word stays plain until you type or move the caret away; a faint "use
-  instead" chip swaps in an earlier word that lost to a later one of the same kind. Property chips (List, When, Priority, Notes) set the rest
+  reading, see `parseCapture`): the winning word of each kind (the last one typed) is highlighted in
+  the text, a solid dark red with white letters, and nothing else says how it was read except the
+  property chips (the Date chip shows the day in its tone). Tapping or clicking a highlight keeps
+  that word as text: it turns plain, the caret stays where it was, and the earlier word of that kind
+  takes over. ⌫ only deletes; the shorter text is read again, and only whole words match. Adding or
+  saving sends the typed text with the winning words cut out (`Parsed.title`, Rust does the cutting;
+  never the whole text, unless that would leave nothing). Property chips (List, When, Priority, Notes) set the rest
   by hand; a chip you use turns the typed words of its kind into text, so the two never fight.
   # shows matching Lists (↑ ↓ move, Enter or Tab accept: Enter never adds while they show) and an
   unknown #Name offers "New list" and is made when the Task is added. ⇧↵ drops into notes (⌫ on
   empty notes goes back to the title, ⌘↵ adds). A multi-line paste is one Task: the first line is
-  the title, the rest its notes. The titles keep the typed words.
+  the title, the rest its notes.
   Adding (mode "add"): Enter adds and the box stays open for the next one; Esc or clicking away
   closes it, asking first (Add / Discard / Keep editing) when something was typed. Quick edit (mode
   "edit"): the box is pre-filled with the Task; words already in the old title are not read again,
@@ -38,16 +40,14 @@
   import Clock from '~icons/lucide/clock';
   import Flag from '~icons/lucide/flag';
   import Inbox from '~icons/lucide/inbox';
-  import List from '~icons/lucide/list';
   import Plus from '~icons/lucide/plus';
   import ListPlus from '~icons/lucide/list-plus';
   import Repeat from '~icons/lucide/repeat';
   import StickyNote from '~icons/lucide/sticky-note';
-  import Undo2 from '~icons/lucide/undo-2';
   import X from '~icons/lucide/x';
   import { keyboard } from '../../lib/keyboard.svelte';
   import { useSpellcheck } from '../../lib/settings/spellcheck';
-  import type { Parsed, ParseSpan, Task } from '../../lib/ipc/bindings';
+  import type { Parsed, Task } from '../../lib/ipc/bindings';
   import { IpcError } from '../../lib/ipc/unwrap';
   import Chip from '../../lib/ui/Chip.svelte';
   import IconButton from '../../lib/ui/IconButton.svelte';
@@ -65,14 +65,14 @@
   import {
     applySuggestion,
     captureLeave,
-    carryStreak,
-    type DeleteStreak,
     type CaptureBase,
     type CaptureHand,
     type CaptureWords,
+    type CaretSnapshot,
+    caretOf,
+    caretUntouchedSinceTap,
     hashQuery,
     ignoreKinds,
-    isBackspaceEdit,
     ignoreWord,
     listSuggestions,
     markSegments,
@@ -80,18 +80,17 @@
     NO_WORDS,
     pasteIntoTitle,
     pasteParts,
-    preferWord,
-    pressBackspace,
     pruneWords,
-    recogniseAgain,
     resolveFields,
     singleLine,
+    spanAt,
     type Suggestion,
     suggestionKey,
     titleLimit,
     unchangedRanges,
   } from './capture';
-  import { landedIn, taskRepeat, whenChipLabel } from './dates';
+  import { dateChip } from './quick-add-card';
+  import { landedIn, taskRepeat, WHEN_TONE_TEXT } from './dates';
   import { todoNav } from './nav.svelte';
   import ListGlyph from './ListGlyph.svelte';
   import ListPicker from './ListPicker.svelte';
@@ -106,14 +105,6 @@
     quickEdit,
   } from './queries';
   import { PRIORITY_NAMES, quickAddedMessage } from './tasks';
-  import {
-    mergeUnderstood,
-    parseUnderstood,
-    serializeUnderstood,
-    spanMeaning,
-    understoodFromSpans,
-    type UnderstoodKind,
-  } from './understood';
   import { visibleOn } from './views';
   import WhenHost from './WhenHost.svelte';
 
@@ -137,7 +128,7 @@
     /** Set while Esc belongs to something inside (suggestions, notes), for a Sheet around. */
     guard?: { escape: boolean };
     /**
-     * Only the title, as the Task sheet edits it: no checkbox, no property chips. The word chips,
+     * Only the title, as the Task sheet edits it: no checkbox, no property chips. The highlights,
      * #List suggestions and the quick edit save stay. `class` then styles the title field.
      */
     titleOnly?: boolean;
@@ -183,11 +174,8 @@
   const spellcheck = useSpellcheck();
   const editing = $derived(mode === 'edit' && task !== null);
   // The mirror and the field share one type setting, so the highlights line up with the text.
-  const fieldType = $derived(titleOnly ? cls : 'py-[3px] leading-[1.45]');
+  const fieldType = $derived(titleOnly ? cls : docked ? 'py-0 leading-[26px]' : 'py-[3px] leading-[1.45]');
   const PRIORITY_HUE = ['--danger', '--warning', '--accent'];
-  const KIND_ICON = { date: Calendar, time: Clock, repeat: Repeat, list: List, prio: Flag } as const;
-  const warmChip =
-    'bg-[color-mix(in_oklch,var(--hue-todo)_14%,transparent)] text-hue-todo';
 
   // --- State -------------------------------------------------------------------------------------
   // svelte-ignore state_referenced_locally -- the box starts from the Task it was opened on
@@ -203,15 +191,6 @@
   let dismissedAt = $state<number | null>(null);
   let busy = $state(false);
   let cancelled = false;
-  // A run of ⌫ (see `pressBackspace`): null while the last edit was typing or a caret move.
-  let streak: DeleteStreak | null = null;
-  // Where the caret was left by the run's last deletion; a different caret ends the run.
-  let streakCaret = 0;
-  // A deletion is on its way (beforeinput seen, input not yet): its caret move is not the user's.
-  let deleting = false;
-  // A keyboard that composes words (Android) edits by composition, which cannot be cancelled.
-  let composing: { text: string; start: number; end: number; spans: ParseSpan[] } | null = null;
-
   let root = $state<HTMLElement | null>(null);
   let input = $state<HTMLTextAreaElement | null>(null);
   let mirror = $state<HTMLElement | null>(null);
@@ -286,12 +265,6 @@
         if (mine !== sequence) return;
         // Decisions about words that are gone from the text are forgotten.
         const all = [...p.spans, ...p.alternatives, ...p.ignored];
-        // A word kept as text by ⌫ shrinks into a new key: keep it as text, and read again.
-        const carried = carryStreak(decided, streak, all);
-        if (carried !== decided) {
-          words = carried;
-          return;
-        }
         parsed = p;
         parsedFor = typed;
         words = pruneWords(decided, all);
@@ -309,15 +282,11 @@
     return parseCapture(text, words, frozen).catch(() => null);
   }
 
-  const meaningCx = $derived({ today: todoClock.today, timeFormat: todoPrefs.timeFormat });
-  const mark = (s: ParseSpan) => spanMeaning(s, meaningCx);
-  // The spans are offsets into the text they were read from (`parsedFor`), which may lag the typing.
-  const word = (s: ParseSpan) => parsedFor.slice(s.start, s.end);
-
-  // Highlight only while the reading is of this very text, so it never sits on the wrong letters.
-  const segments = $derived(
-    parsed && parsedFor === text ? markSegments(text, parsed.spans) : [{ text, mark: false }],
+  /** The highlights: the words that won, while the reading is of this very text (never on the wrong letters). */
+  const highlights = $derived(
+    parsed && parsedFor === text ? parsed.spans.filter((s) => !words.ignored.includes(s.key)) : [],
   );
+  const segments = $derived(markSegments(text, highlights));
 
   // --- #List suggestions -------------------------------------------------------------------------
   const hash = $derived(hashQuery(text, caret));
@@ -337,7 +306,6 @@
 
   function accept(s: Suggestion | undefined) {
     if (!s || !hash) return;
-    streak = null;
     const next = applySuggestion(text, hash, s);
     text = next.text;
     void tick().then(() => {
@@ -351,35 +319,8 @@
   const listName = (id: string | null) =>
     id === null ? 'Inbox' : (lists.find((l) => l.id === id)?.name ?? 'Inbox');
   const chosenList = $derived(lists.find((l) => l.id === fields.listId) ?? null);
-  const whenLabel = $derived(
-    whenChipLabel(
-      {
-        due_date: fields.date,
-        due_time: fields.time,
-        repeat_freq: fields.repeat?.freq ?? null,
-        repeat_every: fields.repeat?.every ?? null,
-        repeat_days: fields.repeat?.days ?? null,
-        repeat_mode: fields.repeat?.mode ?? null,
-      },
-      todoClock.today,
-      todoPrefs.timeFormat,
-    ),
-  );
-
-  function keepAsText(key: string) {
-    words = ignoreWord(words, key);
-    input?.focus();
-  }
-  function readAgain(key: string) {
-    // Reading a word again also ends a run of ⌫, which would keep it as text on the next parse.
-    streak = null;
-    words = recogniseAgain(words, key);
-    input?.focus();
-  }
-  function useInstead(span: ParseSpan) {
-    words = preferWord(words, span);
-    input?.focus();
-  }
+  /** The Date chip's label and tone (Today green, Tomorrow amber, the week ahead violet). */
+  const dateLook = $derived(dateChip(fields, todoClock.today, todoPrefs.timeFormat));
 
   // A chip used by hand is a decision: the typed words of its kinds become text, so the two agree.
   function pickList(list: { id: string } | null) {
@@ -442,20 +383,16 @@
     return (await createList(f.newList)).id;
   }
 
-  /** The record of what the typed words meant, with a List by its id. */
-  function record(p: Parsed | null, settled: string | null) {
-    return understoodFromSpans(p?.spans ?? [], (s) => (s.kind === 'list' ? settled : s.value));
-  }
-
   /** Adds the Task; true once it is added. */
   async function add(): Promise<boolean> {
-    const title = text.trim();
-    if (!title || busy || blocked) return false;
+    if (!text.trim() || busy || blocked) return false;
     busy = true;
     const typed = text;
     const typedNotes = notes;
     try {
       const p = await reading();
+      // The reading of exactly this text says what the title is: the typed words, the winners cut.
+      const title = (p?.title ?? typed).trim();
       const f = resolveFields(p, hand, base);
       const target = await settleList(f);
       const added = await createTask({
@@ -466,7 +403,6 @@
         repeat: f.repeat,
         priority: f.priority,
         notes: typedNotes,
-        understood: serializeUnderstood(record(p, target)),
         source: quickAdded ? 'quick_add' : null,
       });
       // The next Task starts clean; what was typed meanwhile is kept.
@@ -477,7 +413,6 @@
       notes = '';
       notesOpen = false;
       words = NO_WORDS;
-      streak = null;
       hand = {};
       parsed = null;
       if (chipStrip) chipStrip.scrollLeft = 0;
@@ -505,8 +440,7 @@
   /** Saves the edit; true once it is saved (or nothing changed). */
   async function save(): Promise<boolean> {
     if (!task || busy || blocked) return false;
-    const title = text.trim();
-    if (!title) {
+    if (!text.trim()) {
       notifyError('A Task needs a title');
       input?.focus();
       return false;
@@ -515,24 +449,12 @@
     const old = task;
     try {
       const p = await reading();
+      const title = (p?.title ?? text).trim();
       const f = resolveFields(p, hand, base);
       const target = await settleList(f);
-      const after = {
-        due_date: f.date,
-        due_time: f.time,
-        repeat_freq: f.repeat?.freq ?? null,
-        repeat_every: f.repeat?.every ?? null,
-        repeat_days: f.repeat?.days ?? null,
-        repeat_mode: f.repeat?.mode ?? null,
-        priority: f.priority,
-        list_id: target,
-      };
-      const understood = serializeUnderstood(
-        mergeUnderstood(parseUnderstood(old.understood), record(p, target), title, after),
-      );
       const previous = {
         title: old.title,
-        understood: old.understood,
+        understood: null,
         due_date: old.due_date,
         due_time: old.due_time,
         repeat: taskRepeat(old),
@@ -541,7 +463,7 @@
       };
       const next = {
         title,
-        understood,
+        understood: null,
         due_date: f.date,
         due_time: f.time,
         repeat: f.repeat,
@@ -640,55 +562,7 @@
   // --- Keys, paste, focus ------------------------------------------------------------------------
   function syncCaret() {
     caret = input?.selectionStart ?? 0;
-    // Moving the caret out of the place the last ⌫ left it ends the run.
-    if (streak && !deleting && (input?.selectionStart !== streakCaret || input?.selectionEnd !== streakCaret)) {
-      streak = null;
-    }
     if (mirror && input) mirror.scrollTop = input.scrollTop;
-  }
-
-  /** ⌫ is read from `beforeinput`, which also fires for a phone keyboard that sends no key. */
-  function onbeforeinput(e: InputEvent) {
-    if (!input) return;
-    const snapshot = {
-      text,
-      start: input.selectionStart ?? 0,
-      end: input.selectionEnd ?? 0,
-      spans: parsed && parsedFor === text ? parsed.spans : [],
-    };
-    composing = null;
-    deleting = false;
-    if (/^delete.*Backward$/.test(e.inputType)) {
-      // Nothing to delete (caret at the start): not an edit, so nothing changes.
-      if (snapshot.start === 0 && snapshot.end === 0) return;
-      deleting = true;
-      if (e.inputType === 'deleteContentBackward') {
-        const r = pressBackspace(
-          { words, streak },
-          {
-            text: snapshot.text,
-            selectionStart: snapshot.start,
-            selectionEnd: snapshot.end,
-            spans: snapshot.spans,
-          },
-        );
-        words = r.words;
-        streak = r.streak;
-        if (!r.deletes && e.cancelable) {
-          e.preventDefault();
-          deleting = false;
-          streakCaret = snapshot.start;
-        }
-        // A deletion that cannot be cancelled still keeps the word as text: it shrinks plain.
-      } else {
-        // Word and line deletions go on the run too; they un-recognise nothing.
-        streak ??= { word: null };
-      }
-    } else if (e.inputType === 'insertCompositionText' || e.inputType === 'deleteCompositionText') {
-      composing = snapshot;
-    } else {
-      streak = null;
-    }
   }
 
   /** The title is one line: a break that got in (a drop, a keyboard) becomes a space. */
@@ -702,36 +576,42 @@
 
   function oninput() {
     flattenBreaks();
-    if (composing) {
-      // The keyboard edits the word it is composing: one character gone right before the caret is
-      // a ⌫; a shorter suggestion swapped in, or anything else, is typing.
-      const before = composing;
-      composing = null;
-      const now = input?.value ?? '';
-      if (before.start === before.end && isBackspaceEdit(before.text, before.start, now)) {
-        const r = pressBackspace(
-          { words, streak },
-          {
-            text: before.text,
-            selectionStart: before.start,
-            selectionEnd: before.end,
-            spans: before.spans,
-          },
-        );
-        words = r.words;
-        streak = r.streak;
-        deleting = true;
-      } else streak = null;
-    }
-    if (deleting || streak) streakCaret = input?.selectionStart ?? 0;
-    deleting = false;
     syncCaret();
   }
 
-  /** Safety net: no deletion is on its way once a key is released. */
+  /** Safety net: the caret follows keys the field handles itself. */
   function onkeyup() {
-    deleting = false;
     syncCaret();
+  }
+
+  // Tapping a highlight keeps its word as text. The tap moves the caret into the word; the caret
+  // must stay where it was, so the selection is recorded as the pointer goes down and put back.
+  let pressedAt: CaretSnapshot | null = null;
+  function onpointerdown() {
+    pressedAt = input ? caretOf(input) : null;
+  }
+  function onclick() {
+    const before = pressedAt;
+    pressedAt = null;
+    if (!input) return;
+    const hit =
+      input.selectionStart === input.selectionEnd ? spanAt(highlights, input.selectionStart ?? 0) : null;
+    if (!hit || !before) {
+      syncCaret();
+      return;
+    }
+    words = ignoreWord(words, hit.key);
+    const tapped = caretOf(input);
+    const put = () => {
+      if (!input || document.activeElement !== input) return;
+      // Only while the tap's own state stands: a key typed right after is never pulled back.
+      if (!caretUntouchedSinceTap(tapped, caretOf(input))) return;
+      input.setSelectionRange(before.start, before.end);
+      syncCaret();
+    };
+    put();
+    // A touch keyboard may place its own caret just after the click.
+    requestAnimationFrame(put);
   }
 
   function onkeydown(e: KeyboardEvent) {
@@ -785,7 +665,6 @@
       const got = pasteIntoTitle(text, from, input.selectionEnd ?? text.length, pasted);
       if (!got) return;
       e.preventDefault();
-      streak = null;
       text = got.text;
       void tick().then(() => {
         input?.setSelectionRange(got.caret, got.caret);
@@ -798,7 +677,6 @@
     e.preventDefault();
     const start = input.selectionStart ?? text.length;
     const end = input.selectionEnd ?? text.length;
-    streak = null;
     text = `${text.slice(0, start)}${parts.title}${text.slice(end)}`;
     if (parts.notes) {
       notes = notes ? `${notes}\n${parts.notes}` : parts.notes;
@@ -834,8 +712,6 @@
       caret = text.length;
     });
   });
-
-  const chipBase = 'inline-flex items-center gap-1 rounded-full py-0.5 text-xs';
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -- the group only watches focus leave -->
@@ -861,11 +737,9 @@
       <div
         bind:this={mirror}
         aria-hidden="true"
-        class="pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap text-transparent [overflow-wrap:anywhere] {maxHeight === null ? '' : '[scrollbar-gutter:stable]'} {fieldType}"
+        class="pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap text-ink [overflow-wrap:anywhere] {maxHeight === null ? '' : '[scrollbar-gutter:stable]'} {fieldType}"
       >
-        {#each segments as seg, i (i)}{#if seg.mark}<mark
-              class="rounded-[4px] bg-[color-mix(in_oklch,var(--hue-todo)_20%,transparent)] text-transparent shadow-[0_0_0_2px_color-mix(in_oklch,var(--hue-todo)_20%,transparent)]"
-              >{seg.text}</mark
+        {#each segments as seg, i (i)}{#if seg.mark}<mark class="rounded-[4px] bg-capture-mark text-on-capture-mark">{seg.text}</mark
             >{:else}{seg.text}{/if}{/each}
       </div>
       <AutoTextarea
@@ -883,12 +757,13 @@
         aria-controls="capture-lists"
         aria-activedescendant={suggestions.length > 0 ? `capture-list-${suggestIndex}` : undefined}
         class="relative [overflow-wrap:anywhere] placeholder:text-faint! {fieldType}"
+        style="color: transparent; caret-color: var(--ink)"
         {onkeydown}
         {onpaste}
-        {onbeforeinput}
         {oninput}
         {onkeyup}
-        onclick={syncCaret}
+        {onpointerdown}
+        {onclick}
         onselect={syncCaret}
         onscroll={syncCaret}
       />
@@ -945,60 +820,10 @@
       ></textarea>
     {/if}
 
-    {#if parsed && (parsed.spans.length > 0 || parsed.alternatives.length > 0 || parsed.ignored.length > 0)}
-      <div class="flex flex-wrap items-center gap-1.5 pt-1.5" role="group" aria-label="How the words were read">
-        {#each parsed.spans as s (s.key + s.kind)}
-          {@const Icon = KIND_ICON[s.kind as UnderstoodKind]}
-          <span
-            class="{chipBase} {warmChip} pr-1 pl-2"
-            title="Understood “{word(s)}” as {mark(s)}"
-          >
-            <Icon class="size-3" />
-            <span class="opacity-70">{word(s)} →</span>
-            {mark(s)}
-            <button
-              type="button"
-              aria-label="Keep “{word(s)}” as text"
-              title="Keep as text"
-              onpointerdown={keepFocus}
-              onclick={() => keepAsText(s.key)}
-              class="grid size-4 cursor-pointer place-items-center rounded-full transition-colors duration-(--dur) ease-out hover:bg-hover"
-            >
-              <X class="size-3" />
-            </button>
-          </span>
-        {/each}
-        {#each parsed.alternatives as s (s.key + s.kind)}
-          {@const Icon = KIND_ICON[s.kind as UnderstoodKind]}
-          <button
-            type="button"
-            title="Another one wins · click to use this one"
-            onpointerdown={keepFocus}
-            onclick={() => useInstead(s)}
-            class="{chipBase} cursor-pointer border border-dashed border-line-strong px-2 text-faint transition-colors duration-(--dur) ease-out hover:border-faint hover:text-muted"
-          >
-            <Icon class="size-3" />
-            {word(s)} → {mark(s)} · use instead
-          </button>
-        {/each}
-        {#each parsed.ignored as s (s.key + s.kind)}
-          <button
-            type="button"
-            title="Click to read it again"
-            onpointerdown={keepFocus}
-            onclick={() => readAgain(s.key)}
-            class="{chipBase} cursor-pointer border border-dashed border-line-strong px-2 text-faint transition-colors duration-(--dur) ease-out hover:border-faint hover:text-muted"
-          >
-            “{word(s)}” kept as text
-            <Undo2 class="size-3" />
-          </button>
-        {/each}
-      </div>
-    {/if}
-
     {#snippet propertyChips(c: string)}
       <Chip
         class={c}
+        square={docked}
         aria-expanded={listOpen}
         bind:ref={listChip}
         tone={chosenList || fields.newList ? 'warm' : 'plain'}
@@ -1012,23 +837,23 @@
         }}
       >
         {#if fields.newList}
-          <ListPlus class="size-3.5" />
+          <ListPlus class={docked ? 'size-5' : 'size-3.5'} />
           <span class="max-w-40 truncate">{fields.newList}</span>
         {:else if chosenList}
-          <ListGlyph emoji={chosenList.emoji} class="[&_span]:text-sm [&_svg]:size-3.5" />
+          <ListGlyph emoji={chosenList.emoji} class={docked ? '[&_span]:text-base [&_svg]:size-5' : '[&_span]:text-sm [&_svg]:size-3.5'} />
           <span class="max-w-40 truncate">{chosenList.name}</span>
         {:else}
-          <Inbox class="size-3.5" />
+          <Inbox class={docked ? 'size-5' : 'size-3.5'} />
           Inbox
         {/if}
       </Chip>
       <Chip
         class={c}
+        square={docked}
         bind:ref={whenChip}
-        icon={fields.repeat ? Repeat : Calendar}
         tone={fields.date || fields.time ? 'warm' : 'plain'}
         hue="--hue-todo"
-        aria-label="When: {whenLabel}"
+        aria-label="When: {dateLook.label}"
         aria-haspopup="dialog"
         onpointerdown={keepFocus}
         onclick={() => {
@@ -1036,10 +861,14 @@
           whenOpen = true;
         }}
       >
-        {whenLabel}
+        {@const WhenIcon = fields.repeat ? Repeat : Calendar}
+        <span class="inline-flex items-center {docked ? 'gap-2' : 'gap-1.5'} {WHEN_TONE_TEXT[dateLook.tone]}">
+          <WhenIcon class={docked ? 'size-5' : 'size-3.5'} />{dateLook.label}
+        </span>
       </Chip>
       <Chip
         class={c}
+        square={docked}
         aria-expanded={priorityOpen}
         bind:ref={priorityChip}
         icon={Flag}
@@ -1057,7 +886,7 @@
       </Chip>
     {/snippet}
     {#if docked}
-      <div class="mt-2.5 flex items-center gap-2">
+      <div class="mt-4 flex items-center gap-2">
         <IconButton
           bind:ref={plusBtn}
           icon={Plus}
@@ -1067,10 +896,10 @@
           aria-expanded={plusOpen}
           onpointerdown={keepFocus}
           onclick={() => (plusOpen = !plusOpen)}
-          class="size-10! flex-none rounded-full! bg-active text-ink! hover:bg-active! [&_svg]:size-5"
+          class="size-8! flex-none rounded-sm! bg-active text-ink! hover:bg-active! [&_svg]:size-5"
         />
         <div bind:this={chipStrip} class="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {@render propertyChips('min-h-10 flex-none scroll-mx-1 border-transparent bg-active px-3 text-sm')}
+          {@render propertyChips('flex-none scroll-mx-1 border-transparent bg-active!')}
         </div>
         <IconButton
           icon={ArrowUp}
@@ -1078,7 +907,7 @@
           variant="solid"
           hue="--hue-todo"
           aria-disabled={!text.trim() || busy || blocked}
-          class="size-10! flex-none {!text.trim() || busy || blocked ? 'opacity-50' : ''}"
+          class="size-10! flex-none rounded-[11px]! {!text.trim() || busy || blocked ? '[&_svg]:opacity-45' : ''}"
           onpointerdown={keepFocus}
           onclick={submitByTap}
         />

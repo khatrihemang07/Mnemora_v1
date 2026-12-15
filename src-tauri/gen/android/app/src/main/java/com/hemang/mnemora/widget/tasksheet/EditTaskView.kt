@@ -20,12 +20,10 @@ import com.hemang.mnemora.widget.quickadd.CaptureEditText
 import com.hemang.mnemora.widget.quickadd.CardRules
 import com.hemang.mnemora.widget.quickadd.CaptureRules
 import com.hemang.mnemora.widget.quickadd.CaptureWords
-import com.hemang.mnemora.widget.quickadd.ReadingChips
 import com.hemang.mnemora.widget.quickadd.ScreenEdges
 import com.hemang.mnemora.widget.quickadd.Suggestion
 import com.hemang.mnemora.widget.quickadd.TextSpan
 import com.hemang.mnemora.widget.quickadd.TitleInput
-import com.hemang.mnemora.widget.quickadd.WordRef
 
 /**
  * The app's full-screen Edit task view: ← and Save, the title (words read as in Quick add) and the
@@ -54,16 +52,10 @@ class EditTaskView(
             restored?.baseNotes ?: data.notes.raw,
             { title.text },
             { notes.text.toString() },
-        ).apply { restored?.let { words = CaptureWords(it.ignored, it.prefer) } }
+        ).apply { restored?.let { words = CaptureWords(it.ignored) } }
         val title: TitleInput = TitleInput(ui, draft, ui.context.getString(R.string.widget_quick_add_task_name))
         val notes = CaptureEditText(ui.context)
         val limit = ui.text("", 12f, palette.danger).apply { visibility = View.GONE }
-        val chips = ReadingChips(
-            ui,
-            onKeep = { draft.words = CaptureRules.ignoreWord(draft.words, it.key); draft.read() },
-            onUse = { draft.words = CaptureRules.preferWord(draft.words, WordRef(it.kind, it.key)); draft.read() },
-            onReadAgain = { draft.streak = null; draft.words = CaptureRules.recogniseAgain(draft.words, it.key); draft.read() },
-        )
         val suggestionRows = LinearLayout(ui.context).apply { orientation = LinearLayout.VERTICAL }
         val suggestions = ScrollView(ui.context).apply {
             background = SheetKit.cardFace(ui)
@@ -173,7 +165,6 @@ class EditTaskView(
         }
         words.addView(o.title.field, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         words.addView(o.limit, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        words.addView(o.chips.view, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         val titleCard = SheetKit.card(ui).apply {
             setPadding(ui.dp(6), ui.dp(8), ui.dp(16), ui.dp(12))
             addView(box, SheetKit.sized(ui, 44))
@@ -221,7 +212,6 @@ class EditTaskView(
         o.title.onSubmit = { save() }
         o.title.onShiftEnter = { ui.showKeyboard(o.notes) }
         o.title.onPastedNotes = { more -> o.notes.setText(if (o.notes.text.isEmpty()) more else "${o.notes.text}\n$more") }
-        o.title.onMarksChanged = { draw(o) }
         o.title.onCaret = { showSuggestions(o) }
         o.title.field.onBack = { dismissSuggestions(o) }
         o.draft.onReading = { draw(o) }
@@ -238,7 +228,6 @@ class EditTaskView(
         if (opening !== o) return
         val reading = o.draft.reading
         o.title.field.setMarks(reading?.spans.orEmpty().map { TextSpan(it.start, it.end) }, o.draft.readingFor)
-        o.chips.render(reading)
         offer(o)
     }
 

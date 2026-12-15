@@ -3,47 +3,30 @@ import type { ParseSpan } from '../../lib/ipc/bindings';
 import fixture from '../../lib/ipc/fixtures/capture-ui.json';
 import {
   applySuggestion,
-  backspaceTarget,
   type CaptureWords,
-  carryStreak,
-  type DeleteStreak,
   foldTag,
   type HashQuery,
   hashQuery,
   ignoreKinds,
   ignoreWord,
-  isBackspaceEdit,
   listSuggestions,
   markSegments,
   pasteParts,
-  preferWord,
-  pressBackspace,
   pruneWords,
-  recogniseAgain,
   type Suggestion,
+  spanAt,
   tagOf,
 } from './capture';
 
 // The Todo widget's native Quick add repeats these helpers in Kotlin (CaptureRules.kt); its JUnit
 // test runs the same fixture.
 
-const words = (w: { ignored: string[]; prefer: object }): CaptureWords => ({
-  ignored: w.ignored,
-  prefer: w.prefer as Record<string, string>,
-});
+const words = (w: { ignored: string[] }): CaptureWords => ({ ignored: w.ignored });
 const spanOf = (s: { kind: string; key: string }) => s as Pick<ParseSpan, 'kind' | 'key'>;
 
 describe('capture-ui fixture, against the TypeScript helpers', () => {
   it.each(fixture.ignore_word)('ignore word: $name', ({ words: w, key, expected }) => {
     expect(ignoreWord(words(w), key)).toEqual(expected);
-  });
-
-  it.each(fixture.recognise_again)('recognise again: $name', ({ words: w, key, expected }) => {
-    expect(recogniseAgain(words(w), key)).toEqual(expected);
-  });
-
-  it.each(fixture.prefer_word)('prefer word: $name', ({ words: w, span, expected }) => {
-    expect(preferWord(words(w), span)).toEqual(expected);
   });
 
   it.each(fixture.ignore_kinds)(
@@ -66,63 +49,9 @@ describe('capture-ui fixture, against the TypeScript helpers', () => {
     ).toEqual(expected);
   });
 
-  it.each(fixture.backspace_target)(
-    'backspace: $name',
-    ({ text, selection_start, selection_end, spans, just_unrecognised, expected }) => {
-      expect(
-        backspaceTarget({
-          text,
-          selectionStart: selection_start,
-          selectionEnd: selection_end,
-          spans,
-          justUnrecognised: just_unrecognised,
-        }),
-      ).toBe(expected);
-    },
-  );
-
-  it.each(fixture.backspace_sequence)('backspace sequence: $name', (c) => {
-    type Spans = Pick<ParseSpan, 'kind' | 'key' | 'start' | 'end'>[];
-    let text = c.text;
-    let state = {
-      words: { ignored: [], prefer: {} } as CaptureWords,
-      streak: null as DeleteStreak | null,
-    };
-    // What the parser answers: the words not kept as text; a kept word's shrunk form is carried over.
-    const settle = (all: Spans): string[] => {
-      state = { ...state, words: carryStreak(state.words, state.streak, all) };
-      state = { ...state, words: pruneWords(state.words, all as ParseSpan[]) };
-      return all.filter((s) => !state.words.ignored.includes(s.key)).map((s) => s.key);
-    };
-    expect(settle(c.spans), 'start').toEqual(c.recognised);
-    let spans: Spans = c.spans;
-    for (const step of c.steps) {
-      if (step.do === 'backspace') {
-        const shown = spans.filter((s) => !state.words.ignored.includes(s.key));
-        const r = pressBackspace(state, {
-          text,
-          selectionStart: text.length,
-          selectionEnd: text.length,
-          spans: shown,
-        });
-        state = { words: r.words, streak: r.streak };
-        if (r.deletes) text = text.slice(0, -1);
-      } else {
-        text += (step as { char?: string }).char ?? '';
-        state = { ...state, streak: null };
-      }
-      spans = step.spans;
-      expect(text, step.do).toBe(step.text);
-      expect(settle(spans), `${step.do} -> ${step.text}`).toEqual(step.recognised);
-    }
+  it.each(fixture.span_at)('span at: $name', ({ spans, offset, expected }) => {
+    expect(spanAt(spans, offset)).toBe(expected === null ? null : spans[expected]);
   });
-
-  it.each(fixture.back_delete_edit)(
-    'back delete edit: $name',
-    ({ before, caret, after, expected }) => {
-      expect(isBackspaceEdit(before, caret, after)).toBe(expected);
-    },
-  );
 
   it.each(fixture.fold_tag)('fold tag: $input', ({ input, expected }) => {
     expect(foldTag(input)).toBe(expected);

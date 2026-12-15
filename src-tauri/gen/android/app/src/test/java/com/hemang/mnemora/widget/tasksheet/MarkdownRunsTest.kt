@@ -5,7 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MarkdownRunsTest {
-    private fun text(s: String) = Inline.Text(s, null)
+    private fun text(s: String) = Inline.Text(s)
     private fun p(vararg c: Inline) = Block.Paragraph(c.toList())
     private fun RichText.of(span: Span) = text.substring(span.start, span.end)
 
@@ -18,13 +18,6 @@ class MarkdownRunsTest {
         assertEquals("this now", rich.of(rich.spans.first { it.style == Style.Bold }))
         assertEquals("now", rich.of(rich.spans.first { it.style == Style.Italic }))
         assertEquals("here", rich.of(rich.spans.first { it.style == Style.Link("https://a.example") }))
-    }
-
-    @Test
-    fun anUnderstoodWordInATitleIsMarked() {
-        val rich = MarkdownRuns.inline(listOf(text("Call "), Inline.Text("friday", "Understood as Fri 23 Oct")))
-        assertEquals("friday", rich.of(rich.spans.single()))
-        assertEquals(Style.Understood, rich.spans.single().style)
     }
 
     @Test

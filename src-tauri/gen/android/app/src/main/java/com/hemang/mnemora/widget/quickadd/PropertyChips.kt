@@ -1,6 +1,5 @@
 package com.hemang.mnemora.widget.quickadd
 
-import android.graphics.Typeface
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -11,7 +10,8 @@ import com.hemang.mnemora.widget.Palette
 
 /**
  * The List, Date and Priority chips of the docked card, as the app draws them: pills that scroll
- * sideways, tinted when they hold something other than the default.
+ * sideways on the neutral wash, their letters tinted when they hold something other than the default. The Date chip's words and
+ * colour follow a row's date: Today green, Tomorrow amber, the week ahead violet.
  */
 class PropertyChips(
     private val ui: Ui,
@@ -26,16 +26,15 @@ class PropertyChips(
 
     val view = HorizontalScrollView(ui.context).apply {
         isHorizontalScrollBarEnabled = false
-        // A chip past the edge fades out instead of being sliced.
-        isHorizontalFadingEdgeEnabled = true
-        setFadingEdgeLength(ui.dp(16))
+        // A chip past the edge is sliced by a hard cut, as in the reference: no fade.
+        isHorizontalFadingEdgeEnabled = false
         isFocusable = false
         overScrollMode = View.OVER_SCROLL_NEVER
         addView(
             LinearLayout(ui.context).apply {
                 gravity = Gravity.CENTER_VERTICAL
                 listOf(list, date, priority).forEachIndexed { i, chip ->
-                    addView(chip, LinearLayout.LayoutParams(WRAP_CONTENT, ui.dp(40)).apply { if (i > 0) marginStart = ui.dp(GAP) })
+                    addView(chip, LinearLayout.LayoutParams(WRAP_CONTENT, ui.dp(HEIGHT)).apply { if (i > 0) marginStart = ui.dp(GAP) })
                 }
             },
         )
@@ -90,9 +89,16 @@ class PropertyChips(
         }
         paint(list, reading.listLabel, listIcon, palette.todo.takeIf { chosen })
         list.contentDescription = "List: ${reading.listLabel}. Choose a List"
-        val dated = fields.date != null || fields.time != null
-        paint(date, reading.whenLabel, if (fields.hasRepeat) R.drawable.qa_repeat else R.drawable.qa_calendar, palette.todo.takeIf { dated })
-        date.contentDescription = "When: ${reading.whenLabel}"
+        // The words and their colour are Rust's `whenLook`, as a row's date has them.
+        val tone = reading.whenTone
+        paint(
+            date,
+            CardRules.dateLabel(fields, reading.whenLabel),
+            if (fields.hasRepeat) R.drawable.qa_repeat else R.drawable.qa_calendar,
+            null,
+            palette.dateColor(tone),
+        )
+        date.contentDescription = "When: ${CardRules.dateLabel(fields, reading.whenLabel)}"
         val p = fields.priority
         val hue = when (p) {
             1 -> palette.danger
@@ -105,30 +111,27 @@ class PropertyChips(
         fitDate()
     }
 
-    // The app's chip: 12 px, medium weight, 12 px sides.
-    private fun chip() = ui.oneLine(ui.text("", 12f, palette.ink)).apply {
-        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    // The reference's chip: 32 dp, a rounded rectangle, 14 sp regular, a 20 dp icon, no chevron.
+    private fun chip() = ui.oneLine(ui.text("", 14f, palette.ink)).apply {
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(ui.dp(12), 0, ui.dp(12), 0)
+        setPadding(ui.dp(12), 0, ui.dp(8), 0)
         maxWidth = ui.dp(220)
-        compoundDrawablePadding = ui.dp(6)
+        compoundDrawablePadding = ui.dp(8)
     }
 
-    private fun paint(chip: android.widget.TextView, label: String, iconRes: Int?, hue: Int?) {
-        val ink = if (hue == null) palette.ink else Palette.blend(hue, palette.ink, 0.65f)
-        val fill = if (hue == null) palette.active else Palette.withAlpha(hue, 0.24f)
+    private fun paint(chip: android.widget.TextView, label: String, iconRes: Int?, hue: Int?, inkHue: Int? = null) {
+        val ink = inkHue ?: if (hue == null) palette.ink else Palette.blend(hue, palette.ink, 0.65f)
+        // The docked chip's fill is the neutral wash in every state; only the letters carry the hue.
+        val fill = palette.active
         chip.text = label
         chip.setTextColor(ink)
-        chip.background = ui.pressable(ui.round(fill, 20), 20)
-        chip.setCompoundDrawablesRelative(
-            iconRes?.let { ui.icon(it, ink) },
-            null,
-            ui.icon(R.drawable.qa_chevron, Palette.withAlpha(ink, 0.7f), 12),
-            null,
-        )
+        chip.background = ui.pressable(ui.round(fill, RADIUS), RADIUS)
+        chip.setCompoundDrawablesRelative(iconRes?.let { ui.icon(it, ink, 20) }, null, null, null)
     }
 
     private companion object {
         const val GAP = 8
+        const val HEIGHT = 32
+        const val RADIUS = 8
     }
 }

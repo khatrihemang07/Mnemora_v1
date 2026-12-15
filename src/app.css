@@ -44,6 +44,8 @@
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-on-danger: var(--on-danger);
+  --color-capture-mark: var(--capture-mark);
+  --color-on-capture-mark: var(--on-capture-mark);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-warning-ink: var(--warning-ink);
@@ -66,6 +68,8 @@
   --radius-sm: var(--r1);
   --radius-md: var(--r2);
   --radius-lg: var(--r3);
+  /* The phone's Quick add card, as rounded as the reference's. */
+  --radius-card: 34px;
   --radius-full: 9999px;
 
   --shadow-card: var(--elev-card);
@@ -74,6 +78,8 @@
   --text-2xs: 0.6875rem;
   /* Phone Task sheet rows (When, Priority, Notes, Comments): between text-base and text-lg. */
   --text-md: 1.0625rem;
+  /* The phone Quick add card's title, as the reference sets it. */
+  --text-lead: 1.375rem;
 
   --font-sans: var(--f-ui);
   --font-display: var(--f-display);

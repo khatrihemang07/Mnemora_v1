@@ -144,17 +144,20 @@ pub fn meaning_text(kind: &str, value: &str, today: &str, format: TimeFormat) ->
     }
 }
 
-/// The When chip: `Tomorrow · 09:00 · Every month`, or `When` while there is nothing. Port of
-/// `whenChipLabel`.
-pub fn when_chip_label(
+/// The Date chip of the Quick add card: the date as [`when_look`] words it (Today, Tomorrow, the
+/// full weekday up to six days ahead, `26 Dec`), then the time and the Repeat, with the look's
+/// tone; `Date` in the plain tone while nothing is set. Port of `dateChip`.
+pub fn date_chip(
     date: Option<&str>,
     time: Option<&str>,
     repeat: Option<&RepeatRule>,
     today: &str,
     format: TimeFormat,
-) -> String {
+) -> (String, Tone) {
+    let look = date.map(|d| when_look(d, today));
+    let tone = look.as_ref().map_or(Tone::Normal, |l| l.1);
     let parts: Vec<String> = [
-        date.map(|d| row_date_label(d, today)),
+        look.map(|l| l.0),
         time.map(|t| format_hm(t, format)),
         repeat.map(repeat_text),
     ]
@@ -162,9 +165,9 @@ pub fn when_chip_label(
     .flatten()
     .collect();
     if parts.is_empty() {
-        "When".to_owned()
+        ("Date".to_owned(), Tone::Normal)
     } else {
-        parts.join(" · ")
+        (parts.join(" · "), tone)
     }
 }
 
@@ -407,12 +410,6 @@ mod tests {
         }
     }
 
-    fn rule_of(case: &Value) -> Option<RepeatRule> {
-        let r = &case["repeat"];
-        r.as_object()
-            .map(|_| serde_json::from_value(r.clone()).unwrap())
-    }
-
     fn format_of(case: &Value) -> TimeFormat {
         TimeFormat::from_setting(case["format"].as_str())
     }
@@ -440,6 +437,33 @@ mod tests {
     }
 
     #[test]
+    fn the_date_chip_words_the_date_as_a_row_does() {
+        let today = "2026-12-15";
+        let chip = |d, t| date_chip(d, t, None, today, TimeFormat::H24);
+        assert_eq!(chip(None, None), ("Date".to_owned(), Tone::Normal));
+        assert_eq!(
+            chip(Some("2026-12-15"), None),
+            ("Today".to_owned(), Tone::Today)
+        );
+        assert_eq!(
+            chip(Some("2026-12-16"), Some("09:00")),
+            ("Tomorrow · 09:00".to_owned(), Tone::Tomorrow)
+        );
+        assert_eq!(
+            chip(Some("2026-12-21"), None),
+            ("Monday".to_owned(), Tone::Week)
+        );
+        assert_eq!(
+            chip(Some("2026-12-26"), None),
+            ("26 Dec".to_owned(), Tone::Normal)
+        );
+        assert_eq!(
+            chip(None, Some("18:30")),
+            ("18:30".to_owned(), Tone::Normal)
+        );
+    }
+
+    #[test]
     fn the_quick_add_chips_match_the_app() {
         for case in cases("meaning_text") {
             assert_eq!(
@@ -450,19 +474,6 @@ mod tests {
                     format_of(&case)
                 ),
                 text(&case, "text"),
-                "{case}"
-            );
-        }
-        for case in cases("when_chip_label") {
-            assert_eq!(
-                when_chip_label(
-                    case["date"].as_str(),
-                    case["time"].as_str(),
-                    rule_of(&case).as_ref(),
-                    text(&case, "today"),
-                    format_of(&case)
-                ),
-                text(&case, "label"),
                 "{case}"
             );
         }

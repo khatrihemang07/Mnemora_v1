@@ -22,8 +22,7 @@ object SheetDrafts {
                     .put("notes", it.notes)
                     .put("base_title", it.baseTitle)
                     .put("base_notes", it.baseNotes)
-                    .put("ignored", JSONArray(it.ignored))
-                    .put("prefer", JSONObject(it.prefer)),
+                    .put("ignored", JSONArray(it.ignored)),
             )
         }
         draft.comment?.let {
@@ -40,14 +39,12 @@ object SheetDrafts {
             SheetDraft(
                 root.optJSONObject("edit")?.let { e ->
                     val ignored = e.getJSONArray("ignored")
-                    val prefer = e.getJSONObject("prefer")
                     EditFields(
                         e.getString("title"),
                         e.getString("notes"),
                         e.getString("base_title"),
                         e.getString("base_notes"),
                         (0 until ignored.length()).map { ignored.getString(it) },
-                        prefer.keys().asSequence().associateWith { prefer.getString(it) },
                     )
                 },
                 root.optJSONObject("comment")?.let { c ->

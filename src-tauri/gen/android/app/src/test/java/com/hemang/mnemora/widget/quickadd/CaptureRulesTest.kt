@@ -26,10 +26,7 @@ class CaptureRulesTest {
 
     private fun strings(a: JSONArray) = (0 until a.length()).map { a.getString(it) }
 
-    private fun words(o: JSONObject) = CaptureWords(
-        strings(o.getJSONArray("ignored")),
-        o.getJSONObject("prefer").let { p -> p.keys().asSequence().associateWith { p.getString(it) } },
-    )
+    private fun words(o: JSONObject) = CaptureWords(strings(o.getJSONArray("ignored")))
 
     private fun refs(a: JSONArray) =
         (0 until a.length()).map { a.getJSONObject(it) }.map { WordRef(it.getString("kind"), it.getString("key")) }
@@ -49,18 +46,6 @@ class CaptureRulesTest {
     }
 
     @Test
-    fun recogniseAgain() = cases("recognise_again").forEach {
-        assertEquals(it.getString("name"), words(it.getJSONObject("expected")), CaptureRules.recogniseAgain(words(it.getJSONObject("words")), it.getString("key")))
-    }
-
-    @Test
-    fun preferWord() = cases("prefer_word").forEach {
-        val span = it.getJSONObject("span")
-        val got = CaptureRules.preferWord(words(it.getJSONObject("words")), WordRef(span.getString("kind"), span.getString("key")))
-        assertEquals(it.getString("name"), words(it.getJSONObject("expected")), got)
-    }
-
-    @Test
     fun ignoreKinds() = cases("ignore_kinds").forEach {
         val found = refs(it.getJSONArray("spans")) + refs(it.getJSONArray("alternatives"))
         val got = CaptureRules.ignoreKinds(words(it.getJSONObject("words")), found, strings(it.getJSONArray("kinds")))
@@ -74,57 +59,11 @@ class CaptureRulesTest {
     }
 
     @Test
-    fun backspaceTarget() = cases("backspace_target").forEach {
+    fun spanAt() = cases("span_at").forEach {
         val spans = it.getJSONArray("spans").let { a -> (0 until a.length()).map { i -> a.getJSONObject(i) } }
-            .map { s -> SpanEnd(s.getString("key"), s.getInt("end")) }
-        val got = CaptureRules.backspaceTarget(
-            it.getString("text"), it.getInt("selection_start"), it.getInt("selection_end"), spans,
-            it.getBoolean("just_unrecognised"),
-        )
-        assertEquals(it.getString("name"), optString(it, "expected"), got)
-    }
-
-    private fun streakSpans(a: JSONArray) = (0 until a.length()).map { a.getJSONObject(it) }
-        .map { s -> StreakSpan(s.getString("kind"), s.getString("key"), s.getInt("start"), s.getInt("end")) }
-
-    @Test
-    fun backspaceSequence() = cases("backspace_sequence").forEach { c ->
-        var text = c.getString("text")
-        var state = BackspaceState(CaptureWords(), null)
-        // What the parser answers: the words not kept as text; a kept word's shrunk form is carried over.
-        fun settle(all: List<StreakSpan>): List<String> {
-            state = state.copy(words = CaptureRules.carryStreak(state.words, state.streak, all))
-            state = state.copy(words = CaptureRules.pruneWords(state.words, all.map { it.key }))
-            return all.filter { it.key !in state.words.ignored }.map { it.key }
-        }
-        val name = c.getString("name")
-        assertEquals("$name: start", strings(c.getJSONArray("recognised")), settle(streakSpans(c.getJSONArray("spans"))))
-        var spans = streakSpans(c.getJSONArray("spans"))
-        val steps = c.getJSONArray("steps")
-        for (i in 0 until steps.length()) {
-            val step = steps.getJSONObject(i)
-            if (step.getString("do") == "backspace") {
-                val shown = spans.filter { it.key !in state.words.ignored }
-                val r = CaptureRules.pressBackspace(state, text, text.length, text.length, shown)
-                state = r.state
-                if (r.deletes) text = text.dropLast(1)
-            } else {
-                text += step.getString("char")
-                state = state.copy(streak = null)
-            }
-            spans = streakSpans(step.getJSONArray("spans"))
-            assertEquals("$name: step $i text", step.getString("text"), text)
-            assertEquals("$name: step $i", strings(step.getJSONArray("recognised")), settle(spans))
-        }
-    }
-
-    @Test
-    fun backDeleteEdit() = cases("back_delete_edit").forEach {
-        assertEquals(
-            it.getString("name"),
-            it.getBoolean("expected"),
-            CaptureRules.isBackspaceEdit(it.getString("before"), it.getInt("caret"), it.getString("after")),
-        )
+            .map { s -> TextSpan(s.getInt("start"), s.getInt("end")) }
+        val want = if (it.isNull("expected")) null else it.getInt("expected")
+        assertEquals(it.getString("name"), want, CaptureRules.spanAt(spans, it.getInt("offset")))
     }
 
     @Test

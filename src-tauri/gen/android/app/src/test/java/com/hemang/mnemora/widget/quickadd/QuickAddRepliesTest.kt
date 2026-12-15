@@ -1,6 +1,7 @@
 package com.hemang.mnemora.widget.quickadd
 
 import org.json.JSONObject
+import com.hemang.mnemora.widget.DateTone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -29,13 +30,14 @@ class QuickAddRepliesTest {
             "alternatives":[{"key":"date:fri:1","kind":"date","start":22,"end":25,"word":"fri","meaning":"Fri 23 Oct","new_list":false,"reason":"conflict"}],
             "ignored":[],
             "fields":{"date":"2026-10-22","time":null,"repeat":null,"priority":2,"list_id":null,"new_list":"Garage","from_text":["date"]},
-            "list_label":"Garage","list_is_new":true,"when_label":"Tomorrow"}}"""
+            "list_label":"Garage","list_is_new":true,"when_label":"Tomorrow","when_tone":"tomorrow"}}"""
         val got = (QuickAddReplies.reading(json) as QuickResult.Ok).value
         assertEquals(MarkedWord("date:tomorrow:1", "date", 10, 18, "tomorrow", "Thu 22 Oct"), got.spans[0])
         assertEquals("fri", got.alternatives[0].word)
         assertEquals(QuickFields("2026-10-22", null, 2, null), got.fields)
         assertTrue(got.listIsNew)
         assertEquals("Tomorrow", got.whenLabel)
+        assertEquals(DateTone.TOMORROW, got.whenTone)
     }
 
     @Test
@@ -63,9 +65,9 @@ class QuickAddRepliesTest {
     }
 
     @Test
-    fun anAddedTaskIsJustOk() {
+    fun readsWhereTheTaskLanded() {
         val got = QuickAddReplies.added("""{"ok":{"message":"Added “Call plumber” to Today","place":"Today","task":{}}}""")
-        assertEquals(QuickResult.Ok(Unit), got)
+        assertEquals("Today", (got as QuickResult.Ok).value.place)
     }
 
     @Test
@@ -74,7 +76,7 @@ class QuickAddRepliesTest {
             view = "list:abc",
             text = "Buy bolts tomorrow",
             notes = "- [ ] M6",
-            words = CaptureWords(listOf("date:tomorrow:1"), mapOf("time" to "time:9:1")),
+            words = CaptureWords(listOf("date:tomorrow:1")),
             hand = QuickHand(listTouched = true, listId = null, priority = 1),
         )
         for ((method, json) in listOf(
@@ -87,7 +89,7 @@ class QuickAddRepliesTest {
             assertEquals("Buy bolts tomorrow", o.getString("text"))
             assertEquals("- [ ] M6", o.getString("notes"))
             assertEquals("date:tomorrow:1", o.getJSONArray("ignored").getString(0))
-            assertEquals("time:9:1", o.getJSONObject("prefer").getString("time"))
+            assertFalse(o.has("prefer"))
             // The Inbox chosen by hand is a present, null List.
             assertTrue(o.getJSONObject("hand").has("list_id"))
             assertTrue(o.getJSONObject("hand").isNull("list_id"))
@@ -131,5 +133,11 @@ class QuickAddRepliesTest {
         val pick = got.fields.pick
         assertEquals("09:00", pick.time)
         assertEquals("day", JSONObject(pick.repeat!!).getString("freq"))
+    }
+
+    @Test
+    fun anAddedTaskKeepsItsIdForShow() {
+        val got = QuickAddReplies.added("""{"ok":{"message":"Added “x” to Inbox","place":"Inbox","task":{"id":"t1"}}}""")
+        assertEquals("t1", (got as QuickResult.Ok).value.taskId)
     }
 }

@@ -5,7 +5,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class SheetDraftsTest {
-    private val edit = EditFields("new", "typed", "old", "", listOf("friday"), mapOf("when" to "monday"))
+    private val edit = EditFields("new", "typed", "old", "", listOf("friday"))
     private val comment = CommentDraft("half a thought", editingId = null, sending = false)
 
     private fun restore(draft: SheetDraft, title: String = "old", notes: String = "", comments: Map<String, String> = emptyMap()) =

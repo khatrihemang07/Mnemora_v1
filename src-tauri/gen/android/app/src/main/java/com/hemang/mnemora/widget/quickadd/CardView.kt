@@ -17,7 +17,7 @@ import com.hemang.mnemora.widget.Palette
 
 /**
  * The docked card and what hangs around it, as one column: the `#` suggestions above, the card
- * (title, notes, the reading chips, then +, List, Date, Priority and Add).
+ * (title, notes, then +, List, Date, Priority and Add).
  */
 class CardView(
     private val ui: Ui,
@@ -32,9 +32,6 @@ class CardView(
         fun date()
         fun priority(anchor: View)
         fun add()
-        fun keep(word: MarkedWord)
-        fun use(word: MarkedWord)
-        fun readAgain(word: MarkedWord)
         fun notesChanged()
         fun back(): Boolean
     }
@@ -43,7 +40,6 @@ class CardView(
     val card = SwipeCard(ui.context) { actions.swipedDown() }
     val column = LinearLayout(ui.context).apply { orientation = LinearLayout.VERTICAL }
     val chips = PropertyChips(ui, actions::list, actions::date, actions::priority)
-    private val readingChips = ReadingChips(ui, actions::keep, actions::use, actions::readAgain)
     private val limit = ui.text("", 12f, palette.danger).apply {
         setPadding(0, ui.dp(4), 0, 0)
         visibility = View.GONE
@@ -63,32 +59,34 @@ class CardView(
         visibility = View.GONE
     }
     val notes = CaptureEditText(ui.context)
-    private val add = ui.iconButton(R.drawable.qa_arrow_up, palette.onTodo, 40, 20, ui.context.getString(R.string.widget_quick_add_add)) { actions.add() }
-    val plus = ui.iconButton(R.drawable.qa_plus, palette.ink, 40, 20, ui.context.getString(R.string.widget_quick_add_more)) {}
+    private val add = ui.iconButton(R.drawable.qa_arrow_up, palette.onTodo, SEND_DP, 20, ui.context.getString(R.string.widget_quick_add_add)) { actions.add() }
+    val plus = ui.iconButton(R.drawable.qa_plus, palette.ink, CHIP_DP, 20, ui.context.getString(R.string.widget_quick_add_more)) {}
 
     val notesText: String get() = notes.text.toString()
     val notesOpen: Boolean get() = notesBox.visibility == View.VISIBLE
 
     init {
         card.orientation = LinearLayout.VERTICAL
-        card.background = ui.round(palette.pop, 16, palette.line)
+        card.background = ui.round(palette.pop, RADIUS_DP)
         card.isClickable = true
-        card.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12))
+        card.setPadding(ui.dp(SIDE_DP), ui.dp(HANDLE_TOP_DP), ui.dp(SIDE_DP), ui.dp(BOTTOM_DP))
 
-        card.addView(title.field, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        val handle = View(ui.context).apply { background = ui.round(Palette.withAlpha(palette.ink, 0.2f), 2) }
+        card.addView(handle, LinearLayout.LayoutParams(ui.dp(24), ui.dp(4)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+        card.addView(title.field, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = ui.dp(10) })
         card.addView(limit, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         buildNotes()
         card.addView(notesBox, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        card.addView(readingChips.view, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
 
-        plus.background = ui.pressable(ui.round(palette.active, 20), 20)
+        plus.background = ui.pressable(ui.round(palette.active, CHIP_RADIUS_DP), CHIP_RADIUS_DP)
         plus.setOnClickListener { actions.plus(it) }
-        add.background = ui.pressable(ui.round(palette.todo, 20), 20)
+        add.background = ui.pressable(ui.round(palette.todo, SEND_RADIUS_DP), SEND_RADIUS_DP)
         val row = LinearLayout(ui.context).apply { gravity = Gravity.CENTER_VERTICAL }
-        row.addView(plus, LinearLayout.LayoutParams(ui.dp(40), ui.dp(40)))
+        row.addView(plus, LinearLayout.LayoutParams(ui.dp(CHIP_DP), ui.dp(CHIP_DP)))
+        // The strip ends in a hard cut, 8 dp before Send.
         row.addView(chips.view, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = ui.dp(8); marginEnd = ui.dp(8) })
-        row.addView(add, LinearLayout.LayoutParams(ui.dp(40), ui.dp(40)))
-        card.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = ui.dp(10) })
+        row.addView(add, LinearLayout.LayoutParams(ui.dp(SEND_DP), ui.dp(SEND_DP)))
+        card.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = ui.dp(16) })
 
         column.addView(suggestionPanel, LinearLayout.LayoutParams(ui.dp(240), WRAP_CONTENT).apply { bottomMargin = ui.dp(4); marginStart = ui.dp(8) })
         column.addView(card, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
@@ -164,7 +162,6 @@ class CardView(
     }
 
     fun render(reading: Reading?, lists: List<PickList>) {
-        readingChips.render(reading)
         if (reading != null) chips.render(reading, lists)
     }
 
@@ -174,8 +171,9 @@ class CardView(
         limit.visibility = if (words == null) View.GONE else View.VISIBLE
     }
 
+    /** The arrow dims when there is nothing to add; the square keeps its colour. */
     fun setAddEnabled(on: Boolean) {
-        add.alpha = if (on) 1f else 0.5f
+        add.imageAlpha = if (on) 255 else DIMMED_ARROW
     }
 
     /** The first row is what Enter takes, as in the app. */
@@ -204,5 +202,18 @@ class CardView(
         }
         // More than five scroll.
         suggestionPanel.layoutParams = suggestionPanel.layoutParams.apply { height = if (items.size > 5) ui.dp(228) else WRAP_CONTENT }
+    }
+
+    private companion object {
+        /** Measured from the reference recording at 2.8 px/dp. */
+        const val RADIUS_DP = 34
+        const val SIDE_DP = 16
+        const val HANDLE_TOP_DP = 11
+        const val BOTTOM_DP = 20
+        const val CHIP_DP = 32
+        const val CHIP_RADIUS_DP = 8
+        const val SEND_DP = 40
+        const val SEND_RADIUS_DP = 11
+        const val DIMMED_ARROW = 110
     }
 }

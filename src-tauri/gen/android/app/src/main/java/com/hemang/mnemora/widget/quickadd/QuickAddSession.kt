@@ -10,7 +10,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * What the card has been told and what Rust made of it: the decisions about typed words, the picks
+ * What the card has been told and what Rust made of it: the words dismissed by a tap, the picks
  * made by hand, the last reading, and the calls to the bridge (one thread, in order).
  */
 class QuickAddSession(private val app: Context, val view: String, private val text: () -> String) :
@@ -22,9 +22,6 @@ class QuickAddSession(private val app: Context, val view: String, private val te
 
     override var words = CaptureWords()
     var hand = QuickHand()
-
-    /** A run of ⌫ is on (see [CaptureRules.pressBackspace]); null while the last edit was typing. */
-    override var streak: DeleteStreak? = null
 
     override var context: QuickContext? = null
         private set
@@ -73,17 +70,6 @@ class QuickAddSession(private val app: Context, val view: String, private val te
     }
 
     private fun take(got: Reading?, asked: String) {
-        if (got != null) {
-            val all = got.spans + got.alternatives + got.ignored
-            // A word kept as text by ⌫ shrinks into a new key: keep it as text and read again,
-            // before anything is drawn, so the shrunk word never flashes as recognised.
-            val carried = CaptureRules.carryStreak(words, streak, all.map { StreakSpan(it.kind, it.key, it.start, it.end) })
-            if (carried != words) {
-                words = carried
-                read()
-                return
-            }
-        }
         reading = got
         readingFor = asked
         if (got != null) {
@@ -112,7 +98,7 @@ class QuickAddSession(private val app: Context, val view: String, private val te
     }
 
     /** Adds the Task. The Todo widgets redraw even if the card is gone by then. */
-    fun add(title: String, notes: String, then: (QuickResult<Unit>) -> Unit) {
+    fun add(title: String, notes: String, then: (QuickResult<Added>) -> Unit) {
         val draft = QuickDraft(view, title, notes, words, hand)
         ask({
             val reply = QuickAddReplies.added(bridge(QuickAddRequests.add(draft, System.currentTimeMillis(), ZoneId.systemDefault())))
@@ -126,7 +112,6 @@ class QuickAddSession(private val app: Context, val view: String, private val te
     fun reset() {
         words = CaptureWords()
         hand = QuickHand()
-        streak = null
         reading = null
     }
 

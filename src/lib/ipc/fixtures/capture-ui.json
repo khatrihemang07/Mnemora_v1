@@ -4,112 +4,21 @@
     {
       "name": "keeps a word as text",
       "words": {
-        "ignored": [],
-        "prefer": {}
+        "ignored": []
       },
       "key": "date:tomorrow:1",
       "expected": {
-        "ignored": ["date:tomorrow:1"],
-        "prefer": {}
+        "ignored": ["date:tomorrow:1"]
       }
     },
     {
       "name": "once",
       "words": {
-        "ignored": ["date:tomorrow:1"],
-        "prefer": {}
+        "ignored": ["date:tomorrow:1"]
       },
       "key": "date:tomorrow:1",
       "expected": {
-        "ignored": ["date:tomorrow:1"],
-        "prefer": {}
-      }
-    },
-    {
-      "name": "forgets a use-instead for that word",
-      "words": {
-        "ignored": [],
-        "prefer": {
-          "date": "date:fri:1",
-          "time": "time:9:1"
-        }
-      },
-      "key": "date:fri:1",
-      "expected": {
-        "ignored": ["date:fri:1"],
-        "prefer": {
-          "time": "time:9:1"
-        }
-      }
-    }
-  ],
-  "recognise_again": [
-    {
-      "name": "reads a kept word again",
-      "words": {
-        "ignored": ["a", "b"],
-        "prefer": {
-          "date": "c"
-        }
-      },
-      "key": "a",
-      "expected": {
-        "ignored": ["b"],
-        "prefer": {
-          "date": "c"
-        }
-      }
-    },
-    {
-      "name": "a word that was not kept changes nothing",
-      "words": {
-        "ignored": ["a"],
-        "prefer": {}
-      },
-      "key": "z",
-      "expected": {
-        "ignored": ["a"],
-        "prefer": {}
-      }
-    }
-  ],
-  "prefer_word": [
-    {
-      "name": "chooses a word over the winner",
-      "words": {
-        "ignored": [],
-        "prefer": {}
-      },
-      "span": {
-        "kind": "date",
-        "key": "date:fri:1"
-      },
-      "expected": {
-        "ignored": [],
-        "prefer": {
-          "date": "date:fri:1"
-        }
-      }
-    },
-    {
-      "name": "a later choice replaces an earlier one of the same kind",
-      "words": {
-        "ignored": [],
-        "prefer": {
-          "date": "date:fri:1",
-          "time": "t"
-        }
-      },
-      "span": {
-        "kind": "date",
-        "key": "date:mon:1"
-      },
-      "expected": {
-        "ignored": [],
-        "prefer": {
-          "date": "date:mon:1",
-          "time": "t"
-        }
+        "ignored": ["date:tomorrow:1"]
       }
     }
   ],
@@ -117,8 +26,7 @@
     {
       "name": "the words of a hand-set kind become text",
       "words": {
-        "ignored": [],
-        "prefer": {}
+        "ignored": []
       },
       "spans": [
         {
@@ -138,34 +46,13 @@
       ],
       "kinds": ["prio"],
       "expected": {
-        "ignored": ["prio:p1:1", "prio:p3:1"],
-        "prefer": {}
-      }
-    },
-    {
-      "name": "forgets a use-instead of those kinds, keeps the others",
-      "words": {
-        "ignored": ["x"],
-        "prefer": {
-          "list": "list:#a:1",
-          "date": "date:fri:1"
-        }
-      },
-      "spans": [],
-      "alternatives": [],
-      "kinds": ["list"],
-      "expected": {
-        "ignored": ["x"],
-        "prefer": {
-          "date": "date:fri:1"
-        }
+        "ignored": ["prio:p1:1", "prio:p3:1"]
       }
     },
     {
       "name": "no duplicates",
       "words": {
-        "ignored": ["prio:p1:1"],
-        "prefer": {}
+        "ignored": ["prio:p1:1"]
       },
       "spans": [
         {
@@ -176,8 +63,7 @@
       "alternatives": [],
       "kinds": ["prio"],
       "expected": {
-        "ignored": ["prio:p1:1"],
-        "prefer": {}
+        "ignored": ["prio:p1:1"]
       }
     }
   ],
@@ -185,130 +71,22 @@
     {
       "name": "forgets words that left the text",
       "words": {
-        "ignored": ["a", "b"],
-        "prefer": {
-          "date": "a",
-          "time": "gone"
-        }
+        "ignored": ["a", "b"]
       },
       "known": ["a"],
       "expected": {
-        "ignored": ["a"],
-        "prefer": {
-          "date": "a"
-        }
+        "ignored": ["a"]
       }
     },
     {
       "name": "nothing to forget",
       "words": {
-        "ignored": ["a"],
-        "prefer": {
-          "date": "a"
-        }
+        "ignored": ["a"]
       },
       "known": ["a", "b"],
       "expected": {
-        "ignored": ["a"],
-        "prefer": {
-          "date": "a"
-        }
+        "ignored": ["a"]
       }
-    }
-  ],
-  "backspace_target": [
-    {
-      "name": "right after a word",
-      "text": "call mum tomorrow",
-      "selection_start": 17,
-      "selection_end": 17,
-      "spans": [
-        {
-          "key": "date:tomorrow:1",
-          "end": 17
-        }
-      ],
-      "just_unrecognised": false,
-      "expected": "date:tomorrow:1"
-    },
-    {
-      "name": "after the one space that follows it",
-      "text": "call mum tomorrow ",
-      "selection_start": 18,
-      "selection_end": 18,
-      "spans": [
-        {
-          "key": "date:tomorrow:1",
-          "end": 17
-        }
-      ],
-      "just_unrecognised": false,
-      "expected": "date:tomorrow:1"
-    },
-    {
-      "name": "two spaces after is a plain delete",
-      "text": "call mum tomorrow  ",
-      "selection_start": 19,
-      "selection_end": 19,
-      "spans": [
-        {
-          "key": "date:tomorrow:1",
-          "end": 17
-        }
-      ],
-      "just_unrecognised": false,
-      "expected": null
-    },
-    {
-      "name": "a selection deletes",
-      "text": "call mum tomorrow",
-      "selection_start": 10,
-      "selection_end": 17,
-      "spans": [
-        {
-          "key": "date:tomorrow:1",
-          "end": 17
-        }
-      ],
-      "just_unrecognised": false,
-      "expected": null
-    },
-    {
-      "name": "the second backspace deletes",
-      "text": "call mum tomorrow",
-      "selection_start": 17,
-      "selection_end": 17,
-      "spans": [
-        {
-          "key": "date:tomorrow:1",
-          "end": 17
-        }
-      ],
-      "just_unrecognised": true,
-      "expected": null
-    },
-    {
-      "name": "inside a word deletes",
-      "text": "call mum tomorrow",
-      "selection_start": 14,
-      "selection_end": 14,
-      "spans": [
-        {
-          "key": "date:tomorrow:1",
-          "end": 17
-        }
-      ],
-      "just_unrecognised": false,
-      "expected": null
-    },
-    {
-      "name": "no words, no target",
-      "text": "call mum",
-      "selection_start": 8,
-      "selection_end": 8,
-      "spans": [],
-      "just_unrecognised": false,
-      "expected": null
     }
   ],
   "fold_tag": [
@@ -1108,254 +886,71 @@
       }
     }
   ],
-  "backspace_sequence": [
+  "span_at": [
     {
-      "name": "a list word: kept as text, then deleted letter by letter, plain all along; typing reads it again",
-      "text": "Call Bob #Work",
+      "name": "inside a word",
       "spans": [
         {
-          "kind": "list",
-          "key": "list:#work:1",
-          "start": 9,
-          "end": 14
+          "start": 4,
+          "end": 12
         }
       ],
-      "recognised": ["list:#work:1"],
-      "steps": [
-        {
-          "do": "backspace",
-          "text": "Call Bob #Work",
-          "spans": [
-            {
-              "kind": "list",
-              "key": "list:#work:1",
-              "start": 9,
-              "end": 14
-            }
-          ],
-          "recognised": []
-        },
-        {
-          "do": "backspace",
-          "text": "Call Bob #Wor",
-          "spans": [
-            {
-              "kind": "list",
-              "key": "list:#wor:1",
-              "start": 9,
-              "end": 13
-            }
-          ],
-          "recognised": []
-        },
-        {
-          "do": "backspace",
-          "text": "Call Bob #Wo",
-          "spans": [
-            {
-              "kind": "list",
-              "key": "list:#wo:1",
-              "start": 9,
-              "end": 12
-            }
-          ],
-          "recognised": []
-        },
-        {
-          "do": "backspace",
-          "text": "Call Bob #W",
-          "spans": [
-            {
-              "kind": "list",
-              "key": "list:#w:1",
-              "start": 9,
-              "end": 11
-            }
-          ],
-          "recognised": []
-        },
-        {
-          "do": "type",
-          "char": "o",
-          "text": "Call Bob #Wo",
-          "spans": [
-            {
-              "kind": "list",
-              "key": "list:#wo:1",
-              "start": 9,
-              "end": 12
-            }
-          ],
-          "recognised": ["list:#wo:1"]
-        }
-      ]
+      "offset": 8,
+      "expected": 0
     },
     {
-      "name": "a date word: kept as text, then deleted; typing it whole again reads it",
-      "text": "Pay rent tomorrow",
+      "name": "the caret at the start edge is on the word (the left half of its first letter)",
       "spans": [
         {
-          "kind": "date",
-          "key": "date:tomorrow:1",
-          "start": 9,
-          "end": 17
+          "start": 4,
+          "end": 12
         }
       ],
-      "recognised": ["date:tomorrow:1"],
-      "steps": [
-        {
-          "do": "backspace",
-          "text": "Pay rent tomorrow",
-          "spans": [
-            {
-              "kind": "date",
-              "key": "date:tomorrow:1",
-              "start": 9,
-              "end": 17
-            }
-          ],
-          "recognised": []
-        },
-        {
-          "do": "backspace",
-          "text": "Pay rent tomorro",
-          "spans": [],
-          "recognised": []
-        },
-        {
-          "do": "type",
-          "char": "w",
-          "text": "Pay rent tomorrow",
-          "spans": [
-            {
-              "kind": "date",
-              "key": "date:tomorrow:1",
-              "start": 9,
-              "end": 17
-            }
-          ],
-          "recognised": ["date:tomorrow:1"]
-        },
-        {
-          "do": "backspace",
-          "text": "Pay rent tomorrow",
-          "spans": [
-            {
-              "kind": "date",
-              "key": "date:tomorrow:1",
-              "start": 9,
-              "end": 17
-            }
-          ],
-          "recognised": []
-        }
-      ]
+      "offset": 4,
+      "expected": 0
     },
     {
-      "name": "deleting back through a space goes on deleting, the word before stays read",
-      "text": "Pay rent tomorrow x",
+      "name": "the end edge is beside it: the blank after the last word never counts",
       "spans": [
         {
-          "kind": "date",
-          "key": "date:tomorrow:1",
-          "start": 9,
-          "end": 17
+          "start": 4,
+          "end": 12
         }
       ],
-      "recognised": ["date:tomorrow:1"],
-      "steps": [
+      "offset": 12,
+      "expected": null
+    },
+    {
+      "name": "one letter in is on it",
+      "spans": [
         {
-          "do": "backspace",
-          "text": "Pay rent tomorrow ",
-          "spans": [
-            {
-              "kind": "date",
-              "key": "date:tomorrow:1",
-              "start": 9,
-              "end": 17
-            }
-          ],
-          "recognised": ["date:tomorrow:1"]
+          "start": 4,
+          "end": 12
+        }
+      ],
+      "offset": 5,
+      "expected": 0
+    },
+    {
+      "name": "picks the one that holds the offset",
+      "spans": [
+        {
+          "start": 0,
+          "end": 3
         },
         {
-          "do": "backspace",
-          "text": "Pay rent tomorrow",
-          "spans": [
-            {
-              "kind": "date",
-              "key": "date:tomorrow:1",
-              "start": 9,
-              "end": 17
-            }
-          ],
-          "recognised": ["date:tomorrow:1"]
+          "start": 4,
+          "end": 12
         }
-      ]
-    }
-  ],
-  "back_delete_edit": [
-    {
-      "name": "one letter before the caret",
-      "before": "Call #Work",
-      "caret": 10,
-      "after": "Call #Wor",
-      "expected": true
+      ],
+      "offset": 6,
+      "expected": 1
     },
     {
-      "name": "one letter in the middle",
-      "before": "Call #Work",
-      "caret": 6,
-      "after": "Call Work",
-      "expected": true
-    },
-    {
-      "name": "a surrogate pair",
-      "before": "a😀",
-      "caret": 3,
-      "after": "a",
-      "expected": true
-    },
-    {
-      "name": "two letters",
-      "before": "Call #Work",
-      "caret": 10,
-      "after": "Call #Wo",
-      "expected": false
-    },
-    {
-      "name": "a swapped suggestion",
-      "before": "Call #Work",
-      "caret": 10,
-      "after": "Call #Wirk",
-      "expected": false
-    },
-    {
-      "name": "typing",
-      "before": "Call #Work",
-      "caret": 10,
-      "after": "Call #Works",
-      "expected": false
-    },
-    {
-      "name": "no change",
-      "before": "Call #Work",
-      "caret": 10,
-      "after": "Call #Work",
-      "expected": false
-    },
-    {
-      "name": "a letter after the caret",
-      "before": "Call #Work",
-      "caret": 4,
-      "after": "Call #Work",
-      "expected": false
-    },
-    {
-      "name": "caret at the start",
-      "before": "",
-      "caret": 0,
-      "after": "",
-      "expected": false
+      "name": "no highlights",
+      "spans": [],
+      "offset": 2,
+      "expected": null
     }
   ]
 }

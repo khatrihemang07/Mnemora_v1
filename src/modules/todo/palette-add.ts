@@ -8,10 +8,10 @@ import { captureSummary } from './counts';
 import { todoPrefs } from './prefs.svelte';
 import { createList, createTask, invalidateTodo, listsQuery, parseCapture } from './queries';
 import { quickAddedMessage } from './tasks';
-import { serializeUnderstood, understoodFromSpans } from './understood';
 
 /** What ⌘K's "Add task" would do with the text: read like the capture box reads it. */
 interface Reading {
+  /** The title the Task gets: the typed text without the words that were read. */
   title: string;
   parsed: Parsed | null;
   fields: CaptureFields;
@@ -21,10 +21,10 @@ interface Reading {
 const INBOX = { listId: null, date: null, time: null, repeat: null, priority: 4 };
 
 async function read(text: string): Promise<Reading | null> {
-  const title = text.trim();
-  if (!title) return null;
-  const parsed = todoPrefs.parseDates ? await parseCapture(title, NO_WORDS) : null;
-  return { title, parsed, fields: resolveFields(parsed, {}, INBOX) };
+  const typed = text.trim();
+  if (!typed) return null;
+  const parsed = todoPrefs.parseDates ? await parseCapture(typed, NO_WORDS) : null;
+  return { title: parsed?.title ?? typed, parsed, fields: resolveFields(parsed, {}, INBOX) };
 }
 
 const listNameOf = async (id: string | null): Promise<string | null> => {
@@ -53,7 +53,7 @@ export async function addTaskFromPalette(text: string): Promise<void> {
   try {
     const reading = await read(text);
     if (!reading) return;
-    const { title, parsed, fields } = reading;
+    const { title, fields } = reading;
     const target = fields.newList === null ? fields.listId : (await createList(fields.newList)).id;
     const task = await createTask({
       title,
@@ -62,9 +62,6 @@ export async function addTaskFromPalette(text: string): Promise<void> {
       time: fields.time,
       repeat: fields.repeat,
       priority: fields.priority,
-      understood: serializeUnderstood(
-        understoodFromSpans(parsed?.spans ?? [], (s) => (s.kind === 'list' ? target : s.value)),
-      ),
     });
     await invalidateTodo();
     const where = fields.newList ?? (await listNameOf(target)) ?? 'Inbox';

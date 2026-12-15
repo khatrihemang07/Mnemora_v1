@@ -1,10 +1,8 @@
 //! The Todo widget's Quick add, in Rust: reading typed text for its sheet, and adding the Task. It
-//! is a port of the app's Capture box rules (`capture.ts` `resolveFields`, `understood.ts`, and
+//! is a port of the app's Capture box rules (`capture.ts` `resolveFields`, `meaning-text.ts`, and
 //! `CaptureBox.svelte`'s add), so a Task added from the home screen is the Task the app would
 //! have added. `src/lib/ipc/fixtures/capture-resolve.json` runs the same resolution cases here and
 //! in Vitest. Task text must never reach a log line.
-
-use std::collections::HashMap;
 
 use mnemora_core::error::AppResult;
 use mnemora_core::settings;
@@ -19,9 +17,9 @@ use crate::parse::{ParseRequest, ParseSpan, Parsed};
 use crate::recurrence::RepeatRule;
 use crate::task::{MAX_TITLE_CHARS, Task, validate_priority, validate_title};
 use crate::when::{LocalNow, NewWhen, add_days};
-use crate::widget::{WidgetList, WidgetView, list_chip, lists as widget_lists};
+use crate::widget::{Tone, WidgetList, WidgetView, list_chip, lists as widget_lists};
 use crate::widget_text::{
-    TimeFormat, WeekStart, landed_in, meaning_text, quick_added_message, when_chip_label,
+    TimeFormat, WeekStart, date_chip, landed_in, meaning_text, quick_added_message,
 };
 use crate::{NewTaskDetails, create_task};
 
@@ -170,40 +168,6 @@ pub fn resolve_fields(parsed: Option<&Parsed>, hand: &Hand, base: &Base) -> Fiel
     }
 }
 
-/// One recognised word in the record stored with the Task.
-#[derive(Serialize)]
-struct Understood<'a> {
-    word: &'a str,
-    kind: &'a str,
-    value: String,
-}
-
-/// The record of what the typed words meant, stored as `Task.understood`: the words that won,
-/// with a List's id in place of its name. None when nothing was understood. Port of
-/// `understoodFromSpans` and `serializeUnderstood`.
-fn understood_record(spans: &[ParseSpan], list_id: Option<&str>) -> Option<String> {
-    let entries: Vec<Understood<'_>> = spans
-        .iter()
-        .filter_map(|s| {
-            let value = if s.kind == "list" {
-                list_id?.to_owned()
-            } else {
-                s.value.clone()
-            };
-            Some(Understood {
-                word: &s.word,
-                kind: &s.kind,
-                value,
-            })
-        })
-        .collect();
-    if entries.is_empty() {
-        None
-    } else {
-        serde_json::to_string(&entries).ok()
-    }
-}
-
 // --- Where the sheet opened ----------------------------------------------------------------------
 
 /// The place a Quick add opens in: a day, a List, or neither (the Inbox).
@@ -299,9 +263,6 @@ pub struct QuickRequest {
     /// Keys of words the user keeps as text.
     #[serde(default)]
     pub ignored: Vec<String>,
-    /// Per kind, the key of the word the user picked over the last one.
-    #[serde(default)]
-    pub prefer: HashMap<String, String>,
     /// The chips used by hand.
     #[serde(default)]
     pub hand: Hand,
@@ -338,9 +299,9 @@ pub struct Marked {
 pub struct Reading {
     /// The words that won.
     pub spans: Vec<Marked>,
-    /// The words that lost ("use instead").
+    /// Earlier words of a kind that lost to a later one.
     pub alternatives: Vec<Marked>,
-    /// The words kept as text ("kept as text").
+    /// The words the user dismissed by tapping their highlight.
     pub ignored: Vec<Marked>,
     /// The fields the Task will get.
     pub fields: Fields,
@@ -348,8 +309,10 @@ pub struct Reading {
     pub list_label: String,
     /// The chosen List is one `#Name` will make.
     pub list_is_new: bool,
-    /// The When chip: `Today · 09:00`, or `When`.
+    /// The Date chip: `Today · 09:00`, `Monday`, `26 Dec`, or `Date`.
     pub when_label: String,
+    /// The Date chip's colour, as a row's date has it.
+    pub when_tone: Tone,
     /// `Title limit: 510 / 500` while the title is too long to add, else null.
     pub title_limit: Option<String>,
 }
@@ -394,7 +357,6 @@ fn read_text(
             &ParseRequest {
                 text: req.text.clone(),
                 ignored: req.ignored.clone(),
-                prefer: req.prefer.clone(),
                 frozen: Vec::new(),
                 today: req.local.today.clone(),
                 now: req.local.now.clone(),
@@ -452,7 +414,7 @@ pub fn read_quick(conn: &Connection, req: &QuickRequest) -> AppResult<Reading> {
         (None, Some(list)) => (list_chip(list), false),
         (None, None) => ("Inbox".to_owned(), false),
     };
-    let when_label = when_chip_label(
+    let (when_label, when_tone) = date_chip(
         fields.date.as_deref(),
         fields.time.as_deref(),
         fields.repeat.as_ref(),
@@ -467,7 +429,8 @@ pub fn read_quick(conn: &Connection, req: &QuickRequest) -> AppResult<Reading> {
         list_label,
         list_is_new,
         when_label,
-        title_limit: title_limit(&req.text),
+        when_tone,
+        title_limit: title_limit(parsed.as_ref().map_or(&req.text, |p| &p.title)),
     })
 }
 
@@ -495,12 +458,11 @@ pub fn add_quick(conn: &mut Connection, req: &QuickRequest) -> AppResult<Added> 
     let base = base_of(conn, req)?;
     let (parsed, fields) = read_text(conn, req, &base)?;
     // Before a `#Name` makes its List: a refused title must leave nothing behind.
-    let title = validate_title(&req.text)?;
+    let title = validate_title(parsed.as_ref().map_or(&req.text, |p| &p.title))?;
     let list_id = match &fields.new_list {
         Some(name) => Some(create_list(conn, name)?.id),
         None => fields.list_id.clone(),
     };
-    let spans = parsed.as_ref().map_or(&[][..], |p| p.spans.as_slice());
     let when =
         (fields.date.is_some() || fields.time.is_some() || fields.repeat.is_some()).then(|| {
             NewWhen {
@@ -513,7 +475,7 @@ pub fn add_quick(conn: &mut Connection, req: &QuickRequest) -> AppResult<Added> 
         notes: req.notes.clone(),
         priority: validate_priority(fields.priority).ok().filter(|p| *p < 4),
         repeat: fields.repeat.clone(),
-        understood: understood_record(spans, list_id.as_deref()),
+        understood: None,
     };
     let task = create_task(
         conn,
@@ -568,6 +530,7 @@ mod tests {
                 .collect(),
             alternatives: Vec::new(),
             ignored: Vec::new(),
+            title: String::new(),
             date: text("date"),
             time: text("time"),
             repeat: serde_json::from_value(p["repeat"].clone()).unwrap(),

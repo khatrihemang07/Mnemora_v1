@@ -24,6 +24,6 @@ export function whenFromParse(text: string, parsed: Parsed | null): ParsedWhen |
 
 /** The When picker's reader: Rust's parser, asked about the typed text. */
 export async function typedWhen(text: string, ctx: WhenContext): Promise<ParsedWhen | null> {
-  const parsed = await parseCapture(text, { ignored: [], prefer: {} }, [], ctx);
+  const parsed = await parseCapture(text, { ignored: [] }, [], ctx);
   return whenFromParse(text, parsed);
 }

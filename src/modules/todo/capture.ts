@@ -1,6 +1,6 @@
 /**
- * The capture box's rules, as pure helpers: which words are kept as text or swapped ("use
- * instead"), what ⌫ right after a recognised word does, the `#List` suggestions and the keys that
+ * The capture box's rules, as pure helpers: which words are dismissed (a tap on a highlight),
+ * which highlight is under a tap, the `#List` suggestions and the keys that
  * drive them, which stretches of an old title Quick edit must not read again, how a multi-line
  * paste becomes one Task, and how the typed words and the property chips settle the fields.
  */
@@ -57,44 +57,23 @@ export function captureLeave(box: {
   return typed === (box.storedTitle ?? '').trim() && !box.handTouched ? 'close' : 'ask';
 }
 
-// --- Words kept as text, and "use instead" ---------------------------------------------------------
+// --- Dismissed words ----------------------------------------------------------------------------
 
 /** What the user has decided about the words the parser found. */
 export interface CaptureWords {
-  /** Keys of words kept as text. */
+  /** Keys of words dismissed by a tap on their highlight. A key is `kind:word:tally`. */
   ignored: string[];
-  /** Per kind, the key of the word chosen over the last one. */
-  prefer: Record<string, string>;
 }
 
-export const NO_WORDS: CaptureWords = { ignored: [], prefer: {} };
+export const NO_WORDS: CaptureWords = { ignored: [] };
 
-const without = (prefer: Record<string, string>, key: string): Record<string, string> =>
-  Object.fromEntries(Object.entries(prefer).filter(([, v]) => v !== key));
-
-/** Keeps a word as text (× on its chip, or ⌫ right after it). */
+/** Dismisses a word (a tap on its highlight): it stays plain text. */
 export function ignoreWord(words: CaptureWords, key: string): CaptureWords {
   if (words.ignored.includes(key)) return words;
-  return { ignored: [...words.ignored, key], prefer: without(words.prefer, key) };
+  return { ignored: [...words.ignored, key] };
 }
 
-/** Reads a word again (the "kept as text ↺" chip). */
-export function recogniseAgain(words: CaptureWords, key: string): CaptureWords {
-  return { ...words, ignored: words.ignored.filter((k) => k !== key) };
-}
-
-/** Chooses a word over the one that would win ("use instead"). */
-export function preferWord(
-  words: CaptureWords,
-  span: Pick<ParseSpan, 'kind' | 'key'>,
-): CaptureWords {
-  return { ...words, prefer: { ...words.prefer, [span.kind]: span.key } };
-}
-
-/**
- * The user set these kinds by hand (a property chip): the words of those kinds in the text become
- * text, so the choice is not overruled by them, and any "use instead" for them is forgotten.
- */
+/** The words of these kinds, found anywhere in the reading, are dismissed. */
 export function ignoreKinds(
   words: CaptureWords,
   parsed: Pick<Parsed, 'spans' | 'alternatives'> | null,
@@ -103,115 +82,14 @@ export function ignoreKinds(
   const found = [...(parsed?.spans ?? []), ...(parsed?.alternatives ?? [])].filter((s) =>
     kinds.includes(s.kind),
   );
-  const prefer = Object.fromEntries(
-    Object.entries(words.prefer).filter(([k]) => !kinds.includes(k)),
-  );
-  return { ignored: [...new Set([...words.ignored, ...found.map((s) => s.key)])], prefer };
+  return { ignored: [...new Set([...words.ignored, ...found.map((s) => s.key)])] };
 }
 
 /** Words that no longer appear in the text cannot be told apart from new ones: forget them. */
 export function pruneWords(words: CaptureWords, known: ParseSpan[]): CaptureWords {
   const keys = new Set(known.map((s) => s.key));
   const ignored = words.ignored.filter((k) => keys.has(k));
-  const prefer = Object.fromEntries(Object.entries(words.prefer).filter(([, k]) => keys.has(k)));
-  return ignored.length === words.ignored.length &&
-    Object.keys(prefer).length === Object.keys(words.prefer).length
-    ? words
-    : { ignored, prefer };
-}
-
-// --- ⌫ right after a recognised word ---------------------------------------------------------------
-
-export interface BackspaceInput {
-  text: string;
-  /** The selection; ⌫ only un-recognises with a caret, never with a selection. */
-  selectionStart: number;
-  selectionEnd: number;
-  /** The words that won, for this very text. */
-  spans: Pick<ParseSpan, 'key' | 'end'>[];
-  /** The last edit was a deletion (a run of ⌫ is on): this ⌫ deletes. */
-  justUnrecognised: boolean;
-}
-
-/**
- * The word ⌫ should keep as text instead of deleting a character: the caret is right after it, or
- * after the one space that follows it, and the last edit was not a deletion.
- */
-export function backspaceTarget(i: BackspaceInput): string | null {
-  if (i.justUnrecognised || i.selectionStart !== i.selectionEnd) return null;
-  const caret = i.selectionStart;
-  const hit = i.spans.find(
-    (s) => s.end === caret || (s.end === caret - 1 && i.text[caret - 1] === ' '),
-  );
-  return hit?.key ?? null;
-}
-
-/**
- * A run of ⌫ is on: every ⌫ deletes, and the word the first one kept as text (by kind and where
- * it starts, as its text shrinks) stays plain. Typing, or moving the caret away, ends the run.
- */
-export interface DeleteStreak {
-  word: { kind: string; start: number } | null;
-}
-
-export interface BackspaceState {
-  words: CaptureWords;
-  streak: DeleteStreak | null;
-}
-
-type BackspaceSpan = Pick<ParseSpan, 'kind' | 'key' | 'start' | 'end'>;
-
-/**
- * What one ⌫ at the caret does. Typing before it: a recognised word the caret follows is kept as
- * text and nothing is deleted. After a deletion (the run), it deletes and the run goes on.
- */
-export function pressBackspace(
-  state: BackspaceState,
-  i: Omit<BackspaceInput, 'justUnrecognised' | 'spans'> & { spans: BackspaceSpan[] },
-): BackspaceState & { deletes: boolean } {
-  const key = backspaceTarget({ ...i, justUnrecognised: state.streak !== null });
-  const hit = key === null ? undefined : i.spans.find((s) => s.key === key);
-  if (hit) {
-    return {
-      words: ignoreWord(state.words, hit.key),
-      streak: { word: { kind: hit.kind, start: hit.start } },
-      deletes: false,
-    };
-  }
-  return { ...state, streak: state.streak ?? { word: null }, deletes: true };
-}
-
-/**
- * A composing keyboard (Android) deletes by swapping the word it is composing: the edit is a ⌫ only
- * when the new text is the old one with exactly one character gone right before the old caret. A
- * shorter suggestion swapped in is not.
- */
-export function isBackspaceEdit(before: string, caret: number, after: string): boolean {
-  for (const n of [1, 2]) {
-    const from = caret - n;
-    if (from < 0 || caret > before.length) continue;
-    const gone = before.slice(from, caret);
-    // Two units are one character only as a surrogate pair.
-    if (n === 2 && !/^[\uD800-\uDBFF][\uDC00-\uDFFF]$/.test(gone)) continue;
-    if (after === before.slice(0, from) + before.slice(caret)) return true;
-  }
-  return false;
-}
-
-/**
- * While a run of ⌫ shrinks a word kept as text, the shrunk word has a new key: keep it as text too.
- * The word is the one of the same kind that starts in the same place.
- */
-export function carryStreak(
-  words: CaptureWords,
-  streak: DeleteStreak | null,
-  known: BackspaceSpan[],
-): CaptureWords {
-  const w = streak?.word;
-  if (!w) return words;
-  return known
-    .filter((s) => s.kind === w.kind && s.start === w.start)
-    .reduce((acc, s) => ignoreWord(acc, s.key), words);
+  return ignored.length === words.ignored.length ? words : { ignored };
 }
 
 // --- #List suggestions -----------------------------------------------------------------------------
@@ -342,6 +220,39 @@ export function markSegments(text: string, spans: Pick<ParseSpan, 'start' | 'end
   }
   if (at < text.length) out.push({ text: text.slice(at), mark: false });
   return out;
+}
+
+/**
+ * The highlight a tap landed in: the span holding the caret offset, its start included (a tap on
+ * the left half of the first letter puts the caret there) and its end excluded, so a tap on the
+ * blank after the last word never counts.
+ */
+export function spanAt<T extends Pick<ParseSpan, 'start' | 'end'>>(
+  spans: T[],
+  offset: number,
+): T | null {
+  return spans.find((s) => offset >= s.start && offset < s.end) ?? null;
+}
+
+/** A field's text and selection at one moment. */
+export interface CaretSnapshot {
+  text: string;
+  start: number;
+  end: number;
+}
+
+/**
+ * Whether a caret put back after a tap on a highlight may still be applied: only while the text and
+ * the selection are exactly what the tap left. Anything typed or moved since is the user's, and is
+ * never pulled back.
+ */
+export function caretUntouchedSinceTap(tapped: CaretSnapshot, now: CaretSnapshot): boolean {
+  return tapped.text === now.text && tapped.start === now.start && tapped.end === now.end;
+}
+
+/** The field's text and selection right now. */
+export function caretOf(input: HTMLInputElement | HTMLTextAreaElement): CaretSnapshot {
+  return { text: input.value, start: input.selectionStart ?? 0, end: input.selectionEnd ?? 0 };
 }
 
 // --- Quick edit: words already in the old title ----------------------------------------------------

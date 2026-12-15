@@ -22,7 +22,7 @@ object WidgetRenderer {
     private const val MESSAGE_LINE_SP = 13f
     private const val HEADER_DP = 41f
     private const val COMPACT_HEADER_DP = 26f
-    private const val HEADER_START_DP = 4
+    private const val HEADER_START_DP = 6
     private const val COMPACT_HEADER_START_DP = 8
     private const val APP_ICON_DP = 20f
     private const val COMPACT_APP_ICON_DP = 15f
@@ -32,7 +32,7 @@ object WidgetRenderer {
     private const val COMPACT_ADD_ICON_DP = 10f
 
     /** How much of the ink lifts the header off the list. */
-    private const val HEADER_WASH = 0.035f
+    private const val HEADER_WASH = 0.07f
 
     /** The card with skeleton rows, shown until the first real draw. */
     fun loading(context: Context): RemoteViews = RemoteViews(context.packageName, R.layout.widget_skeleton)
@@ -131,7 +131,10 @@ object WidgetRenderer {
     ) {
         views.setViewVisibility(R.id.message, View.VISIBLE)
         views.setViewVisibility(R.id.message_icon, if (icon) View.VISIBLE else View.GONE)
-        if (icon) colors.tint(views, R.id.message_icon, "setImageTintList") { palette.muted }
+        if (icon) {
+            colors.tint(views, R.id.message_icon, "setImageTintList") { palette.muted }
+            colors.tint(views, R.id.message_icon, "setBackgroundTintList") { Palette.withAlpha(palette.ink, 0.1f) }
+        }
         views.setOnClickPendingIntent(R.id.message, tap)
         views.setTextViewText(R.id.message_title, title)
         views.setTextViewTextSize(R.id.message_title, TypedValue.COMPLEX_UNIT_SP, MESSAGE_TITLE_SP * config.fontSize.scale)
@@ -208,7 +211,8 @@ object WidgetRenderer {
             views.setViewLayoutHeight(id, size, TypedValue.COMPLEX_UNIT_DIP)
         }
         colors.tint(views, R.id.add_circle, "setImageTintList") { palette.todo }
-        colors.tint(views, R.id.add_icon, "setImageTintList") { palette.onTodo }
+        // A dark glyph on the accent circle, as in the reference; the light look keeps its white.
+        colors.tint(views, R.id.add_icon, "setImageTintList") { if (look == Look.LIGHT) palette.onTodo else palette.background }
 
         // The settings preview is not a real widget: nothing in it opens anything.
         if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return

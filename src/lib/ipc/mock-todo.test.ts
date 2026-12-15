@@ -634,7 +634,6 @@ describe('capture in the browser mock', () => {
       request: {
         text,
         ignored: [],
-        prefer: {},
         frozen: [],
         today: '2026-10-21',
         now: '14:05',

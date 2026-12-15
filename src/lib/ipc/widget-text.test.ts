@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { landedIn, rowDateLabel, whenChipLabel, whenLook } from '../../modules/todo/dates';
+import { meaningText, type WordKind } from '../../modules/todo/meaning-text';
 import { plainTitle } from '../../modules/todo/notes';
 import { quickAddedMessage } from '../../modules/todo/tasks';
-import { meaningText, type UnderstoodKind } from '../../modules/todo/understood';
 import { formatHm } from '../ui/when-time';
 import fixture from './fixtures/widget-text.json';
 
@@ -37,7 +37,7 @@ describe('widget-text fixture, against the app', () => {
     'chip meaning: $kind $value',
     ({ kind, value, today, format, text }) => {
       expect(
-        meaningText(kind as UnderstoodKind, value, {
+        meaningText(kind as WordKind, value, {
           today,
           timeFormat: format as '24h' | '12h',
           listName: () => null,

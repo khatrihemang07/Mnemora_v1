@@ -1,9 +1,15 @@
+import type { RepeatRule } from '../../lib/ipc/bindings';
+import type { TimeFormat } from '../../lib/time/format';
+import { repeatLabel } from '../../lib/ui/when-repeat';
+import { formatHm } from '../../lib/ui/when-time';
+import { type WhenTone, whenLook } from './dates';
+
 /** The pure rules of the phone's docked Quick add card (see QuickAddCard.svelte). */
 
 /** The whole card never grows past this share of the screen above the keyboard. */
 const MAX_SHARE = 0.4;
 /** What the card holds besides the title field (button row, paddings, a reading-chips line), in px. */
-const CHROME_PX = 112;
+const CHROME_PX = 102;
 const MIN_HEIGHT_PX = 72;
 /** A pull down this far (px) closes the card. */
 const CLOSE_PULL_PX = 64;
@@ -57,4 +63,74 @@ export function cardPosition(s: { keyboardOpen: boolean; inset: number; heldHeig
   if (s.keyboardOpen) return { bottom: `${s.inset}px`, slides: false };
   if (s.heldHeight > 0) return { bottom: `max(${s.heldHeight}px, ${CARD_REST})`, slides: false };
   return { bottom: CARD_REST, slides: true };
+}
+
+/** The Added bar's motion, measured on the reference recording (px and ms). */
+export const BAR = {
+  /** The bar (48) and the gap above it (16): how far the card lifts. */
+  liftPx: 64,
+  heightPx: 48,
+  liftMs: 300,
+  scaleFrom: 0.92,
+  fadeOutMs: 100,
+  /** The card drops 150 ms after the bar has gone. */
+  dropAfterKeyMs: 250,
+  dropMs: 300,
+} as const;
+
+export type BarStep = 'show' | 'update' | 'leave' | 'none';
+
+/**
+ * The bar's state: up after an add, gone on the first keystroke. A second add while it is up only
+ * changes its text; there is no timer. Mirrors the widget's `AddedBarState`.
+ */
+export function createAddedBar() {
+  let phase: 'hidden' | 'up' | 'leaving' = 'hidden';
+  let shut = false;
+  return {
+    get up() {
+      return phase === 'up';
+    },
+    added(): BarStep {
+      if (shut) return 'none';
+      if (phase === 'up') return 'update';
+      phase = 'up';
+      return 'show';
+    },
+    typed(): BarStep {
+      if (phase !== 'up') return 'none';
+      phase = 'leaving';
+      return 'leave';
+    },
+    dropped() {
+      if (phase === 'leaving') phase = 'hidden';
+    },
+    /** The card began to close: a late reply must not lift it or show the bar. */
+    shut() {
+      shut = true;
+      phase = 'hidden';
+    },
+    closed() {
+      phase = 'hidden';
+    },
+  };
+}
+
+/**
+ * The Date chip (docked card and desktop box): the date as `whenLook` says it, with its tone
+ * (Today green, Tomorrow amber, the days ahead the full weekday in violet, later "26 Dec" plain),
+ * then the time and the Repeat after it. "Date" in the muted tone while nothing is set.
+ */
+export function dateChip(
+  fields: { date: string | null; time: string | null; repeat: RepeatRule | null },
+  today: string,
+  format: TimeFormat,
+): { label: string; tone: WhenTone } {
+  const look = whenLook(fields.date, today);
+  const parts = [
+    fields.date === null ? null : look.label,
+    fields.time === null ? null : formatHm(fields.time, format),
+    fields.repeat ? repeatLabel(fields.repeat) : null,
+  ].filter((p) => p !== null);
+  return { label: parts.join(' · ') || look.label, tone: look.tone };
 }

@@ -40,6 +40,19 @@ class TaskFocus {
     title?.scrollIntoView({ block: 'nearest' });
   }
 
+  /**
+   * Scrolls a Task's row into the middle of the page once the page has drawn it, without taking
+   * the focus (the phone's Quick add keeps its keyboard).
+   */
+  reveal(id: string): void {
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        const row = document.querySelector(`[data-task-row="${CSS.escape(id)}"]`);
+        row?.scrollIntoView({ block: 'center' });
+      }),
+    );
+  }
+
   /** Drops the ring; the focus is let go of when it is on a row. */
   clear(): void {
     this.id = null;

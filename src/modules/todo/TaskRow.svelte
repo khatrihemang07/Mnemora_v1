@@ -41,7 +41,6 @@
   import TaskCheckbox from '../../lib/ui/TaskCheckbox.svelte';
   import { formatHm } from '../../lib/ui/when-time';
   import { nextDue, repeatLabel } from '../../lib/ui/when-repeat';
-  import { createQuery } from '@tanstack/svelte-query';
   import CaptureBox from './CaptureBox.svelte';
   import { claimGesture } from '../../lib/pager-guard';
   import { todoClock } from './clock.svelte';
@@ -62,13 +61,11 @@
     wontDoTask,
   } from './task-actions';
   import { quickEditing } from './quick-edit.svelte';
-  import { listsQuery } from './queries';
   import { taskFocus } from './task-focus.svelte';
   import { taskRows } from './task-keys.svelte';
   import { taskSheet } from './task-sheet.svelte';
   import { RowTouch } from './row-touch.svelte';
   import { priorityTone } from './tasks';
-  import { understoodMarks } from './understood';
   import WhenHost from './WhenHost.svelte';
 
   interface Props {
@@ -122,20 +119,6 @@
 
   const isOpen = $derived(task.state === 'open');
   const quickEditOpen = $derived(quickEditing.id === task.id && task.state === 'open');
-  // The words capture understood in the title are underlined while the fields still match them.
-  const sidebar = createQuery(() => ({
-    ...listsQuery(),
-    enabled: task.understood !== null && task.understood.includes('"list"'),
-  }));
-  const marks = $derived(
-    task.understood === null
-      ? []
-      : understoodMarks(task, {
-          today: todoClock.today,
-          timeFormat: todoPrefs.timeFormat,
-          listName: (id) => sidebar.data?.lists.find((e) => e.list.id === id)?.list.name ?? null,
-        }),
-  );
   const wont = $derived(task.state === 'wont');
   const preview = $derived(notePreview(task.notes));
   const steps = $derived(checklistProgress(task.notes));
@@ -320,7 +303,7 @@
     <span
       class="line-clamp-4 font-content leading-[1.45] [overflow-wrap:anywhere] {isOpen ? '' : wont ? 'text-faint line-through' : 'text-muted line-through'}"
     >
-      <MarkdownInline source={task.title} {marks} {lit} />
+      <MarkdownInline source={task.title} {lit} />
     </span>
     {#if snippet}
       <div class="mt-px flex items-center gap-1 truncate text-[0.78rem] leading-[1.4] text-faint">

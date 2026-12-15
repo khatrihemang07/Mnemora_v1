@@ -13,7 +13,6 @@ data class EditFields(
     val baseTitle: String,
     val baseNotes: String,
     val ignored: List<String> = emptyList(),
-    val prefer: Map<String, String> = emptyMap(),
 )
 
 /** The two parts of the Edit task view whose changes from other devices can be held back. */
@@ -82,7 +81,6 @@ object SheetRequests {
             .put("base_title", f.baseTitle)
             .put("base_notes", f.baseNotes)
             .put("ignored", JSONArray(f.ignored))
-            .put("prefer", JSONObject(f.prefer))
         return when (a) {
             SheetAction.Read -> of("read")
             is SheetAction.Complete -> of("complete").put("tick_steps", a.tickSteps ?: JSONObject.NULL)

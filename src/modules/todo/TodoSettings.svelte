@@ -19,7 +19,7 @@
 <SettingSection title="Todo">
   <SettingRow
     label="Recognise dates in titles"
-    hint="Reads “tomorrow 6pm”, “every Monday”, #List and p1–p4 as you type a Task. The words stay in the title."
+    hint="Reads “tomorrow 6pm”, “every Monday”, #List and p1–p4 as you type a Task. The words are cut from the title when the Task is added."
   >
     <Switch
       label="Recognise dates in titles"

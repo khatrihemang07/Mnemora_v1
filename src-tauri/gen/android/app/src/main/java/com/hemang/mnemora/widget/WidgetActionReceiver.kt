@@ -27,11 +27,13 @@ class WidgetActionReceiver : BroadcastReceiver() {
             context.startQuietly(ViewPickerActivity.intent(context, widgetId))
             return
         }
-        // Only Android 12+ draws a Todo widget, so only there can its + be tapped.
+        // Only Android 12+ draws a Todo widget, so only there can its + be tapped. The + now starts the card itself
+        // (an activity PendingIntent, so the launcher grows its window from the widget); a widget not yet redrawn
+        // may still send this broadcast.
         if (intent.action == ACTION_ADD && Build.VERSION.SDK_INT >= 31) {
             val widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
             val view = intent.getStringExtra(EXTRA_VIEW) ?: return
-            context.startQuietly(QuickAddActivity.intent(context, view, widgetId))
+            context.startQuietly(QuickAddActivity.intent(context, view, widgetId).putExtra(QuickAddActivity.EXTRA_FADE, true))
             return
         }
         if (intent.action != ACTION_ROW) return
@@ -124,18 +126,14 @@ class WidgetActionReceiver : BroadcastReceiver() {
         }
 
         /**
-         * The + of the widget [appWidgetId], showing [view]: opens Quick add. Through this receiver,
-         * because a launcher that sends an activity PendingIntent itself zooms the window out of the +.
+         * The + of the widget [appWidgetId], showing [view]: opens Quick add. An activity PendingIntent, so
+         * the launcher grows the card's window out of the widget, as in the reference.
          */
-        fun quickAdd(context: Context, view: String, appWidgetId: Int): PendingIntent {
-            val intent = Intent(context, WidgetActionReceiver::class.java)
-                .setAction(ACTION_ADD)
-                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-                .putExtra(EXTRA_VIEW, view)
-            return PendingIntent.getBroadcast(
-                context, appWidgetId, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        fun quickAdd(context: Context, view: String, appWidgetId: Int): PendingIntent =
+            PendingIntent.getActivity(
+                context, appWidgetId, QuickAddActivity.intent(context, view, appWidgetId),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
-        }
 
         /** The broadcast that completes a Task with the answer to its open steps. Explicit, so only this app's receiver gets it. */
         fun complete(context: Context, taskId: String, tickSteps: Boolean): Intent =

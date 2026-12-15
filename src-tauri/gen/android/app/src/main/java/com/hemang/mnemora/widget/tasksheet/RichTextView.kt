@@ -2,9 +2,6 @@ package com.hemang.mnemora.widget.tasksheet
 
 import android.annotation.SuppressLint
 import android.content.Intent
-import android.graphics.Canvas
-import android.graphics.DashPathEffect
-import android.graphics.Paint
 import android.graphics.Typeface
 import android.net.Uri
 import android.text.Spanned
@@ -35,12 +32,6 @@ class RichTextView(private val ui: Ui, sp: Float, lineSpacing: Float = 1.25f) : 
 
     /** The finger came down with nothing selected: a tap then is not one that clears a selection. */
     private var freshTap = false
-    private val dots = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = ui.density
-        color = ui.palette.faint
-        pathEffect = DashPathEffect(floatArrayOf(2 * ui.density, 2 * ui.density), 0f)
-    }
 
     init {
         setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
@@ -123,23 +114,6 @@ class RichTextView(private val ui: Ui, sp: Float, lineSpacing: Float = 1.25f) : 
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(href)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (e: Exception) {
             Toast.makeText(context.applicationContext, R.string.widget_sheet_no_link, Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        val l = layout ?: return
-        val spanned = text as? Spanned ?: return
-        for (mark in spanned.getSpans(0, spanned.length, RichSpans.Understood::class.java)) {
-            val start = spanned.getSpanStart(mark)
-            val end = spanned.getSpanEnd(mark)
-            for (line in l.getLineForOffset(start)..l.getLineForOffset(end)) {
-                if (line >= lineCount) break
-                val left = if (line == l.getLineForOffset(start)) l.getPrimaryHorizontal(start) else l.getLineLeft(line)
-                val right = if (line == l.getLineForOffset(end)) l.getPrimaryHorizontal(end) else l.getLineRight(line)
-                val y = totalPaddingTop + l.getLineBaseline(line) + 3 * ui.density
-                canvas.drawLine(totalPaddingLeft + left, y, totalPaddingLeft + right, y, dots)
-            }
         }
     }
 }

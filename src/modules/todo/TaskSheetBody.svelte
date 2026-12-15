@@ -104,7 +104,6 @@
   import { taskSheet } from './task-sheet.svelte';
   import { nextText } from './dates';
   import { priorityTone, PRIORITY_NAMES } from './tasks';
-  import { understoodMarks } from './understood';
   import WhenHost from './WhenHost.svelte';
 
   /** `setFull` asks the sheet around to open fully (the phone's Edit task view) or go back to part. */
@@ -113,16 +112,6 @@
   const query = createQuery(() => taskQuery(id));
   const sidebar = createQuery(() => listsQuery());
   const stored = $derived(query.data);
-  // The words capture understood in the title are underlined while the fields still match them.
-  const marks = $derived(
-    stored?.understood
-      ? understoodMarks(stored, {
-          today: todoClock.today,
-          timeFormat: todoPrefs.timeFormat,
-          listName: (lid) => sidebar.data?.lists.find((e) => e.list.id === lid)?.list.name ?? null,
-        })
-      : [],
-  );
   const list = $derived(
     stored?.list_id ? (sidebar.data?.lists.find((e) => e.list.id === stored.list_id)?.list ?? null) : null,
   );
@@ -621,7 +610,7 @@
 
 <svelte:window onkeydowncapture={onkeydown} onpointerdowncapture={noteScrimPress} />
 
-<!-- The title saves through CaptureBox's quick edit, so its word chips and reading apply here too. -->
+<!-- The title saves through CaptureBox's quick edit, so its highlights apply here too. -->
 {#snippet titleBox()}
   {#if stored}
     {#if viewport.isPhone}
@@ -815,7 +804,7 @@
           }
         }}
       >
-        <MarkdownInline source={title} {marks} />
+        <MarkdownInline source={title} />
       </div>
     </div>
     <i bind:this={titleSentinel} aria-hidden="true" class="-mt-px block h-px"></i>
@@ -924,7 +913,7 @@
             }
           }}
         >
-          <MarkdownInline source={title} {marks} />
+          <MarkdownInline source={title} />
         </div>
       {/if}
       <IconButton icon={X} label="Close" size="sm" onclick={() => void closeSheet()} class="-mr-1 phone:-my-2 phone:size-11" />

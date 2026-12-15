@@ -22,9 +22,6 @@ sealed interface Style {
     /** A divider: its stretch is one space, drawn as a line across. */
     data object Divider : Style
 
-    /** A word capture understood in a title: a dotted underline. */
-    data object Understood : Style
-
     data class Link(val href: String) : Style
 
     data class Heading(val level: Int) : Style
@@ -68,7 +65,7 @@ object MarkdownRuns {
         fun inlines(nodes: List<Inline>) {
             for (n in nodes) {
                 when (n) {
-                    is Inline.Text -> styled(n.note?.let { Style.Understood }) { text.append(n.s) }
+                    is Inline.Text -> styled(null) { text.append(n.s) }
                     is Inline.Code -> styled(Style.Code) { text.append(n.s) }
                     is Inline.Strong -> styled(Style.Bold) { inlines(n.c) }
                     is Inline.Em -> styled(Style.Italic) { inlines(n.c) }

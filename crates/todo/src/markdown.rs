@@ -16,9 +16,6 @@ pub enum Inline {
     Text {
         /// The text.
         s: String,
-        /// For a word capture understood in a title: `Understood as Fri 23 Oct`.
-        #[serde(skip_serializing_if = "Option::is_none")]
-        note: Option<String>,
     },
     /// Inline code.
     Code {
@@ -112,10 +109,7 @@ pub enum Block {
 }
 
 fn text(s: impl Into<String>) -> Inline {
-    Inline::Text {
-        s: s.into(),
-        note: None,
-    }
+    Inline::Text { s: s.into() }
 }
 
 /// One event of the parser, with what it holds.
@@ -301,13 +295,7 @@ fn merge(nodes: Vec<Inline>) -> Vec<Inline> {
             other => other,
         };
         match (out.last_mut(), node) {
-            (
-                Some(Inline::Text { s, note: None }),
-                Inline::Text {
-                    s: more,
-                    note: None,
-                },
-            ) => {
+            (Some(Inline::Text { s }), Inline::Text { s: more }) => {
                 s.push_str(&more);
             }
             (_, Inline::Text { s, .. }) if s.is_empty() => {}

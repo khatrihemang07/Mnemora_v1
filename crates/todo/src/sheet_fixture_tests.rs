@@ -1,14 +1,10 @@
 //! The words and rules of the Todo widget's Task sheet, run against the same cases as the app's
 //! (`src/modules/todo/task-sheet.fixture.test.ts`).
 
-use std::collections::HashMap;
-
 use serde_json::{Value, json};
 
-use crate::markdown::parse_inline;
 use crate::sheet_edit::{toggle_line, unchanged_ranges};
 use crate::sheet_text::{self, Clock};
-use crate::understood::{Held, mark_title, title_marks};
 use crate::widget_text::TimeFormat;
 
 const FIXTURE: &str = include_str!("../../../src/lib/ipc/fixtures/task-sheet.json");
@@ -76,43 +72,6 @@ fn a_checklist_line_is_toggled_as_the_app_toggles_it() {
             toggle_line(text(&c, "notes"), line).map(Value::from),
             c["out"].as_str().map(Value::from),
             "{c}"
-        );
-    }
-}
-
-#[test]
-fn understood_words_are_underlined_as_the_app_underlines_them() {
-    for c in cases("marks") {
-        let f = &c["fields"];
-        let held = Held {
-            due_date: f["due_date"].as_str(),
-            due_time: f["due_time"].as_str(),
-            repeat: serde_json::from_value(if f["repeat_freq"].is_null() {
-                Value::Null
-            } else {
-                json!({
-                    "freq": f["repeat_freq"], "every": f["repeat_every"],
-                    "days": f["repeat_days"], "mode": f["repeat_mode"],
-                })
-            })
-            .unwrap(),
-            priority: u32::try_from(f["priority"].as_u64().unwrap()).unwrap(),
-            list_id: f["list_id"].as_str(),
-        };
-        let lists: HashMap<String, String> = serde_json::from_value(c["lists"].clone()).unwrap();
-        let marks = title_marks(
-            c["understood"].as_str(),
-            &held,
-            text(&c, "today"),
-            TimeFormat::from_setting(c["format"].as_str()),
-            |id| lists.get(id).cloned(),
-        );
-        let spans = mark_title(parse_inline(text(&c, "title")), &marks);
-        assert_eq!(
-            serde_json::to_value(spans).unwrap(),
-            c["spans"],
-            "{}",
-            c["name"]
         );
     }
 }

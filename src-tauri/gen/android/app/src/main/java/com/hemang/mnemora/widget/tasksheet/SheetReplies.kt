@@ -147,7 +147,7 @@ object SheetReplies {
             "del" -> Inline.Del(inlines(n.getJSONArray("c")))
             "mark" -> Inline.Highlight(inlines(n.getJSONArray("c")))
             "link" -> Inline.Link(n.getString("href"), inlines(n.getJSONArray("c")))
-            else -> Inline.Text(n.getString("s"), text(n, "note"))
+            else -> Inline.Text(n.getString("s"))
         }
     }
 

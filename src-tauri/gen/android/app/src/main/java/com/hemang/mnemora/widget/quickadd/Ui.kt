@@ -102,6 +102,9 @@ class Ui(val context: Context, val palette: Palette) {
     private fun inputMethods() = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
 
     companion object {
+        /** Material's FastOutSlowIn, which the reference's lift and drop use. */
+        fun fastOutSlowIn(): android.view.animation.Interpolator = android.view.animation.PathInterpolator(0.4f, 0f, 0.2f, 1f)
+
         /** The app's `lit` wash: ink at 14%. */
         const val LIT = 0.14f
     }

@@ -233,10 +233,36 @@ function namedDate(cx: Context, day: number, month: number, year: number | null)
   return null;
 }
 
-function nextMonth(cx: Context): string {
-  const [y, m] = ymdParts(cx.today);
-  const [ny, nm] = m === 12 ? [y + 1, 1] : [y, m + 1];
-  return `${String(ny).padStart(4, '0')}-${String(nm).padStart(2, '0')}-01`;
+/** A date, with the day pulled back to the month's last day when the month is shorter. */
+function clamped(year: number, month: number, day: number): string | null {
+  for (let d = day; d >= 1 && d > day - 4; d--) {
+    if (isRealDate(year, month, d)) {
+      return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    }
+  }
+  return null;
+}
+
+/** Today's day of the month in the next month, or that month's last day when it is shorter. */
+function nextMonth(cx: Context): string | null {
+  const [y, m, d] = ymdParts(cx.today);
+  return m === 12 ? clamped(y + 1, 1, d) : clamped(y, m + 1, d);
+}
+
+/** Today's day and month next year (29 February becomes 28 February). */
+function nextYear(cx: Context): string | null {
+  const [y, m, d] = ymdParts(cx.today);
+  return clamped(y + 1, m, d);
+}
+
+/** The coming `weekday`, today counting. */
+const coming = (cx: Context, weekday: number): string =>
+  addDays(cx.today, (weekday + 7 - weekdayOf(cx.today)) % 7);
+
+/** The Saturday of this weekend: today on a Saturday or Sunday. */
+function weekend(cx: Context): string {
+  const wd = weekdayOf(cx.today);
+  return addDays(cx.today, wd === 0 || wd === 6 ? 0 : 6 - wd);
 }
 
 const unitOf = (w: string): RepeatRule['freq'] | null => {
@@ -321,7 +347,6 @@ function readDate(t: Token[], i: number, cx: Context): Match | null {
   const date = (used: number, d: string): Match => [used, [{ kind: 'date', value: d }]];
   const first = at(i);
   if (first === undefined) return null;
-  const untilWeekday = (w: number) => (w + 7 - weekdayOf(today)) % 7;
   switch (first) {
     case 'today':
     case 'tod':
@@ -339,22 +364,25 @@ function readDate(t: Token[], i: number, cx: Context): Match | null {
           { kind: 'time', value: TONIGHT },
         ],
       ];
-    case 'on': {
-      const w = weekdayName(at(i + 1));
-      return w === null ? null : date(2, addDays(today, untilWeekday(w)));
-    }
-    case 'next': {
-      const nextWeek = addDays(startOfWeek(cx, today), 7);
-      const word = at(i + 1);
-      if (word === 'week') return date(2, nextWeek);
-      if (word === 'month') return date(2, nextMonth(cx));
-      const w = weekdayName(word);
-      return w === null ? null : date(2, addDays(nextWeek, (w + 7 - cx.weekStart) % 7));
-    }
+    case 'on':
     case 'this': {
-      if (at(i + 1) !== 'weekend') break;
-      const wd = weekdayOf(today);
-      return date(2, addDays(today, wd === 0 || wd === 6 ? 0 : 6 - wd));
+      // "this weekend" is a date of its own; "this <weekday>" reads like the bare weekday.
+      if (first === 'this' && at(i + 1) === 'weekend') return date(2, weekend(cx));
+      const w = weekdayName(at(i + 1));
+      return w === null ? null : date(2, coming(cx, w));
+    }
+    case 'weekend':
+      return date(1, weekend(cx));
+    case 'next': {
+      const word = at(i + 1);
+      if (word === 'week') return date(2, addDays(startOfWeek(cx, today), 7));
+      if (word === 'month' || word === 'year') {
+        const d = word === 'month' ? nextMonth(cx) : nextYear(cx);
+        return d === null ? null : date(2, d);
+      }
+      if (word === 'weekend') return date(2, addDays(weekend(cx), 7));
+      const w = weekdayName(word);
+      return w === null ? null : date(2, addDays(coming(cx, w), 7));
     }
     case 'in': {
       const n = digits(at(i + 1), 3);
@@ -366,7 +394,7 @@ function readDate(t: Token[], i: number, cx: Context): Match | null {
     default:
   }
   const wd = weekdayName(first);
-  if (wd !== null) return date(1, addDays(today, untilWeekday(wd)));
+  if (wd !== null) return date(1, coming(cx, wd));
   // "21 oct", "21st october 2027" and "oct 21", "oct 21st 2027".
   const dayOf = (word: string | undefined): number | null => {
     const m = word === undefined ? null : /^(\d{1,2})(st|nd|rd|th)?$/.exec(word);
@@ -498,6 +526,38 @@ function candidates(text: string, cx: Context): Cand[] {
   return out;
 }
 
+/**
+ * `text` with the `spans` (UTF-16 ranges, in order, not overlapping) cut out. Whitespace beside a
+ * cut collapses to one space, none before closing punctuation; the ends are trimmed. Text with
+ * nothing to cut comes back as typed.
+ */
+function strip(text: string, spans: ParseSpan[]): string {
+  if (spans.length === 0) return text;
+  const cuts = spans.map((s): [number, number] => [s.start, Math.min(s.end, text.length)]);
+  cuts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  let from = 0;
+  const pieces: string[] = [];
+  for (const [start, end] of cuts) {
+    if (start < from || start > end) continue;
+    pieces.push(text.slice(from, start));
+    from = end;
+  }
+  pieces.push(text.slice(from));
+  // Each piece loses the space beside the cuts it touches: the first keeps its start, the last
+  // its end, as typed.
+  const last = pieces.length - 1;
+  let out = '';
+  pieces.forEach((raw, n) => {
+    let piece = raw;
+    if (n > 0) piece = piece.trimStart();
+    if (n < last) piece = piece.trimEnd();
+    if (piece === '') return;
+    if (out !== '' && !/^[,.;:!?)\]}]/.test(piece)) out += ' ';
+    out += piece;
+  });
+  return out.trim();
+}
+
 /** Reads the text. `lists` are the Lists `#Name` may match, in their order; `fold` ignores case and accents. */
 export function parseText(
   req: ParseRequest,
@@ -512,7 +572,6 @@ export function parseText(
   };
   const frozen = req.frozen ?? [];
   const ignoredKeys = req.ignored ?? [];
-  const prefer = req.prefer ?? {};
   const cands = candidates(req.text, cx).filter(
     (c) => !frozen.some((r) => c.start >= r.start && c.end <= r.end),
   );
@@ -521,10 +580,10 @@ export function parseText(
 
   const won: Cand[] = [];
   const lost: Cand[] = [];
-  // One winner per kind: the user's pick, else the last; earlier ones are overridden.
+  // One winner per kind: the last; earlier ones are overridden.
   for (const kind of KINDS) {
     const ofKind = live.filter((c) => c.meaning.kind === kind);
-    const winner = ofKind.find((c) => c.key === prefer[kind]) ?? ofKind[ofKind.length - 1];
+    const winner = ofKind[ofKind.length - 1];
     if (!winner) continue;
     won.push(winner);
     lost.push(...ofKind.filter((c) => c.key !== winner.key));
@@ -538,6 +597,7 @@ export function parseText(
     time: null,
     repeat: null,
     priority: null,
+    title: '',
     list_id: null,
     new_list: null,
   };
@@ -561,5 +621,8 @@ export function parseText(
     .sort(byPlace)
     .map((c): ParseAlternative => ({ ...toSpan(c), reason: 'conflict' }));
   out.ignored = ignored.map(toSpan);
+  out.title = strip(req.text, out.spans);
+  // Nothing would be left: the words are the title.
+  if (out.title === '') out.title = req.text.trim();
   return out;
 }

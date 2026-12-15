@@ -3,8 +3,6 @@
 //! ticked in place. A port of `TaskSheetBody.svelte`, `CaptureBox.svelte`'s edit save and
 //! `capture.ts`. Task text must never reach a log line.
 
-use std::collections::HashMap;
-
 use mnemora_core::error::AppResult;
 use mnemora_core::settings;
 use mnemora_core::util::new_id;
@@ -19,7 +17,6 @@ use crate::quick_add::{Base, Hand, Marked, marked, resolve_fields, title_limit};
 use crate::repeat::rule_of;
 use crate::task::{Task, validate_notes, validate_title};
 use crate::task_service::{task, update_task};
-use crate::understood::{Held, Understood, merge_record, parse_record, serialize_record};
 use crate::when::LocalNow;
 use crate::widget_text::{TimeFormat, WeekStart};
 
@@ -35,12 +32,9 @@ pub struct Draft {
     pub base_title: String,
     /// The notes when the view opened.
     pub base_notes: String,
-    /// Keys of words kept as text.
+    /// Keys of the words the user dismissed by tapping their highlight.
     #[serde(default)]
     pub ignored: Vec<String>,
-    /// Per kind, the key of the word chosen over the last one.
-    #[serde(default)]
-    pub prefer: HashMap<String, String>,
 }
 
 /// The draft as the view shows it: whether Save is offered, and the words read in the title.
@@ -54,9 +48,9 @@ pub struct EditReading {
     pub title_limit: Option<String>,
     /// The new words that are understood.
     pub spans: Vec<Marked>,
-    /// The words that lost ("use instead").
+    /// Earlier words of a kind that lost to a later one.
     pub alternatives: Vec<Marked>,
-    /// The words kept as text.
+    /// The words the user dismissed by tapping their highlight.
     pub ignored: Vec<Marked>,
 }
 
@@ -177,7 +171,6 @@ fn read_title(
         &ParseRequest {
             text: typed.to_owned(),
             ignored: draft.ignored.clone(),
-            prefer: draft.prefer.clone(),
             frozen: unchanged_ranges(&old.title, typed),
             today: local.today.clone(),
             now: local.now.clone(),
@@ -200,7 +193,7 @@ pub fn read_edit(
     let format = TimeFormat::read(conn)?;
     let chip = |s: &ParseSpan, reason: Option<&str>| marked(s, reason, &local.today, format);
     let dirty = title != draft.base_title || draft.notes != draft.base_notes;
-    let limit = title_limit(&title);
+    let limit = title_limit(parsed.as_ref().map_or(&title, |p| &p.title));
     let savable = dirty && !title.trim().is_empty() && limit.is_none();
     let (spans, alternatives, ignored) = parsed.map_or_else(Default::default, |p| {
         (
@@ -263,43 +256,14 @@ fn save_title(
     let parsed = read_title(conn, old, typed, draft, local)?;
     let base = base_of(old)?;
     let fields = resolve_fields(parsed.as_ref(), &Hand::default(), &base);
-    let title = validate_title(typed)?.to_owned();
+    let title = validate_title(parsed.as_ref().map_or(typed, |p| &p.title))?.to_owned();
     let list_id = match &fields.new_list {
         Some(name) => Some(create_list(conn, name)?.id),
         None => fields.list_id.clone(),
     };
-    let fresh: Vec<Understood> = parsed
-        .as_ref()
-        .map_or(&[][..], |p| p.spans.as_slice())
-        .iter()
-        .filter_map(|s| {
-            Some(Understood {
-                word: s.word.clone(),
-                kind: s.kind.clone(),
-                value: if s.kind == "list" {
-                    list_id.clone()?
-                } else {
-                    s.value.clone()
-                },
-            })
-        })
-        .collect();
-    let after = Held {
-        due_date: fields.date.as_deref(),
-        due_time: fields.time.as_deref(),
-        repeat: fields.repeat.clone(),
-        priority: fields.priority,
-        list_id: list_id.as_deref(),
-    };
-    let record = merge_record(
-        parse_record(old.understood.as_deref()),
-        fresh,
-        &title,
-        &after,
-    );
     let edit = QuickEdit {
         title,
-        understood: serialize_record(&record),
+        understood: None,
         due_date: fields.date.clone(),
         due_time: fields.time.clone(),
         repeat: fields.repeat.clone(),
@@ -307,7 +271,6 @@ fn save_title(
         list_id,
     };
     let unchanged = edit.title == old.title
-        && edit.understood == old.understood
         && edit.due_date == base.date
         && edit.due_time == base.time
         && edit.repeat == base.repeat

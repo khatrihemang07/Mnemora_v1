@@ -342,7 +342,7 @@ export const commands = {
 	 *  done today.
 	 */
 	todoToday: (local: LocalNow) => typedError<TodayView, AppError>(__TAURI_INVOKE("todo_today", { local })),
-	/**  Upcoming: Overdue on top, then each day after today that has Tasks. */
+	/**  Upcoming: Overdue on top, then each day from today on that has Tasks. */
 	todoUpcoming: (local: LocalNow) => typedError<UpcomingView, AppError>(__TAURI_INVOKE("todo_upcoming", { local })),
 	/**
 	 *  Open Tasks per date from `from` to `to`, both included (only dates that have any), leaving
@@ -1814,8 +1814,6 @@ export type ParseRequest = {
 	text: string,
 	/**  Keys of words the user keeps as text. */
 	ignored?: string[],
-	/**  Per kind, the key of the word the user picked over the last one ("use instead"). */
-	prefer?: { [key in string]: string },
 	/**  Stretches already read before (Quick edit's old title): candidates inside them are dropped. */
 	frozen?: TextRange[],
 	/**  Today, `YYYY-MM-DD`. */
@@ -1863,6 +1861,8 @@ export type Parsed = {
 	repeat: RepeatRule | null,
 	/**  1 to 4. */
 	priority: number | null,
+	/**  The text with the words that won cut out and the spaces around each cut tidied. */
+	title: string,
 	/**  The List a `#Name` matched. */
 	list_id: string | null,
 	/**  A `#Name` that matched nothing: the List to create. */
@@ -2759,12 +2759,12 @@ export type UnseenDevice = {
 	days: number,
 };
 
-/**  Upcoming: Overdue on top, then the Tasks from tomorrow on in groups. */
+/**  Upcoming: Overdue on top, then the Tasks from today on in groups. */
 export type UpcomingView = {
 	/**  How the coming Tasks are grouped (a Preference): by day unless changed. */
 	group_by: GroupBy,
 	/**
-	 *  Overdue first, then the groups. By day, only days that have Tasks, earliest first; inside
+	 *  Overdue first, then the groups. By day, only days that have Tasks (today included), earliest first; inside
 	 *  any group Tasks run by date, timed ones by time, then the manual order.
 	 */
 	groups: TaskGroup[],

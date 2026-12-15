@@ -1,22 +1,25 @@
 <!--
   QuickAddCard: the phone's Quick add, a compact card docked just above the on-screen keyboard
-  (not a Sheet: it never drags, has no grab pill and no full-height state). A scrim dims the list; a
+  (not a Sheet: it never drags, has a small handle and no full-height state). A scrim dims the list; a
   tap on it, Android Back or a swipe down on the card closes it, each asking first through `canClose`
   when there is a draft. Putting the keyboard away keeps the card: it goes to the bottom of the screen
   with its draft, so the first Back hides the keyboard (Android takes it) and the second closes. After
-  an add the card stays where it is and only clears (the capture box empties, the keyboard stays up):
-  nothing is announced. The card fades in and out and never slides of its own, so it only ever moves
-  with the keyboard. `children` gets the tallest the title field may grow, 40% of the screen above the keyboard
+  an add that the page behind does not show, the host calls `announce`: the card lifts 64px (FastOutSlowIn, 300 ms) and a 48px bar under it
+  fades and scales in with "Added to “Inbox”" and Show; the first keystroke fades the bar out (100 ms)
+  and the card drops back 150 ms later (BAR in quick-add-card.ts). A second add only changes the text.
+  The card is there at once, opaque, and moves only with the keyboard (it fades out on close).
+  A handle sits 11px from its top. `children` gets the tallest the title field may grow, 40% of the screen above the keyboard
   (quick-add-card.ts), so the card never covers the status bar and the buttons stay visible.
 -->
 <script lang="ts">
   import { type Snippet, untrack } from 'svelte';
   import { keyboard } from '../../lib/keyboard.svelte';
+  import ActionBar from '../../lib/ui/ActionBar.svelte';
   import { closeOnBack } from '../../lib/router/back-button.svelte';
   import { prefersReducedMotion } from '../../lib/ui/reduced-motion';
   import { createVelocity } from '../../lib/ui/sheet-drag';
   import { openSheets } from '../../lib/ui/sheet-open.svelte';
-  import { cardDropDelayMs, cardMaxHeight, cardPosition, SETTLE_MS, swipeCloses } from './quick-add-card';
+  import { BAR, cardDropDelayMs, cardMaxHeight, cardPosition, createAddedBar, SETTLE_MS, swipeCloses } from './quick-add-card';
 
   interface Props {
     onclose: () => void;
@@ -54,15 +57,17 @@
   const position = $derived(cardPosition({ keyboardOpen: keyboard.open, inset: keyboard.inset, heldHeight }));
   const ms = () => (prefersReducedMotion() ? 0 : 220);
 
-  let shown = $state(false);
+  // Shown at once: the card is opaque from its first frame and only fades out on close.
+  let shown = $state(true);
+  // The dim fades in (it is not the card, which is there at once).
+  let scrimShown = $state(false);
+  $effect(() => {
+    const frame = requestAnimationFrame(() => (scrimShown = true));
+    return () => cancelAnimationFrame(frame);
+  });
   let dragY = $state(0);
   let dragging = $state(false);
   let asking = false;
-
-  $effect(() => {
-    const frame = requestAnimationFrame(() => (shown = true));
-    return () => cancelAnimationFrame(frame);
-  });
 
   // The toast host moves out of the way while the card is up.
   $effect(() => {
@@ -81,6 +86,7 @@
     try {
       if (!(await canClose())) return false;
       shown = false;
+      addedBar.shut();
       await new Promise((r) => setTimeout(r, ms()));
       onclose();
       return true;
@@ -90,6 +96,44 @@
   }
 
   closeOnBack(() => true, () => void requestClose());
+
+  interface Added {
+    message: string;
+    onshow: () => void;
+  }
+  const addedBar = createAddedBar();
+  // Kept while the bar leaves, so its text does not blank as it fades.
+  let added = $state.raw<Added | null>(null);
+  let lifted = $state(false);
+  let barIn = $state(false);
+  let dropTimer: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => () => clearTimeout(dropTimer));
+
+  /** Lifts the card for the bar under it: what just happened, with Show (which closes the card first). */
+  export function announce(message: string, onshow: () => void) {
+    const step = addedBar.added();
+    // A reply that arrives while the card closes must not lift it.
+    if (step === 'none') return;
+    added = { message, onshow };
+    if (step === 'update') return;
+    clearTimeout(dropTimer);
+    lifted = true;
+    barIn = true;
+  }
+  /** The first keystroke: the bar fades out, the card drops back a beat later. */
+  function typed() {
+    if (addedBar.typed() !== 'leave') return;
+    barIn = false;
+    clearTimeout(dropTimer);
+    dropTimer = setTimeout(() => {
+      lifted = false;
+      addedBar.dropped();
+    }, prefersReducedMotion() ? 0 : BAR.dropAfterKeyMs);
+  }
+  async function show(then: () => void) {
+    if (await requestClose()) then();
+  }
+  const easing = 'cubic-bezier(0.4, 0, 0.2, 1)';
 
   // A touch on the card's own padding must not take focus from the title: the keyboard would go.
   function keepFocus(e: Event) {
@@ -142,7 +186,7 @@
 <div data-editor-popup class="fixed inset-0 z-50">
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div
-    class="absolute inset-0 bg-scrim transition-opacity ease-out {shown ? 'opacity-100' : 'opacity-0'}"
+    class="absolute inset-0 bg-scrim transition-opacity ease-out {shown && scrimShown ? 'opacity-100' : 'opacity-0'}"
     style:transition-duration="{ms()}ms"
     onclick={() => void requestClose()}
   ></div>
@@ -153,19 +197,36 @@
     bind:this={card}
     onpointerdown={keepFocus}
     onmousedown={keepFocus}
+    oninput={typed}
     {ontouchstart}
     ontouchend={ontouchend}
     ontouchcancel={ontouchend}
     style:bottom={position.bottom}
-    style:transform="translateY({shown ? dragY : 0}px)"
+    style:transform="translateY({(shown ? dragY : 0) - (lifted ? BAR.liftPx : 0)}px)"
     style:opacity={shown ? Math.max(0, 1 - dragY / 240) : 0}
     style:transition={dragging
       ? 'none'
-      : `transform ${ms()}ms ease-out, opacity ${ms()}ms ease-out${position.slides ? `, bottom ${ms()}ms ease-out` : ''}`}
+      : `transform ${prefersReducedMotion() ? 0 : BAR.liftMs}ms ${easing}, opacity ${ms()}ms ease-out${position.slides ? `, bottom ${ms()}ms ease-out` : ''}`}
     class="absolute inset-x-2"
   >
-    <div class="rounded-lg bg-pop shadow-pop">
+    <div class="relative rounded-card bg-pop shadow-pop">
+      <span aria-hidden="true" class="pointer-events-none absolute top-[11px] left-1/2 h-1 w-6 -translate-x-1/2 rounded-full bg-ink/20"></span>
       {@render children(maxHeight)}
+    </div>
+    <!-- Always mounted, so even the first bar fades in. Under the card: lifted with it, it ends where the card's bottom was, above the keyboard. -->
+    <div
+      class="absolute inset-x-0 top-full mt-4 {barIn ? '' : 'pointer-events-none'}"
+      style:opacity={barIn ? 1 : 0}
+      style:transform="scale({barIn ? 1 : BAR.scaleFrom})"
+      style:transition={prefersReducedMotion()
+        ? 'none'
+        : barIn
+          ? `opacity ${BAR.liftMs}ms ${easing}, transform ${BAR.liftMs}ms ${easing}`
+          : `opacity ${BAR.fadeOutMs}ms linear`}
+    >
+      {#if added}
+        <ActionBar message={added.message} action="Show" onaction={() => added && void show(added.onshow)} />
+      {/if}
     </div>
   </div>
 </div>

@@ -1,11 +1,10 @@
 {
-  "about": "Cases shared by the Rust parser (crates/todo/src/parse.rs) and its TypeScript copy (src/lib/ipc/mock-todo-parse.ts). Each case is a todo_parse request (text, ignored, prefer, frozen, today, now, week_start) plus the lists #Name may match; defaults fill what a case leaves out. expect.spans and .ignored are [word, kind, value], .alternatives add the reason; every other key is compared with the same field of the result. 2026-10-21 is a Wednesday.",
+  "about": "Cases shared by the Rust parser (crates/todo/src/parse.rs) and its TypeScript copy (src/lib/ipc/mock-todo-parse.ts). Each case is a todo_parse request (text, ignored, frozen, today, now, week_start) plus the lists #Name may match; defaults fill what a case leaves out. expect.spans and .ignored are [word, kind, value], .alternatives add the reason; every other key is compared with the same field of the result. 2026-10-21 is a Wednesday.",
   "defaults": {
     "today": "2026-10-21",
     "now": "14:05",
     "week_start": "mon",
     "ignored": [],
-    "prefer": {},
     "frozen": [],
     "lists": [
       {
@@ -141,17 +140,17 @@
       }
     },
     {
-      "name": "next sun ends next week when weeks start on Monday",
+      "name": "next sun is the coming Sunday plus a week",
       "text": "Gym next sun",
       "expect": {
         "spans": [["next sun", "date", "2026-11-01"]]
       }
     },
     {
-      "name": "next sun starts next week when weeks start on Sunday",
+      "name": "next sun does not move with the week start",
       "text": "Gym next sun",
       "expect": {
-        "spans": [["next sun", "date", "2026-10-25"]]
+        "spans": [["next sun", "date", "2026-11-01"]]
       },
       "week_start": "sun"
     },
@@ -284,17 +283,17 @@
       "today": "2026-10-25"
     },
     {
-      "name": "next month is the 1st",
+      "name": "next month is the same day next month",
       "text": "Review next month",
       "expect": {
-        "spans": [["next month", "date", "2026-11-01"]]
+        "spans": [["next month", "date", "2026-11-21"]]
       }
     },
     {
       "name": "next month in December crosses the year",
       "text": "Review next month",
       "expect": {
-        "spans": [["next month", "date", "2027-01-01"]]
+        "spans": [["next month", "date", "2027-01-15"]]
       },
       "today": "2026-12-15"
     },
@@ -896,28 +895,6 @@
       }
     },
     {
-      "name": "a use-instead pick beats the last",
-      "text": "Pay rent tomorrow to tell today",
-      "expect": {
-        "spans": [["tomorrow", "date", "2026-10-22"]],
-        "date": "2026-10-22",
-        "alternatives": [["today", "date", "2026-10-21", "conflict"]]
-      },
-      "prefer": {
-        "date": "date:tomorrow:1"
-      }
-    },
-    {
-      "name": "a pick for a word that is gone falls back to the last",
-      "text": "Pay rent tomorrow to tell today",
-      "expect": {
-        "spans": [["today", "date", "2026-10-21"]]
-      },
-      "prefer": {
-        "date": "date:friday:1"
-      }
-    },
-    {
       "name": "a word kept as text has no effect",
       "text": "Pay rent tomorrow",
       "expect": {
@@ -1028,6 +1005,87 @@
         "repeat": null,
         "priority": null
       }
+    },
+    {
+      "name": "weekend is the coming Saturday",
+      "text": "Hike weekend",
+      "expect": {
+        "spans": [["weekend", "date", "2026-10-24"]],
+        "title": "Hike"
+      }
+    },
+    {
+      "name": "next weekend is that Saturday plus a week",
+      "text": "Hike next weekend",
+      "expect": {
+        "spans": [["next weekend", "date", "2026-10-31"]]
+      }
+    },
+    {
+      "name": "this Sunday is one two-word span",
+      "text": "Go this Sunday",
+      "expect": {
+        "spans": [["this Sunday", "date", "2026-10-25"]],
+        "title": "Go"
+      }
+    },
+    {
+      "name": "next Monday is the coming Monday plus a week (Tuesday)",
+      "text": "Gym next Monday",
+      "expect": {
+        "spans": [["next Monday", "date", "2026-12-28"]]
+      },
+      "today": "2026-12-15"
+    },
+    {
+      "name": "next year is the same day next year",
+      "text": "Renew next year",
+      "expect": {
+        "spans": [["next year", "date", "2027-12-15"]]
+      },
+      "today": "2026-12-15"
+    },
+    {
+      "name": "partial words are not read",
+      "text": "Call mond",
+      "expect": {
+        "spans": [],
+        "title": "Call mond",
+        "date": null
+      }
+    },
+    {
+      "name": "the title cuts the winning words and tidies spaces",
+      "text": "Pay rent tomorrow to tell",
+      "expect": {
+        "spans": [["tomorrow", "date", "2026-10-22"]],
+        "title": "Pay rent to tell"
+      }
+    },
+    {
+      "name": "only the last word of a kind is cut",
+      "text": "tom pay today",
+      "expect": {
+        "spans": [["today", "date", "2026-10-21"]],
+        "title": "tom pay"
+      }
+    },
+    {
+      "name": "a title of only words keeps the text",
+      "text": "tomorrow",
+      "expect": {
+        "spans": [["tomorrow", "date", "2026-10-22"]],
+        "title": "tomorrow"
+      }
+    },
+    {
+      "name": "a dismissed word stays in the title",
+      "text": "Pay rent tomorrow",
+      "expect": {
+        "spans": [],
+        "title": "Pay rent tomorrow"
+      },
+      "ignored": ["date:tomorrow:1"]
     }
   ]
 }

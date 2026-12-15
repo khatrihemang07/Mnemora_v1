@@ -40,7 +40,6 @@ mod sync;
 mod task;
 mod task_service;
 mod tools;
-mod understood;
 mod upgrade;
 mod when;
 mod when_sheet;
