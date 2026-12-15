@@ -86,7 +86,7 @@ class WidgetRows(
         line.text,
         {
             when {
-                line.tone == Tone.OVERDUE -> palette.danger
+                // "Overdue" is ink as in the reference: only Reschedule is red.
                 line.dimmed -> palette.faint
                 else -> palette.ink
             }
@@ -211,7 +211,7 @@ class WidgetRows(
         const val ROW_SP = 13.5f
         const val META_SP = 11f
         const val HEADING_SP = 12.5f
-        const val HEADING_DP = 29f
+        const val HEADING_DP = 40f
         const val COMPACT_HEADING_DP = 22f
     }
 }
