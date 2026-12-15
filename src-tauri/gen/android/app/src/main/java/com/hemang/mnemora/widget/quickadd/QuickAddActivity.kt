@@ -5,7 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
-import android.os.SystemClock
+import android.animation.ValueAnimator
 import android.view.ActionMode
 import android.view.Gravity
 import android.view.View
@@ -17,6 +17,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.annotation.RequiresApi
 import com.hemang.mnemora.R
+import com.hemang.mnemora.widget.DialogMotion
 import com.hemang.mnemora.widget.DialogWindow
 import com.hemang.mnemora.widget.Look
 import com.hemang.mnemora.widget.Palette
@@ -25,6 +26,8 @@ import com.hemang.mnemora.widget.WidgetConfigStore
 import com.hemang.mnemora.widget.WidgetRenderer
 import com.hemang.mnemora.widget.WidgetTheme
 import com.hemang.mnemora.widget.quickadd.datesheet.DateSheet
+import com.hemang.mnemora.widget.startQuietly
+import com.hemang.mnemora.widget.tasksheet.TaskSheetActivity
 
 /**
  * Quick add over the home screen: a native copy of the app's phone Quick add card (ADR 0016),
@@ -48,9 +51,20 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
 
     private var edges = ScreenEdges(0, 0, false)
     private val dock = CardDock(shown = 0)
-    private val reveal = CardReveal()
-    private var focusedAt = 0L
-    private val revealRunnable = Runnable { revealWhenQuiet() }
+    private val barState = AddedBarState()
+    private lateinit var bar: ActionBarView
+
+    /** The card's translationY from the keyboard ([dock]), and the lift the bar's room adds, in px. */
+    private var shift = 0f
+    private var lift = 0f
+    private var liftAnim: ValueAnimator? = null
+    private val dropRunnable = Runnable { drop() }
+
+    /** Typing that is the card's own (it clears after an add) is not a keystroke. */
+    private var clearing = false
+
+    /** A new card, not one rebuilt after a recreate: only it opens with the grow. */
+    private var fresh = false
     private var busy = false
     private var widgetId = AppWidgetManager.INVALID_APPWIDGET_ID
     private var closing = false
@@ -65,6 +79,7 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        fresh = savedInstanceState == null
         widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         val config = WidgetConfigStore.get(this, widgetId)
         val asked = if (intent.action == ACTION_ADD_TASK) INBOX else intent.getStringExtra(EXTRA_VIEW)
@@ -107,7 +122,6 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
         if (hasFocus && !keyboardShown) {
             keyboardShown = true
             ui.showKeyboard(title.field)
-            focusedAt = SystemClock.elapsedRealtime()
         }
     }
 
@@ -143,7 +157,7 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
     }
 
     override fun onDestroy() {
-        root.removeCallbacks(revealRunnable)
+        root.removeCallbacks(dropRunnable)
         session.close()
         super.onDestroy()
     }
@@ -153,11 +167,13 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
     private fun build() {
         root = FrameLayout(this)
         scrim = View(this).apply {
-            setBackgroundColor(ui.palette.scrim)
+            // 50%, as in the reference; the light theme keeps its own dim.
+            setBackgroundColor(if (light) ui.palette.scrim else Palette.withAlpha(Color.BLACK, DialogMotion.DIM))
             setOnClickListener { requestClose() }
         }
         title = TitleInput(ui, session, getString(R.string.widget_quick_add_task_name))
         card = CardView(ui, title, this)
+        bar = ActionBarView(ui)
         val sheetLayer = FrameLayout(this)
         val menuLayer = FrameLayout(this)
         val dialogLayer = FrameLayout(this)
@@ -171,6 +187,10 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
             card.column,
             FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM).apply { setMargins(ui.dp(8), 0, ui.dp(8), ui.dp(8)) },
         )
+        root.addView(
+            bar,
+            FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM).apply { setMargins(ui.dp(8), 0, ui.dp(8), ui.dp(8)) },
+        )
         root.addView(sheetLayer, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         root.addView(menuLayer, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         root.addView(dialogLayer, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
@@ -180,7 +200,6 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
             root,
             object : EdgesListener {
                 override fun onTarget(edges: ScreenEdges, sliding: Boolean) = layOutAt(edges, sliding)
-                override fun onSlideStart() = showCard()
                 override fun onFrame(edges: ScreenEdges) = ride(edges)
                 override fun onEnd(edges: ScreenEdges) = settle(edges)
             },
@@ -198,6 +217,7 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
 
     private fun wire() {
         title.onChanged = {
+            if (!clearing && barState.typed() == BarStep.LEAVE) leaveBar()
             menu.close()
             session.read()
             refresh()
@@ -221,11 +241,10 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
         if (column.bottomMargin != margin) {
             column.bottomMargin = margin
             card.column.layoutParams = column
+            bar.layoutParams = (bar.layoutParams as FrameLayout.LayoutParams).apply { bottomMargin = margin }
         }
-        card.column.translationY = dock.target(target.bottom, sliding)
+        place(dock.target(target.bottom, sliding))
         if (!sliding) edges = target
-        // An IME that sends no animation: it jumped here, once, with nothing per frame after it.
-        if (!sliding && reveal.jumped(target.keyboardUp)) fadeIn()
         // Sized once for the smaller room of where it is and where it goes, so a tall draft never
         // grows under the status bar as the keyboard hides, and nothing refits per frame.
         fitCard(if (sliding) ScreenEdges(target.top, maxOf(target.bottom, edges.bottom), target.keyboardUp) else target)
@@ -234,13 +253,13 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
 
     private fun ride(frame: ScreenEdges) {
         edges = frame
-        card.column.translationY = dock.frame(frame.bottom)
+        place(dock.frame(frame.bottom))
         dateSheet.setEdges(frame)
     }
 
     private fun settle(end: ScreenEdges) {
         edges = end
-        card.column.translationY = dock.end()
+        place(dock.end())
         fitCard(end)
         dateSheet.setEdges(end)
     }
@@ -250,33 +269,84 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
         card.fit(height - at.bottom)
     }
 
-    private fun enter() {
-        scrim.alpha = 0f
-        card.column.alpha = 0f
-        scrim.animate().alpha(1f).setDuration(MOVE_MS)
-        root.postDelayed(revealRunnable, REVEAL_WAIT_MS)
-        // The card stays invisible until the keyboard moves ([reveal]); its translationY is the keyboard's alone.
-    }
-
-    /** The keyboard started moving: fade the card in as it rides. */
-    private fun showCard() {
-        if (closing) return
-        if (reveal.reveal()) fadeIn()
-    }
-
-    private fun fadeIn() {
-        if (closing) return
-        card.column.animate().alpha(1f).setDuration(MOVE_MS)
+    /** The card is drawn where the keyboard puts it, plus the room for the bar; the bar goes with the keyboard alone. */
+    private fun place(keyboardShift: Float) {
+        shift = keyboardShift
+        card.column.translationY = shift + lift
+        bar.translationY = shift
     }
 
     /**
-     * No keyboard came (hidden, or an IME that does nothing): show the card where it is. The wait
-     * counts from when the window got focus, which is when the keyboard is asked for.
+     * The card is there at once, opaque and laid out low; it glides up with the keyboard ([ride]) and
+     * stops with it. The window itself grows from the widget ([Opening]).
      */
-    private fun revealWhenQuiet() {
-        if (closing) return
-        val waited = if (focusedAt == 0L) 0L else SystemClock.elapsedRealtime() - focusedAt
-        if (waited >= REVEAL_WAIT_MS) showCard() else root.postDelayed(revealRunnable, REVEAL_WAIT_MS - waited)
+    private fun enter() {
+        if (fresh) Opening.play(root, card.column, intent.sourceBounds)
+    }
+
+    // --- The Added bar -------------------------------------------------------------------------------
+
+    /** Lifts the card to make room for the bar, which fades and scales in. */
+    private fun showBar(words: String, taskId: String?) {
+        bar.setText(words, taskId?.let { id -> { show(id) } })
+        root.removeCallbacks(dropRunnable)
+        bar.appear()
+        moveLift(1f, BarMotion.LIFT_MS)
+    }
+
+    /** The first keystroke: the bar fades, then the card drops back a beat later. */
+    private fun leaveBar() {
+        bar.leave()
+        root.removeCallbacks(dropRunnable)
+        root.postDelayed(dropRunnable, BarMotion.DROP_AFTER_KEY_MS)
+    }
+
+    private fun drop() {
+        moveLift(0f, BarMotion.DROP_MS) { barState.dropped() }
+    }
+
+    /** Animates the lift to [to] (0 down, 1 up) from where it is. */
+    private fun moveLift(to: Float, ms: Long, then: () -> Unit = {}) {
+        liftAnim?.cancel()
+        val from = progress()
+        liftAnim = ValueAnimator.ofFloat(from, to).apply {
+            duration = ms
+            interpolator = Ui.fastOutSlowIn()
+            addUpdateListener {
+                lift = BarMotion.lift(it.animatedValue as Float, ui.density)
+                place(shift)
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                private var cancelled = false
+                override fun onAnimationCancel(animation: android.animation.Animator) {
+                    cancelled = true
+                }
+
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    if (!cancelled) then()
+                }
+            })
+            start()
+        }
+    }
+
+    private fun progress(): Float = (lift / BarMotion.lift(1f, ui.density)).coerceIn(0f, 1f)
+
+    /** Nothing left to animate: the card closed or hid. */
+    private fun stopBar() {
+        root.removeCallbacks(dropRunnable)
+        liftAnim?.cancel()
+        barState.closed()
+        bar.vanish()
+        lift = 0f
+        place(shift)
+    }
+
+    /** Opens the Task sheet on the Task just added, in place of the card. */
+    private fun show(taskId: String) {
+        ui.hideKeyboard(title.field)
+        startQuietly(TaskSheetActivity.intent(this, taskId, widgetId))
+        finish()
     }
 
     // --- Drawing -------------------------------------------------------------------------------------
@@ -355,6 +425,7 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
             }
             menu.close()
             ui.hideKeyboard(title.field)
+            stopBar()
             card.column.animate().alpha(0f).setDuration(MOVE_MS).withEndAction { card.column.visibility = View.INVISIBLE }
             DialogWindow.navigationBar(window, ui.palette.pop, light)
             dateSheet.open(
@@ -394,7 +465,9 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
         session.read()
     }
 
-    override fun notesChanged() = Unit
+    override fun notesChanged() {
+        if (!clearing && barState.typed() == BarStep.LEAVE) leaveBar()
+    }
 
     override fun add() {
         // While suggestions show, Enter takes the first one and never adds the Task.
@@ -405,18 +478,26 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
         refresh()
         session.add(typed, card.notesText) { reply ->
             busy = false
-            if (reply is QuickResult.Ok) added(typed) else failed(reply)
+            if (reply is QuickResult.Ok) added(typed, reply.value) else failed(reply)
         }
     }
 
-    /** The card stays where it is and only clears: no bar, no toast, the keyboard stays up. */
-    private fun added(typed: String) {
+    /** The card clears and lifts for the Added bar; the keyboard stays up. */
+    private fun added(typed: String, added: Added) {
         session.reset()
+        clearing = true
         card.closeNotes()
         card.chips.rewind()
         // What was typed while it was being added is kept.
         if (title.text == typed) title.field.setText("") else session.read()
+        clearing = false
         refresh()
+        val words = getString(R.string.widget_quick_add_added, added.place)
+        when (barState.added()) {
+            BarStep.SHOW -> showBar(words, added.taskId)
+            BarStep.UPDATE_TEXT -> bar.setText(words, added.taskId?.let { id -> { show(id) } })
+            else -> Unit
+        }
     }
 
     /** Nothing was added: say why and keep what was typed. */
@@ -470,9 +551,10 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
     private fun close() {
         if (closing) return
         closing = true
-        reveal.cancel()
-        root.removeCallbacks(revealRunnable)
         ui.hideKeyboard(title.field)
+        root.removeCallbacks(dropRunnable)
+        liftAnim?.cancel()
+        bar.fadeAway(MOVE_MS)
         scrim.animate().alpha(0f).setDuration(MOVE_MS)
         card.column.animate().alpha(0f).setDuration(MOVE_MS).withEndAction {
             finish()
@@ -490,7 +572,6 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
         private const val INBOX = "inbox"
         private const val ACTION_ADD_TASK = "com.hemang.mnemora.widget.ADD_TASK"
         private const val MOVE_MS = 220L
-        private const val REVEAL_WAIT_MS = 600L
 
         /** The card for the widget showing [view]. A fresh task each time, so a stale draft is never reopened. */
         fun intent(context: Context, view: String, widgetId: Int): Intent =

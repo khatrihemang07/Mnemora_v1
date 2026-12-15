@@ -31,7 +31,8 @@ class WidgetActionReceiver : BroadcastReceiver() {
         if (intent.action == ACTION_ADD && Build.VERSION.SDK_INT >= 31) {
             val widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
             val view = intent.getStringExtra(EXTRA_VIEW) ?: return
-            context.startQuietly(QuickAddActivity.intent(context, view, widgetId))
+            // The launcher's source bounds ride along: the card's window grows from them.
+            context.startQuietly(QuickAddActivity.intent(context, view, widgetId).also { it.sourceBounds = intent.sourceBounds })
             return
         }
         if (intent.action != ACTION_ROW) return
@@ -125,7 +126,7 @@ class WidgetActionReceiver : BroadcastReceiver() {
 
         /**
          * The + of the widget [appWidgetId], showing [view]: opens Quick add. Through this receiver,
-         * because a launcher that sends an activity PendingIntent itself zooms the window out of the +.
+         * so the window can be grown from the source bounds the launcher sends along (see [QuickAddActivity]) instead of the launcher's own zoom.
          */
         fun quickAdd(context: Context, view: String, appWidgetId: Int): PendingIntent {
             val intent = Intent(context, WidgetActionReceiver::class.java)

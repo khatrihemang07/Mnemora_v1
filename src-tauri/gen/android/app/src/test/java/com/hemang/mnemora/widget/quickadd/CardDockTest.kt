@@ -1,8 +1,6 @@
 package com.hemang.mnemora.widget.quickadd
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CardDockTest {
@@ -57,20 +55,23 @@ class CardDockTest {
     @Test
     fun `an IME with no animation jumps the card once, with no shift`() {
         val dock = CardDock(shown = 0)
-        val reveal = CardReveal()
         // Only the apply-insets jump arrives, never a frame.
         assertEquals(0f, dock.target(800, sliding = false), 0f)
-        assertTrue(reveal.jumped(keyboardUp = true))
         assertEquals(0f, dock.target(800, sliding = false), 0f)
-        assertFalse(reveal.jumped(keyboardUp = true))
     }
 
     @Test
-    fun `the card shows once, on the first of the keyboard moving or the wait`() {
-        val reveal = CardReveal()
-        assertFalse(reveal.jumped(keyboardUp = false))
-        assertTrue(reveal.reveal())
-        assertFalse(reveal.reveal())
+    fun `the card is drawn low at once and glides up as the keyboard rises, then stops dead`() {
+        val dock = CardDock(shown = 0)
+        // The first insets seed the dock at the navigation bar.
+        assertEquals(0f, dock.target(130, sliding = false), 0f)
+        // The keyboard is coming: the card is laid out at its end and drawn where it was, low.
+        assertEquals(670f, dock.target(800, sliding = true), 0f)
+        assertEquals(270f, dock.frame(530), 0f)
+        assertEquals(0f, dock.frame(800), 0f)
+        // Nothing is left to creep after the slide.
+        assertEquals(0f, dock.end(), 0f)
+        assertEquals(0f, dock.target(800, sliding = false), 0f)
     }
 
     @Test
@@ -90,13 +91,5 @@ class CardDockTest {
         dock.frame(300)
         assertEquals(0f, dock.end(), 0f)
         assertEquals(0f, dock.frame(800), 0f)
-    }
-
-    @Test
-    fun `a card closed before it showed is never revealed afterwards`() {
-        val reveal = CardReveal()
-        reveal.cancel()
-        assertFalse(reveal.reveal())
-        assertFalse(reveal.jumped(keyboardUp = true))
     }
 }
