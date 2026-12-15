@@ -70,7 +70,8 @@ data class Reading(
     /** "Title limit: 509 / 500" while the title is too long to add. */
     val titleLimit: String? = null,
 )
-
+/** A Task that was added: where it landed ("Today", a List's name) and the Task's id. */
+data class Added(val place: String, val taskId: String? = null)
 
 /** What the bridge answered, for the sheet. */
 sealed interface QuickResult<out T> {
@@ -167,8 +168,9 @@ object QuickAddReplies {
         )
     }
 
-    /** Whether the Task was added: the card says nothing more, it only clears. */
-    fun added(json: String?): QuickResult<Unit> = read(json) {}
+    fun added(json: String?): QuickResult<Added> = read(json) {
+        Added(it.getString("place"), it.optJSONObject("task")?.optString("id")?.ifEmpty { null })
+    }
 
     internal fun <T> read(json: String?, parse: (JSONObject) -> T): QuickResult<T> {
         if (json == null) return QuickResult.Failed(null)
