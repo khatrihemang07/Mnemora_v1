@@ -62,9 +62,6 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
 
     /** Typing that is the card's own (it clears after an add) is not a keystroke. */
     private var clearing = false
-
-    /** A new card, not one rebuilt after a recreate: only it opens with the grow. */
-    private var fresh = false
     private var busy = false
     private var widgetId = AppWidgetManager.INVALID_APPWIDGET_ID
     private var closing = false
@@ -79,7 +76,9 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        fresh = savedInstanceState == null
+        // No system fade of its own: the launcher grows the window from the widget, dim and card together.
+        @Suppress("DEPRECATION")
+        overridePendingTransition(0, 0)
         widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         val config = WidgetConfigStore.get(this, widgetId)
         val asked = if (intent.action == ACTION_ADD_TASK) INBOX else intent.getStringExtra(EXTRA_VIEW)
@@ -212,7 +211,6 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
             }
         }
         wire()
-        enter()
     }
 
     private fun wire() {
@@ -274,14 +272,6 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
         shift = keyboardShift
         card.column.translationY = shift + lift
         bar.translationY = shift
-    }
-
-    /**
-     * The card is there at once, opaque and laid out low; it glides up with the keyboard ([ride]) and
-     * stops with it. The window itself grows from the widget ([Opening]).
-     */
-    private fun enter() {
-        if (fresh) Opening.play(root, card.column, intent.sourceBounds)
     }
 
     // --- The Added bar -------------------------------------------------------------------------------
