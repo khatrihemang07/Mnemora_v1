@@ -211,6 +211,11 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
             }
         }
         wire()
+        // The shortcut and the legacy broadcast are not grown by the launcher: a short dim fade stands in.
+        if (intent.action == ACTION_ADD_TASK || intent.getBooleanExtra(EXTRA_FADE, false)) {
+            scrim.alpha = 0f
+            scrim.animate().alpha(1f).setDuration(SCRIM_FADE_MS)
+        }
     }
 
     private fun wire() {
@@ -278,6 +283,7 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
 
     /** Lifts the card to make room for the bar, which fades and scales in. */
     private fun showBar(words: String, taskId: String?) {
+        if (closing) return
         bar.setText(words, taskId?.let { id -> { show(id) } })
         root.removeCallbacks(dropRunnable)
         bar.appear()
@@ -286,6 +292,7 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
 
     /** The first keystroke: the bar fades, then the card drops back a beat later. */
     private fun leaveBar() {
+        if (closing) return
         bar.leave()
         root.removeCallbacks(dropRunnable)
         root.postDelayed(dropRunnable, BarMotion.DROP_AFTER_KEY_MS)
@@ -474,6 +481,7 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
 
     /** The card clears and lifts for the Added bar; the keyboard stays up. */
     private fun added(typed: String, added: Added) {
+        if (closing) return
         session.reset()
         clearing = true
         card.closeNotes()
@@ -541,6 +549,7 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
     private fun close() {
         if (closing) return
         closing = true
+        barState.shut()
         ui.hideKeyboard(title.field)
         root.removeCallbacks(dropRunnable)
         liftAnim?.cancel()
@@ -562,6 +571,10 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
         private const val INBOX = "inbox"
         private const val ACTION_ADD_TASK = "com.hemang.mnemora.widget.ADD_TASK"
         private const val MOVE_MS = 220L
+        private const val SCRIM_FADE_MS = 150L
+
+        /** Set by a start the launcher does not animate (the legacy broadcast): the dim fades in itself. */
+        const val EXTRA_FADE = "fade"
 
         /** The card for the widget showing [view]. A fresh task each time, so a stale draft is never reopened. */
         fun intent(context: Context, view: String, widgetId: Int): Intent =

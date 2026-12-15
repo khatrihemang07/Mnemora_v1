@@ -109,6 +109,12 @@ describe('the Added bar state', () => {
     bar.dropped();
     expect(bar.added()).toBe('show');
   });
+  it('an add that arrives after the card began closing shows nothing', () => {
+    const bar = createAddedBar();
+    bar.shut();
+    expect(bar.added()).toBe('none');
+    expect(bar.up).toBe(false);
+  });
   it('closing resets it', () => {
     const bar = createAddedBar();
     bar.added();

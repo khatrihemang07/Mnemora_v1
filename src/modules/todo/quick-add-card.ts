@@ -80,11 +80,13 @@ export type BarStep = 'show' | 'update' | 'leave' | 'none';
  */
 export function createAddedBar() {
   let phase: 'hidden' | 'up' | 'leaving' = 'hidden';
+  let shut = false;
   return {
     get up() {
       return phase === 'up';
     },
     added(): BarStep {
+      if (shut) return 'none';
       if (phase === 'up') return 'update';
       phase = 'up';
       return 'show';
@@ -96,6 +98,11 @@ export function createAddedBar() {
     },
     dropped() {
       if (phase === 'leaving') phase = 'hidden';
+    },
+    /** The card began to close: a late reply must not lift it or show the bar. */
+    shut() {
+      shut = true;
+      phase = 'hidden';
     },
     closed() {
       phase = 'hidden';

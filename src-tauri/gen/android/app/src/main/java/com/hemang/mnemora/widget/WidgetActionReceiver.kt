@@ -33,7 +33,7 @@ class WidgetActionReceiver : BroadcastReceiver() {
         if (intent.action == ACTION_ADD && Build.VERSION.SDK_INT >= 31) {
             val widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
             val view = intent.getStringExtra(EXTRA_VIEW) ?: return
-            context.startQuietly(QuickAddActivity.intent(context, view, widgetId))
+            context.startQuietly(QuickAddActivity.intent(context, view, widgetId).putExtra(QuickAddActivity.EXTRA_FADE, true))
             return
         }
         if (intent.action != ACTION_ROW) return

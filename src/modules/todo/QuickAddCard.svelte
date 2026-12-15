@@ -1,6 +1,6 @@
 <!--
   QuickAddCard: the phone's Quick add, a compact card docked just above the on-screen keyboard
-  (not a Sheet: it never drags, has no grab pill and no full-height state). A scrim dims the list; a
+  (not a Sheet: it never drags, has a small handle and no full-height state). A scrim dims the list; a
   tap on it, Android Back or a swipe down on the card closes it, each asking first through `canClose`
   when there is a draft. Putting the keyboard away keeps the card: it goes to the bottom of the screen
   with its draft, so the first Back hides the keyboard (Android takes it) and the second closes. After
@@ -59,6 +59,12 @@
 
   // Shown at once: the card is opaque from its first frame and only fades out on close.
   let shown = $state(true);
+  // The dim fades in (it is not the card, which is there at once).
+  let scrimShown = $state(false);
+  $effect(() => {
+    const frame = requestAnimationFrame(() => (scrimShown = true));
+    return () => cancelAnimationFrame(frame);
+  });
   let dragY = $state(0);
   let dragging = $state(false);
   let asking = false;
@@ -80,6 +86,7 @@
     try {
       if (!(await canClose())) return false;
       shown = false;
+      addedBar.shut();
       await new Promise((r) => setTimeout(r, ms()));
       onclose();
       return true;
@@ -104,8 +111,11 @@
 
   /** Lifts the card for the bar under it: what just happened, with Show (which closes the card first). */
   export function announce(message: string, onshow: () => void) {
+    const step = addedBar.added();
+    // A reply that arrives while the card closes must not lift it.
+    if (step === 'none') return;
     added = { message, onshow };
-    if (addedBar.added() === 'update') return;
+    if (step === 'update') return;
     clearTimeout(dropTimer);
     lifted = true;
     barIn = true;
@@ -176,7 +186,7 @@
 <div data-editor-popup class="fixed inset-0 z-50">
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div
-    class="absolute inset-0 bg-scrim transition-opacity ease-out {shown ? 'opacity-100' : 'opacity-0'}"
+    class="absolute inset-0 bg-scrim transition-opacity ease-out {shown && scrimShown ? 'opacity-100' : 'opacity-0'}"
     style:transition-duration="{ms()}ms"
     onclick={() => void requestClose()}
   ></div>
@@ -203,20 +213,20 @@
       <span aria-hidden="true" class="pointer-events-none absolute top-[11px] left-1/2 h-1 w-6 -translate-x-1/2 rounded-full bg-ink/20"></span>
       {@render children(maxHeight)}
     </div>
-    {#if added}
-      <!-- Under the card: lifted with it, it ends where the card's bottom was, above the keyboard. -->
-      <div
-        class="absolute inset-x-0 top-full mt-4 {barIn ? '' : 'pointer-events-none'}"
-        style:opacity={barIn ? 1 : 0}
-        style:transform="scale({barIn ? 1 : BAR.scaleFrom})"
-        style:transition={prefersReducedMotion()
-          ? 'none'
-          : barIn
-            ? `opacity ${BAR.liftMs}ms ${easing}, transform ${BAR.liftMs}ms ${easing}`
-            : `opacity ${BAR.fadeOutMs}ms linear`}
-      >
+    <!-- Always mounted, so even the first bar fades in. Under the card: lifted with it, it ends where the card's bottom was, above the keyboard. -->
+    <div
+      class="absolute inset-x-0 top-full mt-4 {barIn ? '' : 'pointer-events-none'}"
+      style:opacity={barIn ? 1 : 0}
+      style:transform="scale({barIn ? 1 : BAR.scaleFrom})"
+      style:transition={prefersReducedMotion()
+        ? 'none'
+        : barIn
+          ? `opacity ${BAR.liftMs}ms ${easing}, transform ${BAR.liftMs}ms ${easing}`
+          : `opacity ${BAR.fadeOutMs}ms linear`}
+    >
+      {#if added}
         <ActionBar message={added.message} action="Show" onaction={() => added && void show(added.onshow)} />
-      </div>
-    {/if}
+      {/if}
+    </div>
   </div>
 </div>

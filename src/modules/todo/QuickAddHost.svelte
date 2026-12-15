@@ -40,7 +40,7 @@
 {#snippet box(maxHeight: number | null, docked: boolean)}
   <CaptureBox
     bind:this={boxRef}
-    class={docked ? 'px-4 pt-[25px] pb-5 text-[22px] font-content' : 'bg-transparent shadow-none'}
+    class={docked ? 'px-4 pt-[25px] pb-5 text-lead font-content' : 'bg-transparent shadow-none'}
     {docked}
     {maxHeight}
     leaveOnBlur={!docked}

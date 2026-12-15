@@ -1014,10 +1014,10 @@
         }}
       >
         {#if fields.newList}
-          <ListPlus class="size-3.5" />
+          <ListPlus class={docked ? 'size-5' : 'size-3.5'} />
           <span class="max-w-40 truncate">{fields.newList}</span>
         {:else if chosenList}
-          <ListGlyph emoji={chosenList.emoji} class="[&_span]:text-sm [&_svg]:size-3.5" />
+          <ListGlyph emoji={chosenList.emoji} class={docked ? '[&_span]:text-base [&_svg]:size-5' : '[&_span]:text-sm [&_svg]:size-3.5'} />
           <span class="max-w-40 truncate">{chosenList.name}</span>
         {:else}
           <Inbox class={docked ? 'size-5' : 'size-3.5'} />

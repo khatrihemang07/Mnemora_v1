@@ -76,6 +76,8 @@
   --text-2xs: 0.6875rem;
   /* Phone Task sheet rows (When, Priority, Notes, Comments): between text-base and text-lg. */
   --text-md: 1.0625rem;
+  /* The phone Quick add card's title, as the reference sets it. */
+  --text-lead: 1.375rem;
 
   --font-sans: var(--f-ui);
   --font-display: var(--f-display);

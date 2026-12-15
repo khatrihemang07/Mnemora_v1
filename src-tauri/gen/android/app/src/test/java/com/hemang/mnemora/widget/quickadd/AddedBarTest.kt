@@ -61,6 +61,14 @@ class AddedBarTest {
     }
 
     @Test
+    fun `an add that arrives after the card started closing shows nothing`() {
+        val bar = AddedBarState()
+        bar.shut()
+        assertEquals(BarStep.NOTHING, bar.added())
+        assertEquals(false, bar.isUp)
+    }
+
+    @Test
     fun `the lift is the bar and its gap, matching the reference`() {
         assertEquals(48, BarMotion.BAR_DP)
         assertEquals(16, BarMotion.GAP_DP)

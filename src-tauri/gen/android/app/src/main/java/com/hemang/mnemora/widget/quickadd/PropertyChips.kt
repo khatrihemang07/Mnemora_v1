@@ -90,7 +90,7 @@ class PropertyChips(
         list.contentDescription = "List: ${reading.listLabel}. Choose a List"
         val dated = fields.date != null || fields.time != null
         paint(date, CardRules.dateLabel(fields, reading.whenLabel), if (fields.hasRepeat) R.drawable.qa_repeat else R.drawable.qa_calendar, palette.todo.takeIf { dated })
-        date.contentDescription = "When: ${reading.whenLabel}"
+        date.contentDescription = "When: ${CardRules.dateLabel(fields, reading.whenLabel)}"
         val p = fields.priority
         val hue = when (p) {
             1 -> palette.danger

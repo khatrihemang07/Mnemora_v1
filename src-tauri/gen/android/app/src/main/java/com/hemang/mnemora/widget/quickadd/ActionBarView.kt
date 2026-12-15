@@ -53,8 +53,10 @@ class ActionBarView(private val ui: Ui) : FrameLayout(ui.context) {
     /** Fades and scales in over the card's lift. */
     fun appear() {
         anim?.cancel()
+        // Gone, it starts from nothing: from a fresh view's alpha of 1 it would pop in.
+        val from = if (visibility == View.VISIBLE) alpha else 0f
+        set(from)
         visibility = View.VISIBLE
-        val from = alpha.takeIf { it > 0f } ?: 0f
         anim = ValueAnimator.ofFloat(from, 1f).apply {
             duration = BarMotion.FADE_IN_MS
             interpolator = Ui.fastOutSlowIn()

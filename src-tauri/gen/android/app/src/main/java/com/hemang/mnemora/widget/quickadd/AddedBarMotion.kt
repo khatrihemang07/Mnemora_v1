@@ -35,11 +35,12 @@ class AddedBarState {
     private enum class Phase { HIDDEN, UP, LEAVING }
 
     private var phase = Phase.HIDDEN
+    private var shut = false
 
     val isUp: Boolean get() = phase == Phase.UP
 
     /** A Task was added. */
-    fun added(): BarStep = when (phase) {
+    fun added(): BarStep = if (shut) BarStep.NOTHING else when (phase) {
         Phase.UP -> BarStep.UPDATE_TEXT
         Phase.HIDDEN, Phase.LEAVING -> BarStep.SHOW.also { phase = Phase.UP }
     }
@@ -50,6 +51,12 @@ class AddedBarState {
     /** The card has dropped back. */
     fun dropped() {
         if (phase == Phase.LEAVING) phase = Phase.HIDDEN
+    }
+
+    /** The card began to close: a late reply must not lift it or show the bar. */
+    fun shut() {
+        shut = true
+        phase = Phase.HIDDEN
     }
 
     /** The card closed or hid: nothing is left to animate. */
