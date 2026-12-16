@@ -253,6 +253,22 @@ _Avoid_: Prompt, template, digest
 An Entry or Task that an answer rests on, shown so the person can check it.
 _Avoid_: Citation, reference
 
+**Reflection**:
+The AI's kept account of one finished Day, Week or Month: how it went, judged mainly from what was written and what was finished, with what slipped and the threads that keep coming back. A Day is finished at 01:00 the next morning. It is made by itself as soon as it can be, and rewritten when something dated in its period changes later. It reads what the Journal and Tasks are now; Activity only tells it how they got there.
+_Avoid_: Summary, recap, report, digest
+
+**Next**:
+The closing part of a Reflection that looks forward: Intentions still open, Slipping Tasks and what is due, and what understanding the period suggests: a thread to move on, a note on how the person is, a question they raised, a win to keep going. An item can be dismissed. The Next of yesterday's Reflection is what the person sees first the following day.
+_Avoid_: Brief, plan, agenda
+
+**Intention**:
+Something an Entry says the person means to do, which no Task records. It stays in Next until it looks done or for three days, then is named once in the Week's Reflection as possibly dropped.
+_Avoid_: Commitment, implicit task
+
+**Slipping**:
+A Task whose Due date was pushed later at least twice, or that has been Overdue for three days or more. Clearing many Due dates at once is triage, not slipping.
+_Avoid_: Avoided, stale
+
 **Branch**:
 An alternative line of a Conversation that starts at an earlier question or answer and is kept beside the original.
 _Avoid_: Fork, version
