@@ -186,6 +186,8 @@ mod ai_fixture;
 #[cfg(test)]
 mod ai_fixture_tests;
 #[cfg(test)]
+mod ai_followup_citation_tests;
+#[cfg(test)]
 mod ai_life_fixture_tests;
 #[cfg(test)]
 mod ai_provider_tests;

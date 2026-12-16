@@ -154,6 +154,14 @@ pub fn execute(
             return fail_unexpected(emit, &error);
         }
     };
+    // What Tools returned earlier on this branch may be cited too, and shown as Sources.
+    let earlier = match earlier_items(db, question_id) {
+        Ok(items) => items,
+        Err(error) => {
+            handles.steering.close();
+            return fail_unexpected(emit, &error);
+        }
+    };
     let native = provider.tool_protocol() != ToolProtocol::None;
     let mut toolbox = Toolbox::new(
         db,
@@ -169,6 +177,9 @@ pub fn execute(
             question_id: question_id.to_owned(),
         },
     );
+    for source in &earlier {
+        toolbox.remember(source.clone());
+    }
     // The first Step may be retried once, but only when Tools are offered (see `prompt::wants_retry`).
     let available = toolbox.available();
     let question = ask.text.clone();
@@ -186,7 +197,10 @@ pub fn execute(
         ask,
         provider: &*provider,
         parent: question_id.to_owned(),
-        cited: HashMap::new(),
+        cited: earlier
+            .into_iter()
+            .map(|source| (source.id.clone(), source))
+            .collect(),
         broken: false,
         steering: handles.steering,
         held: None,
@@ -311,6 +325,7 @@ impl Recorder<'_> {
                     is_error: reply.is_error,
                     observation_id: reply.observation,
                     summary: reply.summary.clone(),
+                    items: reply.cited.iter().map(source_of).collect(),
                 };
                 self.save(EntryKind::ToolResult, &payload, emit);
                 emit(RunEvent::ToolEnded {
@@ -396,7 +411,7 @@ fn record_entry(
     }
 }
 
-/// The Sources of an answer: the items it cites that a Tool returned in this Run.
+/// The Sources of an answer: the items it cites that a Tool returned in this Run or earlier on its branch.
 fn cited_sources(text: &str, listed: &[String], cited: &HashMap<String, Source>) -> Vec<Source> {
     let mut ids = cited_ids(text);
     for id in listed {
@@ -405,6 +420,11 @@ fn cited_sources(text: &str, listed: &[String], cited: &HashMap<String, Source>)
         }
     }
     ids.iter().filter_map(|id| cited.get(id).cloned()).collect()
+}
+
+/// The items Tools returned on the branch that ends at `question_id`, read under the lock.
+fn earlier_items(db: &Mutex<Connection>, question_id: &str) -> AppResult<Vec<Source>> {
+    store::branch_items(&lock(db), question_id)
 }
 
 /// The branch that ends at `question_id`, read under the lock.

@@ -1212,7 +1212,7 @@ provider: string;
 model: string; 
 /**  The Tool calls this Step made, in order. */
 calls: CallRecord[]; 
-/**  The Entries and Tasks the answer cites, which a Tool returned in this Run. */
+/**  The Entries and Tasks the answer cites, which a Tool returned in this Run or earlier on its branch. */
 sources: Source[]; 
 /**  Why the answer may be incomplete, when the Run stopped early (steps or repeated lookups). */
 budget_note: string | null } | 
@@ -1231,7 +1231,9 @@ is_error: boolean;
 /**  The observation id this result is known by in the Run ("e1"). */
 observation_id: string; 
 /**  The plain line the activity shows for it. */
-summary: string } | 
+summary: string; 
+/**  The Entries and Tasks it returned, so a later Run on this branch may cite them. */
+items?: Source[] } | 
 /**  A correction the Model was sent, such as a citation no Tool returned. */
 { kind: "correction"; 
 /**  What the Model was told. */
