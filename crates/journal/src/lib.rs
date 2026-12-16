@@ -4,6 +4,7 @@
 #![forbid(unsafe_code)]
 
 mod activity;
+mod digest;
 mod entry;
 mod error;
 mod migrations;
@@ -19,6 +20,7 @@ mod upgrade;
 use mnemora_core::activity::Describer;
 use mnemora_core::db::migrate::MigrationReport;
 use mnemora_core::device::DeviceStore;
+use mnemora_core::digest::Digester;
 use mnemora_core::error::AppResult;
 use mnemora_core::module::Module;
 use mnemora_core::settings::{SettingsRegistry, validate};
@@ -83,6 +85,10 @@ impl Module for JournalModule {
 
     fn tools(&self) -> Vec<Box<dyn Tool>> {
         tools::all()
+    }
+
+    fn digest(&self) -> Option<Box<dyn Digester>> {
+        Some(Box::new(digest::JournalDigest))
     }
 
     fn apply_remote(&self, conn: &Connection, change: &RemoteChange<'_>) -> AppResult<Applied> {

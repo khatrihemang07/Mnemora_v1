@@ -75,7 +75,7 @@ fn a_sandbox_folder_inside_production_is_refused_and_the_default_is_not() {
 }
 
 #[test]
-fn the_before_variant_offers_six_tools_and_the_after_variant_all_seven() {
+fn the_before_variant_offers_six_tools_and_the_after_variant_all_eight() {
     let dir = tempfile::tempdir().unwrap();
     let conn = migrated(&dir);
     let before = ai_qa::toolset_for(Variant::Before.off(), full_toolset(&conn));
@@ -95,6 +95,7 @@ fn the_before_variant_offers_six_tools_and_the_after_variant_all_seven() {
         sorted_names(&after),
         [
             "activity",
+            "digest",
             "journal_list",
             "journal_read",
             "journal_search",

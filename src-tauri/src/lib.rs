@@ -181,6 +181,8 @@ mod ai_catchup_tests;
 mod ai_comment_hints_tests;
 #[cfg(test)]
 mod ai_conversations_tests;
+#[cfg(test)]
+mod ai_digest_tests;
 #[cfg(any(test, feature = "seed"))]
 mod ai_fixture;
 #[cfg(test)]

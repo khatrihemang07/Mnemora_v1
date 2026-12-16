@@ -11,6 +11,7 @@ mod comment;
 mod comment_repo;
 mod comment_service;
 mod comment_sync;
+mod digest;
 mod error;
 mod history;
 mod list;
@@ -50,6 +51,7 @@ mod widget_text;
 use mnemora_core::activity::Describer;
 use mnemora_core::db::migrate::MigrationReport;
 use mnemora_core::device::DeviceStore;
+use mnemora_core::digest::Digester;
 use mnemora_core::error::AppResult;
 use mnemora_core::module::Module;
 use mnemora_core::settings::{SettingsRegistry, validate};
@@ -150,6 +152,10 @@ impl Module for TodoModule {
 
     fn activity(&self) -> Option<Box<dyn Describer>> {
         Some(Box::new(activity::TodoActivity))
+    }
+
+    fn digest(&self) -> Option<Box<dyn Digester>> {
+        Some(Box::new(digest::TodoDigest))
     }
 
     fn holdings(&self, conn: &Connection) -> AppResult<Holdings> {

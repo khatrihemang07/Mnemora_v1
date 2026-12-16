@@ -7,6 +7,7 @@ use serde_json::json;
 use crate::activity::{Describer, Lender};
 use crate::db::migrate::MigrationReport;
 use crate::device::DeviceStore;
+use crate::digest::Digester;
 use crate::error::{AppError, AppResult, ErrorCode};
 use crate::settings::{SettingsRegistry, validate};
 use crate::syncable::{Applied, Holdings, RemoteChange, Settled, SyncEntity};
@@ -76,6 +77,13 @@ pub trait Module: Send + Sync {
     /// How this Module's change-log records read as Activity. None by default: a Module that has
     /// none adds nothing to the Activity page.
     fn activity(&self) -> Option<Box<dyn Describer>> {
+        None
+    }
+
+    /// How this Module describes a period for the `digest` Tool and the Reflections: its own section
+    /// of what it holds now, with the Activity that explains it. None by default. The AI Module
+    /// offers the Tool while at least one Module that is on has one (ADR 0002).
+    fn digest(&self) -> Option<Box<dyn Digester>> {
         None
     }
 

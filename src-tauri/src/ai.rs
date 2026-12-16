@@ -13,6 +13,7 @@ use mnemora_ai::{
 };
 use mnemora_core::activity::tool::ActivityTool;
 use mnemora_core::db::physical_now;
+use mnemora_core::digest::tool::DigestTool;
 use mnemora_core::error::{AppError, ErrorCode};
 use mnemora_core::tool::{Tool, is_enabled};
 use mnemora_core::util::new_id;
@@ -682,12 +683,17 @@ pub(crate) fn offered_tools_in(
     let opted_in = preference_list(conn, "enabled_optional_modules")?;
     let mut tools: Vec<Box<dyn Tool>> = Vec::new();
     let mut off = Vec::new();
+    let mut digesters = Vec::new();
     for module in modules {
         if is_enabled(module.as_ref(), &disabled, &opted_in) {
             tools.extend(module.tools());
+            digesters.extend(module.digest());
         } else if !module.tools().is_empty() {
             off.push(capitalised(module.id()));
         }
+    }
+    if !digesters.is_empty() {
+        tools.push(Box::new(DigestTool::new(digesters)));
     }
     tools.push(Box::new(ActivityTool));
     Ok(mnemora_ai::Toolset {

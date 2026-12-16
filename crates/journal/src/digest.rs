@@ -1,0 +1,336 @@
+//! The Journal's section of a Digest (ADR 0002): every live Entry whose Page date is in the
+//! period, in full, so the Model reads what was written. A deleted Entry is simply not there.
+//! A long period stays within the room it is given: every Entry first takes its short form, then
+//! the most recent ones are given back their full text while room is left.
+
+use mnemora_core::activity::text::preview;
+use mnemora_core::activity::tool::weekday_of;
+use mnemora_core::digest::{DigestCx, Digester, Section};
+use mnemora_core::error::AppResult;
+use mnemora_core::local_time;
+use mnemora_core::tool::Item;
+use rusqlite::Connection;
+use serde_json::{Value, json};
+
+use crate::MODULE_ID;
+
+/// Characters of an Entry that is shown cut.
+pub(crate) const CUT_CHARS: usize = 300;
+/// Characters of an Entry's text a cited item is labelled with.
+const TITLE_CHARS: usize = 80;
+/// Bytes kept for the section's own frame (counts and keys).
+const FRAME_BYTES: usize = 256;
+
+/// The Journal's Digester.
+pub(crate) struct JournalDigest;
+
+struct Entry {
+    id: String,
+    page_date: String,
+    written_at: i64,
+    word_count: i64,
+    body: String,
+}
+
+impl Entry {
+    fn json(&self, zone: &str, text: &str, cut: bool) -> Value {
+        let mut out = json!({
+            "id": self.id,
+            "date": self.page_date,
+            "weekday": weekday_of(&self.page_date),
+            "written": local_time::clock(self.written_at, zone),
+            "words": self.word_count,
+            "text": text,
+        });
+        // Written after midnight onto the day before, or moved to another Page.
+        if let Some(day) = local_time::day(self.written_at, zone)
+            && day != self.page_date
+        {
+            out["written_on"] = json!(day);
+        }
+        if cut {
+            out["cut"] = json!(true);
+        }
+        out
+    }
+
+    fn item(&self) -> Item {
+        Item {
+            id: self.id.clone(),
+            module: MODULE_ID,
+            title: preview(&self.body, TITLE_CHARS),
+            date: Some(self.page_date.clone()),
+        }
+    }
+
+    /// The first [`CUT_CHARS`] characters, with "…" when something was left out.
+    fn short(&self) -> (String, bool) {
+        if self.body.chars().count() <= CUT_CHARS {
+            return (self.body.clone(), false);
+        }
+        let kept: String = self.body.chars().take(CUT_CHARS).collect();
+        (format!("{}…", kept.trim_end()), true)
+    }
+}
+
+fn size_of(value: &Value) -> usize {
+    value.to_string().len() + 1
+}
+
+impl Digester for JournalDigest {
+    fn module(&self) -> &'static str {
+        MODULE_ID
+    }
+
+    fn greedy(&self) -> bool {
+        true
+    }
+
+    fn section(&self, conn: &Connection, cx: &DigestCx<'_>) -> AppResult<Section> {
+        let zone = cx.period.zone.as_str();
+        let mut stmt = conn.prepare(
+            "SELECT id, page_date, written_at, word_count, body FROM journal_entries
+             WHERE deleted_at IS NULL AND page_date BETWEEN ?1 AND ?2
+             ORDER BY page_date, written_at, id",
+        )?;
+        let entries = stmt
+            .query_map([&cx.period.from, &cx.period.to], |r| {
+                Ok(Entry {
+                    id: r.get(0)?,
+                    page_date: r.get(1)?,
+                    written_at: r.get(2)?,
+                    word_count: r.get(3)?,
+                    body: r.get(4)?,
+                })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+
+        // Short form first: every Entry that fits takes it, newest Entries first when they do not.
+        let short: Vec<(String, bool)> = entries.iter().map(Entry::short).collect();
+        let short_json: Vec<Value> = entries
+            .iter()
+            .zip(&short)
+            .map(|(e, (text, cut))| e.json(zone, text, *cut))
+            .collect();
+        let mut room = cx.room.saturating_sub(FRAME_BYTES);
+        let mut kept = vec![false; entries.len()];
+        for at in (0..entries.len()).rev() {
+            let size = size_of(&short_json[at]);
+            if size > room {
+                break;
+            }
+            room -= size;
+            kept[at] = true;
+        }
+        // Then full text, most recent first, while room is left; one that does not fit is skipped
+        // so a shorter, older one still may.
+        let mut full = vec![false; entries.len()];
+        for at in (0..entries.len()).rev() {
+            if !kept[at] || !short[at].1 {
+                continue;
+            }
+            let whole = size_of(&entries[at].json(zone, &entries[at].body, false));
+            let extra = whole.saturating_sub(size_of(&short_json[at]));
+            if extra <= room {
+                room -= extra;
+                full[at] = true;
+            }
+        }
+
+        let mut shown = Vec::new();
+        let mut items = Vec::new();
+        let mut cut_count = 0;
+        for (at, entry) in entries.iter().enumerate() {
+            if !kept[at] {
+                continue;
+            }
+            shown.push(if full[at] {
+                entry.json(zone, &entry.body, false)
+            } else {
+                if short[at].1 {
+                    cut_count += 1;
+                }
+                short_json[at].clone()
+            });
+            items.push(entry.item());
+        }
+
+        let mut notes = Vec::new();
+        if cut_count > 0 {
+            notes.push(format!(
+                "{cut_count} Entries are shown cut to their first {CUT_CHARS} characters (cut: true); read one in full with journal_read and its id."
+            ));
+        }
+        let dropped = kept.iter().filter(|k| !**k).count();
+        if dropped > 0 {
+            let first = entries.first().map_or("", |e| e.page_date.as_str());
+            let last_dropped = entries
+                .iter()
+                .zip(&kept)
+                .rfind(|(_, k)| !**k)
+                .map_or("", |(e, _)| e.page_date.as_str());
+            notes.push(format!(
+                "{dropped} older Entries ({first} to {last_dropped}) are not listed: there is no room. Ask for a shorter period, or use journal_list."
+            ));
+        }
+        Ok(Section {
+            body: json!({ "entries": shown, "total": entries.len() }),
+            items,
+            notes,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use mnemora_core::activity::Activity;
+    use mnemora_core::db::{self, migrate};
+    use mnemora_core::digest::Period;
+    use mnemora_core::module::CoreModule;
+
+    use super::*;
+    use crate::{JournalModule, NewEntry, create_entry, delete_entry};
+
+    fn migrated() -> Connection {
+        let dir = tempfile::tempdir().unwrap();
+        let mut conn = db::open_in_memory().unwrap();
+        migrate::run(&mut conn, &[&CoreModule, &JournalModule], dir.path()).unwrap();
+        conn
+    }
+
+    /// Writes an Entry on `date` at `hour`:00 UTC.
+    fn write(conn: &mut Connection, date: &str, hour: i64, text: &str) -> String {
+        let entry = create_entry(
+            conn,
+            NewEntry {
+                page_date: date.into(),
+                text: text.into(),
+                written_tz: "UTC".into(),
+                written_offset_min: 0,
+                session_id: format!("s-{date}-{hour}-{}", text.len()),
+            },
+        )
+        .unwrap();
+        let ms = local_time::day_start(date, "UTC").unwrap() + hour * 3_600_000;
+        conn.execute(
+            "UPDATE journal_entries SET written_at = ?1 WHERE id = ?2",
+            rusqlite::params![ms, entry.id],
+        )
+        .unwrap();
+        entry.id
+    }
+
+    fn section(conn: &Connection, from: &str, to: &str, room: usize) -> Section {
+        let period = Period::new(from, to, "UTC").unwrap();
+        let activity = Activity::new(Vec::new());
+        JournalDigest
+            .section(
+                conn,
+                &DigestCx {
+                    period: &period,
+                    activity: &activity,
+                    room,
+                },
+            )
+            .unwrap()
+    }
+
+    fn texts(section: &Section) -> Vec<String> {
+        section.body["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| e["text"].as_str().unwrap().to_owned())
+            .collect()
+    }
+
+    #[test]
+    fn a_deleted_entry_is_absent_and_the_rest_are_in_full_with_their_facts_in_page_order() {
+        let mut conn = migrated();
+        let later = write(&mut conn, "2026-10-21", 9, "Second page, morning.");
+        let long = "word ".repeat(200);
+        let first = write(&mut conn, "2026-10-20", 22, &long);
+        let early = write(&mut conn, "2026-10-20", 8, "First thing.");
+        let gone = write(&mut conn, "2026-10-20", 12, "asdf");
+        write(&mut conn, "2026-10-19", 12, "Before the period");
+        delete_entry(&mut conn, &gone).unwrap();
+
+        let s = section(&conn, "2026-10-20", "2026-10-21", 100_000);
+        assert_eq!(s.body["total"], 3);
+        assert_eq!(
+            texts(&s),
+            ["First thing.", long.as_str(), "Second page, morning."]
+        );
+        let entries = s.body["entries"].as_array().unwrap();
+        assert_eq!(entries[0]["id"], early.as_str());
+        assert_eq!(entries[1]["id"], first.as_str());
+        assert_eq!(entries[2]["id"], later.as_str());
+        assert_eq!(entries[0]["date"], "2026-10-20");
+        assert_eq!(entries[0]["weekday"], "Tue");
+        assert_eq!(entries[0]["written"], "08:00");
+        assert_eq!(entries[1]["words"], 200);
+        assert!(entries[1].get("cut").is_none());
+        assert!(s.notes.is_empty());
+        let ids: Vec<_> = s.items.iter().map(|i| i.id.as_str()).collect();
+        assert_eq!(ids, [early.as_str(), first.as_str(), later.as_str()]);
+        assert!(!ids.contains(&gone.as_str()));
+    }
+
+    #[test]
+    fn an_entry_written_after_midnight_says_which_day_it_was_written_on() {
+        let mut conn = migrated();
+        let id = write(&mut conn, "2026-10-20", 25, "up late");
+        let s = section(&conn, "2026-10-20", "2026-10-20", 100_000);
+        let entry = &s.body["entries"][0];
+        assert_eq!(entry["id"], id.as_str());
+        assert_eq!(entry["written"], "01:00");
+        assert_eq!(entry["written_on"], "2026-10-21");
+    }
+
+    #[test]
+    fn over_budget_the_recent_entries_keep_their_full_text_and_the_rest_are_cut_and_marked() {
+        let mut conn = migrated();
+        let big = |c: char| c.to_string().repeat(2_000);
+        let oldest = write(&mut conn, "2026-10-20", 9, &big('a'));
+        write(&mut conn, "2026-10-21", 9, &big('b'));
+        let newest = write(&mut conn, "2026-10-22", 9, &big('c'));
+
+        // Room for one full Entry and two short ones.
+        let s = section(&conn, "2026-10-20", "2026-10-22", 3_400);
+        let entries = s.body["entries"].as_array().unwrap();
+        assert_eq!(entries.len(), 3);
+        assert_eq!(entries[2]["text"].as_str().unwrap().len(), 2_000);
+        assert!(entries[2].get("cut").is_none());
+        for cut in &entries[..2] {
+            assert_eq!(cut["cut"], true);
+            assert!(cut["text"].as_str().unwrap().ends_with('…'));
+            assert!(cut["text"].as_str().unwrap().chars().count() <= CUT_CHARS + 1);
+        }
+        assert_eq!(entries[0]["id"], oldest.as_str());
+        assert_eq!(entries[2]["id"], newest.as_str());
+        assert!(
+            s.notes[0].contains("2 Entries are shown cut") && s.notes[0].contains("journal_read")
+        );
+        assert!(s.body.to_string().len() <= 3_400);
+        assert_eq!(
+            s.items.len(),
+            3,
+            "every shown Entry can be cited, cut or not"
+        );
+    }
+
+    #[test]
+    fn with_no_room_for_all_the_oldest_entries_are_left_out_and_said_so() {
+        let mut conn = migrated();
+        for day in 10..20 {
+            write(&mut conn, &format!("2026-10-{day}"), 9, &"x".repeat(400));
+        }
+        let s = section(&conn, "2026-10-10", "2026-10-19", 2_000);
+        let shown = s.body["entries"].as_array().unwrap();
+        assert!(shown.len() < 10 && !shown.is_empty());
+        assert_eq!(s.body["total"], 10);
+        assert_eq!(shown.last().unwrap()["date"], "2026-10-19");
+        assert!(s.notes.iter().any(|n| n.contains("older Entries")));
+        assert!(s.body.to_string().len() <= 2_000);
+    }
+}

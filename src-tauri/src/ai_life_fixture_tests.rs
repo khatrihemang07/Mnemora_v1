@@ -329,3 +329,116 @@ fn the_life_fixture_seeds_a_sandbox_that_reads_back_as_seeded_and_twice_changes_
     };
     assert!(ai_seed::seed_at(&paths, &production, NOW, ZONE, skip).is_err());
 }
+
+/// The digest of the fixture's three weeks, read through a Run's `digest` Tool.
+fn life_digest(app: &TestApp, from: &str, to: &str) -> serde_json::Value {
+    use crate::ai_digest_tests::body;
+    use crate::ai_tools_tests::tool_results_in;
+    use mnemora_harness::scripted::Reply;
+
+    let args = format!(r#"{{"from":"{from}","to":"{to}"}}"#);
+    let results = tool_results_in(
+        app,
+        ZONE,
+        vec![Reply::calls(&[("digest", &args)]), Reply::text(&["Done."])],
+    );
+    body(&results[0])
+}
+
+#[test]
+fn the_digest_of_the_planted_days_weighs_what_the_answer_key_plants() {
+    let (app, ids) = loaded();
+    let digest = life_digest(&app, &days_before_today(21), TODAY);
+    let todo = &digest["todo"];
+    let slipping = todo["slipping"].as_array().unwrap();
+    let find = |key: &str| slipping.iter().find(|t| t["id"] == ids.id(key));
+
+    // The cover letter: three pushes, not Overdue (its date is tomorrow).
+    let cover = find("cover_letter").unwrap_or_else(|| panic!("{slipping:?}"));
+    assert_eq!(cover["pushed_later"], 3);
+    assert!(cover.get("overdue_days").is_none());
+    // The parcel: never pushed, Overdue five days at the end of the period (today).
+    let parcel = find("parcel").unwrap_or_else(|| panic!("{slipping:?}"));
+    assert_eq!(parcel["overdue_days"], 5);
+    assert!(parcel.get("pushed_later").is_none());
+    // Nothing else slips: a single push (glasses) and the rollover (b1..b4) are not enough.
+    assert_eq!(slipping.len(), 2, "{slipping:?}");
+
+    // The eye test waited about three weeks and was finally done.
+    let eye = todo["finished"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["id"] == ids.id("eye_test"))
+        .unwrap_or_else(|| panic!("{}", todo["finished"]));
+    assert!(eye["days_waited"].as_i64().unwrap() >= 14, "{eye}");
+    assert_eq!(eye["status"], "done");
+    assert_eq!(eye["comments_in_period"], 1);
+
+    // The five cleared dates and the four-Task rollover are one line each, not moves.
+    let lines: Vec<&str> = todo["triage"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["line"].as_str().unwrap())
+        .collect();
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.starts_with("cleared due dates of 5 Tasks: ")),
+        "{lines:?}"
+    );
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.starts_with("rolled 4 Tasks to next day: ")),
+        "{lines:?}"
+    );
+
+    // Tasks created and done within a minute are marked low.
+    let low: Vec<_> = todo["finished"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|t| t["low_significance"] == true)
+        .collect();
+    assert!(low.len() >= 4, "{low:?}");
+}
+
+#[test]
+fn the_digest_of_the_planted_days_holds_the_live_entries_in_full_and_not_the_throwaways() {
+    let (app, ids) = loaded();
+    let digest = life_digest(&app, &days_before_today(21), TODAY);
+    let entries = digest["journal"]["entries"].as_array().unwrap();
+    assert_eq!(
+        entries.len(),
+        39,
+        "every live Entry, none of the three throwaways"
+    );
+    assert!(digest["notes"].is_null(), "{}", digest["notes"]);
+    for key in ["t1", "t2", "t3"] {
+        assert!(
+            entries.iter().all(|e| e["id"] != ids.id(key)),
+            "{key} is listed"
+        );
+    }
+    for throwaway in ["a", "asdf", "test"] {
+        assert!(
+            entries.iter().all(|e| e["text"] != throwaway),
+            "{throwaway:?} is listed"
+        );
+    }
+    // Full text: the Entry that holds the Priya Intention is read whole.
+    assert!(
+        entries
+            .iter()
+            .any(|e| e["text"].as_str().unwrap().contains("need to email Priya")),
+        "an Intention is missing"
+    );
+    let dates: Vec<&str> = entries
+        .iter()
+        .map(|e| e["date"].as_str().unwrap())
+        .collect();
+    assert!(dates.windows(2).all(|w| w[0] <= w[1]), "not in Page order");
+}
