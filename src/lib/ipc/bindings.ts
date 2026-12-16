@@ -145,6 +145,59 @@ export const commands = {
 	aiSavedRestore: (id: string, undo: boolean | null) => typedError<null, AppError>(__TAURI_INVOKE("ai_saved_restore", { id, undo })),
 	/**  Puts a Saved question between two neighbours the screen showed (either may be none). */
 	aiSavedReorder: (id: string, afterId: string | null, beforeId: string | null) => typedError<null, AppError>(__TAURI_INVOKE("ai_saved_reorder", { id, afterId, beforeId })),
+	/**  One page of the Reflections of a kind, newest period first. */
+	aiReflectionList: (kind: ReflectionKind, offset: number, limit: number) => typedError<ReflectionPage, AppError>(__TAURI_INVOKE("ai_reflection_list", { kind, offset, limit })),
+	/**  The Reflection of a period (its kind and first day, `YYYY-MM-DD`), or none when not made yet. */
+	aiReflectionGet: (kind: ReflectionKind, startDate: string) => typedError<{
+	/**  Derived from the kind and start date, so two devices that make a period meet in one row. */
+	id: string,
+	/**  The span. */
+	kind: ReflectionKind,
+	/**  Its first day, `YYYY-MM-DD`. */
+	start_date: string,
+	/**  Its last day, `YYYY-MM-DD`. */
+	end_date: string,
+	/**  One sentence. */
+	verdict: string,
+	/**  Markdown, two to four short paragraphs. */
+	body: string,
+	/**  What comes next, as the Reflection made it (dismissals are not applied). */
+	next: NextItem[],
+	/**  The Entries and Tasks it read. */
+	sources: Source[],
+	/**  When it was made, in milliseconds (a number for TypeScript). */
+	made_at: number | null,
+	/**  The Provider that made it, by name. */
+	provider_name: string,
+	/**  The Model that made it. */
+	model: string,
+	/**
+	 *  The newest Activity time it was made from, in milliseconds: a later change in the period
+	 *  makes it stale. None when the engine did not say.
+	 */
+	made_from: number | null,
+} | null, AppError>(__TAURI_INVOKE("ai_reflection_get", { kind, startDate })),
+	/**
+	 *  What Home shows: the open Next of the newest Day Reflection before `today`, or none when no Day
+	 *  has been reflected on yet.
+	 */
+	aiReflectionNext: (today: string) => typedError<{
+	/**  The Day Reflection it comes from. */
+	reflection_id: string,
+	/**  Its day, `YYYY-MM-DD`. */
+	date: string,
+	/**
+	 *  Whether it is yesterday's. When it is not, yesterday's is not made yet and this is the
+	 *  previous one.
+	 */
+	current: boolean,
+	/**  The items still open, in the order the Reflection gave them. */
+	items: NextItem[],
+} | null, AppError>(__TAURI_INVOKE("ai_reflection_next", { today })),
+	/**  Dismisses a Next item by its key. It stays dismissed when its Reflection is made again. */
+	aiNextDismiss: (key: string, today: string) => typedError<null, AppError>(__TAURI_INVOKE("ai_next_dismiss", { key, today })),
+	/**  Takes a dismissal back, so the Next item shows again (Undo). */
+	aiNextUndismiss: (key: string, undo: boolean | null) => typedError<null, AppError>(__TAURI_INVOKE("ai_next_undismiss", { key, undo })),
 	/**  Deletes an Entry. It can be restored at any time. */
 	journalEntryDelete: (id: string) => typedError<null, AppError>(__TAURI_INVOKE("journal_entry_delete", { id })),
 	/**  Brings a deleted Entry back to its place on its Page. */
@@ -1644,6 +1697,43 @@ export type NewWhen = {
 	local: LocalNow,
 };
 
+/**
+ *  One thing in a Reflection's Next. Its `key` is stable across Reflections, so a dismissal
+ *  outlives the Reflection being made again.
+ */
+export type NextItem = {
+	/**
+	 *  What a dismissal is keyed by: the kind and the source id, or the kind and the line
+	 *  normalised when there is no source. The store sets it; whatever a caller sends is replaced.
+	 */
+	key?: string,
+	/**  What it asks. */
+	kind: NextKind,
+	/**  The one line the person reads. */
+	line: string,
+	/**  The Entry or Task it is about, when it is about one. */
+	source_id?: string | null,
+	/**  The Module of that Entry or Task. */
+	source_module?: string | null,
+};
+
+/**  What a Next item asks of the person. */
+export type NextKind = 
+/**  Something the person meant to do. */
+"intention" | 
+/**  Something slipping. */
+"slipping" | 
+/**  Something due. */
+"due" | 
+/**  A thread worth following up. */
+"thread" | 
+/**  Something about how the person is doing. */
+"wellbeing" | 
+/**  A question to think about. */
+"question" | 
+/**  A win to keep going. */
+"win";
+
 /**  Which device has the older data, when two cannot pair because their data versions differ. */
 export type Older = 
 /**  This device: it must be updated. */
@@ -2042,6 +2132,69 @@ export type QuickEdit = {
 	priority: number,
 	/**  The List, or none for the Inbox. */
 	list_id: string | null,
+};
+
+/**  A kept account of one finished Day, Week or Month. */
+export type Reflection = {
+	/**  Derived from the kind and start date, so two devices that make a period meet in one row. */
+	id: string,
+	/**  The span. */
+	kind: ReflectionKind,
+	/**  Its first day, `YYYY-MM-DD`. */
+	start_date: string,
+	/**  Its last day, `YYYY-MM-DD`. */
+	end_date: string,
+	/**  One sentence. */
+	verdict: string,
+	/**  Markdown, two to four short paragraphs. */
+	body: string,
+	/**  What comes next, as the Reflection made it (dismissals are not applied). */
+	next: NextItem[],
+	/**  The Entries and Tasks it read. */
+	sources: Source[],
+	/**  When it was made, in milliseconds (a number for TypeScript). */
+	made_at: number | null,
+	/**  The Provider that made it, by name. */
+	provider_name: string,
+	/**  The Model that made it. */
+	model: string,
+	/**
+	 *  The newest Activity time it was made from, in milliseconds: a later change in the period
+	 *  makes it stale. None when the engine did not say.
+	 */
+	made_from: number | null,
+};
+
+/**  The span a Reflection covers. */
+export type ReflectionKind = 
+/**  One Day. */
+"day" | 
+/**  One Week, from the week-start setting. */
+"week" | 
+/**  One calendar Month. */
+"month";
+
+/**  The Next of the latest finished Day, minus what the person dismissed. */
+export type ReflectionNext = {
+	/**  The Day Reflection it comes from. */
+	reflection_id: string,
+	/**  Its day, `YYYY-MM-DD`. */
+	date: string,
+	/**
+	 *  Whether it is yesterday's. When it is not, yesterday's is not made yet and this is the
+	 *  previous one.
+	 */
+	current: boolean,
+	/**  The items still open, in the order the Reflection gave them. */
+	items: NextItem[],
+};
+
+/**  One page of Reflections of a kind, newest period first. */
+export type ReflectionPage = {
+	/**  The Reflections on this page. */
+	items: Reflection[],
+	/**  Whether another page follows. */
+	more: boolean,
 };
 
 /**  A Repeat as it crosses IPC and is stored in the Task's columns. */

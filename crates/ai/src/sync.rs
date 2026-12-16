@@ -17,8 +17,17 @@ pub const CONVERSATION: &str = "ai_conversation";
 pub const ENTRY: &str = "ai_entry";
 /// The change-log entity of a Saved question.
 pub const SAVED: &str = "ai_saved_question";
+/// The change-log entity of a Reflection.
+pub const REFLECTION: &str = "ai_reflection";
+/// The change-log entity of a dismissed Next item.
+pub const DISMISSAL: &str = "ai_next_dismissal";
 
 const PROVIDER: &str = "provider";
+/// Everything one making of a Reflection says. It travels whole, so the verdict a device shows
+/// always belongs to the body and the Next beside it.
+const MADE: &str = "made";
+/// A dismissal's day and whether it was taken back: the latest action wins as a whole.
+const DISMISSED: &str = "dismissed";
 
 /// A Conversation's header. The title is text. The Provider and Model it last used travel as one
 /// group, so the name and Model a device shows always come from the same record. Provider ids
@@ -61,6 +70,41 @@ pub(crate) const SAVED_SCHEMA: SyncEntity = SyncEntity {
     ],
 };
 
+/// A Reflection: its period is fixed at creation and the id is derived from it. What a making says
+/// is one group of values, so the Reflection made last wins whole (no field mixes two makings and
+/// no text Conflict is raised: it is the AI's text, not the person's).
+pub(crate) const REFLECTION_SCHEMA: SyncEntity = SyncEntity {
+    name: REFLECTION,
+    fields: &[
+        SyncField::value("kind"),
+        SyncField::value("start_date"),
+        SyncField::value("end_date"),
+        SyncField::value("verdict").in_group(MADE),
+        SyncField::value("body").in_group(MADE),
+        SyncField::value("next").in_group(MADE),
+        SyncField::value("sources").in_group(MADE),
+        SyncField::value("made_at").in_group(MADE),
+        SyncField::value("provider_name").in_group(MADE),
+        SyncField::value("model").in_group(MADE),
+        SyncField::value("made_from").in_group(MADE),
+        SyncField::derived("updated_at"),
+    ],
+};
+
+/// A dismissed Next item: the key names it (the id is derived from the key), and dismissing or
+/// taking back is the latest action across devices. Different items never meet, so two devices'
+/// dismissals are a union.
+pub(crate) const DISMISSAL_SCHEMA: SyncEntity = SyncEntity {
+    name: DISMISSAL,
+    fields: &[
+        SyncField::value("key"),
+        SyncField::value("dismissed_on").in_group(DISMISSED),
+        SyncField::value("dismissed_at").in_group(DISMISSED),
+        SyncField::value("deleted_at").in_group(DISMISSED),
+        SyncField::derived("updated_at"),
+    ],
+};
+
 /// Records what a write did to a Conversation's header: its full state after the write.
 pub(crate) fn log_conversation(conn: &Connection, id: &str, op: ChangeOp) -> AppResult<()> {
     let snapshot = conversation_snapshot(conn, id)?;
@@ -77,6 +121,18 @@ pub(crate) fn log_entry(conn: &Connection, id: &str) -> AppResult<()> {
 pub(crate) fn log_saved(conn: &Connection, id: &str, op: ChangeOp) -> AppResult<()> {
     let snapshot = saved_snapshot(conn, id)?;
     record(conn, SAVED, id, op, snapshot)
+}
+
+/// Records what a write did to a Reflection: its full state after the write.
+pub(crate) fn log_reflection(conn: &Connection, id: &str, op: ChangeOp) -> AppResult<()> {
+    let snapshot = reflection_snapshot(conn, id)?;
+    record(conn, REFLECTION, id, op, snapshot)
+}
+
+/// Records what a write did to a dismissal: its full state after the write.
+pub(crate) fn log_dismissal(conn: &Connection, id: &str, op: ChangeOp) -> AppResult<()> {
+    let snapshot = dismissal_snapshot(conn, id)?;
+    record(conn, DISMISSAL, id, op, snapshot)
 }
 
 fn record(
@@ -154,9 +210,82 @@ pub(crate) fn saved_snapshot(conn: &Connection, id: &str) -> AppResult<Value> {
     )?)
 }
 
+/// A Reflection as the change log holds it. Its Next and Sources are JSON values, not text.
+pub(crate) fn reflection_snapshot(conn: &Connection, id: &str) -> AppResult<Value> {
+    let (mut snapshot, next, sources) = conn.query_row(
+        "SELECT kind, start_date, end_date, verdict, body, made_at, provider_name, model,
+                made_from, updated_at, next, sources
+         FROM ai_reflections WHERE id = ?1",
+        [id],
+        |r| {
+            Ok((
+                json!({
+                    "kind": r.get::<_, String>(0)?,
+                    "start_date": r.get::<_, String>(1)?,
+                    "end_date": r.get::<_, String>(2)?,
+                    "verdict": r.get::<_, String>(3)?,
+                    "body": r.get::<_, String>(4)?,
+                    "made_at": r.get::<_, i64>(5)?,
+                    "provider_name": r.get::<_, String>(6)?,
+                    "model": r.get::<_, String>(7)?,
+                    "made_from": r.get::<_, Option<i64>>(8)?,
+                    "updated_at": r.get::<_, i64>(9)?,
+                }),
+                r.get::<_, String>(10)?,
+                r.get::<_, String>(11)?,
+            ))
+        },
+    )?;
+    let parse = |text: &str| serde_json::from_str::<Value>(text).unwrap_or_else(|_| json!([]));
+    snapshot["next"] = parse(&next);
+    snapshot["sources"] = parse(&sources);
+    Ok(snapshot)
+}
+
+/// A dismissal as the change log holds it, taken back or not.
+pub(crate) fn dismissal_snapshot(conn: &Connection, id: &str) -> AppResult<Value> {
+    Ok(conn.query_row(
+        "SELECT key, dismissed_on, dismissed_at, updated_at, deleted_at
+         FROM ai_next_dismissals WHERE id = ?1",
+        [id],
+        |r| {
+            Ok(json!({
+                "key": r.get::<_, String>(0)?,
+                "dismissed_on": r.get::<_, String>(1)?,
+                "dismissed_at": r.get::<_, i64>(2)?,
+                "updated_at": r.get::<_, i64>(3)?,
+                "deleted_at": r.get::<_, Option<i64>>(4)?,
+            }))
+        },
+    )?)
+}
+
+/// The kind, start and end of a Reflection that exists here.
+pub(crate) fn reflection_period(
+    conn: &Connection,
+    id: &str,
+) -> AppResult<Option<(crate::types::ReflectionKind, String, String)>> {
+    Ok(conn
+        .query_row(
+            "SELECT kind, start_date, end_date FROM ai_reflections WHERE id = ?1",
+            [id],
+            |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, String>(2)?,
+                ))
+            },
+        )
+        .optional()?
+        .and_then(|(kind, start, end)| {
+            Some((crate::types::ReflectionKind::parse(&kind)?, start, end))
+        }))
+}
+
 /// Logs every Conversation, entry and Saved question (deleted ones included) whose state the log
 /// lacks: rows from before the AI Module synced. Conversations first, then entries in the order
-/// they were written (so a parent is met before its follower), then Saved questions. Sync calls
+/// they were written (so a parent is met before its follower), then Saved questions, Reflections and dismissals. Sync calls
 /// this before it first reads the log.
 pub(crate) fn backfill(conn: &Connection) -> AppResult<()> {
     let conversations = ids_with_time(
@@ -210,6 +339,40 @@ pub(crate) fn backfill(conn: &Connection) -> AppResult<()> {
         ));
     }
     written += changelog::backfill(conn, &SAVED_SCHEMA, rows)?;
+
+    let reflections = ids_with_time(
+        conn,
+        "SELECT id, updated_at, made_at FROM ai_reflections ORDER BY made_at, rowid",
+    )?;
+    let mut rows = Vec::new();
+    for (id, ms, made_at) in &reflections {
+        rows.push(unlogged(
+            REFLECTION,
+            id,
+            reflection_snapshot(conn, id)?,
+            *ms,
+            Vec::new(),
+            *made_at,
+        ));
+    }
+    written += changelog::backfill(conn, &REFLECTION_SCHEMA, rows)?;
+
+    let dismissals = ids_with_time(
+        conn,
+        "SELECT id, updated_at, dismissed_at FROM ai_next_dismissals ORDER BY dismissed_at, rowid",
+    )?;
+    let mut rows = Vec::new();
+    for (id, ms, at) in &dismissals {
+        rows.push(unlogged(
+            DISMISSAL,
+            id,
+            dismissal_snapshot(conn, id)?,
+            *ms,
+            Vec::new(),
+            *at,
+        ));
+    }
+    written += changelog::backfill(conn, &DISMISSAL_SCHEMA, rows)?;
 
     if written > 0 {
         tracing::info!(target: "sync", records = written, "AI rows missing from the change log were added");

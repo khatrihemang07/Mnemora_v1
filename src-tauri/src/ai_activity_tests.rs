@@ -52,13 +52,13 @@ fn body(result: &str) -> Value {
 }
 
 /// The body of a Tool result, AI rows included.
-fn full_body(result: &str) -> Value {
+pub(crate) fn full_body(result: &str) -> Value {
     let json = result.find('{').map_or("", |at| &result[at..]);
     serde_json::from_str(json).unwrap_or_else(|_| panic!("not a JSON body: {result}"))
 }
 
 /// The rows of every day, in the order the Tool gives them.
-fn rows(body: &Value) -> Vec<Value> {
+pub(crate) fn rows(body: &Value) -> Vec<Value> {
     body["days"]
         .as_array()
         .map(|days| {

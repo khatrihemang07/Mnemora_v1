@@ -8,8 +8,8 @@ use std::sync::{Arc, Mutex};
 
 use mnemora_ai::{
     ConnectionTest, ConversationPage, ConversationView, Handles, KeyStore, LocalContext, ModelList,
-    ModelUsage, NewProvider, Prepared, ProviderUpdate, ProviderView, QueuedNote, SavedQuestion,
-    Steering,
+    ModelUsage, NewProvider, Prepared, ProviderUpdate, ProviderView, QueuedNote, Reflection,
+    ReflectionKind, ReflectionNext, ReflectionPage, SavedQuestion, Steering,
 };
 use mnemora_core::activity::tool::ActivityTool;
 use mnemora_core::db::physical_now;
@@ -649,6 +649,66 @@ pub fn ai_saved_reorder(
     let conn = lock(&state.db);
     let now = physical_now(&conn);
     mnemora_ai::reorder_saved(&conn, &id, after_id.as_deref(), before_id.as_deref(), now)
+}
+
+/// One page of the Reflections of a kind, newest period first.
+#[tauri::command]
+#[specta::specta]
+pub fn ai_reflection_list(
+    state: State<'_, AppState>,
+    kind: ReflectionKind,
+    offset: u32,
+    limit: u32,
+) -> Result<ReflectionPage, AppError> {
+    mnemora_ai::list_reflections(&lock(&state.db), kind, offset, limit)
+}
+
+/// The Reflection of a period (its kind and first day, `YYYY-MM-DD`), or none when not made yet.
+#[tauri::command]
+#[specta::specta]
+pub fn ai_reflection_get(
+    state: State<'_, AppState>,
+    kind: ReflectionKind,
+    start_date: String,
+) -> Result<Option<Reflection>, AppError> {
+    mnemora_ai::get_reflection(&lock(&state.db), kind, &start_date)
+}
+
+/// What Home shows: the open Next of the newest Day Reflection before `today`, or none when no Day
+/// has been reflected on yet.
+#[tauri::command]
+#[specta::specta]
+pub fn ai_reflection_next(
+    state: State<'_, AppState>,
+    today: String,
+) -> Result<Option<ReflectionNext>, AppError> {
+    mnemora_ai::latest_reflection_next(&lock(&state.db), &today)
+}
+
+/// Dismisses a Next item by its key. It stays dismissed when its Reflection is made again.
+#[tauri::command]
+#[specta::specta]
+pub fn ai_next_dismiss(
+    state: State<'_, AppState>,
+    key: String,
+    today: String,
+) -> Result<(), AppError> {
+    let conn = lock(&state.db);
+    let now = physical_now(&conn);
+    mnemora_ai::dismiss_next(&conn, &key, &today, now)
+}
+
+/// Takes a dismissal back, so the Next item shows again (Undo).
+#[tauri::command]
+#[specta::specta]
+pub fn ai_next_undismiss(
+    state: State<'_, AppState>,
+    key: String,
+    undo: Option<bool>,
+) -> Result<(), AppError> {
+    let conn = lock(&state.db);
+    let now = physical_now(&conn);
+    mnemora_core::changelog::undoing(undo, || mnemora_ai::undismiss_next(&conn, &key, now))
 }
 
 /// The Models this device has used most recently and most often.

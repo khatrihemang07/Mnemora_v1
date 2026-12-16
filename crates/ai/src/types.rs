@@ -272,3 +272,173 @@ pub struct SavedQuestion {
     /// The question as it is asked.
     pub text: String,
 }
+
+/// The span a Reflection covers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum ReflectionKind {
+    /// One Day.
+    Day,
+    /// One Week, from the week-start setting.
+    Week,
+    /// One calendar Month.
+    Month,
+}
+
+impl ReflectionKind {
+    /// The word it is stored and sent as.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Day => "day",
+            Self::Week => "week",
+            Self::Month => "month",
+        }
+    }
+
+    /// Reads a stored word.
+    pub fn parse(word: &str) -> Option<Self> {
+        match word {
+            "day" => Some(Self::Day),
+            "week" => Some(Self::Week),
+            "month" => Some(Self::Month),
+            _ => None,
+        }
+    }
+}
+
+/// What a Next item asks of the person.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum NextKind {
+    /// Something the person meant to do.
+    Intention,
+    /// Something slipping.
+    Slipping,
+    /// Something due.
+    Due,
+    /// A thread worth following up.
+    Thread,
+    /// Something about how the person is doing.
+    Wellbeing,
+    /// A question to think about.
+    Question,
+    /// A win to keep going.
+    Win,
+}
+
+impl NextKind {
+    /// The word it is stored and keyed as.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Intention => "intention",
+            Self::Slipping => "slipping",
+            Self::Due => "due",
+            Self::Thread => "thread",
+            Self::Wellbeing => "wellbeing",
+            Self::Question => "question",
+            Self::Win => "win",
+        }
+    }
+}
+
+/// One thing in a Reflection's Next. Its `key` is stable across Reflections, so a dismissal
+/// outlives the Reflection being made again.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct NextItem {
+    /// What a dismissal is keyed by: the kind and the source id, or the kind and the line
+    /// normalised when there is no source. The store sets it; whatever a caller sends is replaced.
+    #[serde(default)]
+    pub key: String,
+    /// What it asks.
+    pub kind: NextKind,
+    /// The one line the person reads.
+    pub line: String,
+    /// The Entry or Task it is about, when it is about one.
+    #[serde(default)]
+    pub source_id: Option<String>,
+    /// The Module of that Entry or Task.
+    #[serde(default)]
+    pub source_module: Option<String>,
+}
+
+/// A kept account of one finished Day, Week or Month.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct Reflection {
+    /// Derived from the kind and start date, so two devices that make a period meet in one row.
+    pub id: String,
+    /// The span.
+    pub kind: ReflectionKind,
+    /// Its first day, `YYYY-MM-DD`.
+    pub start_date: String,
+    /// Its last day, `YYYY-MM-DD`.
+    pub end_date: String,
+    /// One sentence.
+    pub verdict: String,
+    /// Markdown, two to four short paragraphs.
+    pub body: String,
+    /// What comes next, as the Reflection made it (dismissals are not applied).
+    pub next: Vec<NextItem>,
+    /// The Entries and Tasks it read.
+    pub sources: Vec<Source>,
+    /// When it was made, in milliseconds (a number for TypeScript).
+    #[specta(type = f64)]
+    pub made_at: i64,
+    /// The Provider that made it, by name.
+    pub provider_name: String,
+    /// The Model that made it.
+    pub model: String,
+    /// The newest Activity time it was made from, in milliseconds: a later change in the period
+    /// makes it stale. None when the engine did not say.
+    #[specta(type = Option<f64>)]
+    pub made_from: Option<i64>,
+}
+
+/// A Reflection about to be kept: everything but the id, which the store derives.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NewReflection {
+    /// The span.
+    pub kind: ReflectionKind,
+    /// Its first day.
+    pub start_date: String,
+    /// Its last day.
+    pub end_date: String,
+    /// One sentence.
+    pub verdict: String,
+    /// Markdown.
+    pub body: String,
+    /// What comes next.
+    pub next: Vec<NextItem>,
+    /// What it read.
+    pub sources: Vec<Source>,
+    /// When it was made.
+    pub made_at: i64,
+    /// The Provider that made it.
+    pub provider_name: String,
+    /// The Model that made it.
+    pub model: String,
+    /// The newest Activity time it was made from.
+    pub made_from: Option<i64>,
+}
+
+/// One page of Reflections of a kind, newest period first.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct ReflectionPage {
+    /// The Reflections on this page.
+    pub items: Vec<Reflection>,
+    /// Whether another page follows.
+    pub more: bool,
+}
+
+/// The Next of the latest finished Day, minus what the person dismissed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct ReflectionNext {
+    /// The Day Reflection it comes from.
+    pub reflection_id: String,
+    /// Its day, `YYYY-MM-DD`.
+    pub date: String,
+    /// Whether it is yesterday's. When it is not, yesterday's is not made yet and this is the
+    /// previous one.
+    pub current: bool,
+    /// The items still open, in the order the Reflection gave them.
+    pub items: Vec<NextItem>,
+}

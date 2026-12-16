@@ -13,6 +13,8 @@ mod migrations;
 mod prompt;
 mod provider;
 mod provider_store;
+mod reflections;
+mod reflections_store;
 mod run;
 mod running;
 mod saved;
@@ -48,6 +50,12 @@ pub use provider::{
     ConnectionTest, KeyState, ModelList, ModelUsage, ModelUse, NewProvider, ProviderKind,
     ProviderRecord, ProviderUpdate, ProviderView, build,
 };
+pub use reflections::{
+    dismiss as dismiss_next, get as get_reflection, is_dismissed as is_next_dismissed,
+    latest_day_before as latest_day_reflection_before, latest_next as latest_reflection_next,
+    list as list_reflections, next_key, next_open, reflection_id, undismiss as undismiss_next,
+    upsert as upsert_reflection,
+};
 pub use run::{Ask, Choice, Handles, Toolset, begin, execute, failure_message};
 pub use saved::{
     create as create_saved, delete as delete_saved, list as list_saved, reorder as reorder_saved,
@@ -63,7 +71,8 @@ pub use title::{TITLE_CHARS, title_of, validate_local, validate_question};
 pub use tools::{UNSEEN_CITATION, cited_ids};
 pub use types::{
     CallRecord, ConversationPage, ConversationSummary, ConversationView, EntryKind, EntryPayload,
-    EntryView, LocalContext, RunEvent, RunOutcome, SavedQuestion, Source,
+    EntryView, LocalContext, NewReflection, NextItem, NextKind, Reflection, ReflectionKind,
+    ReflectionNext, ReflectionPage, RunEvent, RunOutcome, SavedQuestion, Source,
 };
 
 /// Module id: the migration namespace.
@@ -87,13 +96,15 @@ impl Module for AiModule {
 
     fn register_settings(&self, _reg: &mut SettingsRegistry) {}
 
-    /// Conversations, their entries and Saved questions (ADR 0019). Providers, keys, usage and the
+    /// Conversations, their entries, Saved questions, Reflections and Next dismissals (ADR 0019). Providers, keys, usage and the
     /// visible Branch are never listed: they stay on the device.
     fn sync_entities(&self) -> &'static [SyncEntity] {
         &[
             sync::CONVERSATION_SCHEMA,
             sync::ENTRY_SCHEMA,
             sync::SAVED_SCHEMA,
+            sync::REFLECTION_SCHEMA,
+            sync::DISMISSAL_SCHEMA,
         ]
     }
 

@@ -61,6 +61,11 @@ macro_rules! specta_builder_for {
                 ai::ai_saved_delete,
                 ai::ai_saved_restore,
                 ai::ai_saved_reorder,
+                ai::ai_reflection_list,
+                ai::ai_reflection_get,
+                ai::ai_reflection_next,
+                ai::ai_next_dismiss,
+                ai::ai_next_undismiss,
                 journal::journal_entry_delete,
                 journal::journal_entry_restore,
                 journal::journal_entry_move,
@@ -201,6 +206,8 @@ mod changelog_marks_tests;
 pub mod ai_qa;
 #[cfg(test)]
 mod ai_qa_tests;
+#[cfg(test)]
+mod ai_reflections_tests;
 #[cfg(test)]
 mod ai_run_control_tests;
 #[cfg(test)]
