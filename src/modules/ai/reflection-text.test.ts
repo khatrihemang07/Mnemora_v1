@@ -14,6 +14,7 @@ import {
   updatedLabel,
 } from './reflection-text';
 
+const TODAY = '2026-12-16';
 const at = (iso: string) => new Date(iso).getTime();
 type Common = Pick<ReflectionStatus, 'enabled' | 'problem' | 'last_made'>;
 const common = (extra: Partial<Common> = {}): Common => ({
@@ -51,6 +52,7 @@ describe('the small print on Home', () => {
       homeNote(
         { ...common(), state: 'making', kind: 'day', start_date: '2026-12-15' },
         next(false),
+        TODAY,
       ),
     ).toEqual({
       kind: 'making',
@@ -63,13 +65,28 @@ describe('the small print on Home', () => {
       homeNote(
         { ...common(), state: 'making', kind: 'week', start_date: '2026-12-07' },
         next(true),
+        TODAY,
+      ),
+    ).toBeNull();
+  });
+
+  it('says nothing while an older Day is made, though yesterday’s Next is not there', () => {
+    expect(
+      homeNote(
+        { ...common(), state: 'making', kind: 'day', start_date: '2026-12-10' },
+        next(false),
+        TODAY,
       ),
     ).toBeNull();
   });
 
   it('says it is waiting for the Provider, with Try now', () => {
     expect(
-      homeNote({ ...common(), state: 'waiting', provider_name: 'Local AI Wrapper' }, next(false)),
+      homeNote(
+        { ...common(), state: 'waiting', provider_name: 'Local AI Wrapper' },
+        next(false),
+        TODAY,
+      ),
     ).toEqual({
       kind: 'waiting',
       text: 'Waiting for Local AI Wrapper',
@@ -78,8 +95,8 @@ describe('the small print on Home', () => {
   });
 
   it('is quiet when all is well', () => {
-    expect(homeNote(idle(), next(true))).toBeNull();
-    expect(homeNote(null, null)).toBeNull();
+    expect(homeNote(idle(), next(true), TODAY)).toBeNull();
+    expect(homeNote(null, null, TODAY)).toBeNull();
   });
 });
 

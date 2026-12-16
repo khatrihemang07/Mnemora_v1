@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   canStepForward,
-  isFinished,
   parseReflectionId,
   periodEnd,
   periodLabel,
@@ -69,16 +68,6 @@ describe('the period pager', () => {
     expect(canStepForward('week', '2026-12-07', '2026-12-16', 'mon')).toBe(true);
     expect(canStepForward('week', '2026-12-14', '2026-12-16', 'mon')).toBe(false);
     expect(canStepForward('month', '2026-12-01', '2026-12-16', 'mon')).toBe(false);
-  });
-});
-
-describe('a finished period', () => {
-  it('ended before today', () => {
-    expect(isFinished('day', '2026-12-15', '2026-12-16')).toBe(true);
-    expect(isFinished('day', '2026-12-16', '2026-12-16')).toBe(false);
-    expect(isFinished('week', '2026-12-14', '2026-12-16')).toBe(false);
-    expect(isFinished('week', '2026-12-07', '2026-12-16')).toBe(true);
-    expect(isFinished('month', '2026-11-01', '2026-12-16')).toBe(true);
   });
 });
 

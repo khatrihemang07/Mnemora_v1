@@ -28,10 +28,9 @@
   import { openNextItem } from './next-actions';
   import { groupNext } from './next-items';
   import NextGroups from './NextGroups.svelte';
-  import { aiKeys, reflectionOptions, reflectionStatusOptions } from './queries';
+  import { aiKeys, finishedOptions, reflectionOptions, reflectionStatusOptions } from './queries';
   import {
     canStepForward,
-    isFinished,
     KIND_GROUP_LABEL,
     periodLabel,
     stepPeriod,
@@ -71,7 +70,8 @@
         status.data.kind === kind &&
         status.data.start_date === start),
   );
-  const finished = $derived(isFinished(kind, start, local.today));
+  const finishedQuery = createQuery(() => finishedOptions(kind, start, local.context()));
+  const finished = $derived(finishedQuery.data === true);
   const forward = $derived(canStepForward(kind, start, local.today, local.weekStart));
   const label = $derived(periodLabel(kind, start));
   const noun = $derived(KIND_GROUP_LABEL[kind].slice(0, -1));

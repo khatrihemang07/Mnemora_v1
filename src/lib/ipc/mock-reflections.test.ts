@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AiReflectionsEvent, Reflection } from './bindings';
+import cases from './fixtures/reflection-next.json';
 import { createReflectionsMock } from './mock-reflections';
 
 const NOW = new Date('2026-12-16T10:00:00').getTime();
@@ -91,5 +92,55 @@ describe('the Reflections mock', () => {
       local,
     })) as Reflection;
     expect(again.first_made_at).toBe(first);
+  });
+
+  it('says a Day is finished at 01:00 the next morning, as Rust does', () => {
+    const finished = (kind: string, startDate: string, now: string) => {
+      const events: AiReflectionsEvent[] = [];
+      const mock = createReflectionsMock({
+        emit: (e) => events.push(e),
+        weekStart: () => 'mon',
+        providers: () => [],
+        now: () => new Date(now).getTime(),
+        pauseMs: 0,
+      });
+      return mock.handle('ai_reflection_finished', { kind, startDate, local });
+    };
+    expect(finished('day', '2026-12-15', '2026-12-16T00:30:00')).toBe(false);
+    expect(finished('day', '2026-12-15', '2026-12-16T01:00:00')).toBe(true);
+    expect(finished('week', '2026-12-07', '2026-12-16T10:00:00')).toBe(true);
+    expect(finished('week', '2026-12-14', '2026-12-16T10:00:00')).toBe(false);
+    expect(finished('month', '2026-11-01', '2026-12-16T10:00:00')).toBe(true);
+  });
+
+  describe('the rules it shares with Rust (fixtures/reflection-next.json)', () => {
+    it.each(cases.keys)('keys an item: $name', ({ kind, line, source_id, key }) => {
+      const { mock } = setup();
+      mock.controls.keepOnly([{ start: '2026-12-15', next: [{ kind, line, source_id }] as never }]);
+      const kept = mock.handle('ai_reflection_get', {
+        kind: 'day',
+        startDate: '2026-12-15',
+      }) as Reflection;
+      expect(kept.next[0]?.key).toBe(key);
+    });
+
+    it.each(cases.scenarios)('hides what was dismissed: $name', (scenario) => {
+      const { mock } = setup();
+      mock.controls.keepOnly(scenario.days as never);
+      for (const { from, line, on } of scenario.dismiss) {
+        const reflection = mock.handle('ai_reflection_get', {
+          kind: 'day',
+          startDate: from,
+        }) as Reflection;
+        const key = reflection.next.find((item) => item.line === line)?.key as string;
+        mock.handle('ai_next_dismiss', { key, today: on });
+      }
+      for (const ask of scenario.next) {
+        const next = mock.handle('ai_reflection_next', { today: ask.today }) as {
+          items: { line: string }[];
+        };
+        expect(next.items.map((i) => i.line)).toEqual(ask.lines);
+      }
+    });
   });
 });

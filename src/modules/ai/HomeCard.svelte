@@ -19,6 +19,7 @@
   import { reflectionPath } from './links';
   import { dismissNextItem, openNextItem } from './next-actions';
   import { groupNext, HOME_NEXT_LIMIT } from './next-items';
+  import TextLink from '../../lib/ui/TextLink.svelte';
   import NextGroups from './NextGroups.svelte';
   import { aiKeys, nextOptions, reflectionStatusOptions } from './queries';
   import { periodLabel } from './reflection-period';
@@ -31,7 +32,7 @@
   const next = createQuery(() => nextOptions(local.today));
   const status = createQuery(() => reflectionStatusOptions);
 
-  const note = $derived(homeNote(status.data ?? null, next.data ?? null));
+  const note = $derived(homeNote(status.data ?? null, next.data ?? null, local.today));
   const groups = $derived(groupNext(next.data?.items ?? [], HOME_NEXT_LIMIT));
   /** Shown once Reflections are known to be on, and there is a Next to show or something to say. */
   const shown = $derived(status.data?.enabled === true && (next.data != null || note !== null));
@@ -94,10 +95,8 @@
           {note.text}
           {#if note.kind === 'waiting'}
             ·
-            <button
-              type="button"
-              class="cursor-pointer rounded-sm font-semibold text-ink underline underline-offset-2"
-              onclick={() => void tryNow()}>Try now</button
+            <TextLink class="font-semibold underline underline-offset-2" onclick={() => void tryNow()}
+              >Try now</TextLink
             >
           {/if}
         </p>

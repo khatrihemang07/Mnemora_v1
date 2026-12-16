@@ -8,7 +8,7 @@ import type {
 } from '../../lib/ipc/bindings';
 import { formatHm } from '../../lib/ui/when-time';
 import { groupNext } from './next-items';
-import { periodLabel } from './reflection-period';
+import { periodLabel, stepPeriod } from './reflection-period';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 const weekday = (when: number) => WEEKDAYS[new Date(when).getDay()] ?? '';
@@ -34,12 +34,13 @@ export interface HomeNote {
 
 /**
  * The quiet line on Home's Next card. While the Day is made and yesterday's Next is not there yet,
- * the card shows the previous Next with "Reflecting on yesterday…". A Week or Month being made
- * behind yesterday's Next says nothing. A Provider that cannot be reached is named.
+ * the card shows the previous Next with "Reflecting on yesterday…". Any other Day, a Week or a Month
+ * being made says nothing. A Provider that cannot be reached is named.
  */
 export function homeNote(
   status: ReflectionStatus | null,
   next: ReflectionNext | null,
+  today: string,
 ): HomeNote | null {
   if (!status) return null;
   if (status.state === 'waiting') {
@@ -49,7 +50,12 @@ export function homeNote(
       provider: status.provider_name,
     };
   }
-  if (status.state === 'making' && next?.current !== true) {
+  if (
+    status.state === 'making' &&
+    status.kind === 'day' &&
+    status.start_date === stepPeriod('day', today, -1) &&
+    next?.current !== true
+  ) {
     return { kind: 'making', text: 'Reflecting on yesterday…' };
   }
   return null;

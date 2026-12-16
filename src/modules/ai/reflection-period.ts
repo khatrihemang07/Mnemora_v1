@@ -105,10 +105,6 @@ export function canStepForward(
   return stepPeriod(kind, start, 1) <= periodStartOf(kind, today, weekStart);
 }
 
-/** Whether a period is over (it ended before today). Whether it has anything to reflect on is the backend's call. */
-export const isFinished = (kind: ReflectionKind, start: string, today: string): boolean =>
-  periodEnd(kind, start) < today;
-
 const short = (value: Date) => `${value.getUTCDate()} ${MONTHS[value.getUTCMonth()]?.slice(0, 3)}`;
 
 /** A period as the pager and the list say it: "Tue 15 Dec", "7–13 Dec", "November 2026". */

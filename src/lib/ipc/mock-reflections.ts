@@ -68,9 +68,35 @@ function endOf(kind: ReflectionKind, start: string): string {
 
 const idOf = (kind: ReflectionKind, start: string) => `reflection:${kind}:${start}`;
 
-/** The key a dismissal is stored by: the kind and the source, or the kind and the line. */
-const keyOf = (item: NextItem) =>
-  item.source_id ? `${item.kind}:${item.source_id}` : `${item.kind}:~${item.line.toLowerCase()}`;
+/** Characters of a line that a key keeps (Rust's `KEY_LINE_CHARS`). */
+const KEY_LINE_CHARS = 120;
+
+/**
+ * The key a dismissal is stored by, as Rust's `next_key` makes it: the kind and the source, or the
+ * kind and the line in lower case with only letters and digits, words one space apart.
+ */
+const keyOf = (item: NextItem) => {
+  if (item.source_id) return `${item.kind}:${item.source_id}`;
+  const words = item.line
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word !== '');
+  return `${item.kind}:~${Array.from(words.join(' ')).slice(0, KEY_LINE_CHARS).join('')}`;
+};
+
+/**
+ * Whether a dismissal made on `dismissedOn` hides an item in a Reflection that ends on `end`
+ * (Rust's `hides`): a Slipping or Due item is only put aside for the Next it was dismissed from.
+ */
+const hides = (item: NextItem, dismissedOn: string, end: string) =>
+  item.kind === 'slipping' || item.kind === 'due' ? dismissedOn > end : true;
+
+/** The instant a period is finished: 01:00 local on the day after its last day (Rust's rule). */
+const finishedAt = (kind: ReflectionKind, start: string) => {
+  const after = parseDay(addDays(endOf(kind, start), 1));
+  after.setHours(1, 0, 0, 0);
+  return after.getTime();
+};
 
 const withKey = (items: NextItem[]): NextItem[] =>
   items.map((item) => ({ ...item, key: keyOf(item) }));
@@ -83,7 +109,8 @@ export function createReflectionsMock({
   pauseMs = 900,
 }: ReflectionsMockOptions) {
   const store = new Map<string, Reflection>();
-  const dismissed = new Set<string>();
+  /** Dismissed keys, with the day each was dismissed on. */
+  const dismissed = new Map<string, string>();
   let enabled = true;
   let chosen: { provider_id: string; model: string } | null = null;
   let waiting = false;
@@ -232,7 +259,10 @@ export function createReflectionsMock({
       reflection_id: newest.id,
       date: newest.start_date,
       current: newest.start_date === addDays(todayDate, -1),
-      items: newest.next.filter((item) => !dismissed.has(item.key ?? keyOf(item))),
+      items: newest.next.filter((item) => {
+        const on = dismissed.get(item.key ?? keyOf(item));
+        return on === undefined || !hides(item, on, newest.end_date);
+      }),
     };
   }
 
@@ -241,7 +271,7 @@ export function createReflectionsMock({
     start: string,
     todayDate: string,
   ): Promise<Reflection> {
-    if (endOf(kind, start) >= todayDate) {
+    if (finishedAt(kind, start) > now()) {
       throw aiError('validation', 'That period is not over yet.');
     }
     if (parseDay(todayDate).getTime() - parseDay(start).getTime() > 60 * DAY_MS) {
@@ -278,6 +308,17 @@ export function createReflectionsMock({
         enabled = on;
         announce();
       },
+      /** For tests: replaces what is kept with Day Reflections that have these Next items. */
+      keepOnly: (days: { start: string; next: Omit<NextItem, 'key'>[] }[]) => {
+        store.clear();
+        dismissed.clear();
+        for (const [n, day] of days.entries()) {
+          store.set(idOf('day', day.start), {
+            ...make('day', day.start, n + 1),
+            next: withKey(day.next as NextItem[]),
+          });
+        }
+      },
     },
     handles: (cmd: string) =>
       cmd.startsWith('ai_reflection') || cmd === 'ai_next_dismiss' || cmd === 'ai_next_undismiss',
@@ -296,8 +337,10 @@ export function createReflectionsMock({
           return store.get(idOf(args.kind as ReflectionKind, String(args.startDate))) ?? null;
         case 'ai_reflection_next':
           return nextView(String(args.today));
+        case 'ai_reflection_finished':
+          return finishedAt(args.kind as ReflectionKind, String(args.startDate)) <= now();
         case 'ai_next_dismiss':
-          dismissed.add(String(args.key));
+          dismissed.set(String(args.key), String(args.today));
           return null;
         case 'ai_next_undismiss':
           dismissed.delete(String(args.key));

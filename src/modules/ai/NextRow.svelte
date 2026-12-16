@@ -10,6 +10,7 @@
   import { lockAxis } from '../../lib/swipe';
   import IconButton from '../../lib/ui/IconButton.svelte';
   import ListRow from '../../lib/ui/ListRow.svelte';
+  import TextLink from '../../lib/ui/TextLink.svelte';
   import { viewport } from '../../lib/viewport.svelte';
   import { dismissOnRelease, swipeOffset } from './swipe-dismiss';
 
@@ -85,14 +86,13 @@
     }}
   >
     {#if onopen}
-      <button
-        type="button"
+      <TextLink
         data-user-text
-        class="min-w-0 flex-1 cursor-pointer rounded-sm text-left font-content leading-[1.45] text-ink [overflow-wrap:anywhere] hover:underline hover:decoration-line-strong hover:underline-offset-2"
+        class="min-w-0 flex-1 font-content leading-[1.45] [overflow-wrap:anywhere]"
         onclick={onopen}
       >
         {item.line}
-      </button>
+      </TextLink>
     {:else}
       <p data-user-text class="min-w-0 flex-1 font-content leading-[1.45] text-ink [overflow-wrap:anywhere]">
         {item.line}

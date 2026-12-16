@@ -1,5 +1,5 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/svelte-query';
-import { commands, type ReflectionKind } from '../../lib/ipc/bindings';
+import { commands, type LocalContext, type ReflectionKind } from '../../lib/ipc/bindings';
 import { unwrap } from '../../lib/ipc/unwrap';
 
 /** Every AI query starts with `ai`, so a change can refresh them all at once. */
@@ -20,6 +20,8 @@ export const aiKeys = {
   reflectionList: (kind: ReflectionKind) => ['ai', 'reflections', 'list', kind] as const,
   reflection: (kind: ReflectionKind, start: string) =>
     ['ai', 'reflections', 'one', kind, start] as const,
+  finished: (kind: ReflectionKind, start: string, today: string) =>
+    ['ai', 'reflections', 'finished', kind, start, today] as const,
   next: (today: string) => ['ai', 'reflections', 'next', today] as const,
   reflectionStatus: ['ai', 'reflections', 'status'] as const,
   reflectionSettings: ['ai', 'reflections', 'settings'] as const,
@@ -105,6 +107,14 @@ export function reflectionOptions(kind: ReflectionKind, start: string) {
   return queryOptions({
     queryKey: aiKeys.reflection(kind, start),
     queryFn: () => unwrap(commands.aiReflectionGet(kind, start)),
+  });
+}
+
+/** Whether a period is over, by the backend's one rule (a Day ends at 01:00 the next morning). */
+export function finishedOptions(kind: ReflectionKind, start: string, local: LocalContext) {
+  return queryOptions({
+    queryKey: aiKeys.finished(kind, start, local.today),
+    queryFn: () => unwrap(commands.aiReflectionFinished(kind, start, local)),
   });
 }
 
