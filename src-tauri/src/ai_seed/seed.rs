@@ -18,7 +18,7 @@ use super::err;
 use super::guard::refuse_production;
 use super::marker::{self, record_counts, record_fixture};
 use super::plan::{Plan, plan};
-use crate::ai_fixture::{self, Driver};
+use crate::ai_fixture::{self, Driver, FixtureKind};
 
 /// What a seed is asked to do beyond the paths, the clock and the zone.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -28,6 +28,8 @@ pub struct SeedOptions {
     /// Leave the catch-up day (`ai_fixture::CATCHUP_DAY`) out of the fixture, and record that the
     /// database was seeded that way (`leaves_out_catchup`).
     pub skip_catchup: bool,
+    /// The fixture to write. The catch-up day belongs to the recent-changes fixture only.
+    pub fixture: FixtureKind,
 }
 
 /// What a seed did.
@@ -77,6 +79,9 @@ pub fn seed_at(
         ],
         production,
     )?;
+    if options.skip_catchup && options.fixture != FixtureKind::Recent {
+        return Err("--skip-catchup applies to the recent fixture only".to_owned());
+    }
     if local_time::day(now, zone).is_none() {
         return Err(format!("{zone} is not an IANA time zone; pass --zone"));
     }
@@ -117,7 +122,7 @@ fn write_fixture(
 
     let driver = SeedDriver::new(conn, Arc::new(AtomicI64::new(now)))?;
     let leave_out = options.skip_catchup.then_some(ai_fixture::CATCHUP_DAY);
-    let loaded = ai_fixture::load_except(&driver, now, zone, leave_out)?;
+    let loaded = ai_fixture::load_kind(&driver, options.fixture, now, zone, leave_out)?;
     let mut recorded = Err("the database was not reached".to_owned());
     driver.with_db(&mut |conn| {
         recorded =

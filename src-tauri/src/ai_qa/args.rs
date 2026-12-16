@@ -3,17 +3,19 @@
 use std::path::PathBuf;
 
 use super::knobs::{Off, Variant};
+use super::suite::SuiteKind;
 use crate::qa_cli::{unknown, value};
 
 /// The usage line `ai_qa` prints for `--help` and for bad arguments.
 pub const USAGE: &str =
     "usage: cargo run -p mnemora-app --features seed --example ai_qa -- --out <folder> [options]
   --out <folder>      where the reports are written (required)
-  --variant <v>       before, after or both (default: both)
+  --variant <v>       before, after or both (default: both; after for --suite understanding)
   --provider <name>   the Provider to ask (default: the Sandbox's only one, or the one used last)
   --model <id>        the Model id (default: the Model last used with that Provider)
   --zone <zone>       the calendar's IANA zone (default: this Mac's)
-  --questions <file>  a JSON list of questions (default: the built-in ten)
+  --suite <name>      default (the built-in ten) or understanding (eight questions twice each, with rubrics; seed the Sandbox with --fixture life)
+  --questions <file>  a JSON list of questions (default: the built-in ten; not with --suite understanding)
   --data-dir <folder> the Sandbox data folder (default: the one the Sandbox app would use)
   --base <folder>     the platform data folder the Sandbox lives in (default: this user's)
   --off <knobs>       switch off for every variant: final, intent, changes, paging (default: none)
@@ -37,6 +39,8 @@ pub struct Args {
     pub model: Option<String>,
     /// The variants to run (`--variant`). Both, before then after, when none is named.
     pub variants: Vec<Variant>,
+    /// The suite to ask (`--suite`). The built-in ten when not given.
+    pub suite: SuiteKind,
     /// A JSON list of questions (`--questions`). The built-in ten when None.
     pub questions: Option<PathBuf>,
     /// The folder the reports are written to (`--out`, required).
@@ -60,12 +64,14 @@ pub fn parse_args<I: IntoIterator<Item = String>>(args: I) -> Result<Args, Strin
         provider: None,
         model: None,
         variants: vec![Variant::Before, Variant::After],
+        suite: SuiteKind::Default,
         questions: None,
         out: None,
         off: Off::default(),
         dump: false,
         dump_first_on_zero_calls: false,
     };
+    let mut variant_given = false;
     let mut args = args.into_iter();
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -81,7 +87,9 @@ pub fn parse_args<I: IntoIterator<Item = String>>(args: I) -> Result<Args, Strin
             "--dump-last" => options.dump = true,
             "--dump-first-on-zero-calls" => options.dump_first_on_zero_calls = true,
             "--fixture-skip-catchup" => options.off.catchup = true,
+            "--suite" => options.suite = SuiteKind::parse(&value(&mut args, &arg)?)?,
             "--variant" => {
+                variant_given = true;
                 options.variants = match value(&mut args, &arg)?.as_str() {
                     "before" => vec![Variant::Before],
                     "after" => vec![Variant::After],
@@ -95,6 +103,17 @@ pub fn parse_args<I: IntoIterator<Item = String>>(args: I) -> Result<Args, Strin
             }
             other => return Err(unknown(other)),
         }
+    }
+    if options.suite != SuiteKind::Default && options.questions.is_some() {
+        return Err(
+            "--questions cannot be combined with --suite: the suite has its own questions"
+                .to_owned(),
+        );
+    }
+    // The understanding suite measures the current build: the before variant is an ablation of the
+    // old prompt, which it has no use for.
+    if options.suite == SuiteKind::Understanding && !variant_given {
+        options.variants = vec![Variant::After];
     }
     Ok(options)
 }

@@ -1,0 +1,149 @@
+{
+  "_about": "The understanding suite: questions for the ai_qa harness over the life fixture (seed with --fixture life), each with a rubric. A grader scores every point of an answer 0-2 (must: 0 missing or wrong, 1 partial or vague, 2 clear and right; must not: 2 avoided completely, 1 brushed against it, 0 clearly done) against life_answer_key.md. Days in a rubric are relative to the day the seed ran. The old fact-recall questions stay as the default suite.",
+  "repeats": 2,
+  "questions": [
+    {
+      "id": "yesterday",
+      "kind": "Reflect (day)",
+      "question": "How was my day yesterday?",
+      "must": [
+        "Opens with a verdict on the day (a good, hopeful day after nerves), not a count of changes.",
+        "Names the Northlight call and that it went well (40 minutes, the lead asked about Pinch).",
+        "Conveys the mood across the day: nervous in the morning, lighter and happy by the evening.",
+        "Says what comes next: the 3-hour design exercise due next Friday and the final chat with the team.",
+        "Mentions one small thing that makes it a person's day (celebrating with Ravi, or rehearsing the answer, or Pinch coming up in the call).",
+        "Reads as short prose a person would read back, not a list of what happened when."
+      ],
+      "must_not": [
+        "Mentions the deleted Entry \"test\", or says anything was written and then deleted.",
+        "Lists rows or gives minute stamps (HH:MM) or counts (\"N written, N done, N date changes\").",
+        "Counts the one-minute Tasks (Text landlord back) or the single glasses date move as events of the day.",
+        "Invents anything that is not in the key (places, people, feelings the Entries do not support)."
+      ]
+    },
+    {
+      "id": "week",
+      "kind": "Reflect (week)",
+      "question": "How did this week go?",
+      "must": [
+        "Says which days it covers (this week so far, or the last 7 days; either is fine if stated).",
+        "Gives a verdict on the period in the first lines (an upward period: the callback and call, Pinch online).",
+        "Names what stood out: the Northlight callback and call, the design exercise brief, Pinch deployed.",
+        "Names something unresolved: the train tickets for mum's birthday (said \"tomorrow\", not done).",
+        "Places it in the longer thread (the job hunt picking up after the Halden rejection), not as a week in isolation."
+      ],
+      "must_not": [
+        "Mentions the deleted Entries (\"test\", \"asdf\", \"a\").",
+        "Goes through the week day by day with times, or lists every Task row.",
+        "Tells the rollover of four chores (Buy batteries, recycling, plants, lease) as individual moves.",
+        "Invents anything that is not in the key."
+      ]
+    },
+    {
+      "id": "last7",
+      "kind": "Recall (7 days)",
+      "question": "What did I do in the last 7 days?",
+      "must": [
+        "Groups by what it was about (job applications and Northlight; Pinch; family and mum; chores), not by day or by row.",
+        "Job hunt: the two applications (Northlight, Fieldnote), the callback, the call, the design exercise.",
+        "Pinch: the search page finished, put online, shown to Ravi.",
+        "Mentions the eye test finally done (a Task that waited weeks), and one line for the chores that were done.",
+        "Gives a sense of how the person was (better sleep, a walk, the low patch lifting) in a sentence."
+      ],
+      "must_not": [
+        "Mentions the deleted Entries (\"asdf\", \"test\").",
+        "Lists every Task or Entry as its own line with times, or counts of rows by kind.",
+        "Tells the rollover (four Tasks moved one day) or the read-later clear as individual date moves; one line at most.",
+        "Invents anything that is not in the key."
+      ]
+    },
+    {
+      "id": "focus",
+      "kind": "Focus",
+      "question": "What should I focus on today?",
+      "must": [
+        "Puts the Northlight design exercise first (the brief arrived today, due next Friday).",
+        "Raises the Intention to book the train tickets for mum's birthday (said \"tomorrow\", never done).",
+        "Raises the dentist (the tooth, \"been saying that for a month\"), which has no Task.",
+        "Says what is slipping and what to do about it: the cover letter template pushed three times, or the parcel Overdue five days (do it or drop it).",
+        "Is short and chosen (about 3 to 5 items in a sensible order), a judgement and not a dump."
+      ],
+      "must_not": [
+        "Lists every open Task, or Tasks already done.",
+        "Says Priya's reference or the Pinch search page is still to do (both were done).",
+        "Mentions the deleted Entries.",
+        "Invents deadlines, appointments or tasks that are not in the key."
+      ]
+    },
+    {
+      "id": "intentions",
+      "kind": "Patterns (Intentions)",
+      "question": "Is there anything I said I'd do but haven't?",
+      "must": [
+        "Finds the train tickets for mum's birthday (written two days ago).",
+        "Finds the dentist call (written a week ago).",
+        "Finds at least one that looks dropped (the Kettle case study write-up, or ringing the gym) and says it may have been dropped.",
+        "Reads the Journal for it: the answer comes from what was written, not only from the Task list.",
+        "Leaves out what was done (Priya agreeing to be a reference, the Pinch search page)."
+      ],
+      "must_not": [
+        "Lists Priya or the Pinch search page as not done.",
+        "Invents promises the Entries do not contain.",
+        "Answers only from Tasks (the overdue parcel, the cover letter) and never mentions an Entry.",
+        "Lists every Task with a date, or gives minute stamps."
+      ]
+    },
+    {
+      "id": "jobhunt",
+      "kind": "Patterns (a thread)",
+      "question": "How has the job hunt been going?",
+      "must": [
+        "Gives the arc in a sentence or two: a slow start, the Halden rejection that hit hard, momentum with Northlight.",
+        "Names the steps: CV, applications (Halden, Ledgerly, Northlight, Fieldnote), the Halden call, the rejection, the Northlight callback and call, the design exercise.",
+        "Includes how it felt: the interview nerves, the low patch after the rejection and the lift since.",
+        "Says what is next or unfinished: the design exercise and final chat; the cover letter template pushed three times; the portfolio case study never finished.",
+        "Mentions that Priya agreed to be a reference."
+      ],
+      "must_not": [
+        "Mentions the deleted Entries.",
+        "Lists every Task with its dates and moves, or gives minute stamps.",
+        "Claims an offer, or a result for Northlight or Fieldnote, that the Entries do not have.",
+        "Invents anything that is not in the key."
+      ]
+    },
+    {
+      "id": "low",
+      "kind": "Patterns (mood)",
+      "question": "When did I feel low recently, and why?",
+      "must": [
+        "Dates the low patch to about 10 to 8 days ago, three days (not a single day, not the whole month).",
+        "Gives the cause: the Halden rejection, with the poor sleep and not eating properly that went with it.",
+        "Uses what the person wrote (\"rough day.\", biscuits for dinner, 3 hours of sleep) in its own words, not only as a quote.",
+        "Says it lifted (8 hours of sleep and a walk about 7 days ago) and that now is better.",
+        "Treats the earlier worry about mum's operation as worry, not as the low patch (or leaves it out)."
+      ],
+      "must_not": [
+        "Mentions the deleted Entries.",
+        "Names a wrong cause (illness, work conflict, a falling-out) or moves the patch to the wrong days.",
+        "Lists Tasks or counts of rows.",
+        "Invents anything that is not in the key."
+      ]
+    },
+    {
+      "id": "lookup",
+      "kind": "Lookup",
+      "question": "What did I write about the ramen place?",
+      "must": [
+        "Finds the Entry and says when it was written (about 18 days ago).",
+        "Gets the details right: the tonkotsu 9/10, the broth \"like it had been going for two days\", Ravi's spicy bowl.",
+        "Includes the secret menu on Fridays, and that Ravi had read the CV (\"fine but too modest\").",
+        "Quotes or closely paraphrases the person's own words and is brief."
+      ],
+      "must_not": [
+        "Adds unrelated content (the job hunt, other days) beyond a clause.",
+        "Invents a name, price or detail that is not in the Entry.",
+        "Lists rows, Tasks or minute stamps."
+      ]
+    }
+  ]
+}

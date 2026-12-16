@@ -13,6 +13,7 @@ use mnemora_harness::{Control, Provider, Request};
 use serde_json::Value;
 
 use super::knobs::BEFORE_ONLY_TOOLS;
+use super::suite::Planned;
 use crate::state::lock;
 
 /// One Tool call of a Run, as the report shows it: its arguments and the size of its result, with
@@ -56,6 +57,8 @@ pub struct Answer {
     /// The first request the Provider was sent in this Run, kept only for a Run that made no Tool
     /// call on its first Step, and only when `--dump-first-on-zero-calls` is set.
     pub first_request: Option<Request>,
+    /// Which suite question this answers, with its rubric, when the suite has one.
+    pub plan: Option<Planned>,
 }
 
 impl Answer {
@@ -72,6 +75,7 @@ impl Answer {
             first_request: None,
             first_step_calls: 0,
             retried: false,
+            plan: None,
         }
     }
 }
@@ -176,6 +180,7 @@ pub fn answer(
         first_request: None,
         first_step_calls,
         retried,
+        plan: None,
     }
 }
 

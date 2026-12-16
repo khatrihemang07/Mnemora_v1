@@ -11,6 +11,7 @@ use super::database::DbState;
 use super::guard::sandbox_paths;
 use super::machine::{platform_data_root, system_zone};
 use super::seed::{SeedOptions, SeedOutcome, SeedReport, seed_at};
+use crate::ai_fixture::FixtureKind;
 use crate::qa_cli::exit_code;
 
 /// Runs the seed from the command line and returns the process exit code: 0 when it wrote or found
@@ -41,9 +42,17 @@ fn run(options: &Options) -> Result<String, String> {
     let seed = SeedOptions {
         reset: options.reset,
         skip_catchup: options.skip_catchup,
+        fixture: options.fixture,
     };
     let report = seed_at(&paths, &production, now, &zone, seed)?;
-    Ok(describe(&paths, &production, now, &zone, &report))
+    Ok(describe(
+        &paths,
+        &production,
+        now,
+        &zone,
+        options.fixture,
+        &report,
+    ))
 }
 
 /// The lines `run_cli` prints: where the seed wrote, what it found and what it did.
@@ -52,6 +61,7 @@ fn describe(
     production: &[PathBuf],
     now: i64,
     zone: &str,
+    fixture: FixtureKind,
     report: &SeedReport,
 ) -> String {
     let when = local_time::minute(now, zone).unwrap_or_else(|| "unknown".to_owned());
@@ -62,7 +72,10 @@ fn describe(
             "  production folders checked, none touched: {}",
             checked.join(", ")
         ),
-        format!("  zone {zone}, written as of {when}"),
+        format!(
+            "  zone {zone}, written as of {when}, fixture {}",
+            fixture.name()
+        ),
         format!("  database before: {}", describe_state(report.before)),
     ];
     match &report.outcome {

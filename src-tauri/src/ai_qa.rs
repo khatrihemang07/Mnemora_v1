@@ -8,7 +8,7 @@
 //!
 //! The parts, one concern each, in `ai_qa/`: `args` (the flags), `knobs` (the variants and what
 //! they switch off), `provider` (the Provider and Model a run asks, and the decorator that switches
-//! knobs off on the wire), `questions`, `answer` (one question's Run), `report` (the markdown),
+//! knobs off on the wire), `questions`, `suite` (the question sets and their rubrics), `answer` (one question's Run), `report` (the markdown),
 //! `dump` (a request as text) and `run` (the run on the copy). The shared command-line shape is in
 //! `qa_cli`.
 
@@ -20,12 +20,14 @@ mod provider;
 mod questions;
 mod report;
 mod run;
+mod suite;
 
-pub use answer::{Answer, answer};
+pub use answer::{Answer, CallLine, answer};
 pub use args::parse_args;
 pub use dump::dump_request;
 pub use knobs::{BEFORE_ONLY_TOOLS, Off, Variant, toolset_for};
 pub use provider::strip;
 pub use questions::{BUILT_IN_QUESTIONS, load_questions};
-pub use report::{RunSetup, report_markdown, run_setup};
+pub use report::{RunSetup, answer_file_name, answer_markdown, report_markdown, run_setup};
 pub use run::{copy_database, run_cli, weekday_of};
+pub use suite::{Planned, Rubric, Suite, SuiteKind};

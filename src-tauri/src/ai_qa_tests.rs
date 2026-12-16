@@ -492,3 +492,170 @@ fn the_first_request_of_a_run_is_added_to_the_report_only_when_it_was_kept() {
     assert_eq!(report.matches("First request").count(), 1, "{report}");
     assert!(report.contains("SYSTEM PROMPT TEXT"), "{report}");
 }
+
+fn setup_for_tests() -> ai_qa::RunSetup {
+    ai_qa::RunSetup {
+        provider: "Local AI Wrapper (Wrapper)".to_owned(),
+        model: "claude-haiku".to_owned(),
+        zone: "Asia/Kolkata".to_owned(),
+        today: "Wednesday 2026-12-16".to_owned(),
+        week_start: "mon".to_owned(),
+        sandbox_db: std::path::PathBuf::from("/sandbox/data/mnemora.db"),
+        questions: 16,
+    }
+}
+
+#[test]
+fn the_understanding_suite_is_eight_questions_asked_twice_each_with_a_rubric() {
+    let suite = ai_qa::Suite::of(ai_qa::SuiteKind::Understanding).unwrap();
+    let plans = suite.plans();
+    assert_eq!(plans.len(), 16);
+    let asked: Vec<&str> = plans
+        .iter()
+        .step_by(2)
+        .map(|p| p.question.as_str())
+        .collect();
+    assert_eq!(
+        asked,
+        [
+            "How was my day yesterday?",
+            "How did this week go?",
+            "What did I do in the last 7 days?",
+            "What should I focus on today?",
+            "Is there anything I said I'd do but haven't?",
+            "How has the job hunt been going?",
+            "When did I feel low recently, and why?",
+            "What did I write about the ramen place?",
+        ]
+    );
+    assert_eq!(
+        plans.iter().map(|p| p.repeat).collect::<Vec<_>>()[..4],
+        [1, 2, 1, 2]
+    );
+    let mut ids: Vec<&str> = plans.iter().map(|p| p.id.as_str()).collect();
+    ids.dedup();
+    assert_eq!(ids.len(), 8, "ids repeat or are out of order");
+    for plan in &plans {
+        let rubric = plan.rubric.as_ref().unwrap();
+        assert!(rubric.must.len() >= 4, "{}: too few must points", plan.id);
+        assert!(
+            rubric.must_not.len() >= 3,
+            "{}: too few must-not points",
+            plan.id
+        );
+    }
+    // Every question guards against the ledger and the throwaway Entries, except the lookup.
+    let ledger = |p: &ai_qa::Planned| {
+        p.rubric
+            .as_ref()
+            .unwrap()
+            .must_not
+            .iter()
+            .any(|m| m.to_lowercase().contains("list"))
+    };
+    assert!(plans.iter().all(ledger));
+}
+
+#[test]
+fn the_default_suite_is_the_built_in_ten_with_no_rubric() {
+    let suite = ai_qa::Suite::of(ai_qa::SuiteKind::Default).unwrap();
+    let plans = suite.plans();
+    assert_eq!(plans.len(), ai_qa::BUILT_IN_QUESTIONS.len());
+    assert!(plans.iter().all(|p| p.rubric.is_none() && p.repeat == 1));
+    assert_eq!(plans[0].question, ai_qa::BUILT_IN_QUESTIONS[0]);
+}
+
+#[test]
+fn a_suite_file_that_is_not_a_suite_is_refused_with_a_reason() {
+    assert!(ai_qa::Suite::parse("[]").unwrap_err().contains("suite"));
+    let empty = r#"{"repeats": 1, "questions": []}"#;
+    assert!(
+        ai_qa::Suite::parse(empty)
+            .unwrap_err()
+            .contains("no questions")
+    );
+    let none = r#"{"repeats": 0, "questions": [{"id":"a","kind":"k","question":"q","must":[],"must_not":[]}]}"#;
+    assert!(ai_qa::Suite::parse(none).unwrap_err().contains("repeats"));
+}
+
+#[test]
+fn the_suite_flag_names_a_suite_defaults_the_variant_to_after_and_refuses_a_questions_file() {
+    let plain = ai_qa::parse_args(["--out", "/tmp/o"].map(str::to_owned)).unwrap();
+    assert_eq!(plain.suite, ai_qa::SuiteKind::Default);
+    assert_eq!(plain.variants, [Variant::Before, Variant::After]);
+
+    let understanding =
+        ai_qa::parse_args(["--out", "/tmp/o", "--suite", "understanding"].map(str::to_owned))
+            .unwrap();
+    assert_eq!(understanding.suite, ai_qa::SuiteKind::Understanding);
+    assert_eq!(understanding.variants, [Variant::After]);
+
+    let chosen = ai_qa::parse_args(
+        [
+            "--suite",
+            "understanding",
+            "--variant",
+            "both",
+            "--out",
+            "/tmp/o",
+        ]
+        .map(str::to_owned),
+    )
+    .unwrap();
+    assert_eq!(chosen.variants, [Variant::Before, Variant::After]);
+
+    assert_eq!(
+        ai_qa::parse_args(["--suite", "bogus"].map(str::to_owned)).unwrap_err(),
+        "--suite takes default or understanding, not bogus"
+    );
+    assert!(
+        ai_qa::parse_args(["--suite", "understanding", "--questions", "q.json"].map(str::to_owned))
+            .unwrap_err()
+            .contains("--questions")
+    );
+}
+
+#[test]
+fn a_graded_answer_report_carries_the_rubric_the_steps_the_tool_calls_and_the_answer() {
+    let suite = ai_qa::Suite::of(ai_qa::SuiteKind::Understanding).unwrap();
+    let plan = suite.plans().remove(1);
+    let mut answer = ai_qa::Answer::failed(&plan.question, "none");
+    answer.steps = 3;
+    answer.text = "It was a good day.".to_owned();
+    answer.calls = vec![ai_qa::CallLine {
+        name: "activity".to_owned(),
+        arguments: r#"{"from":"2026-12-15"}"#.to_owned(),
+        result_bytes: 1234,
+        is_error: false,
+        rows: Some(12),
+    }];
+    answer.plan = Some(plan.clone());
+
+    let markdown = ai_qa::answer_markdown(Variant::After, &setup_for_tests(), 2, &answer);
+    assert!(markdown.contains("How was my day yesterday?"), "{markdown}");
+    assert!(markdown.contains("Repeat 2 of 2"), "{markdown}");
+    assert!(markdown.contains("Steps (Model requests): 3"), "{markdown}");
+    assert!(markdown.contains("`activity`"), "{markdown}");
+    assert!(markdown.contains("It was a good day."), "{markdown}");
+    assert!(markdown.contains("Must mention"), "{markdown}");
+    assert!(markdown.contains("Must NOT"), "{markdown}");
+    assert!(markdown.contains("score __/2"), "{markdown}");
+    let rubric = plan.rubric.unwrap();
+    assert_eq!(
+        markdown.matches("score __/2").count(),
+        rubric.must.len() + rubric.must_not.len()
+    );
+    // The answer's file name sorts in asking order and names the question and the repeat.
+    assert_eq!(
+        ai_qa::answer_file_name(Variant::After, 2, &answer),
+        "after-02-yesterday-r2.md"
+    );
+}
+
+#[test]
+fn an_answer_without_a_plan_has_no_rubric_and_no_answer_file() {
+    let answer = ai_qa::Answer::failed("Hi", "none");
+    let markdown = ai_qa::answer_markdown(Variant::After, &setup_for_tests(), 1, &answer);
+    assert!(!markdown.contains("Must mention"), "{markdown}");
+    assert!(!markdown.contains("Repeat"), "{markdown}");
+}

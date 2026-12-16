@@ -8,6 +8,7 @@ use mnemora_core::db::Connection;
 use super::database::{count_rows, table_exists};
 use super::err;
 use super::seed::SeedOptions;
+use crate::ai_fixture::FixtureKind;
 
 /// The table a finished seed records its row counts in; its presence marks a seeded database.
 const MARKER_TABLE: &str = "sandbox_seed";
@@ -19,6 +20,8 @@ const FIXTURE_KEY: &str = "fixture";
 const WITHOUT_CATCHUP: &str = "without-catchup";
 /// The value of `FIXTURE_KEY` for a seed that wrote the whole fixture (the default).
 const WHOLE: &str = "whole";
+/// The value of `FIXTURE_KEY` for a seed that wrote the life fixture.
+const LIFE: &str = "life";
 
 /// Counts the data tables and writes the counts to the marker table, which marks the database as
 /// seeded. Only `inspect` reads it back.
@@ -42,6 +45,8 @@ pub(super) fn record_counts(conn: &Connection) -> Result<BTreeMap<String, i64>, 
 pub(super) fn record_fixture(conn: &Connection, options: SeedOptions) -> Result<(), String> {
     let value = if options.skip_catchup {
         WITHOUT_CATCHUP
+    } else if options.fixture == FixtureKind::Life {
+        LIFE
     } else {
         WHOLE
     };
