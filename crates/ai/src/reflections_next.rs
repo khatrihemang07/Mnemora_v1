@@ -51,6 +51,18 @@ pub fn stamp(items: Vec<NextItem>, previous: &[NextItem], day: &str) -> Vec<Next
         .collect()
 }
 
+/// The Next of a Week or a Month with the Day each item was first seen: an item the Reflections
+/// it is made from carried keeps their earliest day; any other is first seen on the period's last
+/// day, `last_day`.
+pub fn carry_into_period(
+    items: Vec<NextItem>,
+    parts: &[Reflection],
+    last_day: &str,
+) -> Vec<NextItem> {
+    let earlier: Vec<NextItem> = parts.iter().flat_map(with_since).collect();
+    stamp(items, &earlier, last_day)
+}
+
 /// Whether an Intention is too old to be in the Next of `day`.
 pub fn expired(item: &NextItem, day: &str) -> bool {
     item.kind == NextKind::Intention && age(item, day).is_some_and(|days| days >= INTENTION_DAYS)
@@ -163,6 +175,37 @@ mod tests {
         let stamped = stamp(made, &previous, "2026-12-15");
         assert_eq!(stamped[0].since.as_deref(), Some("2026-12-13"));
         assert_eq!(stamped[1].since.as_deref(), Some("2026-12-15"));
+    }
+
+    #[test]
+    fn a_week_or_month_next_keeps_the_first_seen_day_of_what_its_days_carried() {
+        let days = vec![
+            day(
+                "2026-12-08",
+                vec![item(
+                    NextKind::Intention,
+                    "Call",
+                    Some("e1"),
+                    Some("2026-12-07"),
+                )],
+            ),
+            day(
+                "2026-12-09",
+                vec![item(
+                    NextKind::Intention,
+                    "Call",
+                    Some("e1"),
+                    Some("2026-12-07"),
+                )],
+            ),
+        ];
+        let made = vec![
+            item(NextKind::Intention, "Ring", Some("e1"), Some("2026-12-14")),
+            item(NextKind::Slipping, "Parcel", Some("t1"), None),
+        ];
+        let stamped = carry_into_period(made, &days, "2026-12-14");
+        assert_eq!(stamped[0].since.as_deref(), Some("2026-12-07"));
+        assert_eq!(stamped[1].since.as_deref(), Some("2026-12-14"));
     }
 
     #[test]

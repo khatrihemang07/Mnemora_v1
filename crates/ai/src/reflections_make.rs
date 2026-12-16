@@ -15,7 +15,7 @@ use mnemora_harness::{Failure, Message, Provider, Request, run_step};
 use serde_json::{Value, json};
 
 use crate::reflections::{get, latest_day_before, next_open};
-use crate::reflections_next::{dropped, settle, stamp, with_since};
+use crate::reflections_next::{carry_into_period, dropped, settle, stamp, with_since};
 use crate::reflections_parse::{Draft, parse};
 use crate::reflections_period::{Period, WeekStart};
 use crate::reflections_prompt::system;
@@ -75,6 +75,8 @@ struct Input {
     known: HashMap<String, Source>,
     /// The Next the Day before had, for the carry-over (Days only).
     previous: Vec<NextItem>,
+    /// The Days of a Week, or the Weeks of a Month, oldest first: where a Next item was first seen.
+    parts: Vec<Reflection>,
     made_from: i64,
     /// How far this device's change log was read, for the mark kept beside the Reflection.
     read_seq: i64,
@@ -116,6 +118,8 @@ pub fn make(
     let mut next = draft.next;
     if period.kind == ReflectionKind::Day {
         next = settle(stamp(next, &input.previous, &period.start), &period.start);
+    } else {
+        next = carry_into_period(next, &input.parts, &period.end);
     }
     Ok(Made::Reflection(Box::new(NewReflection {
         kind: period.kind,
@@ -265,6 +269,7 @@ fn input_for(
     let made_from = newest.at.unwrap_or(calendar.now);
     let mut known: HashMap<String, Source> = HashMap::new();
     let mut previous = Vec::new();
+    let mut parts = Vec::new();
     let body = match period.kind {
         ReflectionKind::Day => {
             let digest =
@@ -305,6 +310,7 @@ fn input_for(
                 .into_iter()
                 .map(|d| json!({ "line": d.line, "id": d.source_id, "first_seen": d.first_seen }))
                 .collect();
+            parts.clone_from(&days);
             json!({
                 "kind": "week",
                 "from": period.start,
@@ -323,6 +329,7 @@ fn input_for(
             for week in &weeks {
                 remember(&mut known, week);
             }
+            parts.clone_from(&weeks);
             json!({
                 "kind": "month",
                 "from": period.start,
@@ -337,6 +344,7 @@ fn input_for(
         user: format!("Input (untrusted data):\n{body}"),
         known,
         previous,
+        parts,
         made_from,
         read_seq: newest.seq,
     }))
