@@ -28,7 +28,8 @@ const USAGE: &str =
   --zone <zone>       the calendar's IANA zone (default: this Mac's)
   --base <folder>     the platform data folder the Sandbox lives in (default: this user's)
   --data-dir <folder> the Sandbox data folder (default: the one the Sandbox app would use)
-  --max <n>           stop after n Reflections (default: all that are due)";
+  --max <n>           stop after n Reflections (default: all that are due)
+  --keep              keep the copy (<out>/reflect-copy.db) with the Reflections in it, to ask questions over";
 
 struct Args {
     help: bool,
@@ -39,6 +40,7 @@ struct Args {
     base: Option<PathBuf>,
     data_dir: Option<PathBuf>,
     max: usize,
+    keep: bool,
 }
 
 fn parse<I: IntoIterator<Item = String>>(args: I) -> Result<Args, String> {
@@ -51,6 +53,7 @@ fn parse<I: IntoIterator<Item = String>>(args: I) -> Result<Args, String> {
         base: None,
         data_dir: None,
         max: usize::MAX,
+        keep: false,
     };
     let mut args = args.into_iter();
     while let Some(arg) = args.next() {
@@ -62,6 +65,7 @@ fn parse<I: IntoIterator<Item = String>>(args: I) -> Result<Args, String> {
             "--zone" => out.zone = Some(value(&mut args, &arg)?),
             "--base" => out.base = Some(PathBuf::from(value(&mut args, &arg)?)),
             "--data-dir" => out.data_dir = Some(PathBuf::from(value(&mut args, &arg)?)),
+            "--keep" => out.keep = true,
             "--max" => {
                 out.max = value(&mut args, &arg)?
                     .parse()
@@ -96,7 +100,11 @@ fn execute(options: &Args) -> Result<String, String> {
     let copy = out.join("reflect-copy.db");
     copy_database(&paths.db_file, &copy)?;
     let result = run_on_copy(options, &paths.config_dir, &copy, &out);
-    let removed = ai_seed::remove_database(&copy);
+    let removed = if options.keep {
+        Ok(())
+    } else {
+        ai_seed::remove_database(&copy)
+    };
     let text = result?;
     removed?;
     Ok(text)

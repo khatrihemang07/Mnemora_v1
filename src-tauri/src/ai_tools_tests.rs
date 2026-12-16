@@ -945,6 +945,42 @@ fn after_a_batch_of_tool_results_the_next_request_carries_no_closing_nudge() {
 }
 
 #[test]
+fn journal_search_carries_a_short_entry_whole_and_flags_a_long_one_as_cut() {
+    let app = TestApp::new();
+    let filler = "word ".repeat(400);
+    let short_text = "Ramen at the corner place was great, the broth especially, and the owner remembered my order from last time, which was a lovely surprise at the end of a long day.";
+    let short = seed_entry(&app, "2026-10-21", short_text);
+    let long = seed_entry(&app, "2026-10-22", &format!("ramen {filler} the very end"));
+    let provider = native(vec![
+        Reply::calls(&[("journal_search", r#"{"query":"ramen"}"#)]),
+        Reply::text(&["Done."]),
+    ]);
+    install(&app, &provider);
+    let events = app.ai_events();
+    let started = ask(&app, "What did I write about ramen?");
+    until_end(&events);
+
+    let saved = payloads(&app, started["conversation_id"].as_str().unwrap());
+    let result = saved
+        .iter()
+        .find(|p| p["kind"] == "tool_result")
+        .and_then(|p| p["result"].as_str())
+        .unwrap();
+    let body: Value = serde_json::from_str(result.split_once('\n').unwrap().1).unwrap();
+    let rows = body["results"].as_array().unwrap();
+    let row = |id: &str| rows.iter().find(|r| r["id"] == id).unwrap();
+    assert_eq!(row(&short)["text"], short_text);
+    assert!(row(&short).get("text_cut").is_none());
+    assert!(row(&long).get("text").is_none());
+    assert!(
+        row(&long)["text_cut"]
+            .as_str()
+            .unwrap()
+            .contains("journal_read")
+    );
+}
+
+#[test]
 fn two_batches_in_a_row_send_no_closing_nudge_in_any_request() {
     let app = TestApp::new();
     seed_entry(&app, "2026-10-22", "Long walk.");

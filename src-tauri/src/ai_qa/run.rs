@@ -183,7 +183,7 @@ fn run_on_copy(
             questions,
             &local,
             options.dump_first_on_zero_calls,
-        )?;
+        );
         // Only a suite with a rubric makes the answers graded ones (own files, a score slot each).
         for (answer, plan) in answers.iter_mut().zip(plans) {
             answer.plan = plan.rubric.is_some().then(|| plan.clone());
@@ -232,14 +232,15 @@ fn ask_questions(
     questions: &[String],
     local: &LocalContext,
     dump_first: bool,
-) -> Result<Vec<Answer>, String> {
+) -> Vec<Answer> {
     let mut answers = Vec::new();
     for question in questions {
-        let toolset = {
+        // A Conversation of several turns needs a fresh Toolset for each.
+        let toolset = || {
             let conn = lock(db);
             let toolset = offered_tools_in(&conn, modules, &mnemora_sync::default_device_name())
                 .map_err(|e| e.message)?;
-            toolset_for(off, toolset)
+            Ok::<_, String>(toolset_for(off, toolset))
         };
         let ablated = Arc::new(Ablated::new(
             mnemora_ai::build(
@@ -255,7 +256,7 @@ fn ask_questions(
             &prepared.choice,
             question,
             local,
-            toolset,
+            &toolset,
         );
         reply.last_request = ablated.last_sent();
         if dump_first && reply.first_step_calls == 0 {
@@ -263,7 +264,7 @@ fn ask_questions(
         }
         answers.push(reply);
     }
-    Ok(answers)
+    answers
 }
 
 /// Copies the database at `source` to `target` with `VACUUM INTO`, which reads the source and writes

@@ -17,6 +17,8 @@ use crate::activity::entry_item;
 const PREVIEW_CHARS: usize = 120;
 /// Characters of a search snippet.
 const SNIPPET_CHARS: usize = 200;
+/// An Entry at most this many characters long comes back whole in a search result.
+const WHOLE_ENTRY_CHARS: usize = 1500;
 /// Rows a list returns by default, and at most.
 const LIST_DEFAULT: usize = 30;
 const LIST_MAX: i64 = 100;
@@ -131,6 +133,19 @@ pub(crate) fn all() -> Vec<Box<dyn Tool>> {
 fn plain(spans: &[Span]) -> String {
     let text: String = spans.iter().map(|span| span.text.as_str()).collect();
     text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The Entry's whole text, whitespace tidied, when it is short enough to carry in a search result.
+fn whole_text(conn: &Connection, id: &str) -> Option<String> {
+    let body: String = conn
+        .query_row(
+            "SELECT body FROM journal_entries WHERE id = ?1 AND deleted_at IS NULL",
+            [id],
+            |r| r.get(0),
+        )
+        .ok()?;
+    let text = body.split_whitespace().collect::<Vec<_>>().join(" ");
+    (text.chars().count() <= WHOLE_ENTRY_CHARS).then_some(text)
 }
 
 /// A live Entry's row: id, Page date, written instant, word count and body.
@@ -315,7 +330,7 @@ impl Tool for Search {
     fn spec(&self) -> Spec {
         Spec {
             name: "journal_search",
-            about: "Find Journal Entries with the app's Search, exact matches first. Each batch has shown (its rows) and total (the rows the query matches). If next_offset is not null the list is incomplete: fetch the next batch with that offset before summarising.",
+            about: "Find Journal Entries with the app's Search, exact matches first. A short Entry comes back whole as text; a long one has a snippet and text_cut, and journal_read opens it. Each batch has shown (its rows) and total (the rows the query matches). If next_offset is not null the list is incomplete: fetch the next batch with that offset before summarising.",
             params: SEARCH_PARAMS,
         }
     }
@@ -340,12 +355,20 @@ impl Tool for Search {
         let rows: Vec<Value> = page
             .iter()
             .map(|(kind, hit)| {
-                json!({
+                let mut found = json!({
                     "id": hit.id,
                     "page_date": hit.page_date,
                     "match": kind,
-                    "snippet": cut(&plain(&hit.snippet), SNIPPET_CHARS),
-                })
+                });
+                if let Some(text) = whole_text(conn, &hit.id) {
+                    found["text"] = Value::String(text);
+                } else {
+                    found["snippet"] = json!(cut(&plain(&hit.snippet), SNIPPET_CHARS));
+                    found["text_cut"] = json!(
+                        "Only part of the Entry is shown. Call journal_read with this id for the whole text."
+                    );
+                }
+                found
             })
             .collect();
         let Some((body, shown)) = batch::page("results", &rows, offset, total, "matches", None)

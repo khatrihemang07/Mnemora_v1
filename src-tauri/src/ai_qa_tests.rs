@@ -166,14 +166,19 @@ fn a_run_through_the_scripted_provider_reports_its_steps_calls_and_answer() {
         )
         .with_native_tools(),
     );
-    let toolset = ai_qa::toolset_for(Variant::After.off(), full_toolset(&lock(&conn)));
+    let toolset = || {
+        Ok(ai_qa::toolset_for(
+            Variant::After.off(),
+            full_toolset(&lock(&conn)),
+        ))
+    };
     let answer = ai_qa::answer(
         &conn,
         provider,
         &choice,
         "What did I do yesterday?",
         &local(),
-        toolset,
+        &toolset,
     );
     assert_eq!(answer.steps, 2);
     assert_eq!(answer.calls.len(), 1);
@@ -465,8 +470,13 @@ fn run_scripted(dir: &TempDir, replies: Vec<Reply>, question: &str) -> ai_qa::An
     let conn = Mutex::new(plain);
     let provider =
         Arc::new(ScriptedProvider::new("Scripted", "scripted-model", replies).with_native_tools());
-    let toolset = ai_qa::toolset_for(Variant::After.off(), full_toolset(&lock(&conn)));
-    ai_qa::answer(&conn, provider, &choice, question, &local(), toolset)
+    let toolset = || {
+        Ok(ai_qa::toolset_for(
+            Variant::After.off(),
+            full_toolset(&lock(&conn)),
+        ))
+    };
+    ai_qa::answer(&conn, provider, &choice, question, &local(), &toolset)
 }
 
 #[test]
