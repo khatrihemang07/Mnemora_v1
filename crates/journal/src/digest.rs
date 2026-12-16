@@ -54,6 +54,17 @@ impl Entry {
         out
     }
 
+    /// An Entry written in the period but sitting on another Page: its Page instead of a date.
+    fn elsewhere_json(&self, zone: &str, text: &str, cut: bool) -> Value {
+        let mut out = self.json(zone, text, cut);
+        if let Some(fields) = out.as_object_mut() {
+            fields.remove("date");
+            fields.remove("weekday");
+            fields.insert("page".into(), json!(self.page_date));
+        }
+        out
+    }
+
     fn item(&self) -> Item {
         Item {
             id: self.id.clone(),
@@ -77,6 +88,52 @@ fn size_of(value: &Value) -> usize {
     value.to_string().len() + 1
 }
 
+/// The live Entries matching `filter`, in `order`.
+fn load(
+    conn: &Connection,
+    filter: &str,
+    order: &str,
+    params: impl rusqlite::Params,
+) -> AppResult<Vec<Entry>> {
+    let mut stmt = conn.prepare(&format!(
+        "SELECT id, page_date, written_at, word_count, body FROM journal_entries
+         WHERE deleted_at IS NULL AND {filter} ORDER BY {order}"
+    ))?;
+    let rows = stmt
+        .query_map(params, |r| {
+            Ok(Entry {
+                id: r.get(0)?,
+                page_date: r.get(1)?,
+                written_at: r.get(2)?,
+                word_count: r.get(3)?,
+                body: r.get(4)?,
+            })
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(rows)
+}
+
+/// The Entries written elsewhere, in short form, while room is left; each can be cited.
+fn apart_rows(
+    elsewhere: &[Entry],
+    zone: &str,
+    room: &mut usize,
+    items: &mut Vec<Item>,
+) -> Vec<Value> {
+    let mut apart = Vec::new();
+    for entry in elsewhere {
+        let (text, cut) = entry.short();
+        let row = entry.elsewhere_json(zone, &text, cut);
+        if size_of(&row) > *room {
+            break;
+        }
+        *room -= size_of(&row);
+        apart.push(row);
+        items.push(entry.item());
+    }
+    apart
+}
+
 impl Digester for JournalDigest {
     fn module(&self) -> &'static str {
         MODULE_ID
@@ -88,26 +145,32 @@ impl Digester for JournalDigest {
 
     fn is_quiet(&self, body: &Value) -> bool {
         body["total"].as_u64().unwrap_or(0) == 0
+            && body["written_on_other_pages"]
+                .as_array()
+                .is_none_or(Vec::is_empty)
     }
 
     fn section(&self, conn: &Connection, cx: &DigestCx<'_>) -> AppResult<Section> {
         let zone = cx.period.zone.as_str();
-        let mut stmt = conn.prepare(
-            "SELECT id, page_date, written_at, word_count, body FROM journal_entries
-             WHERE deleted_at IS NULL AND page_date BETWEEN ?1 AND ?2
-             ORDER BY page_date, written_at, id",
+        let entries = load(
+            conn,
+            "page_date BETWEEN ?1 AND ?2",
+            "page_date, written_at, id",
+            [&cx.period.from, &cx.period.to],
         )?;
-        let entries = stmt
-            .query_map([&cx.period.from, &cx.period.to], |r| {
-                Ok(Entry {
-                    id: r.get(0)?,
-                    page_date: r.get(1)?,
-                    written_at: r.get(2)?,
-                    word_count: r.get(3)?,
-                    body: r.get(4)?,
-                })
-            })?
-            .collect::<rusqlite::Result<Vec<_>>>()?;
+        // Written in the period but sitting on a Page outside it (planned ahead, added to an old
+        // Page): an Entry belongs to its Page, so they are listed apart, in short form.
+        let elsewhere = load(
+            conn,
+            "written_at >= ?1 AND written_at < ?2 AND page_date NOT BETWEEN ?3 AND ?4",
+            "written_at, id",
+            rusqlite::params![
+                cx.period.start_ms,
+                cx.period.end_ms,
+                cx.period.from,
+                cx.period.to
+            ],
+        )?;
 
         // Short form first: every Entry that fits takes it, newest Entries first when they do not.
         let short: Vec<(String, bool)> = entries.iter().map(Entry::short).collect();
@@ -159,7 +222,16 @@ impl Digester for JournalDigest {
             items.push(entry.item());
         }
 
+        let apart = apart_rows(&elsewhere, zone, &mut room, &mut items);
+
         let mut notes = Vec::new();
+        if apart.len() < elsewhere.len() {
+            notes.push(format!(
+                "{} of {} Entries written in the period on other Pages are listed.",
+                apart.len(),
+                elsewhere.len()
+            ));
+        }
         if cut_count > 0 {
             notes.push(format!(
                 "{cut_count} Entries are shown cut to their first {CUT_CHARS} characters (cut: true); read one in full with journal_read and its id."
@@ -178,7 +250,11 @@ impl Digester for JournalDigest {
             ));
         }
         Ok(Section {
-            body: json!({ "entries": shown, "total": entries.len() }),
+            body: if apart.is_empty() {
+                json!({ "entries": shown, "total": entries.len() })
+            } else {
+                json!({ "entries": shown, "total": entries.len(), "written_on_other_pages": apart })
+            },
             items,
             notes,
         })
@@ -278,6 +354,48 @@ mod tests {
         let ids: Vec<_> = s.items.iter().map(|i| i.id.as_str()).collect();
         assert_eq!(ids, [early.as_str(), first.as_str(), later.as_str()]);
         assert!(!ids.contains(&gone.as_str()));
+    }
+
+    #[test]
+    fn entries_written_in_the_period_onto_other_pages_are_listed_apart_with_their_page() {
+        let mut conn = migrated();
+        write(&mut conn, "2026-10-20", 9, "On its page");
+        // Written on the 20th at 14:00, but sitting on the 25th's Page and on the 15th's.
+        let ahead = write(&mut conn, "2026-10-25", 9, "Planned ahead");
+        let back = write(&mut conn, "2026-10-15", 9, "Added to an old page");
+        for (id, day) in [(&ahead, "2026-10-20"), (&back, "2026-10-20")] {
+            let ms = local_time::day_start(day, "UTC").unwrap() + 14 * 3_600_000;
+            conn.execute(
+                "UPDATE journal_entries SET written_at = ?1 WHERE id = ?2",
+                rusqlite::params![ms, id],
+            )
+            .unwrap();
+        }
+        let s = section(&conn, "2026-10-20", "2026-10-20", 100_000);
+        assert_eq!(s.body["total"], 1);
+        let apart = s.body["written_on_other_pages"].as_array().unwrap();
+        let mut got: Vec<(&str, &str, &str, &str)> = apart
+            .iter()
+            .map(|e| {
+                (
+                    e["text"].as_str().unwrap(),
+                    e["page"].as_str().unwrap(),
+                    e["written_on"].as_str().unwrap(),
+                    e["written"].as_str().unwrap(),
+                )
+            })
+            .collect();
+        got.sort_unstable();
+        assert_eq!(
+            got,
+            [
+                ("Added to an old page", "2026-10-15", "2026-10-20", "14:00"),
+                ("Planned ahead", "2026-10-25", "2026-10-20", "14:00"),
+            ]
+        );
+        assert!(s.items.iter().any(|i| i.id == ahead));
+        // Entries on the period's own Pages never repeat there.
+        assert_eq!(s.body["entries"].as_array().unwrap().len(), 1);
     }
 
     #[test]
