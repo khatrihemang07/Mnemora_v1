@@ -49,6 +49,8 @@
     editing: { text: string } | null;
     /** Cancel Edit: the box goes back to asking a new question. */
     oncancelEdit: () => void;
+    /** Text to start the box with ("Ask about this"); each one is a new object so it lands once. */
+    prefill?: { text: string } | null;
     onpick: (choice: Choice) => void;
     /** Whether the Model picker is open; the page can open it (e.g. from a failure banner). */
     pickerOpen?: boolean;
@@ -69,6 +71,7 @@
     onmanage,
     editing,
     oncancelEdit,
+    prefill = null,
     onpick,
     pickerOpen = $bindable(false),
     ref = $bindable(null),
@@ -77,6 +80,9 @@
   /** Each Edit fills the box with its question's text (a new object each time, so the effect runs). */
   $effect(() => {
     if (editing) draft = editing.text;
+  });
+  $effect(() => {
+    if (prefill) draft = prefill.text;
   });
   let pill = $state<HTMLButtonElement | null>(null);
   let plus = $state<HTMLButtonElement | null>(null);

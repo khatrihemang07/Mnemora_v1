@@ -1,0 +1,195 @@
+import { describe, expect, it } from 'vitest';
+import type {
+  NextItem,
+  Reflection,
+  ReflectionNext,
+  ReflectionStatus,
+} from '../../lib/ipc/bindings';
+import {
+  askAboutText,
+  entryDateOf,
+  homeNote,
+  reflectionMarkdown,
+  settingsStatus,
+  updatedLabel,
+} from './reflection-text';
+
+const at = (iso: string) => new Date(iso).getTime();
+type Common = Pick<ReflectionStatus, 'enabled' | 'problem' | 'last_made'>;
+const common = (extra: Partial<Common> = {}): Common => ({
+  enabled: true,
+  problem: null,
+  last_made: { day: null, week: null, month: null },
+  ...extra,
+});
+const idle = (extra: Partial<Common> = {}): ReflectionStatus => ({
+  ...common(extra),
+  state: 'idle',
+});
+const next = (current: boolean): ReflectionNext => ({
+  reflection_id: 'reflection:day:2026-12-15',
+  date: '2026-12-15',
+  current,
+  items: [],
+});
+
+describe('"Updated <day>"', () => {
+  it('shows when it was made again on a later day', () => {
+    expect(updatedLabel(at('2026-12-15T01:04:00'), at('2026-12-16T09:00:00'))).toBe('Updated Wed');
+  });
+
+  it('is quiet on the day it was first made, and when either time is unknown', () => {
+    expect(updatedLabel(at('2026-12-16T01:04:00'), at('2026-12-16T22:00:00'))).toBeNull();
+    expect(updatedLabel(null, at('2026-12-16T22:00:00'))).toBeNull();
+    expect(updatedLabel(at('2026-12-16T01:04:00'), null)).toBeNull();
+  });
+});
+
+describe('the small print on Home', () => {
+  it('says it is reflecting while yesterday’s is not there yet', () => {
+    expect(
+      homeNote(
+        { ...common(), state: 'making', kind: 'day', start_date: '2026-12-15' },
+        next(false),
+      ),
+    ).toEqual({
+      kind: 'making',
+      text: 'Reflecting on yesterday…',
+    });
+  });
+
+  it('says nothing while a Week is made behind yesterday’s Next', () => {
+    expect(
+      homeNote(
+        { ...common(), state: 'making', kind: 'week', start_date: '2026-12-07' },
+        next(true),
+      ),
+    ).toBeNull();
+  });
+
+  it('says it is waiting for the Provider, with Try now', () => {
+    expect(
+      homeNote({ ...common(), state: 'waiting', provider_name: 'Local AI Wrapper' }, next(false)),
+    ).toEqual({
+      kind: 'waiting',
+      text: 'Waiting for Local AI Wrapper',
+      provider: 'Local AI Wrapper',
+    });
+  });
+
+  it('is quiet when all is well', () => {
+    expect(homeNote(idle(), next(true))).toBeNull();
+    expect(homeNote(null, null)).toBeNull();
+  });
+});
+
+describe('the status line in AI Settings', () => {
+  const now = new Date('2026-12-16T10:00:00');
+
+  it('says what was made last, by time today and by weekday before', () => {
+    const status = idle({
+      last_made: {
+        day: at('2026-12-16T01:04:00'),
+        week: at('2026-12-14T01:10:00'),
+        month: null,
+      },
+    });
+    expect(settingsStatus(status, now, '24h')).toBe('Yesterday made 01:04 · Last week made Mon');
+  });
+
+  it('reads a 12 hour clock', () => {
+    const status = idle({ last_made: { day: at('2026-12-16T13:05:00'), week: null, month: null } });
+    expect(settingsStatus(status, now, '12h')).toBe('Yesterday made 1:05 PM');
+  });
+
+  it('says what is happening before what was made', () => {
+    expect(
+      settingsStatus(
+        { ...common(), state: 'making', kind: 'day', start_date: '2026-12-15' },
+        now,
+        '24h',
+      ),
+    ).toBe('Reflecting on Tue 15 Dec…');
+    expect(
+      settingsStatus({ ...common(), state: 'waiting', provider_name: 'Claude' }, now, '24h'),
+    ).toBe('Waiting for Claude');
+  });
+
+  it('says why the last try failed', () => {
+    expect(settingsStatus(idle({ problem: 'The Model was not found.' }), now, '24h')).toBe(
+      'The Model was not found.',
+    );
+  });
+
+  it('says nothing is made yet, and when Reflections are off', () => {
+    expect(settingsStatus(idle(), now, '24h')).toBe('Nothing made yet');
+    expect(settingsStatus(idle({ enabled: false }), now, '24h')).toBe('Off');
+  });
+});
+
+describe('the Entry a Next item is about', () => {
+  const sources = [
+    { id: 'e1', module: 'journal', title: 'x', date: '2026-12-13' },
+    { id: 't1', module: 'todo', title: 'y', date: null },
+  ];
+  const item = (id: string): NextItem => ({
+    kind: 'intention',
+    line: 'l',
+    source_id: id,
+    source_module: 'journal',
+  });
+
+  it('is the Page of the Source with its id, else unknown', () => {
+    expect(entryDateOf(item('e1'), sources)).toBe('2026-12-13');
+    expect(entryDateOf(item('e9'), sources)).toBeNull();
+  });
+});
+
+describe('Ask about this', () => {
+  it('starts the question with the period', () => {
+    expect(askAboutText('day', '2026-12-15')).toBe('About my Reflection for Tue 15 Dec: ');
+    expect(askAboutText('month', '2026-11-01')).toBe('About my Reflection for November 2026: ');
+  });
+});
+
+describe('Copy as Markdown', () => {
+  const reflection: Pick<Reflection, 'kind' | 'start_date' | 'verdict' | 'body' | 'next'> = {
+    kind: 'day',
+    start_date: '2026-12-15',
+    verdict: 'A quiet day that ended well.',
+    body: 'You wrote twice.\n\nYou finished the passport.',
+    next: [
+      { kind: 'win', line: 'Keep walking.' },
+      { kind: 'slipping', line: 'Call HDFC' },
+      { kind: 'slipping', line: 'Pay rent' },
+    ],
+  };
+
+  it('is the period, the verdict, the body and Next in groups', () => {
+    expect(reflectionMarkdown(reflection)).toBe(
+      [
+        '# Reflection: Tue 15 Dec',
+        '',
+        '**A quiet day that ended well.**',
+        '',
+        'You wrote twice.\n\nYou finished the passport.',
+        '',
+        '## Next',
+        '',
+        '### Slipping',
+        '',
+        '- Call HDFC',
+        '- Pay rent',
+        '',
+        '### Keep it going',
+        '',
+        '- Keep walking.',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  it('leaves Next out when there is none', () => {
+    expect(reflectionMarkdown({ ...reflection, next: [] })).not.toContain('## Next');
+  });
+});

@@ -68,11 +68,13 @@ export function bareKeyFor(
 export const overlayModules = (enabled: ModuleManifest[]) =>
   [...enabled].sort(byOrder).filter((m) => m.overlay);
 
-/** Home cards of the enabled Modules, in nav order. */
+/** Home cards of the enabled Modules, in nav order; a Module with `homeCardFirst` comes before the rest. */
 export function homeCards(enabled: ModuleManifest[]): { id: string; load: HomeCardLoader }[] {
-  return [...enabled]
-    .sort(byOrder)
-    .flatMap((m) => (m.homeCard ? [{ id: m.id, load: m.homeCard }] : []));
+  const withCard = [...enabled].sort(byOrder).filter((m) => m.homeCard);
+  return [
+    ...withCard.filter((m) => m.homeCardFirst),
+    ...withCard.filter((m) => !m.homeCardFirst),
+  ].map((m) => ({ id: m.id, load: m.homeCard as HomeCardLoader }));
 }
 
 /**

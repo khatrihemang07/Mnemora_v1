@@ -254,6 +254,13 @@ E. An answer that cites nothing says it cannot find the answer in the Journal an
 33. Start a Run on the phone and press Home or switch apps while it answers: when the app comes back, the Run that was cut off shows "Interrupted" with Try again, and nothing is left guessing. A Run started on the Mac carries on while the phone is away.
 34. Stop, Send now and Try again still work after returning to the app, with no restart.
 
+#### Reflections (mock, built-in display; 360px and desktop; Light and Dark)
+
+1. Home (AI on): the Next card sits right after the greeting, items grouped You meant to, Slipping, Due, then the rest (five at most); a row opens its Task or Entry; × on hover (Mac) or a sideways swipe (phone) dismisses it with an Undo toast; "Read yesterday's Reflection" opens it. `__reflectionsMock.making(true)` shows "Reflecting on yesterday…", `waiting(true)` shows "Waiting for Local AI Wrapper · Try now" (Try now clears it), `enabled(false)` hides the card. No banners or toasts for these states.
+2. AI page: Conversations and Reflections tabs; the list is grouped Days, Weeks, Months, newest first, with Show more. The pager (‹ Tue 15 Dec ›) steps a period, stops at the one holding today; a finished period with none offers "Make a Reflection" with a quiet progress line.
+3. A Reflection: verdict, serif body, Next rows, Sources chips, "Updated Wed" (when made again on a later day) and Model · Provider. ⋯: Make again, Ask about this (new Conversation, box prefilled and focused), Copy as Markdown. No delete.
+4. Settings ▸ AI ▸ Reflections: switch, Provider and Model picker, status line.
+
 ## Performance budgets
 
 - First-load JS stays small: lazy-load route components (the registry already does) and heavy libraries (state machines, charts, CodeMirror: `MarkdownEditor` imports it dynamically).

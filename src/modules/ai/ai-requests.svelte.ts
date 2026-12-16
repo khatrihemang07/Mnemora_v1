@@ -7,9 +7,24 @@ export type AiRequest = 'composer' | 'history' | 'new';
 
 class AiRequests {
   pending = $state<AiRequest | null>(null);
+  /** Text waiting to go into the question box of the new Conversation ("Ask about this"). */
+  prefill = $state<string | null>(null);
 
   request(kind: AiRequest): void {
     this.pending = kind;
+  }
+
+  /** A new Conversation whose question box starts with `text`, focused. */
+  askAbout(text: string): void {
+    this.prefill = text;
+    this.pending = 'new';
+  }
+
+  /** Returns the waiting prefill and clears it. */
+  takePrefill(): string | null {
+    const text = this.prefill;
+    this.prefill = null;
+    return text;
   }
 
   /** Returns the waiting request and clears it. */

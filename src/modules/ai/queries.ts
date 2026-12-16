@@ -1,5 +1,5 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/svelte-query';
-import { commands } from '../../lib/ipc/bindings';
+import { commands, type ReflectionKind } from '../../lib/ipc/bindings';
 import { unwrap } from '../../lib/ipc/unwrap';
 
 /** Every AI query starts with `ai`, so a change can refresh them all at once. */
@@ -15,7 +15,18 @@ export const aiKeys = {
   providers: ['ai', 'providers'] as const,
   usage: ['ai', 'usage'] as const,
   models: (providerId: string) => ['ai', 'models', providerId] as const,
+  /** Every Reflection query (lists, one period, Next, status, settings), refreshed together. */
+  reflections: ['ai', 'reflections'] as const,
+  reflectionList: (kind: ReflectionKind) => ['ai', 'reflections', 'list', kind] as const,
+  reflection: (kind: ReflectionKind, start: string) =>
+    ['ai', 'reflections', 'one', kind, start] as const,
+  next: (today: string) => ['ai', 'reflections', 'next', today] as const,
+  reflectionStatus: ['ai', 'reflections', 'status'] as const,
+  reflectionSettings: ['ai', 'reflections', 'settings'] as const,
 };
+
+/** Reflections per page of the list, for each kind. */
+export const REFLECTION_PAGE = 7;
 
 /** A Conversation with its entries. Refreshed when a Run saves an entry or ends. */
 export function conversationOptions(id: string) {
@@ -76,4 +87,43 @@ export function historyOptions(query: string) {
 export const savedOptions = queryOptions({
   queryKey: aiKeys.saved,
   queryFn: () => unwrap(commands.aiSavedList()),
+});
+
+/** One page of a kind's Reflections at a time, newest period first. */
+export function reflectionListOptions(kind: ReflectionKind) {
+  return infiniteQueryOptions({
+    queryKey: aiKeys.reflectionList(kind),
+    queryFn: ({ pageParam }) => unwrap(commands.aiReflectionList(kind, pageParam, REFLECTION_PAGE)),
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) =>
+      last.more ? pages.reduce((total, page) => total + page.items.length, 0) : undefined,
+  });
+}
+
+/** The Reflection of one period, or none when it is not made. */
+export function reflectionOptions(kind: ReflectionKind, start: string) {
+  return queryOptions({
+    queryKey: aiKeys.reflection(kind, start),
+    queryFn: () => unwrap(commands.aiReflectionGet(kind, start)),
+  });
+}
+
+/** Yesterday's Next (or the previous one), minus what was dismissed. */
+export function nextOptions(today: string) {
+  return queryOptions({
+    queryKey: aiKeys.next(today),
+    queryFn: () => unwrap(commands.aiReflectionNext(today)),
+  });
+}
+
+/** What the Reflections loop is doing. The Reflections event keeps it current. */
+export const reflectionStatusOptions = queryOptions({
+  queryKey: aiKeys.reflectionStatus,
+  queryFn: () => unwrap(commands.aiReflectionsStatus()),
+});
+
+/** The Reflections switch, Provider and Model. */
+export const reflectionSettingsOptions = queryOptions({
+  queryKey: aiKeys.reflectionSettings,
+  queryFn: () => unwrap(commands.aiReflectionsSettingsGet()),
 });

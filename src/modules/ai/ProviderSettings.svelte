@@ -13,6 +13,7 @@
   import SettingSection from '../../lib/ui/SettingSection.svelte';
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
   import ProviderSheet from './ProviderSheet.svelte';
+  import ReflectionsSettings from './ReflectionsSettings.svelte';
   import SavedQuestions from './SavedQuestions.svelte';
   import { returnFocus } from './focus';
   import { providersOptions } from './queries';
@@ -82,6 +83,8 @@
     Answers use your Journal and Tasks, read only, and only while those Modules are on.
   </p>
 </SettingSection>
+
+<ReflectionsSettings />
 
 <div class="mt-8"><SavedQuestions /></div>
 

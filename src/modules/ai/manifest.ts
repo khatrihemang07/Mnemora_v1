@@ -16,11 +16,15 @@ export const aiManifest: ModuleManifest = {
   activityKinds: aiActivityKinds,
   activityRestore: aiActivityRestore,
   routes: [{ path: '/ai', component: () => import('./AiPage.svelte') }],
-  resumeParams: ['conversation'],
+  resumeParams: ['conversation', 'tab', 'reflection'],
   nav: { order: 40 },
   defaultEnabled: false,
-  // A row of Activity opens its Conversation: mnemora://ai?conversation=‹id›.
+  // A row of Activity opens its Conversation (mnemora://ai?conversation=‹id›) or Reflection (?reflection=‹id›).
   openLink: (url) => aiLinkPath(url),
+  // Next, right after the greeting; ReflectionsHost keeps the Reflections loop running while AI is on.
+  homeCard: () => import('./HomeCard.svelte'),
+  homeCardFirst: true,
+  overlay: () => import('./ReflectionsHost.svelte'),
   // A opens AI from anywhere, except on Todo, where G then A is Todo's chord for All. C and / act
   // only on the AI page: C copies a focused Journal Entry, and / searches the page it is on.
   bareKeys: [

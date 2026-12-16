@@ -69,6 +69,10 @@ describe('homeCards', () => {
   it('lists cards of Modules that have one, in nav order', () => {
     expect(homeCards(all).map((c) => c.id)).toEqual(['journal', 'todo']);
   });
+  it('puts a card that asks to come first before the others, still in nav order', () => {
+    const ai = mod('ai', 40, { homeCard: comp, homeCardFirst: true });
+    expect(homeCards([...all, ai]).map((c) => c.id)).toEqual(['ai', 'journal', 'todo']);
+  });
   it('omits cards of disabled Modules', () => {
     expect(homeCards(enabledModules(all, ['journal'])).map((c) => c.id)).toEqual(['todo']);
   });
