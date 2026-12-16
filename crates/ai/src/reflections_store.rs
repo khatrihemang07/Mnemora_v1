@@ -9,8 +9,12 @@ use crate::error::AiError;
 use crate::sync;
 use crate::types::{NewReflection, Reflection, ReflectionKind};
 
+/// The columns of a Reflection and, last, when its first making was logged: older than `made_at`
+/// once it was made again.
 const COLUMNS: &str = "id, kind, start_date, end_date, verdict, body, next, sources, made_at, \
-                       provider_name, model, made_from";
+                       provider_name, model, made_from, \
+                       (SELECT MIN(at) FROM change_log \
+                         WHERE entity = 'ai_reflection' AND entity_id = ai_reflections.id)";
 
 /// A Reflection row read, before its JSON columns are parsed.
 struct Raw {
@@ -26,6 +30,7 @@ struct Raw {
     provider_name: String,
     model: String,
     made_from: Option<i64>,
+    first_logged: Option<i64>,
 }
 
 fn raw(r: &Row<'_>) -> rusqlite::Result<Raw> {
@@ -42,6 +47,7 @@ fn raw(r: &Row<'_>) -> rusqlite::Result<Raw> {
         provider_name: r.get(9)?,
         model: r.get(10)?,
         made_from: r.get(11)?,
+        first_logged: r.get(12)?,
     })
 }
 
@@ -60,6 +66,9 @@ fn view(raw: Raw) -> AppResult<Reflection> {
         provider_name: raw.provider_name,
         model: raw.model,
         made_from: raw.made_from,
+        first_made_at: raw
+            .first_logged
+            .map_or(raw.made_at, |at| at.min(raw.made_at)),
     })
 }
 
@@ -99,6 +108,74 @@ pub fn list(
         raw,
     )?;
     rows.map(|row| view(row?)).collect()
+}
+
+/// The Reflections of a kind whose period starts from `from` to `to`, oldest first.
+pub fn between(
+    conn: &Connection,
+    kind: ReflectionKind,
+    from: &str,
+    to: &str,
+) -> AppResult<Vec<Reflection>> {
+    let mut stmt = conn.prepare(&format!(
+        "SELECT {COLUMNS} FROM ai_reflections
+         WHERE kind = ?1 AND start_date >= ?2 AND start_date <= ?3 ORDER BY start_date"
+    ))?;
+    let rows = stmt.query_map(rusqlite::params![kind.as_str(), from, to], raw)?;
+    rows.map(|row| view(row?)).collect()
+}
+
+/// The Reflections whose period overlaps `from` to `to`, of one kind or all, oldest first.
+pub fn overlapping(
+    conn: &Connection,
+    kind: Option<ReflectionKind>,
+    from: &str,
+    to: &str,
+) -> AppResult<Vec<Reflection>> {
+    let mut stmt = conn.prepare(&format!(
+        "SELECT {COLUMNS} FROM ai_reflections
+         WHERE start_date <= ?2 AND end_date >= ?1 AND (?3 IS NULL OR kind = ?3)
+         ORDER BY start_date, CASE kind WHEN 'month' THEN 0 WHEN 'week' THEN 1 ELSE 2 END"
+    ))?;
+    let rows = stmt.query_map(
+        rusqlite::params![from, to, kind.map(ReflectionKind::as_str)],
+        raw,
+    )?;
+    rows.map(|row| view(row?)).collect()
+}
+
+/// Every Reflection whose period ends on or after `day`, oldest first.
+pub fn ending_from(conn: &Connection, day: &str) -> AppResult<Vec<Reflection>> {
+    let mut stmt = conn.prepare(&format!(
+        "SELECT {COLUMNS} FROM ai_reflections WHERE end_date >= ?1 ORDER BY end_date, start_date"
+    ))?;
+    let rows = stmt.query_map([day], raw)?;
+    rows.map(|row| view(row?)).collect()
+}
+
+/// When the newest Reflection of each kind was made: day, week, month.
+pub fn last_made(conn: &Connection) -> AppResult<[Option<i64>; 3]> {
+    let newest = |kind: ReflectionKind| -> AppResult<Option<i64>> {
+        Ok(conn.query_row(
+            "SELECT MAX(made_at) FROM ai_reflections WHERE kind = ?1",
+            [kind.as_str()],
+            |r| r.get(0),
+        )?)
+    };
+    Ok([
+        newest(ReflectionKind::Day)?,
+        newest(ReflectionKind::Week)?,
+        newest(ReflectionKind::Month)?,
+    ])
+}
+
+/// Whether any Reflection is kept.
+pub fn any(conn: &Connection) -> AppResult<bool> {
+    Ok(
+        conn.query_row("SELECT EXISTS(SELECT 1 FROM ai_reflections)", [], |r| {
+            r.get(0)
+        })?,
+    )
 }
 
 /// The newest Reflection of a kind whose period starts before `date`.
@@ -205,10 +282,11 @@ pub fn is_dismissed(conn: &Connection, id: &str) -> AppResult<bool> {
         .is_some())
 }
 
-/// The ids of every dismissal that stands.
-pub fn dismissed_ids(conn: &Connection) -> AppResult<std::collections::HashSet<String>> {
-    let mut stmt = conn.prepare("SELECT id FROM ai_next_dismissals WHERE deleted_at IS NULL")?;
-    let rows = stmt.query_map([], |r| r.get::<_, String>(0))?;
+/// Every dismissal that stands: its id and the day it was made on.
+pub fn dismissed_days(conn: &Connection) -> AppResult<std::collections::HashMap<String, String>> {
+    let mut stmt =
+        conn.prepare("SELECT id, dismissed_on FROM ai_next_dismissals WHERE deleted_at IS NULL")?;
+    let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
 

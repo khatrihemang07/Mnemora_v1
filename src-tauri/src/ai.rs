@@ -32,6 +32,8 @@ pub struct AiRuntime {
     #[cfg_attr(not(test), allow(dead_code))]
     provider: Mutex<Option<Arc<dyn Provider>>>,
     running: Arc<Mutex<HashMap<String, Arc<LiveRun>>>>,
+    /// The loop that makes Reflections by itself, and what it reports.
+    pub reflections: crate::ai_reflections::ReflectionRuntime,
 }
 
 /// A Run that is answering: its id, how it may be stopped, and the notes waiting for it.
@@ -48,6 +50,7 @@ impl AiRuntime {
             keys: KeyStore::new(keys_dir),
             provider: Mutex::new(None),
             running: Arc::default(),
+            reflections: crate::ai_reflections::ReflectionRuntime::new(),
         }
     }
 
@@ -63,7 +66,7 @@ impl AiRuntime {
     }
 
     /// The adapter a Run asks: the test override if one is set, else the real one for the record.
-    fn provider_for(&self, prepared: &Prepared) -> Arc<dyn Provider> {
+    pub(crate) fn provider_for(&self, prepared: &Prepared) -> Arc<dyn Provider> {
         if let Some(provider) = lock(&self.provider).clone() {
             return provider;
         }
@@ -753,6 +756,10 @@ pub(crate) fn offered_tools_in(
         }
     }
     if !digesters.is_empty() {
+        // Kept Reflections are offered once there is one and a Module the AI may read is on.
+        if mnemora_ai::any_reflections(conn)? {
+            tools.push(Box::new(mnemora_ai::ReflectionsTool));
+        }
         tools.push(Box::new(DigestTool::new(digesters)));
     }
     tools.push(Box::new(ActivityTool));
@@ -764,7 +771,7 @@ pub(crate) fn offered_tools_in(
     })
 }
 
-fn preference_list(
+pub(crate) fn preference_list(
     conn: &mnemora_core::db::Connection,
     key: &str,
 ) -> Result<Vec<String>, AppError> {

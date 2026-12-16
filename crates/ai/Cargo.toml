@@ -8,6 +8,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+jiff.workspace = true
 mnemora-core.workspace = true
 mnemora-harness.workspace = true
 mnemora-providers.workspace = true

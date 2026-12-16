@@ -191,6 +191,19 @@ impl Default for SyncDevice {
     }
 }
 
+/// The AI Module's Reflections on this device (ADR 0005). A Provider belongs to one device, so the
+/// switch and the Provider and Model that make Reflections are Device settings, never synced.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(default)]
+pub struct ReflectionsDevice {
+    /// Make Reflections by themselves on this device. Off by default.
+    pub enabled: bool,
+    /// The Provider that makes them; `None` follows the Provider used last.
+    pub provider_id: Option<String>,
+    /// The Model that makes them; `None` follows the Model used last.
+    pub model: Option<String>,
+}
+
 /// Everything stored per device.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(default)]
@@ -212,6 +225,8 @@ pub struct DeviceSettings {
     pub look: LookAndFeel,
     /// The Sync Module's choices for this device.
     pub sync: SyncDevice,
+    /// The AI Module's Reflections on this device.
+    pub reflections: ReflectionsDevice,
 }
 
 impl Default for DeviceSettings {
@@ -225,6 +240,7 @@ impl Default for DeviceSettings {
             spellcheck: true,
             look: LookAndFeel::default(),
             sync: SyncDevice::default(),
+            reflections: ReflectionsDevice::default(),
         }
     }
 }
@@ -453,6 +469,22 @@ mod tests {
         s.sync.mobile_data = true;
         s.save(&path).unwrap();
         assert_eq!(DeviceSettings::load(&path).sync, s.sync);
+    }
+
+    #[test]
+    fn reflections_are_off_and_follow_the_last_used_model_until_chosen() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("device.toml");
+        std::fs::write(&path, "log_level = \"debug\"\n").unwrap();
+        let fresh = DeviceSettings::load(&path).reflections;
+        assert!(!fresh.enabled, "Reflections are off by default");
+        assert_eq!((fresh.provider_id, fresh.model), (None, None));
+        let mut s = DeviceSettings::default();
+        s.reflections.enabled = true;
+        s.reflections.provider_id = Some("p1".into());
+        s.reflections.model = Some("claude-haiku".into());
+        s.save(&path).unwrap();
+        assert_eq!(DeviceSettings::load(&path).reflections, s.reflections);
     }
 
     #[test]

@@ -378,6 +378,12 @@ impl Digester for TodoDigest {
         MODULE_ID
     }
 
+    fn is_quiet(&self, body: &Value) -> bool {
+        let count = |key: &str| body["counts"][key].as_u64().unwrap_or(0);
+        count("finished") + count("created_still_open") + count("comments") == 0
+            && body["triage"].as_array().is_none_or(Vec::is_empty)
+    }
+
     fn section(&self, conn: &Connection, cx: &DigestCx<'_>) -> AppResult<Section> {
         let tasks = load_tasks(conn)?;
         let live: HashSet<&str> = tasks.iter().map(|t| t.id.as_str()).collect();

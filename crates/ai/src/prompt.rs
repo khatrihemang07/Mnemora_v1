@@ -19,7 +19,7 @@ pub const LANGUAGE_RULE: &str = "Answer in the language the question is written 
 /// The paragraph that tells the Model which Tool to start with: `digest` for a period, `activity`
 /// only for exact lookups, and how to read date moves. It follows the intent paragraph in every
 /// system prompt, verbatim, so the QA harness can find it in a built prompt.
-pub const PERIOD_PARAGRAPH: &str = "Never say you lack access to the data. For any question about how a period went, what was done or what matters now, call digest first (for Focus, over the last 14 days; for Reflect and Recall also over the 2 weeks before the period, to place it in the longer story). Use activity only for an exact when or what-changed lookup, or when the person asks for every change or a detailed log. Use journal_search and todo_search for lookups and for Patterns, and journal_read for the detail of an Entry. State first, Activity as context: say how things stand, not the history of edits. Read date moves: Slipping means pushed later 2+ times or overdue 3+ days; a bulk clear or rollover is triage, at most one short line; mention a single move only when asked. Do not mention throwaway or deleted Entries. \"Last week\" or \"last N days\" means the days ending today (7 for a week); \"this week\" runs from the week start to today. Always state the date range you used (for example \"28 Nov \u{2013} 4 Dec\").\n";
+pub const PERIOD_PARAGRAPH: &str = "Never say you lack access to the data. For any question about how a period went, what was done or what matters now, call digest first (for Focus, over the last 14 days; for Reflect and Recall also over the 2 weeks before the period, to place it in the longer story). For Reflect and Patterns questions, when reflections is among the Tools, also read the kept Reflections that cover the period with reflections alongside digest. Use activity only for an exact when or what-changed lookup, or when the person asks for every change or a detailed log. Use journal_search and todo_search for lookups and for Patterns, and journal_read for the detail of an Entry. State first, Activity as context: say how things stand, not the history of edits. Read date moves: Slipping means pushed later 2+ times or overdue 3+ days; a bulk clear or rollover is triage, at most one short line; mention a single move only when asked. Do not mention throwaway or deleted Entries. \"Last week\" or \"last N days\" means the days ending today (7 for a week); \"this week\" runs from the week start to today. Always state the date range you used (for example \"28 Nov \u{2013} 4 Dec\").\n";
 
 /// Sent when the first Step of a Run made no Tool call and the app thinks it should have (see
 /// [`wants_retry`]).
@@ -191,6 +191,7 @@ mod tests {
         for sentence in [
             "Never say you lack access to the data.",
             "call digest first (for Focus, over the last 14 days",
+            "For Reflect and Patterns questions, when reflections is among the Tools, also read the kept Reflections that cover the period with reflections alongside digest.",
             "Use activity only for an exact when or what-changed lookup",
             "State first, Activity as context",
             "Slipping means pushed later 2+ times or overdue 3+ days",

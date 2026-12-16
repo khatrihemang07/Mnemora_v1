@@ -66,6 +66,12 @@ macro_rules! specta_builder_for {
                 ai::ai_reflection_next,
                 ai::ai_next_dismiss,
                 ai::ai_next_undismiss,
+                ai_reflections::ai_reflections_start::<$runtime>,
+                ai_reflections::ai_reflections_try_now::<$runtime>,
+                ai_reflections::ai_reflections_status,
+                ai_reflections::ai_reflections_settings_get,
+                ai_reflections::ai_reflections_settings_set::<$runtime>,
+                ai_reflections::ai_reflection_make::<$runtime>,
                 journal::journal_entry_delete,
                 journal::journal_entry_restore,
                 journal::journal_entry_move,
@@ -162,7 +168,8 @@ macro_rules! specta_builder_for {
                 TodoListsMergedEvent,
                 TodoTaskDeletedEvent,
                 JournalEntryDeletedEvent,
-                AiRunEvent
+                AiRunEvent,
+                AiReflectionsEvent
             ])
     };
 }
@@ -198,6 +205,7 @@ mod ai_followup_citation_tests;
 mod ai_life_fixture_tests;
 #[cfg(test)]
 mod ai_provider_tests;
+mod ai_reflections;
 #[cfg(test)]
 mod changelog_marks_tests;
 // The headless QA harness: real Runs over a copy of the Sandbox, for `examples/ai_qa.rs`.
@@ -206,6 +214,8 @@ mod changelog_marks_tests;
 pub mod ai_qa;
 #[cfg(test)]
 mod ai_qa_tests;
+#[cfg(test)]
+mod ai_reflections_make_tests;
 #[cfg(test)]
 mod ai_reflections_tests;
 #[cfg(test)]
@@ -348,6 +358,17 @@ pub struct JournalChangedEvent;
 /// the AI page shows is stale. The UI refreshes in place, silently.
 #[derive(Debug, Clone, Serialize, Deserialize, Type, Event)]
 pub struct AiChangedEvent;
+
+/// Reflections changed: one was made or made again, or the loop that makes them changed what it is
+/// doing (making, waiting for a Provider, idle). The UI reads the Reflection, the Next or the
+/// status again.
+#[derive(Debug, Clone, Serialize, Deserialize, Type, Event)]
+pub struct AiReflectionsEvent {
+    /// What the loop is doing now, and when each kind was last made.
+    pub status: ai_reflections::ReflectionStatus,
+    /// The Reflection that was just made, when one was.
+    pub made: Option<ai_reflections::ReflectionMade>,
+}
 
 /// Sync merged two Todo Lists with the same name: whoever is looking at `from_id` moves to
 /// `into_id` (the List that was kept) and is told. `device` names the other device the List came

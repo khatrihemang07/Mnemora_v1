@@ -10,7 +10,7 @@ use crate::error::AiError;
 use crate::reflections_store as store;
 use crate::title::collapse;
 use crate::types::{
-    NewReflection, NextItem, Reflection, ReflectionKind, ReflectionNext, ReflectionPage,
+    NewReflection, NextItem, NextKind, Reflection, ReflectionKind, ReflectionNext, ReflectionPage,
 };
 
 /// Longest verdict, in characters.
@@ -188,13 +188,28 @@ pub fn is_dismissed(conn: &rusqlite::Connection, key: &str) -> AppResult<bool> {
     store::is_dismissed(conn, &dismissal_id(key))
 }
 
+/// Whether a dismissal made on `dismissed_on` hides `item` in a Reflection that ends on `end`.
+/// An Intention, thread, question, wellbeing note or win is handled once the person says so, and
+/// stays hidden. A Slipping or Due item is only put aside for the Next it was dismissed from
+/// (the day after the period): the Next of a later day may show it again.
+pub fn hides(item: &NextItem, dismissed_on: &str, end: &str) -> bool {
+    match item.kind {
+        NextKind::Slipping | NextKind::Due => dismissed_on > end,
+        _ => true,
+    }
+}
+
 /// A Reflection's Next items without the ones dismissed, in the order the Reflection gave them.
 pub fn next_open(conn: &rusqlite::Connection, reflection: &Reflection) -> AppResult<Vec<NextItem>> {
-    let dismissed = store::dismissed_ids(conn)?;
+    let dismissed = store::dismissed_days(conn)?;
     Ok(reflection
         .next
         .iter()
-        .filter(|item| !dismissed.contains(&dismissal_id(&next_key(item))))
+        .filter(|item| {
+            dismissed
+                .get(&dismissal_id(&next_key(item)))
+                .is_none_or(|day| !hides(item, day, &reflection.end_date))
+        })
         .cloned()
         .collect())
 }

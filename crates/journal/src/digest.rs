@@ -86,6 +86,10 @@ impl Digester for JournalDigest {
         true
     }
 
+    fn is_quiet(&self, body: &Value) -> bool {
+        body["total"].as_u64().unwrap_or(0) == 0
+    }
+
     fn section(&self, conn: &Connection, cx: &DigestCx<'_>) -> AppResult<Section> {
         let zone = cx.period.zone.as_str();
         let mut stmt = conn.prepare(

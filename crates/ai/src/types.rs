@@ -274,7 +274,7 @@ pub struct SavedQuestion {
 }
 
 /// The span a Reflection covers.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Type)]
 #[serde(rename_all = "snake_case")]
 pub enum ReflectionKind {
     /// One Day.
@@ -359,6 +359,10 @@ pub struct NextItem {
     /// The Module of that Entry or Task.
     #[serde(default)]
     pub source_module: Option<String>,
+    /// The Day this item was first in a Next, `YYYY-MM-DD`: what an Intention's three days count
+    /// from. Absent on Reflections made before it existed, and on what is not carried over.
+    #[serde(default)]
+    pub since: Option<String>,
 }
 
 /// A kept account of one finished Day, Week or Month.
@@ -391,6 +395,10 @@ pub struct Reflection {
     /// makes it stale. None when the engine did not say.
     #[specta(type = Option<f64>)]
     pub made_from: Option<i64>,
+    /// When this period was first reflected on, in milliseconds. Earlier than `made_at` once it
+    /// was made again ("Updated Wed").
+    #[specta(type = f64)]
+    pub first_made_at: i64,
 }
 
 /// A Reflection about to be kept: everything but the id, which the store derives.

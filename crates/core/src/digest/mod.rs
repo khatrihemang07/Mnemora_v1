@@ -123,6 +123,13 @@ pub trait Digester: Send + Sync {
 
     /// The Module's section of the period, within `cx.room`.
     fn section(&self, conn: &Connection, cx: &DigestCx<'_>) -> AppResult<Section>;
+
+    /// Whether `body` (the section it gave) says nothing happened in the period: nothing written,
+    /// finished, created or commented. What stands open is not activity. A Reflection is made only
+    /// for a period where something happened.
+    fn is_quiet(&self, _body: &Value) -> bool {
+        false
+    }
 }
 
 /// The sections of every Module that is on, for one period.
@@ -132,6 +139,9 @@ pub struct Digest {
     pub period: Period,
     /// Each Module's section, in the order the Modules were given.
     pub sections: Vec<(&'static str, Section)>,
+    /// Every section says the period was quiet (see [`Digester::is_quiet`]); also true when no
+    /// Module gave one.
+    pub quiet: bool,
 }
 
 impl Digest {
@@ -198,6 +208,10 @@ pub fn build(
             sections[at] = Some(section);
         }
     }
+    let quiet = digesters
+        .iter()
+        .zip(&sections)
+        .all(|(d, section)| section.as_ref().is_none_or(|s| d.is_quiet(&s.body)));
     Ok(Digest {
         period: period.clone(),
         sections: digesters
@@ -205,6 +219,7 @@ pub fn build(
             .zip(sections)
             .filter_map(|(d, section)| Some((d.module(), section?)))
             .collect(),
+        quiet,
     })
 }
 

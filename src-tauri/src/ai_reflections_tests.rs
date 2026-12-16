@@ -19,6 +19,7 @@ fn item(kind: NextKind, line: &str, source: Option<&str>) -> NextItem {
         line: line.to_owned(),
         source_id: source.map(str::to_owned),
         source_module: source.map(|_| "todo".to_owned()),
+        since: None,
     }
 }
 
@@ -295,6 +296,16 @@ fn a_reflection_made_on_one_device_reaches_the_other_whole() {
 }
 
 #[test]
+fn the_day_an_item_was_first_seen_travels_with_the_reflection() {
+    let c = pair();
+    let mut carried = item(NextKind::Intention, "Call the dentist", Some("task-1"));
+    carried.since = Some("2026-12-13".to_owned());
+    keep(&c[0], &day_with("2026-12-15", Cluster::START, vec![carried]));
+    c.sync_all();
+    assert_eq!(get(&c[1], "day", "2026-12-15")["next"][0]["since"], "2026-12-13");
+}
+
+#[test]
 fn the_same_day_made_on_both_devices_ends_equal_with_the_later_one() {
     let c = pair();
     keep(&c[0], &day("2026-12-15", Cluster::START, "From the Mac."));
@@ -496,4 +507,70 @@ fn a_record_from_an_older_build_without_the_newer_optional_fields_still_reads() 
         mnemora_ai::upsert_reflection(db, &old, 10).unwrap();
     });
     assert_eq!(get(&app, "day", "2026-12-15")["made_from"], Value::Null);
+}
+
+fn day_with(start: &str, made_at: i64, items: Vec<NextItem>) -> NewReflection {
+    NewReflection {
+        next: items,
+        ..day(start, made_at, "A day.")
+    }
+}
+
+fn kinds_of(next: &Value) -> Vec<String> {
+    next["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i["kind"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+#[test]
+fn a_dismissed_intention_stays_hidden_but_a_dismissed_slipping_task_may_show_again_the_next_day() {
+    let app = TestApp::new();
+    let items = || {
+        vec![
+            item(NextKind::Intention, "Call the dentist", Some("entry-1")),
+            item(
+                NextKind::Slipping,
+                "Cover letter keeps slipping",
+                Some("task-1"),
+            ),
+            item(NextKind::Due, "Parcel is due", Some("task-2")),
+            item(NextKind::Win, "Walking every day", None),
+        ]
+    };
+    keep(&app, &day_with("2026-12-15", 100, items()));
+    keep(&app, &day_with("2026-12-16", 200, items()));
+    let first = next(&app, "2026-12-16");
+    assert_eq!(kinds_of(&first), ["intention", "slipping", "due", "win"]);
+
+    // On the 16th the person dismisses all four from the Next of the 15th.
+    let reflection = get(&app, "day", "2026-12-15");
+    for line in [
+        "Call the dentist",
+        "Cover letter keeps slipping",
+        "Parcel is due",
+        "Walking every day",
+    ] {
+        dismiss(&app, &key_of(&reflection, line), "2026-12-16");
+    }
+    assert!(
+        lines(&next(&app, "2026-12-16")).is_empty(),
+        "all handled for now"
+    );
+
+    // The 17th shows the Next of the 16th: what was handled stays handled, but the Task that is
+    // still slipping or due is put forward again.
+    let tomorrow = next(&app, "2026-12-17");
+    assert_eq!(kinds_of(&tomorrow), ["slipping", "due"]);
+    // Dismissed again on the 17th, they are gone from that Next too, and from the 15th for good.
+    let reflection = get(&app, "day", "2026-12-16");
+    dismiss(
+        &app,
+        &key_of(&reflection, "Cover letter keeps slipping"),
+        "2026-12-17",
+    );
+    assert_eq!(kinds_of(&next(&app, "2026-12-17")), ["due"]);
+    assert!(lines(&next(&app, "2026-12-16")).is_empty());
 }

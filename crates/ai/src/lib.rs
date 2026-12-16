@@ -14,7 +14,15 @@ mod prompt;
 mod provider;
 mod provider_store;
 mod reflections;
+mod reflections_engine;
+mod reflections_make;
+mod reflections_next;
+mod reflections_parse;
+mod reflections_period;
+mod reflections_plan;
+mod reflections_prompt;
 mod reflections_store;
+mod reflections_tool;
 mod run;
 mod running;
 mod saved;
@@ -56,6 +64,12 @@ pub use reflections::{
     list as list_reflections, next_key, next_open, reflection_id, undismiss as undismiss_next,
     upsert as upsert_reflection,
 };
+pub use reflections_engine::due_now as reflections_due;
+pub use reflections_make::{Calendar, Failed, Made, make as make_reflection};
+pub use reflections_period::{Period, WeekStart, last_finished_day, next_finish};
+pub use reflections_prompt::RULES as REFLECTION_RULES;
+pub use reflections_store::{any as any_reflections, last_made as reflections_last_made};
+pub use reflections_tool::{NAME as REFLECTIONS_TOOL, ReflectionsTool};
 pub use run::{Ask, Choice, Handles, Toolset, begin, execute, failure_message};
 pub use saved::{
     create as create_saved, delete as delete_saved, list as list_saved, reorder as reorder_saved,

@@ -176,6 +176,11 @@ export const commands = {
 	 *  makes it stale. None when the engine did not say.
 	 */
 	made_from: number | null,
+	/**
+	 *  When this period was first reflected on, in milliseconds. Earlier than `made_at` once it
+	 *  was made again ("Updated Wed").
+	 */
+	first_made_at: number | null,
 } | null, AppError>(__TAURI_INVOKE("ai_reflection_get", { kind, startDate })),
 	/**
 	 *  What Home shows: the open Next of the newest Day Reflection before `today`, or none when no Day
@@ -198,6 +203,32 @@ export const commands = {
 	aiNextDismiss: (key: string, today: string) => typedError<null, AppError>(__TAURI_INVOKE("ai_next_dismiss", { key, today })),
 	/**  Takes a dismissal back, so the Next item shows again (Undo). */
 	aiNextUndismiss: (key: string, undo: boolean | null) => typedError<null, AppError>(__TAURI_INVOKE("ai_next_undismiss", { key, undo })),
+	/**
+	 *  The window reports the device's calendar. Starts the loop the first time (it makes what is due
+	 *  at once) and wakes it after that; nothing is made while Reflections are off.
+	 */
+	aiReflectionsStart: (local: LocalContext) => typedError<null, AppError>(__TAURI_INVOKE("ai_reflections_start", { local })),
+	/**
+	 *  Tries now, whatever the loop is waiting for ("Try now" while the Provider is down): makes what
+	 *  is due and returns the status. Returns at once with the status when a round is already running.
+	 */
+	aiReflectionsTryNow: (local: LocalContext) => typedError<ReflectionStatus, AppError>(__TAURI_INVOKE("ai_reflections_try_now", { local })),
+	/**  What the loop is doing, why it last failed, and when each kind was last made. */
+	aiReflectionsStatus: () => typedError<ReflectionStatus, AppError>(__TAURI_INVOKE("ai_reflections_status")),
+	/**  The Reflections switch and the Provider and Model that make them, as they are now. */
+	aiReflectionsSettingsGet: () => typedError<ReflectionSettings, AppError>(__TAURI_INVOKE("ai_reflections_settings_get")),
+	/**
+	 *  Turns Reflections on or off and chooses what makes them. Turning them on makes what is due at
+	 *  once (the last 7 finished Days and the Weeks of this Month that have finished); older periods
+	 *  are made when opened.
+	 */
+	aiReflectionsSettingsSet: (change: ReflectionSettingsChange) => typedError<ReflectionSettings, AppError>(__TAURI_INVOKE("ai_reflections_settings_set", { change })),
+	/**
+	 *  Makes the Reflection of one period now, or makes it again ("Make again"); also used when the
+	 *  page opens a period that has none. The period must be over, and something must have been
+	 *  written or done in it. Returns the Reflection that is kept.
+	 */
+	aiReflectionMake: (kind: ReflectionKind, startDate: string, local: LocalContext) => typedError<Reflection, AppError>(__TAURI_INVOKE("ai_reflection_make", { kind, startDate, local })),
 	/**  Deletes an Entry. It can be restored at any time. */
 	journalEntryDelete: (id: string) => typedError<null, AppError>(__TAURI_INVOKE("journal_entry_delete", { id })),
 	/**  Brings a deleted Entry back to its place on its Page. */
@@ -583,6 +614,7 @@ export const commands = {
 export const events = {
 	activityChangedEvent: makeEvent<ActivityChangedEvent>("activity-changed-event"),
 	aiChangedEvent: makeEvent<AiChangedEvent>("ai-changed-event"),
+	aiReflectionsEvent: makeEvent<AiReflectionsEvent>("ai-reflections-event"),
 	aiRunEvent: makeEvent<AiRunEvent>("ai-run-event"),
 	journalChangedEvent: makeEvent<JournalChangedEvent>("journal-changed-event"),
 	journalEntryDeletedEvent: makeEvent<JournalEntryDeletedEvent>("journal-entry-deleted-event"),
@@ -742,6 +774,18 @@ export type ActivityTimeline = {
  *  the AI page shows is stale. The UI refreshes in place, silently.
  */
 export type AiChangedEvent = null;
+
+/**
+ *  Reflections changed: one was made or made again, or the loop that makes them changed what it is
+ *  doing (making, waiting for a Provider, idle). The UI reads the Reflection, the Next or the
+ *  status again.
+ */
+export type AiReflectionsEvent = {
+	/**  What the loop is doing now, and when each kind was last made. */
+	status: ReflectionStatus,
+	/**  The Reflection that was just made, when one was. */
+	made: ReflectionMade | null,
+};
 
 /**  One step of an AI Run, with the Run and its Conversation: the page follows it live. */
 export type AiRunEvent = {
@@ -1132,6 +1176,8 @@ export type DeviceSettings = {
 	look?: LookAndFeel,
 	/**  The Sync Module's choices for this device. */
 	sync?: SyncDevice,
+	/**  The AI Module's Reflections on this device. */
+	reflections?: ReflectionsDevice,
 };
 
 /**  The Devices tab. */
@@ -1488,6 +1534,16 @@ export type KnownAddress = {
 	last_ok_at: number | null,
 };
 
+/**  When the newest Reflection of each kind was made (milliseconds). */
+export type LastMade = {
+	/**  The newest Day Reflection. */
+	day: number | null,
+	/**  The newest Week Reflection. */
+	week: number | null,
+	/**  The newest Month Reflection. */
+	month: number | null,
+};
+
 /**  The last finished sync. */
 export type LastSynced = {
 	/**  The device it was with. */
@@ -1715,6 +1771,11 @@ export type NextItem = {
 	source_id?: string | null,
 	/**  The Module of that Entry or Task. */
 	source_module?: string | null,
+	/**
+	 *  The Day this item was first in a Next, `YYYY-MM-DD`: what an Intention's three days count
+	 *  from. Absent on Reflections made before it existed, and on what is not carried over.
+	 */
+	since?: string | null,
 };
 
 /**  What a Next item asks of the person. */
@@ -2163,6 +2224,11 @@ export type Reflection = {
 	 *  makes it stale. None when the engine did not say.
 	 */
 	made_from: number | null,
+	/**
+	 *  When this period was first reflected on, in milliseconds. Earlier than `made_at` once it
+	 *  was made again ("Updated Wed").
+	 */
+	first_made_at: number | null,
 };
 
 /**  The span a Reflection covers. */
@@ -2173,6 +2239,16 @@ export type ReflectionKind =
 "week" | 
 /**  One calendar Month. */
 "month";
+
+/**  A Reflection that was just made or made again. */
+export type ReflectionMade = {
+	/**  The span. */
+	kind: ReflectionKind,
+	/**  Its first day. */
+	start_date: string,
+	/**  It replaced one that was kept. */
+	updated: boolean,
+};
 
 /**  The Next of the latest finished Day, minus what the person dismissed. */
 export type ReflectionNext = {
@@ -2195,6 +2271,71 @@ export type ReflectionPage = {
 	items: Reflection[],
 	/**  Whether another page follows. */
 	more: boolean,
+};
+
+/**  The Provider and Model that make Reflections, as they are now. */
+export type ReflectionSettings = {
+	/**  Reflections are made by themselves on this device. */
+	enabled: boolean,
+	/**  The Provider's id: the one chosen, or the one used last. None when neither exists. */
+	provider_id: string | null,
+	/**  Its name. */
+	provider_name: string | null,
+	/**  The Model. */
+	model: string | null,
+	/**  The Provider and Model follow the ones used last, until one is chosen. */
+	follows_last_used: boolean,
+};
+
+/**
+ *  What the person sets: the switch, and the Provider and Model (both, or neither to follow the
+ *  ones used last).
+ */
+export type ReflectionSettingsChange = {
+	/**  Make Reflections by themselves. */
+	enabled: boolean,
+	/**  The Provider that makes them. */
+	provider_id: string | null,
+	/**  The Model that makes them. */
+	model: string | null,
+};
+
+/**  What the loop is doing. */
+export type ReflectionState = 
+/**  Nothing is being made. */
+{ state: "idle" } | 
+/**  A Reflection of this period is being made. */
+{ state: "making"; 
+/**  The span. */
+kind: ReflectionKind; 
+/**  Its first day. */
+start_date: string } | 
+/**  The Provider could not be reached; the loop tries again in a while. */
+{ state: "waiting"; 
+/**  The Provider's name. */
+provider_name: string };
+
+/**  What the AI Settings card and Home show about Reflections. */
+export type ReflectionStatus = {
+	/**  Reflections are made by themselves on this device. */
+	enabled: boolean,
+	/**  Why the last try quietly failed, in one sentence; none when it did not. */
+	problem: string | null,
+	/**  When each kind was last made. */
+	last_made: LastMade,
+} & ReflectionState;
+
+/**
+ *  The AI Module's Reflections on this device (ADR 0005). A Provider belongs to one device, so the
+ *  switch and the Provider and Model that make Reflections are Device settings, never synced.
+ */
+export type ReflectionsDevice = {
+	/**  Make Reflections by themselves on this device. Off by default. */
+	enabled?: boolean,
+	/**  The Provider that makes them; `None` follows the Provider used last. */
+	provider_id?: string | null,
+	/**  The Model that makes them; `None` follows the Model used last. */
+	model?: string | null,
 };
 
 /**  A Repeat as it crosses IPC and is stored in the Task's columns. */

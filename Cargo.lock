@@ -2298,6 +2298,7 @@ dependencies = [
 name = "mnemora-ai"
 version = "0.2.25"
 dependencies = [
+ "jiff",
  "mnemora-core",
  "mnemora-harness",
  "mnemora-providers",
