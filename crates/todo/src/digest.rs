@@ -17,6 +17,7 @@ use rusqlite::Connection;
 use serde_json::{Value, json};
 
 use crate::MODULE_ID;
+use crate::recurrence::{RepeatRule, Rule};
 use crate::service::ENTITY as TASK;
 use crate::when::epoch_day;
 
@@ -99,9 +100,18 @@ struct TaskRow {
     state: String,
     created_at: i64,
     closed_at: Option<i64>,
+    /// The Task's Repeat, when it has one that checks.
+    repeat: Option<Rule>,
 }
 
 impl TaskRow {
+    /// The days from the current occurrence to the next one: the length of one missed cycle.
+    fn interval_days(&self) -> Option<i64> {
+        let due = self.due.as_deref()?;
+        let next = self.repeat?.step(due)?;
+        Some(day_number(&next)? - day_number(due)?)
+    }
+
     fn item(&self) -> Item {
         Item {
             id: self.id.clone(),
@@ -317,10 +327,49 @@ fn due_events(records: &[changelog::EntityRecord], live: &HashSet<&str>) -> Vec<
     out
 }
 
+/// How many times each repeating Task was skipped in a row at the end of its log: a completed
+/// occurrence ends the run. Undone changes count for nothing.
+fn skip_streaks(
+    records: &[changelog::EntityRecord],
+    live: &HashSet<&str>,
+) -> HashMap<String, usize> {
+    let undone: HashSet<&RecordRef> = records
+        .iter()
+        .filter(|r| r.entity == TASK)
+        .filter_map(|r| r.record.undo_of.as_ref())
+        .collect();
+    let mut out: HashMap<String, usize> = HashMap::new();
+    for rec in records.iter().filter(|r| r.entity == TASK) {
+        let record = &rec.record;
+        if record.op != "tick"
+            || record.undo_of.is_some()
+            || undone.contains(&record.origin)
+            || !live.contains(rec.entity_id.as_str())
+        {
+            continue;
+        }
+        let marked = |v: &Value| v.get("skipped").and_then(Value::as_bool) == Some(true);
+        let skipped = marked(&record.snapshot)
+            || record
+                .fields
+                .as_ref()
+                .and_then(|f| f.get("skipped"))
+                .and_then(Value::as_bool)
+                == Some(true);
+        if skipped {
+            *out.entry(rec.entity_id.clone()).or_default() += 1;
+        } else {
+            out.remove(&rec.entity_id);
+        }
+    }
+    out
+}
+
 fn load_tasks(conn: &Connection) -> AppResult<Vec<TaskRow>> {
     let mut stmt = conn.prepare(
         "SELECT t.id, t.title, COALESCE(l.name, 'Inbox'), t.due_date, t.state, t.created_at,
-                CASE WHEN t.state = 'open' THEN NULL ELSE COALESCE(t.closed_at, t.updated_at) END
+                CASE WHEN t.state = 'open' THEN NULL ELSE COALESCE(t.closed_at, t.updated_at) END,
+                t.repeat_freq, t.repeat_every, t.repeat_days, t.repeat_mode
          FROM todo_tasks t LEFT JOIN todo_lists l ON l.id = t.list_id
          WHERE t.deleted_at IS NULL",
     )?;
@@ -334,6 +383,17 @@ fn load_tasks(conn: &Connection) -> AppResult<Vec<TaskRow>> {
                 state: r.get(4)?,
                 created_at: r.get(5)?,
                 closed_at: r.get(6)?,
+                repeat: match (r.get::<_, Option<String>>(7)?, r.get(8)?, r.get(10)?) {
+                    (Some(freq), Some(every), Some(mode)) => RepeatRule {
+                        freq,
+                        every,
+                        days: r.get(9)?,
+                        mode,
+                    }
+                    .check()
+                    .ok(),
+                    _ => None,
+                },
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -370,6 +430,8 @@ struct Facts<'a> {
     tasks: Vec<TaskRow>,
     comments: Vec<CommentRow>,
     pushes: HashMap<String, usize>,
+    /// Skips in a row (no occurrence done since) of each repeating Task.
+    skips: HashMap<String, usize>,
     triage: Vec<(Bulk, String)>,
 }
 
@@ -417,11 +479,13 @@ impl Digester for TodoDigest {
                 (bulk, text)
             })
             .collect();
+        let skips = skip_streaks(&records, &live);
         let facts = Facts {
             period: cx.period,
             comments: load_comments(conn, cx.period)?,
             tasks,
             pushes,
+            skips,
             triage,
         };
         let mut caps = Caps::FULL;
@@ -488,18 +552,25 @@ impl Facts<'_> {
             })
             .collect();
 
-        // Slipping: open, pushed later twice or more, or Overdue 3+ days at the period's end.
+        // Slipping: open, pushed later twice or more, or Overdue 3+ days at the period's end. A
+        // repeating Task instead needs a whole repeat interval missed, or two Skips in a row.
         let mut slipping: Vec<(&TaskRow, usize, i64)> = self
             .tasks
             .iter()
             .filter(|t| t.is_open() && t.created_at < period.end_ms)
             .filter_map(|t| {
-                let pushed = self.pushes_of(&t.id);
                 let overdue = t
                     .due
                     .as_deref()
                     .and_then(|d| days_overdue(d, &period.to))
                     .unwrap_or(0);
+                if t.repeat.is_some() {
+                    // A repeating Task slips by missing a whole cycle, or by being skipped twice.
+                    let skipped = self.skips.get(&t.id).copied().unwrap_or(0);
+                    let missed = t.interval_days().is_some_and(|i| overdue >= i.max(1));
+                    return (missed || skipped >= SLIPPING_PUSHES).then_some((t, skipped, overdue));
+                }
+                let pushed = self.pushes_of(&t.id);
                 (pushed >= SLIPPING_PUSHES || overdue >= SLIPPING_OVERDUE_DAYS)
                     .then_some((t, pushed, overdue))
             })
@@ -516,6 +587,15 @@ impl Facts<'_> {
             .map(|(t, pushed, overdue)| {
                 items.push(t.item());
                 let mut row = Self::task_json(t);
+                if t.repeat.is_some() {
+                    if *pushed > 0 {
+                        row["skipped_in_a_row"] = json!(pushed);
+                    }
+                    if *overdue > 0 {
+                        row["overdue_days"] = json!(overdue);
+                    }
+                    return row;
+                }
                 if *pushed > 0 {
                     row["pushed_later"] = json!(pushed);
                 }
@@ -730,7 +810,9 @@ mod tests {
     use super::*;
     use crate::TodoModule;
     use crate::when::LocalNow;
-    use crate::{add_comment, complete_task, create_list, create_task, move_task, set_when};
+    use crate::{
+        add_comment, complete_task, create_list, create_task, move_task, set_when, skip_task,
+    };
 
     const MIN: i64 = 60_000;
     const HOUR: i64 = 60 * MIN;
@@ -1003,6 +1085,67 @@ mod tests {
             list(&s, "slipping")[0].get("overdue_days").is_none(),
             "one day overdue is not slipping by days"
         );
+    }
+
+    /// A repeating Task due `due`, made on the 18th.
+    fn repeating(conn: &mut Connection, title: &str, due: &str, freq: &str, every: u32) -> String {
+        let id = task(conn, title, Some(due));
+        let rule = crate::RepeatRule {
+            freq: freq.into(),
+            every,
+            days: None,
+            mode: "fixed".into(),
+        };
+        set_when(conn, &id, Some(due), None, Some(&rule), &long_ago()).unwrap();
+        born(conn, &id, day("2026-10-01"));
+        id
+    }
+
+    #[test]
+    fn a_repeating_task_is_slipping_only_when_a_whole_interval_late() {
+        let mut conn = migrated();
+        repeating(&mut conn, "Daily today", "2026-10-26", "day", 1);
+        repeating(&mut conn, "Daily yesterday", "2026-10-25", "day", 1);
+        repeating(&mut conn, "Daily 2 late", "2026-10-24", "day", 1);
+        repeating(&mut conn, "Weekly 3 late", "2026-10-23", "week", 1);
+        repeating(&mut conn, "Weekly 8 late", "2026-10-18", "week", 1);
+        let s = section(&conn, "2026-10-26", "2026-10-26");
+        let mut slipping = titles(&s, "slipping");
+        slipping.sort();
+        assert_eq!(
+            slipping,
+            ["Daily 2 late", "Daily yesterday", "Weekly 8 late"]
+        );
+        // The rest are only due or overdue.
+        let due = titles(&s, "due_next");
+        for t in ["Daily today", "Weekly 3 late"] {
+            assert!(due.iter().any(|d| d == t), "{t} in {due:?}");
+        }
+    }
+
+    #[test]
+    fn a_repeating_task_three_days_late_is_not_slipping_by_days_alone() {
+        let mut conn = migrated();
+        repeating(&mut conn, "Monthly", "2026-10-20", "month", 1);
+        let s = section(&conn, "2026-10-26", "2026-10-26");
+        assert!(list(&s, "slipping").is_empty());
+    }
+
+    #[test]
+    fn a_repeating_task_skipped_twice_in_a_row_is_slipping_and_a_done_in_between_resets_it() {
+        let mut conn = migrated();
+        let twice = repeating(&mut conn, "Skipped twice", "2026-10-20", "week", 1);
+        let once = repeating(&mut conn, "Skipped once", "2026-10-20", "week", 1);
+        let reset = repeating(&mut conn, "Skip done skip", "2026-10-20", "week", 1);
+        skip_task(&mut conn, &twice, &long_ago()).unwrap();
+        skip_task(&mut conn, &twice, &long_ago()).unwrap();
+        skip_task(&mut conn, &once, &long_ago()).unwrap();
+        skip_task(&mut conn, &reset, &long_ago()).unwrap();
+        complete_task(&mut conn, &reset, &long_ago()).unwrap();
+        skip_task(&mut conn, &reset, &long_ago()).unwrap();
+        let s = section(&conn, "2026-10-19", "2026-10-19");
+        assert_eq!(titles(&s, "slipping"), ["Skipped twice"]);
+        assert_eq!(list(&s, "slipping")[0]["skipped_in_a_row"], 2);
     }
 
     #[test]

@@ -266,7 +266,7 @@ Something an Entry says the person means to do, which no Task records. It stays 
 _Avoid_: Commitment, implicit task
 
 **Slipping**:
-A Task whose Due date was pushed later at least twice, or that has been Overdue for three days or more. Clearing many Due dates at once is triage, not slipping.
+A Task whose Due date was pushed later at least twice, or that has been Overdue for three days or more. Clearing many Due dates at once is triage, not slipping. A repeating Task is Slipping only when it is overdue by a whole repeat interval (a weekly chore 7 days late, a daily one 1 day) or was skipped twice in a row.
 _Avoid_: Avoided, stale
 
 **Branch**:
