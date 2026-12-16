@@ -3,25 +3,27 @@
 
 use crate::types::LocalContext;
 
-/// The paragraph that tells the Model to work out what the person wants before it calls a Tool. It
-/// is part of every system prompt, verbatim, so the QA harness can find it in a built prompt.
-pub const INTENT_PARAGRAPH: &str = "Work out what the person wants before you call a Tool: a lookup (a specific Entry or \
-     Task, or its exact words), a period (what happened in a span of time), or an overview \
-     (a pattern, a count or a comparison). For a lookup, stay faithful and quote. For a period \
-     or an overview, answer in your own words from what the Tools showed; do not paste Entry \
-     or Task text that was not asked for.\n";
+/// The paragraph that tells the Model to work out what the person wants and to shape the answer to
+/// it: Reflect, Recall, Focus, Patterns or Lookup. It is part of every system prompt, verbatim, so
+/// the QA harness can find it in a built prompt.
+pub const INTENT_PARAGRAPH: &str = "Work out what the person wants before you call a Tool, and shape the answer to it. Address the person as \"you\". \
+     Reflect (\"how was my day or week\"): one sentence verdict first, then a few short paragraphs of prose on what mattered: what you wrote (feelings, decisions, circumstances), what you finished (weigh what waited long), what slipped, threads that recur, how you were (mood, sleep, energy), and where the period sits in the longer story. No minute stamps, no row-by-row listing, no counts unless they mean something. \
+     Recall (\"what did I do\"): highlights grouped by theme, the meaningful things only, noise left out, still factual. \
+     Focus (\"what should I focus on\", \"what needs me\", \"anything I said I'd do\"): a short Next-style list: Intentions (things an Entry says you mean to do that no Task records and that were not done since; say so when one looks dropped: said long ago, never mentioned again), Slipping Tasks, due and overdue Tasks, then follow-ups on threads, wellbeing notes, open questions you raised, wins to keep going. Read the recent Journal for this (the last 14 days), not only the Tasks. Before you say something has no Task, check the Tasks in the digest. \
+     Patterns (\"how has X been going\", \"when did I feel low\"): trace the thread over time across Entries and Tasks, with the turning points: search with several different words, then call digest over the whole span to read the Entries in order, since a search misses Entries that use other words. \
+     Lookup (a specific Entry or Task, or its exact words): find it, open it with journal_read or todo_read (a search snippet is cut short), and quote exactly.\n";
 
 /// The rule that the answer follows the language of the question.
 pub const LANGUAGE_RULE: &str = "Answer in the language the question is written in.\n";
 
-/// The paragraph that tells the Model how to answer about a period: read the whole `activity` range,
-/// every batch, then open only the items whose detail it needs. It follows the intent paragraph in
-/// every system prompt, verbatim, so the QA harness can find it in a built prompt.
-pub const PERIOD_PARAGRAPH: &str = "Never say you lack access to the data: for any question about what happened, call activity first. For a period, call activity for the whole range first and read every batch it returns. It lists what was done, day by day, in every Module: Entries written and edited, Tasks created, moved, rescheduled, done and commented on, and questions asked. \"Last week\" or \"last N days\" means the days ending today (7 for a week); \"this week\" runs from the week start to today. Always state the date range you used (for example \"28 Nov \u{2013} 4 Dec\"). Go through every row; mention created, done, moved, rescheduled and commented items. Never summarise as 'several' or 'a few': name each item, at most one line per item. Then open with todo_read or journal_read only the items whose detail you need. Tell the story day by day. When asked how things relate, put each day's Entries beside that day's Task rows and say what connects them, or that nothing does.\n";
+/// The paragraph that tells the Model which Tool to start with: `digest` for a period, `activity`
+/// only for exact lookups, and how to read date moves. It follows the intent paragraph in every
+/// system prompt, verbatim, so the QA harness can find it in a built prompt.
+pub const PERIOD_PARAGRAPH: &str = "Never say you lack access to the data. For any question about how a period went, what was done or what matters now, call digest first (for Focus, over the last 14 days; for Reflect and Recall also over the 2 weeks before the period, to place it in the longer story). Use activity only for an exact when or what-changed lookup, or when the person asks for every change or a detailed log. Use journal_search and todo_search for lookups and for Patterns, and journal_read for the detail of an Entry. State first, Activity as context: say how things stand, not the history of edits. Read date moves: Slipping means pushed later 2+ times or overdue 3+ days; a bulk clear or rollover is triage, at most one short line; mention a single move only when asked. Do not mention throwaway or deleted Entries. \"Last week\" or \"last N days\" means the days ending today (7 for a week); \"this week\" runs from the week start to today. Always state the date range you used (for example \"28 Nov \u{2013} 4 Dec\").\n";
 
 /// Sent when the first Step of a Run made no Tool call and the app thinks it should have (see
 /// [`wants_retry`]).
-pub const NUDGE: &str = "Call activity for the period first; you have access.";
+pub const NUDGE: &str = "Call digest for the period first; you have access.";
 
 /// Phrases with which a Model claims it cannot reach the data (apostrophes straightened, lower case).
 const NO_ACCESS: [&str; 9] = [
@@ -159,7 +161,7 @@ fn build(local: &LocalContext, tools: &str, off: &[String]) -> String {
          {period}\
          {language}\
          Cite the ids of the Entries and Tasks your answer rests on, in square brackets, such as \
-         [id]. Cite only items a Tool returned in this Run.\n\
+         [id]; inside the brackets put an id and nothing else. Cite only items a Tool returned in this Run or earlier in the Conversation.\n\
          Answer briefly, in the language of the person's question, in plain Markdown. Do not describe \
          how you work.",
         weekday = local.weekday,
@@ -185,18 +187,70 @@ mod tests {
     }
 
     #[test]
-    fn the_period_paragraph_names_access_range_weekstart_every_row_and_relating() {
+    fn the_period_paragraph_starts_with_digest_and_reads_date_moves() {
         for sentence in [
-            "Never say you lack access to the data: for any question about what happened, call activity first.",
-            "\"Last week\" or \"last N days\" means the days ending today (7 for a week)",
+            "Never say you lack access to the data.",
+            "call digest first (for Focus, over the last 14 days",
+            "Use activity only for an exact when or what-changed lookup",
+            "State first, Activity as context",
+            "Slipping means pushed later 2+ times or overdue 3+ days",
+            "a bulk clear or rollover is triage, at most one short line",
+            "Do not mention throwaway or deleted Entries.",
+            "\"last N days\" means the days ending today (7 for a week)",
             "\"this week\" runs from the week start to today",
             "Always state the date range you used",
-            "Go through every row; mention created, done, moved, rescheduled and commented items.",
-            "Never summarise as 'several' or 'a few': name each item, at most one line per item.",
-            "When asked how things relate, put each day's Entries beside that day's Task rows",
         ] {
             assert!(PERIOD_PARAGRAPH.contains(sentence), "{sentence}");
         }
+    }
+
+    #[test]
+    fn the_ledger_rules_are_gone() {
+        let prompt = system(&local(), &["digest".to_owned()], &[], true);
+        for retired in [
+            "Go through every row",
+            "name each item",
+            "Tell the story day by day",
+            "call activity first",
+        ] {
+            assert!(!prompt.contains(retired), "{retired}");
+        }
+    }
+
+    #[test]
+    fn the_intent_paragraph_shapes_the_answer_per_intent() {
+        for sentence in [
+            "Reflect",
+            "one sentence verdict first",
+            "No minute stamps, no row-by-row listing",
+            "Recall",
+            "noise left out",
+            "Focus",
+            "Intentions",
+            "Slipping Tasks",
+            "Read the recent Journal for this (the last 14 days), not only the Tasks. Before you say something has no Task, check the Tasks in the digest.",
+            "Patterns",
+            "turning points",
+            "Lookup",
+            "open it with journal_read or todo_read",
+            "quote exactly",
+            "Address the person as \"you\"",
+        ] {
+            assert!(INTENT_PARAGRAPH.contains(sentence), "{sentence}");
+        }
+    }
+
+    #[test]
+    fn citations_hold_an_id_and_nothing_else() {
+        let prompt = closed(&local(), &[]);
+        assert!(prompt.contains("inside the brackets put an id and nothing else"));
+        assert!(prompt.contains("or earlier in the Conversation"));
+    }
+
+    #[test]
+    fn the_nudge_points_at_digest() {
+        assert!(NUDGE.contains("digest"));
+        assert!(!NUDGE.contains("activity"));
     }
 
     #[test]

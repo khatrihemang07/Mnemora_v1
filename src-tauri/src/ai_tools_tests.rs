@@ -875,15 +875,8 @@ fn a_closing_day_question_in_an_unknown_zone_is_refused() {
     assert!(!results[0].contains(&task), "{}", results[0]);
 }
 
-/// The intent paragraph of the system prompt, as one line.
-const INTENT: &str = "Work out what the person wants before you call a Tool: a lookup (a specific \
-    Entry or Task, or its exact words), a period (what happened in a span of time), or an overview \
-    (a pattern, a count or a comparison). For a lookup, stay faithful and quote. For a period or an \
-    overview, answer in your own words from what the Tools showed; do not paste Entry or Task text \
-    that was not asked for.";
-
 #[test]
-fn the_prompt_asks_what_the_person_wants_before_a_tool_and_fixes_no_phrasing() {
+fn the_prompt_asks_what_the_person_wants_before_a_tool_and_holds_no_dates_in_its_examples() {
     let app = TestApp::new();
     let provider = native(vec![Reply::text(&["Hello."])]);
     install(&app, &provider);
@@ -892,7 +885,7 @@ fn the_prompt_asks_what_the_person_wants_before_a_tool_and_fixes_no_phrasing() {
     until_end(&events);
 
     let (_, system) = sent(&provider, 0);
-    assert!(system.contains(INTENT), "{system}");
+    assert!(system.contains(mnemora_ai::INTENT_PARAGRAPH), "{system}");
     assert!(
         system.contains(
             "Answer briefly, in the language of the person's question, in plain Markdown."
@@ -900,7 +893,6 @@ fn the_prompt_asks_what_the_person_wants_before_a_tool_and_fixes_no_phrasing() {
         "{system}"
     );
     assert!(!system.contains("yesterday"), "{system}");
-    assert!(!system.contains("what did I do"), "{system}");
 }
 
 /// A line of the closing nudge the loop used to add after each batch of Tool results. It is retired:
