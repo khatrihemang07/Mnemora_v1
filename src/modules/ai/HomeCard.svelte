@@ -22,8 +22,7 @@
   import TextLink from '../../lib/ui/TextLink.svelte';
   import NextGroups from './NextGroups.svelte';
   import { aiKeys, nextOptions, reflectionStatusOptions } from './queries';
-  import { periodLabel } from './reflection-period';
-  import { homeNote } from './reflection-text';
+    import { homeNote, olderDayName } from './reflection-text';
   import { useLocalContext } from './reflections-local.svelte';
 
   let { ctx }: HomeCardProps = $props();
@@ -36,11 +35,12 @@
   const groups = $derived(groupNext(next.data?.items ?? [], HOME_NEXT_LIMIT));
   /** Shown once Reflections are known to be on, and there is a Next to show or something to say. */
   const shown = $derived(status.data?.enabled === true && (next.data != null || note !== null));
+  const older = $derived(next.data ? olderDayName(next.data.date, local.today) : '');
   const readLabel = $derived(
     next.data?.current
       ? 'Read yesterday’s Reflection'
       : next.data
-        ? `Read the Reflection for ${periodLabel('day', next.data.date)}`
+        ? `Read ${older}`
         : '',
   );
 
@@ -84,6 +84,9 @@
         </div>
       {:else if next.data}
         <p class="mt-3 font-content text-sm text-muted">Nothing open from yesterday.</p>
+      {/if}
+      {#if next.data && !next.data.current}
+        <p class="mt-3 text-xs text-muted">From {older}</p>
       {/if}
       {#if next.data}
         <div class="mt-2 -mb-1 -ml-2.5">

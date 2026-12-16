@@ -6,6 +6,7 @@ import type {
   ReflectionStatus,
   Source,
 } from '../../lib/ipc/bindings';
+import { absoluteDay } from '../../lib/time/relative';
 import { formatHm } from '../../lib/ui/when-time';
 import { groupNext } from './next-items';
 import { periodLabel, stepPeriod } from './reflection-period';
@@ -61,14 +62,20 @@ export function homeNote(
   return null;
 }
 
-/** When a Reflection was made as the status line says it: the time today, else the weekday. */
+/** When a Reflection was made as the status line says it: "today 22:55", "yesterday 01:04", "Mon 01:04", else the date. */
 function madeWhen(when: number, now: Date, timeFormat: '24h' | '12h'): string {
   const made = new Date(when);
-  if (sameDay(made, now)) {
-    const pad = (n: number) => String(n).padStart(2, '0');
-    return formatHm(`${pad(made.getHours())}:${pad(made.getMinutes())}`, timeFormat);
-  }
-  return weekday(when);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const time = formatHm(`${pad(made.getHours())}:${pad(made.getMinutes())}`, timeFormat);
+  const daysAgo = Math.round(
+    (Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) -
+      Date.UTC(made.getFullYear(), made.getMonth(), made.getDate())) /
+      86_400_000,
+  );
+  if (daysAgo <= 0) return `today ${time}`;
+  if (daysAgo === 1) return `yesterday ${time}`;
+  if (daysAgo < 7) return `${weekday(when)} ${time}`;
+  return absoluteDay(made, now);
 }
 
 /** The status line in AI Settings: what is happening, why it failed, or what was made last. */
@@ -122,4 +129,28 @@ export function reflectionMarkdown(
     }
   }
   return lines.join('\n');
+}
+
+const WEEKDAY_NAMES = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+] as const;
+
+/**
+ * How Home names a Day's Reflection that is not yesterday's: "Monday’s Reflection" within the last
+ * week, else "the Reflection for Wed 9 Dec". Read after "From" or "Read".
+ */
+export function olderDayName(date: string, today: string): string {
+  const [y = 1970, m = 1, d = 1] = date.split('-').map(Number);
+  const [ty = 1970, tm = 1, td = 1] = today.split('-').map(Number);
+  const daysAgo = Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(y, m - 1, d)) / 86_400_000);
+  if (daysAgo > 0 && daysAgo < 7) {
+    return `${WEEKDAY_NAMES[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}’s Reflection`;
+  }
+  return `the Reflection for ${periodLabel('day', date)}`;
 }

@@ -17,6 +17,7 @@
   import { queryClient } from '../../lib/ipc/query-client';
   import { unwrap } from '../../lib/ipc/unwrap';
   import Button from '../../lib/ui/Button.svelte';
+  import TextLink from '../../lib/ui/TextLink.svelte';
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
   import IconButton from '../../lib/ui/IconButton.svelte';
   import MarkdownView from '../../lib/ui/MarkdownView.svelte';
@@ -62,6 +63,8 @@
   /** A make this page started, as `kind:start`; its text is the progress line. */
   let making = $state<string | null>(null);
   let problem = $state<string | null>(null);
+  /** The problem came from making, so Try again makes again. */
+  let retryable = $state(false);
   const here = $derived(`${kind}:${start}`);
   /** Made now, by this page or by the loop, so a quiet progress line shows. */
   const working = $derived(
@@ -88,6 +91,7 @@
     const target = here;
     making = target;
     problem = null;
+    retryable = false;
     try {
       const made = await unwrap(commands.aiReflectionMake(kind, start, local.context()));
       queryClient.setQueryData(aiKeys.reflection(kind, start), made);
@@ -95,6 +99,7 @@
     } catch (failure) {
       if (making === target) {
         problem = failure instanceof Error ? failure.message : 'Could not make the Reflection.';
+        retryable = true;
       }
     } finally {
       if (making === target) making = null;
@@ -108,6 +113,7 @@
       notify('Reflection copied as Markdown');
     } catch {
       problem = 'Could not copy the Reflection.';
+      retryable = false;
     }
   }
 
@@ -125,6 +131,17 @@
     void openNextItem(item, { kind, start });
   }
 </script>
+
+{#snippet problemLine()}
+  <p role="alert" class="text-sm text-danger">
+    {problem}
+    {#if retryable}
+      <TextLink class="font-semibold underline underline-offset-2" onclick={() => void make()}
+        >Try again</TextLink
+      >
+    {/if}
+  </p>
+{/snippet}
 
 <div class="mx-auto flex w-full max-w-(--page-width) flex-col gap-5">
   <div class="flex items-center justify-between gap-2">
@@ -188,14 +205,14 @@
         {#if working}Reflecting again… · {/if}{#if updated}{updated} · {/if}{data.model} · {data.provider_name}
       </p>
     </article>
-    {#if problem}<p role="alert" class="text-sm text-danger">{problem}</p>{/if}
+    {#if problem}{@render problemLine()}{/if}
   {:else if working}
     <p class="text-sm text-muted" aria-busy="true" role="status">Reflecting on {label}…</p>
   {:else if finished}
     <div class="flex flex-col items-start gap-3">
       <p class="font-content text-muted">There is no Reflection for this {noun} yet.</p>
       <Button variant="primary" onclick={() => void make()}>Make a Reflection</Button>
-      {#if problem}<p role="alert" class="text-sm text-danger">{problem}</p>{/if}
+      {#if problem}{@render problemLine()}{/if}
     </div>
   {:else}
     <p class="font-content text-muted">This {noun} is not over yet. Its Reflection is made once it ends.</p>

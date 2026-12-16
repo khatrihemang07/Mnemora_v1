@@ -9,6 +9,7 @@ import {
   askAboutText,
   entryDateOf,
   homeNote,
+  olderDayName,
   reflectionMarkdown,
   settingsStatus,
   updatedLabel,
@@ -103,7 +104,7 @@ describe('the small print on Home', () => {
 describe('the status line in AI Settings', () => {
   const now = new Date('2026-12-16T10:00:00');
 
-  it('says what was made last, by time today and by weekday before', () => {
+  it('says what was made last, by day and time', () => {
     const status = idle({
       last_made: {
         day: at('2026-12-16T01:04:00'),
@@ -111,12 +112,27 @@ describe('the status line in AI Settings', () => {
         month: null,
       },
     });
-    expect(settingsStatus(status, now, '24h')).toBe('Yesterday made 01:04 · Last week made Mon');
+    expect(settingsStatus(status, now, '24h')).toBe(
+      'Yesterday made today 01:04 · Last week made Mon 01:10',
+    );
+  });
+
+  it('names yesterday, and the date once it is a week back', () => {
+    const status = idle({
+      last_made: {
+        day: at('2026-12-15T22:55:00'),
+        week: at('2026-12-09T01:10:00'),
+        month: at('2026-11-02T01:10:00'),
+      },
+    });
+    expect(settingsStatus(status, now, '24h')).toBe(
+      'Yesterday made yesterday 22:55 · Last week made Wed 9 Dec · Last month made Mon 2 Nov',
+    );
   });
 
   it('reads a 12 hour clock', () => {
     const status = idle({ last_made: { day: at('2026-12-16T13:05:00'), week: null, month: null } });
-    expect(settingsStatus(status, now, '12h')).toBe('Yesterday made 1:05 PM');
+    expect(settingsStatus(status, now, '12h')).toBe('Yesterday made today 1:05 PM');
   });
 
   it('says what is happening before what was made', () => {
@@ -208,5 +224,14 @@ describe('Copy as Markdown', () => {
 
   it('leaves Next out when there is none', () => {
     expect(reflectionMarkdown({ ...reflection, next: [] })).not.toContain('## Next');
+  });
+});
+
+describe('naming an older Day on Home', () => {
+  it('names the weekday within the week', () => {
+    expect(olderDayName('2026-12-14', TODAY)).toBe('Monday’s Reflection');
+  });
+  it('names the date from a week back', () => {
+    expect(olderDayName('2026-12-09', TODAY)).toBe('the Reflection for Wed 9 Dec');
   });
 });
