@@ -42,11 +42,27 @@
   $effect(() => {
     if (urlParam.get('focus') !== 'reflections' || !card || !current) return;
     urlParam.delete('focus', true);
-    card.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+    centreInScroller(card);
     card.querySelector<HTMLElement>('[role="switch"]')?.focus({ preventScroll: true });
     lit = true;
     setTimeout(() => (lit = false), 1800);
   });
+
+  // Centre the card in its own scrolling container only: `scrollIntoView` also scrolls the shell's
+  // `overflow: hidden` wrappers, which shifted the whole window up on desktop.
+  function centreInScroller(element: HTMLElement) {
+    let scroller = element.parentElement;
+    while (scroller) {
+      const overflow = getComputedStyle(scroller).overflowY;
+      if ((overflow === 'auto' || overflow === 'scroll') && scroller.scrollHeight > scroller.clientHeight) break;
+      scroller = scroller.parentElement;
+    }
+    if (!scroller) return;
+    const box = element.getBoundingClientRect();
+    const frame = scroller.getBoundingClientRect();
+    const top = scroller.scrollTop + box.top - frame.top - (scroller.clientHeight - box.height) / 2;
+    scroller.scrollTo({ top: Math.max(0, top), behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+  }
 
   const line = $derived(status.data ? settingsStatus(status.data, new Date(), local.timeFormat) : '');
 
