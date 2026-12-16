@@ -54,6 +54,7 @@
   import ProviderSheet from './ProviderSheet.svelte';
   import QueuedNotes from './QueuedNotes.svelte';
   import ReflectionList from './ReflectionList.svelte';
+  import { paramsToClear } from './leave-params';
   import { parseReflectionId, reflectionId } from './reflection-period';
   import ReflectionView from './ReflectionView.svelte';
   import { aiKeys, conversationOptions, providersOptions, savedOptions, usageOptions } from './queries';
@@ -198,14 +199,14 @@
     const kind = aiRequests.pending;
     if (kind === null) return;
     aiRequests.take();
-    if (kind === 'new') newConversation();
+    const text = aiRequests.takePrefill();
+    if (kind === 'new') newConversation(text !== null);
     else if (reflectionsTab) {
       // The box and the history belong to the Conversations tab: go there, then do it once it shows.
       urlParam.delete('tab');
       void tick().then(() => (kind === 'composer' ? composerRef?.focus() : (historyOpen = true)));
     } else if (kind === 'composer') composerRef?.focus();
     else historyOpen = true;
-    const text = aiRequests.takePrefill();
     if (text !== null) composerPrefill = { text };
   });
 
@@ -461,14 +462,18 @@
       change_model: () => (pickerOpen = true),
       change_provider: () => (pickerOpen = true),
       branch_from_earlier: () => openBranch(null),
-      new_conversation: newConversation,
+      new_conversation: () => newConversation(),
     };
   }
 
-  function newConversation() {
-    // Leaving the Reflections tab keeps its Reflection in the URL, so coming back finds it.
-    if (reflectionsTab) urlParam.delete('tab');
-    urlParam.delete('conversation');
+  /** A new Conversation: "Ask about this" (`askAbout`) also leaves the Reflection it came from. */
+  function newConversation(askAbout = false) {
+    const present = {
+      tab: reflectionsTab,
+      reflection: slot.param('reflection') !== null,
+      conversation: conversationId !== null,
+    };
+    for (const name of paramsToClear(present, askAbout)) urlParam.delete(name);
   }
 
   function changeTab(tab: 'conversations' | 'reflections') {
@@ -583,7 +588,7 @@
         {#snippet actions()}
           {#if !reflectionsTab}
             <IconButton icon={History} label="Conversations" bind:ref={historyButton} onclick={() => (historyOpen = !historyOpen)} />
-            <IconButton icon={SquarePen} label="New Conversation" shortcut="C" onclick={newConversation} />
+            <IconButton icon={SquarePen} label="New Conversation" shortcut="C" onclick={() => newConversation()} />
             {#if conversationId}
               <IconButton icon={Ellipsis} label="Conversation menu" bind:ref={moreButton} onclick={() => (menuOpen = true)} />
             {/if}

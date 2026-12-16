@@ -65,7 +65,7 @@
   }
 </script>
 
-<ListRow padded={false} interactive={false} class="group">
+<ListRow padded={false} interactive={false} class="group overflow-x-clip">
   <div
     bind:this={row}
     role="presentation"
@@ -104,7 +104,7 @@
           ? 'sr-only'
           : 'opacity-0 group-focus-within:opacity-100 desktop:group-hover:opacity-100'}"
       >
-        <IconButton icon={X} label="Dismiss: {item.line}" size="sm" variant="quiet" onclick={ondismiss} />
+        <IconButton icon={X} label="Dismiss: {item.line}" size="sm" variant="quiet" class="phone:size-11" onclick={ondismiss} />
       </span>
     {/if}
   </div>

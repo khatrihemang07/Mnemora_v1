@@ -135,6 +135,7 @@
       <IconButton
         icon={Ellipsis}
         label="Reflection menu"
+        class="phone:size-11"
         bind:ref={menuButton}
         onclick={() => (menuOpen = true)}
       />
@@ -146,6 +147,7 @@
       icon={ChevronLeft}
       label="Previous {noun}"
       variant="ghost"
+      class="phone:size-11"
       onclick={() => onperiod(stepPeriod(kind, start, -1))}
     />
     <h2 class="min-w-32 text-center font-content text-base font-medium text-ink" aria-live="polite">{label}</h2>
@@ -153,6 +155,7 @@
       icon={ChevronRight}
       label="Next {noun}"
       variant="ghost"
+      class="phone:size-11"
       disabled={!forward}
       onclick={() => onperiod(stepPeriod(kind, start, 1))}
     />
@@ -175,7 +178,7 @@
         <MarkdownView source={withoutCitations(data.body)} />
       </div>
       {#if groups.length > 0}
-        <section class="flex flex-col gap-1" aria-label="Next">
+        <section class="flex flex-col gap-2" aria-label="Next">
           <h3 class="font-content font-(weight:--display-weight) text-ink">Next</h3>
           <NextGroups {groups} onopen={open} />
         </section>

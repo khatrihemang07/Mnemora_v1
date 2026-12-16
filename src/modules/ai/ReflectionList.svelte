@@ -11,6 +11,7 @@
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
   import GroupLabel from '../../lib/ui/GroupLabel.svelte';
   import ListRow from '../../lib/ui/ListRow.svelte';
+  import { listsSettled } from './reflection-lists';
   import { reflectionListOptions, reflectionStatusOptions } from './queries';
   import { KIND_GROUP_LABEL, KIND_ORDER, periodLabel } from './reflection-period';
 
@@ -30,7 +31,7 @@
   const lists = { day, week, month };
   const itemsOf = (kind: ReflectionKind): Reflection[] =>
     lists[kind].data?.pages.flatMap((page) => page.items) ?? [];
-  const settled = $derived(KIND_ORDER.every((kind) => !lists[kind].isPending));
+  const settled = $derived(listsSettled(KIND_ORDER.map((kind) => lists[kind])));
   const empty = $derived(settled && KIND_ORDER.every((kind) => itemsOf(kind).length === 0));
   const failed = $derived(KIND_ORDER.map((kind) => lists[kind]).find((list) => list.isError));
 </script>
@@ -59,17 +60,18 @@
       {/snippet}
     </EmptyState>
   {:else}
+    {@const firstKind = KIND_ORDER.find((kind) => itemsOf(kind).length > 0)}
     {#each KIND_ORDER as kind (kind)}
       {@const items = itemsOf(kind)}
       {#if items.length > 0}
         <section aria-label={KIND_GROUP_LABEL[kind]}>
-          <GroupLabel class="first:pt-0">{KIND_GROUP_LABEL[kind]}</GroupLabel>
+          <GroupLabel class={kind === firstKind ? 'pt-0!' : ''}>{KIND_GROUP_LABEL[kind]}</GroupLabel>
           <div class="mt-1 flex flex-col">
             {#each items as reflection (reflection.id)}
               <ListRow
                 as="button"
                 type="button"
-                class="flex w-full cursor-pointer flex-col items-start gap-0.5 px-2.5 py-2.5 text-left"
+                class="flex cursor-pointer flex-col items-start gap-0.5 px-2.5 py-2.5 text-left"
                 onclick={() => onopen(reflection.kind, reflection.start_date)}
               >
                 <span class="text-sm font-semibold text-ink">{periodLabel(reflection.kind, reflection.start_date)}</span>
