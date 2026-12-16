@@ -268,7 +268,9 @@ fn ask_questions(
 }
 
 /// Copies the database at `source` to `target` with `VACUUM INTO`, which reads the source and writes
-/// only the new file. Any earlier copy at `target` is removed first.
+/// only the new file, then migrates the copy with every Module as the app does at start (a Sandbox
+/// seeded by an older build, or a copy of real data, lacks the newest tables). Any earlier copy at
+/// `target` is removed first.
 pub fn copy_database(source: &Path, target: &Path) -> Result<(), String> {
     ai_seed::remove_database(target)?;
     let conn = db::open_existing(source)
@@ -276,7 +278,14 @@ pub fn copy_database(source: &Path, target: &Path) -> Result<(), String> {
         .ok_or("the Sandbox database is missing")?;
     let quoted = target.to_string_lossy().replace('\'', "''");
     conn.execute_batch(&format!("VACUUM INTO '{quoted}'"))
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+    drop(conn);
+    let mut copy = db::open(target).map_err(|e| e.to_string())?;
+    let modules = crate::modules();
+    let refs: Vec<&dyn mnemora_core::module::Module> = modules.iter().map(AsRef::as_ref).collect();
+    let backups = target.with_extension("backups");
+    db::migrate::run(&mut copy, &refs, &backups).map_err(|e| e.to_string())?;
+    Ok(())
 }
 
 /// The English weekday of a local day (`YYYY-MM-DD`), or none when the text is not a day.

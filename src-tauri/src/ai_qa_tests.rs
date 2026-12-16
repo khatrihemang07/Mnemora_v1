@@ -267,6 +267,32 @@ fn a_copy_of_the_database_opens_with_the_same_rows() {
     assert_eq!(value, 7);
 }
 
+#[test]
+fn a_copy_of_an_older_database_is_migrated_to_the_current_schema() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("source.db");
+    let copy = dir.path().join("copy.db");
+    {
+        let mut conn = db::open(&source).unwrap();
+        let modules = crate::modules();
+        let refs: Vec<&dyn Module> = modules.iter().map(AsRef::as_ref).collect();
+        db::migrate::run(&mut conn, &refs, &dir.path().join("backups")).unwrap();
+        // The schema of a build that predates Reflections: the tables are gone and the AI Module
+        // is back at its sixth migration.
+        conn.execute_batch(
+            "DROP TABLE ai_reflections; DROP TABLE ai_next_dismissals; DROP TABLE ai_reflection_reads;
+             UPDATE _module_migrations SET version = 6 WHERE module = 'ai';",
+        )
+        .unwrap();
+    }
+    ai_qa::copy_database(&source, &copy).unwrap();
+    let copied = db::open(&copy).unwrap();
+    let rows: i64 = copied
+        .query_row("SELECT count(*) FROM ai_reflections", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(rows, 0);
+}
+
 /// A Provider added to the database as the app adds one, and the Choice that names it. A Run
 /// records its use, so the Provider must exist.
 fn add_provider(conn: &Connection, dir: &TempDir) -> mnemora_ai::Choice {
