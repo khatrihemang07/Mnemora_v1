@@ -148,6 +148,8 @@ export interface ModuleManifest {
   topBarActionOnOwnPage?: boolean;
   /** A card on Home, loaded only when Home renders it. */
   homeCard?: HomeCardLoader;
+  /** The card goes right after the greeting, before the other Modules' cards (AI's Next). */
+  homeCardFirst?: true;
   /** The Module's own Settings section, appended after the core sections. */
   settingsSection?: { label: string; icon: Component<{ class?: string }>; component: RouteLoader };
   paletteActions?: ModuleAction[];

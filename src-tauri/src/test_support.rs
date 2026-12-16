@@ -37,11 +37,11 @@ use tempfile::TempDir;
 use crate::state::{AppState, lock};
 use crate::widget::signal::WidgetSignal;
 use crate::{
-    ActivityChangedEvent, AiChangedEvent, AiRunEvent, JournalChangedEvent,
+    ActivityChangedEvent, AiChangedEvent, AiReflectionsEvent, AiRunEvent, JournalChangedEvent,
     JournalEntryDeletedEvent, LinkOpenedEvent, SettingsChangedEvent, SyncConflictsEvent,
     SyncLogEvent, SyncNewConflictsEvent, SyncPairingEvent, SyncPeersEvent, TodoChangedEvent,
-    TodoListsMergedEvent, TodoTaskDeletedEvent, activity, ai, commands, editing, journal, links,
-    modules, settings_store, sync, sync_conflicts, todo,
+    TodoListsMergedEvent, TodoTaskDeletedEvent, activity, ai, ai_reflections, commands, editing,
+    journal, links, modules, settings_store, sync, sync_conflicts, todo,
 };
 
 /// The wall clock a [`TestApp`] stamps its change-log records with: the system clock plus a

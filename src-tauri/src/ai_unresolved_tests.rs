@@ -203,6 +203,7 @@ fn a_run_with_complete_results_has_no_note_and_its_entries_are_unchanged() {
                 "arguments": "{\"from\":\"2026-10-24\",\"to\":\"2026-10-24\"}",
                 "call_id": "call-",
                 "is_error": false,
+                "items": [],
                 "kind": "tool_result",
                 "name": "journal_list",
                 "observation_id": "e1",

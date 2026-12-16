@@ -106,6 +106,7 @@ All three durations become 0ms under the Reduce motion Setting or the OS prefere
 |---|---|
 | `AppMark` | You need the app's brand mark (sidebar). Brand art, the one place with literal colours |
 | `Button` | Any text action: primary, todo (Todo teal), secondary, ghost or danger; sizes sm/md/lg |
+| `TextLink` | An action that reads as text: the line of a row that opens something (Next's rows), "Try now" at the end of a sentence. Wraps like text, underlines on hover; `class` sets the sentence's size and weight |
 | `IconButton` | An icon-only action. Needs a `label` (aria-label and tooltip); `bind:ref` anchors a popover to it; `size="xs"` + `variant="quiet"` is the small faint round × for clearing a field or chip; `variant="solid"` is a filled round button in a Module `hue` (default `--accent`), e.g. the capture box's submit |
 | `Card` | A hairline-bordered surface that groups content |
 | `Dialog` | A small modal needing a decision (confirm, unsaved changes). Optional `children` put choices or a field between the description and the actions (Todo's delete-List Dialog). `locked` keeps it open (Escape, outside click and Back ignored) while work is under way (Sync's Leave). `quietOpen`, asked on each opening, puts focus on the Dialog itself instead of its first control when it answers true, so no focus ring shows (Tab still reaches the controls). The actions row wraps on a narrow screen (Todo's "steps still open" Dialog has three buttons) |

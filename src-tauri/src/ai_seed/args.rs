@@ -2,15 +2,17 @@
 
 use std::path::PathBuf;
 
+use crate::ai_fixture::FixtureKind;
 use crate::qa_cli::{unknown, value};
 
 /// The usage line the seed prints for `--help` and for bad arguments.
-pub(super) const USAGE: &str = "usage: make seed-sandbox ARGS=\"[--zone <IANA zone>] [--data-dir <folder>] [--base <folder>] [--reset] [--skip-catchup]\"
+pub(super) const USAGE: &str = "usage: make seed-sandbox ARGS=\"[--zone <IANA zone>] [--data-dir <folder>] [--base <folder>] [--reset] [--skip-catchup] [--fixture recent|life]\"
   --zone          the zone the fixture is written in (default: this Mac's)
   --data-dir      the Sandbox data folder (default: the one the Sandbox app would use)
   --base          the platform data folder the Sandbox lives in (default: this user's)
   --reset         delete the Sandbox database and seed again, when it holds anything else
-  --skip-catchup  leave the catch-up day (6 October for a seed on 25 October) out of the fixture";
+  --skip-catchup  leave the catch-up day (6 October for a seed on 25 October) out of the recent fixture
+  --fixture       recent (default: the recent-changes fixture) or life (three weeks written like a real person, for the understanding suite)";
 
 /// Command-line options.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -28,9 +30,11 @@ pub struct Options {
     pub reset: bool,
     /// Leave the catch-up day out of the fixture (`--skip-catchup`). The database records it.
     pub skip_catchup: bool,
+    /// The fixture to write (`--fixture`). The recent-changes fixture when not given.
+    pub fixture: FixtureKind,
 }
 
-/// Reads `--reset`, `--zone <zone>`, `--data-dir <folder>`, `--base <folder>` and `--help`.
+/// Reads `--reset`, `--fixture <name>`, `--zone <zone>`, `--data-dir <folder>`, `--base <folder>` and `--help`.
 pub(super) fn parse_args<I: IntoIterator<Item = String>>(args: I) -> Result<Options, String> {
     let mut options = Options::default();
     let mut args = args.into_iter();
@@ -42,6 +46,11 @@ pub(super) fn parse_args<I: IntoIterator<Item = String>>(args: I) -> Result<Opti
             "--base" => options.base = Some(PathBuf::from(value(&mut args, &arg)?)),
             "--data-dir" => options.data_dir = Some(PathBuf::from(value(&mut args, &arg)?)),
             "--zone" => options.zone = Some(value(&mut args, &arg)?),
+            "--fixture" => {
+                let name = value(&mut args, &arg)?;
+                options.fixture = FixtureKind::parse(&name)
+                    .ok_or_else(|| format!("--fixture takes recent or life, not {name}"))?;
+            }
             other => return Err(unknown(other)),
         }
     }

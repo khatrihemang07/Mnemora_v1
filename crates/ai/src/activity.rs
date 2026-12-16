@@ -13,18 +13,21 @@ use mnemora_core::activity::{
 };
 use mnemora_core::changelog::{self, EntityRecord, Record};
 use mnemora_core::error::AppResult;
+use mnemora_core::local_time::{short_day, short_month};
 use mnemora_harness::StopReason;
 use rusqlite::Connection;
 use serde_json::Value;
 
 use crate::MODULE_ID;
-use crate::sync::{CONVERSATION, ENTRY, SAVED};
+use crate::sync::{CONVERSATION, ENTRY, REFLECTION, SAVED};
 use crate::types::EntryPayload;
 
 /// What a Conversation is called in an [`ItemRef`].
 const CONVERSATION_ITEM: &str = "conversation";
 /// What a Saved question is called in an [`ItemRef`].
 const SAVED_ITEM: &str = "saved_question";
+/// What a Reflection is called in an [`ItemRef`].
+const REFLECTION_ITEM: &str = "reflection";
 /// Characters of a title a line quotes.
 const TITLE_QUOTE: usize = 60;
 
@@ -44,6 +47,8 @@ const KINDS: &[KindSpec] = &[
     kind("saved_question_added", "Saved a question"),
     kind("saved_question_edited", "Edited a saved question"),
     kind("saved_question_removed", "Removed a saved question"),
+    kind("reflection_made", "Reflection made"),
+    kind("reflection_updated", "Reflection updated"),
 ];
 
 /// The AI Module's describer.
@@ -66,6 +71,7 @@ impl Describer for AiActivity {
                 text_of(&rec.record.snapshot, "conversation_id")?,
             ),
             SAVED => (SAVED_ITEM, rec.entity_id.as_str()),
+            REFLECTION => (REFLECTION_ITEM, rec.entity_id.as_str()),
             _ => return None,
         };
         Some(ItemRef {
@@ -79,6 +85,7 @@ impl Describer for AiActivity {
         let mut rows = match item.entity.as_str() {
             CONVERSATION_ITEM => conversation_rows(conn, item)?,
             SAVED_ITEM => saved_rows(conn, item)?,
+            REFLECTION_ITEM => reflection_rows(conn, item)?,
             _ => Vec::new(),
         };
         rows.sort_by(|a, b| {
@@ -97,6 +104,8 @@ impl Describer for AiActivity {
 fn link_of(item: &ItemRef) -> String {
     if item.entity == CONVERSATION_ITEM {
         format!("mnemora://ai?conversation={}", item.id)
+    } else if item.entity == REFLECTION_ITEM {
+        format!("mnemora://ai?reflection={}", item.id)
     } else {
         "mnemora://ai".to_owned()
     }
@@ -333,6 +342,57 @@ fn saved_rows(conn: &Connection, item: &ItemRef) -> AppResult<Vec<Row>> {
                     None,
                 ));
             }
+        }
+        old = new;
+    }
+    Ok(rows)
+}
+
+/// How a Reflection's period reads: `Day Tue 15 Dec`, `Week Mon 14 Dec`, `Month Dec 2026`.
+fn period_words(state: &Value) -> String {
+    let start = text_of(state, "start_date").unwrap_or_default();
+    let (word, date) = match text_of(state, "kind") {
+        Some("week") => ("Week", short_day(start)),
+        Some("month") => ("Month", short_month(start)),
+        _ => ("Day", short_day(start)),
+    };
+    format!("{word} {}", date.unwrap_or_else(|| start.to_owned()))
+}
+
+/// A Reflection is made once; each later making that changes what it says is an update. Both read
+/// with their period. The row is dated by the period's first day.
+fn reflection_rows(conn: &Connection, item: &ItemRef) -> AppResult<Vec<Row>> {
+    let records = changelog::read(conn, REFLECTION, &item.id)?;
+    let states = states(&records);
+    let Some(latest) = states.last() else {
+        return Ok(Vec::new());
+    };
+    let standing = Standing {
+        item: item.clone(),
+        title: excerpt(
+            text_of(latest, "verdict").unwrap_or_default(),
+            EXCERPT_CHARS,
+        ),
+        status: Status::None,
+        link: Some(link_of(item)),
+    };
+    let date = text_of(latest, "start_date").map(str::to_owned);
+    let mut rows = Vec::new();
+    let mut old = &Value::Null;
+    for (record, new) in records.iter().zip(&states) {
+        let made = |kind: &'static str, word: &str| {
+            standing.row(
+                record,
+                kind,
+                format!("{word} \u{b7} {}", period_words(new)),
+                None,
+                date.clone(),
+            )
+        };
+        if old.is_null() {
+            rows.push(made("reflection_made", "Reflection made"));
+        } else if old.get("made_at") != new.get("made_at") {
+            rows.push(made("reflection_updated", "Reflection updated"));
         }
         old = new;
     }

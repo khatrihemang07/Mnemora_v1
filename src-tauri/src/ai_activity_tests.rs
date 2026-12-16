@@ -52,13 +52,13 @@ fn body(result: &str) -> Value {
 }
 
 /// The body of a Tool result, AI rows included.
-fn full_body(result: &str) -> Value {
+pub(crate) fn full_body(result: &str) -> Value {
     let json = result.find('{').map_or("", |at| &result[at..]);
     serde_json::from_str(json).unwrap_or_else(|_| panic!("not a JSON body: {result}"))
 }
 
 /// The rows of every day, in the order the Tool gives them.
-fn rows(body: &Value) -> Vec<Value> {
+pub(crate) fn rows(body: &Value) -> Vec<Value> {
     body["days"]
         .as_array()
         .map(|days| {
@@ -772,10 +772,7 @@ fn the_system_prompt_holds_the_period_paragraph_right_after_the_intent_paragraph
         system.contains(&format!("{INTENT_PARAGRAPH}{PERIOD_PARAGRAPH}")),
         "{system}"
     );
-    assert!(
-        system.contains("call activity for the whole range first"),
-        "{system}"
-    );
+    assert!(system.contains("call digest first"), "{system}");
 }
 
 #[test]
@@ -783,11 +780,10 @@ fn the_system_prompt_carries_the_access_period_range_and_relating_sentences() {
     let app = TestApp::new();
     let (_, system) = first_step(&app);
     for sentence in [
-        "Never say you lack access to the data: for any question about what happened, call activity first.",
+        "Never say you lack access to the data.",
         "\"this week\" runs from the week start to today",
         "Always state the date range you used",
-        "Go through every row; mention created, done, moved, rescheduled and commented items.",
-        "put each day's Entries beside that day's Task rows",
+        "State first, Activity as context",
     ] {
         assert!(system.contains(sentence), "{sentence}");
     }

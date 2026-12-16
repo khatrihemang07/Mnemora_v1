@@ -15,8 +15,9 @@ use super::args::{Args, USAGE, parse_args};
 use super::dump::dump_request;
 use super::knobs::{Off, Variant, toolset_for};
 use super::provider::{Ablated, default_model, pick_provider};
-use super::questions::{BUILT_IN_QUESTIONS, load_questions};
+use super::questions::load_questions;
 use super::report::{run_setup, write_reports};
+use super::suite::{Planned, Suite};
 use crate::ai::offered_tools_in;
 use crate::ai_seed::{self, DbState};
 use crate::qa_cli::exit_code;
@@ -51,14 +52,15 @@ fn execute(options: &Args) -> Result<String, String> {
         .out
         .clone()
         .ok_or("--out <folder> is needed: the reports are written there")?;
-    let questions: Vec<String> = match &options.questions {
+    let suite = match &options.questions {
         Some(file) => {
             let text =
                 std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
-            load_questions(&text)?
+            Suite::plain(load_questions(&text)?)
         }
-        None => BUILT_IN_QUESTIONS.iter().map(|q| (*q).to_owned()).collect(),
+        None => Suite::of(options.suite)?,
     };
+    let plans = suite.plans();
     let real_base = ai_seed::platform_data_root()?;
     let (paths, production) = ai_seed::sandbox_paths(
         &real_base,
@@ -82,7 +84,7 @@ fn execute(options: &Args) -> Result<String, String> {
         &paths.config_dir,
         &paths.db_file,
         &copy,
-        &questions,
+        &plans,
         &out,
     );
     let removed = ai_seed::remove_database(&copy);
@@ -98,9 +100,11 @@ fn run_on_copy(
     config_dir: &Path,
     sandbox_db: &Path,
     copy: &Path,
-    questions: &[String],
+    plans: &[Planned],
     out: &Path,
 ) -> Result<String, String> {
+    let questions: Vec<String> = plans.iter().map(|plan| plan.question.clone()).collect();
+    let questions = questions.as_slice();
     let left_out = ai_seed::leaves_out_catchup(copy)?;
     if left_out != options.off.catchup {
         return Err(if options.off.catchup {
@@ -171,7 +175,7 @@ fn run_on_copy(
     let mut per_variant: Vec<(Variant, Vec<Answer>)> = Vec::new();
     for &variant in &options.variants {
         let off = variant.off().with(options.off);
-        let answers = ask_questions(
+        let mut answers = ask_questions(
             &db,
             &prepared,
             &modules,
@@ -179,28 +183,43 @@ fn run_on_copy(
             questions,
             &local,
             options.dump_first_on_zero_calls,
-        )?;
+        );
+        // Only a suite with a rubric makes the answers graded ones (own files, a score slot each).
+        for (answer, plan) in answers.iter_mut().zip(plans) {
+            answer.plan = plan.rubric.is_some().then(|| plan.clone());
+        }
         per_variant.push((variant, answers));
     }
     drop(db);
     if options.dump {
-        let first = per_variant
-            .first()
-            .and_then(|(_, answers)| answers.first())
-            .and_then(|answer| answer.last_request.as_ref());
-        if let Some(request) = first {
-            let path = out.join("dump-last-request.md");
-            let text = format!(
-                "Switched off for this run: {}\n\nThe last request of the first question of the first variant.\n\n{}",
-                options.off.describe(),
-                dump_request(request)
-            );
-            std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
-            lines.push(format!("Wrote {}", path.display()));
-        }
+        lines.extend(write_dump(out, options.off, &per_variant)?);
     }
     lines.extend(write_reports(out, &setup, &per_variant, options.off)?);
     Ok(lines.join("\n"))
+}
+
+/// Writes the last request of the first question of the first variant to `dump-last-request.md`
+/// (`--dump-last`). Returns the line that says where it went; none when no request was sent.
+fn write_dump(
+    out: &Path,
+    off: Off,
+    per_variant: &[(Variant, Vec<Answer>)],
+) -> Result<Option<String>, String> {
+    let first = per_variant
+        .first()
+        .and_then(|(_, answers)| answers.first())
+        .and_then(|answer| answer.last_request.as_ref());
+    let Some(request) = first else {
+        return Ok(None);
+    };
+    let path = out.join("dump-last-request.md");
+    let text = format!(
+        "Switched off for this run: {}\n\nThe last request of the first question of the first variant.\n\n{}",
+        off.describe(),
+        dump_request(request)
+    );
+    std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(Some(format!("Wrote {}", path.display())))
 }
 
 /// Asks each question as a new Conversation with the Tools and knobs `off` names. With `dump_first`,
@@ -213,14 +232,15 @@ fn ask_questions(
     questions: &[String],
     local: &LocalContext,
     dump_first: bool,
-) -> Result<Vec<Answer>, String> {
+) -> Vec<Answer> {
     let mut answers = Vec::new();
     for question in questions {
-        let toolset = {
+        // A Conversation of several turns needs a fresh Toolset for each.
+        let toolset = || {
             let conn = lock(db);
             let toolset = offered_tools_in(&conn, modules, &mnemora_sync::default_device_name())
                 .map_err(|e| e.message)?;
-            toolset_for(off, toolset)
+            Ok::<_, String>(toolset_for(off, toolset))
         };
         let ablated = Arc::new(Ablated::new(
             mnemora_ai::build(
@@ -236,7 +256,7 @@ fn ask_questions(
             &prepared.choice,
             question,
             local,
-            toolset,
+            &toolset,
         );
         reply.last_request = ablated.last_sent();
         if dump_first && reply.first_step_calls == 0 {
@@ -244,11 +264,13 @@ fn ask_questions(
         }
         answers.push(reply);
     }
-    Ok(answers)
+    answers
 }
 
 /// Copies the database at `source` to `target` with `VACUUM INTO`, which reads the source and writes
-/// only the new file. Any earlier copy at `target` is removed first.
+/// only the new file, then migrates the copy with every Module as the app does at start (a Sandbox
+/// seeded by an older build, or a copy of real data, lacks the newest tables). Any earlier copy at
+/// `target` is removed first.
 pub fn copy_database(source: &Path, target: &Path) -> Result<(), String> {
     ai_seed::remove_database(target)?;
     let conn = db::open_existing(source)
@@ -256,7 +278,14 @@ pub fn copy_database(source: &Path, target: &Path) -> Result<(), String> {
         .ok_or("the Sandbox database is missing")?;
     let quoted = target.to_string_lossy().replace('\'', "''");
     conn.execute_batch(&format!("VACUUM INTO '{quoted}'"))
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+    drop(conn);
+    let mut copy = db::open(target).map_err(|e| e.to_string())?;
+    let modules = crate::modules();
+    let refs: Vec<&dyn mnemora_core::module::Module> = modules.iter().map(AsRef::as_ref).collect();
+    let backups = target.with_extension("backups");
+    db::migrate::run(&mut copy, &refs, &backups).map_err(|e| e.to_string())?;
+    Ok(())
 }
 
 /// The English weekday of a local day (`YYYY-MM-DD`), or none when the text is not a day.

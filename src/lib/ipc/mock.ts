@@ -82,6 +82,7 @@ import { seedSampleItems } from './mock-activity-seed';
 import { createAiMock } from './mock-ai';
 import { createJournalMock } from './mock-journal';
 import { keep, loadKept } from './mock-persist';
+import { createReflectionsMock } from './mock-reflections';
 import { createSyncMock } from './mock-sync';
 import { createConflictsMock } from './mock-sync-conflicts';
 import {
@@ -217,6 +218,13 @@ export async function installMock() {
     },
   };
   const ai = createAiMock({ emit: (event) => void events.aiRunEvent.emit(event) });
+  const reflections = createReflectionsMock({
+    emit: (event) => void events.aiReflectionsEvent.emit(event),
+    weekStart: () => (values['core.week_start'] === 'sun' ? 'sun' : 'mon'),
+    providers: () => ai.handle('ai_provider_list', {}) as { id: string; name: string }[],
+  });
+  // Console: `__reflectionsMock.waiting(true)`, `.making(true)`, `.enabled(false)` (see mock-reflections.ts).
+  (window as unknown as { __reflectionsMock: unknown }).__reflectionsMock = reflections.controls;
   todo.onRemoteChange = () => void events.todoChangedEvent.emit();
   // The person typed in a Task's notes while a change for them waited: the typing shows when the
   // editor lets go and the other text becomes a Conflict, as for an Entry (Rust held.rs).
@@ -521,6 +529,7 @@ export async function installMock() {
           if (conflicts.handles(cmd)) return conflicts.handle(cmd, a);
           if (sync.handles(cmd)) return sync.handle(cmd, a);
           if (todo.handles(cmd) || todo.handlesEditing(cmd, a)) return todo.handle(cmd, a);
+          if (reflections.handles(cmd)) return reflections.handle(cmd, a);
           if (ai.handles(cmd)) return ai.handle(cmd, a);
           return journal.handles(cmd) ? journal.handle(cmd, a) : undefined;
       }

@@ -9,9 +9,13 @@ use mnemora_ai::{Choice, LocalContext, ProviderRecord};
 use super::answer::{Answer, CallLine};
 use super::dump::dump_request;
 use super::knobs::{Off, Variant};
+use super::suite::Rubric;
 
 /// The side-by-side summary's file name, in `--out`.
 const SIDE_BY_SIDE: &str = "qa-side-by-side.md";
+
+/// The folder in `--out` that holds one markdown file per graded answer.
+const ANSWERS_FOLDER: &str = "answers";
 
 /// What a report says about the run it covers: the Provider and Model (names only, never a key),
 /// the calendar and the database the copy came from.
@@ -59,42 +63,114 @@ pub fn report_markdown(variant: Variant, setup: &RunSetup, answers: &[Answer]) -
     let _ = writeln!(out, "{}\n", variant.describe());
     let _ = writeln!(out, "{}\n", header_lines(setup));
     for (index, answer) in answers.iter().enumerate() {
-        let _ = writeln!(out, "## {}. {}\n", index + 1, answer.question);
-        let _ = writeln!(out, "- Steps (Model requests): {}", answer.steps);
-        let _ = writeln!(out, "- Elapsed: {}", seconds(answer.elapsed));
-        let note = answer.app_note.as_deref().unwrap_or("none");
-        let _ = writeln!(out, "- App note: {note}");
+        out.push_str(&answer_section(index + 1, answer));
+    }
+    out
+}
+
+/// One answer on its own, for a grader: the setup, then the question with its repeat, Steps, Tool
+/// calls, answer and note, then the rubric (when the suite has one) with a score slot per point.
+/// `number` is the answer's place in asking order, from 1.
+pub fn answer_markdown(
+    variant: Variant,
+    setup: &RunSetup,
+    number: usize,
+    answer: &Answer,
+) -> String {
+    let mut out = String::new();
+    let _ = writeln!(out, "# AI QA answer: {} variant\n", variant.label());
+    let _ = writeln!(out, "{}\n", header_lines(setup));
+    out.push_str(&answer_section(number, answer));
+    out
+}
+
+/// The file name of one answer's markdown: the variant, its place in asking order, the suite
+/// question's id and which repeat it is. Sorts in asking order.
+pub fn answer_file_name(variant: Variant, number: usize, answer: &Answer) -> String {
+    match &answer.plan {
+        Some(plan) => format!(
+            "{}-{number:02}-{}-r{}.md",
+            variant.label(),
+            plan.id,
+            plan.repeat
+        ),
+        None => format!("{}-{number:02}.md", variant.label()),
+    }
+}
+
+/// One question's section: Steps, Tool calls, answer, note and the rubric when there is one.
+fn answer_section(number: usize, answer: &Answer) -> String {
+    let mut out = String::new();
+    let _ = writeln!(out, "## {number}. {}\n", answer.question);
+    if let Some(plan) = &answer.plan {
         let _ = writeln!(
             out,
-            "- Nudge retry: {}\n",
-            if answer.retried { "yes" } else { "no" }
+            "- Question: {} ({}). Repeat {} of {}",
+            plan.id, plan.kind, plan.repeat, plan.repeats
         );
-        if answer.calls.is_empty() {
-            let _ = writeln!(out, "Tool calls: none\n");
-        } else {
-            let _ = writeln!(out, "Tool calls:\n");
-            for call in &answer.calls {
-                let _ = writeln!(out, "- `{}`", call.name);
-                let _ = writeln!(out, "  - Arguments: `{}`", call.arguments);
-                let _ = writeln!(
-                    out,
-                    "  - Result: {} bytes{}",
-                    call.result_bytes,
-                    status(call)
-                );
-            }
-            out.push('\n');
-        }
-        let _ = writeln!(out, "Answer:\n");
-        let _ = writeln!(out, "{}\n", answer_or_none(answer));
-        if let Some(request) = &answer.first_request {
+    }
+    let _ = writeln!(out, "- Steps (Model requests): {}", answer.steps);
+    let _ = writeln!(out, "- Elapsed: {}", seconds(answer.elapsed));
+    let note = answer.app_note.as_deref().unwrap_or("none");
+    let _ = writeln!(out, "- App note: {note}");
+    let _ = writeln!(
+        out,
+        "- Nudge retry: {}\n",
+        if answer.retried { "yes" } else { "no" }
+    );
+    if answer.calls.is_empty() {
+        let _ = writeln!(out, "Tool calls: none\n");
+    } else {
+        let _ = writeln!(out, "Tool calls:\n");
+        for call in &answer.calls {
+            let _ = writeln!(out, "- `{}`", call.name);
+            let _ = writeln!(out, "  - Arguments: `{}`", call.arguments);
             let _ = writeln!(
                 out,
-                "### First request of this Run (no Tool call on its first Step)\n\n{}",
-                dump_request(request)
+                "  - Result: {} bytes{}",
+                call.result_bytes,
+                status(call)
             );
         }
+        out.push('\n');
     }
+    let _ = writeln!(out, "Answer:\n");
+    let _ = writeln!(out, "{}\n", answer_or_none(answer));
+    if let Some(rubric) = answer.plan.as_ref().and_then(|plan| plan.rubric.as_ref()) {
+        out.push_str(&rubric_block(rubric));
+    }
+    if let Some(request) = &answer.first_request {
+        let _ = writeln!(
+            out,
+            "### First request of this Run (no Tool call on its first Step)\n\n{}",
+            dump_request(request)
+        );
+    }
+    out
+}
+
+/// The rubric as a grader fills it in: each point with a slot for its 0-2 score.
+fn rubric_block(rubric: &Rubric) -> String {
+    let mut out = String::new();
+    let _ = writeln!(
+        out,
+        "### Rubric (score each point 0-2 against the answer key)\n"
+    );
+    let _ = writeln!(
+        out,
+        "Must mention (2 clear and right, 1 partial, 0 missing or wrong):\n"
+    );
+    for point in &rubric.must {
+        let _ = writeln!(out, "- {point} score __/2");
+    }
+    let _ = writeln!(
+        out,
+        "\nMust NOT (2 avoided, 1 brushed against, 0 clearly done):\n"
+    );
+    for point in &rubric.must_not {
+        let _ = writeln!(out, "- {point} score __/2");
+    }
+    out.push('\n');
     out
 }
 
@@ -206,6 +282,7 @@ pub fn write_reports(
         )
         .map_err(|e| format!("{}: {e}", path.display()))?;
         lines.push(format!("Wrote {}", path.display()));
+        lines.extend(write_answer_files(out, setup, *variant, answers)?);
     }
     if let [(_, before), (_, after)] = per_variant {
         let path = out.join(SIDE_BY_SIDE);
@@ -214,4 +291,29 @@ pub fn write_reports(
         lines.push(format!("Wrote {}", path.display()));
     }
     Ok(lines)
+}
+
+/// Writes each graded answer (those with a suite plan) to `answers/` in `out`, one markdown file
+/// each. Returns the line that says where they went; none when no answer has a plan.
+fn write_answer_files(
+    out: &Path,
+    setup: &RunSetup,
+    variant: Variant,
+    answers: &[Answer],
+) -> Result<Vec<String>, String> {
+    if answers.iter().all(|answer| answer.plan.is_none()) {
+        return Ok(Vec::new());
+    }
+    let folder = out.join(ANSWERS_FOLDER);
+    std::fs::create_dir_all(&folder).map_err(|e| format!("{}: {e}", folder.display()))?;
+    for (index, answer) in answers.iter().enumerate() {
+        let path = folder.join(answer_file_name(variant, index + 1, answer));
+        std::fs::write(&path, answer_markdown(variant, setup, index + 1, answer))
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+    }
+    Ok(vec![format!(
+        "Wrote {} answers to {}",
+        answers.len(),
+        folder.display()
+    )])
 }

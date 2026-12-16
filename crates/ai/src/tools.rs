@@ -17,7 +17,7 @@ use crate::types::Source;
 
 /// What the Model is told when an answer cites an id no Tool returned in this Run.
 pub const UNSEEN_CITATION: &str = "You cited {id}, but no Tool returned it in this Run. Cite only \
-    Entries and Tasks a Tool returned in this Run, and answer again.";
+    Entries and Tasks a Tool returned in this Run or earlier in this Conversation, and answer again.";
 
 /// Bytes of a Run's prompt that are not Tool results: the system prompt, the Tool schemas, the
 /// Conversation so far and the Model's own turns, with room to spare.
@@ -66,6 +66,11 @@ impl<'a> Toolbox<'a> {
             spent: 0,
             returned: HashMap::new(),
         }
+    }
+
+    /// Lets this Run cite an item a Tool returned earlier on its Conversation branch.
+    pub fn remember(&mut self, source: Source) {
+        self.returned.insert(source.id.clone(), source);
     }
 
     /// The names of the Tools this Run offers, for the prompt.

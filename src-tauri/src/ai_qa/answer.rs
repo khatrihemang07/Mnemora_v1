@@ -13,6 +13,7 @@ use mnemora_harness::{Control, Provider, Request};
 use serde_json::Value;
 
 use super::knobs::BEFORE_ONLY_TOOLS;
+use super::suite::Planned;
 use crate::state::lock;
 
 /// One Tool call of a Run, as the report shows it: its arguments and the size of its result, with
@@ -56,6 +57,8 @@ pub struct Answer {
     /// The first request the Provider was sent in this Run, kept only for a Run that made no Tool
     /// call on its first Step, and only when `--dump-first-on-zero-calls` is set.
     pub first_request: Option<Request>,
+    /// Which suite question this answers, with its rubric, when the suite has one.
+    pub plan: Option<Planned>,
 }
 
 impl Answer {
@@ -72,9 +75,13 @@ impl Answer {
             first_request: None,
             first_step_calls: 0,
             retried: false,
+            plan: None,
         }
     }
 }
+
+/// Separates the turns of a question that is a short Conversation (`first ||| follow-up`).
+pub const TURN_SEPARATOR: &str = " ||| ";
 
 /// Asks one question as a new Conversation, through the same steps `ai_run_start` takes, and reads
 /// the answer back from the saved entries. The Run is on this thread; `db` is locked only while a
@@ -85,36 +92,13 @@ pub fn answer(
     choice: &Choice,
     question: &str,
     local: &LocalContext,
-    toolset: Toolset,
+    toolset: &dyn Fn() -> Result<Toolset, String>,
 ) -> Answer {
-    let ask = Ask {
-        conversation_id: new_id(),
-        continues: false,
-        text: question.to_owned(),
-        local: local.clone(),
-        choice: choice.clone(),
-        branch_of: None,
-    };
     let started = Instant::now();
-    let question_id = match mnemora_ai::begin(db, &ask) {
-        Ok(id) => id,
-        Err(error) => return Answer::failed(question, &error.message),
+    let (events, ask) = match run_turns(db, &provider, choice, question, local, toolset) {
+        Ok(done) => done,
+        Err(note) => return Answer::failed(question, &note),
     };
-    let control = Control::new();
-    let steering = Steering::new();
-    let mut events = Vec::new();
-    mnemora_ai::execute(
-        db,
-        provider,
-        &ask,
-        &question_id,
-        toolset,
-        Handles {
-            control: &control,
-            steering: &steering,
-        },
-        &mut |event| events.push(event),
-    );
     let elapsed = started.elapsed();
     let first_step_calls = first_step_tool_calls(&events);
     let steps = events
@@ -176,7 +160,54 @@ pub fn answer(
         first_request: None,
         first_step_calls,
         retried,
+        plan: None,
     }
+}
+
+/// Runs each turn of `question` in one Conversation. Returns the events of the last turn and its
+/// Ask, or the reason a turn could not be run.
+fn run_turns(
+    db: &Mutex<Connection>,
+    provider: &Arc<dyn Provider>,
+    choice: &Choice,
+    question: &str,
+    local: &LocalContext,
+    toolset: &dyn Fn() -> Result<Toolset, String>,
+) -> Result<(Vec<RunEvent>, Ask), String> {
+    let conversation_id = new_id();
+    let mut events = Vec::new();
+    let mut last_ask = None;
+    for (turn, text) in question.split(TURN_SEPARATOR).enumerate() {
+        // Each turn after the first continues the same Conversation.
+        events.clear();
+        let ask = Ask {
+            conversation_id: conversation_id.clone(),
+            continues: turn > 0,
+            text: text.to_owned(),
+            local: local.clone(),
+            choice: choice.clone(),
+            branch_of: None,
+        };
+        let question_id = mnemora_ai::begin(db, &ask).map_err(|e| e.message)?;
+        let control = Control::new();
+        let steering = Steering::new();
+        mnemora_ai::execute(
+            db,
+            provider.clone(),
+            &ask,
+            &question_id,
+            toolset()?,
+            Handles {
+                control: &control,
+                steering: &steering,
+            },
+            &mut |event| events.push(event),
+        );
+        last_ask = Some(ask);
+    }
+    last_ask
+        .map(|ask| (events, ask))
+        .ok_or_else(|| "The question is empty.".to_owned())
 }
 
 /// The Tool calls that finished in the Run's first Step: the events after the first `StepStarted` and

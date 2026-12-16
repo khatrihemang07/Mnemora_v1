@@ -9,9 +9,10 @@ use mnemora_core::util::now_ms;
 use rusqlite::{Connection, ToSql, params};
 use serde_json::{Map, Value};
 
-use crate::sync::{self, CONVERSATION, ENTRY, SAVED};
+use crate::reflections::{dismissal_id, reflection_id, validate};
+use crate::sync::{self, CONVERSATION, DISMISSAL, ENTRY, REFLECTION, SAVED};
 use crate::title::{validate_saved, validate_title};
-use crate::types::EntryPayload;
+use crate::types::{EntryPayload, NewReflection, ReflectionKind};
 
 /// Applies the winning fields of one AI record, creating its row when it is new here.
 pub(crate) fn apply(conn: &Connection, change: &RemoteChange<'_>) -> AppResult<Applied> {
@@ -19,6 +20,8 @@ pub(crate) fn apply(conn: &Connection, change: &RemoteChange<'_>) -> AppResult<A
         CONVERSATION => conversation(conn, change),
         ENTRY => entry(conn, change),
         SAVED => saved(conn, change),
+        REFLECTION => reflection(conn, change),
+        DISMISSAL => dismissal(conn, change),
         _ => Err(AppError::new(
             ErrorCode::Internal,
             "The AI Module does not sync that kind of record",
@@ -296,4 +299,206 @@ fn saved(conn: &Connection, change: &RemoteChange<'_>) -> AppResult<Applied> {
         changed,
         events: Vec::new(),
     })
+}
+
+/// What one making of a Reflection says, as received and checked. Everything but the Provider-free
+/// optional `made_from` must be there, and a Next or Sources list that does not read fails it.
+/// A list the record sends, if it reads.
+fn list<T: serde::de::DeserializeOwned>(f: &Map<String, Value>, key: &str) -> Option<Vec<T>> {
+    serde_json::from_value(f.get(key)?.clone()).ok()
+}
+
+fn read_made(
+    f: &Map<String, Value>,
+    kind: ReflectionKind,
+    start: &str,
+    end: &str,
+) -> Option<NewReflection> {
+    validate(&NewReflection {
+        kind,
+        start_date: start.to_owned(),
+        end_date: end.to_owned(),
+        verdict: text(f, "verdict")?,
+        body: text(f, "body")?,
+        next: list(f, "next")?,
+        sources: list(f, "sources")?,
+        made_at: number(f, "made_at")?,
+        provider_name: text(f, "provider_name")?,
+        model: text(f, "model")?,
+        // A record from before the field existed carries none.
+        made_from: nullable_number(f, "made_from").and_then(|sent| match sent {
+            Sent::Null => None,
+            Sent::Value(v) => Some(v),
+        }),
+    })
+    .ok()
+}
+
+fn reflection(conn: &Connection, change: &RemoteChange<'_>) -> AppResult<Applied> {
+    let id = change.entity_id;
+    let f = change.fields;
+    let existing = sync::reflection_period(conn, id)?;
+    let before = existing
+        .as_ref()
+        .map(|_| sync::reflection_snapshot(conn, id))
+        .transpose()?
+        .map(comparable);
+    // The period is fixed at creation, and the id must be the one the period derives.
+    let period = match &existing {
+        Some(period) => Some(period.clone()),
+        None => (|| {
+            let kind = ReflectionKind::parse(&text(f, "kind")?)?;
+            let (start, end) = (text(f, "start_date")?, text(f, "end_date")?);
+            (reflection_id(kind, &start) == id).then_some((kind, start, end))
+        })(),
+    };
+    let Some((kind, start, end)) = period else {
+        tracing::debug!(target: "sync", "an AI Reflection record without a period it can be made from, kept for relay only");
+        return Ok(relay(change));
+    };
+    let made = read_made(f, kind, &start, &end);
+    match (&existing, &made) {
+        (None, None) => {
+            tracing::debug!(target: "sync", "an AI Reflection record that does not read, kept for relay only");
+            return Ok(relay(change));
+        }
+        (None, Some(made)) => {
+            conn.execute(
+                "INSERT INTO ai_reflections(id, kind, start_date, end_date, verdict, body, next, sources,
+                                            made_at, provider_name, model, made_from, updated_at)
+                 VALUES(?1, ?2, ?3, ?4, '', '', '[]', '[]', ?5, '', '', NULL, ?6)",
+                params![id, kind.as_str(), start, end, made.made_at, now_ms()],
+            )?;
+        }
+        _ => {}
+    }
+    if let Some(made) = &made {
+        conn.execute(
+            "UPDATE ai_reflections SET end_date = ?2, verdict = ?3, body = ?4, next = ?5, sources = ?6,
+                    made_at = ?7, provider_name = ?8, model = ?9, made_from = ?10 WHERE id = ?1",
+            params![
+                id,
+                made.end_date,
+                made.verdict,
+                made.body,
+                serde_json::to_string(&made.next).unwrap_or_else(|_| "[]".into()),
+                serde_json::to_string(&made.sources).unwrap_or_else(|_| "[]".into()),
+                made.made_at,
+                made.provider_name,
+                made.model,
+                made.made_from
+            ],
+        )?;
+    }
+    let after = sync::reflection_snapshot(conn, id)?;
+    let changed = before.as_ref() != Some(&comparable(after.clone()));
+    if changed && existing.is_some() {
+        touch(conn, "ai_reflections", id)?;
+    }
+    Ok(Applied {
+        snapshot: after,
+        changed,
+        events: Vec::new(),
+    })
+}
+
+fn dismissal(conn: &Connection, change: &RemoteChange<'_>) -> AppResult<Applied> {
+    let id = change.entity_id;
+    let f = change.fields;
+    let key = text(f, "key").filter(|k| !k.is_empty() && dismissal_id(k) == id);
+    let existed = sync::exists(conn, "ai_next_dismissals", id)?;
+    let before = if existed {
+        Some(comparable(sync::dismissal_snapshot(conn, id)?))
+    } else {
+        None
+    };
+    let day = text(f, "dismissed_on").filter(|d| mnemora_core::local_time::is_day(d));
+    let at = number(f, "dismissed_at");
+    if !existed {
+        let (Some(key), Some(day), Some(at)) = (&key, &day, at) else {
+            tracing::debug!(target: "sync", "an AI dismissal record without its creation, kept for relay only");
+            return Ok(relay(change));
+        };
+        conn.execute(
+            "INSERT INTO ai_next_dismissals(id, key, dismissed_on, dismissed_at, updated_at)
+             VALUES(?1, ?2, ?3, ?4, ?5)",
+            params![id, key, day, at, now_ms()],
+        )?;
+    }
+    // The group arrives whole or not at all.
+    if let (Some(day), Some(at), Some(deleted_at)) = (&day, at, nullable_number(f, "deleted_at")) {
+        conn.execute(
+            "UPDATE ai_next_dismissals SET dismissed_on = ?2, dismissed_at = ?3, deleted_at = ?4
+             WHERE id = ?1",
+            params![id, day, at, deleted_at.into_column()],
+        )?;
+    }
+    let after = sync::dismissal_snapshot(conn, id)?;
+    let changed = before.as_ref() != Some(&comparable(after.clone()));
+    if changed && existed {
+        touch(conn, "ai_next_dismissals", id)?;
+    }
+    Ok(Applied {
+        snapshot: after,
+        changed,
+        events: Vec::new(),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use mnemora_core::changelog::ChangeOp;
+    use mnemora_core::db::{self, migrate};
+    use mnemora_core::module::CoreModule;
+    use mnemora_core::settings::SettingsRegistry;
+    use serde_json::json;
+
+    use super::*;
+    use crate::AiModule;
+
+    fn fields(value: Value) -> Map<String, Value> {
+        value.as_object().unwrap().clone()
+    }
+
+    fn apply_to(conn: &Connection, id: &str, entity: &str, fields: &Map<String, Value>) -> Applied {
+        let settings = SettingsRegistry::new();
+        apply(
+            conn,
+            &RemoteChange {
+                entity,
+                entity_id: id,
+                op: ChangeOp::Create,
+                at: 1,
+                fields,
+                settings: &settings,
+            },
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn a_reflection_from_an_older_build_without_made_from_or_item_keys_is_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut conn = db::open_in_memory().unwrap();
+        migrate::run(&mut conn, &[&CoreModule, &AiModule], dir.path()).unwrap();
+        let id = "reflection:day:2026-12-15";
+        let sent = fields(json!({
+            "kind": "day", "start_date": "2026-12-15", "end_date": "2026-12-15",
+            "verdict": "A calm day.", "body": "Wrote a little.",
+            "next": [{ "kind": "win", "line": "Three good days" }],
+            "sources": [], "made_at": 5, "provider_name": "Local", "model": "haiku",
+        }));
+        let applied = apply_to(&conn, id, REFLECTION, &sent);
+        assert!(applied.changed);
+        assert_eq!(applied.snapshot["made_from"], Value::Null);
+        assert_eq!(applied.snapshot["next"][0]["key"], "win:~three good days");
+
+        // A record that does not name the period its id derives from is only relayed.
+        let wrong = apply_to(&conn, "reflection:day:2026-01-01", REFLECTION, &sent);
+        assert!(!wrong.changed);
+        let rows: i64 = conn
+            .query_row("SELECT COUNT(*) FROM ai_reflections", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(rows, 1);
+    }
 }

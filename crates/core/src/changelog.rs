@@ -843,6 +843,66 @@ pub fn read_when(
     Ok(out)
 }
 
+/// Every record that reached this device's log after local sequence `seq`, whatever its `at`: a
+/// record another device made long ago arrives with its old time but a fresh local sequence.
+/// `modules` as in [`read_when`]. Ordered like `read`.
+pub fn read_after_seq(
+    conn: &Connection,
+    modules: Option<&[&str]>,
+    seq: i64,
+) -> AppResult<Vec<EntityRecord>> {
+    let mut args: Vec<&dyn rusqlite::ToSql> = vec![&seq];
+    let mut filter = String::new();
+    if let Some(modules) = modules {
+        let marks = (2..2 + modules.len())
+            .map(|n| format!("?{n}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        filter = format!("AND module IN ({marks})");
+        args.extend(modules.iter().map(|m| m as &dyn rusqlite::ToSql));
+    }
+    let mut stmt = conn.prepare(&format!(
+        "SELECT {RECORD_COLUMNS} FROM change_log WHERE seq > ?1 {filter}
+         ORDER BY hlc_ms, hlc_counter, origin_device, origin_seq"
+    ))?;
+    let rows = stmt.query_map(args.as_slice(), stored)?;
+    let mut out = Vec::new();
+    for row in rows {
+        if let Some(found) = row? {
+            out.push(found);
+        }
+    }
+    Ok(out)
+}
+
+/// How far the log of `modules` goes on this device.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Newest {
+    /// The newest `at` of any record, if there is one.
+    pub at: Option<i64>,
+    /// The highest local sequence (0 when there is none): it rises with every write and every
+    /// arrival, so a record that came after it was read is the only one above it.
+    pub seq: i64,
+}
+
+/// The newest `at` and the highest local sequence among the records of `modules`.
+pub fn newest(conn: &Connection, modules: &[&str]) -> AppResult<Newest> {
+    let marks = (1..=modules.len())
+        .map(|n| format!("?{n}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    Ok(conn.query_row(
+        &format!("SELECT MAX(at), COALESCE(MAX(seq), 0) FROM change_log WHERE module IN ({marks})"),
+        rusqlite::params_from_iter(modules),
+        |r| {
+            Ok(Newest {
+                at: r.get(0)?,
+                seq: r.get(1)?,
+            })
+        },
+    )?)
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;

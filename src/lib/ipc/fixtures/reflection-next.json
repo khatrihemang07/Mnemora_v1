@@ -1,0 +1,98 @@
+{
+  "_doc": "How Next items are keyed and hidden. Run by Rust (ai_reflections_tests: through the real commands) and by TypeScript (mock-reflections.test.ts: the browser mock), so the mock cannot drift from the rules. `keys`: an item's dismissal key. `scenarios`: Day Reflections that have these Next items, dismissals (`from` names the Day whose item is dismissed, by its line; `on` is the day it is dismissed), and what Next (`ai_reflection_next`) lists for `today` afterwards. An Intention, thread, question, wellbeing note or win stays hidden once dismissed; a Slipping or Due item is only put aside for the Next it was dismissed from.",
+  "keys": [
+    {
+      "name": "an item about a Task is its kind and id",
+      "kind": "slipping",
+      "line": "Cover letter keeps slipping",
+      "source_id": "task-1",
+      "key": "slipping:task-1"
+    },
+    {
+      "name": "an item about nothing is its words in lower case, letters and digits only",
+      "kind": "question",
+      "line": "  What would  make the MORNINGS easier?! ",
+      "source_id": null,
+      "key": "question:~what would make the mornings easier"
+    },
+    {
+      "name": "punctuation and case do not change it",
+      "kind": "question",
+      "line": "what would make the mornings easier",
+      "source_id": null,
+      "key": "question:~what would make the mornings easier"
+    },
+    {
+      "name": "digits count as letters",
+      "kind": "win",
+      "line": "Walked 10,000 steps, 3 days running",
+      "source_id": null,
+      "key": "win:~walked 10 000 steps 3 days running"
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "an Intention stays hidden but a Slipping or Due item may show again the next day",
+      "days": [
+        {
+          "start": "2026-12-15",
+          "next": [
+            { "kind": "intention", "line": "Call the dentist", "source_id": "entry-1" },
+            { "kind": "slipping", "line": "Cover letter keeps slipping", "source_id": "task-1" },
+            { "kind": "due", "line": "Parcel is due", "source_id": "task-2" },
+            { "kind": "win", "line": "Walking every day", "source_id": null }
+          ]
+        },
+        {
+          "start": "2026-12-16",
+          "next": [
+            { "kind": "intention", "line": "Call the dentist", "source_id": "entry-1" },
+            { "kind": "slipping", "line": "Cover letter keeps slipping", "source_id": "task-1" },
+            { "kind": "due", "line": "Parcel is due", "source_id": "task-2" },
+            { "kind": "win", "line": "Walking every day", "source_id": null }
+          ]
+        }
+      ],
+      "dismiss": [
+        { "from": "2026-12-15", "line": "Call the dentist", "on": "2026-12-16" },
+        { "from": "2026-12-15", "line": "Cover letter keeps slipping", "on": "2026-12-16" },
+        { "from": "2026-12-15", "line": "Parcel is due", "on": "2026-12-16" },
+        { "from": "2026-12-15", "line": "Walking every day", "on": "2026-12-16" }
+      ],
+      "next": [
+        { "today": "2026-12-16", "lines": [] },
+        { "today": "2026-12-17", "lines": ["Cover letter keeps slipping", "Parcel is due"] }
+      ]
+    },
+    {
+      "name": "a dismissal is met again by the same item worded a little differently",
+      "days": [
+        {
+          "start": "2026-12-15",
+          "next": [
+            {
+              "kind": "question",
+              "line": "What would make the MORNINGS easier?",
+              "source_id": null
+            }
+          ]
+        },
+        {
+          "start": "2026-12-16",
+          "next": [
+            {
+              "kind": "question",
+              "line": "what would make the mornings easier",
+              "source_id": null
+            },
+            { "kind": "thread", "line": "The cold mornings keep coming up", "source_id": null }
+          ]
+        }
+      ],
+      "dismiss": [
+        { "from": "2026-12-15", "line": "What would make the MORNINGS easier?", "on": "2026-12-16" }
+      ],
+      "next": [{ "today": "2026-12-17", "lines": ["The cold mornings keep coming up"] }]
+    }
+  ]
+}

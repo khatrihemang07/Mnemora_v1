@@ -875,15 +875,8 @@ fn a_closing_day_question_in_an_unknown_zone_is_refused() {
     assert!(!results[0].contains(&task), "{}", results[0]);
 }
 
-/// The intent paragraph of the system prompt, as one line.
-const INTENT: &str = "Work out what the person wants before you call a Tool: a lookup (a specific \
-    Entry or Task, or its exact words), a period (what happened in a span of time), or an overview \
-    (a pattern, a count or a comparison). For a lookup, stay faithful and quote. For a period or an \
-    overview, answer in your own words from what the Tools showed; do not paste Entry or Task text \
-    that was not asked for.";
-
 #[test]
-fn the_prompt_asks_what_the_person_wants_before_a_tool_and_fixes_no_phrasing() {
+fn the_prompt_asks_what_the_person_wants_before_a_tool_and_holds_no_dates_in_its_examples() {
     let app = TestApp::new();
     let provider = native(vec![Reply::text(&["Hello."])]);
     install(&app, &provider);
@@ -892,7 +885,7 @@ fn the_prompt_asks_what_the_person_wants_before_a_tool_and_fixes_no_phrasing() {
     until_end(&events);
 
     let (_, system) = sent(&provider, 0);
-    assert!(system.contains(INTENT), "{system}");
+    assert!(system.contains(mnemora_ai::INTENT_PARAGRAPH), "{system}");
     assert!(
         system.contains(
             "Answer briefly, in the language of the person's question, in plain Markdown."
@@ -900,7 +893,6 @@ fn the_prompt_asks_what_the_person_wants_before_a_tool_and_fixes_no_phrasing() {
         "{system}"
     );
     assert!(!system.contains("yesterday"), "{system}");
-    assert!(!system.contains("what did I do"), "{system}");
 }
 
 /// A line of the closing nudge the loop used to add after each batch of Tool results. It is retired:
@@ -950,6 +942,42 @@ fn after_a_batch_of_tool_results_the_next_request_carries_no_closing_nudge() {
         "the next request ends with the Tool result"
     );
     assert!(requests.iter().all(|request| !carries_nudge(request)));
+}
+
+#[test]
+fn journal_search_carries_a_short_entry_whole_and_flags_a_long_one_as_cut() {
+    let app = TestApp::new();
+    let filler = "word ".repeat(400);
+    let short_text = "Ramen at the corner place was great, the broth especially, and the owner remembered my order from last time, which was a lovely surprise at the end of a long day.";
+    let short = seed_entry(&app, "2026-10-21", short_text);
+    let long = seed_entry(&app, "2026-10-22", &format!("ramen {filler} the very end"));
+    let provider = native(vec![
+        Reply::calls(&[("journal_search", r#"{"query":"ramen"}"#)]),
+        Reply::text(&["Done."]),
+    ]);
+    install(&app, &provider);
+    let events = app.ai_events();
+    let started = ask(&app, "What did I write about ramen?");
+    until_end(&events);
+
+    let saved = payloads(&app, started["conversation_id"].as_str().unwrap());
+    let result = saved
+        .iter()
+        .find(|p| p["kind"] == "tool_result")
+        .and_then(|p| p["result"].as_str())
+        .unwrap();
+    let body: Value = serde_json::from_str(result.split_once('\n').unwrap().1).unwrap();
+    let rows = body["results"].as_array().unwrap();
+    let row = |id: &str| rows.iter().find(|r| r["id"] == id).unwrap();
+    assert_eq!(row(&short)["text"], short_text);
+    assert!(row(&short).get("text_cut").is_none());
+    assert!(row(&long).get("text").is_none());
+    assert!(
+        row(&long)["text_cut"]
+            .as_str()
+            .unwrap()
+            .contains("journal_read")
+    );
 }
 
 #[test]

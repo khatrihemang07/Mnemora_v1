@@ -8,6 +8,9 @@ use mnemora_ai::Toolset;
 /// The Tool the before variant leaves out: the only Tool that differs.
 pub const BEFORE_ONLY_TOOLS: [&str; 1] = ["activity"];
 
+/// Every Tool the before variant leaves out: `activity`, and the `digest` Tool built after it.
+const AFTER_ONLY_TOOLS: [&str; 2] = ["activity", "digest"];
+
 /// The report's variant: which Tools and which prompt the Run is given.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Variant {
@@ -30,7 +33,7 @@ impl Variant {
     pub fn describe(self) -> &'static str {
         match self {
             Self::Before => {
-                "Tools: every Tool the app offers except the `activity` Tool. \
+                "Tools: every Tool the app offers except the `activity` and `digest` Tools. \
                  System prompt: without the intent paragraph (\"Work out what the person wants \
                  before you call a Tool\"). The final-Step note is kept."
             }
@@ -131,14 +134,14 @@ impl Off {
     }
 }
 
-/// The toolset with the `activity` Tool removed when `off.changes` is set. Every other part is kept as
+/// The toolset with the `activity` and `digest` Tools removed when `off.changes` is set. Every other part is kept as
 /// it is. The intent paragraph is not here: it is removed from each request (`provider::strip`).
 pub fn toolset_for(off: Off, toolset: Toolset) -> Toolset {
     let tools = if off.changes {
         toolset
             .tools
             .into_iter()
-            .filter(|tool| !BEFORE_ONLY_TOOLS.contains(&tool.spec().name))
+            .filter(|tool| !AFTER_ONLY_TOOLS.contains(&tool.spec().name))
             .collect()
     } else {
         toolset.tools

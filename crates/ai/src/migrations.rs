@@ -74,5 +74,49 @@ pub fn all() -> Migrations<'static> {
         // records pauses against this one. The index serves the walks up a Branch and the
         // parent lookups that a synced entry makes.
         M::up("CREATE INDEX ai_entries_parent ON ai_entries(parent_id);"),
+        // Reflections (spec #143): one row per (kind, start date), so the id is derived from them and
+        // two devices that make the same period meet in one row. `next` and `sources` are JSON.
+        // There is no delete: a Reflection is only ever made again. Dismissed Next items are keyed by
+        // a stable key (not by Reflection), so a Reflection made again keeps them; `deleted_at` is
+        // the person taking a dismissal back.
+        M::up(
+            "CREATE TABLE ai_reflections(
+                 id TEXT PRIMARY KEY NOT NULL,
+                 kind TEXT NOT NULL CHECK(kind IN ('day', 'week', 'month')),
+                 start_date TEXT NOT NULL,
+                 end_date TEXT NOT NULL,
+                 verdict TEXT NOT NULL,
+                 body TEXT NOT NULL,
+                 next TEXT NOT NULL,
+                 sources TEXT NOT NULL,
+                 made_at INTEGER NOT NULL,
+                 provider_name TEXT NOT NULL,
+                 model TEXT NOT NULL,
+                 made_from INTEGER,
+                 updated_at INTEGER NOT NULL,
+                 UNIQUE(kind, start_date)
+             ) STRICT;
+             CREATE TABLE ai_next_dismissals(
+                 id TEXT PRIMARY KEY NOT NULL,
+                 key TEXT NOT NULL,
+                 dismissed_on TEXT NOT NULL,
+                 dismissed_at INTEGER NOT NULL,
+                 updated_at INTEGER NOT NULL,
+                 deleted_at INTEGER
+             ) STRICT;",
+        ),
+        // What this device read when it made each Reflection: how far its change log went (local
+        // sequence). Device-local on purpose, not synced: a sequence means something only on the
+        // device that counted it. A mark counts only while `made_at` is the Reflection's own, so a
+        // Reflection another device made again leaves it behind and staleness falls back to times.
+        M::up(
+            "CREATE TABLE ai_reflection_reads(
+                 kind TEXT NOT NULL,
+                 start_date TEXT NOT NULL,
+                 made_at INTEGER NOT NULL,
+                 read_seq INTEGER NOT NULL,
+                 PRIMARY KEY(kind, start_date)
+             ) STRICT;",
+        ),
     ])
 }

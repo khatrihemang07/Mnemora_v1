@@ -45,8 +45,10 @@ Every target runs with `CARGO_BUILD_JOBS=2` and cleans up the processes it start
 `make seed-sandbox` writes the recent-changes fixture into the Sandbox database, timed from now in this Mac's zone, so yesterday's changes can be read in the app and the change Tools. Quit the Sandbox app first. The seed refuses, before it writes anything, any folder inside Production's data (including the folder Production's device file moved it to), a database another connection is writing to, and a database holding rows that are not the fixture's. `--reset` deletes the Sandbox database files and seeds again; it never touches Production. Running it twice changes nothing.
 
 ```sh
-make seed-sandbox ARGS="[--zone <IANA zone>] [--data-dir <folder>] [--base <folder>] [--reset]"
+make seed-sandbox ARGS="[--zone <IANA zone>] [--data-dir <folder>] [--base <folder>] [--reset] [--fixture recent|life]"
 ```
+
+`--fixture life` writes a second fixture instead: three weeks of one person's Journal and Tasks written the way people write (a job-hunt thread, a side project, a low patch, Intentions with no Task, Slipping Tasks, bulk triage, throwaway Entries), with its answer key in `src-tauri/src/fixtures/life_answer_key.md`. The AI QA harness asks it the understanding suite, which grades answers against a rubric: `cargo run -p mnemora-app --features seed --example ai_qa -- --out <folder> --suite understanding` (one markdown file per answer in `<folder>/answers`). `--example ai_reflect -- --out <folder>` makes the Reflections that are due (the last 7 finished Days and the Weeks of this Month) for real over a copy of the same Sandbox and writes them to `<folder>/reflections-run.md`, with every request and reply in `<folder>/raw`.
 
 ### Dev menu (`make dev`, `make sandbox`)
 

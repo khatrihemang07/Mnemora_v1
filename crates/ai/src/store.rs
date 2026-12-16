@@ -10,7 +10,7 @@ use rusqlite::{Connection, OptionalExtension};
 
 use crate::error::AiError;
 use crate::sync;
-use crate::types::{ConversationSummary, EntryKind, EntryPayload, EntryView};
+use crate::types::{ConversationSummary, EntryKind, EntryPayload, EntryView, Source};
 
 fn kind_text(kind: EntryKind) -> &'static str {
     match kind {
@@ -349,6 +349,27 @@ pub fn set_deleted(conn: &Connection, id: &str, at: Option<i64>) -> AppResult<()
         ChangeOp::Restore
     };
     sync::log_conversation(conn, id, op)
+}
+
+/// The items Tools returned on the branch that ends at `leaf`: each Tool result's items and, for
+/// Conversations saved before results kept theirs, the Sources of each answer. Nothing from another
+/// branch. The newest is last.
+pub fn branch_items(conn: &Connection, leaf: &str) -> AppResult<Vec<Source>> {
+    let mut stmt = conn.prepare("SELECT parent_id, payload FROM ai_entries WHERE id = ?1")?;
+    let mut items: Vec<Source> = Vec::new();
+    let mut current = Some(leaf.to_owned());
+    while let Some(id) = current {
+        let (parent, payload): (Option<String>, String) =
+            stmt.query_row([&id], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        match parse(&payload)? {
+            EntryPayload::ToolResult { items: found, .. }
+            | EntryPayload::Assistant { sources: found, .. } => items.extend(found),
+            _ => {}
+        }
+        current = parent;
+    }
+    items.reverse();
+    Ok(items)
 }
 
 /// The branch that ends at `leaf`, as entries, oldest first (what a copy of the Conversation shows).

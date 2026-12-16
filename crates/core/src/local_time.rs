@@ -50,6 +50,26 @@ pub fn day_end(day: &str, time_zone: &str) -> Option<i64> {
     day_start(&next.to_string(), time_zone)
 }
 
+/// Whether `day` is a real calendar date written `YYYY-MM-DD`.
+pub fn is_day(day: &str) -> bool {
+    day.len() == 10 && day.parse::<Date>().is_ok()
+}
+
+/// The day before `day` (`YYYY-MM-DD`), or `None` when `day` is not a real date.
+pub fn previous_day(day: &str) -> Option<String> {
+    Some(day.parse::<Date>().ok()?.yesterday().ok()?.to_string())
+}
+
+/// A day as a person reads it, `Tue 15 Dec`, or `None` when `day` is not a real date.
+pub fn short_day(day: &str) -> Option<String> {
+    Some(day.parse::<Date>().ok()?.strftime("%a %-d %b").to_string())
+}
+
+/// A day's month as a person reads it, `Dec 2026`, or `None` when `day` is not a real date.
+pub fn short_month(day: &str) -> Option<String> {
+    Some(day.parse::<Date>().ok()?.strftime("%b %Y").to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -91,5 +111,16 @@ mod tests {
         );
         assert_eq!(day_start("2026-10-27", "Mars/Olympus"), None);
         assert_eq!(day_start("2026-13-01", "UTC"), None);
+    }
+
+    #[test]
+    fn days_are_checked_stepped_back_and_worded() {
+        assert!(is_day("2026-12-15"));
+        assert!(!is_day("2026-02-30"));
+        assert!(!is_day("2026-1-5"));
+        assert_eq!(previous_day("2026-01-01").as_deref(), Some("2025-12-31"));
+        assert_eq!(short_day("2026-12-15").as_deref(), Some("Tue 15 Dec"));
+        assert_eq!(short_month("2026-12-01").as_deref(), Some("Dec 2026"));
+        assert_eq!(previous_day("nope"), None);
     }
 }

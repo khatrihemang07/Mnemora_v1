@@ -14,8 +14,48 @@ use serde_json::{Value, json};
 #[cfg(test)]
 use crate::test_support::TestApp;
 
-/// The fixture, with each Entry's source (book and original date) beside its text.
+/// The recent-changes fixture, with each Entry's source (book and original date) beside its text.
 pub const FIXTURE: &str = include_str!("fixtures/recent_changes.json");
+
+/// The life fixture: three weeks of one person's Journal and Tasks, built to measure understanding.
+/// Its answer key is `fixtures/life_answer_key.md`.
+pub const LIFE_FIXTURE: &str = include_str!("fixtures/life.json");
+
+/// Which fixture a load replays.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum FixtureKind {
+    /// The recent-changes fixture (`FIXTURE`): the default, a fact-recall set.
+    #[default]
+    Recent,
+    /// The life fixture (`LIFE_FIXTURE`): threads, Intentions, Slipping Tasks, triage and noise.
+    Life,
+}
+
+impl FixtureKind {
+    /// The kind a `--fixture` flag names.
+    pub fn parse(name: &str) -> Option<Self> {
+        match name {
+            "recent" => Some(Self::Recent),
+            "life" => Some(Self::Life),
+            _ => None,
+        }
+    }
+
+    /// The name `--fixture` takes and the seed records.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Recent => "recent",
+            Self::Life => "life",
+        }
+    }
+
+    const fn json(self) -> &'static str {
+        match self {
+            Self::Recent => FIXTURE,
+            Self::Life => LIFE_FIXTURE,
+        }
+    }
+}
 
 const MINUTE_MS: i64 = 60_000;
 const DAY_MS: i64 = 24 * 60 * MINUTE_MS;
@@ -145,7 +185,18 @@ pub fn load_except(
     zone: &str,
     leave_out: Option<i64>,
 ) -> Result<Loaded, String> {
-    let fixture: Fixture = serde_json::from_str(FIXTURE).map_err(|e| e.to_string())?;
+    load_kind(driver, FixtureKind::Recent, now, zone, leave_out)
+}
+
+/// As `load_except`, for the fixture `kind` names.
+pub fn load_kind(
+    driver: &impl Driver,
+    kind: FixtureKind,
+    now: i64,
+    zone: &str,
+    leave_out: Option<i64>,
+) -> Result<Loaded, String> {
+    let fixture: Fixture = serde_json::from_str(kind.json()).map_err(|e| e.to_string())?;
     let today = local_time::day(now, zone).ok_or_else(|| format!("unknown time zone {zone}"))?;
     let midnight = local_time::day_start(&today, zone).ok_or_else(|| format!("bad day {today}"))?;
 
