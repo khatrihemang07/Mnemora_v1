@@ -229,6 +229,11 @@ export const commands = {
 	 *  written or done in it. Returns the Reflection that is kept.
 	 */
 	aiReflectionMake: (kind: ReflectionKind, startDate: string, local: LocalContext) => typedError<Reflection, AppError>(__TAURI_INVOKE("ai_reflection_make", { kind, startDate, local })),
+	/**
+	 *  Whether a period is over, by the one rule: a Day is over at 01:00 the next morning, a Week or
+	 *  Month with its last Day. The page asks this instead of working it out from the date.
+	 */
+	aiReflectionFinished: (kind: ReflectionKind, startDate: string, local: LocalContext) => typedError<boolean, AppError>(__TAURI_INVOKE("ai_reflection_finished", { kind, startDate, local })),
 	/**  Deletes an Entry. It can be restored at any time. */
 	journalEntryDelete: (id: string) => typedError<null, AppError>(__TAURI_INVOKE("journal_entry_delete", { id })),
 	/**  Brings a deleted Entry back to its place on its Page. */

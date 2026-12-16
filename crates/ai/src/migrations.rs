@@ -105,5 +105,18 @@ pub fn all() -> Migrations<'static> {
                  deleted_at INTEGER
              ) STRICT;",
         ),
+        // What this device read when it made each Reflection: how far its change log went (local
+        // sequence). Device-local on purpose, not synced: a sequence means something only on the
+        // device that counted it. A mark counts only while `made_at` is the Reflection's own, so a
+        // Reflection another device made again leaves it behind and staleness falls back to times.
+        M::up(
+            "CREATE TABLE ai_reflection_reads(
+                 kind TEXT NOT NULL,
+                 start_date TEXT NOT NULL,
+                 made_at INTEGER NOT NULL,
+                 read_seq INTEGER NOT NULL,
+                 PRIMARY KEY(kind, start_date)
+             ) STRICT;",
+        ),
     ])
 }

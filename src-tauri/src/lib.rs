@@ -72,6 +72,7 @@ macro_rules! specta_builder_for {
                 ai_reflections::ai_reflections_settings_get,
                 ai_reflections::ai_reflections_settings_set::<$runtime>,
                 ai_reflections::ai_reflection_make::<$runtime>,
+                ai_reflections::ai_reflection_finished,
                 journal::journal_entry_delete,
                 journal::journal_entry_restore,
                 journal::journal_entry_move,

@@ -32,6 +32,10 @@ pub struct Query {
     pub item_id: Option<String>,
     /// Words every row must hold in its line, excerpt or title.
     pub words: Option<String>,
+    /// Instead of the range: the rows of every item that has a record that reached this device's
+    /// log after this local sequence, however old the record's time (what Sync brings is dated by
+    /// its origin). `from` and `to` are not applied.
+    pub after_seq: Option<i64>,
 }
 
 /// Every Module's describer.
@@ -152,7 +156,9 @@ impl Activity {
                 rows.extend(net_undos(found));
             }
         }
-        rows.retain(|r| (q.from..q.to).contains(&r.at));
+        if q.after_seq.is_none() {
+            rows.retain(|r| (q.from..q.to).contains(&r.at));
+        }
         // Back-filled changes were not seen when they happened: only the item's existence shows.
         rows.retain(|r| !r.backfilled || r.existed);
         let hidden = self.hidden_kinds();
@@ -166,6 +172,14 @@ impl Activity {
             ))
         });
         Ok(rows)
+    }
+
+    /// How far the log goes for `modules` and the Modules that lend rows to them: the newest time
+    /// and the highest local sequence. What `rows` reads for a query of the same `modules`.
+    pub fn newest(&self, conn: &Connection, modules: &[String]) -> AppResult<changelog::Newest> {
+        let lent = self.lenders.iter().map(|l| l.module());
+        let all: Vec<&str> = modules.iter().map(String::as_str).chain(lent).collect();
+        changelog::newest(conn, &all)
     }
 
     /// The items the query's records belong to, each once, in the order first met.
@@ -191,12 +205,11 @@ impl Activity {
         } else {
             q.modules.iter().map(String::as_str).chain(lent).collect()
         };
-        let found = changelog::read_when(
-            conn,
-            (!modules.is_empty()).then_some(modules.as_slice()),
-            q.from,
-            q.to,
-        )?;
+        let named = (!modules.is_empty()).then_some(modules.as_slice());
+        let found = match q.after_seq {
+            Some(seq) => changelog::read_after_seq(conn, named, seq)?,
+            None => changelog::read_when(conn, named, q.from, q.to)?,
+        };
         let mut seen = HashSet::new();
         let mut items = Vec::new();
         for record in &found {

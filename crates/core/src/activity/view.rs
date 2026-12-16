@@ -61,6 +61,7 @@ impl ActivityQuery {
             item: self.item.clone(),
             item_id: None,
             words: self.words.clone().filter(|w| !w.trim().is_empty()),
+            after_seq: None,
         })
     }
 }

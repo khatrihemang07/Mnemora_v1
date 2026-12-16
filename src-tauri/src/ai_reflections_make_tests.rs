@@ -13,7 +13,8 @@ use serde_json::{Value, json};
 
 use crate::AiReflectionsEvent;
 use crate::ai_tools_tests::{install, provider_id, seed_entry, seed_task};
-use crate::test_support::TestApp;
+use crate::sync_address_tests::group;
+use crate::test_support::{Cluster, TestApp};
 
 /// 2026-12-16 12:00 UTC, a Wednesday: Days 9 to 15 Dec are finished, 16 Dec is not.
 const NOON: i64 = 1_797_422_400_000;
@@ -39,6 +40,7 @@ fn reply(verdict: &str, next: Value, sources: &[&str]) -> String {
 fn app() -> TestApp {
     let app = TestApp::new();
     app.clock().freeze(NOON);
+    app.set_pref("core.enabled_optional_modules", json!(["ai"]));
     app
 }
 
@@ -718,6 +720,7 @@ fn a_whole_life_fixture_is_reflected_on_day_by_day_and_week_by_week_without_the_
     let app = TestApp::new();
     ai_fixture::load_kind(&app, FixtureKind::Life, NOW, zone, None).unwrap();
     app.clock().freeze(NOW);
+    app.set_pref("core.enabled_optional_modules", json!(["ai"]));
     let model = Arc::new(ReadsTheInput {
         seen: std::sync::Mutex::new(Vec::new()),
     });
@@ -798,4 +801,153 @@ fn a_whole_life_fixture_is_reflected_on_day_by_day_and_week_by_week_without_the_
     for day in days["items"].as_array().unwrap() {
         assert!(!day["sources"].as_array().unwrap().is_empty());
     }
+}
+
+/// Two paired devices on the same noon, each with the AI Module on.
+fn pair() -> Cluster {
+    let c = group(2);
+    for d in 0..2 {
+        c[d].clock().freeze(NOON);
+        c[d].set_pref("core.enabled_optional_modules", json!(["ai"]));
+    }
+    c
+}
+
+#[test]
+fn a_sync_conflict_newer_than_every_entry_change_does_not_keep_the_day_stale() {
+    let c = pair();
+    let id = seed_entry(&c[0], "2026-12-15", "Went for a run along the canal.");
+    c.sync_all();
+    c[0].clock().advance(1_000);
+    c[0].invoke::<Value>(
+        "journal_entry_update",
+        json!({ "id": id, "text": "Went for a run, legs heavy.", "sessionId": "a" }),
+    )
+    .unwrap();
+    c[1].clock().advance(2_000);
+    c[1].invoke::<Value>(
+        "journal_entry_update",
+        json!({ "id": id, "text": "Went for a swim instead.", "sessionId": "b" }),
+    )
+    .unwrap();
+    c.sync_all();
+    // The Conflict was logged after every edit.
+    c[0].clock().advance(HOUR);
+    let replies = (0..4)
+        .map(|_| Reply::text(&[&reply("A run.", json!([]), &[&id])]))
+        .collect();
+    let provider = scripted(replies);
+    start(&c[0], &provider);
+    try_now(&c[0]);
+    assert_eq!(provider.requests().len(), 1, "made once");
+    try_now(&c[0]);
+    assert_eq!(provider.requests().len(), 1, "and not stale after");
+}
+
+#[test]
+fn an_older_dated_entry_that_arrives_from_another_device_makes_the_day_and_its_week_stale() {
+    let c = pair();
+    let a = seed_entry(&c[0], "2026-12-10", "Started the new project.");
+    let one = |verdict: &str| Reply::text(&[&reply(verdict, json!([]), &[&a])]);
+    let provider = scripted(vec![
+        one("Day one."),
+        one("The week began."),
+        one("Day one, again."),
+        one("The week began, again."),
+    ]);
+    start(&c[0], &provider);
+    try_now(&c[0]);
+    assert_eq!(provider.requests().len(), 2, "the Day and its Week");
+
+    // The other device wrote its Entry five hours before the Day was made, and syncs it now.
+    c[1].clock().freeze(NOON - 5 * HOUR);
+    seed_entry(&c[1], "2026-12-10", "Phone note from the morning.");
+    // A clock that is behind is no reason to refuse a sync; it is back at noon when the devices meet.
+    c[1].clock().freeze(NOON);
+    c.sync_all();
+    try_now(&c[0]);
+
+    assert_eq!(provider.requests().len(), 4, "the Day, then its Week");
+    assert_eq!(
+        get(&c[0], "day", "2026-12-10")["verdict"],
+        "Day one, again."
+    );
+    assert_eq!(
+        get(&c[0], "week", "2026-12-07")["verdict"],
+        "The week began, again."
+    );
+    try_now(&c[0]);
+    assert_eq!(provider.requests().len(), 4, "and then both are current");
+}
+
+#[test]
+fn nothing_is_made_while_the_ai_module_is_off() {
+    let app = app();
+    let id = seed_entry(&app, "2026-12-15", "Quiet day at home.");
+    let provider = scripted(vec![Reply::text(&[&reply("Quiet.", json!([]), &[&id])])]);
+    start(&app, &provider);
+    app.set_pref("core.enabled_optional_modules", json!([]));
+    try_now(&app);
+    let by_hand: Result<Value, Value> = app.invoke(
+        "ai_reflection_make",
+        json!({ "kind": "day", "startDate": "2026-12-15", "local": local() }),
+    );
+    assert!(by_hand.is_err(), "no making by hand either");
+    app.invoke::<()>("ai_reflections_start", json!({ "local": local() }))
+        .unwrap();
+    assert!(provider.requests().is_empty());
+    app.set_pref("core.enabled_optional_modules", json!(["ai"]));
+    try_now(&app);
+    assert_eq!(provider.requests().len(), 1, "on again, it is made");
+}
+
+#[test]
+fn reflections_can_be_switched_off_when_the_stored_provider_is_gone() {
+    let app = app();
+    let provider = scripted(vec![]);
+    start(&app, &provider);
+    let chosen = provider_id(&app);
+    app.invoke::<()>("ai_provider_delete", json!({ "id": chosen }))
+        .unwrap();
+    let off: Value = app
+        .invoke(
+            "ai_reflections_settings_set",
+            json!({ "change": { "enabled": false, "provider_id": chosen, "model": MODEL } }),
+        )
+        .unwrap();
+    assert_eq!(off["enabled"], false);
+    let on: Result<Value, Value> = app.invoke(
+        "ai_reflections_settings_set",
+        json!({ "change": { "enabled": true, "provider_id": chosen, "model": MODEL } }),
+    );
+    assert!(on.is_err(), "turning on still needs a usable Provider");
+}
+
+#[test]
+fn a_period_is_finished_by_the_one_rule_the_loop_uses() {
+    let app = app();
+    let finished = |kind: &str, start: &str| -> bool {
+        app.invoke(
+            "ai_reflection_finished",
+            json!({ "kind": kind, "startDate": start, "local": local() }),
+        )
+        .unwrap()
+    };
+    // NOON on the 16th: the 15th is over, the 16th and the Week 14 to 20 Dec are not.
+    assert!(finished("day", "2026-12-15"));
+    assert!(!finished("day", "2026-12-16"));
+    assert!(finished("week", "2026-12-07"));
+    assert!(!finished("week", "2026-12-14"));
+    assert!(finished("month", "2026-11-01"));
+    assert!(!finished("month", "2026-12-01"));
+    // 00:30 on the 16th: the 15th is not over until 01:00.
+    app.clock().freeze(NOON - 11 * HOUR - HOUR / 2);
+    assert!(!finished("day", "2026-12-15"));
+    app.clock().advance(HOUR);
+    assert!(finished("day", "2026-12-15"));
+    let refused: Result<Value, Value> = app.invoke(
+        "ai_reflection_finished",
+        json!({ "kind": "week", "startDate": "2026-12-09", "local": local() }),
+    );
+    assert!(refused.is_err(), "not where a Week starts");
 }

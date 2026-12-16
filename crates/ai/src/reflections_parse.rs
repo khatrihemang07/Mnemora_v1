@@ -135,7 +135,10 @@ pub fn parse(reply: &str, known: &HashMap<String, Source>) -> Result<Draft, Stri
         let source_id = item
             .source_id
             .map(|s| s.trim().to_owned())
-            .filter(|s| !s.is_empty());
+            // A small Model sometimes writes "null" as a word for no source.
+            .filter(|s| {
+                !s.is_empty() && !["null", "none", "n/a"].contains(&s.to_lowercase().as_str())
+            });
         let mut module = None;
         if let Some(id) = &source_id {
             cite(id)?;
@@ -251,5 +254,19 @@ mod tests {
             items.join(",")
         );
         assert_eq!(parse(&reply, &known()).unwrap().next.len(), NEXT_ITEMS);
+    }
+
+    #[test]
+    fn the_word_null_or_none_for_a_source_is_no_source() {
+        for word in ["null", "None", "", " NULL "] {
+            let reply = format!(
+                r#"{{"verdict":"Fine.","body":"b","next":[{{"kind":"win","line":"x","source_id":"{word}"}}],"sources":[]}}"#
+            );
+            assert_eq!(
+                parse(&reply, &known()).unwrap().next[0].source_id,
+                None,
+                "{word:?}"
+            );
+        }
     }
 }

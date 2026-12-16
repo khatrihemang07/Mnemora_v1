@@ -300,9 +300,15 @@ fn the_day_an_item_was_first_seen_travels_with_the_reflection() {
     let c = pair();
     let mut carried = item(NextKind::Intention, "Call the dentist", Some("task-1"));
     carried.since = Some("2026-12-13".to_owned());
-    keep(&c[0], &day_with("2026-12-15", Cluster::START, vec![carried]));
+    keep(
+        &c[0],
+        &day_with("2026-12-15", Cluster::START, vec![carried]),
+    );
     c.sync_all();
-    assert_eq!(get(&c[1], "day", "2026-12-15")["next"][0]["since"], "2026-12-13");
+    assert_eq!(
+        get(&c[1], "day", "2026-12-15")["next"][0]["since"],
+        "2026-12-13"
+    );
 }
 
 #[test]
@@ -573,4 +579,67 @@ fn a_dismissed_intention_stays_hidden_but_a_dismissed_slipping_task_may_show_aga
     );
     assert_eq!(kinds_of(&next(&app, "2026-12-17")), ["due"]);
     assert!(lines(&next(&app, "2026-12-16")).is_empty());
+}
+
+/// The shared rules of Next keys and dismissals (`reflection-next.json`), which the browser mock
+/// runs too.
+fn next_cases() -> Value {
+    serde_json::from_str(include_str!(
+        "../../src/lib/ipc/fixtures/reflection-next.json"
+    ))
+    .unwrap()
+}
+
+fn items_of(list: &Value) -> Vec<NextItem> {
+    list.as_array()
+        .unwrap()
+        .iter()
+        .map(|i| {
+            let kind = serde_json::from_value(i["kind"].clone()).unwrap();
+            item(kind, i["line"].as_str().unwrap(), i["source_id"].as_str())
+        })
+        .collect()
+}
+
+#[test]
+fn next_keys_follow_the_shared_cases() {
+    let app = TestApp::new();
+    for (n, case) in next_cases()["keys"].as_array().unwrap().iter().enumerate() {
+        let items = items_of(&json!([case]));
+        keep(
+            &app,
+            &day_with("2026-12-15", 100 + i64::try_from(n).unwrap(), items),
+        );
+        let kept = get(&app, "day", "2026-12-15");
+        assert_eq!(kept["next"][0]["key"], case["key"], "{}", case["name"]);
+    }
+}
+
+#[test]
+fn dismissals_hide_by_the_shared_scenarios() {
+    for scenario in next_cases()["scenarios"].as_array().unwrap() {
+        let app = TestApp::new();
+        let name = &scenario["name"];
+        for (n, day) in scenario["days"].as_array().unwrap().iter().enumerate() {
+            let items = items_of(&day["next"]);
+            keep(
+                &app,
+                &day_with(
+                    day["start"].as_str().unwrap(),
+                    100 + i64::try_from(n).unwrap(),
+                    items,
+                ),
+            );
+        }
+        for dismissal in scenario["dismiss"].as_array().unwrap() {
+            let from = get(&app, "day", dismissal["from"].as_str().unwrap());
+            let key = key_of(&from, dismissal["line"].as_str().unwrap());
+            dismiss(&app, &key, dismissal["on"].as_str().unwrap());
+        }
+        for ask in scenario["next"].as_array().unwrap() {
+            let want: Vec<String> = serde_json::from_value(ask["lines"].clone()).unwrap();
+            let got = lines(&next(&app, ask["today"].as_str().unwrap()));
+            assert_eq!(got, want, "{name} on {}", ask["today"]);
+        }
+    }
 }

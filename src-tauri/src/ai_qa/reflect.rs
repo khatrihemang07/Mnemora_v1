@@ -182,24 +182,48 @@ fn run_on_copy(
         prepared.record.kind.label(),
         model
     );
+    let made = make_due(
+        &db,
+        &provider,
+        &digesters,
+        &activity,
+        (zone.as_str(), week_start),
+        options.max,
+        &mut report,
+    )?;
+    write_raw(out, &tap)?;
+    let path = out.join("reflections-run.md");
+    std::fs::write(&path, &report).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(format!("Made {made} Reflections. Wrote {}", path.display()))
+}
+
+/// Makes what is due, one Reflection at a time, up to `max`, and adds each to the report.
+fn make_due(
+    db: &Mutex<db::Connection>,
+    provider: &Arc<dyn Provider>,
+    digesters: &[Box<dyn mnemora_core::digest::Digester>],
+    activity: &mnemora_core::activity::Activity,
+    (zone, week_start): (&str, WeekStart),
+    max: usize,
+    report: &mut String,
+) -> Result<usize, String> {
     let mut skip = std::collections::HashSet::<Period>::new();
     let mut made = 0usize;
-    while made < options.max {
+    while made < max {
         let cal = Calendar {
             now: now_ms(),
-            zone: zone.clone(),
+            zone: zone.to_owned(),
             week_start,
         };
-        let due = mnemora_ai::reflections_due(&lock(&db), &digesters, &activity, &cal, &skip)
+        let due = mnemora_ai::reflections_due(&lock(db), digesters, activity, &cal, &skip)
             .map_err(|e| e.message)?;
         let Some(period) = due.into_iter().next() else {
             break;
         };
         let started = Instant::now();
         let clock = || now_ms();
-        let result = mnemora_ai::make_reflection(
-            &db, &provider, &digesters, &activity, &period, &cal, &clock,
-        );
+        let result =
+            mnemora_ai::make_reflection(db, provider, digesters, activity, &period, &cal, &clock);
         let seconds = started.elapsed().as_secs();
         let title = format!(
             "{} {} ({})",
@@ -211,7 +235,7 @@ fn run_on_copy(
             Ok(Made::Reflection(new)) => {
                 made += 1;
                 report.push_str(&reflection_md(&title, &new, seconds));
-                mnemora_ai::upsert_reflection(&lock(&db), &new, new.made_at)
+                mnemora_ai::upsert_reflection(&lock(db), &new, new.made_at)
                     .map_err(|e| e.message)?;
             }
             Ok(Made::Nothing) => {
@@ -234,6 +258,11 @@ fn run_on_copy(
             Err(Failed::Internal(e)) => return Err(e.message),
         }
     }
+    Ok(made)
+}
+
+/// Writes every Step the real Provider was sent, and what it answered, to `raw/`.
+fn write_raw(out: &Path, tap: &Tap) -> Result<(), String> {
     for (at, (request, reply)) in lock(&tap.log).iter().enumerate() {
         let text = format!(
             "## System\n\n{}\n\n## Messages\n\n{:#?}\n\n## Reply\n\n{reply}\n",
@@ -242,9 +271,7 @@ fn run_on_copy(
         std::fs::write(out.join("raw").join(format!("step-{at:02}.md")), text)
             .map_err(|e| e.to_string())?;
     }
-    let path = out.join("reflections-run.md");
-    std::fs::write(&path, &report).map_err(|e| format!("{}: {e}", path.display()))?;
-    Ok(format!("Made {made} Reflections. Wrote {}", path.display()))
+    Ok(())
 }
 
 fn reflection_md(title: &str, new: &mnemora_ai::NewReflection, seconds: u64) -> String {

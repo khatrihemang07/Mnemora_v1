@@ -12,7 +12,6 @@ use mnemora_core::db::Connection;
 use mnemora_core::digest::{Digest, Digester, Period as Span, build};
 use mnemora_core::error::{AppError, AppResult};
 use mnemora_harness::{Failure, Message, Provider, Request, run_step};
-use rusqlite::params_from_iter;
 use serde_json::{Value, json};
 
 use crate::reflections::{get, latest_day_before, next_open};
@@ -77,6 +76,8 @@ struct Input {
     /// The Next the Day before had, for the carry-over (Days only).
     previous: Vec<NextItem>,
     made_from: i64,
+    /// How far this device's change log was read, for the mark kept beside the Reflection.
+    read_seq: i64,
 }
 
 fn lock(db: &Mutex<Connection>) -> MutexGuard<'_, Connection> {
@@ -106,9 +107,11 @@ pub fn make(
     let made_at = {
         let conn = lock(db);
         // A device whose clock is behind must still win over what it is replacing.
-        get(&conn, period.kind, &period.start)?.map_or(finished_at, |k| {
+        let made_at = get(&conn, period.kind, &period.start)?.map_or(finished_at, |k| {
             finished_at.max(k.made_at.saturating_add(1))
-        })
+        });
+        store::set_read(&conn, period.kind, &period.start, made_at, input.read_seq)?;
+        made_at
     };
     let mut next = draft.next;
     if period.kind == ReflectionKind::Day {
@@ -175,20 +178,6 @@ fn source_of(item: &mnemora_core::tool::Item) -> Source {
         title: item.title.clone(),
         date: item.date.clone(),
     }
-}
-
-/// The newest change the Modules that are on have logged: what "made from" means.
-fn newest_change(conn: &Connection, digesters: &[Box<dyn Digester>], now: i64) -> AppResult<i64> {
-    if digesters.is_empty() {
-        return Ok(now);
-    }
-    let marks = vec!["?"; digesters.len()].join(", ");
-    let newest: Option<i64> = conn.query_row(
-        &format!("SELECT MAX(at) FROM change_log WHERE module IN ({marks})"),
-        params_from_iter(digesters.iter().map(|d| d.module())),
-        |r| r.get(0),
-    )?;
-    Ok(newest.unwrap_or(now))
 }
 
 fn digest_of(
@@ -269,7 +258,11 @@ fn input_for(
         zone,
         calendar.week_start,
     );
-    let made_from = newest_change(conn, digesters, calendar.now)?;
+    // The same log, lent Modules included, that staleness reads: a Conflict logged after the last
+    // Entry change must not make the Reflection stale for good.
+    let modules: Vec<String> = digesters.iter().map(|d| d.module().to_owned()).collect();
+    let newest = activity.newest(conn, &modules)?;
+    let made_from = newest.at.unwrap_or(calendar.now);
     let mut known: HashMap<String, Source> = HashMap::new();
     let mut previous = Vec::new();
     let body = match period.kind {
@@ -345,6 +338,7 @@ fn input_for(
         known,
         previous,
         made_from,
+        read_seq: newest.seq,
     }))
 }
 

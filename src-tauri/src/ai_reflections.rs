@@ -229,6 +229,17 @@ pub(crate) fn digesters_of(
         .collect())
 }
 
+/// Whether the AI Module is on for this device: nothing is made while it is off.
+fn ai_is_on(state: &AppState) -> Result<bool, AppError> {
+    let conn = lock(&state.db);
+    let disabled = crate::ai::preference_list(&conn, "disabled_modules")?;
+    let opted_in = crate::ai::preference_list(&conn, "enabled_optional_modules")?;
+    Ok(state
+        .modules
+        .iter()
+        .any(|m| m.id() == mnemora_ai::MODULE_ID && is_enabled(m.as_ref(), &disabled, &opted_in)))
+}
+
 fn calendar(now: i64, local: &LocalContext) -> Calendar {
     Calendar {
         now,
@@ -369,7 +380,7 @@ fn round<R: Runtime>(
     let Ok(Effective { enabled, pair, .. }) = effective(state) else {
         return Ok(());
     };
-    if !enabled {
+    if !enabled || !ai_is_on(state).unwrap_or(false) {
         return Ok(());
     }
     let Some((provider_id, model)) = pair else {
@@ -408,6 +419,8 @@ fn round<R: Runtime>(
         match make_one(state, &provider, &digesters, &activity, &period, &cal) {
             Ok(Some(made)) => {
                 runtime.set_problem(None);
+                // Never twice in a round, whatever the log says about it now.
+                skip.insert(period);
                 announce(app, Some(made));
             }
             Ok(None) => {
@@ -512,6 +525,9 @@ pub fn ai_reflections_start<R: Runtime>(
 ) -> Result<(), AppError> {
     remember_local(&state, &local)?;
     let runtime = &state.ai.reflections;
+    // The loop is started all the same, so turning the Module on is noticed; its rounds do nothing
+    // while it is off, and there is nothing to wake.
+    let on = ai_is_on(&state)?;
     // Tests drive rounds through `ai_reflections_try_now`; no thread is left behind.
     #[cfg(not(test))]
     if !runtime
@@ -523,7 +539,9 @@ pub fn ai_reflections_start<R: Runtime>(
     }
     #[cfg(test)]
     let _ = &app;
-    runtime.nudge();
+    if on {
+        runtime.nudge();
+    }
     Ok(())
 }
 
@@ -592,9 +610,12 @@ pub fn ai_reflections_settings_set<R: Runtime>(
     state: State<'_, AppState>,
     change: ReflectionSettingsChange,
 ) -> Result<ReflectionSettings, AppError> {
+    // Switching off must work whatever the stored Provider is now; only a pair that is to be used is checked.
     let chosen = match (&change.provider_id, &change.model) {
         (Some(provider), Some(model)) => {
-            mnemora_ai::prepare_run(&lock(&state.db), state.ai.keys(), provider, model)?;
+            if change.enabled {
+                mnemora_ai::prepare_run(&lock(&state.db), state.ai.keys(), provider, model)?;
+            }
             true
         }
         (None, None) => false,
@@ -643,6 +664,23 @@ pub async fn ai_reflection_make<R: Runtime>(
         })?
 }
 
+/// Whether a period is over, by the one rule: a Day is over at 01:00 the next morning, a Week or
+/// Month with its last Day. The page asks this instead of working it out from the date.
+#[tauri::command]
+#[specta::specta]
+pub fn ai_reflection_finished(
+    state: State<'_, AppState>,
+    kind: ReflectionKind,
+    start_date: String,
+    local: LocalContext,
+) -> Result<bool, AppError> {
+    mnemora_ai::validate_local(&local)?;
+    let cal = calendar(physical_now(&lock(&state.db)), &local);
+    let period = Period::starting(kind, &start_date, cal.week_start)
+        .ok_or_else(|| refuse("That is not where a Day, Week or Month starts."))?;
+    Ok(period.is_finished(cal.now, &cal.zone))
+}
+
 fn refuse(message: &str) -> AppError {
     AppError::new(ErrorCode::Validation, message)
 }
@@ -654,6 +692,9 @@ fn make_by_hand<R: Runtime>(
     local: &LocalContext,
 ) -> Result<Reflection, AppError> {
     let state = app.state::<AppState>();
+    if !ai_is_on(&state)? {
+        return Err(refuse("Turn on the AI Module to make a Reflection."));
+    }
     let cal = calendar(physical_now(&lock(&state.db)), local);
     let period = Period::starting(kind, start_date, cal.week_start)
         .ok_or_else(|| refuse("That is not where a Day, Week or Month starts."))?;

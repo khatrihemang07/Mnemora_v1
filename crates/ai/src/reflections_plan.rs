@@ -27,6 +27,10 @@ pub struct Kept {
     pub made_from: Option<i64>,
     /// The ids of the Entries and Tasks it read.
     pub sources: Vec<String>,
+    /// How far this device's change log had been read when it made it (local sequence): what
+    /// counts as a change since, however old the change's own time. None for one another device
+    /// made, which falls back to `made_from`.
+    pub read_seq: Option<i64>,
 }
 
 /// One change of an Entry, Task or Comment, as far as staleness needs.
@@ -38,6 +42,9 @@ pub struct Change {
     pub date: Option<String>,
     /// The Entry or Task it is about.
     pub item: String,
+    /// Where it reached this device's change log (local sequence), when known. A change Sync
+    /// brought keeps its origin's time but gets a fresh sequence.
+    pub seq: Option<i64>,
 }
 
 /// What planning needs to know.
@@ -105,7 +112,11 @@ pub fn is_stale(facts: &Facts<'_>, kept: &Kept) -> bool {
     let since = kept.made_from.unwrap_or(kept.made_at);
     let span = kept.period.span_ms(facts.zone);
     facts.changes.iter().any(|change| {
-        change.at > since
+        let newer = match (kept.read_seq, change.seq) {
+            (Some(read), Some(seq)) => seq > read,
+            _ => change.at > since,
+        };
+        newer
             && (change
                 .date
                 .as_deref()
@@ -157,6 +168,7 @@ mod tests {
             made_at,
             made_from: Some(made_at - HOUR),
             sources: Vec::new(),
+            read_seq: None,
         }
     }
 
@@ -230,6 +242,7 @@ mod tests {
             at,
             date: Some(date.to_owned()),
             item: "e1".into(),
+            seq: None,
         };
         let mut kept_days: Vec<Kept> = (9..=15)
             .filter(|d| *d != 12)
@@ -273,16 +286,19 @@ mod tests {
             at: at("2026-12-12", 15),
             date: None,
             item: "t".into(),
+            seq: None,
         };
         let late = Change {
             at: at("2026-12-15", 15),
             date: None,
             item: "task-9".into(),
+            seq: None,
         };
         let other = Change {
             at: at("2026-12-15", 15),
             date: Some("2026-12-30".into()),
             item: "elsewhere".into(),
+            seq: None,
         };
         assert!(days(now, &all, &[in_period]).is_empty(), "before made_from");
         assert_eq!(days(now, &all, &[late]), ["day:2026-12-12"]);
@@ -341,8 +357,30 @@ mod tests {
             at: now - HOUR,
             date: Some("2026-10-01".into()),
             item: "e".into(),
+            seq: None,
         };
         let got = run(now, &[old], &[change], &none());
         assert!(!got.contains(&"day:2026-10-01".to_owned()));
+    }
+
+    #[test]
+    fn a_marked_reflection_goes_by_arrival_not_by_the_age_of_a_change() {
+        let now = at("2026-12-16", 12);
+        let mut day = kept(ReflectionKind::Day, "2026-12-12", at("2026-12-14", 2));
+        day.read_seq = Some(50);
+        let change = |seq: i64| Change {
+            at: day.made_at - 5 * HOUR, // dated long before it was made
+            date: Some("2026-12-12".into()),
+            item: "e".into(),
+            seq: Some(seq),
+        };
+        assert!(
+            !days(now, std::slice::from_ref(&day), &[change(50)])
+                .contains(&"day:2026-12-12".to_owned())
+        );
+        assert!(
+            days(now, std::slice::from_ref(&day), &[change(51)])
+                .contains(&"day:2026-12-12".to_owned())
+        );
     }
 }

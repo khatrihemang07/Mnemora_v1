@@ -197,6 +197,41 @@ pub fn latest_before(
     .transpose()
 }
 
+/// Notes how far this device's change log had been read when the Reflection made at `made_at` was
+/// made (see the `ai_reflection_reads` migration).
+pub fn set_read(
+    conn: &Connection,
+    kind: ReflectionKind,
+    start_date: &str,
+    made_at: i64,
+    read_seq: i64,
+) -> AppResult<()> {
+    conn.execute(
+        "INSERT INTO ai_reflection_reads(kind, start_date, made_at, read_seq) VALUES(?1, ?2, ?3, ?4)
+         ON CONFLICT(kind, start_date) DO UPDATE SET made_at = ?3, read_seq = ?4",
+        rusqlite::params![kind.as_str(), start_date, made_at, read_seq],
+    )?;
+    Ok(())
+}
+
+/// How far the change log was read when the Reflection made at `made_at` was made on this device;
+/// none when another device made it, or it was made again elsewhere since.
+pub fn read_seq(
+    conn: &Connection,
+    kind: ReflectionKind,
+    start_date: &str,
+    made_at: i64,
+) -> AppResult<Option<i64>> {
+    Ok(conn
+        .query_row(
+            "SELECT read_seq FROM ai_reflection_reads
+             WHERE kind = ?1 AND start_date = ?2 AND made_at = ?3",
+            rusqlite::params![kind.as_str(), start_date, made_at],
+            |r| r.get(0),
+        )
+        .optional()?)
+}
+
 /// Writes a Reflection that is new here.
 pub fn insert(conn: &Connection, id: &str, new: &NewReflection, now: i64) -> AppResult<()> {
     conn.execute(
