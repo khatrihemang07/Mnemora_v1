@@ -64,6 +64,16 @@ describe('the Reflections mock', () => {
     expect(view.current).toBe(false);
   });
 
+  it('the console shows a round 2 of 5, yesterday’s Day or an older one', () => {
+    const { mock, events } = setup();
+    mock.controls.making(true);
+    expect(events.at(-1)?.status).toMatchObject({ state: 'making', done: 1, total: 5 });
+    mock.controls.making(true, 4);
+    expect(events.at(-1)?.status).toMatchObject({ state: 'making', start_date: '2026-12-12' });
+    mock.controls.making(false);
+    expect(events.at(-1)?.status.state).toBe('idle');
+  });
+
   it('makes a finished period, announces it, and refuses one that is not over', async () => {
     const { mock, events } = setup();
     const made = (await mock.handle('ai_reflection_make', {
@@ -74,6 +84,7 @@ describe('the Reflections mock', () => {
     expect(made.id).toBe('reflection:day:2026-12-10');
     expect(events.at(-1)?.made).toEqual({ kind: 'day', start_date: '2026-12-10', updated: false });
     expect(events[0]?.status.state).toBe('making');
+    expect(events[0]?.status).toMatchObject({ done: 0, total: 1 });
     await expect(
       Promise.resolve(
         mock.handle('ai_reflection_make', { kind: 'day', startDate: '2026-12-16', local }),

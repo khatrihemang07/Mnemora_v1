@@ -7,10 +7,12 @@ import type {
 } from '../../lib/ipc/bindings';
 import {
   askAboutText,
+  emptyDescription,
   entryDateOf,
   homeNote,
   olderDayName,
   reflectionMarkdown,
+  reflectionsBar,
   settingsStatus,
   updatedLabel,
 } from './reflection-text';
@@ -51,7 +53,7 @@ describe('the small print on Home', () => {
   it('says it is reflecting while yesterday’s is not there yet', () => {
     expect(
       homeNote(
-        { ...common(), state: 'making', kind: 'day', start_date: '2026-12-15' },
+        { ...common(), state: 'making', kind: 'day', start_date: '2026-12-15', done: 0, total: 1 },
         next(false),
         TODAY,
       ),
@@ -64,21 +66,28 @@ describe('the small print on Home', () => {
   it('says nothing while a Week is made behind yesterday’s Next', () => {
     expect(
       homeNote(
-        { ...common(), state: 'making', kind: 'week', start_date: '2026-12-07' },
+        { ...common(), state: 'making', kind: 'week', start_date: '2026-12-07', done: 8, total: 9 },
         next(true),
         TODAY,
       ),
     ).toBeNull();
   });
 
-  it('says nothing while an older Day is made, though yesterday’s Next is not there', () => {
+  it('says Reflections are being made, with the count, while an older Day is made and yesterday’s Next is not there', () => {
     expect(
       homeNote(
-        { ...common(), state: 'making', kind: 'day', start_date: '2026-12-10' },
+        { ...common(), state: 'making', kind: 'day', start_date: '2026-12-10', done: 2, total: 9 },
         next(false),
         TODAY,
       ),
-    ).toBeNull();
+    ).toEqual({ kind: 'making', text: 'Making your Reflections · 3 of 9' });
+    expect(
+      homeNote(
+        { ...common(), state: 'making', kind: 'day', start_date: '2026-12-10', done: 2, total: 9 },
+        null,
+        TODAY,
+      )?.text,
+    ).toBe('Making your Reflections · 3 of 9');
   });
 
   it('says it is waiting for the Provider, with Try now', () => {
@@ -138,7 +147,7 @@ describe('the status line in AI Settings', () => {
   it('says what is happening before what was made', () => {
     expect(
       settingsStatus(
-        { ...common(), state: 'making', kind: 'day', start_date: '2026-12-15' },
+        { ...common(), state: 'making', kind: 'day', start_date: '2026-12-15', done: 0, total: 1 },
         now,
         '24h',
       ),
@@ -233,5 +242,61 @@ describe('naming an older Day on Home', () => {
   });
   it('names the date from a week back', () => {
     expect(olderDayName('2026-12-09', TODAY)).toBe('the Reflection for Wed 9 Dec');
+  });
+});
+
+describe('the status bar on the Reflections tab', () => {
+  const making: ReflectionStatus = {
+    ...common(),
+    state: 'making',
+    kind: 'day',
+    start_date: '2026-12-10',
+    done: 2,
+    total: 9,
+  };
+
+  it('names the period being made and how far the round has got', () => {
+    expect(reflectionsBar(making)).toEqual({
+      kind: 'making',
+      text: 'Making the Reflection for Thu 10 Dec · 3 of 9',
+    });
+  });
+
+  it('names the Provider waited for, with Try now', () => {
+    expect(
+      reflectionsBar({ ...common(), state: 'waiting', provider_name: 'Local AI Wrapper' }),
+    ).toEqual({
+      kind: 'waiting',
+      text: 'Waiting for Local AI Wrapper',
+      provider: 'Local AI Wrapper',
+    });
+  });
+
+  it('shows the problem when stuck, and nothing when idle or off', () => {
+    expect(reflectionsBar(idle({ problem: 'The key was rejected.' }))).toEqual({
+      kind: 'problem',
+      text: 'The key was rejected.',
+    });
+    expect(reflectionsBar(idle())).toBeNull();
+    expect(reflectionsBar(null)).toBeNull();
+    expect(reflectionsBar({ ...making, enabled: false })).toBeNull();
+  });
+});
+
+describe('the empty Reflections tab', () => {
+  it('does not promise a first Reflection after tomorrow while they are being made', () => {
+    const making: ReflectionStatus = {
+      ...common(),
+      state: 'making',
+      kind: 'day',
+      start_date: '2026-12-10',
+      done: 0,
+      total: 3,
+    };
+    expect(emptyDescription(making)).toMatch(/being made/);
+    expect(emptyDescription(idle({ problem: 'x' }))).toMatch(/being made|above/);
+    expect(emptyDescription(idle())).toMatch(/after the next day ends/);
+    expect(emptyDescription(idle({ enabled: false }))).toMatch(/Turn them on/);
+    expect(emptyDescription(null)).toMatch(/Turn them on/);
   });
 });

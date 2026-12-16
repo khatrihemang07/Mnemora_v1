@@ -5,6 +5,8 @@
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
+  import { urlParam } from '../../lib/router/url-param';
+  import { prefersReducedMotion } from '../../lib/ui/reduced-motion';
   import { commands, type ReflectionSettingsChange } from '../../lib/ipc/bindings';
   import { queryClient } from '../../lib/ipc/query-client';
   import { unwrap } from '../../lib/ipc/unwrap';
@@ -32,6 +34,36 @@
   const choice = $derived<Choice | null>(
     current?.provider_id && current.model ? { providerId: current.provider_id, model: current.model } : null,
   );
+  let card = $state<HTMLElement | null>(null);
+  let lit = $state(false);
+
+  // Arriving from `/settings?focus=reflections`: scroll here, light the card for a moment and focus
+  // the switch. Read once, once the card has rendered.
+  $effect(() => {
+    if (urlParam.get('focus') !== 'reflections' || !card || !current) return;
+    urlParam.delete('focus', true);
+    centreInScroller(card);
+    card.querySelector<HTMLElement>('[role="switch"]')?.focus({ preventScroll: true });
+    lit = true;
+    setTimeout(() => (lit = false), 1800);
+  });
+
+  // Centre the card in its own scrolling container only: `scrollIntoView` also scrolls the shell's
+  // `overflow: hidden` wrappers, which shifted the whole window up on desktop.
+  function centreInScroller(element: HTMLElement) {
+    let scroller = element.parentElement;
+    while (scroller) {
+      const overflow = getComputedStyle(scroller).overflowY;
+      if ((overflow === 'auto' || overflow === 'scroll') && scroller.scrollHeight > scroller.clientHeight) break;
+      scroller = scroller.parentElement;
+    }
+    if (!scroller) return;
+    const box = element.getBoundingClientRect();
+    const frame = scroller.getBoundingClientRect();
+    const top = scroller.scrollTop + box.top - frame.top - (scroller.clientHeight - box.height) / 2;
+    scroller.scrollTo({ top: Math.max(0, top), behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+  }
+
   const line = $derived(status.data ? settingsStatus(status.data, new Date(), local.timeFormat) : '');
 
   async function change(next: Partial<ReflectionSettingsChange>) {
@@ -52,6 +84,10 @@
   }
 </script>
 
+<div
+  bind:this={card}
+  class="-mx-2 rounded-2xl px-2 pt-2 transition-colors duration-(--dur-fade) {lit ? 'bg-accent-soft' : ''}"
+>
 <SettingSection
   title="Reflections"
   description="A short account of each finished Day, Week and Month, and what comes next. Made on this device, with the Provider you choose."
@@ -88,6 +124,7 @@
     <p class="p-(--pad) font-content text-sm text-muted" aria-live="polite">{line}</p>
   {/if}
 </SettingSection>
+</div>
 
 <ModelPicker
   bind:open={pickerOpen}

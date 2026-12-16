@@ -9,8 +9,9 @@
  *
  * - `waiting(true)`: the Provider cannot be reached ("Waiting for Local AI Wrapper · Try now" on
  *   Home); Try now clears it. `waiting(false)` clears it by hand.
- * - `making(true)`: the loop is making yesterday's Day (Home's "Reflecting on yesterday…");
- *   `making(false)` finishes it.
+ * - `making(true)`: the loop is making yesterday's Day, the 2nd of 5 (Home's "Reflecting on yesterday…";
+ *   the Reflections tab's "Making the Reflection for … · 2 of 5"). `making(true, 4)` makes the Day 4 days
+ *   back instead (Home's "Making your Reflections · 2 of 5"). `making(false)` finishes it.
  * - `enabled(false)`: Reflections off (Home's Next card is hidden).
  * - A period more than 60 days back has nothing in it: making it is refused, as Rust refuses a quiet one.
  */
@@ -114,7 +115,8 @@ export function createReflectionsMock({
   let enabled = true;
   let chosen: { provider_id: string; model: string } | null = null;
   let waiting = false;
-  let making: { kind: ReflectionKind; start_date: string } | null = null;
+  let making: { kind: ReflectionKind; start_date: string; done: number; total: number } | null =
+    null;
   const lastMade: ReflectionStatus['last_made'] = { day: null, week: null, month: null };
 
   const today = () => dayString(new Date(now()));
@@ -280,7 +282,7 @@ export function createReflectionsMock({
         'Nothing was written or done in that period, so there is nothing to reflect on.',
       );
     }
-    making = { kind, start_date: start };
+    making = { kind, start_date: start, done: 0, total: 1 };
     announce();
     await new Promise((resolve) => setTimeout(resolve, pauseMs));
     const before = store.get(idOf(kind, start));
@@ -300,8 +302,10 @@ export function createReflectionsMock({
         waiting = on;
         announce();
       },
-      making: (on: boolean) => {
-        making = on ? { kind: 'day' as const, start_date: addDays(today(), -1) } : null;
+      making: (on: boolean, daysAgo = 1) => {
+        making = on
+          ? { kind: 'day' as const, start_date: addDays(today(), -daysAgo), done: 1, total: 5 }
+          : null;
         announce();
       },
       enabled: (on: boolean) => {

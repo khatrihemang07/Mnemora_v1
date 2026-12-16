@@ -1,4 +1,9 @@
-import { commands, type NextItem, type ReflectionKind } from '../../lib/ipc/bindings';
+import {
+  commands,
+  type LocalContext,
+  type NextItem,
+  type ReflectionKind,
+} from '../../lib/ipc/bindings';
 import { queryClient } from '../../lib/ipc/query-client';
 import { unwrap } from '../../lib/ipc/unwrap';
 import { notifyError, notifyUndo } from '../../lib/ui/toast';
@@ -51,4 +56,15 @@ export async function dismissNextItem(item: NextItem, today: string): Promise<vo
     },
     { group: 'next-dismiss', many: (n) => `${n} dismissed from Next` },
   );
+}
+
+/** "Try now": makes what is due at once, and refreshes the status and the lists. */
+export async function tryReflectionsNow(context: LocalContext): Promise<void> {
+  try {
+    const result = await unwrap(commands.aiReflectionsTryNow(context));
+    queryClient.setQueryData(aiKeys.reflectionStatus, result);
+    void queryClient.invalidateQueries({ queryKey: aiKeys.reflections });
+  } catch (failure) {
+    notifyError(failure instanceof Error ? failure.message : 'Could not try now.');
+  }
 }
