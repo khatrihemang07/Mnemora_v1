@@ -2314,7 +2314,11 @@ export type ReflectionState =
 /**  The span. */
 kind: ReflectionKind; 
 /**  Its first day. */
-start_date: string } | 
+start_date: string; 
+/**  Periods of this round made (or passed over) before this one. */
+done: number; 
+/**  Periods of this round: those done plus those still due, this one included. */
+total: number } | 
 /**  The Provider could not be reached; the loop tries again in a while. */
 { state: "waiting"; 
 /**  The Provider's name. */

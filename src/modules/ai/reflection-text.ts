@@ -51,15 +51,55 @@ export function homeNote(
       provider: status.provider_name,
     };
   }
-  if (
-    status.state === 'making' &&
-    status.kind === 'day' &&
-    status.start_date === stepPeriod('day', today, -1) &&
-    next?.current !== true
-  ) {
-    return { kind: 'making', text: 'Reflecting on yesterday…' };
+  if (status.state === 'making' && next?.current !== true) {
+    if (status.kind === 'day' && status.start_date === stepPeriod('day', today, -1)) {
+      return { kind: 'making', text: 'Reflecting on yesterday…' };
+    }
+    return { kind: 'making', text: `Making your Reflections · ${progress(status)}` };
   }
   return null;
+}
+
+/** "3 of 9": the one being made is the next after those done. */
+const progress = (status: { done: number; total: number }): string =>
+  `${Math.min(status.done + 1, status.total)} of ${status.total}`;
+
+/** The line at the top of the Reflections tab while something is happening or stuck. */
+export interface ReflectionsBar {
+  kind: 'making' | 'waiting' | 'problem';
+  text: string;
+  /** The Provider waited for, for "Try now". */
+  provider?: string;
+}
+
+/** What the Reflections tab says is going on: making, waiting for the Provider, or why it is stuck; none when idle or off. */
+export function reflectionsBar(status: ReflectionStatus | null): ReflectionsBar | null {
+  if (!status?.enabled) return null;
+  if (status.state === 'making') {
+    return {
+      kind: 'making',
+      text: `Making the Reflection for ${periodLabel(status.kind, status.start_date)} · ${progress(status)}`,
+    };
+  }
+  if (status.state === 'waiting') {
+    return {
+      kind: 'waiting',
+      text: `Waiting for ${status.provider_name}`,
+      provider: status.provider_name,
+    };
+  }
+  return status.problem ? { kind: 'problem', text: status.problem } : null;
+}
+
+/** What the empty Reflections tab says: that they are being made, when on; else how to turn them on. */
+export function emptyDescription(status: ReflectionStatus | null): string {
+  if (!status?.enabled) {
+    return 'A Reflection is a short account of a finished Day, Week or Month, with what comes next. Turn them on in AI Settings.';
+  }
+  if (status.state !== 'idle' || status.problem) {
+    return 'Each Day, Week and Month is reflected on once it ends. They are being made now: the line above says how far along.';
+  }
+  return 'Each Day, Week and Month is reflected on once it ends. The first one appears here after the next day ends.';
 }
 
 /** When a Reflection was made as the status line says it: "today 22:55", "yesterday 01:04", "Mon 01:04", else the date. */

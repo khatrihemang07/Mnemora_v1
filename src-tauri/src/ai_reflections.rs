@@ -48,6 +48,10 @@ pub enum ReflectionState {
         kind: ReflectionKind,
         /// Its first day.
         start_date: String,
+        /// Periods of this round made (or passed over) before this one.
+        done: u32,
+        /// Periods of this round: those done plus those still due, this one included.
+        total: u32,
     },
     /// The Provider could not be reached; the loop tries again in a while.
     Waiting {
@@ -404,16 +408,21 @@ fn round<R: Runtime>(
         let now = physical_now(&lock(&state.db));
         let cal = calendar(now, local);
         let due = mnemora_ai::reflections_due(&lock(&state.db), &digesters, &activity, &cal, &skip);
-        let Some(period) = due.ok().and_then(|due| due.into_iter().next()) else {
+        let due = due.unwrap_or_default();
+        let due_count = due.len();
+        let Some(period) = due.into_iter().next() else {
             return Ok(());
         };
         let Some(_claim) = Making::claim(&runtime.making, &period) else {
             skip.insert(period);
             continue;
         };
+        let done = u32::try_from(skip.len()).unwrap_or(u32::MAX);
         runtime.set_state(ReflectionState::Making {
             kind: period.kind,
             start_date: period.start.clone(),
+            done,
+            total: done.saturating_add(u32::try_from(due_count).unwrap_or(u32::MAX)),
         });
         announce(app, None);
         match make_one(state, &provider, &digesters, &activity, &period, &cal) {

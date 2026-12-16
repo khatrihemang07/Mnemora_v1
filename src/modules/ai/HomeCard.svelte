@@ -2,26 +2,24 @@
   HomeCard: "Next" on Home, right after the greeting. Yesterday's Next as up to five items grouped by
   kind; each opens its Entry or Task, × (desktop) or a swipe (phone) dismisses it with Undo, and
   "Read yesterday's Reflection" opens the Reflection. Everything else is quiet small print under it:
-  "Reflecting on yesterday…" while the Day is made (the previous Next stays), or "Waiting for ‹Provider›
+  "Reflecting on yesterday…" while that Day is made (the previous Next stays), "Making your Reflections
+  · 3 of 9" while any other is made and yesterday's Next is not there, or "Waiting for ‹Provider›
   · Try now". With Reflections off the card is hidden (a card inviting you to switch them on would
   nag; AI Settings holds the switch). Refreshes on the Reflections event (see ReflectionsHost).
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
   import Sparkles from '~icons/lucide/sparkles';
-  import { commands, type NextItem } from '../../lib/ipc/bindings';
-  import { queryClient } from '../../lib/ipc/query-client';
-  import { unwrap } from '../../lib/ipc/unwrap';
+  import type { NextItem } from '../../lib/ipc/bindings';
   import type { HomeCardProps } from '../../lib/router';
   import Button from '../../lib/ui/Button.svelte';
   import Card from '../../lib/ui/Card.svelte';
-  import { notifyError } from '../../lib/ui/toast';
   import { reflectionPath } from './links';
-  import { dismissNextItem, openNextItem } from './next-actions';
+  import { dismissNextItem, openNextItem, tryReflectionsNow } from './next-actions';
   import { groupNext, HOME_NEXT_LIMIT } from './next-items';
   import TextLink from '../../lib/ui/TextLink.svelte';
   import NextGroups from './NextGroups.svelte';
-  import { aiKeys, nextOptions, reflectionStatusOptions } from './queries';
+  import { nextOptions, reflectionStatusOptions } from './queries';
     import { homeNote, olderDayName } from './reflection-text';
   import { useLocalContext } from './reflections-local.svelte';
 
@@ -50,16 +48,6 @@
 
   function readReflection() {
     if (next.data) ctx.navigate(reflectionPath(next.data.reflection_id));
-  }
-
-  async function tryNow() {
-    try {
-      const result = await unwrap(commands.aiReflectionsTryNow(local.context()));
-      queryClient.setQueryData(aiKeys.reflectionStatus, result);
-      void queryClient.invalidateQueries({ queryKey: aiKeys.reflections });
-    } catch (failure) {
-      notifyError(failure instanceof Error ? failure.message : 'Could not try now.');
-    }
   }
 </script>
 
@@ -98,7 +86,7 @@
           {note.text}
           {#if note.kind === 'waiting'}
             ·
-            <TextLink class="font-semibold underline underline-offset-2" onclick={() => void tryNow()}
+            <TextLink class="font-semibold underline underline-offset-2" onclick={() => void tryReflectionsNow(local.context())}
               >Try now</TextLink
             >
           {/if}

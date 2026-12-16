@@ -5,6 +5,8 @@
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
+  import { urlParam } from '../../lib/router/url-param';
+  import { prefersReducedMotion } from '../../lib/ui/reduced-motion';
   import { commands, type ReflectionSettingsChange } from '../../lib/ipc/bindings';
   import { queryClient } from '../../lib/ipc/query-client';
   import { unwrap } from '../../lib/ipc/unwrap';
@@ -32,6 +34,20 @@
   const choice = $derived<Choice | null>(
     current?.provider_id && current.model ? { providerId: current.provider_id, model: current.model } : null,
   );
+  let card = $state<HTMLElement | null>(null);
+  let lit = $state(false);
+
+  // Arriving from `/settings?focus=reflections`: scroll here, light the card for a moment and focus
+  // the switch. Read once, once the card has rendered.
+  $effect(() => {
+    if (urlParam.get('focus') !== 'reflections' || !card || !current) return;
+    urlParam.delete('focus', true);
+    card.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+    card.querySelector<HTMLElement>('[role="switch"]')?.focus({ preventScroll: true });
+    lit = true;
+    setTimeout(() => (lit = false), 1800);
+  });
+
   const line = $derived(status.data ? settingsStatus(status.data, new Date(), local.timeFormat) : '');
 
   async function change(next: Partial<ReflectionSettingsChange>) {
@@ -52,6 +68,10 @@
   }
 </script>
 
+<div
+  bind:this={card}
+  class="-mx-2 rounded-2xl px-2 pt-2 transition-colors duration-(--dur-fade) {lit ? 'bg-accent-soft' : ''}"
+>
 <SettingSection
   title="Reflections"
   description="A short account of each finished Day, Week and Month, and what comes next. Made on this device, with the Provider you choose."
@@ -88,6 +108,7 @@
     <p class="p-(--pad) font-content text-sm text-muted" aria-live="polite">{line}</p>
   {/if}
 </SettingSection>
+</div>
 
 <ModelPicker
   bind:open={pickerOpen}

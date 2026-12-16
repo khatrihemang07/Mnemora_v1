@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aiLinkPath } from './links';
+import { aiLinkPath, reflectionsSettingsPath } from './links';
 
 describe('aiLinkPath', () => {
   it('opens the Conversation a link names', () => {
@@ -14,5 +14,14 @@ describe('aiLinkPath', () => {
 
   it('opens the AI page for a link that names none', () => {
     expect(aiLinkPath(new URL('mnemora://ai'))).toBe('/ai');
+  });
+});
+
+describe('the link to the Reflections switch in Settings', () => {
+  it('names the AI section and the Reflections card', () => {
+    const url = new URL(reflectionsSettingsPath, 'http://x');
+    expect(url.pathname).toBe('/settings');
+    expect(url.searchParams.get('section')).toBe('module-ai');
+    expect(url.searchParams.get('focus')).toBe('reflections');
   });
 });

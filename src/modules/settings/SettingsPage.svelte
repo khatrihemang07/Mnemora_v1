@@ -10,6 +10,7 @@
   import Palette from '~icons/lucide/palette';
   import SlidersHorizontal from '~icons/lucide/sliders-horizontal';
   import { blockNavigation, usePageSlot } from '../../lib/router';
+  import { urlParam } from '../../lib/router/url-param';
   import { settingsQuery } from '../../lib/settings/queries';
   import { settingsDraft } from '../../lib/settings/store.svelte';
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
@@ -60,6 +61,15 @@
   const active = $derived(viewport.isPhone ? remembered : (remembered ?? 'appearance'));
   const View = $derived(allSections.find((s) => s.id === active)?.view);
   const moduleSection = $derived(moduleSections.find((s) => `module-${s.id}` === active));
+
+  // `/settings?section=‹id›` opens that section once (a link from another Module); an id not (yet) among the sections waits.
+  $effect(() => {
+    const wanted = urlParam.get('section');
+    if (wanted === null) return;
+    if (!sections.some((s) => s.id === wanted)) return;
+    settingsNav.section = wanted;
+    urlParam.delete('section', true);
+  });
 
   const slot = usePageSlot();
   $effect(() => {

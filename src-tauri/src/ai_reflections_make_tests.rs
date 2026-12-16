@@ -165,6 +165,49 @@ fn finished_days_with_something_in_them_are_reflected_on_oldest_first_and_the_re
 }
 
 #[test]
+fn the_making_status_counts_the_periods_made_and_those_still_due_in_the_round() {
+    let app = app();
+    let early = seed_entry(
+        &app,
+        "2026-12-14",
+        "Slept badly. Tomorrow I will call the dentist.",
+    );
+    let late = seed_entry(&app, "2026-12-15", "Dentist called, booked for Friday.");
+    let provider = scripted(vec![
+        Reply::text(&[&reply("A tired day.", json!([]), &[&early])]),
+        Reply::text(&[&reply("A lighter day.", json!([]), &[&late])]),
+    ]);
+    start(&app, &provider);
+    let events = events(&app);
+    try_now(&app);
+
+    let progress: Vec<(String, u32, u32)> = events
+        .try_iter()
+        .filter_map(|e| match e.status.state {
+            crate::ai_reflections::ReflectionState::Making {
+                start_date,
+                done,
+                total,
+                ..
+            } => Some((start_date, done, total)),
+            _ => None,
+        })
+        .collect();
+    // Seven Days are due (9 to 15 Dec; the quiet ones pass at once and still count): done counts
+    // those passed before the one being made, and total stays put.
+    assert_eq!(
+        progress.first(),
+        Some(&("2026-12-09".to_owned(), 0, 7)),
+        "{progress:?}"
+    );
+    assert!(
+        progress.contains(&("2026-12-15".to_owned(), 6, 7)),
+        "{progress:?}"
+    );
+    assert!(progress.iter().all(|(_, done, total)| done < total));
+}
+
+#[test]
 fn a_carried_intention_keeps_the_day_it_was_first_seen_whatever_the_model_says() {
     let app = app();
     let said = seed_entry(&app, "2026-12-13", "I will call the dentist.");

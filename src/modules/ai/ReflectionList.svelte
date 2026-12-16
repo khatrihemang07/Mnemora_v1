@@ -11,6 +11,11 @@
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
   import GroupLabel from '../../lib/ui/GroupLabel.svelte';
   import ListRow from '../../lib/ui/ListRow.svelte';
+  import LoaderCircle from '~icons/lucide/loader-circle';
+  import TextLink from '../../lib/ui/TextLink.svelte';
+  import { tryReflectionsNow } from './next-actions';
+  import { reflectionsBar, emptyDescription } from './reflection-text';
+  import { useLocalContext } from './reflections-local.svelte';
   import { listsSettled } from './reflection-lists';
   import { reflectionListOptions, reflectionStatusOptions } from './queries';
   import { KIND_GROUP_LABEL, KIND_ORDER, periodLabel } from './reflection-period';
@@ -27,6 +32,8 @@
   const week = createInfiniteQuery(() => reflectionListOptions('week'));
   const month = createInfiniteQuery(() => reflectionListOptions('month'));
   const status = createQuery(() => reflectionStatusOptions);
+  const local = useLocalContext();
+  const bar = $derived(reflectionsBar(status.data ?? null));
 
   const lists = { day, week, month };
   const itemsOf = (kind: ReflectionKind): Reflection[] =>
@@ -37,6 +44,23 @@
 </script>
 
 <div class="mx-auto flex w-full max-w-(--page-width) flex-col">
+  {#if bar}
+    <p class="mb-3 flex items-center gap-2 text-sm text-muted" role="status">
+      {#if bar.kind === 'making'}
+        <LoaderCircle class="size-4 shrink-0 motion-safe:animate-spin" aria-hidden="true" />
+      {/if}
+      <span>
+        {bar.text}
+        {#if bar.kind !== 'making'}
+          ·
+          <TextLink
+            class="font-semibold underline underline-offset-2"
+            onclick={() => void tryReflectionsNow(local.context())}>Try now</TextLink
+          >
+        {/if}
+      </span>
+    </p>
+  {/if}
   {#if failed}
     <ErrorBanner
       error={failed.error}
@@ -49,9 +73,7 @@
       icon={Sparkles}
       hue="--hue-ai"
       title="No Reflections yet"
-      description={status.data?.enabled
-        ? 'Each Day, Week and Month is reflected on once it ends. The first one appears here after the next day ends.'
-        : 'A Reflection is a short account of a finished Day, Week or Month, with what comes next. Turn them on in AI Settings.'}
+      description={emptyDescription(status.data ?? null)}
     >
       {#snippet action()}
         {#if status.data?.enabled !== true}

@@ -20,6 +20,7 @@
   import { IpcError, unwrap } from '../../lib/ipc/unwrap';
   import { usePageSlot } from '../../lib/router';
   import { urlParam } from '../../lib/router/url-param';
+  import { reflectionsSettingsPath } from './links';
   import { readCore } from '../../lib/settings/core';
   import { appInfoQuery, settingsQuery } from '../../lib/settings/queries';
   import { viewport } from '../../lib/viewport.svelte';
@@ -628,7 +629,7 @@
       {:else}
         <ReflectionList
           onopen={(kind, start) => urlParam.set('reflection', reflectionId(kind, start))}
-          onsettings={() => moduleContext.navigate('/settings')}
+          onsettings={() => moduleContext.navigate(reflectionsSettingsPath)}
         />
       {/if}
     </div>
