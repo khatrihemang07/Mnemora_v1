@@ -208,8 +208,10 @@ impl ToolHost for Toolbox<'_> {
 
     fn call(&mut self, name: &str, arguments: &str) -> Reply {
         let Some(tool) = self.tools.iter().find(|tool| tool.spec().name == name) else {
+            let offered: Vec<&str> = self.tools.iter().map(|t| t.spec().name).collect();
             return refused(format!(
-                "There is no Tool called {name}. Use one of the Tools offered."
+                "`{name}` is not a Tool, so nothing ran. The Tools are: {}. Call one of them by its exact name.",
+                offered.join(", ")
             ));
         };
         let spec = tool.spec();

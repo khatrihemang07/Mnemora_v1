@@ -74,3 +74,23 @@ Misses (items a person would want to act on that had no proposal): the Amazon pa
 - The suite is two repeats per ask on one Model; rates move by a run or two between identical rounds (16 vs 17 of 22), so differences of one or two are noise.
 - `done`/`reschedule`/`wont_do` proposals are not exercised by the life fixture (no Entry says a Task was done). A fixture Entry saying "finally returned the parcel" would test them.
 - The real Sandbox had no Provider row; the harness needs one in the DB it is pointed at (this run used a scratch base with the row added by hand).
+
+## Round 2: the false "No such tool available" claim (same day, after the Android recheck)
+
+**Root cause.** The string "No such tool available" is not in Mnemora: no crate, harness or UI text says it. It is in the Claude CLI binary (found with `grep -a` in `claude.app/Contents/MacOS/claude`), which is the Wrapper's backend for `claude-haiku` (`/v1/models`: `"backend": "claude"`). The Model sometimes tries to call `journal_update` or `todo_update` through the CLI's own tool channel instead of the JSON envelope; the CLI answers that call with "No such tool available: <name>", the Model reads it as a real failure, and its final envelope (`action finish`, `calls: []`) reports it. Mnemora never sees the attempt, so the saved Run holds only the earlier search and no error (the answer cites "the update tool returned No such tool available" while the Steps show one `todo_search`). Evidence: before the fix, `run-before` fails two asks (wont-letter r2, append-tooth r2) with exactly that quoted text; the other checks of the offered Tools were clean (all write Tools are in the envelope's Tool list, the prompt is far under 100,000 bytes, the Toolbox's own "unknown Tool" text reads "There is no Tool called ...").
+
+**Fix (three parts).**
+1. The loop (`crates/harness/src/agent.rs`) detects a final answer that says a Tool failed or is unavailable while no Tool result in the Run carried an error, and once per Run sends a correction instead of accepting it (the claim is not saved as an answer). For the envelope Providers the correction also says where a call goes ("send action tools with the call ... a call made any other way never runs"). A first version of the correction without that sentence did not work (below).
+2. The Toolbox's reply to an unknown name is now precise: "`x` is not a Tool, so nothing ran. The Tools are: ...".
+3. Tests (command layer, `src-tauri/src/ai_writes_tests.rs`): the claim is corrected once and the Run then calls the Tool; it is accepted when a result did return an error and when it is repeated; the wrapper gets the envelope wording; unknown names list the Tools.
+
+**Rates** (full `writes` suite, 11 asks x 2 repeats, same scratch DB, claude-haiku, one run each unless noted):
+
+| Round | Pass | Failures |
+|---|---|---|
+| before (code at the start of this round) | 20/22 | wont-letter r2, append-tooth r2: both quote "No such tool available" (raw/guard-before) |
+| correction without the envelope sentence, 2 runs | 20/22 and 21/22 | append-tooth r1 and r2 (the Model made the same claim again after the correction), move-letter r2 (raw/guard-after1, guard-after2) |
+| correction with the envelope sentence, 2 runs | 22/22 and 22/22 | none (raw/guard-after3, guard-after4) |
+| + "Do not mention this note", 1 run | 22/22 | none (raw/guard-after5) |
+
+Across the three runs with the envelope sentence, 0 of 66 answers claim a Tool error that no result carried (before: 2 of 22 in one run, and every earlier run had some). Some answers still say "my earlier reply was wrong" because the Model keeps what it wrote before the correction (one in each of the last two rounds). Two repeats per ask on one Model stays thin and rates moved by one or two between identical rounds before, but the failure being fixed is specific: it appeared in the before runs and the first-version runs, and in none of the last three.

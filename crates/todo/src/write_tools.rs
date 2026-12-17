@@ -348,7 +348,8 @@ impl Tool for Update {
 /// What an update has done so far, so a refusal part-way still reports it.
 #[derive(Default)]
 struct Edit {
-    text: bool,
+    /// What of the text changed: "Title", "Notes", or both.
+    text: Vec<&'static str>,
     when: bool,
     priority: bool,
     list: Option<String>,
@@ -380,7 +381,12 @@ impl Edit {
             }
             if title != before.title || notes != before.notes {
                 update_task(conn, id, title, &notes, &new_id())?;
-                self.text = true;
+                if title != before.title {
+                    self.text.push("Title");
+                }
+                if notes != before.notes {
+                    self.text.push("Notes");
+                }
             }
         }
         if let Some(priority) = args
@@ -466,7 +472,7 @@ impl Edit {
 
     /// The changes made, as one entry: the verb says what kind when it was only one thing.
     fn changes(&self, before: &Task, conn: &Connection) -> Vec<Made> {
-        let kinds = usize::from(self.text)
+        let kinds = usize::from(!self.text.is_empty())
             + usize::from(self.when)
             + usize::from(self.priority)
             + usize::from(self.list.is_some())
@@ -490,20 +496,20 @@ impl Edit {
 
     fn summary(&self, now: &Task) -> String {
         let mut parts = Vec::new();
-        if self.text {
-            parts.push("text".to_owned());
-        }
+        parts.extend(self.text.iter().map(|word| (*word).to_owned()));
         if self.when {
             parts.push(due_text(now));
         }
         if self.priority {
-            parts.push(format!("priority {}", now.priority));
+            parts.push(format!("Priority {}", now.priority));
         }
         if let Some(list) = &self.list {
             parts.push(format!("List {list}"));
         }
         if let Some(action) = self.action {
-            parts.push(action.replace('_', " "));
+            let mut words = action.replace('_', " ");
+            words[..1].make_ascii_uppercase();
+            parts.push(words);
         }
         parts.join(", ")
     }

@@ -203,6 +203,8 @@ fn the_todo_write_tools_create_change_close_and_delete_marked_as_the_ai() {
         verbs,
         ["created", "rescheduled", "done", "changed", "deleted"]
     );
+    // A notes edit says what changed in a word, not "text".
+    assert_eq!(changes[3]["detail"], "Notes");
     let created = changes[0]["id"].as_str().unwrap();
     let made = task_state(&app, created);
     assert_eq!(
@@ -571,4 +573,106 @@ fn an_ai_origin_syncs_with_the_change_it_marks() {
     c.sync_all();
     let theirs = log(&c[1], "todo_task", &id);
     assert_eq!(theirs[0].source.as_deref(), Some("ai:run/conv-1/q-1"));
+}
+
+#[test]
+fn an_answer_that_blames_a_tool_no_result_blames_is_sent_back_once() {
+    let app = TestApp::new();
+    let provider = native(vec![
+        // The claim a wrapped agent's Model makes when it was told a Tool "does not exist".
+        Reply::text(&["The tool that adds Tasks isn't available in this session."]),
+        Reply::calls(&[("todo_create", r#"{"title":"Call mum"}"#)]),
+        Reply::text(&["Added the Task."]),
+    ]);
+    install(&app, &provider);
+    let events = app.ai_events();
+    let started = run(&app, "Add a Task to call mum.");
+    assert_eq!(ended_outcome(&until_end(&events)), RunOutcome::Answered);
+
+    assert_eq!(provider.requests().len(), 3);
+    let corrected = format!("{:?}", provider.requests()[1].messages.last().unwrap());
+    assert!(
+        corrected.contains("No Tool returned an error"),
+        "{corrected}"
+    );
+    let saved = payloads(&app, started["conversation_id"].as_str().unwrap());
+    let answer = saved.last().unwrap();
+    assert_eq!(answer["text"], "Added the Task.");
+    assert_eq!(answer["changes"].as_array().unwrap().len(), 1);
+    // The false claim was never saved as an answer.
+    assert!(!saved.iter().any(|p| {
+        p["text"]
+            .as_str()
+            .is_some_and(|t| t.contains("isn't available"))
+    }));
+}
+
+#[test]
+fn the_claim_check_runs_once_and_never_when_a_tool_did_return_an_error() {
+    // Twice the same claim: the second is accepted, the Run does not loop on it.
+    let app = TestApp::new();
+    let provider = native(vec![
+        Reply::text(&["The update tool is unavailable."]),
+        Reply::text(&["The update tool is unavailable, sorry."]),
+    ]);
+    install(&app, &provider);
+    let events = app.ai_events();
+    run(&app, "Change my Task.");
+    assert_eq!(ended_outcome(&until_end(&events)), RunOutcome::Answered);
+    assert_eq!(provider.requests().len(), 2);
+
+    // A Tool result that did carry an error makes the same words true: no correction.
+    let app = TestApp::new();
+    let provider = native(vec![
+        Reply::calls(&[("todo_update", r#"{"id":"missing-id","title":"x"}"#)]),
+        Reply::text(&["The update call returned an error, so nothing changed."]),
+    ]);
+    install(&app, &provider);
+    let events = app.ai_events();
+    run(&app, "Change my Task.");
+    assert_eq!(ended_outcome(&until_end(&events)), RunOutcome::Answered);
+    assert_eq!(provider.requests().len(), 2);
+}
+
+#[test]
+fn an_unknown_tool_name_is_answered_with_the_tools_there_are() {
+    let app = TestApp::new();
+    let provider = native(vec![
+        Reply::calls(&[("functions.todo_createx", r#"{"title":"x"}"#)]),
+        Reply::text(&["Could not."]),
+    ]);
+    install(&app, &provider);
+    let events = app.ai_events();
+    let started = run(&app, "Add a Task x.");
+    until_end(&events);
+    let saved = payloads(&app, started["conversation_id"].as_str().unwrap());
+    let result = saved.iter().find(|p| p["kind"] == "tool_result").unwrap();
+    let text = result["result"].as_str().unwrap();
+    assert!(text.contains("is not a Tool"), "{text}");
+    assert!(text.contains("todo_create"), "{text}");
+    assert!(!text.to_lowercase().contains("unavailable"), "{text}");
+}
+
+#[test]
+fn a_wrapper_told_it_blamed_a_tool_wrongly_is_shown_where_a_call_goes() {
+    let app = TestApp::new();
+    let server = wrapper_playing(vec![
+        reply(finish(
+            "The tool that adds Tasks isn't available in this session.",
+            &[],
+        )),
+        reply(tools(&[("todo_create", r#"{"title":"Call mum"}"#)])),
+        reply(finish("I added the Task.", &[])),
+    ]);
+    let provider = add_wrapper(&app, &server.address());
+    let events = app.ai_events();
+    ask(&app, &provider, "Add a Task to call mum.");
+    assert_eq!(ended_outcome(&until_end(&events)), RunOutcome::Answered);
+
+    let requests = server.requests();
+    assert_eq!(requests.len(), 3);
+    let second: Value = serde_json::from_str(&requests[1].body).unwrap();
+    let last = second["messages"].as_array().unwrap().last().unwrap();
+    let text = last["content"].as_str().unwrap();
+    assert!(text.contains("action \"tools\""), "{text}");
 }
