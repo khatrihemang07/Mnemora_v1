@@ -300,6 +300,11 @@ impl Output {
         self
     }
 
+    /// A refusal that says what the Module's own error said.
+    pub fn refused(error: &crate::error::AppError) -> Self {
+        Self::error(&error.message)
+    }
+
     /// A refusal: the sentence says what is wrong, and no item is returned.
     pub fn error(message: &str) -> Self {
         Self {
@@ -334,6 +339,42 @@ pub struct Made {
     pub date: Option<String>,
 }
 
+impl Made {
+    /// A change to `id` of `entity`, in words the person recognises it by (`title`), with no
+    /// detail and no date yet.
+    pub fn new(
+        module: &'static str,
+        entity: &'static str,
+        id: &str,
+        verb: &'static str,
+        title: String,
+    ) -> Self {
+        Self {
+            module,
+            entity,
+            id: id.to_owned(),
+            verb,
+            title,
+            detail: None,
+            date: None,
+        }
+    }
+
+    /// With what changed, in a few words.
+    #[must_use]
+    pub fn detail(mut self, detail: Option<String>) -> Self {
+        self.detail = detail;
+        self
+    }
+
+    /// With the Page date of an Entry.
+    #[must_use]
+    pub fn on(mut self, date: &str) -> Self {
+        self.date = Some(date.to_owned());
+        self
+    }
+}
+
 /// A capability a Module offers the AI (ADR 0002 amendment). It reads through `run`, or, when
 /// `writes` is true, changes things through `write`.
 pub trait Tool: Send + Sync {
@@ -346,8 +387,11 @@ pub trait Tool: Send + Sync {
         false
     }
 
-    /// Runs a reading Tool on checked arguments. Never writes. A write Tool refuses here.
-    fn run(&self, conn: &Connection, args: &Args, cx: &ToolCx<'_>) -> Output;
+    /// Runs a reading Tool on checked arguments. Never writes. A write Tool does not implement
+    /// it: the default refuses.
+    fn run(&self, _conn: &Connection, _args: &Args, _cx: &ToolCx<'_>) -> Output {
+        Output::error("This Tool changes things and is not run as a read.")
+    }
 
     /// Runs a write Tool on checked arguments. It calls the Module's own service functions, so
     /// every change is recorded in the change log and syncs; the caller marks the log with where

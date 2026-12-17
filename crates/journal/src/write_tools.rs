@@ -5,7 +5,6 @@
 //! these Tools only act on what the person's question asked for (the system prompt says so).
 
 use mnemora_core::activity::text::preview;
-use mnemora_core::error::AppError;
 use mnemora_core::local_time;
 use mnemora_core::tool::{Args, Item, Kind, Made, Output, Param, Spec, Tool, ToolCx, cut};
 use mnemora_core::util::{new_id, now_ms};
@@ -84,10 +83,6 @@ pub(crate) fn all() -> Vec<Box<dyn Tool>> {
     vec![Box::new(Create), Box::new(Update), Box::new(Delete)]
 }
 
-fn refused(error: &AppError) -> Output {
-    Output::error(&error.message)
-}
-
 fn item(entry: &Entry) -> Item {
     Item {
         id: entry.id.clone(),
@@ -98,15 +93,15 @@ fn item(entry: &Entry) -> Item {
 }
 
 fn made(entry: &Entry, verb: &'static str, detail: Option<String>) -> Made {
-    Made {
-        module: MODULE_ID,
-        entity: ENTITY,
-        id: entry.id.clone(),
+    Made::new(
+        MODULE_ID,
+        ENTITY,
+        &entry.id,
         verb,
-        title: preview(&entry.body, PREVIEW_CHARS),
-        detail,
-        date: Some(entry.page_date.clone()),
-    }
+        preview(&entry.body, PREVIEW_CHARS),
+    )
+    .detail(detail)
+    .on(&entry.page_date)
 }
 
 /// The Entry as the Model reads it back after a change.
@@ -145,10 +140,6 @@ impl Tool for Create {
         true
     }
 
-    fn run(&self, _conn: &Connection, _args: &Args, _cx: &ToolCx<'_>) -> Output {
-        Output::error("This Tool changes things and is not run as a read.")
-    }
-
     fn write(&self, conn: &mut Connection, args: &Args, cx: &ToolCx<'_>) -> Output {
         let Some(text) = args.text("text") else {
             return Output::error("Missing parameter: text.");
@@ -168,7 +159,7 @@ impl Tool for Create {
                 let change = made(&entry, "created", Some(entry.page_date.clone()));
                 outcome(&entry, summary, vec![change])
             }
-            Err(error) => refused(&error),
+            Err(error) => Output::refused(&error),
         }
     }
 }
@@ -186,10 +177,6 @@ impl Tool for Update {
 
     fn writes(&self) -> bool {
         true
-    }
-
-    fn run(&self, _conn: &Connection, _args: &Args, _cx: &ToolCx<'_>) -> Output {
-        Output::error("This Tool changes things and is not run as a read.")
     }
 
     fn write(&self, conn: &mut Connection, args: &Args, _cx: &ToolCx<'_>) -> Output {
@@ -210,7 +197,7 @@ impl Tool for Update {
         let mut entry = match repo::get(conn, id) {
             Ok(Some(entry)) => entry,
             Ok(None) => return Output::error("That Entry no longer exists."),
-            Err(error) => return refused(&error),
+            Err(error) => return Output::refused(&error),
         };
         let mut changes = Vec::new();
         if replace.is_some() || append.is_some() {
@@ -231,7 +218,7 @@ impl Tool for Update {
                     changes.push(made(&updated, verb, None));
                     entry = updated;
                 }
-                Err(error) => return refused(&error).made(changes),
+                Err(error) => return Output::refused(&error).made(changes),
             }
         }
         if let Some(date) = page.filter(|date| *date != entry.page_date) {
@@ -240,7 +227,7 @@ impl Tool for Update {
                     changes.push(made(&moved, "moved", Some(format!("To {date}"))));
                     entry = moved;
                 }
-                Err(error) => return refused(&error).made(changes),
+                Err(error) => return Output::refused(&error).made(changes),
             }
         }
         if changes.is_empty() {
@@ -266,10 +253,6 @@ impl Tool for Delete {
         true
     }
 
-    fn run(&self, _conn: &Connection, _args: &Args, _cx: &ToolCx<'_>) -> Output {
-        Output::error("This Tool changes things and is not run as a read.")
-    }
-
     fn write(&self, conn: &mut Connection, args: &Args, _cx: &ToolCx<'_>) -> Output {
         let Some(id) = args.text("id") else {
             return Output::error("Missing parameter: id.");
@@ -277,7 +260,7 @@ impl Tool for Delete {
         let entry = match repo::get(conn, id) {
             Ok(Some(entry)) => entry,
             Ok(None) => return Output::error("That Entry no longer exists."),
-            Err(error) => return refused(&error),
+            Err(error) => return Output::refused(&error),
         };
         match service::delete_entry(conn, id) {
             Ok(()) => Output::ok(
@@ -286,7 +269,7 @@ impl Tool for Delete {
                 vec![item(&entry)],
             )
             .made(vec![made(&entry, "deleted", None)]),
-            Err(error) => refused(&error),
+            Err(error) => Output::refused(&error),
         }
     }
 }

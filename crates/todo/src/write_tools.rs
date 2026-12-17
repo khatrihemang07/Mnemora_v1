@@ -164,10 +164,6 @@ pub(crate) fn all() -> Vec<Box<dyn Tool>> {
     vec![Box::new(Create), Box::new(Update), Box::new(Delete)]
 }
 
-fn refused(error: &AppError) -> Output {
-    Output::error(&error.message)
-}
-
 /// The device's clock, from the calendar the Run was sent and the zone's offset now.
 fn local_now(cx: &ToolCx<'_>) -> LocalNow {
     let zone = &cx.calendar.time_zone;
@@ -225,15 +221,14 @@ fn state(conn: &Connection, task: &Task) -> Value {
 }
 
 fn made(task: &Task, verb: &'static str, detail: Option<String>) -> Made {
-    Made {
-        module: MODULE_ID,
-        entity: ENTITY,
-        id: task.id.clone(),
+    Made::new(
+        MODULE_ID,
+        ENTITY,
+        &task.id,
         verb,
-        title: cut(&task.title, 120).to_owned(),
-        detail,
-        date: None,
-    }
+        cut(&task.title, 120).to_owned(),
+    )
+    .detail(detail)
 }
 
 fn due_text(task: &Task) -> String {
@@ -257,10 +252,6 @@ impl Tool for Create {
 
     fn writes(&self) -> bool {
         true
-    }
-
-    fn run(&self, _conn: &Connection, _args: &Args, _cx: &ToolCx<'_>) -> Output {
-        Output::error("This Tool changes things and is not run as a read.")
     }
 
     fn write(&self, conn: &mut Connection, args: &Args, cx: &ToolCx<'_>) -> Output {
@@ -305,7 +296,7 @@ impl Tool for Create {
                 )
                 .made(vec![change])
             }
-            Err(error) => refused(&error),
+            Err(error) => Output::refused(&error),
         }
     }
 }
@@ -325,23 +316,19 @@ impl Tool for Update {
         true
     }
 
-    fn run(&self, _conn: &Connection, _args: &Args, _cx: &ToolCx<'_>) -> Output {
-        Output::error("This Tool changes things and is not run as a read.")
-    }
-
     fn write(&self, conn: &mut Connection, args: &Args, cx: &ToolCx<'_>) -> Output {
         let Some(id) = args.text("id") else {
             return Output::error("Missing parameter: id.");
         };
         let before = match task(conn, id) {
             Ok(before) => before,
-            Err(error) => return refused(&error),
+            Err(error) => return Output::refused(&error),
         };
         let mut edit = Edit::default();
         let outcome = edit.apply(conn, args, cx, &before);
         let changes = edit.changes(&before, conn);
         match outcome {
-            Err(error) => refused(&error).made(changes),
+            Err(error) => Output::refused(&error).made(changes),
             Ok(()) if changes.is_empty() => {
                 Output::error("Nothing changed. Send a field that differs from the Task.")
             }
@@ -352,7 +339,7 @@ impl Tool for Update {
                     vec![item(&now)],
                 )
                 .made(changes),
-                Err(error) => refused(&error).made(changes),
+                Err(error) => Output::refused(&error).made(changes),
             },
         }
     }
@@ -537,17 +524,13 @@ impl Tool for Delete {
         true
     }
 
-    fn run(&self, _conn: &Connection, _args: &Args, _cx: &ToolCx<'_>) -> Output {
-        Output::error("This Tool changes things and is not run as a read.")
-    }
-
     fn write(&self, conn: &mut Connection, args: &Args, _cx: &ToolCx<'_>) -> Output {
         let Some(id) = args.text("id") else {
             return Output::error("Missing parameter: id.");
         };
         let found = match task(conn, id) {
             Ok(found) => found,
-            Err(error) => return refused(&error),
+            Err(error) => return Output::refused(&error),
         };
         match delete_task(conn, id) {
             Ok(()) => Output::ok(
@@ -556,7 +539,7 @@ impl Tool for Delete {
                 vec![item(&found)],
             )
             .made(vec![made(&found, "deleted", None)]),
-            Err(error) => refused(&error),
+            Err(error) => Output::refused(&error),
         }
     }
 }
