@@ -615,3 +615,27 @@ fn undoing_a_notes_edit_by_the_ai_shows_as_a_row_of_its_own() {
         .unwrap();
     assert_eq!(undone, json!([{ "record": edit, "by": result["new_record"] }]));
 }
+
+#[test]
+fn a_row_that_has_been_undone_says_so_until_it_is_redone() {
+    let app = TestApp::new();
+    let id = seed_task(&app, "Book dentist", Some(FRI));
+    set_due(&app, &id, MON);
+    let change = nth_last(&app, "todo_task", &id, 0);
+    let undone_of = |app: &TestApp, record: &RecordRef| -> Vec<bool> {
+        rows_of(app, "todo", "task", &id)
+            .iter()
+            .filter(|r| r["record"] == json!(record))
+            .map(|r| r["undone"].as_bool().unwrap())
+            .collect()
+    };
+    assert_eq!(undone_of(&app, &change), [false]);
+
+    let result = undo(&app, &change).unwrap();
+    assert_eq!(undone_of(&app, &change), [true]);
+    let redo: RecordRef = serde_json::from_value(result["new_record"].clone()).unwrap();
+    assert_eq!(undone_of(&app, &redo), [false], "the Undo itself can be undone");
+
+    undo(&app, &redo).unwrap();
+    assert_eq!(undone_of(&app, &change), [false]);
+}

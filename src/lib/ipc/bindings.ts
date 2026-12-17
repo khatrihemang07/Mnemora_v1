@@ -831,6 +831,8 @@ export type ActivityRowView = {
 	record: RecordRef,
 	/**  Whether the row has an Undo: a content change of a Task or Entry, not the app's own. */
 	undoable: boolean,
+	/**  The change has been undone and not redone: its own Undo is no longer on offer. */
+	undone: boolean,
 	/**  For a row that is an Undo, the change it put back. */
 	undoes: RecordRef | null,
 	/**

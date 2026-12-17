@@ -740,7 +740,7 @@ fn a_handling_keeps_its_detail_and_every_target_and_an_old_one_still_reads() {
         ],
     );
     let applied = apply(&app, &key_of(&app, DAY, "Book dentist")).unwrap();
-    assert_eq!(applied["summary"], "Rescheduled");
+    assert_eq!(applied["summary"], "Rescheduled to Fri 30 Oct");
     let handled = get(&app, "day", DAY)["next"][0]["handled"].clone();
     assert_eq!(handled["targets"], applied["handled"]["targets"]);
     assert_eq!(handled["detail"], "Rescheduled to Fri");

@@ -84,7 +84,7 @@
           "item": 0,
           "act": { "kind": "proposal" },
           "expect": {
-            "summary": "Rescheduled",
+            "summary": "Rescheduled to Wed 28 Oct",
             "action": "proposal",
             "detail": "Rescheduled to Wed",
             "targets": 1,
@@ -150,7 +150,7 @@
           "item": 6,
           "act": { "kind": "proposal" },
           "expect": {
-            "summary": "Rescheduled",
+            "summary": "Rescheduled to Tue 3 Nov",
             "action": "proposal",
             "detail": "Rescheduled to Tue 3 Nov",
             "targets": 1,
@@ -217,7 +217,7 @@
           "item": 1,
           "act": { "kind": "reschedule", "task_id": "$t1", "date": "2026-10-28" },
           "expect": {
-            "summary": "Rescheduled",
+            "summary": "Rescheduled to Wed 28 Oct",
             "action": "reschedule",
             "detail": "Rescheduled to Wed",
             "targets": 1,

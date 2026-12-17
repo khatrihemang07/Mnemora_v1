@@ -263,15 +263,7 @@ export async function saveReply(
       item,
       { ...context, today: now.today },
       { kind: 'reply', entry_id: entry.id },
-      (done) =>
-        notifyAction(done.summary, 'Open', () =>
-          moduleContext.navigate(
-            routeForLink(
-              `mnemora://journal?date=${now.today}&entry=${encodeURIComponent(entry.id)}`,
-              modules,
-            ),
-          ),
-        ),
+      // The toast offers Undo like every other action; Open is on the handled line.
     );
     return acted !== null;
   } catch (error) {

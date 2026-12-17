@@ -145,6 +145,8 @@ pub struct ActivityRowView {
     pub record: RecordRef,
     /// Whether the row has an Undo: a content change of a Task or Entry, not the app's own.
     pub undoable: bool,
+    /// The change has been undone and not redone: its own Undo is no longer on offer.
+    pub undone: bool,
     /// For a row that is an Undo, the change it put back.
     pub undoes: Option<RecordRef>,
     /// For a row that is an Undo: the fields a later change had set, which it replaced (newest
@@ -217,6 +219,7 @@ fn view(activity: &Activity, row: &Row, devices: &Devices, this_device: &str) ->
         origin: row.origin.clone(),
         record: row.record.clone(),
         undoable: activity.undoable(row),
+        undone: false,
         undoes: (row.source == Some(Source::Undo))
             .then(|| row.origin.as_deref().and_then(changelog::undone_record))
             .flatten(),
@@ -319,7 +322,21 @@ pub fn timeline(
     let size = usize::try_from(req.limit.clamp(1, MAX_PAGE)).unwrap_or(1);
     let found = page(activity, conn, req.query, after.as_ref(), size)?;
     let mut days = days_of(activity, &found.rows, devices, this_device, req.zone);
+    // What stands undone is read from the log, in one pass over the page's items.
+    let offered: Vec<RecordRef> = days
+        .iter()
+        .flat_map(|d| &d.rows)
+        .filter(|r| r.undoable)
+        .map(|r| r.record.clone())
+        .collect();
+    let undone: std::collections::HashSet<RecordRef> = activity
+        .undone(conn, &offered)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|u| u.record)
+        .collect();
     for row in days.iter_mut().flat_map(|d| d.rows.iter_mut()) {
+        row.undone = undone.contains(&row.record);
         if row.undoes.is_some() {
             // A log that cannot be read for one row must not blank the page.
             row.clashes = activity.clashes_of(conn, &row.record).unwrap_or_default();

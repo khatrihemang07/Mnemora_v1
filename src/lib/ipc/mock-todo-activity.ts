@@ -287,6 +287,7 @@ export function taskTimeline(
     // The Todo mock keeps no before-values, so a Task made in the browser has no Undo.
     record: { device: device.id, seq: 0 },
     undoable: false,
+    undone: false,
     undoes: null,
     clashes: [],
     link: `mnemora://todo?view=all&task=${standing.item.id}`,

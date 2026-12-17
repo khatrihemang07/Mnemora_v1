@@ -168,8 +168,6 @@ interface Held extends ActivityRowView {
   /** Within one millisecond. */
   counter: number;
   seq: number;
-  /** The item's rows are about this record (for Undo). */
-  undone?: boolean;
 }
 
 /** One step of fixtures/activity-rules.json. */
@@ -245,8 +243,21 @@ export function dayStart(day: string, zone: string): number | null {
 const weekdayOf = (day: string): string =>
   ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(`${day}T00:00:00Z`).getUTCDay()] ?? '';
 
+/** Whether an Undo that has not itself been undone names `record` (Rust's `standing_undo`). */
+function standsUndone(rows: Held[], record: RecordRef): boolean {
+  return rows.some(
+    (r) =>
+      r.undoes?.device === record.device &&
+      r.undoes?.seq === record.seq &&
+      !standsUndone(rows, r.record),
+  );
+}
+
 function plain(rows: Held[]): ActivityRowView[] {
-  return rows.map(({ counter: _c, seq: _s, undone: _u, ...row }) => ({ ...row }));
+  return rows.map(({ counter: _c, seq: _s, ...row }) => ({
+    ...row,
+    undone: row.undoable && standsUndone(rows, row.record),
+  }));
 }
 
 /** The browser mock of the Activity page's commands. */
@@ -293,6 +304,7 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
       origin: null,
       record: { device, seq },
       undoable: false,
+      undone: false,
       undoes: null,
       clashes: [],
       link: null,

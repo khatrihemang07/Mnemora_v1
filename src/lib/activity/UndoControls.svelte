@@ -21,7 +21,7 @@
   const clashes = $derived(row.undoes ? row.clashes : []);
 </script>
 
-{#if row.undoable}
+{#if row.undoable && !row.undone}
   <span
     class="shrink-0 transition-opacity duration-(--dur) ease-out {always
       ? 'phone:[&_button]:size-11'

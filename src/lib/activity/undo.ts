@@ -45,9 +45,18 @@ export interface UndoOutcome {
 /** The label of the one button that keeps what an Undo replaced, in the toast and on the row. */
 export const USE_MINE = 'Use mine instead';
 
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A clash's value as the app reads it elsewhere: a day as "Wed 23 Dec", any other text as it is. */
+export function valueText(value: string): string {
+  if (!ISO_DAY.test(value)) return value;
+  const { d, part } = dateParts(value);
+  return `${part({ weekday: 'short' })} ${d} ${part({ month: 'short' })}`;
+}
+
 /** The later values an Undo replaced, compactly: "Due date Fri 20 Dec, Title Draft". */
 export const clashesText = (clashes: readonly Clash[]): string =>
-  clashes.map((c) => `${fieldName(c.field)} ${short(c.replaced)}`).join(', ');
+  clashes.map((c) => `${fieldName(c.field)} ${short(valueText(c.replaced))}`).join(', ');
 
 /** The part of a clash's text shown in a toast, kept short. */
 const short = (text: string, max = 24): string =>
@@ -61,7 +70,7 @@ const short = (text: string, max = 24): string =>
 export function undoOutcome(result: UndoResult, what: string): UndoOutcome {
   if (result.clashes.length > 0) {
     return {
-      message: `Undid · your later ${clashesText(result.clashes)} replaced`,
+      message: `Undid “${short(what, 40)}” · your later ${clashesText(result.clashes)} replaced`,
       action: {
         label: USE_MINE,
         kind: 'useInstead',

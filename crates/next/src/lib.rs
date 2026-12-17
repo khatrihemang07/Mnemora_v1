@@ -148,6 +148,14 @@ pub fn day_phrase(date: &str, today: &str) -> String {
     }
 }
 
+/// The toast after a reschedule names the day in full, as the rest of the app does.
+fn reschedule_summary(date: &str) -> String {
+    format!(
+        "Rescheduled to {}",
+        short_day(date).unwrap_or_else(|| date.to_owned())
+    )
+}
+
 /// What applying a Proposal did.
 struct Applied {
     summary: String,
@@ -216,28 +224,28 @@ fn apply_proposal(
                 TaskChange::Reschedule { date } => {
                     mnemora_todo::reschedule_to(conn, task_id, date, local)?;
                     (
-                        "Rescheduled",
+                        reschedule_summary(date),
                         format!("Rescheduled to {}", day_phrase(date, &local.today)),
                     )
                 }
                 TaskChange::WontDo => {
                     mnemora_todo::wont_do(conn, task_id, local)?;
                     (
-                        "Marked Won\u{2019}t do",
+                        "Marked Won\u{2019}t do".to_owned(),
                         "Marked Won\u{2019}t do".to_owned(),
                     )
                 }
                 TaskChange::Move { list } => {
                     let to = list_of(conn, list)?;
                     mnemora_todo::move_task(conn, task_id, to.as_deref())?;
-                    ("Moved", format!("Moved to {list}"))
+                    ("Moved".to_owned(), format!("Moved to {list}"))
                 }
                 TaskChange::AddStep { text } => {
                     mnemora_todo::add_checklist_step(conn, task_id, text, &new_id())?;
-                    ("Added a step", "Added a step".to_owned())
+                    ("Added a step".to_owned(), "Added a step".to_owned())
                 }
             };
-            Ok(applied(summary, phrase, vec![task_id.clone()]))
+            Ok(applied(&summary, phrase, vec![task_id.clone()]))
         }
         // The screen opens a Reply with the question; there is nothing to apply.
         Proposal::JournalPrompt { .. } => {
@@ -361,7 +369,7 @@ fn act_in(
             (&origin, mark),
             (
                 HandledAction::Reschedule,
-                "Rescheduled",
+                &reschedule_summary(date),
                 Some(format!("Rescheduled to {}", day_phrase(date, &local.today))),
             ),
             task_id,

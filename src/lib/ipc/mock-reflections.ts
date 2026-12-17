@@ -541,6 +541,12 @@ export function createReflectionsMock({
     return `${weekday} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
   }
 
+  /** A day in full for a toast, `Fri 18 Dec` (Rust's `short_day`). */
+  function fullDay(date: string): string {
+    const d = parseDay(date);
+    return `${WEEKDAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+  }
+
   /** The Reflection (or So far) an item is in, checked as Rust does. */
   function checkOrigin(from: NextRef): { kind: ReflectionKind; start: string; soFar: boolean } {
     const o = from.origin;
@@ -555,7 +561,7 @@ export function createReflectionsMock({
     switch (change.kind) {
       case 'reschedule':
         return {
-          summary: 'Rescheduled',
+          summary: `Rescheduled to ${fullDay(change.date)}`,
           phrase: `Rescheduled to ${dayPhrase(change.date, todayDate)}`,
           row: 'due',
         };
@@ -639,7 +645,7 @@ export function createReflectionsMock({
         break;
       case 'reschedule':
         if (!isDay(what.date)) throw aiError('validation', 'Not a valid date');
-        summary = 'Rescheduled';
+        summary = `Rescheduled to ${fullDay(what.date)}`;
         phrase = `Rescheduled to ${dayPhrase(what.date, local.today)}`;
         action = 'reschedule';
         targets = write([what.task_id], 'due', 'next', summary);

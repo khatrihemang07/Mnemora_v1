@@ -27,6 +27,14 @@ describe('fieldName', () => {
 });
 
 describe('undoOutcome', () => {
+  it('names the item and writes a day the way the app does', () => {
+    const out = undoOutcome(
+      result({ clashes: [{ field: 'due_date', replaced: '2026-12-23', put_back: '2026-12-18' }] }),
+      'Call dentist',
+    );
+    expect(out.message).toBe('Undid “Call dentist” · your later Due date Wed 23 Dec replaced');
+  });
+
   it('says Undid with Redo', () => {
     expect(undoOutcome(result(), 'Moved to Mon')).toEqual({
       message: 'Undid “Moved to Mon”',
@@ -39,7 +47,7 @@ describe('undoOutcome', () => {
       result({ clashes: [{ field: 'due_date', replaced: 'Wed', put_back: 'Mon' }] }),
       'Moved',
     );
-    expect(out.message).toBe('Undid · your later Due date Wed replaced');
+    expect(out.message).toBe('Undid “Moved” · your later Due date Wed replaced');
     expect(out.action).toEqual({
       label: 'Use mine instead',
       kind: 'useInstead',
@@ -57,7 +65,7 @@ describe('undoOutcome', () => {
       }),
       'x',
     );
-    expect(out.message).toBe('Undid · your later Due date Wed, Priority High replaced');
+    expect(out.message).toBe('Undid “x” · your later Due date Wed, Priority High replaced');
     expect(out.action).toEqual({
       label: 'Use mine instead',
       kind: 'useInstead',

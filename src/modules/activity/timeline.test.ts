@@ -35,6 +35,7 @@ const row = (key: string, at: number, id = 'a'): ActivityRowView => ({
   origin: null,
   record: { device: 'me', seq: 1 },
   undoable: false,
+  undone: false,
   undoes: null,
   clashes: [],
   link: null,

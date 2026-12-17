@@ -55,7 +55,7 @@
   let menuOpen = $state(false);
   let menuAnchor = $state.raw<MenuAnchor | null>(null);
   const actions = $derived.by((): MenuItem[] =>
-    row.undoable
+    row.undoable && !row.undone
       ? [
           {
             label: `Undo ${changeText(row)}`,
