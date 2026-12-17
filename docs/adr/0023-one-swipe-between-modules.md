@@ -14,6 +14,11 @@ The Mac has no wheel or trackpad navigation any more, over the sidebar or over T
 
 Upcoming's week strip is a `data-no-pager` region: a swipe that starts on it changes week, not Module (so "the Upcoming weeks are tap-only" above no longer holds; the earlier strip swipe was removed for the reasons given, and this one is the pager's own gesture on a smaller track). It reuses `createPagerGesture` from `src/lib/swipe.ts` with the strip's width: the same axis lock, commit at a third of the width or on a flick, release velocity and rubber band, with no previous week before this week and none past the last pickable day. The week follows the finger, then slides out and the next slides in; the click that ends a swipe is swallowed. Swipes anywhere else still change Module, a vertical start stays a native scroll, and the open month grid is also `data-no-pager`. The ‹ › buttons stay for the Mac. The history above is kept.
 
+
+## Amendment (2026-12-17): the Reflections page has two `data-no-pager` strips
+
+On the Reflections page ([ADR 0027](0027-reflections-page-and-backlog.md)) the sticky pager row at the top and, on the phone, the Day · Week · Month bar at the bottom are `data-no-pager` regions. A swipe on the pager row steps the date; a swipe on the bottom bar changes the kind, with the lit pill following the finger (the Todo View bar's pattern). Both reuse `createPagerGesture` from `src/lib/swipe.ts`. A swipe on the document still changes Module. On the Mac, a two-finger horizontal trackpad swipe steps the date on that page, once per gesture; the momentum that follows is ignored. The history above is kept.
+
 ## Consequences
 
 - The router no longer draws pages. sv-router renders stub pages (`RouterRoot`), and its `beforeLoad` fills a page cache (`page-cache.ts`); `PageView` draws the cached page inside a `PageSlot` (the page's own address, `active` flag and phone bar). This is what lets the pager hold two pages side by side, one instance each. It relies on sv-router 0.19.0 awaiting `beforeLoad` before it changes location; the version is pinned and a test covers the cache fill. If it ever stops holding, the fallback is to remount the page on commit.

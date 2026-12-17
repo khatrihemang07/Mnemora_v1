@@ -307,6 +307,24 @@ A preset sets Theme (Mnemora), Appearance, Opacity and Compact mode; nothing abo
 - **Toasts** are one line at the top under the status bar (5 s with Undo, 2 s without, swipe sideways). Delete closes the sheet and shows its toast alone at the bottom of the home screen, which stays usable.
 - **The Todo widget** redraws after every write, and a completion strikes its row as a tick there does, with the light haptic.
 
+## Reflections page
+
+Its own page in the AI Module (`/ai/reflections?kind=day&date=YYYY-MM-DD`, ADR 0027), with its own nav entry before AI. It opens on the Day kind at the last finished Day; kind and date live in the URL, and switching kind carries the date (Day 9 Dec, Week containing it, December). The kinds are Day, Week and Month (no Year).
+
+**Pager row**: `‹ Tue 15 Dec ›` where the label is a button that opens the picker, with a calendar `IconButton` beside it. Below it, one document as the Reflection view is today. A Week shows a strip of its seven Days and a Month a strip of its Weeks (a dot each: made, can be made, quiet); tapping one switches kind and date. A Day shows a small "Week of 14 Dec ›" link.
+
+**Desktop**: the kinds are a `SegmentedControl` (Day, Week, Month) beside the pager row; the picker is a `Popover`.
+
+**Phone**: a minimal header "Reflections" with ⋯, the pager row sticky under it (a `data-no-pager` strip: a swipe steps the date), and a Day · Week · Month bar at the bottom above the tab bar (the Todo View bar pattern; a `data-no-pager` strip whose swipe changes kind, the lit pill following the finger). The picker is a `Sheet`. A swipe on the document still changes Module (ADR 0023).
+
+**Picker**: the Day kind picks days, Week a week row, Month a twelve-month grid with year ‹ ›. A filled dot marks a kept Reflection, a hollow dot a period with records and none yet (picking it offers "Make a Reflection"), no mark a quiet one. Periods before the month of the earliest Entry or Task, and after the current one, are disabled. The footer reads "Make N missing in <month or year>"; more than 40 asks to confirm with the count (`Dialog`).
+
+**Making**: a past period with records and no Reflection shows "Make a Reflection"; a Week or Month first makes its missing parts, with progress ("Day 3 of 7…"). The current unfinished period shows "Reflect so far"; its result reads "So far · as of 14:20" with Refresh, has no Next and is gone when the app closes. A Reflection older than 35 days whose records changed shows "Records changed since this was made · Make again".
+
+**Backlog line**: a status line under the pager row while the Backlog works ("Making 4 of 36 · Nov 2026 · Pause · View") or has stopped ("Made 9 of 36 · stopped: <reason> · Try again"). View opens a `Popover` (desktop) or `Sheet` (phone) listing the queued periods with their state (made, making, waiting, failed), a remove button per row, Clear and Pause or Resume.
+
+**Keys** (desktop): R opens the page from anywhere (bare key; palette "Open Reflections…"); on the page ←/→ step the date, D/W/M switch kind, `.` jumps to the current period and `/` opens the picker. On the Mac a two-finger horizontal trackpad swipe steps the date, once per gesture, momentum ignored. T and G keep their app-wide meaning.
+
 ## Todo keyboard
 
 On desktop every Task row is a stop for the keyboard, the same idea as the Journal's R4. ↑ / ↓ move a focus ring between Tasks on whatever page is showing (the rows come from the DOM in reading order, so groups, "Completed today" and search results all work): the row gets the `ListRow` active look (a tint and a 1.5px accent outline with a soft halo), and its title takes real focus so Tab and screen readers agree (the title's own focus ring is turned off with `data-bare`). The keys are one pure reducer (`task-keymap.ts`, Vitest-tested), fed every key with a description of the scene; it decides, the page runs the action. Bare keys follow ADR 0011 (never in a field, editor or capture box, never with a menu, picker or Dialog open, never with ⌘ ⌃ ⌥ except ⌥↑↓, never a held-down repeat). T is both a row key and the bare key for Today; with the ring on a row the row key wins, since the shell's key listener runs before the page's (the bare key's `when` yields). Every row key (E, D, T, M, 1–4, ⇧Space, ⌥↑↓, Space, Enter, ⌫, Esc) acts on the ringed row only, never on the row under the pointer (ADR 0013). G then T, U, I, A or D goes to a view. G then Y is the shell's own chord (a bare key with `after: 'g'` in a manifest's `bareKeys`, matched by the shell for any key pressed within 1.5 seconds of the one before) and goes to Activity from anywhere; Todo's reducer lets the Y through unhandled. In the sheet ⌘↑ ⌘↓ and ⌘↵ are the sheet's own, even inside its editor.
