@@ -1,8 +1,9 @@
 <!--
   ReflectionPicker: chooses the period the Reflections page shows. The Day kind picks days on a
   Calendar, the Week kind whole week rows, the Month kind one of twelve months with ‹ › for the year.
-  A filled dot marks a kept Reflection, a ring a period with records and none yet, nothing a quiet
-  one. Periods before the month of the earliest record and after the current one are greyed out. The
+  A filled dot marks a kept Reflection, a ring a finished period with records and none yet, nothing
+  a quiet or unfinished one (a Week marks its whole row). The ‹ › arrows stop at the month of the
+  earliest record and at this month. Periods before the month of the earliest record and after the current one are greyed out. The
   footer, "Make 3 missing in December 2026", queues the finished periods that can be made into the
   Backlog (asking first when that is more than 40 requests); it is left out when there are none.
   A Popover on a desktop, a Sheet on a phone.
@@ -27,12 +28,14 @@
     footerLabel,
     markDates,
     missingPeriods,
-    needsConfirm,
     periodDisabled,
+    pickerMonths,
     requestEstimate,
     spanStarts,
+    weekRowDays,
   } from './reflection-marks';
   import { KIND_LABEL, periodEnd, periodStartOf } from './reflection-period';
+  import { QueueFlow } from './reflection-queue.svelte';
   import { useLocalContext } from './reflections-local.svelte';
 
   interface Props {
@@ -57,7 +60,6 @@
 
   let month = $state('1970-01');
   let year = $state(1970);
-  let confirming = $state(false);
   // Each opening starts on the period on show.
   $effect(() => {
     if (!open) return;
@@ -76,7 +78,15 @@
     enabled: open,
   }));
 
-  const marks = $derived(dates.data ? markDates(kind, dates.data) : null);
+  // Periods that are not over have no mark (they are not made yet); a Week is marked on its whole row.
+  const marks = $derived.by(() => {
+    if (!dates.data) return null;
+    const found = markDates(kind, dates.data, now);
+    return kind === 'week'
+      ? { kept: weekRowDays(found.kept), can: weekRowDays(found.can) }
+      : found;
+  });
+  const reach = $derived(pickerMonths(earliest, now));
   const anchorMonth = $derived(kind === 'month' ? `${year}-01` : month);
   const missing = $derived(
     dates.data
@@ -98,19 +108,18 @@
     onpick('month', first);
   }
 
-  async function queue() {
-    confirming = false;
-    const added = missing.length;
-    const ok = await addToBacklog(
+  const flow = new QueueFlow(
+    (periods) => addToBacklog(periods, local.context()),
+    (added) => {
+      open = false;
+      notify(`${added} added to the Backlog`);
+    },
+  );
+  const ask = () =>
+    void flow.ask(
       missing.map((periodStart) => ({ kind, start_date: periodStart })),
-      local.context(),
+      estimate,
     );
-    if (!ok) return;
-    open = false;
-    notify(`${added} added to the Backlog`);
-  }
-
-  const ask = () => (needsConfirm(estimate) ? (confirming = true) : void queue());
 </script>
 
 {#snippet body()}
@@ -125,6 +134,8 @@
         markedLabel="Reflection kept"
         hollowLabel="can be made"
         disabled={off}
+        minYear={Number(reach.min.slice(0, 4))}
+        maxYear={Number(reach.max.slice(0, 4))}
         hue="--hue-ai"
         onpick={pickMonth}
       />
@@ -141,6 +152,8 @@
         hollowLabel="can be made"
         weekStart={local.weekStart}
         disabled={(date) => off(periodStartOf(kind, date, local.weekStart))}
+        minMonth={reach.min}
+        maxMonth={reach.max}
         hue="--hue-ai"
         onpick={pickDay}
       />
@@ -169,14 +182,14 @@
 {/if}
 
 <Dialog
-  open={confirming}
-  title="Make {estimate} Reflections?"
-  description="This asks the Provider for about {estimate} Reflections, one after another in the background, including the Days and Weeks they are made from. You can pause or clear them from the Backlog."
+  open={flow.confirming}
+  title="Make {flow.estimate} Reflections?"
+  description="This asks the Provider for about {flow.estimate} Reflections, one after another in the background, including the Days and Weeks they are made from. You can pause or clear them from the Backlog."
   overSheet={viewport.isPhone}
-  onclose={() => (confirming = false)}
+  onclose={() => flow.cancel()}
 >
   {#snippet actions()}
-    <Button variant="secondary" onclick={() => (confirming = false)}>Cancel</Button>
-    <Button variant="primary" onclick={() => void queue()}>Make {estimate}</Button>
+    <Button variant="secondary" onclick={() => flow.cancel()}>Cancel</Button>
+    <Button variant="primary" onclick={() => void flow.confirm()}>Make {flow.estimate}</Button>
   {/snippet}
 </Dialog>

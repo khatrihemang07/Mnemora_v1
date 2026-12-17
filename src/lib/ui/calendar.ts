@@ -38,6 +38,20 @@ export function shiftMonth(month: string, delta: number): string {
   return `${pad(Math.floor(index / 12), 4)}-${pad((index % 12) + 1)}`;
 }
 
+/**
+ * Whether stepping `delta` months from `month` stays within `min`..`max` (`YYYY-MM`, either may be
+ * left open): a ‹ or › that would leave the range is disabled.
+ */
+export function canShiftMonth(
+  month: string,
+  delta: number,
+  min?: string | null,
+  max?: string | null,
+): boolean {
+  const next = shiftMonth(month, delta);
+  return (!min || next >= min) && (!max || next <= max);
+}
+
 /** Position of a weekday in a week: 0 is the first day of the week. */
 const weekdayIndex = (date: string, weekStart: WeekStart) =>
   (utc(date).getUTCDay() - (weekStart === 'sun' ? 0 : 1) + 7) % 7;

@@ -8,9 +8,11 @@ import {
   needsConfirm,
   periodDisabled,
   periodMark,
+  pickerMonths,
   requestEstimate,
   spanStarts,
   viewSpan,
+  weekRowDays,
 } from './reflection-marks';
 
 const NOW = { today: '2026-12-17', hour: 9, weekStart: 'mon' as const };
@@ -70,6 +72,60 @@ describe('the days a picker marks', () => {
       kept: new Set(['2026-12-07']),
       can: new Set(['2026-12-14']),
     });
+  });
+});
+
+describe('a period that is not over', () => {
+  const d = dates({
+    days: ['2026-12-16', '2026-12-17'],
+    weeks: ['2026-12-14'],
+    months: ['2026-12-01'],
+  });
+
+  it('has no can-make mark: it is open, whatever its records', () => {
+    expect(periodMark('day', '2026-12-17', d, NOW)).toBe('open');
+    expect(periodMark('week', '2026-12-14', d, NOW)).toBe('open');
+    expect(periodMark('month', '2026-12-01', d, NOW)).toBe('open');
+  });
+
+  it('a finished period with records still can be made', () => {
+    expect(periodMark('day', '2026-12-16', d, NOW)).toBe('can');
+  });
+
+  it('a kept Reflection keeps its mark', () => {
+    const kept = dates({ ...d, kept: [{ kind: 'day', start_date: '2026-12-17' }] });
+    expect(periodMark('day', '2026-12-17', kept, NOW)).toBe('kept');
+  });
+
+  it('is left out of the picker marks', () => {
+    expect(markDates('day', d, NOW).can).toEqual(new Set(['2026-12-16']));
+    expect(markDates('month', d, NOW).can).toEqual(new Set());
+  });
+});
+
+describe('a Week picker marks the whole row', () => {
+  it('spreads each Week start over its seven days', () => {
+    expect(weekRowDays(new Set(['2026-12-07']))).toEqual(
+      new Set([
+        '2026-12-07',
+        '2026-12-08',
+        '2026-12-09',
+        '2026-12-10',
+        '2026-12-11',
+        '2026-12-12',
+        '2026-12-13',
+      ]),
+    );
+  });
+});
+
+describe('where a pickers arrows stop', () => {
+  it('from the month of the earliest record to this month', () => {
+    expect(pickerMonths('2026-10-18', NOW)).toEqual({ min: '2026-10', max: '2026-12' });
+  });
+
+  it('with no record at all, this month only', () => {
+    expect(pickerMonths(null, NOW)).toEqual({ min: '2026-12', max: '2026-12' });
   });
 });
 

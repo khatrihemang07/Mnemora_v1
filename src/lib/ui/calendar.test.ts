@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addDays,
+  canShiftMonth,
   EMPTY_RANGE,
   inRange,
   monthGrid,
@@ -113,5 +114,24 @@ describe('range selection', () => {
     expect(inRange({ from: '2026-10-02', to: null }, '2026-10-02')).toBe(true);
     expect(inRange({ from: '2026-10-02', to: null }, '2026-10-03')).toBe(false);
     expect(inRange(EMPTY_RANGE, '2026-10-03')).toBe(false);
+  });
+});
+
+describe('canShiftMonth', () => {
+  it('stops at the bounds and not before', () => {
+    expect(canShiftMonth('2026-10', -1, '2026-10', '2026-12')).toBe(false);
+    expect(canShiftMonth('2026-11', -1, '2026-10', '2026-12')).toBe(true);
+    expect(canShiftMonth('2026-12', 1, '2026-10', '2026-12')).toBe(false);
+    expect(canShiftMonth('2026-11', 1, '2026-10', '2026-12')).toBe(true);
+  });
+
+  it('is open on a side with no bound', () => {
+    expect(canShiftMonth('2026-12', 1)).toBe(true);
+    expect(canShiftMonth('2000-01', -1, undefined, '2026-12')).toBe(true);
+  });
+
+  it('works across a year', () => {
+    expect(canShiftMonth('2027-01', -1, '2026-12', null)).toBe(true);
+    expect(canShiftMonth('2026-12', -1, '2026-12', null)).toBe(false);
   });
 });

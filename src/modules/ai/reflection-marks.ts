@@ -10,8 +10,11 @@ import {
   weeksOfMonth,
 } from './reflection-period';
 
-/** What a period has: a kept Reflection, records and none yet, or nothing to read. */
-export type Mark = 'kept' | 'can' | 'quiet';
+/**
+ * What a period has: a kept Reflection, records and none yet (`can`), records in a period that is
+ * not over (`open`: it gets its Reflection when it ends, so it is not marked), or nothing to read.
+ */
+export type Mark = 'kept' | 'can' | 'open' | 'quiet';
 
 /** More requests than this are confirmed before the Backlog takes them. */
 export const CONFIRM_ABOVE = 40;
@@ -22,20 +25,42 @@ const isKept = (kind: ReflectionKind, start: string, dates: ReflectionDates): bo
 const withRecords = (kind: ReflectionKind, dates: ReflectionDates): readonly string[] =>
   kind === 'day' ? dates.days : kind === 'week' ? dates.weeks : dates.months;
 
-/** The mark of one period. */
-export function periodMark(kind: ReflectionKind, start: string, dates: ReflectionDates): Mark {
+/**
+ * The mark of one period. Given `now`, a period that is not over and has no Reflection is `open`,
+ * not `can`: it is not counted in Make missing and cannot be made yet.
+ */
+export function periodMark(
+  kind: ReflectionKind,
+  start: string,
+  dates: ReflectionDates,
+  now?: ViewNow,
+): Mark {
   if (isKept(kind, start, dates)) return 'kept';
-  return withRecords(kind, dates).includes(start) ? 'can' : 'quiet';
+  if (!withRecords(kind, dates).includes(start)) return 'quiet';
+  return now && !isFinished(kind, start, now.today, now.hour) ? 'open' : 'can';
 }
 
-/** The first days of the periods of `kind` that are kept and those that can be made, for the picker's dots. */
+/**
+ * The first days of the periods of `kind` that are kept and those that can be made, for the picker's
+ * dots. Given `now`, a period that is not over is in neither.
+ */
 export function markDates(
   kind: ReflectionKind,
   dates: ReflectionDates,
+  now?: ViewNow,
 ): { kept: Set<string>; can: Set<string> } {
   const kept = new Set(dates.kept.filter((p) => p.kind === kind).map((p) => p.start_date));
-  const can = new Set(withRecords(kind, dates).filter((start) => !kept.has(start)));
+  const can = new Set(
+    withRecords(kind, dates).filter(
+      (start) => !kept.has(start) && (!now || isFinished(kind, start, now.today, now.hour)),
+    ),
+  );
   return { kept, can };
+}
+
+/** Every day of the Weeks that start on `starts`: a Week picker marks its whole row, not one cell. */
+export function weekRowDays(starts: ReadonlySet<string>): Set<string> {
+  return new Set([...starts].flatMap((start) => daysOfWeek(start)));
 }
 
 /**
@@ -151,4 +176,10 @@ export function periodDisabled(
 ): boolean {
   const floor = `${(earliest ?? now.today).slice(0, 7)}-01`;
   return periodEnd(kind, start) < floor || start > periodStartOf(kind, now.today, now.weekStart);
+}
+
+/** The first and last month (`YYYY-MM`) a picker's arrows reach: the earliest record's (this month with none) to this month. */
+export function pickerMonths(earliest: string | null, now: ViewNow): { min: string; max: string } {
+  const max = now.today.slice(0, 7);
+  return { min: (earliest ?? now.today).slice(0, 7), max };
 }

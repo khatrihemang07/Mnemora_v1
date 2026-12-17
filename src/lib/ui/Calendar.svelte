@@ -1,7 +1,7 @@
 <!--
   Calendar: a month grid for picking a date. Dots mark days (`marked`), a ring marks today, `selected`
   is filled and a `range` tints its days; `disabled` greys days out. The title opens a month and year
-  picker; ‹ › step months; an optional Today button jumps back. `hollow` days get a ring instead of a
+  picker; ‹ › step months (within `minMonth`..`maxMonth` when given); an optional Today button jumps back. `hollow` days get a ring instead of a
   dot (a second kind of mark), and `rows` makes each week a single target: hovering tints the whole
   row, and the range of the picked week is shown with `range`. Keyboard: arrows move within the grid
   (PageUp/PageDown change month, Home/End the week's ends), Enter or Space picks. The week starts on
@@ -15,6 +15,7 @@
   import ChevronRight from '~icons/lucide/chevron-right';
   import Button from './Button.svelte';
   import {
+    canShiftMonth,
     type DateRange,
     inRange,
     monthGrid,
@@ -42,6 +43,9 @@
     rows?: boolean;
     weekStart: WeekStart;
     disabled?: (date: string) => boolean;
+    /** The first and last month the arrows reach, `YYYY-MM`; an arrow that would leave them is disabled. */
+    minMonth?: string | null;
+    maxMonth?: string | null;
     range?: DateRange;
     showToday?: boolean;
     hue?: string;
@@ -61,6 +65,8 @@
     rows = false,
     weekStart,
     disabled,
+    minMonth = null,
+    maxMonth = null,
     range,
     showToday = false,
     hue,
@@ -158,12 +164,14 @@
         icon={ChevronLeft}
         label="Previous month"
         size="sm"
+        disabled={!canShiftMonth(month, -1, minMonth, maxMonth)}
         onclick={() => (month = shiftMonth(month, -1))}
       />
       <IconButton
         icon={ChevronRight}
         label="Next month"
         size="sm"
+        disabled={!canShiftMonth(month, 1, minMonth, maxMonth)}
         onclick={() => (month = shiftMonth(month, 1))}
       />
     {:else}
@@ -180,9 +188,16 @@
         icon={ChevronLeft}
         label="Previous year"
         size="sm"
+        disabled={minMonth !== null && pickerYear - 1 < parseYmd(minMonth)[0]}
         onclick={() => (pickerYear -= 1)}
       />
-      <IconButton icon={ChevronRight} label="Next year" size="sm" onclick={() => (pickerYear += 1)} />
+      <IconButton
+        icon={ChevronRight}
+        label="Next year"
+        size="sm"
+        disabled={maxMonth !== null && pickerYear + 1 > parseYmd(maxMonth)[0]}
+        onclick={() => (pickerYear += 1)}
+      />
     {/if}
   </div>
 

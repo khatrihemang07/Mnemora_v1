@@ -1,7 +1,7 @@
 <!--
   MonthGrid: the twelve months of one year for picking a month, with ‹ › to change the year. `year`
   is bindable. Months are `YYYY-MM-01` dates: `selected` is filled, `marked` months get a dot and
-  `hollow` ones a ring, `disabled` greys one out and the current month wears a ring. `hue` is a Module
+  `hollow` ones a ring, `disabled` greys one out, `minYear`/`maxYear` stop the ‹ › and the current month wears a ring. `hue` is a Module
   hue token name for the ring and dots; the brand accent by default.
 -->
 <script lang="ts">
@@ -20,6 +20,9 @@
     markedLabel?: string;
     hollowLabel?: string;
     disabled?: (month: string) => boolean;
+    /** The first and last year the ‹ › reach; an arrow that would leave them is disabled. */
+    minYear?: number | null;
+    maxYear?: number | null;
     hue?: string;
     onpick: (month: string) => void;
     class?: string;
@@ -33,6 +36,8 @@
     markedLabel = '',
     hollowLabel = '',
     disabled,
+    minYear = null,
+    maxYear = null,
     hue,
     onpick,
     class: cls = '',
@@ -53,8 +58,20 @@
       style="font-weight: var(--display-weight)"
       aria-live="polite">{year}</span
     >
-    <IconButton icon={ChevronLeft} label="Previous year" size="sm" onclick={() => (year -= 1)} />
-    <IconButton icon={ChevronRight} label="Next year" size="sm" onclick={() => (year += 1)} />
+    <IconButton
+      icon={ChevronLeft}
+      label="Previous year"
+      size="sm"
+      disabled={minYear !== null && year - 1 < minYear}
+      onclick={() => (year -= 1)}
+    />
+    <IconButton
+      icon={ChevronRight}
+      label="Next year"
+      size="sm"
+      disabled={maxYear !== null && year + 1 > maxYear}
+      onclick={() => (year += 1)}
+    />
   </div>
   <div class="grid grid-cols-3 gap-1.5">
     {#each NAMES as name, i (name)}
