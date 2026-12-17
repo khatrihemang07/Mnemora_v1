@@ -1,9 +1,10 @@
 import type { RoutePath } from '../../lib/router';
+import { parseReflectionId } from './reflection-period';
 
 /**
  * Where a link goes: `mnemora://ai?conversation=‹id›` the AI page with that Conversation shown,
- * `mnemora://ai?reflection=‹id›` the Reflections tab with that Reflection open. A link with neither
- * opens the AI page.
+ * `mnemora://ai?reflection=‹id›` the Reflections page on that Reflection's kind and date. A link
+ * with neither opens the AI page.
  */
 export function aiLinkPath(url: URL): RoutePath {
   const conversation = url.searchParams.get('conversation');
@@ -18,7 +19,8 @@ export function aiLinkPath(url: URL): RoutePath {
  */
 export const reflectionsSettingsPath: RoutePath = '/settings?section=module-ai&focus=reflections';
 
-/** The AI page on its Reflections tab with one Reflection open (`/ai?tab=reflections&reflection=‹id›`). */
+/** The Reflections page on one Reflection (`/ai/reflections?kind=day&date=2026-12-15`); on its own for an id that is not one. */
 export function reflectionPath(id: string): RoutePath {
-  return `/ai?tab=reflections&reflection=${encodeURIComponent(id)}`;
+  const period = parseReflectionId(id);
+  return period ? `/ai/reflections?kind=${period.kind}&date=${period.start}` : '/ai/reflections';
 }

@@ -23,7 +23,7 @@ export const aiManifest: ModuleManifest = {
     { path: '/ai', component: () => import('./AiPage.svelte') },
     { path: '/ai/reflections', component: () => import('./ReflectionsPage.svelte') },
   ],
-  resumeParams: ['conversation', 'tab', 'reflection'],
+  resumeParams: ['conversation'],
   nav: { order: 40 },
   // Reflections is a page of this Module and its own stop in the nav, just before AI.
   extraNav: [
@@ -37,7 +37,7 @@ export const aiManifest: ModuleManifest = {
     },
   ],
   defaultEnabled: false,
-  // A row of Activity opens its Conversation (mnemora://ai?conversation=‹id›) or Reflection (?reflection=‹id›).
+  // A row of Activity opens its Conversation (mnemora://ai?conversation=‹id›) or Reflection (?reflection=‹id›, which opens the Reflections page).
   openLink: (url) => aiLinkPath(url),
   // Next, right after the greeting; ReflectionsHost keeps the Reflections loop running while AI is on.
   homeCard: () => import('./HomeCard.svelte'),
