@@ -190,6 +190,15 @@ export function resolveView(
   return { kind, start: start > current ? current : start };
 }
 
+/** Whether the address already says exactly the view it resolves to (kind and first day both there and right). */
+export function spellsView(
+  kindParam: string | null,
+  dateParam: string | null,
+  view: { kind: ReflectionKind; start: string },
+): boolean {
+  return kindParam === view.kind && dateParam === view.start;
+}
+
 /**
  * Whether the pager may go back: the period before must reach into the month of the earliest
  * record. Nothing to read at all (`earliest` null) leaves nowhere to go.

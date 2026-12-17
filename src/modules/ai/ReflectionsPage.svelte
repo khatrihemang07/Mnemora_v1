@@ -53,6 +53,7 @@
     periodLabel,
     periodStartOf,
     resolveView,
+    spellsView,
     stepPeriod,
     weekdayOf,
     weekOfLabel,
@@ -97,7 +98,7 @@
         start: day,
         top: weekdayOf(day),
         bottom: String(Number(day.slice(8))),
-        mark: dates.data ? periodMark('day', day, dates.data) : null,
+        mark: dates.data ? periodMark('day', day, dates.data, now) : null,
       }));
     }
     if (kind === 'month') {
@@ -106,7 +107,7 @@
         start: week,
         top: 'Week',
         bottom: periodLabel('week', week),
-        mark: dates.data ? periodMark('week', week, dates.data) : null,
+        mark: dates.data ? periodMark('week', week, dates.data, now) : null,
       }));
     }
     return [];
@@ -117,6 +118,12 @@
   function go(to: ReflectionKind, from: string) {
     void router.navigate(`/ai/reflections?kind=${to}&date=${from}`, { replace: true, instant: true });
   }
+
+  // The landing address (bare, or with a date that snaps) is rewritten to the view it shows, in
+  // place: no history step, so Back still leaves the page and a copied link names the view.
+  $effect(() => {
+    if (slot.active && !spellsView(slot.param('kind'), slot.param('date'), view)) go(kind, start);
+  });
 
   const step = (direction: -1 | 1) => go(kind, stepPeriod(kind, start, direction));
   /** A new kind carries the date (`carryPeriod`: a Week counts as in its owner Month). */
@@ -241,6 +248,8 @@
     />
   </div>
 
+  <ReflectionBacklog />
+
   <div class="min-h-0 flex-1 overflow-y-auto px-(--pad) pt-2 pb-10">
     <div class="mx-auto flex w-full max-w-(--page-width) flex-col gap-4">
       {#if off}
@@ -263,7 +272,6 @@
           {/if}
         </p>
       {/if}
-      <ReflectionBacklog />
       {#if parts.length > 0}
         <ReflectionParts {parts} label={partsLabel} onopen={go} />
       {:else if kind === 'day'}

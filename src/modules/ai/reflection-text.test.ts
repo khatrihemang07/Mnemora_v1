@@ -16,6 +16,7 @@ import {
   reflectionMarkdown,
   reflectionsBar,
   settingsStatus,
+  smallPrint,
   soFarLabel,
   updatedLabel,
 } from './reflection-text';
@@ -438,5 +439,32 @@ describe('the lines of the page', () => {
   it('a quiet period says so by its kind', () => {
     expect(quietLine('day')).toBe('Nothing was written or done in this Day.');
     expect(quietLine('month')).toBe('Nothing was written or done in this Month.');
+  });
+});
+
+describe('smallPrint', () => {
+  it('joins what is there with spaces around every dot', () => {
+    expect(
+      smallPrint({
+        working: 'Reflecting again…',
+        when: 'So far · as of 13:54',
+        model: 'claude-haiku',
+        provider: 'Local AI Wrapper',
+      }),
+    ).toBe('Reflecting again… · So far · as of 13:54 · claude-haiku · Local AI Wrapper');
+  });
+
+  it('leaves out what is none', () => {
+    expect(
+      smallPrint({
+        working: null,
+        when: null,
+        model: 'claude-haiku',
+        provider: 'Local AI Wrapper',
+      }),
+    ).toBe('claude-haiku · Local AI Wrapper');
+    expect(smallPrint({ working: null, when: 'Updated Thu', model: 'm', provider: 'p' })).toBe(
+      'Updated Thu · m · p',
+    );
   });
 });

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   canStepBack,
-  carryPeriod,
   canStepForward,
+  carryPeriod,
   daysOfWeek,
   isFinished,
   lastFinishedDay,
@@ -12,6 +12,7 @@ import {
   periodStartOf,
   reflectionId,
   resolveView,
+  spellsView,
   stepPeriod,
   weekOfLabel,
   weeksOfMonth,
@@ -180,6 +181,20 @@ describe('the view the URL asks for', () => {
   it('never goes past the current period', () => {
     expect(resolveView('day', '2027-01-05', now)).toEqual({ kind: 'day', start: '2026-12-17' });
     expect(resolveView('month', '2027-03-01', now)).toEqual({ kind: 'month', start: '2026-12-01' });
+  });
+});
+
+describe('an address that spells its view', () => {
+  const view = { kind: 'day' as const, start: '2026-12-16' };
+
+  it('is one with both parts right', () => {
+    expect(spellsView('day', '2026-12-16', view)).toBe(true);
+  });
+
+  it('is not one when the landing address has no parts, or a date that snaps', () => {
+    expect(spellsView(null, null, view)).toBe(false);
+    expect(spellsView('day', null, view)).toBe(false);
+    expect(spellsView('week', '2026-12-16', { kind: 'week', start: '2026-12-14' })).toBe(false);
   });
 });
 

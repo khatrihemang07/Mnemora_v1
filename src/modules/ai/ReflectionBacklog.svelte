@@ -1,8 +1,9 @@
 <!--
   ReflectionBacklog: the Backlog's status line under the pager ("Making 4 of 36 · Nov 2026 · Pause ·
   View") and the list View opens: a Popover on a desktop, a Sheet on a phone, with the queued periods
-  in order and their state, a remove button on each, Clear, and Pause or Resume. Nothing is drawn
-  while nothing is queued. The Reflections event keeps the status and the list current.
+  in order and their state, a remove button on each, Clear, and Pause or Resume (pinned under the
+  list: the Sheet's footer on a phone). The line has no height while nothing is queued, and opens
+  smoothly. The Reflections event keeps the status and the list current.
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
@@ -49,6 +50,21 @@
   }
 </script>
 
+{#snippet actions()}
+  <div class="flex items-center justify-between gap-2 px-1 pt-1">
+    <Button variant="ghost" size="sm" disabled={items.length === 0} onclick={() => void clearBacklog()}>
+      Clear
+    </Button>
+    <Button
+      variant="secondary"
+      size="sm"
+      onclick={() => void (paused ? resumeBacklog() : pauseBacklog())}
+    >
+      {paused ? 'Resume' : 'Pause'}
+    </Button>
+  </div>
+{/snippet}
+
 {#snippet rows()}
   <div class="flex min-h-0 flex-col gap-2">
     {#if items.length === 0}
@@ -85,48 +101,49 @@
         {/each}
       </ul>
     {/if}
-    <div class="flex items-center justify-between gap-2 px-1 pt-1">
-      <Button variant="ghost" size="sm" disabled={items.length === 0} onclick={() => void clearBacklog()}>
-        Clear
-      </Button>
-      <Button
-        variant="secondary"
-        size="sm"
-        onclick={() => void (paused ? resumeBacklog() : pauseBacklog())}
-      >
-        {paused ? 'Resume' : 'Pause'}
-      </Button>
-    </div>
   </div>
 {/snippet}
 
-{#if line}
-  <p
-    bind:this={box}
-    class="flex flex-wrap items-center justify-center gap-x-1.5 text-sm text-muted"
-    role="status"
-  >
-    {#if line.action === 'pause'}
-      <LoaderCircle class="size-3.5 shrink-0 motion-safe:animate-spin" aria-hidden="true" />
+<!-- The line lives outside the scrolling document and opens and closes smoothly, so the text under it does not jump. -->
+<div
+  class="grid shrink-0 px-(--pad) transition-[grid-template-rows] duration-(--dur) ease-out motion-reduce:transition-none {line
+    ? 'grid-rows-[1fr]'
+    : 'grid-rows-[0fr]'}"
+>
+  <div class="min-h-0 overflow-hidden">
+    {#if line}
+      <p
+        bind:this={box}
+        class="flex flex-wrap items-center justify-center gap-x-1.5 pb-2 text-sm text-muted"
+        role="status"
+      >
+        {#if line.action === 'pause'}
+          <LoaderCircle class="size-3.5 shrink-0 motion-safe:animate-spin" aria-hidden="true" />
+        {/if}
+        <span>{line.text}</span>
+        <span aria-hidden="true">·</span>
+        <TextLink class="font-semibold underline underline-offset-2" onclick={act}
+          >{line.action === 'pause' ? 'Pause' : line.action === 'resume' ? 'Resume' : 'Try again'}</TextLink
+        >
+        <span aria-hidden="true">·</span>
+        <TextLink class="font-semibold underline underline-offset-2" onclick={() => (open = true)}
+          >View</TextLink
+        >
+      </p>
     {/if}
-    <span>{line.text}</span>
-    <span aria-hidden="true">·</span>
-    <TextLink class="font-semibold underline underline-offset-2" onclick={act}
-      >{line.action === 'pause' ? 'Pause' : line.action === 'resume' ? 'Resume' : 'Try again'}</TextLink
-    >
-    <span aria-hidden="true">·</span>
-    <TextLink class="font-semibold underline underline-offset-2" onclick={() => (open = true)}
-      >View</TextLink
-    >
-  </p>
-{/if}
+  </div>
+</div>
 
 {#if viewport.isPhone}
-  <Sheet {open} title="Backlog" onclose={() => (open = false)}>
+  <!-- Clear and Pause are the sheet's footer: pinned, while the list scrolls above them. -->
+  <Sheet {open} title="Backlog" onclose={() => (open = false)} footer={actions}>
     {@render rows()}
   </Sheet>
 {:else}
   <Popover bind:open anchor={box} label="Backlog" align="center" capHeight>
-    <div class="flex min-h-0 w-80 flex-col p-1">{@render rows()}</div>
+    <div class="flex min-h-0 w-80 flex-col p-1">
+      {@render rows()}
+      {@render actions()}
+    </div>
   </Popover>
 {/if}

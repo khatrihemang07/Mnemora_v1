@@ -40,6 +40,7 @@
     cascadeProgress,
     quietLine,
     reflectionMarkdown,
+    smallPrint,
     soFarLabel,
     STALE_LINE,
     updatedLabel,
@@ -196,9 +197,12 @@
     {/if}
     <Sources sources={read.sources} />
     <p class="text-xs text-muted">
-      {#if working}{progress ?? 'Reflecting again…'} · {/if}{#if when}{when} · {/if}{read.model} · {read.provider_name}{#if isSoFar}
-        ·
-        <TextLink
+      {smallPrint({
+        working: working ? (progress ?? 'Reflecting again…') : null,
+        when,
+        model: read.model,
+        provider: read.provider_name,
+      })}{#if isSoFar}{' · '}<TextLink
           class="font-semibold underline underline-offset-2"
           disabled={working}
           onclick={() => void reflectSoFar()}>Refresh</TextLink

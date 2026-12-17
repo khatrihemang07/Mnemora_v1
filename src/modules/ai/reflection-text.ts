@@ -236,3 +236,16 @@ export const quietLine = (kind: ReflectionKind): string =>
 
 /** The flag on an old Reflection whose records changed. */
 export const STALE_LINE = 'Records changed since this was made';
+
+/** The small print under a Reflection: what is happening, when it was made, Model and Provider, joined by " · ". */
+export function smallPrint(parts: {
+  /** What is being made right now ("Making Day 2 of 6…"); none when nothing is. */
+  working: string | null;
+  when: string | null;
+  model: string;
+  provider: string;
+}): string {
+  return [parts.working, parts.when, parts.model, parts.provider]
+    .filter((part): part is string => part !== null && part !== '')
+    .join(' · ');
+}
