@@ -164,6 +164,7 @@
         icon={ChevronLeft}
         label="Previous month"
         size="sm"
+        class="phone:relative phone:before:absolute phone:before:-inset-2 phone:before:content-['']"
         disabled={!canShiftMonth(month, -1, minMonth, maxMonth)}
         onclick={() => (month = shiftMonth(month, -1))}
       />
@@ -171,6 +172,7 @@
         icon={ChevronRight}
         label="Next month"
         size="sm"
+        class="phone:relative phone:before:absolute phone:before:-inset-2 phone:before:content-['']"
         disabled={!canShiftMonth(month, 1, minMonth, maxMonth)}
         onclick={() => (month = shiftMonth(month, 1))}
       />
@@ -188,6 +190,7 @@
         icon={ChevronLeft}
         label="Previous year"
         size="sm"
+        class="phone:relative phone:before:absolute phone:before:-inset-2 phone:before:content-['']"
         disabled={minMonth !== null && pickerYear - 1 < parseYmd(minMonth)[0]}
         onclick={() => (pickerYear -= 1)}
       />
@@ -195,6 +198,7 @@
         icon={ChevronRight}
         label="Next year"
         size="sm"
+        class="phone:relative phone:before:absolute phone:before:-inset-2 phone:before:content-['']"
         disabled={maxMonth !== null && pickerYear + 1 > parseYmd(maxMonth)[0]}
         onclick={() => (pickerYear += 1)}
       />

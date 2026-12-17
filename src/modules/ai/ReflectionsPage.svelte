@@ -39,6 +39,7 @@
   import { datesOptions, reflectionStatusOptions } from './queries';
   import ReflectionBacklog from './ReflectionBacklog.svelte';
   import ReflectionKindBar from './ReflectionKindBar.svelte';
+  import { anchorDay, landOn, rememberDay } from './reflection-anchor';
   import { reflectionKey } from './reflection-keys';
   import { periodMark, viewSpan } from './reflection-marks';
   import ReflectionPager from './ReflectionPager.svelte';
@@ -47,7 +48,6 @@
   import {
     canStepBack,
     canStepForward,
-    carryPeriod,
     daysOfWeek,
     KIND_LABEL,
     periodLabel,
@@ -62,6 +62,9 @@
   import { reflectionsBar } from './reflection-text';
   import { useLocalContext } from './reflections-local.svelte';
   import ReflectionView from './ReflectionView.svelte';
+
+  /** A phone's 44px hit area around a line of text, with no change to the layout. */
+  const HIT = 'phone:-my-3 phone:inline-block phone:px-2 phone:-mx-2 phone:py-3';
 
   const slot = usePageSlot();
   const local = useLocalContext();
@@ -126,9 +129,24 @@
   });
 
   const step = (direction: -1 | 1) => go(kind, stepPeriod(kind, start, direction));
-  /** A new kind carries the date (`carryPeriod`: a Week counts as in its owner Month). */
+  // The Day on screen is the anchor a switch of kind keeps near (see `landOn`).
+  $effect(() => {
+    if (slot.active && kind === 'day') rememberDay(start);
+  });
+  /** A new kind lands near the Day last looked at (`landOn`), else on a Day with something to read. */
   const switchKind = (to: ReflectionKind) => {
-    if (to !== kind) go(to, carryPeriod(kind, start, to, local.weekStart));
+    if (to === kind) return;
+    go(
+      to,
+      landOn(kind, start, to, {
+        weekStart: local.weekStart,
+        anchor: anchorDay(),
+        days: dates.data?.days ?? [],
+        keptDays: (dates.data?.kept ?? []).filter((k) => k.kind === 'day').map((k) => k.start_date),
+        today: local.today,
+        hour: clock.now.getHours(),
+      }),
+    );
   };
   const toCurrent = () => go(kind, periodStartOf(kind, local.today, local.weekStart));
 
@@ -205,17 +223,17 @@
 
 <svelte:window {onkeydown} />
 
+<!-- Always drawn (hidden and inert while there is no Reflection) so the header keeps its height and the pager row does not move between a kept period and a missing one. -->
 {#snippet menu()}
-  {#if items.length > 0}
-    <IconButton
-      icon={Ellipsis}
-      label="Reflection menu"
-      variant="ghost"
-      class="phone:size-11"
-      bind:ref={menuButton}
-      onclick={() => (menuOpen = true)}
-    />
-  {/if}
+  <IconButton
+    icon={Ellipsis}
+    label="Reflection menu"
+    variant="ghost"
+    class="phone:size-11 {items.length > 0 ? '' : 'invisible'}"
+    disabled={items.length === 0}
+    bind:ref={menuButton}
+    onclick={() => (menuOpen = true)}
+  />
 {/snippet}
 
 <div bind:this={root} class="flex h-full min-h-0 flex-col">
@@ -266,7 +284,7 @@
           {#if bar.kind === 'waiting'}
             ·
             <TextLink
-              class="font-semibold underline underline-offset-2"
+              class="font-semibold underline underline-offset-2 {HIT}"
               onclick={() => void tryReflectionsNow(local.context())}>Try now</TextLink
             >
           {/if}
@@ -277,7 +295,7 @@
       {:else if kind === 'day'}
         <div class="flex justify-center">
           <TextLink
-            class="inline-flex items-center gap-0.5 text-sm text-muted"
+            class="inline-flex items-center gap-0.5 text-sm text-muted phone:-my-3 phone:py-3"
             onclick={() => go('week', periodStartOf('week', start, local.weekStart))}
           >
             {weekOfLabel(periodStartOf('week', start, local.weekStart))}

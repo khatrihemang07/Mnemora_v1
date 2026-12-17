@@ -165,13 +165,13 @@
 </script>
 
 {#if viewport.isPhone}
-  <div data-no-pager class="h-14 shrink-0 border-t border-line bg-side px-2 py-1">
+  <div data-no-pager class="h-14 shrink-0 border-t border-line bg-side px-2 py-0.5">
     <div
       bind:this={track}
       role="tablist"
       aria-label="Reflection kind"
       tabindex="-1"
-      class="relative grid h-full touch-pan-y grid-cols-3 gap-0.5 rounded-lg bg-surface-2 p-[3px]"
+      class="relative grid h-full touch-pan-y grid-cols-3 gap-0.5 rounded-lg bg-surface-2 p-0.5"
       {onpointerdown}
       {onpointermove}
       {onpointerup}
@@ -182,7 +182,7 @@
       {#if pill}
         <span
           aria-hidden="true"
-          class="pointer-events-none absolute inset-y-[3px] left-0 rounded-md bg-[color-mix(in_srgb,var(--hue-ai)_16%,var(--surface-2))]
+          class="pointer-events-none absolute inset-y-0.5 left-0 rounded-md bg-[color-mix(in_srgb,var(--hue-ai)_16%,var(--surface-2))]
             {pull === null ? 'transition-[transform,width] duration-(--dur) ease-out motion-reduce:transition-none' : ''}"
           style:width="{pill.width}px"
           style:transform="translate3d({pill.left}px,0,0)"

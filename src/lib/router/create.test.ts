@@ -71,7 +71,7 @@ describe('createAppRouter', () => {
   // The page reads its query from the library's state, not the address: if that still held the old
   // query a page that mounts first would read none and overwrite the landing (Reflections: an old
   // link landed on the last finished Day instead of the Day it named).
-  it('brings the library\'s query to the rewritten address, so the page reads the new one', () => {
+  it("brings the library's query to the rewritten address, so the page reads the new one", () => {
     landOn('/ai', '?tab=reflections&reflection=day:2026-12-10');
     current.set('tab', 'reflections');
     current.set('reflection', 'day:2026-12-10');

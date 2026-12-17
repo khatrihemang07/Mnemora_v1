@@ -414,9 +414,7 @@ describe('the Backlog line', () => {
   });
 
   it('waits for an unreachable Provider: no spinner, it goes on by itself', () => {
-    expect(
-      backlogLine(backlog({ waiting: 1, made: 0, total: 1 }), 'Local AI Wrapper'),
-    ).toEqual({
+    expect(backlogLine(backlog({ waiting: 1, made: 0, total: 1 }), 'Local AI Wrapper')).toEqual({
       text: 'Backlog waiting for Local AI Wrapper · 1 waiting',
       short: 'Waiting for Local AI Wrapper · 1',
       action: 'pause',

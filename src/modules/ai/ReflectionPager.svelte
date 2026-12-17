@@ -154,7 +154,12 @@
   {onpointercancel}
   {onclickcapture}
 >
-<div bind:this={track} class="flex items-center justify-center gap-1">
+<!-- A fixed grid: a spacer as wide as the calendar button keeps ‹ label › centred, and the label's column never changes width, so the arrows stay put whatever the kind. -->
+<div
+    bind:this={track}
+    class="mx-auto grid w-fit max-w-full grid-cols-[2.25rem_2.25rem_minmax(0,11rem)_2.25rem_2.25rem] items-center gap-1 phone:grid-cols-[2.75rem_2.75rem_minmax(0,11rem)_2.75rem_2.75rem]"
+  >
+    <span aria-hidden="true"></span>
     <IconButton
       icon={ChevronLeft}
       label="Previous {noun}"
@@ -165,12 +170,12 @@
     />
     <Button
       variant="ghost"
-      class="min-w-36 font-content! text-base! font-medium!"
+      class="w-full min-w-0 font-content! text-base! font-medium! phone:h-11!"
       aria-label="Choose a date, now {label}"
       aria-haspopup="dialog"
       aria-expanded={pickerOpen}
       aria-live="polite"
-      onclick={onpicker}>{label}</Button
+      onclick={onpicker}><span class="truncate">{label}</span></Button
     >
     <IconButton
       icon={ChevronRight}

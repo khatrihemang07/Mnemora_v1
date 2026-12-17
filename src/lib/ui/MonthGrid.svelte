@@ -62,6 +62,7 @@
       icon={ChevronLeft}
       label="Previous year"
       size="sm"
+      class="phone:relative phone:before:absolute phone:before:-inset-2 phone:before:content-['']"
       disabled={minYear !== null && year - 1 < minYear}
       onclick={() => (year -= 1)}
     />
@@ -69,6 +70,7 @@
       icon={ChevronRight}
       label="Next year"
       size="sm"
+      class="phone:relative phone:before:absolute phone:before:-inset-2 phone:before:content-['']"
       disabled={maxYear !== null && year + 1 > maxYear}
       onclick={() => (year += 1)}
     />
