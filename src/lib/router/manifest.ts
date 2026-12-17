@@ -104,6 +104,24 @@ export interface DeviceSwitch {
   set: (on: boolean) => void;
 }
 
+/**
+ * A second stop a Module puts in the nav (sidebar, More, the phone swipe walk, the tab bar chooser):
+ * its own page of the Module with its own name, icon, place in the order and remembered place
+ * (AI's Reflections). Its `path` must be one of the Module's routes. It is on and off with the
+ * Module, and carries no badge or phone-tab actions.
+ */
+export interface ExtraNavEntry {
+  /** Unique across all nav entries; also the id stored in the phone tab list. */
+  id: string;
+  label: string;
+  icon: Component<{ class?: string }>;
+  path: RoutePath;
+  /** Same scale as `nav.order`. */
+  order: number;
+  /** Like the Module's `resumeParams`, for this entry's own pages. */
+  resumeParams?: string[];
+}
+
 /** What a Module tells the shell about itself. Registered in one place: `shell/registry.ts`. */
 export interface ModuleManifest {
   id: string;
@@ -121,6 +139,8 @@ export interface ModuleManifest {
    */
   resumeParams?: string[];
   nav: { order: number; placement?: 'main' | 'bottom' };
+  /** More nav entries of this Module, each its own stop (see `ExtraNavEntry`). */
+  extraNav?: ExtraNavEntry[];
   /** Home and Settings: always on, no switch in Settings ▸ Modules. */
   required?: true;
   /**

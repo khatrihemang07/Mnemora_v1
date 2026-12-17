@@ -28,9 +28,9 @@ const THEMES: { value: ThemePref; label: string; icon: Component<{ class?: strin
 export function buildPaletteItems({ setTheme, toggleSidebar, enabled }: Actions): PaletteItem[] {
   const nav: PaletteItem[] = navEntries(enabled).map((e) => ({
     id: `go-${e.id}`,
-    label: `Go to ${e.manifest.name}`,
+    label: `Go to ${e.name}`,
     group: 'Navigate',
-    icon: e.manifest.icon,
+    icon: e.icon,
     run: () => void router.navigate(e.path),
   }));
   const moduleActions: PaletteItem[] = enabled.flatMap((m) =>
