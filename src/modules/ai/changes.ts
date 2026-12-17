@@ -1,4 +1,4 @@
-import { fieldName } from '../../lib/activity/undo';
+import { fieldName, valueText } from '../../lib/activity/undo';
 import type { ChangeMade, RecordRef } from '../../lib/ipc/bindings';
 
 const VERBS: Record<string, string> = {
@@ -22,8 +22,13 @@ export function changeLine(change: ChangeMade): string {
   const verb = VERBS[change.verb] ?? fieldName(change.verb);
   const entity = ENTITY[change.entity] ?? 'item';
   const head = `${verb} ${entity} “${change.title}”`;
-  return change.detail ? `${head} · ${change.detail}` : head;
+  return change.detail ? `${head} · ${detailText(change.detail)}` : head;
 }
+
+const ISO_IN_TEXT = /\d{4}-\d{2}-\d{2}/g;
+
+/** A change's detail with every day written the way the app names one: "Due 2026-12-23" is "Due Wed 23 Dec". */
+export const detailText = (detail: string): string => detail.replace(ISO_IN_TEXT, valueText);
 
 /**
  * Where a change's row opens: the Task, or the Entry on its Page. An Entry's date comes with the

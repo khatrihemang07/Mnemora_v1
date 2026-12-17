@@ -15,6 +15,12 @@ const change = (over: Partial<ChangeMade> = {}): ChangeMade => ({
 });
 
 describe('changeLine', () => {
+  it('names a day in the detail the way the app does', () => {
+    expect(changeLine(change({ verb: 'rescheduled', detail: 'Due 2026-12-23 09:30' }))).toBe(
+      'Rescheduled Task “Call dentist” · Due Wed 23 Dec 09:30',
+    );
+  });
+
   it('reads verb, thing, title and detail', () => {
     expect(changeLine(change())).toBe('Created Task “Call dentist” · Tomorrow');
     expect(changeLine(change({ entity: 'journal_entry', verb: 'appended', detail: null }))).toBe(

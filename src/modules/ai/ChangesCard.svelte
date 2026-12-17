@@ -90,7 +90,7 @@
           <Icon class="size-3.5 shrink-0 text-(--h)" />
           <button
             type="button"
-            class="min-w-0 flex-1 cursor-pointer truncate rounded-xs text-left font-content text-sm hover:underline {isUndone
+            class="min-w-0 flex-1 cursor-pointer line-clamp-2 rounded-xs text-left font-content text-sm hover:underline {isUndone
               ? 'text-faint line-through decoration-faint'
               : 'text-ink'}"
             onclick={() => open(change)}
