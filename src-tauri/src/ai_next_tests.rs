@@ -409,9 +409,15 @@ fn fixed_actions_are_marked_from_next_and_a_screen_cannot_claim_to_be_the_ai() {
 }
 
 fn handle(app: &TestApp, key: &str, action: &str, target: Value) {
+    let targets = if target.is_null() {
+        json!([])
+    } else {
+        json!([target])
+    };
     app.invoke::<()>(
         "ai_next_handle",
-        json!({ "key": key, "today": "2026-10-26", "action": action, "target": target }),
+        json!({ "key": key, "today": "2026-10-26", "action": action,
+                "targets": targets, "detail": null }),
     )
     .unwrap();
 }
@@ -501,7 +507,7 @@ fn a_handled_item_stays_with_what_was_done_and_can_be_handled_on_any_reflection(
     assert!(
         app.invoke::<()>(
             "ai_next_handle",
-            json!({ "key": " ", "today": "2026-10-26", "action": "done", "target": null })
+            json!({ "key": " ", "today": "2026-10-26", "action": "done", "targets": [], "detail": null })
         )
         .is_err()
     );
@@ -515,6 +521,80 @@ fn a_handled_item_stays_with_what_was_done_and_can_be_handled_on_any_reflection(
         .unwrap()
     });
     assert!(!stored.contains("\"handled\":{"), "{stored}");
+}
+
+#[test]
+fn a_handling_keeps_its_detail_and_every_target_and_an_old_one_still_reads() {
+    let app = TestApp::new();
+    keep(
+        &app,
+        DAY,
+        20,
+        vec![
+            item(NextKind::Intention, "Plan the move", Some("t1"), None),
+            item(NextKind::Win, "Walks", None, None),
+        ],
+    );
+    let key = key_of(&app, DAY, "Plan the move");
+    let made = json!([
+        { "kind": "task", "id": "a" },
+        { "kind": "task", "id": "b" },
+        { "kind": "task", "id": "c" },
+    ]);
+    app.invoke::<()>(
+        "ai_next_handle",
+        json!({ "key": key, "today": "2026-10-26", "action": "proposal",
+                "targets": made, "detail": "2026-10-30" }),
+    )
+    .unwrap();
+    let handled = get(&app, "day", DAY)["next"][0]["handled"].clone();
+    assert_eq!(handled["targets"], made);
+    assert_eq!(handled["target"], json!({ "kind": "task", "id": "a" }));
+    assert_eq!(handled["detail"], "2026-10-30");
+
+    // A row written before targets were listed (one target, no detail) still reads whole.
+    let walks = key_of(&app, DAY, "Walks");
+    handle(
+        &app,
+        &walks,
+        "make_task",
+        json!({ "kind": "task", "id": "z" }),
+    );
+    app.with_db(|c| {
+        c.execute(
+            "UPDATE ai_next_dismissals SET targets = NULL, detail = NULL WHERE key = ?1",
+            [&walks],
+        )
+        .unwrap();
+    });
+    let old = get(&app, "day", DAY)["next"][1]["handled"].clone();
+    assert_eq!(old["targets"], json!([{ "kind": "task", "id": "z" }]));
+    assert!(old["detail"].is_null());
+}
+
+#[test]
+fn applying_a_reschedule_reports_the_new_date_for_the_handled_line() {
+    let app = TestApp::new();
+    let id = seed_task(&app, "Book dentist", Some("2026-10-27"));
+    keep(
+        &app,
+        DAY,
+        20,
+        vec![item(
+            NextKind::Due,
+            "Book dentist",
+            Some(&id),
+            Some(Proposal::ChangeTask {
+                task_id: id.clone(),
+                change: TaskChange::Reschedule {
+                    date: "2026-10-30".into(),
+                },
+            }),
+        )],
+    );
+    let applied = apply(&app, &key_of(&app, DAY, "Book dentist")).unwrap();
+    assert_eq!(applied["summary"], "Rescheduled");
+    assert_eq!(applied["detail"], "2026-10-30");
 }
 
 #[test]
@@ -540,7 +620,7 @@ fn a_handled_intention_does_not_carry_over_to_the_next_day() {
     let key = key_of(&app, "2026-12-14", "Call the dentist");
     app.invoke::<()>(
         "ai_next_handle",
-        json!({ "key": key, "today": "2026-12-15", "action": "already_done", "target": null }),
+        json!({ "key": key, "today": "2026-12-15", "action": "already_done", "targets": [], "detail": null }),
     )
     .unwrap();
     try_now(&app);

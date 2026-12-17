@@ -399,6 +399,7 @@ fn change_made(change: &Changed) -> ChangeMade {
         verb: change.verb.clone(),
         title: change.title.clone(),
         detail: change.detail.clone(),
+        date: change.date.clone(),
         record: change
             .record
             .clone()

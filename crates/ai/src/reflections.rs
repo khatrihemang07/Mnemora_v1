@@ -7,12 +7,9 @@ use mnemora_core::error::AppResult;
 use mnemora_core::local_time::{is_day, previous_day};
 
 use crate::error::AiError;
-use crate::reflections_store as store;
+use crate::reflections_store::{self as store, Did};
 use crate::title::collapse;
-use crate::types::{
-    HandledAction, HandledTarget, NewReflection, NextItem, NextKind, Reflection, ReflectionKind,
-    ReflectionNext,
-};
+use crate::types::{NewReflection, NextItem, NextKind, Reflection, ReflectionKind, ReflectionNext};
 
 /// Longest verdict, in characters.
 pub const VERDICT_CHARS: usize = 400;
@@ -188,8 +185,7 @@ pub fn handle(
     conn: &rusqlite::Connection,
     key: &str,
     today: &str,
-    action: HandledAction,
-    target: Option<&HandledTarget>,
+    did: Did<'_>,
     now: i64,
 ) -> AppResult<()> {
     let key = key.trim();
@@ -197,12 +193,21 @@ pub fn handle(
     if key.is_empty()
         || key.chars().count() > NEXT_LINE_CHARS + 40
         || !is_day(today)
-        || target.is_some_and(|t| !fine(&t.kind) || !fine(&t.id))
+        || did.targets.len() > MAX_TARGETS
+        || did.targets.iter().any(|t| !fine(&t.kind) || !fine(&t.id))
+        || did.detail.is_some_and(|d| d.chars().count() > 80)
     {
         return Err(AiError::Validation("There is nothing to mark as handled.").into());
     }
-    store::put_handled(conn, &dismissal_id(key), key, today, now, action, target)
+    let did = Did {
+        detail: did.detail.map(str::trim).filter(|d| !d.is_empty()),
+        ..did
+    };
+    store::put_handled(conn, &dismissal_id(key), key, today, now, &did)
 }
+
+/// The most Tasks one handling can point at (a split makes three).
+const MAX_TARGETS: usize = 10;
 
 /// Whether the person dismissed the item with this key.
 pub fn is_dismissed(conn: &rusqlite::Connection, key: &str) -> AppResult<bool> {

@@ -124,6 +124,13 @@ fn the_journal_write_tools_create_change_and_delete_marked_as_the_ai() {
         .collect();
     assert_eq!(verbs, ["created", "appended", "moved", "deleted"]);
     assert!(changes.iter().all(|c| c["record"]["device"].is_string()));
+    // An Entry's change names its Page, so a link can open it without a lookup.
+    assert!(
+        changes
+            .iter()
+            .all(|c| c["date"].as_str().is_some_and(|d| d.len() == 10)),
+        "{changes:?}"
+    );
     assert_eq!(changes[3]["title"], "Throwaway thought.");
     // The tool results carry their own, and the items count as Sources of the answer.
     let results: Vec<&Value> = saved

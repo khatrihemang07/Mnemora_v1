@@ -340,6 +340,112 @@ fn nothing_to_put_back_is_refused() {
     assert_eq!(err["code"], "validation");
 }
 
+/// The rows of an item that are Undos, newest first.
+fn undo_rows(app: &TestApp, module: &str, entity: &str, id: &str) -> Vec<Value> {
+    rows_of(app, module, entity, id)
+        .into_iter()
+        .filter(|r| r["source"] == "undo")
+        .collect()
+}
+
+#[test]
+fn an_undo_row_carries_its_clashes_so_use_instead_survives_a_reload() {
+    let app = TestApp::new();
+    let id = seed_task(&app, "Book dentist", Some(FRI));
+    ai_set_due(&app, &id, MON);
+    let by_ai = nth_last(&app, "todo_task", &id, 0);
+    set_due(&app, &id, WED);
+    undo(&app, &by_ai).unwrap();
+
+    // Read fresh from the log, as a new window would.
+    let rows = undo_rows(&app, "todo", "task", &id);
+    assert_eq!(rows.len(), 1);
+    assert_eq!(
+        rows[0]["clashes"],
+        json!([{ "field": "due_date", "replaced": WED, "put_back": FRI }])
+    );
+    // A clean Undo has none.
+    let other = seed_task(&app, "Water plants", Some(FRI));
+    set_due(&app, &other, MON);
+    undo(&app, &nth_last(&app, "todo_task", &other, 0)).unwrap();
+    assert_eq!(
+        undo_rows(&app, "todo", "task", &other)[0]["clashes"],
+        json!([])
+    );
+    // After "Use Wed instead" the Undo row still names what it replaced.
+    let record: RecordRef = serde_json::from_value(rows[0]["record"].clone()).unwrap();
+    app.invoke::<Value>(
+        "activity_use_instead",
+        json!({ "undo": record, "field": "due_date" }),
+    )
+    .unwrap();
+    assert_eq!(task(&app, &id)["due_date"], WED);
+    // The offer is spent: the field changed again since the Undo.
+    assert_eq!(
+        undo_rows(&app, "todo", "task", &id)[0]["clashes"],
+        json!([])
+    );
+}
+
+#[test]
+fn what_has_been_undone_is_read_from_the_log_and_redo_takes_it_back() {
+    let app = TestApp::new();
+    let id = seed_task(&app, "Book dentist", Some(FRI));
+    set_due(&app, &id, MON);
+    let change = nth_last(&app, "todo_task", &id, 0);
+    let untouched = seed_task(&app, "Water plants", Some(FRI));
+    set_due(&app, &untouched, MON);
+    let other = nth_last(&app, "todo_task", &untouched, 0);
+    let query = |app: &TestApp| -> Value {
+        app.invoke("activity_undone", json!({ "records": [change, other] }))
+            .unwrap()
+    };
+    assert_eq!(query(&app), json!([]));
+
+    let result = undo(&app, &change).unwrap();
+    assert_eq!(
+        query(&app),
+        json!([{ "record": change, "by": result["new_record"] }])
+    );
+
+    // Redo: undoing the Undo brings the change back, so it reads as not undone.
+    let redo: RecordRef = serde_json::from_value(result["new_record"].clone()).unwrap();
+    undo(&app, &redo).unwrap();
+    assert_eq!(task(&app, &id)["due_date"], MON);
+    assert_eq!(query(&app), json!([]));
+    // ... and it can be undone again.
+    undo(&app, &change).unwrap();
+    assert_eq!(task(&app, &id)["due_date"], FRI);
+}
+
+#[test]
+fn undoing_the_same_change_twice_is_refused_and_changes_nothing() {
+    let app = TestApp::new();
+    let id = seed_task(&app, "Book dentist", Some(FRI));
+    set_due(&app, &id, MON);
+    let change = nth_last(&app, "todo_task", &id, 0);
+    undo(&app, &change).unwrap();
+    // The person sets another date meanwhile: a second Undo must not silently overwrite it.
+    set_due(&app, &id, WED);
+    let records = log(&app, "todo_task", &id).len();
+
+    let err = undo(&app, &change).unwrap_err();
+
+    assert_eq!(err["code"], "validation");
+    assert!(
+        err["message"].as_str().unwrap().contains("already undone"),
+        "{err}"
+    );
+    assert_eq!(task(&app, &id)["due_date"], WED);
+    assert_eq!(log(&app, "todo_task", &id).len(), records);
+
+    // The same for a creation (the item is deleted once, not twice).
+    let made = seed_task(&app, "Made by AI", None);
+    let created = log(&app, "todo_task", &made)[0].origin.clone();
+    undo(&app, &created).unwrap();
+    assert!(undo(&app, &created).is_err());
+}
+
 #[test]
 fn a_change_made_on_another_device_can_be_undone_here_and_the_undo_travels() {
     let c = Cluster::new(2);

@@ -318,7 +318,7 @@ pub struct Standing {
 /// Every dismissal and handling that stands, by id.
 pub fn standing(conn: &Connection) -> AppResult<std::collections::HashMap<String, Standing>> {
     let mut stmt = conn.prepare(
-        "SELECT id, dismissed_on, action, target_kind, target_id
+        "SELECT id, dismissed_on, action, target_kind, target_id, detail, targets
          FROM ai_next_dismissals WHERE deleted_at IS NULL",
     )?;
     let rows = stmt.query_map([], |r| {
@@ -331,12 +331,25 @@ pub fn standing(conn: &Connection) -> AppResult<std::collections::HashMap<String
             (Some(kind), Some(id)) => Some(HandledTarget { kind, id }),
             _ => None,
         };
+        // Every target when they were listed; a handling from before that has the one.
+        let listed: Vec<HandledTarget> = r
+            .get::<_, Option<String>>(6)?
+            .and_then(|json| serde_json::from_str(&json).ok())
+            .unwrap_or_default();
+        let targets = if listed.is_empty() {
+            target.iter().cloned().collect()
+        } else {
+            listed
+        };
+        let detail: Option<String> = r.get(5)?;
         let handled = action
             .as_deref()
             .and_then(HandledAction::parse)
             .map(|action| Handled {
                 action,
-                target,
+                target: targets.first().cloned(),
+                targets,
+                detail,
                 on: day.clone(),
             });
         Ok((r.get::<_, String>(0)?, Standing { day, handled }))
@@ -349,17 +362,27 @@ pub fn put_dismissal(conn: &Connection, id: &str, key: &str, day: &str, now: i64
     put(conn, id, key, day, now, None)
 }
 
-/// Records that the person did `action` with the item, new or again.
+/// What was done with an item: the action, what it made or changed (the first target is the
+/// one older builds read) and a few words about it.
+pub struct Did<'a> {
+    /// What was done.
+    pub action: HandledAction,
+    /// What it made or changed.
+    pub targets: &'a [HandledTarget],
+    /// A few words about it, such as the new Due date.
+    pub detail: Option<&'a str>,
+}
+
+/// Records that the person did something with the item, new or again.
 pub fn put_handled(
     conn: &Connection,
     id: &str,
     key: &str,
     day: &str,
     now: i64,
-    action: HandledAction,
-    target: Option<&HandledTarget>,
+    did: &Did<'_>,
 ) -> AppResult<()> {
-    put(conn, id, key, day, now, Some((action, target)))
+    put(conn, id, key, day, now, Some(did))
 }
 
 fn put(
@@ -368,18 +391,23 @@ fn put(
     key: &str,
     day: &str,
     now: i64,
-    handled: Option<(HandledAction, Option<&HandledTarget>)>,
+    handled: Option<&Did<'_>>,
 ) -> AppResult<()> {
     let existed = dismissal(conn, id)?.is_some();
-    let action = handled.map(|(a, _)| a.as_str());
-    let target = handled.and_then(|(_, t)| t);
+    let action = handled.map(|d| d.action.as_str());
+    let target = handled.and_then(|d| d.targets.first());
+    let targets = match handled {
+        Some(d) if !d.targets.is_empty() => Some(json(&d.targets)?),
+        _ => None,
+    };
+    let detail = handled.and_then(|d| d.detail);
     conn.execute(
         "INSERT INTO ai_next_dismissals(id, key, dismissed_on, dismissed_at, updated_at, action,
-                                        target_kind, target_id)
-         VALUES(?1, ?2, ?3, ?4, ?4, ?5, ?6, ?7)
+                                        target_kind, target_id, detail, targets)
+         VALUES(?1, ?2, ?3, ?4, ?4, ?5, ?6, ?7, ?8, ?9)
          ON CONFLICT(id) DO UPDATE SET dismissed_on = ?3, dismissed_at = ?4, updated_at = ?4,
                                        deleted_at = NULL, action = ?5, target_kind = ?6,
-                                       target_id = ?7",
+                                       target_id = ?7, detail = ?8, targets = ?9",
         rusqlite::params![
             id,
             key,
@@ -387,7 +415,9 @@ fn put(
             now,
             action,
             target.map(|t| t.kind.as_str()),
-            target.map(|t| t.id.as_str())
+            target.map(|t| t.id.as_str()),
+            detail,
+            targets
         ],
     )?;
     let op = if existed {

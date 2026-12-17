@@ -232,6 +232,7 @@ fn made(task: &Task, verb: &'static str, detail: Option<String>) -> Made {
         verb,
         title: cut(&task.title, 120).to_owned(),
         detail,
+        date: None,
     }
 }
 

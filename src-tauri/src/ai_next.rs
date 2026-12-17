@@ -4,7 +4,8 @@
 //! AI with the Reflection (or So far) that suggested them.
 
 use mnemora_ai::{
-    HandledAction, HandledTarget, Proposal, ReflectionKind, TaskChange, proposal_is_sound,
+    HandledAction, HandledDid, HandledTarget, Proposal, ReflectionKind, TaskChange,
+    proposal_is_sound,
 };
 use mnemora_core::changelog::{self, Source};
 use mnemora_core::db::{Connection, physical_now};
@@ -41,6 +42,8 @@ pub struct Applied {
     pub target: Option<HandledTarget>,
     /// Every Task it made or changed.
     pub task_ids: Vec<String>,
+    /// A few words for the handled line, such as the new Due date of a Reschedule.
+    pub detail: Option<String>,
 }
 
 fn refused(message: &str) -> AppError {
@@ -142,6 +145,7 @@ fn apply_in(
                 summary,
                 target: ids.first().map(|id| task_target(id)),
                 task_ids: ids,
+                detail: None,
             })
         }
         Proposal::Done { task_id } => {
@@ -151,13 +155,16 @@ fn apply_in(
                 summary: "Marked done".to_owned(),
                 target: Some(task_target(task_id)),
                 task_ids: vec![task_id.clone()],
+                detail: None,
             })
         }
         Proposal::ChangeTask { task_id, change } => {
             open_task(conn, task_id)?;
+            let mut detail = None;
             let summary = match change {
                 TaskChange::Reschedule { date } => {
                     mnemora_todo::reschedule_to(conn, task_id, date, local)?;
+                    detail = Some(date.clone());
                     "Rescheduled"
                 }
                 TaskChange::WontDo => {
@@ -167,6 +174,7 @@ fn apply_in(
                 TaskChange::Move { list } => {
                     let to = mnemora_todo::list_named(conn, list)?;
                     mnemora_todo::move_task(conn, task_id, to.as_deref())?;
+                    detail = Some(list.clone());
                     "Moved"
                 }
                 TaskChange::AddStep { text } => {
@@ -178,6 +186,7 @@ fn apply_in(
                 summary: summary.to_owned(),
                 target: Some(task_target(task_id)),
                 task_ids: vec![task_id.clone()],
+                detail,
             })
         }
         // The screen opens a Reply with the question; nothing is written here.
@@ -185,6 +194,7 @@ fn apply_in(
             summary: "Nothing to apply".to_owned(),
             target: None,
             task_ids: Vec::new(),
+            detail: None,
         }),
     }
 }
@@ -215,7 +225,8 @@ pub fn ai_next_apply(
     Ok(applied)
 }
 
-/// Marks a Next item as handled: it dims and says what was done, and counts as dismissed for the
+/// Marks a Next item as handled: it dims and says what was done (`detail` is a few words, such as
+/// the new Due date; `targets` are everything it made or changed), and counts as dismissed for the
 /// carry-over. Works on an item of any Reflection, past ones included.
 #[tauri::command]
 #[specta::specta]
@@ -224,11 +235,17 @@ pub fn ai_next_handle(
     key: String,
     today: String,
     action: HandledAction,
-    target: Option<HandledTarget>,
+    targets: Vec<HandledTarget>,
+    detail: Option<String>,
 ) -> Result<(), AppError> {
     let conn = lock(&state.db);
     let now = physical_now(&conn);
-    mnemora_ai::handle_next(&conn, &key, &today, action, target.as_ref(), now)
+    let did = HandledDid {
+        action,
+        targets: &targets,
+        detail: detail.as_deref(),
+    };
+    mnemora_ai::handle_next(&conn, &key, &today, did, now)
 }
 
 /// Takes a handling back, so the Next item shows as it was (Undo).

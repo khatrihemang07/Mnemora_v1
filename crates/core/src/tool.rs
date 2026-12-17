@@ -330,6 +330,8 @@ pub struct Made {
     pub title: String,
     /// What changed, in a few words ("Due Fri 23 Oct"); none when the verb says it.
     pub detail: Option<String>,
+    /// The Page date of an Entry (what a link to it needs); none for a Task.
+    pub date: Option<String>,
 }
 
 /// A capability a Module offers the AI (ADR 0002 amendment). It reads through `run`, or, when

@@ -107,6 +107,15 @@ pub struct UndoResult {
     pub new_record: RecordRef,
 }
 
+/// A change that has been undone, and the Undo that did it (what Redo undoes in turn).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct UndoneRecord {
+    /// The change that was undone.
+    pub record: RecordRef,
+    /// The Undo that stands for it.
+    pub by: RecordRef,
+}
+
 fn refused(message: &str) -> AppError {
     AppError::new(ErrorCode::Validation, message)
 }
@@ -289,6 +298,19 @@ fn plan_fields(rules: &[FieldRule], record: &Record, states: &[Value], idx: usiz
     plan
 }
 
+/// The Undo that stands for `records[idx]`: the newest later record of source Undo that names it
+/// and has not itself been undone (a Redo takes the Undo's place away, so the change can be
+/// undone again). The log is the only place this lives, so it holds on every device and after a
+/// restart.
+fn standing_undo(records: &[Record], idx: usize) -> Option<usize> {
+    let named = changelog::undo_origin(&records[idx].origin);
+    (idx + 1..records.len()).rev().find(|&i| {
+        records[i].source_kind() == Some(Source::Undo)
+            && records[i].source_origin().as_deref() == Some(named.as_str())
+            && standing_undo(records, i).is_none()
+    })
+}
+
 /// What one Undo is about: the item's log and where the record sits in it.
 struct Target {
     entity: String,
@@ -374,6 +396,11 @@ impl Activity {
         if rec.is_automatic() || rec.backfilled {
             return Err(refused("That change was made by the app itself."));
         }
+        if standing_undo(&target.records, target.idx).is_some() {
+            return Err(refused(
+                "That change is already undone. Undo the Undo to bring it back.",
+            ));
+        }
         let states = replay(&target.records);
         let (entity, id) = (target.entity.as_str(), target.id.as_str());
         let is_deleted = deleted(states.last().unwrap_or(&Value::Null));
@@ -429,6 +456,85 @@ impl Activity {
             had_later_edits,
             new_record,
         })
+    }
+
+    /// The fields an Undo replaced that a later change than the undone record had set: the same
+    /// clashes `undo` reported when it ran, for a screen opened after a restart or on another
+    /// device. They are derived, not stored: the change log keeps the item's state after every
+    /// record, so replaying the log up to the Undo and planning the undone record against it
+    /// gives exactly what the Undo found (a stored copy could drift from the log it summarises,
+    /// and would need a place to sync). Empty for an Undo of a creation, delete or restore.
+    pub fn clashes_of(&self, conn: &Connection, undo: &RecordRef) -> AppResult<Vec<Clash>> {
+        let target = find(conn, undo)?;
+        let rec = &target.records[target.idx];
+        let named = match (rec.source_kind(), rec.source_origin()) {
+            (Some(Source::Undo), Some(origin)) => changelog::undone_record(&origin),
+            _ => None,
+        };
+        let Some(named) = named else {
+            return Ok(Vec::new());
+        };
+        let Some(undone) = target.records[..target.idx]
+            .iter()
+            .position(|r| r.origin == named)
+        else {
+            return Ok(Vec::new());
+        };
+        let plain = !matches!(
+            ChangeOp::parse(&target.records[undone].op),
+            Some(ChangeOp::Create | ChangeOp::Delete | ChangeOp::Restore)
+        );
+        let Some(reverter) = self
+            .reverter_of(&target.entity)
+            .filter(|_| plain && undone > 0)
+        else {
+            return Ok(Vec::new());
+        };
+        // The item as it stood just before the Undo.
+        let states = replay(&target.records[..target.idx]);
+        let mut clashes = plan_fields(
+            reverter.fields(&target.entity),
+            &target.records[undone],
+            &states,
+            undone,
+        )
+        .clashes;
+        // An offer to use the replaced value is stale once the field changed again since the
+        // Undo (after "Use ‹value› instead", or by any later edit).
+        let all = replay(&target.records);
+        clashes.retain(|c| {
+            value_of(&all[target.idx], &c.field)
+                == value_of(all.last().unwrap_or(&Value::Null), &c.field)
+        });
+        Ok(clashes)
+    }
+
+    /// Which of `records` have been undone, and by what: the Changes card's "Undone" state, and
+    /// the Undo a Redo takes back. Records that are not in the log are left out.
+    pub fn undone(&self, conn: &Connection, records: &[RecordRef]) -> AppResult<Vec<UndoneRecord>> {
+        let mut logs: std::collections::HashMap<(String, String), Vec<Record>> =
+            std::collections::HashMap::new();
+        let mut out = Vec::new();
+        for record in records {
+            let Some(key) = changelog::locate(conn, record)? else {
+                continue;
+            };
+            if !logs.contains_key(&key) {
+                logs.insert(key.clone(), changelog::read(conn, &key.0, &key.1)?);
+            }
+            let log = &logs[&key];
+            let standing = log
+                .iter()
+                .position(|r| &r.origin == record)
+                .and_then(|idx| standing_undo(log, idx));
+            if let Some(by) = standing {
+                out.push(UndoneRecord {
+                    record: record.clone(),
+                    by: log[by].origin.clone(),
+                });
+            }
+        }
+        Ok(out)
     }
 
     /// "Use ‹replaced› instead": after the Undo `undo`, sets `field` back to what the Undo

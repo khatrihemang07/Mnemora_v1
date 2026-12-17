@@ -431,11 +431,13 @@ fn dismissal(conn: &Connection, change: &RemoteChange<'_>) -> AppResult<Applied>
     let target = action
         .as_ref()
         .and_then(|_| Some((text(f, "target_kind")?, text(f, "target_id")?)));
+    let detail = action.as_ref().and_then(|_| text(f, "detail"));
+    let targets = action.as_ref().and_then(|_| text(f, "targets"));
     // The group arrives whole or not at all.
     if let (Some(day), Some(at), Some(deleted_at)) = (&day, at, nullable_number(f, "deleted_at")) {
         conn.execute(
             "UPDATE ai_next_dismissals SET dismissed_on = ?2, dismissed_at = ?3, deleted_at = ?4,
-                    action = ?5, target_kind = ?6, target_id = ?7
+                    action = ?5, target_kind = ?6, target_id = ?7, detail = ?8, targets = ?9
              WHERE id = ?1",
             params![
                 id,
@@ -445,6 +447,8 @@ fn dismissal(conn: &Connection, change: &RemoteChange<'_>) -> AppResult<Applied>
                 action,
                 target.as_ref().map(|t| t.0.as_str()),
                 target.as_ref().map(|t| t.1.as_str()),
+                detail,
+                targets,
             ],
         )?;
     }

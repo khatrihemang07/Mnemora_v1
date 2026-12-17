@@ -151,5 +151,12 @@ pub fn all() -> Migrations<'static> {
              ALTER TABLE ai_next_dismissals ADD COLUMN target_kind TEXT;
              ALTER TABLE ai_next_dismissals ADD COLUMN target_id TEXT;",
         ),
+        // A short detail of what was done (the new Due date) and every target as JSON (a split
+        // makes several Tasks); `target_kind`/`target_id` keep the first for builds that read
+        // only one. Same sync group and same data-version rule as the columns above (ADR 0003).
+        M::up(
+            "ALTER TABLE ai_next_dismissals ADD COLUMN detail TEXT;
+             ALTER TABLE ai_next_dismissals ADD COLUMN targets TEXT;",
+        ),
     ])
 }

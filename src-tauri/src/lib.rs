@@ -18,6 +18,7 @@ macro_rules! specta_builder_for {
                 activity::activity_summary,
                 activity::activity_undo,
                 activity::activity_use_instead,
+                activity::activity_undone,
                 commands::settings_get_all,
                 commands::settings_save,
                 commands::device_get,

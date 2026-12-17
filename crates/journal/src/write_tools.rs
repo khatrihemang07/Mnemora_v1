@@ -105,6 +105,7 @@ fn made(entry: &Entry, verb: &'static str, detail: Option<String>) -> Made {
         verb,
         title: preview(&entry.body, PREVIEW_CHARS),
         detail,
+        date: Some(entry.page_date.clone()),
     }
 }
 

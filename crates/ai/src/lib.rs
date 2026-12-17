@@ -91,6 +91,7 @@ pub use reflections_runtime::{
     BacklogStatus, Retry, Trouble, backlog_status, cut_over_wait, run_total, sleep_for, trouble,
     unreachable as provider_unreachable,
 };
+pub use reflections_store::Did as HandledDid;
 pub use reflections_store::{any as any_reflections, last_made as reflections_last_made};
 pub use reflections_tool::{NAME as REFLECTIONS_TOOL, ReflectionsTool};
 pub use run::{Ask, Choice, Handles, Toolset, begin, execute, failure_message};

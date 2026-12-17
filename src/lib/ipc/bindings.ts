@@ -37,6 +37,11 @@ export const commands = {
 	 *  sets the field to that value again. An ordinary change of the person's own.
 	 */
 	activityUseInstead: (undo: RecordRef, field: string) => typedError<UndoResult, AppError>(__TAURI_INVOKE("activity_use_instead", { undo, field })),
+	/**
+	 *  Which of `records` have been undone, and by which Undo (so Redo can undo that in turn): the
+	 *  Changes card's "Undone" state, true after a restart too because it is read from the change log.
+	 */
+	activityUndone: (records: RecordRef[]) => typedError<UndoneRecord[], AppError>(__TAURI_INVOKE("activity_undone", { records })),
 	/**  All Settings values plus the schema (defaults) of every key. */
 	settingsGetAll: () => typedError<SettingsSnapshot, AppError>(__TAURI_INVOKE("settings_get_all")),
 	/**  Saves a batch atomically. Emits `SettingsChangedEvent` on success. */
@@ -221,15 +226,11 @@ export const commands = {
 	 */
 	aiNextApply: (key: string, reflection: NextRef, local: LocalNow) => typedError<Applied, AppError>(__TAURI_INVOKE("ai_next_apply", { key, reflection, local })),
 	/**
-	 *  Marks a Next item as handled: it dims and says what was done, and counts as dismissed for the
+	 *  Marks a Next item as handled: it dims and says what was done (`detail` is a few words, such as
+	 *  the new Due date; `targets` are everything it made or changed), and counts as dismissed for the
 	 *  carry-over. Works on an item of any Reflection, past ones included.
 	 */
-	aiNextHandle: (key: string, today: string, action: HandledAction, target: {
-	/**  `task`, `entry` or `conversation`. */
-	kind: string,
-	/**  Its id. */
-	id: string,
-} | null) => typedError<null, AppError>(__TAURI_INVOKE("ai_next_handle", { key, today, action, target })),
+	aiNextHandle: (key: string, today: string, action: HandledAction, targets: HandledTarget[], detail: string | null) => typedError<null, AppError>(__TAURI_INVOKE("ai_next_handle", { key, today, action, targets, detail })),
 	/**  Takes a handling back, so the Next item shows as it was (Undo). */
 	aiNextUnhandle: (key: string) => typedError<null, AppError>(__TAURI_INVOKE("ai_next_unhandle", { key })),
 	/**
@@ -822,6 +823,11 @@ export type ActivityRowView = {
 	undoable: boolean,
 	/**  For a row that is an Undo, the change it put back. */
 	undoes: RecordRef | null,
+	/**
+	 *  For a row that is an Undo: the fields a later change had set, which it replaced (newest
+	 *  wins), so "Use ‹value› instead" survives a reload. Derived from the change log.
+	 */
+	clashes: Clash[],
 	/**  Where opening it goes, when it has a place. */
 	link: string | null,
 	/**  The Conflict still waiting for the person, by id: the row is tinted and Resolve opens it. */
@@ -911,6 +917,8 @@ export type Applied = {
 	target: HandledTarget | null,
 	/**  Every Task it made or changed. */
 	task_ids: string[],
+	/**  A few words for the handled line, such as the new Due date of a Reschedule. */
+	detail: string | null,
 };
 
 /**  What needs attention now. */
@@ -1026,6 +1034,11 @@ export type ChangeMade = {
 	title: string,
 	/**  What changed, in a few words; none when the verb says it. */
 	detail: string | null,
+	/**
+	 *  The Page date of an Entry, so a link can open its Page; none for a Task, and for a change
+	 *  kept before it was recorded.
+	 */
+	date?: string | null,
 	/**  The change-log record the change was written as: what Activity and Undo name it by. */
 	record: RecordRef | null,
 };
@@ -1661,8 +1674,15 @@ bucket: DueBucket } |
 export type Handled = {
 	/**  What was done. */
 	action: HandledAction,
-	/**  What it points at, when it points at something. */
+	/**  What it points at, when it points at something: the first of `targets`. */
 	target?: HandledTarget | null,
+	/**
+	 *  Everything it made or changed (a split makes up to three Tasks), the first being `target`.
+	 *  Empty on a handling written before targets were listed; read `target` then.
+	 */
+	targets?: HandledTarget[],
+	/**  A few words about what was done, such as the new Due date of a Reschedule. */
+	detail?: string | null,
 	/**  The day it was handled, `YYYY-MM-DD`. */
 	on: string,
 };
@@ -3418,6 +3438,14 @@ export type UndoResult = {
 	had_later_edits: boolean,
 	/**  The change the Undo made: it can be undone in turn (Redo). */
 	new_record: RecordRef,
+};
+
+/**  A change that has been undone, and the Undo that did it (what Redo undoes in turn). */
+export type UndoneRecord = {
+	/**  The change that was undone. */
+	record: RecordRef,
+	/**  The Undo that stands for it. */
+	by: RecordRef,
 };
 
 /**  A paired device that has not been around for a long time. */

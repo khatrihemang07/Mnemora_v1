@@ -23,7 +23,7 @@ use crate::hlc;
 pub use engine::{Activity, Query};
 pub use page::{Cursor, Page, page};
 pub use record::{ALREADY_EXISTED, Standing, advance, is_deleted};
-pub use undo::{Clash, Reverter, UndoResult};
+pub use undo::{Clash, Reverter, UndoResult, UndoneRecord};
 
 /// A Task, List or Entry: what a row is about, and what a History shows.
 #[derive(

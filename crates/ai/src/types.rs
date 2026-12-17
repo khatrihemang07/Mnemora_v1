@@ -82,6 +82,10 @@ pub struct ChangeMade {
     pub title: String,
     /// What changed, in a few words; none when the verb says it.
     pub detail: Option<String>,
+    /// The Page date of an Entry, so a link can open its Page; none for a Task, and for a change
+    /// kept before it was recorded.
+    #[serde(default)]
+    pub date: Option<String>,
     /// The change-log record the change was written as: what Activity and Undo name it by.
     pub record: Option<RecordRef>,
 }
@@ -597,9 +601,16 @@ pub struct HandledTarget {
 pub struct Handled {
     /// What was done.
     pub action: HandledAction,
-    /// What it points at, when it points at something.
+    /// What it points at, when it points at something: the first of `targets`.
     #[serde(default)]
     pub target: Option<HandledTarget>,
+    /// Everything it made or changed (a split makes up to three Tasks), the first being `target`.
+    /// Empty on a handling written before targets were listed; read `target` then.
+    #[serde(default)]
+    pub targets: Vec<HandledTarget>,
+    /// A few words about what was done, such as the new Due date of a Reschedule.
+    #[serde(default)]
+    pub detail: Option<String>,
     /// The day it was handled, `YYYY-MM-DD`.
     pub on: String,
 }

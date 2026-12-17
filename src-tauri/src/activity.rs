@@ -6,7 +6,7 @@ use mnemora_core::activity::summary::today_sentence;
 use mnemora_core::activity::view::{
     ActivityDayCount, ActivityQuery, ActivityTimeline, PageRequest, day_counts, timeline,
 };
-use mnemora_core::activity::{Activity, Devices, ItemRef, UndoResult};
+use mnemora_core::activity::{Activity, Devices, ItemRef, UndoResult, UndoneRecord};
 use mnemora_core::changelog::RecordRef;
 use mnemora_core::db::Connection;
 use mnemora_core::error::AppResult;
@@ -187,4 +187,17 @@ pub fn activity_use_instead(
         state.widgets.todo_changed();
     }
     result
+}
+
+/// Which of `records` have been undone, and by which Undo (so Redo can undo that in turn): the
+/// Changes card's "Undone" state, true after a restart too because it is read from the change log.
+#[tauri::command]
+#[specta::specta]
+pub fn activity_undone(
+    state: State<'_, AppState>,
+    records: Vec<RecordRef>,
+) -> AppResult<Vec<UndoneRecord>> {
+    let activity = engine(&state.modules);
+    let conn = lock(&state.db);
+    activity.undone(&conn, &records)
 }

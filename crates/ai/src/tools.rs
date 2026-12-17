@@ -130,6 +130,7 @@ fn changed(conn: &Connection, made: &Made) -> Changed {
         verb: made.verb.to_owned(),
         title: made.title.clone(),
         detail: made.detail.clone(),
+        date: made.date.clone(),
         record,
     }
 }

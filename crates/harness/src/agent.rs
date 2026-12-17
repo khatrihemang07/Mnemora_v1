@@ -68,6 +68,8 @@ pub struct Changed {
     pub title: String,
     /// What changed, in a few words.
     pub detail: Option<String>,
+    /// The Page date of an Entry; none for a Task.
+    pub date: Option<String>,
     /// The change-log record that made it: its device and sequence there.
     pub record: Option<(String, i64)>,
 }

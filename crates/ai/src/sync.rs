@@ -105,6 +105,8 @@ pub(crate) const DISMISSAL_SCHEMA: SyncEntity = SyncEntity {
         SyncField::value("action").in_group(DISMISSED),
         SyncField::value("target_kind").in_group(DISMISSED),
         SyncField::value("target_id").in_group(DISMISSED),
+        SyncField::value("detail").in_group(DISMISSED),
+        SyncField::value("targets").in_group(DISMISSED),
         SyncField::derived("updated_at"),
     ],
 };
@@ -250,7 +252,7 @@ pub(crate) fn reflection_snapshot(conn: &Connection, id: &str) -> AppResult<Valu
 pub(crate) fn dismissal_snapshot(conn: &Connection, id: &str) -> AppResult<Value> {
     Ok(conn.query_row(
         "SELECT key, dismissed_on, dismissed_at, updated_at, deleted_at, action, target_kind,
-                target_id
+                target_id, detail, targets
          FROM ai_next_dismissals WHERE id = ?1",
         [id],
         |r| {
@@ -263,6 +265,8 @@ pub(crate) fn dismissal_snapshot(conn: &Connection, id: &str) -> AppResult<Value
                 "action": r.get::<_, Option<String>>(5)?,
                 "target_kind": r.get::<_, Option<String>>(6)?,
                 "target_id": r.get::<_, Option<String>>(7)?,
+                "detail": r.get::<_, Option<String>>(8)?,
+                "targets": r.get::<_, Option<String>>(9)?,
             }))
         },
     )?)
