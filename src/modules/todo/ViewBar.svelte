@@ -14,7 +14,7 @@
   import { untrack } from 'svelte';
   import Menu from '~icons/lucide/menu';
   import { lightTick } from '../../lib/haptic';
-  import { createPagerGesture, type PagerGesture, type PagerSample, releaseVelocity } from '../../lib/swipe';
+  import { createPagerGesture, PAGER_RUBBER, type PagerGesture, type PagerSample, releaseVelocity } from '../../lib/swipe';
   import { viewport } from '../../lib/viewport.svelte';
   import { todoNav } from './nav.svelte';
   import { VIEW_ICONS } from './view-icons';
@@ -23,6 +23,8 @@
 
   let { onmore, moreOpen }: { onmore: () => void; moreOpen: boolean } = $props();
 
+  /** The pill may be pulled this far past the first or last segment. */
+  const OVERSHOOT_PX = 24;
   /** A click this soon after a swipe is its tail and must not press a segment. */
   const CLICK_GUARD_MS = 350;
 
@@ -60,13 +62,19 @@
     if (pull === null) return here;
     const first = centers[0] ?? 0;
     const last = centers[centers.length - 1] ?? 0;
-    const c = Math.max(first, Math.min(last, (centers[from] ?? 0) + pull));
+    const raw = (centers[from] ?? 0) + pull;
+    // Past an end the pill rubber-bands: a pull that began on that end stop is already scaled by
+    // the gesture; one that travelled there from further in is scaled here.
+    const scaled = (from === 0 && pull < 0) || (from === centers.length - 1 && pull > 0);
+    const over = (d: number) => Math.min(OVERSHOOT_PX, scaled ? d : d * PAGER_RUBBER);
+    const c = raw < first ? first - over(first - raw) : raw > last ? last + over(raw - last) : raw;
+    const at = Math.max(first, Math.min(last, c));
     let i = 0;
-    while (i < centers.length - 2 && c > (centers[i + 1] ?? 0)) i++;
+    while (i < centers.length - 2 && at > (centers[i + 1] ?? 0)) i++;
     const a = boxes[i];
     const b = boxes[i + 1];
     if (!a || !b) return here;
-    const t = ((c - (centers[i] ?? 0)) / ((centers[i + 1] ?? 1) - (centers[i] ?? 0))) || 0;
+    const t = ((at - (centers[i] ?? 0)) / ((centers[i + 1] ?? 1) - (centers[i] ?? 0))) || 0;
     const width = a.width + (b.width - a.width) * t;
     return { left: c - width / 2, width };
   });
@@ -82,7 +90,8 @@
     if (e.pointerType !== 'touch' || !viewport.isPhone || !bar || !e.isPrimary) return;
     const start = untrack(() => from);
     gesture = createPagerGesture({
-      width: bar.clientWidth,
+      // The edge band (Android's Back gesture) is the screen's, not the bar's.
+      width: window.innerWidth,
       // Dragged right moves the pill to a later stop; left, to an earlier one.
       hasPrev: start < PHONE_STOPS.length - 1,
       hasNext: start > 0,
@@ -155,7 +164,7 @@
     role="tablist"
     aria-label="Todo views"
     tabindex="-1"
-    class="relative grid h-full touch-pan-y grid-cols-[1fr_1fr_1fr_3rem] gap-0.5 rounded-lg bg-surface-2 p-[3px]"
+    class="relative grid h-full touch-pan-y grid-cols-[1fr_1fr_1fr_3.5rem] gap-0.5 rounded-lg bg-surface-2 p-[3px]"
     {onpointerdown}
     {onpointermove}
     {onpointerup}

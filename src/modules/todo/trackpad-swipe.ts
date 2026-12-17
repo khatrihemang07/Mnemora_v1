@@ -7,6 +7,11 @@ export interface WheelSample {
   deltaX: number;
   deltaY: number;
   shiftKey: boolean;
+  /**
+   * The event's `webkitDirectionInvertedFromDevice`: whether scrolling is "natural". False (it is
+   * off) flips `deltaX` for the same finger movement; undefined means natural.
+   */
+  natural?: boolean;
   /** `event.timeStamp`, in ms. */
   t: number;
 }
@@ -14,7 +19,8 @@ export interface WheelSample {
 export interface TrackpadSwipe {
   /**
    * One wheel event: 1 when the swipe has just committed to the next view (fingers moved left on
-   * macOS's natural scrolling, `deltaX` positive), -1 for the previous one, otherwise 0. A swipe
+   * macOS's natural scrolling, `deltaX` positive; with it off the sign is flipped back, so the swipe
+   * always follows the fingers), -1 for the previous one, otherwise 0. A swipe
    * commits once; the events that follow it, momentum included, do nothing until a quiet gap.
    */
   feed: (e: WheelSample) => -1 | 0 | 1;
@@ -41,8 +47,9 @@ export function createTrackpadSwipe(
       }
       last = e.t;
       if (spent || e.shiftKey || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return 0;
+      const dx = e.natural === false ? -e.deltaX : e.deltaX;
       // A reversal starts the travel over.
-      travel = Math.sign(travel) === Math.sign(e.deltaX) ? travel + e.deltaX : e.deltaX;
+      travel = Math.sign(travel) === Math.sign(dx) ? travel + dx : dx;
       if (Math.abs(travel) < threshold) return 0;
       spent = true;
       return travel > 0 ? 1 : -1;

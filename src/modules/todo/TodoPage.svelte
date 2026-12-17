@@ -24,6 +24,8 @@
   import { addDays } from '../../lib/ui/calendar';
   import { phoneFab, phoneViewBar } from '../../lib/ui/sheet-open.svelte';
   import { interceptBack, usePageSlot } from '../../lib/router';
+  import { scrollsSideways } from '../../lib/pager-guard';
+  import { isMobileOs } from '../../lib/platform';
   import { viewport } from '../../lib/viewport.svelte';
   import { clock } from '../../lib/time/clock.svelte';
   import { createQuery } from '@tanstack/svelte-query';
@@ -102,21 +104,34 @@
   let root = $state<HTMLElement | null>(null);
   const swipe = createTrackpadSwipe();
 
-  // A two-finger sideways swipe moves one view (fingers left, `deltaX` positive: the next view to
-  // the right). Not passive: a swipe we take must not also scroll or navigate the WebView.
+  // A two-finger sideways swipe moves one view (fingers left: the next view to the right, whatever
+  // the scroll-direction setting). Not passive: a swipe we take must not also scroll or navigate the
+  // WebView. Left alone: over sideways-scrolling content, text fields, anything open, or no neighbour.
   $effect(() => {
-    if (!root || viewport.isPhone) return;
+    if (!root || isMobileOs) return;
+    const page = root;
     const onwheel = (e: WheelEvent) => {
-      const step = swipe.feed({ deltaX: e.deltaX, deltaY: e.deltaY, shiftKey: e.shiftKey, t: e.timeStamp });
+      const step = swipe.feed({
+        deltaX: e.deltaX,
+        deltaY: e.deltaY,
+        shiftKey: e.shiftKey,
+        natural: (e as WheelEvent & { webkitDirectionInvertedFromDevice?: boolean })
+          .webkitDirectionInvertedFromDevice,
+        t: e.timeStamp,
+      });
       if (e.shiftKey || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
-      if (!slot.active || todoSearch.active || taskSheet.id !== null || overlayOpen(false) || isTyping(e.target)) return;
-      e.preventDefault();
+      if (!slot.active || todoSearch.active || taskSheet.id !== null || overlayOpen(false)) return;
+      if (quickEditing.id !== null || document.querySelector('[data-capture-box]')) return;
+      if (isTyping(e.target) || isTyping(document.activeElement)) return;
+      if (e.target instanceof Element && (e.target.closest('[data-no-pager]') || scrollsSideways(e.target, page))) return;
       if (step === 0) return;
       const next = macNeighbour(todoNav.view, step);
-      if (next) todoNav.go(next);
+      if (!next) return;
+      e.preventDefault();
+      todoNav.go(next);
     };
-    root.addEventListener('wheel', onwheel, { passive: false });
-    return () => root?.removeEventListener('wheel', onwheel);
+    page.addEventListener('wheel', onwheel, { passive: false });
+    return () => page.removeEventListener('wheel', onwheel);
   });
 
   let searchView = $state<ReturnType<typeof TodoSearch> | null>(null);

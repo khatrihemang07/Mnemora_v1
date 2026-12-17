@@ -53,16 +53,16 @@
     const on = group?.querySelector<HTMLElement>('[data-state="on"]');
     pill = on ? { x: on.offsetLeft, y: on.offsetTop, w: on.offsetWidth, h: on.offsetHeight } : null;
   }
+  // One observer for the group's life: a resize re-places the pill without a glide.
   $effect(() => {
     if (!slide || !group) return;
-    void value;
-    void options;
-    place();
+    let first = true;
     const ro = new ResizeObserver(() => {
-      const was = placed;
+      // An observer reports once when it starts; that is not a resize.
+      if (first) return void (first = false);
       placed = false;
       place();
-      if (was) requestAnimationFrame(() => (placed = true));
+      requestAnimationFrame(() => (placed = true));
     });
     ro.observe(group);
     const frame = requestAnimationFrame(() => (placed = true));
@@ -70,6 +70,13 @@
       cancelAnimationFrame(frame);
       ro.disconnect();
     };
+  });
+  // A new choice moves the pill (gliding once it has been placed).
+  $effect(() => {
+    if (!slide || !group) return;
+    void value;
+    void options;
+    place();
   });
 </script>
 

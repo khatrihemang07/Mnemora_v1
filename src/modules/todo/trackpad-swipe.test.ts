@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { createTrackpadSwipe } from './trackpad-swipe';
 
-const ev = (deltaX: number, t: number, deltaY = 0, shiftKey = false) => ({
+const ev = (deltaX: number, t: number, deltaY = 0, shiftKey = false, natural?: boolean) => ({
   deltaX,
   deltaY,
   shiftKey,
   t,
+  natural,
 });
 
 describe('trackpad swipe', () => {
@@ -47,5 +48,12 @@ describe('trackpad swipe', () => {
     expect(s.feed(ev(80, 0, 100))).toBe(0);
     expect(s.feed(ev(80, 10, 0, true))).toBe(0);
     expect(s.feed(ev(0, 20, 120))).toBe(0);
+  });
+
+  it('follows the fingers whatever the scroll setting: with natural scrolling off the sign flips', () => {
+    const s = createTrackpadSwipe({ threshold: 50, quietMs: 150 });
+    expect(s.feed(ev(-60, 0, 0, false, false))).toBe(1);
+    expect(s.feed(ev(60, 1000, 0, false, false))).toBe(-1);
+    expect(s.feed(ev(60, 2000, 0, false, true))).toBe(1);
   });
 });
