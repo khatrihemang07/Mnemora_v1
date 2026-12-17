@@ -4,7 +4,7 @@ use rusqlite::Connection;
 use rusqlite_migration::{M, Migrations};
 use serde_json::json;
 
-use crate::activity::{Describer, Lender};
+use crate::activity::{Describer, Lender, Reverter};
 use crate::db::migrate::MigrationReport;
 use crate::device::DeviceStore;
 use crate::digest::Digester;
@@ -77,6 +77,12 @@ pub trait Module: Send + Sync {
     /// How this Module's change-log records read as Activity. None by default: a Module that has
     /// none adds nothing to the Activity page.
     fn activity(&self) -> Option<Box<dyn Describer>> {
+        None
+    }
+
+    /// How an Undo from Activity puts this Module's items back: which fields, and how they are
+    /// written. None by default: a Module that has none has rows without an Undo.
+    fn reverter(&self) -> Option<Box<dyn Reverter>> {
         None
     }
 

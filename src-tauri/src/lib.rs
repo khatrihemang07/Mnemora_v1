@@ -16,6 +16,8 @@ macro_rules! specta_builder_for {
                 activity::activity_item,
                 activity::activity_options,
                 activity::activity_summary,
+                activity::activity_undo,
+                activity::activity_use_instead,
                 commands::settings_get_all,
                 commands::settings_save,
                 commands::device_get,
@@ -187,6 +189,8 @@ mod activity;
 mod activity_notifier;
 #[cfg(test)]
 mod activity_tests;
+#[cfg(test)]
+mod activity_undo_tests;
 mod ai;
 #[cfg(test)]
 mod ai_activity_tests;

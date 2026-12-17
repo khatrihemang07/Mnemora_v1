@@ -10,6 +10,7 @@ pub mod record;
 pub mod summary;
 pub mod text;
 pub mod tool;
+pub mod undo;
 pub mod view;
 
 use rusqlite::Connection;
@@ -22,6 +23,7 @@ use crate::hlc;
 pub use engine::{Activity, Query};
 pub use page::{Cursor, Page, page};
 pub use record::{ALREADY_EXISTED, Standing, advance, is_deleted};
+pub use undo::{Clash, Reverter, UndoResult};
 
 /// A Task, List or Entry: what a row is about, and what a History shows.
 #[derive(

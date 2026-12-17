@@ -1,0 +1,152 @@
+//! How an Undo from Activity puts a Task back (see `mnemora_core::activity::undo`): which fields
+//! of the Task are content, and how a set of them is written as one change.
+
+use mnemora_core::activity::ItemRef;
+use mnemora_core::activity::undo::{FieldRule, Reverter, field, text_field};
+use mnemora_core::changelog::ChangeOp;
+use mnemora_core::error::AppResult;
+use mnemora_core::util::now_ms;
+use rusqlite::Connection;
+use rusqlite::types::Value as Sql;
+use serde_json::{Map, Value};
+
+use crate::error::TodoError;
+use crate::service::{ENTITY, record_at};
+use crate::task::{TaskState, validate_notes, validate_priority, validate_title};
+use crate::{list_repo, repo, task_service};
+
+/// What a Task puts back: its content, not its order key, counts or timestamps. Closing a Task
+/// is its state with the time it closed, put back together.
+const FIELDS: &[FieldRule] = &[
+    field("title"),
+    text_field("notes"),
+    field("list_id"),
+    field("due_date"),
+    field("due_time"),
+    field("repeat_freq"),
+    field("repeat_every"),
+    field("repeat_days"),
+    field("repeat_mode"),
+    field("priority"),
+    field("state"),
+    field("closed_at"),
+];
+
+/// The kinds of Task row that have an Undo. A Skip is left out: it also leaves a done copy of the
+/// occurrence, which putting the Due date back would not take away.
+const KINDS: &[&str] = &[
+    "created", "edited", "done", "wont", "reopened", "moved", "due", "priority", "repeat",
+    "deleted", "restored",
+];
+
+/// Todo's Undo seam.
+pub(crate) struct TodoReverter;
+
+fn column(rule: &FieldRule) -> &'static str {
+    rule.name
+}
+
+/// A JSON value as a column value.
+fn sql_of(value: &Value) -> Sql {
+    match value {
+        Value::Null => Sql::Null,
+        Value::Bool(b) => Sql::Integer(i64::from(*b)),
+        Value::Number(n) => n.as_i64().map_or(Sql::Null, Sql::Integer),
+        Value::String(s) => Sql::Text(s.clone()),
+        other => Sql::Text(other.to_string()),
+    }
+}
+
+impl Reverter for TodoReverter {
+    fn module(&self) -> &'static str {
+        crate::MODULE_ID
+    }
+
+    fn entities(&self) -> &'static [&'static str] {
+        &[ENTITY]
+    }
+
+    fn undoable(&self, item: &ItemRef, kind: &str) -> bool {
+        item.entity == "task" && KINDS.contains(&kind)
+    }
+
+    fn fields(&self, _entity: &str) -> &'static [FieldRule] {
+        FIELDS
+    }
+
+    fn put_back(
+        &self,
+        conn: &mut Connection,
+        _entity: &str,
+        id: &str,
+        values: &Map<String, Value>,
+    ) -> AppResult<()> {
+        let tx = conn.transaction()?;
+        repo::get_any(&tx, id)?.ok_or(TodoError::TaskNotFound)?;
+        let mut sets: Vec<(&'static str, Sql)> = Vec::new();
+        for rule in FIELDS {
+            let Some(value) = values.get(rule.name) else {
+                continue;
+            };
+            let sql = match rule.name {
+                "title" => {
+                    Sql::Text(validate_title(value.as_str().unwrap_or_default())?.to_owned())
+                }
+                "notes" => {
+                    Sql::Text(validate_notes(value.as_str().unwrap_or_default())?.to_owned())
+                }
+                "priority" => {
+                    let n = value
+                        .as_u64()
+                        .and_then(|n| u32::try_from(n).ok())
+                        .unwrap_or(0);
+                    Sql::Integer(i64::from(validate_priority(n)?))
+                }
+                "state" => {
+                    let state = value.as_str().and_then(TaskState::parse);
+                    Sql::Text(
+                        state
+                            .ok_or(TodoError::Validation("Not a Task state"))?
+                            .as_str()
+                            .to_owned(),
+                    )
+                }
+                // A List that is gone leaves the Task in the Inbox, as Restore does.
+                "list_id" => match value.as_str() {
+                    Some(list) if list_repo::get(&tx, list)?.is_some() => {
+                        Sql::Text(list.to_owned())
+                    }
+                    _ => Sql::Null,
+                },
+                _ => sql_of(value),
+            };
+            sets.push((column(rule), sql));
+        }
+        let now = now_ms();
+        sets.push(("updated_at", Sql::Integer(now)));
+        let refs: Vec<(&str, &dyn rusqlite::ToSql)> = sets
+            .iter()
+            .map(|(c, v)| (*c, v as &dyn rusqlite::ToSql))
+            .collect();
+        repo::update_columns(&tx, id, &refs)?;
+        let task = repo::get_any(&tx, id)?.ok_or(TodoError::TaskNotFound)?;
+        let op = if values.contains_key("state") {
+            ChangeOp::Tick
+        } else if values.len() == 1 && values.contains_key("list_id") {
+            ChangeOp::Move
+        } else {
+            ChangeOp::Update
+        };
+        record_at(&tx, &task, op, repo::deleted_at(&tx, id)?)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    fn delete(&self, conn: &mut Connection, _entity: &str, id: &str) -> AppResult<()> {
+        task_service::delete_task(conn, id)
+    }
+
+    fn restore(&self, conn: &mut Connection, _entity: &str, id: &str) -> AppResult<()> {
+        task_service::restore_task(conn, id).map(|_| ())
+    }
+}

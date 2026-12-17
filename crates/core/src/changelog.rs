@@ -82,6 +82,10 @@ pub enum Source {
     Ai,
     /// The person picked a fixed action on a Reflection's Next item. The origin names it.
     Next,
+    /// An Undo from Activity: a change that puts back what one earlier record set. The origin
+    /// names that record (see [`undo_origin`]). Unlike a toast Undo (`Mark::undo`) it is a row of
+    /// its own, which can be undone in turn.
+    Undo,
 }
 
 impl Source {
@@ -102,6 +106,7 @@ impl Source {
             "automatic" => Self::Automatic,
             "ai" => Self::Ai,
             "next" => Self::Next,
+            "undo" => Self::Undo,
             _ => return None,
         };
         // Only the kinds that point back to something carry an origin.
@@ -116,12 +121,13 @@ impl Source {
             Self::Automatic => "automatic",
             Self::Ai => "ai",
             Self::Next => "next",
+            Self::Undo => "undo",
         }
     }
 
     /// Whether a change of this source names what made it.
     pub const fn has_origin(self) -> bool {
-        matches!(self, Self::Ai | Self::Next)
+        matches!(self, Self::Ai | Self::Next | Self::Undo)
     }
 
     /// The value for the `source` column: the name, with `origin` after a colon when the source
@@ -137,6 +143,20 @@ impl Source {
 /// The origin of an AI change made in a Conversation's Run.
 pub fn run_origin(conversation_id: &str, run_id: &str) -> String {
     format!("run/{conversation_id}/{run_id}")
+}
+
+/// The origin of an Undo from Activity: the record it put back, `<device>/<sequence>`.
+pub fn undo_origin(record: &RecordRef) -> String {
+    format!("{}/{}", record.device, record.seq)
+}
+
+/// The record an Undo's origin names (see [`undo_origin`]).
+pub fn undone_record(origin: &str) -> Option<RecordRef> {
+    let (device, seq) = origin.rsplit_once('/')?;
+    Some(RecordRef {
+        device: device.to_owned(),
+        seq: seq.parse().ok()?,
+    })
 }
 
 /// One record of the log, named the way every device can: the device that made it and its
@@ -856,6 +876,40 @@ fn stored(r: &rusqlite::Row<'_>) -> rusqlite::Result<Option<EntityRecord>> {
             backfilled: r.get(15)?,
         },
     }))
+}
+
+/// The entity a record is about, as `(entity, entity id)`, if this device holds the record.
+pub fn locate(conn: &Connection, record: &RecordRef) -> AppResult<Option<(String, String)>> {
+    Ok(conn
+        .query_row(
+            "SELECT entity, entity_id FROM change_log WHERE origin_device = ?1 AND origin_seq = ?2",
+            rusqlite::params![record.device, record.seq],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?)
+}
+
+/// The newest record of an entity that this device made.
+pub fn latest_local(
+    conn: &Connection,
+    entity: &str,
+    entity_id: &str,
+) -> AppResult<Option<RecordRef>> {
+    Ok(conn
+        .query_row(
+            "SELECT origin_device, origin_seq FROM change_log
+             WHERE entity = ?1 AND entity_id = ?2
+               AND origin_device = (SELECT device_id FROM device_clock)
+             ORDER BY seq DESC LIMIT 1",
+            [entity, entity_id],
+            |r| {
+                Ok(RecordRef {
+                    device: r.get(0)?,
+                    seq: r.get(1)?,
+                })
+            },
+        )
+        .optional()?)
 }
 
 /// Every record of one entity, oldest first by clock `(ms, counter, origin device)`: the same

@@ -15,10 +15,11 @@ mod snippet;
 mod sync;
 mod today;
 mod tools;
+mod undo;
 mod upgrade;
 mod write_tools;
 
-use mnemora_core::activity::Describer;
+use mnemora_core::activity::{Describer, Reverter};
 use mnemora_core::db::migrate::MigrationReport;
 use mnemora_core::device::DeviceStore;
 use mnemora_core::digest::Digester;
@@ -78,6 +79,10 @@ impl Module for JournalModule {
 
     fn activity(&self) -> Option<Box<dyn Describer>> {
         Some(Box::new(activity::EntryActivity))
+    }
+
+    fn reverter(&self) -> Option<Box<dyn Reverter>> {
+        Some(Box::new(undo::EntryReverter))
     }
 
     fn backfill_log(&self, conn: &Connection, _settings: &SettingsRegistry) -> AppResult<()> {

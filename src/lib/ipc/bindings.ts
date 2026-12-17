@@ -25,6 +25,18 @@ export const commands = {
 	activityOptions: () => typedError<ActivityOptions, AppError>(__TAURI_INVOKE("activity_options")),
 	/**  One sentence of what was done on `today` (`YYYY-MM-DD`), in the client's `zone`. */
 	activitySummary: (zone: string, today: string) => typedError<ActivitySummary, AppError>(__TAURI_INVOKE("activity_summary", { zone, today })),
+	/**
+	 *  Undoes one change of a Task or Entry, whoever made it, on any device: a new change that puts
+	 *  back what that change set. A field a later change had set is replaced too (newest wins) and
+	 *  reported in `clashes`. Undoing a creation deletes the item; undoing a delete restores it.
+	 *  The change is itself a row of Activity, which can be undone in turn.
+	 */
+	activityUndo: (record: RecordRef) => typedError<UndoResult, AppError>(__TAURI_INVOKE("activity_undo", { record })),
+	/**
+	 *  "Use ‹replaced› instead": after the Undo `undo` replaced a later change's value of `field`,
+	 *  sets the field to that value again. An ordinary change of the person's own.
+	 */
+	activityUseInstead: (undo: RecordRef, field: string) => typedError<UndoResult, AppError>(__TAURI_INVOKE("activity_use_instead", { undo, field })),
 	/**  All Settings values plus the schema (defaults) of every key. */
 	settingsGetAll: () => typedError<SettingsSnapshot, AppError>(__TAURI_INVOKE("settings_get_all")),
 	/**  Saves a batch atomically. Emits `SettingsChangedEvent` on success. */
@@ -785,6 +797,12 @@ export type ActivityRowView = {
 	source: ChangeSource | null,
 	/**  What made an AI or Next change: `run/<conversation>/<run>` or `reflection/<id>`. */
 	origin: string | null,
+	/**  The change this row is, by device and sequence: what `activity_undo` takes. */
+	record: RecordRef,
+	/**  Whether the row has an Undo: a content change of a Task or Entry, not the app's own. */
+	undoable: boolean,
+	/**  For a row that is an Undo, the change it put back. */
+	undoes: RecordRef | null,
 	/**  Where opening it goes, when it has a place. */
 	link: string | null,
 	/**  The Conflict still waiting for the person, by id: the row is tinted and Resolve opens it. */
@@ -994,7 +1012,9 @@ export type ChangeSource =
 /**  The AI: shown as "by AI", linked to its Run or Reflection by `origin`. */
 "ai" | 
 /**  A fixed action on a Reflection's Next item. */
-"next";
+"next" | 
+/**  An Undo from Activity: `undoes` names the change it put back. */
+"undo";
 
 /**  What a Check found. */
 export type CheckKind = 
@@ -1025,6 +1045,16 @@ export type CheckResult = {
 	message: string,
 	/**  How long the device took to answer, when it did. */
 	ms: number | null,
+};
+
+/**  A field a later change had set, which the Undo replaced. */
+export type Clash = {
+	/**  The snapshot key, such as `due_date`. */
+	field: string,
+	/**  What the field held, set by the later change: what the Undo replaced. */
+	replaced: string,
+	/**  What the Undo put back. */
+	put_back: string,
 };
 
 /**  The choice for one clash in Edit merged. */
@@ -3231,6 +3261,18 @@ export type TodoTaskDeletedEvent = {
 	title: string,
 	/**  The device that deleted it, when it is a paired one. */
 	device: string | null,
+};
+
+/**  What an Undo did. */
+export type UndoResult = {
+	/**  What was undone, in a line. */
+	summary: string,
+	/**  Fields a later change had set, replaced anyway (newest wins). */
+	clashes: Clash[],
+	/**  Undoing a creation deleted an item that was edited after it was made. */
+	had_later_edits: boolean,
+	/**  The change the Undo made: it can be undone in turn (Redo). */
+	new_record: RecordRef,
 };
 
 /**  A paired device that has not been around for a long time. */

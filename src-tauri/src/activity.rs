@@ -6,7 +6,8 @@ use mnemora_core::activity::summary::today_sentence;
 use mnemora_core::activity::view::{
     ActivityDayCount, ActivityQuery, ActivityTimeline, PageRequest, day_counts, timeline,
 };
-use mnemora_core::activity::{Activity, Devices, ItemRef};
+use mnemora_core::activity::{Activity, Devices, ItemRef, UndoResult};
+use mnemora_core::changelog::RecordRef;
 use mnemora_core::db::Connection;
 use mnemora_core::error::AppResult;
 use serde::{Deserialize, Serialize};
@@ -154,4 +155,36 @@ pub fn activity_summary(
     Ok(ActivitySummary {
         sentence: today_sentence(&activity, &conn, &zone, &today)?,
     })
+}
+
+/// Undoes one change of a Task or Entry, whoever made it, on any device: a new change that puts
+/// back what that change set. A field a later change had set is replaced too (newest wins) and
+/// reported in `clashes`. Undoing a creation deletes the item; undoing a delete restores it.
+/// The change is itself a row of Activity, which can be undone in turn.
+#[tauri::command]
+#[specta::specta]
+pub fn activity_undo(state: State<'_, AppState>, record: RecordRef) -> AppResult<UndoResult> {
+    let activity = engine(&state.modules);
+    let result = activity.undo(&mut lock(&state.db), &record);
+    if result.is_ok() {
+        state.widgets.todo_changed();
+    }
+    result
+}
+
+/// "Use ‹replaced› instead": after the Undo `undo` replaced a later change's value of `field`,
+/// sets the field to that value again. An ordinary change of the person's own.
+#[tauri::command]
+#[specta::specta]
+pub fn activity_use_instead(
+    state: State<'_, AppState>,
+    undo: RecordRef,
+    field: String,
+) -> AppResult<UndoResult> {
+    let activity = engine(&state.modules);
+    let result = activity.use_instead(&mut lock(&state.db), &undo, &field);
+    if result.is_ok() {
+        state.widgets.todo_changed();
+    }
+    result
 }

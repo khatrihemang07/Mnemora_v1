@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, HashSet};
 
 use rusqlite::Connection;
 
-use super::{Describer, ItemRef, KindSpec, Lender, Row};
+use super::{Describer, ItemRef, KindSpec, Lender, Reverter, Row};
 use crate::changelog::{self, EntityRecord, RecordRef};
 use crate::error::AppResult;
 use crate::module::Module;
@@ -42,8 +42,9 @@ pub struct Query {
 
 /// Every Module's describer.
 pub struct Activity {
-    describers: Vec<Box<dyn Describer>>,
+    pub(super) describers: Vec<Box<dyn Describer>>,
     lenders: Vec<Box<dyn Lender>>,
+    pub(super) reverters: Vec<Box<dyn Reverter>>,
 }
 
 impl Activity {
@@ -52,6 +53,7 @@ impl Activity {
         Self {
             describers,
             lenders: Vec::new(),
+            reverters: Vec::new(),
         }
     }
 
@@ -59,6 +61,13 @@ impl Activity {
     #[must_use]
     pub fn with_lenders(mut self, lenders: Vec<Box<dyn Lender>>) -> Self {
         self.lenders = lenders;
+        self
+    }
+
+    /// Adds the Modules' Undo seams: what puts an item's fields back.
+    #[must_use]
+    pub fn with_reverters(mut self, reverters: Vec<Box<dyn Reverter>>) -> Self {
+        self.reverters = reverters;
         self
     }
 
@@ -70,6 +79,7 @@ impl Activity {
         let ordered = || others.iter().chain(core.iter());
         Self::new(ordered().filter_map(|m| m.activity()).collect())
             .with_lenders(ordered().filter_map(|m| m.activity_lender()).collect())
+            .with_reverters(ordered().filter_map(|m| m.reverter()).collect())
     }
 
     /// The static id of a Module that describes Activity.
@@ -125,7 +135,11 @@ impl Activity {
     /// Every row of `item`: its Module's own, and the rows lending describers add to it, which
     /// take the item's current title, status and link from the Module's latest row. The union
     /// is ordered by clock when the engine sorts the whole result.
-    fn describe(&self, conn: &Connection, item: &ItemRef) -> AppResult<Option<Vec<Row>>> {
+    pub(super) fn describe(
+        &self,
+        conn: &Connection,
+        item: &ItemRef,
+    ) -> AppResult<Option<Vec<Row>>> {
         let Some(owner) = self.describer(&item.module) else {
             return Ok(None);
         };

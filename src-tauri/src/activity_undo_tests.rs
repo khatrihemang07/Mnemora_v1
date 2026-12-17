@@ -1,0 +1,363 @@
+//! Command-layer tests for Undo from Activity (`activity_undo`, `activity_use_instead`, ADR 0028):
+//! real commands on real Tasks and Entries, the change log read back, Activity rows checked for
+//! `undoable`, and one scenario across two devices (ADR 0009).
+
+use mnemora_core::changelog::{self, Mark, RecordRef, Source};
+use serde_json::{Value, json};
+
+use crate::ai_tools_tests::{seed_entry, seed_task};
+use crate::test_support::{Cluster, TestApp};
+
+const FRI: &str = "2026-10-30";
+const MON: &str = "2026-11-02";
+const WED: &str = "2026-11-04";
+
+fn local() -> Value {
+    json!({ "today": "2026-10-25", "now": "14:05", "offset_min": 0 })
+}
+
+fn set_due(app: &TestApp, id: &str, date: &str) {
+    app.invoke::<Value>(
+        "todo_task_set_when",
+        json!({ "id": id, "date": date, "time": null, "repeat": null, "local": local() }),
+    )
+    .unwrap();
+}
+
+/// The same, as the AI makes it.
+fn ai_set_due(app: &TestApp, id: &str, date: &str) {
+    changelog::marked_by(Source::Ai, "run/c/q", || set_due(app, id, date));
+}
+
+fn rename(app: &TestApp, id: &str, title: &str, notes: &str, session: &str) {
+    app.invoke::<Value>(
+        "todo_task_update",
+        json!({ "id": id, "title": title, "notes": notes, "sessionId": session, "undo": null }),
+    )
+    .unwrap();
+}
+
+fn task(app: &TestApp, id: &str) -> Value {
+    app.invoke("todo_task", json!({ "id": id })).unwrap()
+}
+
+fn log(app: &TestApp, entity: &str, id: &str) -> Vec<changelog::Record> {
+    app.with_db(|conn| changelog::read(conn, entity, id).unwrap())
+}
+
+/// The record `n` from the end of an item's log (0 is the newest).
+fn nth_last(app: &TestApp, entity: &str, id: &str, n: usize) -> RecordRef {
+    let records = log(app, entity, id);
+    records[records.len() - 1 - n].origin.clone()
+}
+
+fn undo(app: &TestApp, record: &RecordRef) -> Result<Value, Value> {
+    app.invoke("activity_undo", json!({ "record": record }))
+}
+
+fn entry_update(app: &TestApp, id: &str, text: &str, session: &str) {
+    app.invoke::<Value>(
+        "journal_entry_update",
+        json!({ "id": id, "text": text, "sessionId": session }),
+    )
+    .unwrap();
+}
+
+fn entry_bodies(app: &TestApp, date: &str) -> Vec<String> {
+    app.with_db(|conn| {
+        mnemora_journal::list_pages(conn, Some(date), 1, mnemora_journal::PageDirection::From)
+            .unwrap()
+    })
+    .into_iter()
+    .filter(|p| p.date == date)
+    .flat_map(|p| p.entries)
+    .map(|e| e.body)
+    .collect()
+}
+
+fn rows_of(app: &TestApp, module: &str, entity: &str, id: &str) -> Vec<Value> {
+    let page: Value = app
+        .invoke(
+            "activity_item",
+            json!({ "item": { "module": module, "entity": entity, "id": id },
+                    "cursor": null, "limit": 50, "zone": "UTC" }),
+        )
+        .unwrap();
+    page["days"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|d| d["rows"].as_array().unwrap().clone())
+        .collect()
+}
+
+#[test]
+fn undo_puts_back_a_due_date_nobody_touched_and_is_a_row_of_its_own() {
+    let app = TestApp::new();
+    let id = seed_task(&app, "Book dentist", Some(FRI));
+    set_due(&app, &id, MON);
+    let change = nth_last(&app, "todo_task", &id, 0);
+
+    let result = undo(&app, &change).unwrap();
+
+    assert_eq!(task(&app, &id)["due_date"], FRI);
+    assert_eq!(result["clashes"], json!([]));
+    assert_eq!(result["had_later_edits"], false);
+    assert_eq!(
+        result["new_record"],
+        json!(nth_last(&app, "todo_task", &id, 0))
+    );
+    // The change shows and the Undo shows beside it: nothing is netted away.
+    let rows = rows_of(&app, "todo", "task", &id);
+    let due: Vec<&Value> = rows.iter().filter(|r| r["kind"] == "due").collect();
+    assert_eq!(due.len(), 2, "{rows:?}");
+    let undone = due.iter().find(|r| r["source"] == "undo").unwrap();
+    assert_eq!(undone["undoes"], json!(change));
+    assert_eq!(undone["undoable"], true);
+    assert!(due.iter().all(|r| r["undoable"] == true));
+}
+
+#[test]
+fn a_later_change_to_the_same_field_loses_and_is_reported_while_other_edits_stay() {
+    let app = TestApp::new();
+    let id = seed_task(&app, "Book dentist", Some(FRI));
+    ai_set_due(&app, &id, MON);
+    let by_ai = nth_last(&app, "todo_task", &id, 0);
+    set_due(&app, &id, WED);
+    rename(&app, &id, "Book the dentist", "", "s1");
+
+    let result = undo(&app, &by_ai).unwrap();
+
+    let now = task(&app, &id);
+    assert_eq!(now["due_date"], FRI, "the before value wins");
+    assert_eq!(now["title"], "Book the dentist", "the rename is kept");
+    assert_eq!(
+        result["clashes"],
+        json!([{ "field": "due_date", "replaced": WED, "put_back": FRI }])
+    );
+
+    // "Use Wed instead" is one more change: the due date is Wed again, the title still yours.
+    let undo_record: RecordRef = serde_json::from_value(result["new_record"].clone()).unwrap();
+    let again: Value = app
+        .invoke(
+            "activity_use_instead",
+            json!({ "undo": undo_record, "field": "due_date" }),
+        )
+        .unwrap();
+    assert_eq!(task(&app, &id)["due_date"], WED);
+    assert_eq!(task(&app, &id)["title"], "Book the dentist");
+    assert_eq!(again["clashes"], json!([]));
+    // It is the person's own change, not another Undo.
+    let newest = log(&app, "todo_task", &id).pop().unwrap();
+    assert_eq!(newest.source_kind(), None);
+}
+
+#[test]
+fn an_append_is_taken_out_and_a_typo_fixed_elsewhere_stays() {
+    let app = TestApp::new();
+    let id = seed_entry(&app, "2026-10-21", "A tpyo here.\nSecond line.\n");
+    entry_update(
+        &app,
+        &id,
+        "A tpyo here.\nSecond line.\nAppended by AI.\n",
+        "s1",
+    );
+    let append = nth_last(&app, "journal_entry", &id, 0);
+    entry_update(
+        &app,
+        &id,
+        "A typo here.\nSecond line.\nAppended by AI.\n",
+        "s2",
+    );
+
+    let result = undo(&app, &append).unwrap();
+
+    assert_eq!(
+        entry_bodies(&app, "2026-10-21"),
+        ["A typo here.\nSecond line.\n"]
+    );
+    assert_eq!(result["clashes"], json!([]));
+}
+
+#[test]
+fn overlapping_text_puts_the_before_text_back_whole_and_says_so() {
+    let app = TestApp::new();
+    let id = seed_entry(&app, "2026-10-21", "First.\n");
+    entry_update(&app, &id, "First.\nAppended.\n", "s1");
+    let append = nth_last(&app, "journal_entry", &id, 0);
+    entry_update(&app, &id, "First.\nAppended, then reworded.\n", "s2");
+
+    let result = undo(&app, &append).unwrap();
+
+    assert_eq!(entry_bodies(&app, "2026-10-21"), ["First.\n"]);
+    let clashes = result["clashes"].as_array().unwrap();
+    assert_eq!(clashes.len(), 1);
+    assert_eq!(clashes[0]["field"], "body");
+    assert_eq!(clashes[0]["replaced"], "First.…");
+}
+
+#[test]
+fn undoing_a_creation_deletes_even_after_edits_and_says_there_were_some() {
+    let app = TestApp::new();
+    let id = seed_task(&app, "Plan trip", None);
+    let created = log(&app, "todo_task", &id)[0].origin.clone();
+    rename(&app, &id, "Plan the trip", "notes", "s1");
+
+    let result = undo(&app, &created).unwrap();
+
+    assert_eq!(result["had_later_edits"], true);
+    let gone: Result<Value, Value> = app.invoke("todo_task", json!({ "id": id }));
+    assert!(gone.is_err() || !matches!(task(&app, &id)["deleted_at"], Value::Null));
+    let deleted = log(&app, "todo_task", &id).pop().unwrap();
+    assert_eq!(deleted.op, "delete");
+    assert_eq!(deleted.source_kind(), Some(Source::Undo));
+
+    // An Entry the same way.
+    let entry = seed_entry(&app, "2026-10-22", "Short note.");
+    let made = log(&app, "journal_entry", &entry)[0].origin.clone();
+    let result = undo(&app, &made).unwrap();
+    assert_eq!(result["had_later_edits"], false);
+    assert!(entry_bodies(&app, "2026-10-22").is_empty());
+}
+
+#[test]
+fn undoing_a_delete_restores_and_undoing_that_deletes_again() {
+    let app = TestApp::new();
+    let id = seed_entry(&app, "2026-10-21", "Keep me.");
+    app.invoke::<Value>("journal_entry_delete", json!({ "id": id }))
+        .unwrap();
+    let delete = nth_last(&app, "journal_entry", &id, 0);
+
+    let result = undo(&app, &delete).unwrap();
+    assert_eq!(entry_bodies(&app, "2026-10-21"), ["Keep me."]);
+
+    // Redo: undoing the Undo deletes it once more.
+    let redo: RecordRef = serde_json::from_value(result["new_record"].clone()).unwrap();
+    undo(&app, &redo).unwrap();
+    assert!(entry_bodies(&app, "2026-10-21").is_empty());
+}
+
+#[test]
+fn undoing_an_undo_is_a_redo() {
+    let app = TestApp::new();
+    let id = seed_task(&app, "Book dentist", Some(FRI));
+    set_due(&app, &id, MON);
+    let change = nth_last(&app, "todo_task", &id, 0);
+    let first = undo(&app, &change).unwrap();
+    assert_eq!(task(&app, &id)["due_date"], FRI);
+
+    let second = undo(
+        &app,
+        &serde_json::from_value(first["new_record"].clone()).unwrap(),
+    )
+    .unwrap();
+
+    assert_eq!(task(&app, &id)["due_date"], MON);
+    assert_eq!(second["clashes"], json!([]));
+}
+
+#[test]
+fn the_apps_own_records_have_no_undo() {
+    let app = TestApp::new();
+    let id = seed_task(&app, "Book dentist", Some(FRI));
+    changelog::marked(Mark::AUTOMATIC, || set_due(&app, &id, MON));
+    let automatic = nth_last(&app, "todo_task", &id, 0);
+
+    let err = undo(&app, &automatic).unwrap_err();
+    assert_eq!(err["code"], "validation");
+    assert_eq!(task(&app, &id)["due_date"], MON);
+    let rows = rows_of(&app, "todo", "task", &id);
+    let row = rows.iter().find(|r| r["kind"] == "due").unwrap();
+    assert_eq!(row["source"], "automatic");
+    assert_eq!(row["undoable"], false);
+}
+
+#[test]
+fn a_comment_has_no_undo() {
+    let app = TestApp::new();
+    let id = seed_task(&app, "Book dentist", None);
+    app.invoke::<Value>(
+        "todo_comment_add",
+        json!({ "taskId": id, "body": "Call Monday" }),
+    )
+    .unwrap();
+    let rows = rows_of(&app, "todo", "task", &id);
+    let comment = rows.iter().find(|r| r["kind"] == "commented").unwrap();
+    assert_eq!(comment["undoable"], false);
+}
+
+#[test]
+fn ticking_a_checklist_item_is_undone_alone() {
+    let app = TestApp::new();
+    let id = seed_task(&app, "Pack", None);
+    rename(&app, &id, "Pack", "- [ ] socks\n- [ ] charger\n", "s1");
+    rename(&app, &id, "Pack", "- [x] socks\n- [ ] charger\n", "s2");
+    let tick_socks = nth_last(&app, "todo_task", &id, 0);
+    rename(&app, &id, "Pack", "- [x] socks\n- [x] charger\n", "s3");
+
+    undo(&app, &tick_socks).unwrap();
+
+    assert_eq!(task(&app, &id)["notes"], "- [ ] socks\n- [x] charger\n");
+
+    // An Entry's checklist, ticked on its line.
+    let entry = seed_entry(&app, "2026-10-21", "- [ ] one\n- [ ] two\n");
+    app.invoke::<Value>(
+        "journal_entry_toggle_task",
+        json!({ "id": entry, "line": 0 }),
+    )
+    .unwrap();
+    let tick = nth_last(&app, "journal_entry", &entry, 0);
+    undo(&app, &tick).unwrap();
+    assert_eq!(entry_bodies(&app, "2026-10-21"), ["- [ ] one\n- [ ] two\n"]);
+}
+
+#[test]
+fn a_move_to_another_page_is_undone() {
+    let app = TestApp::new();
+    let id = seed_entry(&app, "2026-10-21", "Wrong day.");
+    app.invoke::<Value>(
+        "journal_entry_move",
+        json!({ "id": id, "pageDate": "2026-10-24" }),
+    )
+    .unwrap();
+    let moved = nth_last(&app, "journal_entry", &id, 0);
+
+    undo(&app, &moved).unwrap();
+
+    assert_eq!(entry_bodies(&app, "2026-10-21"), ["Wrong day."]);
+    assert!(entry_bodies(&app, "2026-10-24").is_empty());
+}
+
+#[test]
+fn nothing_to_put_back_is_refused() {
+    let app = TestApp::new();
+    let id = seed_task(&app, "Book dentist", Some(FRI));
+    set_due(&app, &id, MON);
+    let change = nth_last(&app, "todo_task", &id, 0);
+    set_due(&app, &id, FRI);
+
+    let err = undo(&app, &change).unwrap_err();
+    assert_eq!(err["code"], "validation");
+}
+
+#[test]
+fn a_change_made_on_another_device_can_be_undone_here_and_the_undo_travels() {
+    let c = Cluster::new(2);
+    let id = seed_task(&c[0], "Book dentist", Some(FRI));
+    set_due(&c[0], &id, MON);
+    c.sync_all();
+
+    let rows = rows_of(&c[1], "todo", "task", &id);
+    let row = rows.iter().find(|r| r["kind"] == "due").unwrap();
+    assert_eq!(row["this_device"], false);
+    assert_eq!(row["undoable"], true);
+    let record: RecordRef = serde_json::from_value(row["record"].clone()).unwrap();
+
+    undo(&c[1], &record).unwrap();
+    assert_eq!(task(&c[1], &id)["due_date"], FRI);
+
+    c.sync_all();
+    assert_eq!(task(&c[0], &id)["due_date"], FRI);
+    let theirs = rows_of(&c[0], "todo", "task", &id);
+    assert!(theirs.iter().any(|r| r["source"] == "undo"));
+}

@@ -19,7 +19,9 @@ import type {
   ActivitySummary,
   ActivityTimeline,
   ItemRef,
+  RecordRef,
   Status,
+  UndoResult,
 } from './bindings';
 
 const COMMANDS = [
@@ -28,6 +30,8 @@ const COMMANDS = [
   'activity_item',
   'activity_options',
   'activity_summary',
+  'activity_undo',
+  'activity_use_instead',
 ];
 
 const MIN = 60_000;
@@ -126,6 +130,32 @@ export function detailOf(label: string, line: string): string {
     ? line.slice(label.length).replace(/^[\s·:]+/, '')
     : line;
 }
+
+/** The kinds of a Task or Entry that have an Undo (the Rust Reverters' lists). */
+const UNDOABLE: Record<string, string[]> = {
+  todo: [
+    'created',
+    'edited',
+    'done',
+    'wont',
+    'reopened',
+    'moved',
+    'due',
+    'priority',
+    'repeat',
+    'deleted',
+    'restored',
+  ],
+  journal: ['written', 'edited', 'moved', 'deleted', 'restored'],
+};
+
+/** What undoing a row of a kind does to its item's standing: a creation deletes, a delete restores. */
+const UNDOING: Record<string, { kind: string; status: Status } | undefined> = {
+  created: { kind: 'deleted', status: 'deleted' },
+  written: { kind: 'deleted', status: 'none' },
+  deleted: { kind: 'restored', status: 'open' },
+  restored: { kind: 'deleted', status: 'deleted' },
+};
 
 /** A row the mock holds: what the page shows, with its place in the log. */
 interface Held extends ActivityRowView {
@@ -245,12 +275,21 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
       existed: false,
       source: null,
       origin: null,
+      record: { device, seq },
+      undoable: false,
+      undoes: null,
       link: null,
       conflict: null,
       ...rest,
       counter: 0,
       seq,
     };
+    // Content of a Task or Entry has an Undo, unless the app made it itself.
+    row.undoable =
+      rest.undoable ??
+      (row.source !== 'automatic' &&
+        !row.existed &&
+        (UNDOABLE[item.module]?.includes(kindName) ?? false));
     rows.push(row);
     return row;
   }
@@ -358,6 +397,7 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
         kinds ? kinds.some((k) => namesKind(k, r)) : !HIDDEN.has(`${r.item.module}:${r.kind}`),
       )
       .filter((r) => !query.devices?.length || query.devices.includes(r.device_id))
+      .filter((r) => !query.by_ai || r.source === 'ai')
       .filter((r) => !item || (r.item.id === item.id && r.item.module === item.module))
       .filter((r) => {
         const text = `${r.line} ${r.excerpt ?? ''} ${r.title}`.toLowerCase();
@@ -432,14 +472,62 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
   }
 
   /** A row for something just done on this device: the browser's counterpart of using the app. */
-  function addNow(title = 'Buy oat milk', kindName = 'done', id?: string): void {
+  function addNow(
+    title = 'Buy oat milk',
+    kindName = 'done',
+    id?: string,
+    source: ActivityRowView['source'] = null,
+  ): void {
     const item: ItemRef = { module: 'todo', entity: 'task', id: id ?? `mock-live-${++tasks}` };
     titles.set(item.id, title);
     add(now(), item, kindName, KINDS.find((k) => k.kind === kindName)?.label ?? kindName, {
       status: 'done',
       link: linkOf(item),
+      source,
+      origin: source === 'ai' ? 'run/mock-conversation/mock-run' : null,
     });
     onchange.current();
+  }
+
+  /** The row of a record, or the error Rust gives for one that is gone. */
+  function rowOf(record: RecordRef): Held {
+    const found = rows.find(
+      (r) => r.record.device === record.device && r.record.seq === record.seq,
+    );
+    if (!found)
+      throw { code: 'not_found', message: 'That change is no longer in the log.', details: null };
+    return found;
+  }
+
+  /**
+   * `activity_undo`, simply: a new row of the same kind, marked `undo` and naming the row it put
+   * back; a creation is deleted and a delete restored. The mock holds no values, so it never
+   * reports a clash (the Rust command does: see activity_undo_tests.rs).
+   */
+  function undo(record: RecordRef): UndoResult {
+    const target = rowOf(record);
+    if (!target.undoable) throw validation('That change cannot be undone.');
+    const turns = UNDOING[target.kind];
+    const laterRows = rows.some((r) => r.item.id === target.item.id && r.seq > target.seq);
+    const kindName = turns?.kind ?? target.kind;
+    const reversed = turns ? labelOf(target.item.module, kindName) : reverse(target.line);
+    const made = add(now(), target.item, kindName, reversed, {
+      status: turns?.status ?? target.status,
+      link: target.link,
+      title: target.title,
+      source: 'undo',
+      origin: `${record.device}/${record.seq}`,
+      undoes: record,
+      date: target.date,
+    });
+    if (turns) for (const r of rows) if (r.item.id === target.item.id) r.status = turns.status;
+    onchange.current();
+    return {
+      summary: `Undid ${target.line}`,
+      clashes: [],
+      had_later_edits: target.kind === 'created' && laterRows,
+      new_record: made.record,
+    };
   }
 
   if (options.sample) seedSample(add, titles, now);
@@ -468,6 +556,25 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
           });
         case 'activity_options':
           return optionsOf();
+        case 'activity_undo':
+          return undo(a.record as RecordRef);
+        case 'activity_use_instead': {
+          // Uses what the Undo replaced: the mock has none, so it reads as a change of its own.
+          const target = rowOf(a.undo as RecordRef);
+          if (target.source !== 'undo') throw validation('That is not an Undo.');
+          const made = add(now(), target.item, target.kind, target.line, {
+            status: target.status,
+            link: target.link,
+            title: target.title,
+          });
+          onchange.current();
+          return {
+            summary: `Used what was there instead of ${target.line}`,
+            clashes: [],
+            had_later_edits: false,
+            new_record: made.record,
+          } satisfies UndoResult;
+        }
         default:
           return summary(String(a.zone ?? 'UTC'), String(a.today ?? ''));
       }
@@ -490,6 +597,15 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
 }
 
 const linkOf = (item: ItemRef): string => `mnemora://todo?view=all&task=${item.id}`;
+
+/** "Fri → Mon" read the other way round; any other line is kept. */
+function reverse(line: string): string {
+  const at = line.indexOf(' → ');
+  if (at < 0) return line;
+  const head = line.slice(0, at);
+  const lead = Math.max(head.lastIndexOf(' · '), -1) + (head.includes(' · ') ? 3 : 0);
+  return `${head.slice(0, lead)}${line.slice(at + 3)} → ${head.slice(lead)}`;
+}
 
 function validation(message: string) {
   return { code: 'validation', message, details: null };

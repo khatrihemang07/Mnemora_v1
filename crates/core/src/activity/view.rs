@@ -7,7 +7,7 @@ use specta::Type;
 
 use super::tool::weekday_of;
 use super::{Activity, Cursor, Devices, ItemRef, Query, Row, Status, page};
-use crate::changelog::Source;
+use crate::changelog::{self, RecordRef, Source};
 use crate::error::{AppError, AppResult, ErrorCode};
 use crate::local_time;
 
@@ -84,6 +84,8 @@ pub enum ChangeSource {
     Ai,
     /// A fixed action on a Reflection's Next item.
     Next,
+    /// An Undo from Activity: `undoes` names the change it put back.
+    Undo,
 }
 
 impl From<Source> for ChangeSource {
@@ -94,6 +96,7 @@ impl From<Source> for ChangeSource {
             Source::Automatic => Self::Automatic,
             Source::Ai => Self::Ai,
             Source::Next => Self::Next,
+            Source::Undo => Self::Undo,
         }
     }
 }
@@ -138,6 +141,12 @@ pub struct ActivityRowView {
     pub source: Option<ChangeSource>,
     /// What made an AI or Next change: `run/<conversation>/<run>` or `reflection/<id>`.
     pub origin: Option<String>,
+    /// The change this row is, by device and sequence: what `activity_undo` takes.
+    pub record: RecordRef,
+    /// Whether the row has an Undo: a content change of a Task or Entry, not the app's own.
+    pub undoable: bool,
+    /// For a row that is an Undo, the change it put back.
+    pub undoes: Option<RecordRef>,
     /// Where opening it goes, when it has a place.
     pub link: Option<String>,
     /// The Conflict still waiting for the person, by id: the row is tinted and Resolve opens it.
@@ -203,6 +212,11 @@ fn view(activity: &Activity, row: &Row, devices: &Devices, this_device: &str) ->
         existed: row.existed,
         source: row.source.map(ChangeSource::from),
         origin: row.origin.clone(),
+        record: row.record.clone(),
+        undoable: activity.undoable(row),
+        undoes: (row.source == Some(Source::Undo))
+            .then(|| row.origin.as_deref().and_then(changelog::undone_record))
+            .flatten(),
         link: row.link.clone(),
         conflict: row.conflict.clone(),
     }
