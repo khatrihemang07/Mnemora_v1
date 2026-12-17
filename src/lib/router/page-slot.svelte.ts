@@ -1,4 +1,4 @@
-import { getContext, type Snippet, setContext } from 'svelte';
+import { getContext, setContext } from 'svelte';
 import { urlParam } from './url-param';
 
 const KEY = Symbol('page-slot');
@@ -20,9 +20,6 @@ export interface PageSlotSource {
  * gates app-wide effects (the header, the + button, back guards) on `active`.
  */
 export class PageSlot {
-  /** A bar the page pins under its large title on a phone (Todo's view segments). */
-  phoneBar = $state.raw<Snippet | null>(null);
-
   constructor(private readonly source: PageSlotSource) {}
 
   get moduleId(): string | undefined {
@@ -65,14 +62,6 @@ export class PageSlot {
   /** One query parameter of this page's own address; reactive. */
   param(name: string): string | null {
     return new URLSearchParams(this.search).get(name);
-  }
-
-  /** Pin `bar` under the phone title until the returned function runs. */
-  setPhoneBar(bar: Snippet): () => void {
-    this.phoneBar = bar;
-    return () => {
-      if (this.phoneBar === bar) this.phoneBar = null;
-    };
   }
 }
 

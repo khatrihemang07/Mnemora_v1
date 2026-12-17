@@ -2,8 +2,8 @@
   TodoBar: the desktop's view bar under the page title: Inbox, Today, Upcoming, All and Done as a
   segment bar (Inbox and Today carry their counts, Today's red while anything is Overdue), then the
   "Lists ▾" menu. Inbox and Today take a dragged Task, as do the Lists in the menu; the target under
-  the pointer wears an inset Todo-hue ring. While a List is open no segment is lit. The phone has
-  `PhoneSegments` instead.
+  the pointer wears an inset Todo-hue ring. While a List is open no segment is lit. The lit segment
+  slides to the view a trackpad swipe or a click picks. The phone has `ViewBar` instead.
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
@@ -43,6 +43,7 @@
     value={activeDesktopSegment(todoNav.view)}
     {options}
     label="Todo views"
+    slide
     onchange={(id) => todoNav.go(smartView(id))}
   />
   </div>
