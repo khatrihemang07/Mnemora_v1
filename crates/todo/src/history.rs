@@ -5,7 +5,7 @@
 //! (`activity.rs`) turns these lines into Activity rows, which is what a Task's History shows.
 //! Lines hold dates, list names and Priorities, never the Task's own text.
 
-use mnemora_core::changelog::Record;
+use mnemora_core::changelog::{Record, Source};
 use mnemora_core::error::AppResult;
 use mnemora_core::syncable::wire_fields;
 use rusqlite::Connection;
@@ -273,15 +273,27 @@ fn edit_lines(old: &Snap, cur: &Snap, record: &Record, base: &Baseline, out: &mu
             ),
         ));
     }
-    if record.session_id.is_none() {
+    // An Undo of a text edit has no session, but it is a text edit of its own: compare it with
+    // the record just before it, or the Undo leaves no row.
+    let undo_base = Baseline::of(old);
+    let base = if is_undo(record) {
+        &undo_base
+    } else if record.session_id.is_some() {
+        base
+    } else {
         return;
-    }
+    };
     if cur.text("title").unwrap_or_default() != base.title {
         out.push(("title", "Title edited".to_owned()));
     }
     if cur.text("notes").unwrap_or_default() != base.notes {
         out.push(("notes", "Notes edited".to_owned()));
     }
+}
+
+/// The record is an Undo (or a Redo) made from Activity.
+fn is_undo(record: &Record) -> bool {
+    record.source_kind() == Some(Source::Undo)
 }
 
 /// The lines one record adds to its predecessor, in reading order.
@@ -408,6 +420,7 @@ pub(crate) fn walk(conn: &Connection, records: &[Record]) -> AppResult<Vec<Step>
         // record only carries the text of a session that is still being written.
         if base.is_none()
             || record.session_id.is_some()
+            || is_undo(record)
             || matches!(record.op.as_str(), "create" | "tick")
         {
             base = Some(Baseline::of(&Snap(&state)));

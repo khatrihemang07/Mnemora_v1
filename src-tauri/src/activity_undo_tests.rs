@@ -593,3 +593,25 @@ fn the_shared_undo_rules_hold_through_the_commands() {
         }
     }
 }
+
+#[test]
+fn undoing_a_notes_edit_by_the_ai_shows_as_a_row_of_its_own() {
+    let app = TestApp::new();
+    let id = seed_task(&app, "Cover letter", Some(FRI));
+    changelog::marked_by(Source::Ai, "run/c/q", || {
+        rename(&app, &id, "Cover letter", "- [ ] Draft it\n", "s1");
+    });
+    let edit = nth_last(&app, "todo_task", &id, 0);
+
+    let result = undo(&app, &edit).unwrap();
+
+    assert_eq!(task(&app, &id)["notes"], "");
+    let rows = undo_rows(&app, "todo", "task", &id);
+    assert_eq!(rows.len(), 1, "{rows:?}");
+    assert_eq!(rows[0]["kind"], "edited");
+    assert_eq!(rows[0]["undoes"], json!(edit));
+    let undone: Value = app
+        .invoke("activity_undone", json!({ "records": [edit] }))
+        .unwrap();
+    assert_eq!(undone, json!([{ "record": edit, "by": result["new_record"] }]));
+}
