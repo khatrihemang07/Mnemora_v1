@@ -138,13 +138,13 @@
         <span class="hidden min-w-0 truncate phone:inline">{line.short}</span>
         <span aria-hidden="true" class="shrink-0">·</span>
         <TextLink
-          class="shrink-0 font-semibold underline underline-offset-2 phone:-my-3 phone:py-3"
+          class="shrink-0 font-semibold underline underline-offset-2 phone:-my-3 phone:min-w-11 phone:py-3 phone:text-center"
           onclick={act}
           >{line.action === 'pause' ? 'Pause' : line.action === 'resume' ? 'Resume' : 'Try again'}</TextLink
         >
         <span aria-hidden="true" class="shrink-0">·</span>
         <TextLink
-          class="shrink-0 font-semibold underline underline-offset-2 phone:-my-3 phone:py-3"
+          class="shrink-0 font-semibold underline underline-offset-2 phone:-my-3 phone:min-w-11 phone:py-3 phone:text-center"
           onclick={() => (open = true)}>View</TextLink
         >
       </p>

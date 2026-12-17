@@ -151,7 +151,7 @@
     {#if view === 'days'}
       <button
         type="button"
-        class="inline-flex flex-1 cursor-pointer items-center gap-1 rounded-sm px-1.5 py-1 text-left font-content text-base leading-normal text-ink hover:bg-hover"
+        class="inline-flex flex-1 cursor-pointer items-center gap-1 rounded-sm px-1.5 py-1 text-left font-content text-base leading-normal text-ink hover:bg-hover phone:min-h-11"
         style="font-weight: var(--display-weight)"
         aria-label="Choose month and year, now {MONTHS[monthIndex]} {year}"
         onclick={openMonths}
@@ -164,7 +164,7 @@
         icon={ChevronLeft}
         label="Previous month"
         size="sm"
-        class="phone:relative phone:before:absolute phone:before:-inset-2 phone:before:content-['']"
+        class="phone:size-11"
         disabled={!canShiftMonth(month, -1, minMonth, maxMonth)}
         onclick={() => (month = shiftMonth(month, -1))}
       />
@@ -172,14 +172,14 @@
         icon={ChevronRight}
         label="Next month"
         size="sm"
-        class="phone:relative phone:before:absolute phone:before:-inset-2 phone:before:content-['']"
+        class="phone:size-11"
         disabled={!canShiftMonth(month, 1, minMonth, maxMonth)}
         onclick={() => (month = shiftMonth(month, 1))}
       />
     {:else}
       <button
         type="button"
-        class="inline-flex flex-1 cursor-pointer items-center gap-1 rounded-sm px-1.5 py-1 text-left font-content text-base leading-normal text-ink hover:bg-hover"
+        class="inline-flex flex-1 cursor-pointer items-center gap-1 rounded-sm px-1.5 py-1 text-left font-content text-base leading-normal text-ink hover:bg-hover phone:min-h-11"
         style="font-weight: var(--display-weight)"
         aria-label="Back to the days of {MONTHS[monthIndex]} {year}"
         onclick={() => (view = 'days')}
@@ -190,7 +190,7 @@
         icon={ChevronLeft}
         label="Previous year"
         size="sm"
-        class="phone:relative phone:before:absolute phone:before:-inset-2 phone:before:content-['']"
+        class="phone:size-11"
         disabled={minMonth !== null && pickerYear - 1 < parseYmd(minMonth)[0]}
         onclick={() => (pickerYear -= 1)}
       />
@@ -198,7 +198,7 @@
         icon={ChevronRight}
         label="Next year"
         size="sm"
-        class="phone:relative phone:before:absolute phone:before:-inset-2 phone:before:content-['']"
+        class="phone:size-11"
         disabled={maxMonth !== null && pickerYear + 1 > parseYmd(maxMonth)[0]}
         onclick={() => (pickerYear += 1)}
       />
@@ -230,7 +230,7 @@
                     : ''}"
                 aria-current={d.date === today ? 'date' : undefined}
                 aria-disabled={off || undefined}
-                class="relative h-10.5 w-full rounded-sm text-xs tabular-nums transition-colors duration-(--dur) ease-out desktop:h-8.5
+                class="relative h-10.5 w-full rounded-sm text-xs tabular-nums phone:h-11 transition-colors duration-(--dur) ease-out desktop:h-8.5
                   {off || !d.inMonth ? 'text-faint' : 'text-ink'}
                   {off ? 'cursor-default opacity-35' : rows ? 'cursor-pointer group-hover/row:bg-hover' : 'cursor-pointer hover:bg-hover'}
                   {!off && !d.inMonth ? 'opacity-50' : ''}
@@ -262,7 +262,7 @@
       {#each MONTHS as name, i (name)}
         <button
           type="button"
-          class="h-10 cursor-pointer rounded-sm text-sm text-ink hover:bg-hover
+          class="h-10 cursor-pointer rounded-sm text-sm text-ink hover:bg-hover phone:h-11
             {pickerYear === year && i === monthIndex ? 'bg-active font-semibold' : ''}"
           aria-label="{name} {pickerYear}"
           onclick={() => chooseMonth(i)}

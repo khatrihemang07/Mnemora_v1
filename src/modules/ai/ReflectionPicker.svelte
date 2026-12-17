@@ -159,7 +159,7 @@
       />
     {/if}
     {#if missing.length > 0}
-      <Button variant="secondary" size="sm" onclick={ask}>
+      <Button variant="secondary" size="sm" class="phone:h-11 phone:px-4 phone:text-sm" onclick={ask}>
         {footerLabel(kind, missing.length, anchorMonth)}
       </Button>
     {/if}

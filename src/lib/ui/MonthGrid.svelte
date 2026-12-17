@@ -54,7 +54,7 @@
 <div class="select-none {cls}" style={hue ? `--cal-hue: var(${hue})` : undefined}>
   <div class="mb-2 flex items-center gap-1">
     <span
-      class="flex-1 px-1.5 py-1 font-content text-base leading-normal text-ink"
+      class="flex flex-1 items-center px-1.5 py-1 font-content phone:min-h-11 text-base leading-normal text-ink"
       style="font-weight: var(--display-weight)"
       aria-live="polite">{year}</span
     >
@@ -62,7 +62,7 @@
       icon={ChevronLeft}
       label="Previous year"
       size="sm"
-      class="phone:relative phone:before:absolute phone:before:-inset-2 phone:before:content-['']"
+      class="phone:size-11"
       disabled={minYear !== null && year - 1 < minYear}
       onclick={() => (year -= 1)}
     />
@@ -70,7 +70,7 @@
       icon={ChevronRight}
       label="Next year"
       size="sm"
-      class="phone:relative phone:before:absolute phone:before:-inset-2 phone:before:content-['']"
+      class="phone:size-11"
       disabled={maxYear !== null && year + 1 > maxYear}
       onclick={() => (year += 1)}
     />
@@ -85,7 +85,7 @@
         aria-current={month === current ? 'date' : undefined}
         aria-pressed={selected === month}
         aria-disabled={off || undefined}
-        class="relative h-10 rounded-sm text-sm text-ink transition-colors duration-(--dur) ease-out
+        class="relative h-10 rounded-sm text-sm text-ink phone:h-11 transition-colors duration-(--dur) ease-out
           {off ? 'cursor-default opacity-35' : 'cursor-pointer hover:bg-hover'}
           {selected === month ? 'bg-active font-semibold' : ''}
           {month === current ? 'shadow-[inset_0_0_0_1.5px_var(--cal-hue,var(--accent))]' : ''}"
