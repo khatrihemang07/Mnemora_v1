@@ -32,6 +32,7 @@ const COMMANDS = [
   'activity_summary',
   'activity_undo',
   'activity_use_instead',
+  'activity_undone',
 ];
 
 const MIN = 60_000;
@@ -278,6 +279,7 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
       record: { device, seq },
       undoable: false,
       undoes: null,
+      clashes: [],
       link: null,
       conflict: null,
       ...rest,
@@ -504,9 +506,20 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
    * back; a creation is deleted and a delete restored. The mock holds no values, so it never
    * reports a clash (the Rust command does: see activity_undo_tests.rs).
    */
+  /** The Undo row that stands for `record`: the newest naming it that has not been undone itself. */
+  function standing(record: RecordRef): Held | undefined {
+    return rows
+      .filter((r) => r.undoes?.device === record.device && r.undoes?.seq === record.seq)
+      .reverse()
+      .find((r) => standing(r.record) === undefined);
+  }
+
   function undo(record: RecordRef): UndoResult {
     const target = rowOf(record);
     if (!target.undoable) throw validation('That change cannot be undone.');
+    if (standing(record)) {
+      throw validation('That change is already undone. Undo the Undo to bring it back.');
+    }
     const turns = UNDOING[target.kind];
     const laterRows = rows.some((r) => r.item.id === target.item.id && r.seq > target.seq);
     const kindName = turns?.kind ?? target.kind;
@@ -558,6 +571,11 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
           return optionsOf();
         case 'activity_undo':
           return undo(a.record as RecordRef);
+        case 'activity_undone':
+          return (a.records as RecordRef[]).flatMap((record) => {
+            const by = standing(record);
+            return by ? [{ record, by: by.record }] : [];
+          });
         case 'activity_use_instead': {
           // Uses what the Undo replaced: the mock has none, so it reads as a change of its own.
           const target = rowOf(a.undo as RecordRef);

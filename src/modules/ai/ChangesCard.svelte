@@ -5,60 +5,53 @@
 <script lang="ts">
   import BookOpen from '~icons/lucide/book-open';
   import SquareCheck from '~icons/lucide/square-check';
+  import { createQuery } from '@tanstack/svelte-query';
   import Undo2 from '~icons/lucide/undo-2';
   import { undoChange } from '../../lib/activity/undo-actions.svelte';
   import { recordKey } from '../../lib/activity/undo';
-  import type { ChangeMade, RecordRef } from '../../lib/ipc/bindings';
+  import { undoneByKey, undoneQuery } from '../../lib/activity/queries';
+  import type { ChangeMade } from '../../lib/ipc/bindings';
   import { routeForLink } from '../../shell/deep-links';
   import { moduleContext } from '../../shell/module-context';
   import { modules } from '../../shell/registry';
   import { notify } from '../../lib/ui/toast';
   import Button from '../../lib/ui/Button.svelte';
-  import { changeLine, changesHeading, hasRecord, undoAllOrder } from './changes';
+  import { changeLine, changesHeading, changeLink, hasRecord, undoAllOrder } from './changes';
 
   interface Props {
     changes: readonly ChangeMade[];
   }
   let { changes }: Props = $props();
 
-  /** Changes undone from here this session, by record: the Undo's own record is what Redo undoes. */
-  let undone = $state<Record<string, RecordRef>>({});
+  /**
+   * Which changes were undone, by record, and by which Undo (what Redo undoes): read from the change
+   * log, so it holds after a reload and when another device undid it. Every Undo refreshes it.
+   */
+  const found = createQuery(() => undoneQuery(changes.filter(hasRecord).map((c) => c.record)));
+  const undone = $derived(undoneByKey(found.data));
+  const undoneKeys = $derived(new Set(undone.keys()));
   let busy = $state(false);
-  const undoneKeys = $derived(new Set(Object.keys(undone)));
   const remaining = $derived(undoAllOrder(changes, undoneKeys));
 
   function open(change: ChangeMade) {
-    const link =
-      change.module === 'todo'
-        ? `mnemora://todo?view=all&task=${encodeURIComponent(change.id)}`
-        : `mnemora://journal?entry=${encodeURIComponent(change.id)}`;
-    moduleContext.navigate(routeForLink(link, modules));
+    moduleContext.navigate(routeForLink(changeLink(change), modules));
   }
 
   async function undo(change: ChangeMade, quiet = false) {
     if (!hasRecord(change) || busy) return;
     busy = true;
-    const key = recordKey(change.record);
-    const result = await undoChange(change.record, changeLine(change), {
-      quiet,
-      onresult: (r) => (undone = { ...undone, [key]: r.new_record }),
-    });
+    const result = await undoChange(change.record, changeLine(change), { quiet });
     busy = false;
     return result;
   }
 
   async function redo(change: ChangeMade) {
     if (!hasRecord(change) || busy) return;
-    const key = recordKey(change.record);
-    const undoRecord = undone[key];
+    const undoRecord = undone.get(recordKey(change.record));
     if (!undoRecord) return;
     busy = true;
-    const result = await undoChange(undoRecord, changeLine(change), { quiet: true });
+    await undoChange(undoRecord, changeLine(change), { quiet: true });
     busy = false;
-    if (result) {
-      const { [key]: _gone, ...rest } = undone;
-      undone = rest;
-    }
   }
 
   async function undoAll() {
@@ -88,7 +81,7 @@
     <ul class="flex flex-col">
       {#each changes as change, index (change.record ? recordKey(change.record) : `${change.id}-${index}`)}
         {@const Icon = change.module === 'todo' ? SquareCheck : BookOpen}
-        {@const isUndone = change.record ? recordKey(change.record) in undone : false}
+        {@const isUndone = change.record ? undone.has(recordKey(change.record)) : false}
         <li
           class="group flex items-center gap-2 border-b border-line px-3 py-1.5 last:border-b-0 phone:min-h-11"
           style="--h: var({change.module === 'todo' ? '--hue-todo' : '--hue-journal'})"

@@ -288,6 +288,7 @@ export function taskTimeline(
     record: { device: device.id, seq: 0 },
     undoable: false,
     undoes: null,
+    clashes: [],
     link: `mnemora://todo?view=all&task=${standing.item.id}`,
     conflict: null,
   });

@@ -1,14 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import type { ActivityRowView, NextItem } from '../../lib/ipc/bindings';
 import {
+  appliedPhrase,
   askQuestion,
   dayWord,
   fixedActions,
+  handledLine,
   handledLink,
+  handledTargets,
   handledWord,
   nextSource,
   proposalLabel,
   replyEntryText,
+  shortDay,
   splitFromNext,
   undoRecordOf,
 } from './next-handled';
@@ -133,5 +137,42 @@ describe('what Undo puts back', () => {
   });
   it('picks nothing when only the person edited it since', () => {
     expect(undoRecordOf([row(null, 3), row('ai', 1, false)])).toBeNull();
+  });
+});
+
+describe('the handled line', () => {
+  it('names a day by its weekday within the week, else with its date', () => {
+    expect(shortDay('2026-12-18', TODAY)).toBe('Fri');
+    expect(shortDay(TODAY, TODAY)).toBe('Thu');
+    expect(shortDay('2026-12-28', TODAY)).toBe('Mon 28 Dec');
+  });
+
+  it('puts the date or List on what a Proposal did', () => {
+    expect(appliedPhrase('Rescheduled', '2026-12-18', TODAY)).toBe('Rescheduled to Fri');
+    expect(appliedPhrase('Moved', 'Work', TODAY)).toBe('Moved to Work');
+    expect(appliedPhrase('Made 3 Tasks', null, TODAY)).toBe('Made 3 Tasks');
+  });
+
+  it('says its own phrase and falls back to the action word', () => {
+    const base = { action: 'proposal', detail: null } as const;
+    expect(handledLine({ ...base, detail: 'Rescheduled to Fri' })).toBe('Rescheduled to Fri');
+    expect(handledLine({ action: 'reply', detail: null })).toBe('Replied');
+    expect(handledLine({ action: 'reply', detail: undefined })).toBe('Replied');
+  });
+
+  it('reads every target, or the one an older handling has', () => {
+    const t = (id: string) => ({ kind: 'task', id });
+    expect(handledTargets({ target: t('a'), targets: [t('a'), t('b'), t('c')] })).toHaveLength(3);
+    expect(handledTargets({ target: t('a') })).toEqual([t('a')]);
+    expect(handledTargets({ target: null, targets: [] })).toEqual([]);
+    expect(
+      handledLink({
+        action: 'make_task',
+        target: t('a'),
+        targets: [t('a'), t('b')],
+        detail: null,
+        on: TODAY,
+      }),
+    ).toBe('mnemora://todo?task=a');
   });
 });

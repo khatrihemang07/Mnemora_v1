@@ -522,6 +522,7 @@ export function createReflectionsMock({
           summary: ids.length === 1 ? 'Made a Task' : `Made ${ids.length} Tasks`,
           target: task(ids[0] as string),
           task_ids: ids,
+          detail: null,
         };
       }
       case 'done':
@@ -529,6 +530,7 @@ export function createReflectionsMock({
           summary: 'Marked done',
           target: task(proposal.task_id),
           task_ids: [proposal.task_id],
+          detail: null,
         };
       case 'change_task': {
         const summary = {
@@ -537,10 +539,13 @@ export function createReflectionsMock({
           move: 'Moved',
           add_step: 'Added a step',
         }[proposal.change.kind];
-        return { summary, target: task(proposal.task_id), task_ids: [proposal.task_id] };
+        const change = proposal.change;
+        const detail =
+          change.kind === 'reschedule' ? change.date : change.kind === 'move' ? change.list : null;
+        return { summary, target: task(proposal.task_id), task_ids: [proposal.task_id], detail };
       }
       case 'journal_prompt':
-        return { summary: 'Nothing to apply', target: null, task_ids: [] };
+        return { summary: 'Nothing to apply', target: null, task_ids: [], detail: null };
     }
   }
 
@@ -750,9 +755,12 @@ export function createReflectionsMock({
             throw aiError('validation', 'There is nothing to mark as handled.');
           }
           dismissed.delete(key);
+          const targets = (args.targets as HandledTarget[] | undefined) ?? [];
           handled.set(key, {
             action: args.action as HandledAction,
-            target: (args.target as HandledTarget | null) ?? null,
+            target: targets[0] ?? null,
+            targets,
+            detail: (args.detail as string | null | undefined)?.trim() || null,
             on: today,
           });
           return null;

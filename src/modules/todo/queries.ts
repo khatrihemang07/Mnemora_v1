@@ -185,8 +185,11 @@ export interface NewTask {
   /** 1 to 4; none or 4 is no Priority. */
   priority?: number | null;
   notes?: string;
-  /** `quick_add` when the floating Quick add box made it; otherwise none (typed in the app). */
-  source?: 'quick_add' | null;
+  /**
+   * Where the change came from: `quick_add` when the floating Quick add box made it, or another
+   * Module's source (`next:reflection/day/2026-12-16`); none when typed in the app.
+   */
+  source?: string | null;
 }
 
 /**

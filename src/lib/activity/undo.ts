@@ -1,4 +1,4 @@
-import type { ActivityRowView, Clash, RecordRef, UndoResult } from '../ipc/bindings';
+import type { ActivityRowView, RecordRef, UndoResult } from '../ipc/bindings';
 
 /** How a snapshot key reads to a person ("due_date" is "Due date"). */
 const FIELD_NAMES: Record<string, string> = {
@@ -90,9 +90,14 @@ export interface SourceMark {
 
 const KINDS = ['day', 'week', 'month'];
 
-/** "So far Day 2026-12-16 · 14:05" from `sofar/<kind>/<start>[/<time>]`; tolerant of what follows. */
+/**
+ * "So far Day 2026-12-16 · 14:05" from `sofar/<kind>/<start>@<HH:MM>` (what Rust writes); the time
+ * may be missing, or follow a slash from an older build.
+ */
 function soFarText(parts: string[]): string {
-  const [kind, start, time] = parts;
+  const [kind, startAt, later] = parts;
+  const [start, at] = (startAt ?? '').split('@');
+  const time = at ?? later;
   const label =
     kind && KINDS.includes(kind) ? `${kind.charAt(0).toUpperCase()}${kind.slice(1)}` : '';
   const period = [label, start].filter(Boolean).join(' ');
@@ -129,6 +134,3 @@ export function undoneRecords(rows: readonly Pick<ActivityRowView, 'undoes'>[]):
   for (const row of rows) if (row.undoes) set.add(recordKey(row.undoes));
   return set;
 }
-
-/** Clashes an Undo reported this session, by the Undo's record: its Activity row keeps "Use ‹value› instead". */
-export type ClashMemory = Map<string, Clash[]>;

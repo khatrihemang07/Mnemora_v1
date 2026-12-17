@@ -6,7 +6,7 @@
   import type { ActivityRowView } from '../ipc/bindings';
   import IconButton from '../ui/IconButton.svelte';
   import { changeText } from './undo';
-  import { clashesOf, undoChange, useInstead } from './undo-actions.svelte';
+  import { undoChange, useInstead } from './undo-actions.svelte';
 
   interface Props {
     row: ActivityRowView;
@@ -15,7 +15,8 @@
   }
   let { row, always = false }: Props = $props();
   const what = $derived(changeText(row));
-  const clash = $derived(row.undoes ? clashesOf(row.record)[0] : undefined);
+  /** What this Undo replaced of a later change, read from the log with the row: it survives a reload. */
+  const clash = $derived(row.undoes ? row.clashes[0] : undefined);
 </script>
 
 {#if row.undoable}

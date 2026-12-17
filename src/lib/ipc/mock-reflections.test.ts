@@ -367,12 +367,15 @@ describe('the Reflections page in the mock', () => {
         key,
         today: '2026-12-16',
         action: 'make_task',
-        target: { kind: 'task', id: 'made-1' },
+        targets: [{ kind: 'task', id: 'made-1' }],
+        detail: 'Fri',
       });
       const shown = items(mock).find((i) => i.key === key);
       expect(shown?.handled).toEqual({
         action: 'make_task',
         target: { kind: 'task', id: 'made-1' },
+        targets: [{ kind: 'task', id: 'made-1' }],
+        detail: 'Fri',
         on: '2026-12-16',
       });
       const kept = mock.handle('ai_reflection_get', {
@@ -394,7 +397,7 @@ describe('the Reflections page in the mock', () => {
         key,
         today: '2026-12-16',
         action: 'already_done',
-        target: null,
+        targets: [],
       });
       expect(items(mock).find((i) => i.key === key)?.handled).toMatchObject({
         action: 'already_done',

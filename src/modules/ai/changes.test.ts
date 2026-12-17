@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ChangeMade } from '../../lib/ipc/bindings';
-import { changeLine, changesHeading, undoAllOrder } from './changes';
+import { changeLine, changeLink, changesHeading, undoAllOrder } from './changes';
 
 const change = (over: Partial<ChangeMade> = {}): ChangeMade => ({
   module: 'todo',
@@ -9,6 +9,7 @@ const change = (over: Partial<ChangeMade> = {}): ChangeMade => ({
   verb: 'created',
   title: 'Call dentist',
   detail: 'Tomorrow',
+  date: null,
   record: { device: 'd', seq: 1 },
   ...over,
 });
@@ -37,5 +38,18 @@ describe('undoAllOrder', () => {
     const none = change({ record: null });
     const order = undoAllOrder([a, b, c, none], new Set(['d/2']));
     expect(order.map((x) => x.record?.seq)).toEqual([3, 1]);
+  });
+});
+
+describe('changeLink', () => {
+  it('opens a Task by id and an Entry on its Page', () => {
+    expect(changeLink(change())).toBe('mnemora://todo?view=all&task=t1');
+    expect(changeLink(change({ module: 'journal', id: 'e 1', date: '2026-12-16' }))).toBe(
+      'mnemora://journal?date=2026-12-16&entry=e%201',
+    );
+  });
+
+  it('falls back to the id alone for a change kept without its date', () => {
+    expect(changeLink(change({ module: 'journal', id: 'e1' }))).toBe('mnemora://journal?entry=e1');
   });
 });

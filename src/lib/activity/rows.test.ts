@@ -35,6 +35,7 @@ const row = (over: Partial<ActivityRowView> = {}): ActivityRowView => ({
   record: { device: 'me', seq: 1 },
   undoable: false,
   undoes: null,
+  clashes: [],
   link: null,
   conflict: null,
   ...over,

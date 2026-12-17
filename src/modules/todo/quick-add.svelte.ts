@@ -1,3 +1,4 @@
+import type { QuickAddRequest } from '../../lib/quick-add-request.svelte';
 import { todoSearch } from './search.svelte';
 
 /**
@@ -14,6 +15,12 @@ class QuickAdd {
   listId = $state<string | null>(null);
   /** The box was opened as the Quick add proper (Q outside Todo, the phone's long-press): what it adds is marked as quick-added in Activity. */
   tagged = $state(false);
+  /** Text the box starts with, when another Module asked for it (see `quickAddRequests`). */
+  text = $state('');
+  /** The source a Task added from such a request is marked with. */
+  source = $state<string | null>(null);
+  /** Told which Task was added; its presence means the box was opened by such a request. */
+  onadded = $state<((task: { id: string; title: string }) => void) | null>(null);
 
   /** `inTodo`: the shell says Todo is the page on screen. */
   request(inTodo: boolean): void {
@@ -44,7 +51,18 @@ class QuickAdd {
     this.floating = true;
   }
 
+  /** Opens the floating box for another Module: pre-filled, the Task marked with its source. */
+  openWith(request: QuickAddRequest): void {
+    this.openFloating(null, null, false);
+    this.text = request.text;
+    this.source = request.source;
+    this.onadded = request.onadded;
+  }
+
   close(): void {
+    this.text = '';
+    this.source = null;
+    this.onadded = null;
     this.floating = false;
     this.date = null;
     this.listId = null;

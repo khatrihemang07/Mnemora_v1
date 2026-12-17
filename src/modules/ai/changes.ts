@@ -25,6 +25,19 @@ export function changeLine(change: ChangeMade): string {
   return change.detail ? `${head} · ${change.detail}` : head;
 }
 
+/**
+ * Where a change's row opens: the Task, or the Entry on its Page. An Entry's date comes with the
+ * change; one kept before that was recorded opens the Journal at the Entry's id alone, which the
+ * Journal only follows with a date, so it just opens the Journal.
+ */
+export function changeLink(change: ChangeMade): string {
+  const id = encodeURIComponent(change.id);
+  if (change.module === 'todo') return `mnemora://todo?view=all&task=${id}`;
+  return change.date
+    ? `mnemora://journal?date=${change.date}&entry=${id}`
+    : `mnemora://journal?entry=${id}`;
+}
+
 /** The card's heading: "Changed 3 things" (or "1 thing"). */
 export const changesHeading = (count: number): string =>
   `Changed ${count} ${count === 1 ? 'thing' : 'things'}`;

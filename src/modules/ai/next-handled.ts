@@ -2,6 +2,7 @@ import type {
   ActivityRowView,
   Handled,
   HandledAction,
+  HandledTarget,
   NextItem,
   Proposal,
   ReflectionKind,
@@ -89,12 +90,40 @@ const HANDLED_WORDS: Record<HandledAction, string> = {
 /** "Made a Task", "Replied", "Won't do": what the handled line starts with. */
 export const handledWord = (action: HandledAction): string => HANDLED_WORDS[action];
 
+/**
+ * A day as it reads on a line kept for later ("Rescheduled to Fri"): the weekday within the coming
+ * week (today and tomorrow are not named, they would be wrong tomorrow), else "Fri 18 Dec".
+ */
+export function shortDay(date: string, today: string): string {
+  for (let n = 0; n < 7; n++) if (date === addDays(today, n)) return weekdayOf(date);
+  return periodLabel('day', date);
+}
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * What applying a Proposal did, in the words the handled line keeps: the summary Rust gave plus
+ * its detail ("Rescheduled" + a date is "Rescheduled to Fri", "Moved" + a List "Moved to Work").
+ */
+export function appliedPhrase(summary: string, detail: string | null, today: string): string {
+  if (!detail) return summary;
+  return `${summary} to ${ISO_DAY.test(detail) ? shortDay(detail, today) : detail}`;
+}
+
+/** Everything a handling points at: its list of targets, or the one older handlings have. */
+export const handledTargets = (handled: Pick<Handled, 'target' | 'targets'>): HandledTarget[] =>
+  handled.targets?.length ? handled.targets : handled.target ? [handled.target] : [];
+
+/** What the handled line says: its own phrase ("Rescheduled to Fri", "Made 3 Tasks"), else the action's word. */
+export const handledLine = (handled: Pick<Handled, 'action' | 'detail'>): string =>
+  handled.detail?.trim() || HANDLED_WORDS[handled.action];
+
 /** Whether a handling leaves something to open: the Task made, the Entry, the Conversation. */
-export const handledOpens = (handled: Handled): boolean => handled.target != null;
+export const handledOpens = (handled: Handled): boolean => handledTargets(handled).length > 0;
 
 /** The link a handled line's Open follows, or null. */
 export function handledLink(handled: Handled): string | null {
-  const target = handled.target;
+  const target = handledTargets(handled)[0];
   if (!target) return null;
   const id = encodeURIComponent(target.id);
   if (target.kind === 'task') return `mnemora://todo?task=${id}`;

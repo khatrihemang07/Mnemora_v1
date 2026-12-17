@@ -75,9 +75,13 @@ describe('sourceMark', () => {
   });
 
   it('writes a So far origin as plain text', () => {
-    const m = mark('ai', 'sofar/day/2026-12-16/14:05');
+    const m = mark('ai', 'sofar/day/2026-12-16@14:05');
     expect(m?.link).toEqual({ kind: 'text' });
     expect(m?.text).toBe('by AI · So far Day 2026-12-16 · 14:05');
+    expect(mark('ai', 'sofar/week/2026-12-14@09:30')?.text).toBe(
+      'by AI · So far Week 2026-12-14 · 09:30',
+    );
+    expect(mark('ai', 'sofar/day/2026-12-16')?.text).toBe('by AI · So far Day 2026-12-16');
   });
 
   it('marks Next, and leaves other rows alone', () => {

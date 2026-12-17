@@ -4,8 +4,11 @@ import {
   type ActivityTimeline,
   commands,
   type ItemRef,
+  type RecordRef,
+  type UndoneRecord,
 } from '../ipc/bindings';
 import { unwrap } from '../ipc/unwrap';
+import { recordKey } from './undo';
 
 /** The most rows of one item's History a panel reads at once (Rust's own cap). */
 export const HISTORY_ROWS = 200;
@@ -37,3 +40,18 @@ export const itemHistoryQuery = (item: ItemRef) =>
 /** Every row of the pages read so far, newest first. */
 export const historyRows = (pages: ActivityTimeline[] | undefined): ActivityRowView[] =>
   pages?.flatMap((p) => p.days.flatMap((d) => d.rows)) ?? [];
+
+/**
+ * Which of `records` have been undone, and by which Undo (so Redo can undo that in turn), read from
+ * the change log: true after a reload and on another device. Every Undo refreshes `['activity']`.
+ */
+export const undoneQuery = (records: readonly RecordRef[]) =>
+  queryOptions({
+    queryKey: ['activity', 'undone', records.map(recordKey)],
+    queryFn: () => unwrap(commands.activityUndone([...records])),
+    enabled: records.length > 0,
+  });
+
+/** The undone records by key, for a lookup. */
+export const undoneByKey = (found: readonly UndoneRecord[] | undefined): Map<string, RecordRef> =>
+  new Map((found ?? []).map((u) => [recordKey(u.record), u.by]));

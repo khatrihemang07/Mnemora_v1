@@ -11,17 +11,21 @@ import {
 } from '../../lib/ipc/bindings';
 import { queryClient } from '../../lib/ipc/query-client';
 import { unwrap } from '../../lib/ipc/unwrap';
+import { quickAddRequests } from '../../lib/quick-add-request.svelte';
 import { notifyAction, notifyError, notifyUndo } from '../../lib/ui/toast';
 import { routeForLink } from '../../shell/deep-links';
 import { moduleContext } from '../../shell/module-context';
 import { modules } from '../../shell/registry';
 import { aiRequests } from './ai-requests.svelte';
 import {
+  appliedPhrase,
   askQuestion,
   handledLink,
+  handledTargets,
   type NextContext,
   nextSource,
   replyEntryText,
+  shortDay,
   undoRecordOf,
 } from './next-handled';
 import { nextLink } from './next-items';
@@ -113,12 +117,19 @@ async function mark(
   item: NextItem,
   context: NextContext,
   action: HandledAction,
-  target: HandledTarget | null,
+  targets: HandledTarget[],
+  detail: string | null = null,
 ): Promise<void> {
   const key = item.key;
   if (!key) return;
-  handledOverlay.set(key, { action, target, on: context.today });
-  await unwrap(commands.aiNextHandle(key, context.today, action, target));
+  handledOverlay.set(key, {
+    action,
+    target: targets[0] ?? null,
+    targets,
+    detail,
+    on: context.today,
+  });
+  await unwrap(commands.aiNextHandle(key, context.today, action, targets, detail));
   if (context.soFarAt === null) {
     await refreshReflections(queryClient);
     handledOverlay.forget(key);
@@ -162,15 +173,18 @@ export async function undoHandled(
   item: NextItem,
   context: NextContext,
   handled: Handled,
-  extraTasks: readonly string[] = [],
 ): Promise<void> {
   try {
-    const target = handled.target;
-    if (target?.kind === 'task' && handled.action !== 'ask') {
-      await undoTasks([target.id, ...extraTasks]);
-    } else if (target?.kind === 'entry') {
-      await unwrap(commands.journalEntryDelete(target.id));
-      refreshWritten();
+    const targets = handledTargets(handled);
+    const tasks = targets.filter((t) => t.kind === 'task').map((t) => t.id);
+    if (tasks.length > 0 && handled.action !== 'ask') {
+      await undoTasks(tasks);
+    } else {
+      const entry = targets.find((t) => t.kind === 'entry');
+      if (entry) {
+        await unwrap(commands.journalEntryDelete(entry.id));
+        refreshWritten();
+      }
     }
     await unmark(item, context);
   } catch (error) {
@@ -190,14 +204,20 @@ async function act(
   context: NextContext,
   action: HandledAction,
   message: string,
-  work: () => Promise<{ target: HandledTarget | null; tasks?: string[]; message?: string }>,
+  work: () => Promise<{ targets: HandledTarget[]; message?: string; detail?: string | null }>,
 ): Promise<boolean> {
   try {
-    const { target, tasks = [], message: said = message } = await work();
-    await mark(item, context, action, target);
+    const { targets, message: said = message, detail = null } = await work();
+    await mark(item, context, action, targets, detail);
     refreshWritten();
-    const handled: Handled = { action, target, on: context.today };
-    notifyUndo(said, () => void undoHandled(item, context, handled, tasks.slice(1)));
+    const handled: Handled = {
+      action,
+      target: targets[0] ?? null,
+      targets,
+      detail,
+      on: context.today,
+    };
+    notifyUndo(said, () => void undoHandled(item, context, handled));
     return true;
   } catch (error) {
     failure(error, 'Could not do that.');
@@ -222,12 +242,37 @@ export function applyProposal(item: NextItem, context: NextContext): Promise<boo
         localNow(),
       ),
     );
-    return { target: applied.target, tasks: applied.task_ids, message: applied.summary };
+    // What the handled line says, kept with the handling: "Rescheduled to Fri", "Made 3 Tasks".
+    return {
+      targets: applied.task_ids.map(taskTarget),
+      message: applied.summary,
+      detail: appliedPhrase(applied.summary, applied.detail, context.today),
+    };
   });
 }
 
-/** "Make it a Task": a Task titled `title` in the Inbox, marked as from Next. */
-export function makeTask(item: NextItem, context: NextContext, title: string): Promise<boolean> {
+/**
+ * "Make it a Task": opens the real Quick add box with the item's line in it; the Task it adds is
+ * marked as from Next, and the item is handled with the new Task's id. False when there is no box
+ * (Todo is off): the caller then asks for the title in its own small box (`makeTaskFromTitle`).
+ */
+export function makeTask(item: NextItem, context: NextContext): boolean {
+  return quickAddRequests.open({
+    text: item.line,
+    source: nextSource(context),
+    onadded: (task) =>
+      void act(item, context, 'make_task', 'Made a Task', () =>
+        Promise.resolve({ targets: [taskTarget(task.id)] }),
+      ),
+  });
+}
+
+/** A Task titled `title` in the Inbox, marked as from Next, for when Quick add is not there. */
+export function makeTaskFromTitle(
+  item: NextItem,
+  context: NextContext,
+  title: string,
+): Promise<boolean> {
   return act(item, context, 'make_task', 'Made a Task', async () => {
     const task = await unwrap(
       commands.todoTaskCreate(
@@ -238,14 +283,14 @@ export function makeTask(item: NextItem, context: NextContext, title: string): P
         nextSource(context),
       ),
     );
-    return { target: taskTarget(task.id) };
+    return { targets: [taskTarget(task.id)] };
   });
 }
 
 /** "Already done": nothing is written, the item is only handled. */
 export function alreadyDone(item: NextItem, context: NextContext): Promise<boolean> {
   return act(item, context, 'already_done', 'Marked as already done', () =>
-    Promise.resolve({ target: null }),
+    Promise.resolve({ targets: [] }),
   );
 }
 
@@ -262,19 +307,19 @@ export function changeTask(
   if (change.kind === 'done') {
     return act(item, context, 'done', 'Done', async () => {
       await unwrap(commands.todoTaskComplete(id, now, source));
-      return { target: taskTarget(id) };
+      return { targets: [taskTarget(id)] };
     });
   }
   if (change.kind === 'wont_do') {
     return act(item, context, 'wont_do', 'Marked Won\u2019t do', async () => {
       await unwrap(commands.todoTaskWontDo(id, now, source));
-      return { target: taskTarget(id) };
+      return { targets: [taskTarget(id)] };
     });
   }
   const date = change.date;
   return act(item, context, 'reschedule', 'Rescheduled', async () => {
     await unwrap(commands.todoTaskSetWhen(id, date, null, null, now, source));
-    return { target: taskTarget(id) };
+    return { targets: [taskTarget(id)], detail: `Rescheduled to ${shortDay(date, context.today)}` };
   });
 }
 
@@ -295,7 +340,7 @@ export async function saveReply(
         session_id: crypto.randomUUID(),
       }),
     );
-    await mark(item, { ...context, today: now.today }, 'reply', { kind: 'entry', id: entry.id });
+    await mark(item, { ...context, today: now.today }, 'reply', [{ kind: 'entry', id: entry.id }]);
     refreshWritten();
     notifyAction('Saved to today', 'Open', () =>
       moduleContext.navigate(
@@ -315,7 +360,7 @@ export async function saveReply(
 /** Ask AI: a new Conversation whose first question is built from the item, sent at once. */
 export function askAI(item: NextItem, context: NextContext): void {
   aiRequests.askAndSend(askQuestion(item, context), (conversationId) => {
-    void mark(item, context, 'ask', { kind: 'conversation', id: conversationId }).catch((error) =>
+    void mark(item, context, 'ask', [{ kind: 'conversation', id: conversationId }]).catch((error) =>
       failure(error, 'Could not mark that as asked.'),
     );
   });

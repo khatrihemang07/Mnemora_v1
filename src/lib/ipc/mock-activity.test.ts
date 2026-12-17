@@ -93,6 +93,22 @@ describe('Undo and the by-AI filter in the mock', () => {
     expect(mock.rows).toHaveLength(4);
   });
 
+  it('says what was undone and refuses to undo the same change twice', () => {
+    const mock = tasks();
+    const done = mock.rows[1]?.record;
+    expect(mock.handle('activity_undone', { records: [done] })).toEqual([]);
+    const result = mock.handle('activity_undo', { record: done }) as UndoResult;
+    expect(mock.handle('activity_undone', { records: [done] })).toEqual([
+      { record: done, by: result.new_record },
+    ]);
+    expect(() => mock.handle('activity_undo', { record: done })).toThrow(/already undone/);
+    expect(mock.rows).toHaveLength(3);
+    // Redo takes the Undo's place away: the change reads as not undone and can be undone again.
+    mock.handle('activity_undo', { record: result.new_record });
+    expect(mock.handle('activity_undone', { records: [done] })).toEqual([]);
+    mock.handle('activity_undo', { record: done });
+  });
+
   it('deletes what a creation made and says when it had later edits', () => {
     const mock = tasks();
     const result = mock.handle('activity_undo', { record: mock.rows[0]?.record }) as UndoResult;

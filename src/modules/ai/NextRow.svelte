@@ -6,7 +6,7 @@
   With a `context` (which Reflection or So far it is in) the row can be acted on: its Proposal is one
   small accent button under the line, and a ⋯ button (always there on a phone, on hover and focus on
   a desktop) opens the kind's actions plus Reply and Ask AI. A handled item is faint and says what
-  was done, with Open and Undo. Reply and Make it a Task open a small box under the row.
+  was done, with Open and Undo. Reply opens a small box under the row; Make it a Task opens the Quick add box (a small box here when Todo has none).
 -->
 <script lang="ts">
   import Check from '~icons/lucide/check';
@@ -33,14 +33,15 @@
     askAI,
     changeTask,
     makeTask,
+    makeTaskFromTitle,
     openHandled,
     saveReply,
     undoHandled,
   } from './next-actions';
   import {
     fixedActions,
+    handledLine,
     handledOpens,
-    handledWord,
     type NextContext,
     proposalLabel,
   } from './next-handled';
@@ -78,7 +79,10 @@
       make_task: {
         label: 'Make it a Task',
         icon: ListPlus,
-        onselect: () => (composing = { mode: 'task', initial: item.line }),
+        // The real Quick add box; the small one here is only for when Todo has none.
+        onselect: () => {
+          if (!makeTask(item, ctx)) composing = { mode: 'task', initial: item.line };
+        },
       },
       already_done: { label: 'Already done', icon: Check, onselect: () => void alreadyDone(item, ctx) },
       done: { label: 'Done', icon: Check, onselect: () => void changeTask(item, ctx, { kind: 'done' }) },
@@ -117,7 +121,7 @@
     const done =
       composing.mode === 'reply'
         ? await saveReply(item, context, text)
-        : await makeTask(item, context, text.replace(/\s+/g, ' ').trim());
+        : await makeTaskFromTitle(item, context, text.replace(/\s+/g, ' ').trim());
     if (done) composing = null;
     return done;
   }
@@ -244,7 +248,7 @@
     {/if}
     {#if handled && context}
       <p class="mt-1 text-xs text-muted" role="status">
-        ✓ {handledWord(handled.action)}
+        ✓ {handledLine(handled)}
         {#if handledOpens(handled)}
           ·
           <TextLink class="font-semibold underline underline-offset-2" onclick={() => openHandled(handled)}
