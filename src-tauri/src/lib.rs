@@ -73,6 +73,15 @@ macro_rules! specta_builder_for {
                 ai_reflections::ai_reflections_settings_set::<$runtime>,
                 ai_reflections::ai_reflection_make::<$runtime>,
                 ai_reflections::ai_reflection_finished,
+                ai_reflections::ai_reflection_so_far::<$runtime>,
+                ai_reflections::ai_reflection_dates,
+                ai_reflections::ai_reflection_is_stale,
+                ai_reflections::ai_reflection_backlog_list,
+                ai_reflections::ai_reflection_backlog_add::<$runtime>,
+                ai_reflections::ai_reflection_backlog_remove::<$runtime>,
+                ai_reflections::ai_reflection_backlog_clear::<$runtime>,
+                ai_reflections::ai_reflection_backlog_pause::<$runtime>,
+                ai_reflections::ai_reflection_backlog_resume::<$runtime>,
                 journal::journal_entry_delete,
                 journal::journal_entry_restore,
                 journal::journal_entry_move,
@@ -217,6 +226,8 @@ pub mod ai_qa;
 mod ai_qa_tests;
 #[cfg(test)]
 mod ai_reflections_make_tests;
+#[cfg(test)]
+mod ai_reflections_page_tests;
 #[cfg(test)]
 mod ai_reflections_tests;
 #[cfg(test)]

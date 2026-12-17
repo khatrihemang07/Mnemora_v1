@@ -19,11 +19,21 @@ import {
 
 const TODAY = '2026-12-16';
 const at = (iso: string) => new Date(iso).getTime();
-type Common = Pick<ReflectionStatus, 'enabled' | 'problem' | 'last_made'>;
+type Common = Pick<ReflectionStatus, 'enabled' | 'problem' | 'last_made' | 'backlog'>;
 const common = (extra: Partial<Common> = {}): Common => ({
   enabled: true,
   problem: null,
   last_made: { day: null, week: null, month: null },
+  backlog: {
+    waiting: 0,
+    making: 0,
+    failed: 0,
+    paused: false,
+    stopped: null,
+    made: 0,
+    total: 0,
+    current: null,
+  },
   ...extra,
 });
 const idle = (extra: Partial<Common> = {}): ReflectionStatus => ({
@@ -53,7 +63,17 @@ describe('the small print on Home', () => {
   it('says it is reflecting while yesterday’s is not there yet', () => {
     expect(
       homeNote(
-        { ...common(), state: 'making', kind: 'day', start_date: '2026-12-15', done: 0, total: 1 },
+        {
+          ...common(),
+          state: 'making',
+          kind: 'day',
+          start_date: '2026-12-15',
+          done: 0,
+          total: 1,
+          step: 1,
+          of: 1,
+          target: { kind: 'day', start_date: '2026-12-15' },
+        },
         next(false),
         TODAY,
       ),
@@ -66,7 +86,17 @@ describe('the small print on Home', () => {
   it('says nothing while a Week is made behind yesterday’s Next', () => {
     expect(
       homeNote(
-        { ...common(), state: 'making', kind: 'week', start_date: '2026-12-07', done: 8, total: 9 },
+        {
+          ...common(),
+          state: 'making',
+          kind: 'week',
+          start_date: '2026-12-07',
+          done: 8,
+          total: 9,
+          step: 1,
+          of: 1,
+          target: { kind: 'week', start_date: '2026-12-07' },
+        },
         next(true),
         TODAY,
       ),
@@ -76,14 +106,34 @@ describe('the small print on Home', () => {
   it('says Reflections are being made, with the count, while an older Day is made and yesterday’s Next is not there', () => {
     expect(
       homeNote(
-        { ...common(), state: 'making', kind: 'day', start_date: '2026-12-10', done: 2, total: 9 },
+        {
+          ...common(),
+          state: 'making',
+          kind: 'day',
+          start_date: '2026-12-10',
+          done: 2,
+          total: 9,
+          step: 1,
+          of: 1,
+          target: { kind: 'day', start_date: '2026-12-10' },
+        },
         next(false),
         TODAY,
       ),
     ).toEqual({ kind: 'making', text: 'Making your Reflections · 3 of 9' });
     expect(
       homeNote(
-        { ...common(), state: 'making', kind: 'day', start_date: '2026-12-10', done: 2, total: 9 },
+        {
+          ...common(),
+          state: 'making',
+          kind: 'day',
+          start_date: '2026-12-10',
+          done: 2,
+          total: 9,
+          step: 1,
+          of: 1,
+          target: { kind: 'day', start_date: '2026-12-10' },
+        },
         null,
         TODAY,
       )?.text,
@@ -147,7 +197,17 @@ describe('the status line in AI Settings', () => {
   it('says what is happening before what was made', () => {
     expect(
       settingsStatus(
-        { ...common(), state: 'making', kind: 'day', start_date: '2026-12-15', done: 0, total: 1 },
+        {
+          ...common(),
+          state: 'making',
+          kind: 'day',
+          start_date: '2026-12-15',
+          done: 0,
+          total: 1,
+          step: 1,
+          of: 1,
+          target: { kind: 'day', start_date: '2026-12-15' },
+        },
         now,
         '24h',
       ),
@@ -253,6 +313,9 @@ describe('the status bar on the Reflections tab', () => {
     start_date: '2026-12-10',
     done: 2,
     total: 9,
+    step: 1,
+    of: 1,
+    target: { kind: 'day', start_date: '2026-12-10' },
   };
 
   it('names the period being made and how far the round has got', () => {
@@ -292,6 +355,9 @@ describe('the empty Reflections tab', () => {
       start_date: '2026-12-10',
       done: 0,
       total: 3,
+      step: 1,
+      of: 1,
+      target: { kind: 'day', start_date: '2026-12-10' },
     };
     expect(emptyDescription(making)).toMatch(/being made/);
     expect(emptyDescription(idle({ problem: 'x' }))).toMatch(/being made|above/);

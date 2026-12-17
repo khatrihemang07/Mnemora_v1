@@ -234,6 +234,35 @@ export const commands = {
 	 *  Month with its last Day. The page asks this instead of working it out from the date.
 	 */
 	aiReflectionFinished: (kind: ReflectionKind, startDate: string, local: LocalContext) => typedError<boolean, AppError>(__TAURI_INVOKE("ai_reflection_finished", { kind, startDate, local })),
+	/**
+	 *  Reflects on a period that is not over, as of now (a "So far"): its finished parts are made and
+	 *  kept first, then one ask reads them and the Digest so far. The answer is returned and never
+	 *  kept or synced, and has no Next. None when nothing has happened in the period yet.
+	 */
+	aiReflectionSoFar: (kind: ReflectionKind, startDate: string, local: LocalContext) => typedError<Reflection, AppError>(__TAURI_INVOKE("ai_reflection_so_far", { kind, startDate, local })),
+	/**
+	 *  The days, Weeks and Months from `from` to `to` (`YYYY-MM-DD`, inclusive) that have something to
+	 *  read, the periods that have a kept Reflection, which of those have had records change since,
+	 *  and the earliest day with anything. Draws the dots of the date picker.
+	 */
+	aiReflectionDates: (from: string, to: string, local: LocalContext) => typedError<ReflectionDates, AppError>(__TAURI_INVOKE("ai_reflection_dates", { from, to, local })),
+	/**
+	 *  Whether the Reflection of a period, of any age, has had records change since it was made. False
+	 *  when none is kept. Old ones are only flagged: nothing makes them again by itself.
+	 */
+	aiReflectionIsStale: (kind: ReflectionKind, startDate: string, local: LocalContext) => typedError<boolean, AppError>(__TAURI_INVOKE("ai_reflection_is_stale", { kind, startDate, local })),
+	/**  The Backlog as this device holds it. */
+	aiReflectionBacklogList: () => typedError<Backlog, AppError>(__TAURI_INVOKE("ai_reflection_backlog_list")),
+	/**  Queues periods for the Backlog (those already queued or kept are left out) and wakes the loop. */
+	aiReflectionBacklogAdd: (periods: PeriodRef[], local: LocalContext) => typedError<Backlog, AppError>(__TAURI_INVOKE("ai_reflection_backlog_add", { periods, local })),
+	/**  Takes one period out of the Backlog. */
+	aiReflectionBacklogRemove: (kind: ReflectionKind, startDate: string) => typedError<Backlog, AppError>(__TAURI_INVOKE("ai_reflection_backlog_remove", { kind, startDate })),
+	/**  Empties the Backlog. */
+	aiReflectionBacklogClear: () => typedError<Backlog, AppError>(__TAURI_INVOKE("ai_reflection_backlog_clear")),
+	/**  Pauses the Backlog (the period being made finishes). Stays paused across a restart. */
+	aiReflectionBacklogPause: () => typedError<Backlog, AppError>(__TAURI_INVOKE("ai_reflection_backlog_pause")),
+	/**  Goes on with the Backlog after a pause or a stop ("Try again"): what failed waits again. */
+	aiReflectionBacklogResume: () => typedError<Backlog, AppError>(__TAURI_INVOKE("ai_reflection_backlog_resume")),
 	/**  Deletes an Entry. It can be restored at any time. */
 	journalEntryDelete: (id: string) => typedError<null, AppError>(__TAURI_INVOKE("journal_entry_delete", { id })),
 	/**  Brings a deleted Entry back to its place on its Page. */
@@ -850,6 +879,65 @@ export type Attention = {
 	last_synced: LastSynced | null,
 	/**  Whether the Home card shows: something above is not empty. */
 	needed: boolean,
+};
+
+/**  The Backlog as this device holds it: oldest first (Days, then Weeks, then Months by end date). */
+export type Backlog = {
+	/**  The queued periods. */
+	items: BacklogItem[],
+	/**  How many are waiting. */
+	waiting: number,
+	/**  How many are being made (at most one). */
+	making: number,
+	/**  How many failed. */
+	failed: number,
+	/**  The person paused it. */
+	paused: boolean,
+	/**  Why the Backlog stopped by itself (the Provider could not answer); none when it did not. */
+	stopped: string | null,
+};
+
+/**  A period queued in the Backlog. */
+export type BacklogItem = {
+	/**  The span. */
+	kind: ReflectionKind,
+	/**  Its first day. */
+	start_date: string,
+	/**  Its last day. */
+	end_date: string,
+	/**  Where it stands. A period that is made is removed, not marked. */
+	state: BacklogState,
+	/**  Why it could not be made, when it failed. */
+	reason: string | null,
+};
+
+/**  Where a queued period stands. */
+export type BacklogState = 
+/**  Queued. */
+"waiting" | 
+/**  Being made now. */
+"making" | 
+/**  Could not be made; the reason is with it. */
+"failed";
+
+/**  How the Backlog stands, for the page's status line. */
+export type BacklogStatus = {
+	/**  Periods waiting. */
+	waiting: number,
+	/**  Periods being made (at most one). */
+	making: number,
+	/**  Periods that failed. */
+	failed: number,
+	/**  The person paused it. */
+	paused: boolean,
+	/**  Why it stopped by itself; none when it did not. */
+	stopped: string | null,
+	/**  Periods made in this run (since the Backlog last was empty). */
+	made: number,
+	/**  Periods of this run: those made plus those still queued. */
+	total: number,
+	/**  The period being made now. */
+	current: PeriodRef | null,
 };
 
 /**  A Tool call the Model made, as it was sent. */
@@ -2098,6 +2186,14 @@ export type PeerState =
 /**  It was forgotten group-wide (#69). */
 "removed";
 
+/**  A Day, Week or Month, by its kind and first day. */
+export type PeriodRef = {
+	/**  The span. */
+	kind: ReflectionKind,
+	/**  Its first day, `YYYY-MM-DD`. */
+	start_date: string,
+};
+
 /**  A run of a sentence; `strong` ones are names. */
 export type Piece = {
 	/**  The words. */
@@ -2236,6 +2332,22 @@ export type Reflection = {
 	first_made_at: number | null,
 };
 
+/**  Which periods in a range have records to read and which have a Reflection, for the date picker. */
+export type ReflectionDates = {
+	/**  The earliest day any Entry or Task is dated; none when there is nothing at all. */
+	earliest: string | null,
+	/**  The days in the range with something to read (a Day whose Digest is not quiet). */
+	days: string[],
+	/**  The first days of the Weeks that touch the range and have a day with something to read. */
+	weeks: string[],
+	/**  The first days of the Months that touch the range and have a day with something to read. */
+	months: string[],
+	/**  The periods that touch the range and have a kept Reflection. */
+	kept: PeriodRef[],
+	/**  Kept ones, of any age, whose records changed after they were made. */
+	stale: PeriodRef[],
+};
+
 /**  The span a Reflection covers. */
 export type ReflectionKind = 
 /**  One Day. */
@@ -2318,7 +2430,16 @@ start_date: string;
 /**  Periods of this round made (or passed over) before this one. */
 done: number; 
 /**  Periods of this round: those done plus those still due, this one included. */
-total: number } | 
+total: number; 
+/**
+ *  Which of the periods being made for the target this is (a Week asked for makes its
+ *  missing Days first: "Day 3 of 7"). 1 when the period stands alone.
+ */
+step: number; 
+/**  How many periods are being made for the target, the target itself included. */
+of: number; 
+/**  The period that was asked for, which `kind` and `start_date` are a part of (or are). */
+target: PeriodRef } | 
 /**  The Provider could not be reached; the loop tries again in a while. */
 { state: "waiting"; 
 /**  The Provider's name. */
@@ -2332,6 +2453,8 @@ export type ReflectionStatus = {
 	problem: string | null,
 	/**  When each kind was last made. */
 	last_made: LastMade,
+	/**  The Backlog of older periods. */
+	backlog: BacklogStatus,
 } & ReflectionState;
 
 /**
