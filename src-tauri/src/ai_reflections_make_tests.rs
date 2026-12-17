@@ -12,6 +12,7 @@ use mnemora_harness::scripted::{Reply, ScriptedProvider};
 use serde_json::{Value, json};
 
 use crate::AiReflectionsEvent;
+use crate::ai_reflections_tests::kept_starts;
 use crate::ai_tools_tests::{install, provider_id, seed_entry, seed_task};
 use crate::sync_address_tests::group;
 use crate::test_support::{Cluster, TestApp};
@@ -516,13 +517,7 @@ fn an_older_period_is_made_on_demand_and_a_period_that_is_not_over_or_is_empty_i
     // "Make again": the second making replaces the first, and still counts as one period.
     app.clock().advance(HOUR);
     assert_eq!(make("2026-11-10").unwrap()["verdict"], "A longer walk.");
-    let page: Value = app
-        .invoke(
-            "ai_reflection_list",
-            json!({ "kind": "day", "offset": 0, "limit": 10 }),
-        )
-        .unwrap();
-    assert_eq!(page["items"].as_array().unwrap().len(), 1);
+    assert_eq!(kept_starts(&app, "day").len(), 1);
 
     assert!(
         make("2026-12-16").unwrap_err()["message"]
@@ -780,18 +775,8 @@ fn a_whole_life_fixture_is_reflected_on_day_by_day_and_week_by_week_without_the_
     app.invoke::<Value>("ai_reflections_try_now", json!({ "local": local }))
         .unwrap();
 
-    let days: Value = app
-        .invoke(
-            "ai_reflection_list",
-            json!({ "kind": "day", "offset": 0, "limit": 50 }),
-        )
-        .unwrap();
-    let starts: Vec<&str> = days["items"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|d| d["start_date"].as_str().unwrap())
-        .collect();
+    let days = kept_starts(&app, "day");
+    let starts: Vec<&str> = days.iter().map(String::as_str).collect();
     // The seven finished Days before Sunday, newest first, none for today.
     assert_eq!(
         starts,
@@ -806,18 +791,8 @@ fn a_whole_life_fixture_is_reflected_on_day_by_day_and_week_by_week_without_the_
         ],
         "every one of the last seven days has something written or done"
     );
-    let weeks: Value = app
-        .invoke(
-            "ai_reflection_list",
-            json!({ "kind": "week", "offset": 0, "limit": 50 }),
-        )
-        .unwrap();
-    let week_starts: Vec<&str> = weeks["items"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|d| d["start_date"].as_str().unwrap())
-        .collect();
+    let weeks = kept_starts(&app, "week");
+    let week_starts: Vec<&str> = weeks.iter().map(String::as_str).collect();
     assert!(week_starts.contains(&"2026-10-12"), "{week_starts:?}");
     assert!(
         !week_starts.contains(&"2026-10-19"),
@@ -842,8 +817,14 @@ fn a_whole_life_fixture_is_reflected_on_day_by_day_and_week_by_week_without_the_
             .any(|i| i.contains("\"first_seen\""))
     );
     // Every Reflection cites only what exists.
-    for day in days["items"].as_array().unwrap() {
-        assert!(!day["sources"].as_array().unwrap().is_empty());
+    for start in &days {
+        let day: Value = app
+            .invoke(
+                "ai_reflection_get",
+                json!({ "kind": "day", "startDate": start }),
+            )
+            .unwrap();
+        assert!(!day["sources"].as_array().unwrap().is_empty(), "{start}");
     }
 }
 

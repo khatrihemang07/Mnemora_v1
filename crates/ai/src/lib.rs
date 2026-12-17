@@ -64,8 +64,7 @@ pub use provider::{
 pub use reflections::{
     dismiss as dismiss_next, get as get_reflection, is_dismissed as is_next_dismissed,
     latest_day_before as latest_day_reflection_before, latest_next as latest_reflection_next,
-    list as list_reflections, next_key, next_open, reflection_id, undismiss as undismiss_next,
-    upsert as upsert_reflection,
+    next_key, next_open, reflection_id, undismiss as undismiss_next, upsert as upsert_reflection,
 };
 pub use reflections_backlog::{
     add as backlog_add, clear as backlog_clear, list as backlog_list, mark as backlog_mark,
@@ -100,8 +99,8 @@ pub use tools::{UNSEEN_CITATION, cited_ids};
 pub use types::{
     Backlog, BacklogItem, BacklogState, CallRecord, ConversationPage, ConversationSummary,
     ConversationView, EntryKind, EntryPayload, EntryView, LocalContext, NewReflection, NextItem,
-    NextKind, PeriodRef, Reflection, ReflectionDates, ReflectionKind, ReflectionNext,
-    ReflectionPage, RunEvent, RunOutcome, SavedQuestion, Source,
+    NextKind, PeriodRef, Reflection, ReflectionDates, ReflectionKind, ReflectionNext, RunEvent,
+    RunOutcome, SavedQuestion, Source,
 };
 
 /// Module id: the migration namespace.

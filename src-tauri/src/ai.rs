@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use mnemora_ai::{
     ConnectionTest, ConversationPage, ConversationView, Handles, KeyStore, LocalContext, ModelList,
     ModelUsage, NewProvider, Prepared, ProviderUpdate, ProviderView, QueuedNote, Reflection,
-    ReflectionKind, ReflectionNext, ReflectionPage, SavedQuestion, Steering,
+    ReflectionKind, ReflectionNext, SavedQuestion, Steering,
 };
 use mnemora_core::activity::tool::ActivityTool;
 use mnemora_core::db::physical_now;
@@ -652,18 +652,6 @@ pub fn ai_saved_reorder(
     let conn = lock(&state.db);
     let now = physical_now(&conn);
     mnemora_ai::reorder_saved(&conn, &id, after_id.as_deref(), before_id.as_deref(), now)
-}
-
-/// One page of the Reflections of a kind, newest period first.
-#[tauri::command]
-#[specta::specta]
-pub fn ai_reflection_list(
-    state: State<'_, AppState>,
-    kind: ReflectionKind,
-    offset: u32,
-    limit: u32,
-) -> Result<ReflectionPage, AppError> {
-    mnemora_ai::list_reflections(&lock(&state.db), kind, offset, limit)
 }
 
 /// The Reflection of a period (its kind and first day, `YYYY-MM-DD`), or none when not made yet.

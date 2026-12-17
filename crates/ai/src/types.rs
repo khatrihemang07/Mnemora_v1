@@ -519,15 +519,6 @@ pub struct NewReflection {
     pub made_from: Option<i64>,
 }
 
-/// One page of Reflections of a kind, newest period first.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
-pub struct ReflectionPage {
-    /// The Reflections on this page.
-    pub items: Vec<Reflection>,
-    /// Whether another page follows.
-    pub more: bool,
-}
-
 /// The Next of the latest finished Day, minus what the person dismissed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct ReflectionNext {

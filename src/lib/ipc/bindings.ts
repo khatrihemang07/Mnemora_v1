@@ -145,8 +145,6 @@ export const commands = {
 	aiSavedRestore: (id: string, undo: boolean | null) => typedError<null, AppError>(__TAURI_INVOKE("ai_saved_restore", { id, undo })),
 	/**  Puts a Saved question between two neighbours the screen showed (either may be none). */
 	aiSavedReorder: (id: string, afterId: string | null, beforeId: string | null) => typedError<null, AppError>(__TAURI_INVOKE("ai_saved_reorder", { id, afterId, beforeId })),
-	/**  One page of the Reflections of a kind, newest period first. */
-	aiReflectionList: (kind: ReflectionKind, offset: number, limit: number) => typedError<ReflectionPage, AppError>(__TAURI_INVOKE("ai_reflection_list", { kind, offset, limit })),
 	/**  The Reflection of a period (its kind and first day, `YYYY-MM-DD`), or none when not made yet. */
 	aiReflectionGet: (kind: ReflectionKind, startDate: string) => typedError<{
 	/**  Derived from the kind and start date, so two devices that make a period meet in one row. */
@@ -2380,14 +2378,6 @@ export type ReflectionNext = {
 	current: boolean,
 	/**  The items still open, in the order the Reflection gave them. */
 	items: NextItem[],
-};
-
-/**  One page of Reflections of a kind, newest period first. */
-export type ReflectionPage = {
-	/**  The Reflections on this page. */
-	items: Reflection[],
-	/**  Whether another page follows. */
-	more: boolean,
 };
 
 /**  The Provider and Model that make Reflections, as they are now. */

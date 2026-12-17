@@ -19,27 +19,6 @@ function setup() {
 }
 
 describe('the Reflections mock', () => {
-  it('lists a kind newest first and pages it', () => {
-    const { mock } = setup();
-    const first = mock.handle('ai_reflection_list', { kind: 'day', offset: 0, limit: 3 }) as {
-      items: Reflection[];
-      more: boolean;
-    };
-    expect(first.items.map((r) => r.start_date)).toEqual([
-      '2026-12-15',
-      '2026-12-14',
-      '2026-12-13',
-    ]);
-    expect(first.more).toBe(true);
-    const rest = mock.handle('ai_reflection_list', {
-      kind: 'day',
-      offset: 3,
-      limit: 3,
-    }) as typeof first;
-    expect(rest.items).toHaveLength(2);
-    expect(rest.more).toBe(false);
-  });
-
   it('gives yesterday’s Next, and hides what was dismissed until it is taken back', () => {
     const { mock } = setup();
     const next = () =>

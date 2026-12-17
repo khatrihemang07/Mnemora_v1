@@ -582,15 +582,6 @@ export function createReflectionsMock({
       cmd.startsWith('ai_reflection') || cmd === 'ai_next_dismiss' || cmd === 'ai_next_undismiss',
     handle(cmd: string, args: Record<string, unknown>): unknown {
       switch (cmd) {
-        case 'ai_reflection_list': {
-          const kind = args.kind as ReflectionKind;
-          const all = [...store.values()]
-            .filter((r) => r.kind === kind)
-            .sort((a, b) => (a.start_date < b.start_date ? 1 : -1));
-          const offset = Number(args.offset ?? 0);
-          const limit = Number(args.limit ?? 20);
-          return { items: all.slice(offset, offset + limit), more: all.length > offset + limit };
-        }
         case 'ai_reflection_get':
           return store.get(idOf(args.kind as ReflectionKind, String(args.startDate))) ?? null;
         case 'ai_reflection_next':

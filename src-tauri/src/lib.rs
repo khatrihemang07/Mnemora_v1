@@ -61,7 +61,6 @@ macro_rules! specta_builder_for {
                 ai::ai_saved_delete,
                 ai::ai_saved_restore,
                 ai::ai_saved_reorder,
-                ai::ai_reflection_list,
                 ai::ai_reflection_get,
                 ai::ai_reflection_next,
                 ai::ai_next_dismiss,
