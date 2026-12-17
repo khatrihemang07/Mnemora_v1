@@ -186,6 +186,10 @@ export function askQuestion(
 
 const CHIP = /\n\n\[(From Next \u00b7 [^\]]+)\]\((mnemora:\/\/ai\?reflection=[^)\s]+)\)$/;
 
+/** The Source line of the question keeps its id for the AI; the person reads the title and day only. */
+const hideSourceId = (text: string): string =>
+  text.replace(/^(Source: (?:Task|Entry)) [^\s\u201c(]+/m, '$1');
+
 /** Takes the "From Next" chip off a question's text: the text to show, and the chip when it has one. */
 export function splitFromNext(text: string): {
   text: string;
@@ -194,7 +198,7 @@ export function splitFromNext(text: string): {
   const match = CHIP.exec(text);
   if (!match) return { text, chip: null };
   return {
-    text: text.slice(0, match.index),
+    text: hideSourceId(text.slice(0, match.index)),
     chip: { label: match[1] ?? '', link: match[2] ?? '' },
   };
 }

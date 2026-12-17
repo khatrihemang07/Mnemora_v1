@@ -33,12 +33,12 @@
   import PageHeader from '../../lib/ui/PageHeader.svelte';
   import Popover from '../../lib/ui/Popover.svelte';
   import Sheet from '../../lib/ui/Sheet.svelte';
-  import { notifyError, notifyUndo } from '../../lib/ui/toast';
+  import { notifyAction, notifyError, notifyUndo } from '../../lib/ui/toast';
   import { moduleContext } from '../../shell/module-context';
   import ActionMenu from './ActionMenu.svelte';
   import AiComposer from './AiComposer.svelte';
   import AiThread from './AiThread.svelte';
-  import { type Choice, effectiveChoice } from './choice';
+  import { askPlan, type Choice, effectiveChoice } from './choice';
   import { showBranch } from './branch-actions';
   import BranchPicker from './BranchPicker.svelte';
   import ConversationHistory from './ConversationHistory.svelte';
@@ -52,7 +52,14 @@
   import { localContext } from './local-context';
   import ProviderSheet from './ProviderSheet.svelte';
   import QueuedNotes from './QueuedNotes.svelte';
-  import { aiKeys, conversationOptions, providersOptions, savedOptions, usageOptions } from './queries';
+  import {
+    aiKeys,
+    conversationOptions,
+    providersOptions,
+    reflectionSettingsOptions,
+    savedOptions,
+    usageOptions,
+  } from './queries';
   import { recalledText } from './queue-state';
   import { answeringIn, bannerRuns, failedIn, lastQuestionId, type LiveRun } from './run-state';
 
@@ -65,6 +72,7 @@
   }));
   const providers = createQuery(() => providersOptions);
   const usage = createQuery(() => usageOptions);
+  const reflectionSettings = createQuery(() => reflectionSettingsOptions);
   const saved = createQuery(() => savedOptions);
   const settings = createQuery(() => settingsQuery);
   const weekStart = $derived(readCore(settings.data?.values).weekStart);
@@ -190,9 +198,33 @@
     else historyOpen = true;
     if (text !== null) composerPrefill = { text };
     // "Ask AI" on a Next item: a new Conversation whose first question goes at once.
-    if (asked && choice) void send(asked.text, { conversationId: null, choice }, null, asked.onstarted);
-    else if (asked) notifyError('Choose a Model first.');
+    if (asked) askNow(asked);
   });
+
+  /** "Ask AI": sends at once with the Model Reflections would use too; else the question waits in the box. */
+  function askNow(asked: { text: string; onstarted?: (conversationId: string) => void }) {
+    const plan = askPlan(
+      {
+        picked,
+        conversation: null,
+        usage: usage.data ?? null,
+        providers: providers.data ?? [],
+      },
+      reflectionSettings.data ?? null,
+    );
+    if (plan.kind === 'send') {
+      void send(asked.text, { conversationId: null, choice: plan.choice }, null, asked.onstarted);
+      return;
+    }
+    composerPrefill = { text: asked.text };
+    if (plan.kind === 'no_provider') {
+      notifyAction('Set up a Provider in Settings first', 'Open AI Settings', () =>
+        moduleContext.navigate('/settings'),
+      );
+    } else {
+      notifyError('Choose a Model first.');
+    }
+  }
 
   // "Ask about this": once the box is there it takes the text, with the caret at its end and focus in it.
   $effect(() => {

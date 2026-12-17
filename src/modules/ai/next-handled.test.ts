@@ -127,6 +127,8 @@ describe('Reply and Ask AI text', () => {
     expect(text).not.toMatch(/\bhelp me\b/i);
     const split = splitFromNext(text);
     expect(split.text).not.toContain('From Next');
+    expect(split.text).toContain('Source: Task \u201cBook the dentist\u201d (Tue 15 Dec)');
+    expect(split.text).not.toContain('t1');
     expect(split.chip).toEqual({
       label: 'From Next \u00b7 Wed 16 Dec',
       link: 'mnemora://ai?reflection=reflection%3Aday%3A2026-12-16',
