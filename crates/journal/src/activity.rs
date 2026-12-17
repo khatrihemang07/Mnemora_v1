@@ -12,7 +12,7 @@ use mnemora_core::activity::text::{
 use mnemora_core::activity::{
     Describer, ItemRef, KindSpec, Row, Standing, Status, advance, is_deleted,
 };
-use mnemora_core::changelog::{self, EntityRecord, Record};
+use mnemora_core::changelog::{self, EntityRecord, Record, Source};
 use mnemora_core::error::AppResult;
 use mnemora_core::search::plain;
 use rusqlite::Connection;
@@ -184,10 +184,11 @@ fn first(new: &Value, page: Option<String>) -> Change {
     )
 }
 
-/// Whether a change to the text is an edit: a tick always is, and any other change only more than
-/// ten minutes after the Entry was written (a typo fix is not).
+/// Whether a change to the text is an edit: a tick always is, a change the AI or an Undo made
+/// always is (it must be there to undo), and any other change only more than ten minutes after the
+/// Entry was written (a typo fix is not).
 fn is_edit(record: &Record, new: &Value) -> bool {
-    if record.op == "tick" {
+    if record.op == "tick" || matches!(record.source_kind(), Some(Source::Ai | Source::Undo)) {
         return true;
     }
     let written = new.get("written_at").and_then(Value::as_i64);
@@ -352,6 +353,18 @@ mod tests {
         let id = write(&mut conn, "2026-12-02", "teh cat");
         update_entry(&mut conn, &id, "the cat".into(), "s-fix").unwrap();
         assert_eq!(rows_of(&conn, &id).len(), 1);
+    }
+
+    #[test]
+    fn an_ai_change_within_ten_minutes_is_an_edit_so_it_can_be_undone() {
+        let mut conn = migrated();
+        let id = write(&mut conn, "2026-12-02", "teh cat");
+        changelog::marked_by(Source::Ai, "run/c/q", || {
+            update_entry(&mut conn, &id, "teh cat\nsecond line".into(), "s-ai").unwrap();
+        });
+        let rows = rows_of(&conn, &id);
+        assert_eq!(rows.len(), 2);
+        assert_eq!(brief(&rows)[1].0, "edited");
     }
 
     #[test]
