@@ -95,6 +95,7 @@
 import type {
   AiRunEvent,
   AppError,
+  ChangeMade,
   ConnectionTest,
   ConversationView,
   EntryView,
@@ -230,6 +231,11 @@ type StoredProvider = ProviderView;
 export interface AiMockOptions {
   /** Where run events go; the page's bridge in the app, a recorder in tests. */
   emit: (event: AiRunEvent) => void;
+  /**
+   * Makes a change a Run asked for and says what it did (the app wires it to the Todo and Activity
+   * mocks, so the change is real and its Undo works); tests and the bare mock keep it as a record-less change.
+   */
+  write?: (spec: WriteSpec, origin: string) => ChangeMade;
   /** Schedules the next step of a Run; the browser's timer in the app. */
   later?: (fn: () => void, ms?: number) => void;
 }
@@ -274,6 +280,15 @@ interface MockCall {
   arguments: string;
   summary: string;
   returns: Source[];
+  /** What a write Tool changed, kept with its result and on the answer. */
+  write?: WriteSpec;
+}
+
+/** A change a question asks the mock Model to make: what, to which Task title, and a few words on it. */
+export interface WriteSpec {
+  verb: 'created' | 'done' | 'rescheduled';
+  title: string;
+  detail: string | null;
 }
 
 /** A Step of the mock Model that answers. */
@@ -303,6 +318,8 @@ interface MockRun {
   queue: QueuedNote[];
   /** Every item a Tool returned in this Run, which the answer may cite. */
   returned: Source[];
+  /** What the Run's write Tools changed so far: the answer carries them. */
+  changes: ChangeMade[];
   /** Calls already run, by name and arguments, with their observation id. */
   ran: Map<string, string>;
   /** Model requests made so far; the last one is answer-only. */
@@ -346,7 +363,48 @@ function planFor(text: string): MockStep[] {
       { kind: 'tools', calls: [call] },
     ];
   }
+  const write = writeFor(text);
+  if (write) {
+    return [
+      {
+        kind: 'tools' as const,
+        calls: [
+          {
+            name: `todo_task_${write.verb === 'created' ? 'create' : write.verb === 'done' ? 'complete' : 'set_when'}`,
+            arguments: JSON.stringify({ title: write.title }),
+            summary: `${WRITE_SUMMARY[write.verb]} “${write.title}”`,
+            returns: [],
+            write,
+          },
+        ],
+      },
+    ];
+  }
   return (toolPlanFor(text) ?? []).map((calls) => ({ kind: 'tools' as const, calls }));
+}
+
+const WRITE_SUMMARY = { created: 'Created', done: 'Marked done', rescheduled: 'Rescheduled' };
+
+/**
+ * A change the question asks for, by its first word: "add/create/remind ..." makes a Task, "done/finish/
+ * complete ..." closes one, "move/reschedule ..." moves one to tomorrow. The title is the rest of the question.
+ */
+export function writeFor(text: string): WriteSpec | null {
+  const match =
+    /^\s*(?:please\s+)?(add|create|remind me to|mark|finish|complete|move|reschedule)\b\s*(.*)$/i.exec(
+      text,
+    );
+  if (!match) return null;
+  const word = (match[1] ?? '').toLowerCase();
+  const rest = (match[2] ?? '')
+    .replace(/[.?!]+$/, '')
+    .replace(/^(?:a |the |my )?(?:task |to )?/i, '');
+  const title = rest.trim().slice(0, 60) || 'Call the dentist';
+  if (word === 'mark' || word === 'finish' || word === 'complete')
+    return { verb: 'done', title: title.replace(/\s+(?:as )?done$/i, ''), detail: null };
+  if (word === 'move' || word === 'reschedule')
+    return { verb: 'rescheduled', title: title.replace(/\s+to .*$/i, ''), detail: 'Tomorrow' };
+  return { verb: 'created', title, detail: null };
 }
 
 /** Requests a Run may make, as the Rust loop allows. */
@@ -570,6 +628,15 @@ const DEMO_SAVED = [
 
 export function createAiMock({
   emit,
+  write = (spec) => ({
+    module: 'todo',
+    entity: 'todo_task',
+    id: `mock-change-${spec.title}`,
+    verb: spec.verb,
+    title: spec.title,
+    detail: spec.detail,
+    record: null,
+  }),
   later = (fn, ms = 0) => void setTimeout(fn, ms),
 }: AiMockOptions) {
   const conversations = new Map<string, StoredConversation>();
@@ -794,6 +861,7 @@ export function createAiMock({
       plan: planFor(text),
       queue: [],
       returned: [],
+      changes: [],
       ran: new Map(),
       tooled: planFor(text).length > 0,
       requests: 0,
@@ -862,6 +930,10 @@ export function createAiMock({
   /** The answer the Model gives when its plan has run out: it cites what its Tools returned. */
   function answerFromReturned(run: MockRun): MockAnswer {
     const sources = [...new Map(run.returned.map((source) => [source.id, source])).values()];
+    if (run.changes.length > 0) {
+      const list = run.changes.map((c) => `${c.verb} “${c.title}”`).join(', ');
+      return { kind: 'answer', text: `Done: ${list}.`, sources: [] };
+    }
     const text = sources.length
       ? `I found ${sources.length} matching ${sources.length === 1 ? 'item' : 'items'}: ${sources
           .map((source) => `${source.title} [${source.id}]`)
@@ -914,7 +986,11 @@ export function createAiMock({
         const observation = `e${run.ran.size + 1}`;
         run.ran.set(`${call.name}\u0000${call.arguments}`, observation);
         run.returned.push(...call.returns);
-        toolResult(run, { id, call, index, observation, summary: call.summary }, () =>
+        const changes = call.write
+          ? [write(call.write, `run/${run.conversation.id}/${run.id}`)]
+          : [];
+        run.changes.push(...changes);
+        toolResult(run, { id, call, index, observation, summary: call.summary, changes }, () =>
           runCall(index + 1),
         );
       });
@@ -932,6 +1008,7 @@ export function createAiMock({
       observation?: string;
       refused?: string;
       summary: string;
+      changes?: ChangeMade[];
     },
     next: () => void,
   ) {
@@ -949,6 +1026,7 @@ export function createAiMock({
         is_error: result.refused !== undefined,
         observation_id: observation,
         summary: result.summary,
+        changes: result.changes ?? [],
       },
       Date.now(),
       run.parent,
@@ -961,7 +1039,7 @@ export function createAiMock({
       name: result.call.name,
       summary: result.summary,
       is_error: result.refused !== undefined,
-      changes: [],
+      changes: result.changes ?? [],
     });
     turn(run, run.wordDelay, next);
   }
@@ -1048,6 +1126,7 @@ export function createAiMock({
         calls: [],
         sources: step.sources,
         budget_note: budget ? BUDGET_NOTE : null,
+        changes: run.changes,
       },
       at,
       run.parent,

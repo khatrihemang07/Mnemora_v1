@@ -40,7 +40,7 @@
   async function undo(change: ChangeMade, quiet = false) {
     if (!hasRecord(change) || busy) return;
     busy = true;
-    const result = await undoChange(change.record, changeLine(change), { quiet });
+    const result = await undoChange(change.record, change.title.trim() || changeLine(change), { quiet });
     busy = false;
     return result;
   }
@@ -50,7 +50,7 @@
     const undoRecord = undone.get(recordKey(change.record));
     if (!undoRecord) return;
     busy = true;
-    await undoChange(undoRecord, changeLine(change), { quiet: true });
+    await undoChange(undoRecord, change.title.trim() || changeLine(change), { quiet: true });
     busy = false;
   }
 
@@ -75,7 +75,7 @@
     <header class="flex items-center gap-2 border-b border-line px-3 py-2">
       <h3 class="min-w-0 flex-1 text-sm font-semibold text-ink">{changesHeading(changes.length)}</h3>
       {#if remaining.length > 0}
-        <Button variant="ghost" size="sm" disabled={busy} onclick={() => void undoAll()}>Undo all</Button>
+        <Button variant="ghost" size="sm" class="phone:h-11 phone:px-3" disabled={busy} onclick={() => void undoAll()}>Undo all</Button>
       {/if}
     </header>
     <ul class="flex flex-col">

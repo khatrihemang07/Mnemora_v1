@@ -1,7 +1,19 @@
 import { inTauriWindow } from './platform';
 
-/** Opens a link in the system browser (a new tab in the dev browser). */
+type InternalOpener = (url: string) => void;
+let internalOpener: InternalOpener | null = null;
+
+/** The shell registers how the app's own `mnemora:` links are followed (through the router). */
+export function setInternalLinkOpener(open: InternalOpener | null): void {
+  internalOpener = open;
+}
+
+/** Opens a link: the app's own `mnemora:` links in the app, the rest in the system browser (a new tab in the dev browser). */
 export async function openExternal(url: string): Promise<void> {
+  if (/^mnemora:/i.test(url)) {
+    internalOpener?.(url);
+    return;
+  }
   if (!inTauriWindow()) {
     window.open(url, '_blank', 'noopener,noreferrer');
     return;

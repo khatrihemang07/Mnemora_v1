@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Block, type Inline, parseMarkdown } from './ast';
+import { type Block, type Inline, isSafeHref, parseMarkdown } from './ast';
 
 const text = (s: string): Inline => ({ t: 'text', s });
 const para = (...c: Inline[]): Block => ({ t: 'p', c });
@@ -53,6 +53,16 @@ describe('parseMarkdown', () => {
     expect(parseMarkdown('[a](javascript:alert(1))')).toEqual([
       para(text('[a](javascript:alert(1))')),
     ]);
+  });
+
+  it('the app’s own mnemora: links open; look-alikes stay text', () => {
+    expect(parseMarkdown('[q](mnemora://ai?reflection=day-2026-12-16)')).toEqual([
+      para({ t: 'link', href: 'mnemora://ai?reflection=day-2026-12-16', c: [text('q')] }),
+    ]);
+    expect(isSafeHref('MNEMORA://todo')).toBe(true);
+    expect(isSafeHref('javascript:alert(1)')).toBe(false);
+    expect(isSafeHref('data:text/html,x')).toBe(false);
+    expect(isSafeHref('xmnemora://a')).toBe(false);
   });
 
   it('quotes drop their prefix on every line', () => {

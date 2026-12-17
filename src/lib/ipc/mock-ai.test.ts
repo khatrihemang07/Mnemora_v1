@@ -22,6 +22,7 @@ import {
   titleMatches,
   titleOf,
   validateTitle,
+  writeFor,
 } from './mock-ai';
 
 /** What a rejected command threw (the mock throws its error object, as the IPC rejects). */
@@ -118,6 +119,33 @@ describe('the AI browser mock', () => {
       .map((e) => (e.event.type === 'textDelta' ? e.event.text : ''))
       .join('');
     expect(conversation.entries[2]?.payload.text).toBe(streamed);
+  });
+
+  it('makes the change a question asks for and keeps it on the answer', () => {
+    const started = ask('Add buy oat milk');
+    vi.runAllTimers();
+    const ended = heard.find((e) => e.event.type === 'toolEnded');
+    expect(ended?.event).toMatchObject({ changes: [{ verb: 'created', title: 'buy oat milk' }] });
+    const conversation = mock.handle('ai_conversation_get', { id: started.conversation_id }) as {
+      entries: { payload: { kind: string; changes?: { title: string }[] } }[];
+    };
+    const answer = conversation.entries.find(
+      (e) => e.payload.kind === 'assistant' && e.payload.changes?.length,
+    );
+    expect(answer?.payload.changes?.map((c) => c.title)).toEqual(['buy oat milk']);
+  });
+
+  it('reads the verb of a write question', () => {
+    expect(writeFor('Mark call mum as done')).toEqual({
+      verb: 'done',
+      title: 'call mum',
+      detail: null,
+    });
+    expect(writeFor('Move the dentist to Friday')).toMatchObject({
+      verb: 'rescheduled',
+      title: 'dentist',
+    });
+    expect(writeFor('What did I add this week?')).toBeNull();
   });
 
   it('refuses a blank question and a question into a Conversation that is answering', () => {

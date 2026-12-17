@@ -18,6 +18,7 @@ import type {
   ActivityRowView,
   ActivitySummary,
   ActivityTimeline,
+  Clash,
   ItemRef,
   RecordRef,
   Status,
@@ -152,6 +153,10 @@ const UNDOABLE: Record<string, string[]> = {
 
 /** What undoing a row of a kind does to its item's standing: a creation deletes, a delete restores. */
 const UNDOING: Record<string, { kind: string; status: Status } | undefined> = {
+  // As in Rust, undoing a close writes a Reopened row (not a second Done) and the reverse.
+  done: { kind: 'reopened', status: 'open' },
+  wont: { kind: 'reopened', status: 'open' },
+  reopened: { kind: 'done', status: 'done' },
   created: { kind: 'deleted', status: 'deleted' },
   written: { kind: 'deleted', status: 'none' },
   deleted: { kind: 'restored', status: 'open' },
@@ -479,17 +484,28 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
     kindName = 'done',
     id?: string,
     source: ActivityRowView['source'] = null,
-  ): void {
+    origin: string | null = source === 'ai' ? 'run/mock-conversation/mock-run' : null,
+  ): RecordRef {
     const item: ItemRef = { module: 'todo', entity: 'task', id: id ?? `mock-live-${++tasks}` };
     titles.set(item.id, title);
-    add(now(), item, kindName, KINDS.find((k) => k.kind === kindName)?.label ?? kindName, {
-      status: 'done',
-      link: linkOf(item),
-      source,
-      origin: source === 'ai' ? 'run/mock-conversation/mock-run' : null,
-    });
+    const made = add(
+      now(),
+      item,
+      kindName,
+      KINDS.find((k) => k.kind === kindName)?.label ?? kindName,
+      {
+        status: kindName === 'created' || kindName === 'reopened' ? 'open' : 'done',
+        link: linkOf(item),
+        source,
+        origin,
+      },
+    );
     onchange.current();
+    return made.record;
   }
+
+  /** The next Undo reports a clash on `field`: a later change's value `replaced` was put back over. */
+  let armed: Clash | null = null;
 
   /** The row of a record, or the error Rust gives for one that is gone. */
   function rowOf(record: RecordRef): Held {
@@ -524,7 +540,10 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
     const laterRows = rows.some((r) => r.item.id === target.item.id && r.seq > target.seq);
     const kindName = turns?.kind ?? target.kind;
     const reversed = turns ? labelOf(target.item.module, kindName) : reverse(target.line);
+    const clash = armed;
+    armed = null;
     const made = add(now(), target.item, kindName, reversed, {
+      clashes: clash ? [clash] : [],
       status: turns?.status ?? target.status,
       link: target.link,
       title: target.title,
@@ -537,7 +556,7 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
     onchange.current();
     return {
       summary: `Undid ${target.line}`,
-      clashes: [],
+      clashes: clash ? [clash] : [],
       had_later_edits: target.kind === 'created' && laterRows,
       new_record: made.record,
     };
@@ -600,6 +619,10 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
     apply,
     page,
     addNow,
+    /** Makes the next Undo report a clash: `field` held `replaced` set by a later change. */
+    armClash(field = 'due_date', replaced = 'Fri 20 Dec', putBack = 'Mon 16 Dec'): void {
+      armed = { field, replaced, put_back: putBack };
+    },
     /** The item was restored (from the History panel): its rows read open again and a Restored row is added. */
     restored(item: ItemRef): void {
       for (const row of rows) if (row.item.id === item.id) row.status = 'open';

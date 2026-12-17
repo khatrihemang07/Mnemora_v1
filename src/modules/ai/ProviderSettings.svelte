@@ -80,8 +80,8 @@
       </div>
     </Card>
   {/if}
-  <p class="mt-3 text-sm text-muted">
-    Answers use your Journal and Tasks, read only, and only while those Modules are on.
+  <p class="mt-4 px-1 text-sm text-muted">
+    The AI reads your Journal and Tasks while those Modules are on. It changes them only when you ask and the Changes switch below is on.
   </p>
 </SettingSection>
 

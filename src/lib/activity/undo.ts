@@ -45,7 +45,7 @@ const short = (text: string, max = 24): string =>
   text.length > max ? `${text.slice(0, max - 1)}…` : text;
 
 /**
- * The toast after an Undo. `what` is the undone change as the row says it ("Moved to Mon").
+ * The toast after an Undo. `what` names what was undone: the item's title (`undoSubject`).
  * A clash (a later change's value was replaced) says so and offers "Use ‹value› instead"; an Undo
  * of a creation that had later edits says it removed the item; any other is "Undid …" with Redo.
  */
@@ -75,6 +75,10 @@ export function undoOutcome(result: UndoResult, what: string): UndoOutcome {
 /** A row's change as one phrase: "Moved to Mon", or just the label. */
 export const changeText = (row: Pick<ActivityRowView, 'label' | 'detail'>): string =>
   row.detail ? `${row.label} ${row.detail}` : row.label;
+
+/** What an Undo toast calls the item: its title, or the change's words when it has none. */
+export const undoSubject = (row: Pick<ActivityRowView, 'label' | 'detail' | 'title'>): string =>
+  row.title.trim() || changeText(row);
 
 /** Where a "by AI" mark points. */
 export type OriginLink =

@@ -191,7 +191,7 @@
     {#if onopen}
       <TextLink
         data-user-text
-        class="min-w-0 flex-1 font-content leading-[1.45] [overflow-wrap:anywhere] {handled ? 'opacity-60' : ''}"
+        class="min-w-0 flex-1 font-content leading-[1.45] [overflow-wrap:anywhere] phone:relative phone:before:absolute phone:before:inset-x-0 phone:before:-inset-y-3 phone:before:content-[''] {handled ? 'opacity-60' : ''}"
         onclick={onopen}
       >
         {item.line}
@@ -239,7 +239,7 @@
           size="sm"
           variant="secondary"
           disabled={applying}
-          class="max-w-full text-(--hue-ai) phone:h-11"
+          class="max-w-full text-hue-ai! phone:h-11"
           onclick={() => void tapProposal()}
         >
           <span class="truncate">{'\u2726 ' + proposalLabel(proposal, context?.today ?? '')}</span>
@@ -247,17 +247,18 @@
       </div>
     {/if}
     {#if handled && context}
-      <p class="mt-1 text-xs text-muted" role="status">
-        ✓ {handledLine(handled)}
+      <p class="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-muted" role="status">
+        <span>✓ {handledLine(handled)}</span>
         {#if handledOpens(handled)}
-          ·
-          <TextLink class="font-semibold underline underline-offset-2" onclick={() => openHandled(handled)}
-            >Open</TextLink
+          <span aria-hidden="true">·</span>
+          <TextLink
+            class="font-semibold underline underline-offset-2 phone:inline-flex phone:min-h-11 phone:items-center phone:px-1"
+            onclick={() => openHandled(handled)}>Open</TextLink
           >
         {/if}
-        ·
+        <span aria-hidden="true">·</span>
         <TextLink
-          class="font-semibold underline underline-offset-2"
+          class="font-semibold underline underline-offset-2 phone:inline-flex phone:min-h-11 phone:items-center phone:px-1"
           onclick={() => void undoHandled(item, context, handled)}>Undo</TextLink
         >
       </p>

@@ -318,3 +318,30 @@ describe('the sample week', () => {
     expect(written.every((r) => r.date === pageDateOf(now, 0))).toBe(true);
   });
 });
+
+describe('Undo rows in the mock', () => {
+  const zone = 'UTC';
+  it('reads an Undo of a Done as Reopened, not a second Done', () => {
+    const mock = createActivityRowsMock();
+    const record = mock.addNow('Plan', 'done', 'task-1');
+    mock.handle('activity_undo', { record });
+    const rows = mock.page({ query: {}, limit: 50, zone }).days.flatMap((d) => d.rows);
+    expect(rows[0]).toMatchObject({ kind: 'reopened', label: 'Reopened', source: 'undo' });
+  });
+
+  it('reports an armed clash on the next Undo and keeps it on the row', () => {
+    const mock = createActivityRowsMock();
+    const record = mock.addNow('Plan', 'done', 'task-2');
+    mock.armClash('due_date', 'Fri 20 Dec', 'Mon 16 Dec');
+    const result = mock.handle('activity_undo', { record }) as { clashes: { replaced: string }[] };
+    expect(result.clashes[0]?.replaced).toBe('Fri 20 Dec');
+    const rows = mock.page({ query: {}, limit: 50, zone }).days.flatMap((d) => d.rows);
+    expect(rows[0]?.clashes[0]?.field).toBe('due_date');
+  });
+
+  it('makes "by AI" rows with their origin', () => {
+    const mock = createActivityRowsMock();
+    mock.addNow('Plan', 'created', 'task-3', 'ai', 'reflection/day/2026-12-16');
+    expect(mock.rows[0]).toMatchObject({ source: 'ai', origin: 'reflection/day/2026-12-16' });
+  });
+});

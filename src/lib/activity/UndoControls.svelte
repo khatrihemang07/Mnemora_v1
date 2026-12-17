@@ -5,7 +5,7 @@
   import Undo2 from '~icons/lucide/undo-2';
   import type { ActivityRowView } from '../ipc/bindings';
   import IconButton from '../ui/IconButton.svelte';
-  import { changeText } from './undo';
+  import { changeText, undoSubject } from './undo';
   import { undoChange, useInstead } from './undo-actions.svelte';
 
   interface Props {
@@ -15,6 +15,8 @@
   }
   let { row, always = false }: Props = $props();
   const what = $derived(changeText(row));
+  /** The toast names the item, not the change. */
+  const subject = $derived(undoSubject(row));
   /** What this Undo replaced of a later change, read from the log with the row: it survives a reload. */
   const clash = $derived(row.undoes ? row.clashes[0] : undefined);
 </script>
@@ -33,7 +35,7 @@
       tooltip={!always}
       onclick={(e: MouseEvent) => {
         e.stopPropagation();
-        void undoChange(row.record, what);
+        void undoChange(row.record, subject);
       }}
       onkeydown={(e: KeyboardEvent) => e.stopPropagation()}
     />
@@ -45,7 +47,7 @@
     class="cursor-pointer rounded-sm text-xs font-semibold text-accent hover:underline phone:min-h-11"
     onclick={(e) => {
       e.stopPropagation();
-      void useInstead(row.record, clash.field, what);
+      void useInstead(row.record, clash.field, subject);
     }}
     onkeydown={(e) => e.stopPropagation()}
   >

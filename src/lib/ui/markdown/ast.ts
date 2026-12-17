@@ -26,8 +26,13 @@ export type Block =
   | { t: 'code'; s: string }
   | { t: 'list'; ordered: boolean; start: number; items: ListItem[] };
 
-/** Only these links are made clickable; anything else (`javascript:`) stays plain text. */
-const SAFE_HREF = /^(https?:|mailto:|tel:)/i;
+/** Only these links are made clickable; anything else (`javascript:`) stays plain text. `mnemora:` is the app's own link, opened in the app. */
+const SAFE_HREF = /^(https?:|mailto:|tel:|mnemora:)/i;
+
+/** True for a link the Markdown views make clickable. */
+export function isSafeHref(href: string): boolean {
+  return SAFE_HREF.test(href);
+}
 
 /** Syntax marks the read view hides. */
 const HIDDEN = new Set([

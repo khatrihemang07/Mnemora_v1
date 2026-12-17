@@ -75,7 +75,14 @@
  */
 import { mockIPC } from '@tauri-apps/api/mocks';
 import { FONT_DEFAULT, FONTS, PAGE_WIDTH_DEFAULT, PAGE_WIDTHS } from '../settings/core';
-import type { AppError, DeviceSettings, ItemRef, JsonValue, SettingsChange } from './bindings';
+import type {
+  AppError,
+  Applied,
+  DeviceSettings,
+  ItemRef,
+  JsonValue,
+  SettingsChange,
+} from './bindings';
 import { events } from './bindings';
 import { createActivityRowsMock } from './mock-activity';
 import { seedSampleItems } from './mock-activity-seed';
@@ -207,19 +214,50 @@ export async function installMock() {
   seedSampleItems(todo, journal, Date.now());
   const timeline = createActivityRowsMock({ sample: true });
   timeline.onchange.current = () => void events.activityChangedEvent.emit();
+  /** A Task of the Todo mock, so a row's Open lands on it. */
+  const taskFor = (title: string): string => {
+    const task = todo.handle('todo_task_create', { title, listId: null }) as { id: string };
+    void events.todoChangedEvent.emit();
+    return task.id;
+  };
   (window as unknown as { __activityMock: unknown }).__activityMock = {
-    // The row is about a real Task of the Todo mock, so Open lands on it.
-    add: (title = 'Buy oat milk', kind?: string) => {
-      const task = todo.handle('todo_task_create', { title, listId: null }) as { id: string };
-      void events.todoChangedEvent.emit();
-      timeline.addNow(title, kind, task.id);
-    },
+    // The row is about a real Task of the Todo mock, so Open lands on it. `source` and `origin` make
+    // it a "by AI" or "from Next" row: `add('Plan', 'created', 'ai', 'run/<conversation>/<run>')`,
+    // `add('Plan', 'done', 'ai', 'reflection/day/2026-12-16')`, `add('Plan', 'done', 'ai', 'sofar/day/2026-12-16@14:05')`,
+    // `add('Plan', 'done', 'next')`.
+    add: (
+      title = 'Buy oat milk',
+      kind?: string,
+      source: 'ai' | 'next' | null = null,
+      origin?: string,
+    ) => timeline.addNow(title, kind, taskFor(title), source, origin),
+    // The next Undo (in Activity) reports that a later change was replaced: its toast and row offer
+    // "Use <replaced> instead", which also shows after a reload of the list.
+    armClash: (field?: string, replaced?: string, putBack?: string) =>
+      timeline.armClash(field, replaced, putBack),
     empty: () => {
       timeline.reset();
       void events.activityChangedEvent.emit();
     },
   };
-  const ai = createAiMock({ emit: (event) => void events.aiRunEvent.emit(event) });
+  const ai = createAiMock({
+    emit: (event) => void events.aiRunEvent.emit(event),
+    // A Run's write is real here: a Task in the Todo mock and an Activity row marked "by AI".
+    write: (spec, origin) => {
+      const id = taskFor(spec.title);
+      const kind = { created: 'created', done: 'done', rescheduled: 'due' }[spec.verb];
+      const record = timeline.addNow(spec.title, kind, id, 'ai', origin);
+      return {
+        module: 'todo',
+        entity: 'todo_task',
+        id,
+        verb: spec.verb,
+        title: spec.title,
+        detail: spec.detail,
+        record,
+      };
+    },
+  });
   const reflections = createReflectionsMock({
     emit: (event) => void events.aiReflectionsEvent.emit(event),
     weekStart: () => (values['core.week_start'] === 'sun' ? 'sun' : 'mon'),
@@ -531,6 +569,26 @@ export async function installMock() {
           if (conflicts.handles(cmd)) return conflicts.handle(cmd, a);
           if (sync.handles(cmd)) return sync.handle(cmd, a);
           if (todo.handles(cmd) || todo.handlesEditing(cmd, a)) return todo.handle(cmd, a);
+          if (cmd === 'ai_next_apply') {
+            // Applying a Proposal writes Activity rows "by AI", from the Reflection it was made in.
+            const applied = reflections.handle(cmd, a) as Applied;
+            const r = a.reflection as {
+              kind: string;
+              start_date: string;
+              so_far_at: string | null;
+            };
+            const origin = r.so_far_at
+              ? `sofar/${r.kind}/${r.start_date}@${r.so_far_at}`
+              : `reflection/${r.kind}/${r.start_date}`;
+            const kind = /done/i.test(applied.summary)
+              ? 'done'
+              : /Made/.test(applied.summary)
+                ? 'created'
+                : 'due';
+            for (const id of applied.task_ids)
+              timeline.addNow(applied.summary, kind, id, 'ai', origin);
+            return applied;
+          }
           if (reflections.handles(cmd)) return reflections.handle(cmd, a);
           if (ai.handles(cmd)) return ai.handle(cmd, a);
           return journal.handles(cmd) ? journal.handle(cmd, a) : undefined;

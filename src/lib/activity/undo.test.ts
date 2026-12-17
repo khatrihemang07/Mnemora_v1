@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { ActivityRowView, UndoResult } from '../ipc/bindings';
-import { changeText, fieldName, recordKey, sourceMark, undoneRecords, undoOutcome } from './undo';
+import {
+  changeText,
+  fieldName,
+  recordKey,
+  sourceMark,
+  undoneRecords,
+  undoOutcome,
+  undoSubject,
+} from './undo';
 
 const result = (over: Partial<UndoResult> = {}): UndoResult => ({
   summary: 'Undid it',
@@ -102,5 +110,16 @@ describe('rows', () => {
     const set = undoneRecords([{ undoes: { device: 'd', seq: 3 } }, { undoes: null }]);
     expect(set.has(recordKey({ device: 'd', seq: 3 }))).toBe(true);
     expect(set.size).toBe(1);
+  });
+});
+
+describe('undoSubject', () => {
+  it('names the item by its title, else by the change', () => {
+    expect(undoSubject({ label: 'Created', detail: 'in Errands', title: 'Buy milk' })).toBe(
+      'Buy milk',
+    );
+    expect(undoSubject({ label: 'Created', detail: 'in Errands', title: ' ' })).toBe(
+      'Created in Errands',
+    );
   });
 });

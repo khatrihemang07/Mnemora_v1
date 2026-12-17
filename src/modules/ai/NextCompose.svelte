@@ -2,13 +2,13 @@
   NextCompose: the small box under a Next row, for a Reply (an Entry for today's Page) or a new Task
   from an Intention ("Make it a Task", pre-filled with the line). On a desktop Enter or ⌘Enter saves
   (Shift+Enter adds a line to a Reply); on a phone Enter adds a line and Save saves, like the AI
-  composer. Esc cancels. It scrolls into view on a phone, where the shell lifts the page above the
-  keyboard. Typing in it never reaches the page's bare keys (R, D/W/M, ← →, . and /).
+  composer. Esc cancels. On a phone the box is a bottom Sheet, which rides above the keyboard like
+  the Quick add card, with the field focused as it opens. Typing in it never reaches the page's bare keys (R, D/W/M, ← →, . and /).
 -->
 <script lang="ts">
-  import { onMount } from 'svelte';
   import AutoTextarea from '../../lib/ui/AutoTextarea.svelte';
   import Button from '../../lib/ui/Button.svelte';
+  import Sheet from '../../lib/ui/Sheet.svelte';
   import { viewport } from '../../lib/viewport.svelte';
 
   interface Props {
@@ -32,10 +32,13 @@
   const label = $derived(reply ? 'Your reply' : 'Task name');
   const empty = $derived(text.trim() === '');
 
-  onMount(() => {
-    ref?.focus();
-    ref?.setSelectionRange(text.length, text.length);
-    if (viewport.isPhone) ref?.scrollIntoView({ block: 'center' });
+  // Focus once the field exists (on a phone it appears with the Sheet), caret at the end.
+  let focused = false;
+  $effect(() => {
+    if (!ref || focused) return;
+    focused = true;
+    ref.focus();
+    ref.setSelectionRange(text.length, text.length);
   });
 
   async function save() {
@@ -62,9 +65,10 @@
   }
 </script>
 
+{#snippet box()}
 <div
   data-no-pager
-  class="mt-1 mb-2 flex flex-col gap-2 rounded-md border border-line bg-surface px-3 py-2"
+  class={viewport.isPhone ? 'flex flex-col gap-2 px-1 pb-2' : 'mt-1 mb-2 flex flex-col gap-2 rounded-md border border-line bg-surface px-3 py-2'}
 >
   <AutoTextarea
     bind:ref
@@ -89,3 +93,12 @@
     >
   </div>
 </div>
+{/snippet}
+
+{#if viewport.isPhone}
+  <Sheet open title={reply ? 'Reply' : 'New Task'} onclose={oncancel} autoFocus={false}>
+    {@render box()}
+  </Sheet>
+{:else}
+  {@render box()}
+{/if}
