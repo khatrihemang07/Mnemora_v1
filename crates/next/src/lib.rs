@@ -8,7 +8,7 @@
 use mnemora_ai::{
     Handled, HandledAction, HandledDid, HandledTarget, Origin, Proposal, ReflectionKind,
     TargetKind, TaskChange, get_reflection, handle_next, handled_next, proposal_is_sound,
-    undismiss_next,
+    handled_next_keys, undismiss_next,
 };
 use mnemora_core::activity::{Activity, UndoResult};
 use mnemora_core::changelog::{self, Logged, Source};
@@ -479,4 +479,27 @@ pub fn undo(conn: &mut Connection, activity: &Activity, key: &str) -> AppResult<
     undismiss_next(&scope, key, now)?;
     scope.commit()?;
     Ok(results)
+}
+
+/// Called after an Undo from Activity: an item whose every record is now undone is shown as it
+/// was again. Handled-ness follows what stands, so Home never says "Added a step" for a step
+/// that was taken out elsewhere. Redo does not hand the item back (the person can act again).
+/// The key is shared by every Reflection naming the same Task or Entry: that is one thing to act
+/// on, so it is one handling.
+pub fn release_undone(conn: &mut Connection, activity: &Activity) -> AppResult<()> {
+    let mut scope = Scope::begin(conn)?;
+    for (key, handled) in handled_next_keys(&scope)? {
+        let records: Vec<_> = handled
+            .targets
+            .iter()
+            .flat_map(|t| t.records.iter().cloned())
+            .collect();
+        if records.is_empty() {
+            continue;
+        }
+        if activity.undone(&scope, &records)?.len() == records.len() {
+            undismiss_next(&scope, &key, physical_now(&scope))?;
+        }
+    }
+    Ok(scope.commit()?)
 }

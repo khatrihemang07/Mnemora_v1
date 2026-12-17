@@ -215,6 +215,11 @@ pub fn handled_of(conn: &rusqlite::Connection, key: &str) -> AppResult<Option<Ha
         .and_then(|s| s.handled))
 }
 
+/// Every handled item that stands, by key.
+pub fn handled_keys(conn: &rusqlite::Connection) -> AppResult<Vec<(String, Handled)>> {
+    store::handled_keys(conn)
+}
+
 /// The most Tasks one handling can point at (a split makes three).
 const MAX_TARGETS: usize = 10;
 

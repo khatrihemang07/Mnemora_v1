@@ -869,16 +869,15 @@ fn a_reply_is_undone_through_the_undo_engine_and_what_activity_undid_is_skipped(
     assert!(last.source.as_deref().unwrap().starts_with("undo:"));
     assert!(get(&app, "day", DAY)["next"][0]["handled"].is_null());
 
-    // The person undid the Done in Activity first: the handling still comes off.
+    // The person undid the Done in Activity first: the handling comes off with it.
     let parcel = key_of(&app, DAY, "Parcel");
     let done = act(&app, &parcel, json!({ "kind": "done", "task_id": id })).unwrap();
     let record = done["handled"]["targets"][0]["records"][0].clone();
     app.invoke::<Value>("activity_undo", json!({ "record": record }))
         .unwrap();
-    let results = undo(&app, &parcel).unwrap();
-    assert!(results.is_empty(), "nothing was left to put back");
-    assert_eq!(task(&app, &id)["state"], "open");
     assert!(get(&app, "day", DAY)["next"][1]["handled"].is_null());
+    assert_eq!(undo(&app, &parcel).unwrap_err()["code"], "not_found");
+    assert_eq!(task(&app, &id)["state"], "open");
 }
 
 #[test]
@@ -1120,4 +1119,31 @@ fn the_shared_next_rules_hold_through_the_commands() {
             assert_eq!(shown, expect["shows"], "{name}: shows");
         }
     }
+}
+
+#[test]
+fn undoing_the_action_from_activity_shows_the_item_open_again_and_only_when_all_is_undone() {
+    let app = TestApp::new();
+    let id = seed_task(&app, "Parcel", Some("2026-10-27"));
+    keep(
+        &app,
+        DAY,
+        10,
+        vec![item(NextKind::Slipping, "Parcel", Some(&id), None)],
+    );
+    let key = key_of(&app, DAY, "Parcel");
+    let done = act(&app, &key, json!({ "kind": "done", "task_id": id })).unwrap();
+    assert!(!get(&app, "day", DAY)["next"][0]["handled"].is_null());
+
+    let record = done["handled"]["targets"][0]["records"][0].clone();
+    let undone: Value = app
+        .invoke("activity_undo", json!({ "record": record }))
+        .unwrap();
+
+    assert!(get(&app, "day", DAY)["next"][0]["handled"].is_null());
+    // Redo does not hand the item back: the person can act again, which is the safe side.
+    let redo = undone["new_record"].clone();
+    app.invoke::<Value>("activity_undo", json!({ "record": redo }))
+        .unwrap();
+    assert!(get(&app, "day", DAY)["next"][0]["handled"].is_null());
 }

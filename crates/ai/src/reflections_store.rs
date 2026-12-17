@@ -358,6 +358,21 @@ pub fn standing(conn: &Connection) -> AppResult<std::collections::HashMap<String
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
+/// The key and handling of every item handled and still standing.
+pub fn handled_keys(conn: &Connection) -> AppResult<Vec<(String, Handled)>> {
+    let standing = standing(conn)?;
+    let mut stmt = conn.prepare("SELECT id, key FROM ai_next_dismissals WHERE deleted_at IS NULL")?;
+    let keys = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+    let mut out = Vec::new();
+    for pair in keys {
+        let (id, key) = pair?;
+        if let Some(handled) = standing.get(&id).and_then(|s| s.handled.clone()) {
+            out.push((key, handled));
+        }
+    }
+    Ok(out)
+}
+
 /// Records a dismissal, new or made again after being taken back. It says nothing was done.
 pub fn put_dismissal(conn: &Connection, id: &str, key: &str, day: &str, now: i64) -> AppResult<()> {
     put(conn, id, key, day, now, None)

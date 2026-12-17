@@ -165,8 +165,11 @@ pub fn activity_summary(
 #[specta::specta]
 pub fn activity_undo(state: State<'_, AppState>, record: RecordRef) -> AppResult<UndoResult> {
     let activity = engine(&state.modules);
-    let result = activity.undo(&mut lock(&state.db), &record);
+    let mut db = lock(&state.db);
+    let result = activity.undo(&mut db, &record);
     if result.is_ok() {
+        // A handled Next item whose records are all undone shows as it was again.
+        mnemora_next::release_undone(&mut db, &activity)?;
         state.widgets.todo_changed();
     }
     result
