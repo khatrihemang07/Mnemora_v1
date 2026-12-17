@@ -20,6 +20,22 @@ class AiRequests {
     this.pending = 'new';
   }
 
+  /** A question to send at once in a new Conversation ("Ask AI" on a Next item), and who hears which Conversation it started. */
+  sendNow = $state<{ text: string; onstarted?: (conversationId: string) => void } | null>(null);
+
+  /** A new Conversation whose first question is `text`, sent at once; `onstarted` gets its id. */
+  askAndSend(text: string, onstarted?: (conversationId: string) => void): void {
+    this.sendNow = { text, onstarted };
+    this.pending = 'new';
+  }
+
+  /** Returns the question waiting to be sent and clears it. */
+  takeSendNow(): { text: string; onstarted?: (conversationId: string) => void } | null {
+    const waiting = this.sendNow;
+    this.sendNow = null;
+    return waiting;
+  }
+
   /** Returns the waiting prefill and clears it. */
   takePrefill(): string | null {
     const text = this.prefill;

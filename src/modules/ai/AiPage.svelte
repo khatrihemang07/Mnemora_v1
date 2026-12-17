@@ -184,10 +184,14 @@
     if (kind === null) return;
     aiRequests.take();
     const text = aiRequests.takePrefill();
+    const asked = aiRequests.takeSendNow();
     if (kind === 'new') newConversation();
     else if (kind === 'composer') composerRef?.focus();
     else historyOpen = true;
     if (text !== null) composerPrefill = { text };
+    // "Ask AI" on a Next item: a new Conversation whose first question goes at once.
+    if (asked && choice) void send(asked.text, { conversationId: null, choice }, null, asked.onstarted);
+    else if (asked) notifyError('Choose a Model first.');
   });
 
   // "Ask about this": once the box is there it takes the text, with the caret at its end and focus in it.
@@ -251,6 +255,7 @@
     text: string,
     target: { conversationId: string | null; choice: Choice } | null = null,
     branchOf: string | null = null,
+    onstarted?: (conversationId: string) => void,
   ): Promise<boolean> {
     const asked = target?.choice ?? choice;
     if (!asked) {
@@ -278,6 +283,7 @@
       if (started.conversation_id !== conversationId) {
         urlParam.set('conversation', started.conversation_id, true);
       }
+      onstarted?.(started.conversation_id);
       return true;
     } catch (error) {
       notifyError(error instanceof Error ? error.message : 'Could not send the question.');

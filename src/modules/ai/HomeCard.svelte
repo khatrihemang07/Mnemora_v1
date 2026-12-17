@@ -42,6 +42,11 @@
         : '',
   );
 
+  /** Yesterday's Next (or the last one made) is a kept Day Reflection. */
+  const context = $derived(
+    next.data ? { kind: 'day' as const, start: next.data.date, soFarAt: null, today: local.today } : null,
+  );
+
   function open(item: NextItem) {
     if (next.data) void openNextItem(item, { kind: 'day', start: next.data.date });
   }
@@ -66,6 +71,7 @@
         <div class="mt-3">
           <NextGroups
             {groups}
+            {context}
             onopen={open}
             ondismiss={(item) => void dismissNextItem(item, local.today)}
           />

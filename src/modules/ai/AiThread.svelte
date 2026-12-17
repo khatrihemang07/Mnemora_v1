@@ -24,9 +24,11 @@
   import { stepsByQuestion, withoutCitations } from './activity';
   import type { BannerAction } from './failure-banner';
   import FailureBanner from './FailureBanner.svelte';
+  import FromNextChip from './FromNextChip.svelte';
   import { claimGesture } from '../../lib/pager-guard';
   import { LONG_PRESS_MS, type Point, pressMovedTooFar } from './long-press';
   import { type LiveRun, runsUnder, unplacedRuns } from './run-state';
+  import { splitFromNext } from './next-handled';
   import { saveQuestion } from './saved-actions';
   import Sources from './Sources.svelte';
 
@@ -157,6 +159,7 @@
       {@const previous = pagerStep(entry.sibling_index, entry.sibling_count, 'previous')}
       {@const next = pagerStep(entry.sibling_index, entry.sibling_count, 'next')}
       {@const questionText = entry.payload.text}
+      {@const fromNext = splitFromNext(questionText)}
       <div class="flex flex-col gap-4" data-question-at={index}>
         <div
           role="group"
@@ -168,7 +171,7 @@
           onpointercancel={cancelHold}
           onpointerleave={cancelHold}
         >
-          <h2 class="min-w-0 font-content text-xl break-words whitespace-pre-wrap text-ink">{entry.payload.text}</h2>
+          <h2 class="min-w-0 font-content text-xl break-words whitespace-pre-wrap text-ink">{fromNext.text}</h2>
           <div class="flex items-center gap-0.5">
             {#if entry.sibling_count > 1}
               <IconButton
@@ -217,6 +220,9 @@
             {/if}
           </div>
         </div>
+        {#if fromNext.chip}
+          <FromNextChip chip={fromNext.chip} />
+        {/if}
         {#if liveHere === 0 && (steps.get(entry.id)?.length ?? 0) > 0}
           <Activity steps={steps.get(entry.id) ?? []} running={false} />
         {/if}
