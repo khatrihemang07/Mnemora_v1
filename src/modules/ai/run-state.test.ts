@@ -115,6 +115,7 @@ describe('applyRunEvent with Tool steps', () => {
         name: 'journal_list',
         summary: 'Listed entries, 7 entries',
         is_error: false,
+        changes: [],
       }),
       step({ type: 'stepStarted' }),
       step({ type: 'toolStarted', call_id: 'c2', name: 'todo_list' }),

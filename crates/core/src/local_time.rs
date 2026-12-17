@@ -36,6 +36,12 @@ pub fn clock(ms: i64, time_zone: &str) -> Option<String> {
     read(ms, time_zone, CLOCK_FORMAT)
 }
 
+/// Minutes the zone is ahead of UTC at the instant, or `None` when the zone is unknown.
+pub fn offset_minutes(ms: i64, time_zone: &str) -> Option<i32> {
+    let at = Timestamp::from_millisecond(ms).ok()?;
+    Some(zone(time_zone)?.to_offset(at).seconds() / 60)
+}
+
 /// The instant `day` (`YYYY-MM-DD`) starts in `time_zone`, in epoch milliseconds. Midnight, or the
 /// first moment of the day where the zone skips midnight.
 pub fn day_start(day: &str, time_zone: &str) -> Option<i64> {
@@ -122,5 +128,15 @@ mod tests {
         assert_eq!(short_day("2026-12-15").as_deref(), Some("Tue 15 Dec"));
         assert_eq!(short_month("2026-12-01").as_deref(), Some("Dec 2026"));
         assert_eq!(previous_day("nope"), None);
+    }
+
+    #[test]
+    fn the_offset_is_the_zones_at_that_instant_and_unknown_zones_have_none() {
+        assert_eq!(offset_minutes(KOLKATA_2350, "Asia/Kolkata"), Some(330));
+        assert_eq!(
+            offset_minutes(NEW_YORK_2350, "America/New_York"),
+            Some(-240)
+        );
+        assert_eq!(offset_minutes(0, "Nowhere/Land"), None);
     }
 }

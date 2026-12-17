@@ -5,12 +5,13 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use mnemora_core::activity::{Activity, Devices};
+use mnemora_core::changelog::{self, RecordRef};
 use mnemora_core::db::{Connection, physical_now};
 use mnemora_core::error::AppResult;
 use mnemora_core::tool::{Calendar, Tool};
 use mnemora_core::util::new_id;
-use mnemora_harness::Cited;
 use mnemora_harness::agent::{self, Event, Forced, MAX_REQUESTS, Outcome, Prompts, Retry};
+use mnemora_harness::{Changed, Cited};
 use mnemora_harness::{Control, Failure, Message, Provider, ToolProtocol};
 
 use crate::prompt;
@@ -20,7 +21,7 @@ use crate::store::{self, NewRow};
 use crate::title::title_of;
 use crate::tools::{Context, Toolbox, cited_ids};
 use crate::types::{
-    CallRecord, EntryKind, EntryPayload, LocalContext, RunEvent, RunOutcome, Source,
+    CallRecord, ChangeMade, EntryKind, EntryPayload, LocalContext, RunEvent, RunOutcome, Source,
 };
 use crate::unresolved::Unread;
 
@@ -175,6 +176,7 @@ pub fn execute(
             activity,
             devices,
             question_id: question_id.to_owned(),
+            origin: changelog::run_origin(&ask.conversation_id, question_id),
         },
     );
     for source in &earlier {
@@ -205,6 +207,7 @@ pub fn execute(
         steering: handles.steering,
         held: None,
         unread: Unread::default(),
+        changes: Vec::new(),
     };
     let outcome = agent::run(
         Arc::clone(&provider),
@@ -262,6 +265,8 @@ struct Recorder<'a> {
     held: Option<EntryPayload>,
     /// The paged Tool results of this Run, for the note on the batches the Run left unread.
     unread: Unread,
+    /// Every change the Run's write Tools made, in order: carried by the Run's answer.
+    changes: Vec<ChangeMade>,
 }
 
 impl Recorder<'_> {
@@ -299,6 +304,7 @@ impl Recorder<'_> {
                         .collect(),
                     sources,
                     budget_note: record.forced.map(budget_note),
+                    changes: Vec::new(),
                 };
                 if answer {
                     self.held = Some(payload);
@@ -317,6 +323,8 @@ impl Recorder<'_> {
                     self.cited.insert(item.id.clone(), source_of(item));
                 }
                 self.unread.record(&name, &arguments, &reply.text);
+                let changes: Vec<ChangeMade> = reply.changes.iter().map(change_made).collect();
+                self.changes.extend(changes.iter().cloned());
                 let payload = EntryPayload::ToolResult {
                     call_id: call_id.clone(),
                     name: name.clone(),
@@ -326,6 +334,7 @@ impl Recorder<'_> {
                     observation_id: reply.observation,
                     summary: reply.summary.clone(),
                     items: reply.cited.iter().map(source_of).collect(),
+                    changes: changes.clone(),
                 };
                 self.save(EntryKind::ToolResult, &payload, emit);
                 emit(RunEvent::ToolEnded {
@@ -333,6 +342,7 @@ impl Recorder<'_> {
                     name,
                     summary: reply.summary,
                     is_error: reply.is_error,
+                    changes,
                 });
             }
             Event::Correction(text) => {
@@ -368,10 +378,31 @@ impl Recorder<'_> {
         if self.broken {
             return;
         }
-        if let EntryPayload::Assistant { budget_note, .. } = &mut payload {
+        if let EntryPayload::Assistant {
+            budget_note,
+            changes,
+            ..
+        } = &mut payload
+        {
             *budget_note = join_notes(budget_note.take(), unread);
+            *changes = std::mem::take(&mut self.changes);
         }
         self.save(EntryKind::Assistant, &payload, emit);
+    }
+}
+
+fn change_made(change: &Changed) -> ChangeMade {
+    ChangeMade {
+        module: change.module.clone(),
+        entity: change.entity.clone(),
+        id: change.id.clone(),
+        verb: change.verb.clone(),
+        title: change.title.clone(),
+        detail: change.detail.clone(),
+        record: change
+            .record
+            .clone()
+            .map(|(device, seq)| RecordRef { device, seq }),
     }
 }
 

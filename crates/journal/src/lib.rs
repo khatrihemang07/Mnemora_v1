@@ -16,6 +16,7 @@ mod sync;
 mod today;
 mod tools;
 mod upgrade;
+mod write_tools;
 
 use mnemora_core::activity::Describer;
 use mnemora_core::db::migrate::MigrationReport;
@@ -84,7 +85,9 @@ impl Module for JournalModule {
     }
 
     fn tools(&self) -> Vec<Box<dyn Tool>> {
-        tools::all()
+        let mut all = tools::all();
+        all.extend(write_tools::all());
+        all
     }
 
     fn digest(&self) -> Option<Box<dyn Digester>> {

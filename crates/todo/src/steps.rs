@@ -98,6 +98,54 @@ pub fn open_steps(notes: &str) -> usize {
         .count()
 }
 
+/// The notes with a new unticked Checklist step added at the end, on its own line.
+pub(crate) fn add_step(notes: &str, step: &str) -> String {
+    let step = step.split_whitespace().collect::<Vec<_>>().join(" ");
+    let mut out = notes.to_owned();
+    if !out.is_empty() && !out.ends_with('\n') {
+        out.push('\n');
+    }
+    out.push_str("- [ ] ");
+    out.push_str(&step);
+    out.push('\n');
+    out
+}
+
+/// The notes with one open Checklist step ticked: the open step whose text is `step`, or else the
+/// only open step that contains it (case ignored). `Err` says why no step was ticked.
+pub(crate) fn tick_step(notes: &str, step: &str) -> Result<String, &'static str> {
+    let wanted = step.trim().to_lowercase();
+    let open: Vec<(usize, &str, usize)> = checklist_lines(notes)
+        .scan(0, |at, (line, item)| {
+            let start = *at;
+            *at += line.len();
+            Some((start, line, item))
+        })
+        .filter_map(|(start, line, item)| match item {
+            Some((index, false)) => Some((start, line, index)),
+            _ => None,
+        })
+        .collect();
+    let text = |line: &str, index: usize| line.get(index + 2..).unwrap_or("").trim().to_lowercase();
+    let exact: Vec<_> = open
+        .iter()
+        .filter(|(_, line, index)| text(line, *index) == wanted)
+        .collect();
+    let near: Vec<_> = open
+        .iter()
+        .filter(|(_, line, index)| text(line, *index).contains(&wanted))
+        .collect();
+    let found = match (exact.as_slice(), near.as_slice()) {
+        ([one, ..], _) | ([], [one]) => one,
+        ([], []) => return Err("No open step of that Task matches."),
+        ([], _) => return Err("More than one open step matches. Use more of its words."),
+    };
+    let (start, _, index) = **found;
+    let mut out = notes.to_owned();
+    out.replace_range(start + index..=start + index, "x");
+    Ok(out)
+}
+
 /// The notes with every Checklist item ticked: "Tick all and complete".
 pub fn tick_all_steps(notes: &str) -> String {
     let mut out = String::with_capacity(notes.len());
@@ -163,5 +211,30 @@ mod tests {
         ] {
             assert_eq!(open_steps(&tick_all_steps(notes)), 0, "{notes:?}");
         }
+    }
+
+    #[test]
+    fn a_step_is_added_on_its_own_line_and_one_open_step_is_ticked_by_its_words() {
+        assert_eq!(add_step("", "  call   mum "), "- [ ] call mum\n");
+        assert_eq!(add_step("Notes", "x"), "Notes\n- [ ] x\n");
+        let notes = "- [ ] buy shoes\n- [x] pack bag\n- [ ] buy charger\n";
+        assert_eq!(
+            tick_step(notes, "Buy Shoes").unwrap(),
+            "- [x] buy shoes\n- [x] pack bag\n- [ ] buy charger\n"
+        );
+        assert_eq!(
+            tick_step(notes, "charg").unwrap(),
+            "- [ ] buy shoes\n- [x] pack bag\n- [x] buy charger\n"
+        );
+        assert!(
+            tick_step(notes, "buy")
+                .unwrap_err()
+                .contains("More than one")
+        );
+        assert!(
+            tick_step(notes, "pack")
+                .unwrap_err()
+                .contains("No open step")
+        );
     }
 }

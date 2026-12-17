@@ -735,6 +735,8 @@ export type ActivityQuery = {
 	item?: ItemRef | null,
 	/**  Words every row must hold in its line, excerpt or title. */
 	words?: string | null,
+	/**  Only the changes the AI made. */
+	by_ai?: boolean,
 	/**  First day, `YYYY-MM-DD` in the client's zone. */
 	from?: string | null,
 	/**  Last day, `YYYY-MM-DD` in the client's zone. */
@@ -779,6 +781,10 @@ export type ActivityRowView = {
 	this_device: boolean,
 	/**  The item existed before the log did: an "Already existed" row. */
 	existed: boolean,
+	/**  Where the change came from, when it was not typed in the app (`ai` is "by AI"). */
+	source: ChangeSource | null,
+	/**  What made an AI or Next change: `run/<conversation>/<run>` or `reflection/<id>`. */
+	origin: string | null,
 	/**  Where opening it goes, when it has a place. */
 	link: string | null,
 	/**  The Conflict still waiting for the person, by id: the row is tinted and Resolve opens it. */
@@ -952,6 +958,43 @@ export type CallRecord = {
 	 */
 	thought_signature?: string | null,
 };
+
+/**
+ *  A change the AI made to an Entry or Task in a Run, kept with the Run so the answer can show a
+ *  Changes card with an Undo for each row.
+ */
+export type ChangeMade = {
+	/**  The Module that owns it, `journal` or `todo`. */
+	module: string,
+	/**  The change log's entity kind, `todo_task` or `journal_entry`. */
+	entity: string,
+	/**  The Entry's or Task's id. */
+	id: string,
+	/**
+	 *  What was done: `created`, `changed`, `done`, `wont_do`, `reopened`, `rescheduled`,
+	 *  `moved`, `appended`, `rewrote` or `deleted`.
+	 */
+	verb: string,
+	/**  A label the person recognises it by, as it was after the change. */
+	title: string,
+	/**  What changed, in a few words; none when the verb says it. */
+	detail: string | null,
+	/**  The change-log record the change was written as: what Activity and Undo name it by. */
+	record: RecordRef | null,
+};
+
+/**  Where a change came from, as the window reads it (see `changelog::Source`). */
+export type ChangeSource = 
+/**  The home-screen widget. */
+"widget" | 
+/**  The floating Quick add box. */
+"quick_add" | 
+/**  The app itself. */
+"automatic" | 
+/**  The AI: shown as "by AI", linked to its Run or Reflection by `origin`. */
+"ai" | 
+/**  A fixed action on a Reflection's Next item. */
+"next";
 
 /**  What a Check found. */
 export type CheckKind = 
@@ -1405,7 +1448,13 @@ calls: CallRecord[];
 /**  The Entries and Tasks the answer cites, which a Tool returned in this Run or earlier on its branch. */
 sources: Source[]; 
 /**  Why the answer may be incomplete, when the Run stopped early (steps or repeated lookups). */
-budget_note: string | null } | 
+budget_note: string | null; 
+/**
+ *  Every change the Run made, in order: what the Changes card lists. Only the Run's
+ *  answer carries them; absent (empty) for a Run that changed nothing and for answers
+ *  written before the AI could change things.
+ */
+changes?: ChangeMade[] } | 
 /**  What a Tool returned for one call. */
 { kind: "tool_result"; 
 /**  The call it answers. */
@@ -1423,7 +1472,9 @@ observation_id: string;
 /**  The plain line the activity shows for it. */
 summary: string; 
 /**  The Entries and Tasks it returned, so a later Run on this branch may cite them. */
-items?: Source[] } | 
+items?: Source[]; 
+/**  What the call changed, when it was a write Tool. */
+changes?: ChangeMade[] } | 
 /**  A correction the Model was sent, such as a citation no Tool returned. */
 { kind: "correction"; 
 /**  What the Model was told. */
@@ -2294,6 +2345,17 @@ export type QuickEdit = {
 	list_id: string | null,
 };
 
+/**
+ *  One record of the log, named the way every device can: the device that made it and its
+ *  sequence there. Local sequences differ per device, so only this pair travels.
+ */
+export type RecordRef = {
+	/**  The device that made the record. */
+	device: string,
+	/**  Its sequence on that device (a number for TypeScript; sequences stay below 2^53). */
+	seq: number | null,
+};
+
 /**  A kept account of one finished Day, Week or Month. */
 export type Reflection = {
 	/**  Derived from the kind and start date, so two devices that make a period meet in one row. */
@@ -2599,7 +2661,9 @@ name: string;
 /**  The plain line the activity shows. */
 summary: string; 
 /**  Whether the call was refused. */
-is_error: boolean } | 
+is_error: boolean; 
+/**  What the call changed, when it was a write Tool. */
+changes: ChangeMade[] } | 
 /**
  *  The notes waiting to be sent to the Model changed. The last one sent after a Run ends
  *  lists the notes that were never sent, so the person can still send them.

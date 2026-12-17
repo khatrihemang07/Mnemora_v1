@@ -30,6 +30,8 @@ const row = (over: Partial<ActivityRowView> = {}): ActivityRowView => ({
   device: 'Mac',
   this_device: true,
   existed: false,
+  source: null,
+  origin: null,
   link: null,
   conflict: null,
   ...over,

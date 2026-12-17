@@ -97,6 +97,8 @@ pub struct Row {
     pub device: String,
     /// Where it came from, when it was not typed in the app.
     pub source: Option<Source>,
+    /// What made an AI or Next change: `run/<conversation>/<run>` or `reflection/<id>`.
+    pub origin: Option<String>,
     /// The item existed before the log did: an "Already existed" row.
     pub existed: bool,
     /// The record was written by a back-fill.

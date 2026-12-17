@@ -243,6 +243,8 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
       device: NAMES[device] ?? 'Another device',
       this_device: device === ME,
       existed: false,
+      source: null,
+      origin: null,
       link: null,
       conflict: null,
       ...rest,

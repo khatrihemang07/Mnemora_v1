@@ -134,6 +134,8 @@ const DEFS: Record<string, { default: JsonValue; validate: Validator }> = {
   'core.enabled_optional_modules': { default: [], validate: list(64) },
   'journal.page_summary': { default: true, validate: bool },
   'todo.parse_dates': { default: true, validate: bool },
+  // "Let the AI change Journal and Tasks" (crates/ai/src/lib.rs): off hides the write Tools.
+  'ai.allow_changes': { default: true, validate: bool },
   // How the views group and sort, and what Done Tasks do in a List (crates/todo/src/arrange.rs).
   'todo.group_today': { default: 'priority', validate: oneOf(...PREF_VALUES.group_today) },
   'todo.group_upcoming': { default: 'day', validate: oneOf(...PREF_VALUES.group_upcoming) },

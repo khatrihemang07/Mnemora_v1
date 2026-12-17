@@ -47,6 +47,7 @@ mod when_sheet;
 mod when_sheet_rules;
 mod widget;
 mod widget_text;
+mod write_tools;
 
 use mnemora_core::activity::Describer;
 use mnemora_core::db::migrate::MigrationReport;

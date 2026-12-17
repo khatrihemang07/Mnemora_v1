@@ -186,6 +186,7 @@ fn a_run_with_complete_results_has_no_note_and_its_entries_are_unchanged() {
             { "kind": "user", "text": "What did I do on the 24th?" },
             {
                 "budget_note": null,
+                "changes": [],
                 "calls": [{
                     "arguments": "{\"from\":\"2026-10-24\",\"to\":\"2026-10-24\"}",
                     "id": "call-",
@@ -202,6 +203,7 @@ fn a_run_with_complete_results_has_no_note_and_its_entries_are_unchanged() {
             {
                 "arguments": "{\"from\":\"2026-10-24\",\"to\":\"2026-10-24\"}",
                 "call_id": "call-",
+                "changes": [],
                 "is_error": false,
                 "items": [],
                 "kind": "tool_result",
@@ -212,6 +214,7 @@ fn a_run_with_complete_results_has_no_note_and_its_entries_are_unchanged() {
             },
             {
                 "budget_note": null,
+                "changes": [],
                 "calls": [],
                 "kind": "assistant",
                 "model": "scripted-model",

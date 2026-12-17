@@ -45,9 +45,10 @@ use mnemora_core::activity::Describer;
 use mnemora_core::db::Connection;
 use mnemora_core::error::AppResult;
 use mnemora_core::module::Module;
-use mnemora_core::settings::SettingsRegistry;
+use mnemora_core::settings::{SettingsRegistry, validate};
 use mnemora_core::syncable::{Applied, RemoteChange, SyncEntity};
 use rusqlite_migration::Migrations;
+use serde_json::json;
 
 pub use conversations::{
     PAGE_MAX, delete as delete_conversation, list as list_conversations,
@@ -100,16 +101,28 @@ pub use service::{
 };
 pub use steering::{QueuedNote, Steering};
 pub use title::{TITLE_CHARS, title_of, validate_local, validate_question};
-pub use tools::{UNSEEN_CITATION, cited_ids};
+pub use tools::{LIMIT_REACHED, UNSEEN_CITATION, WRITE_CAP, cited_ids};
 pub use types::{
-    Backlog, BacklogItem, BacklogState, CallRecord, ConversationPage, ConversationSummary,
-    ConversationView, EntryKind, EntryPayload, EntryView, LocalContext, NewReflection, NextItem,
-    NextKind, PeriodRef, Reflection, ReflectionDates, ReflectionKind, ReflectionNext, RunEvent,
-    RunOutcome, SavedQuestion, Source,
+    Backlog, BacklogItem, BacklogState, CallRecord, ChangeMade, ConversationPage,
+    ConversationSummary, ConversationView, EntryKind, EntryPayload, EntryView, LocalContext,
+    NewReflection, NextItem, NextKind, PeriodRef, Reflection, ReflectionDates, ReflectionKind,
+    ReflectionNext, RunEvent, RunOutcome, SavedQuestion, Source,
 };
 
 /// Module id: the migration namespace.
 pub const MODULE_ID: &str = "ai";
+
+/// The key of the Preference "Let the AI change Journal and Tasks" (`ai.allow_changes`).
+pub const ALLOW_CHANGES_KEY: &str = "allow_changes";
+
+/// Whether the person lets the AI change Entries and Tasks: the Preference, on until turned off.
+pub fn may_change(conn: &Connection) -> AppResult<bool> {
+    Ok(
+        mnemora_core::settings::stored(conn, MODULE_ID, ALLOW_CHANGES_KEY)?
+            .and_then(|value| value.as_bool())
+            .unwrap_or(true),
+    )
+}
 
 /// The AI Module. Off until the person turns it on (`default_enabled`).
 pub struct AiModule;
@@ -127,7 +140,16 @@ impl Module for AiModule {
         migrations::all()
     }
 
-    fn register_settings(&self, _reg: &mut SettingsRegistry) {}
+    fn register_settings(&self, reg: &mut SettingsRegistry) {
+        // "Let the AI change Journal and Tasks": a synced Preference (ADR 0005), on by default. Off
+        // means a Run is not offered the Tools that create, update or delete (ADR 0028).
+        reg.register(
+            MODULE_ID,
+            ALLOW_CHANGES_KEY,
+            json!(true),
+            validate::boolean(),
+        );
+    }
 
     /// Conversations, their entries, Saved questions, Reflections and Next dismissals (ADR 0019). Providers, keys, usage and the
     /// visible Branch are never listed: they stay on the device.

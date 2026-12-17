@@ -961,6 +961,7 @@ export function createAiMock({
       name: result.call.name,
       summary: result.summary,
       is_error: result.refused !== undefined,
+      changes: [],
     });
     turn(run, run.wordDelay, next);
   }

@@ -29,6 +29,7 @@ impl Row {
             status: Status::None,
             device: record.device.clone(),
             source: record.source_kind(),
+            origin: record.source_origin(),
             existed: false,
             backfilled: record.backfilled,
             link: None,
@@ -100,6 +101,14 @@ impl Record {
     /// Where the record came from, when it was not typed in the app.
     pub fn source_kind(&self) -> Option<Source> {
         self.source.as_deref().and_then(Source::parse)
+    }
+
+    /// What made the change, for a source that keeps one (an AI Run or a Reflection).
+    pub fn source_origin(&self) -> Option<String> {
+        self.source
+            .as_deref()
+            .and_then(Source::split)
+            .and_then(|(_, origin)| origin.map(str::to_owned))
     }
 
     /// Whether the app made the change itself (Sync settling, upgrades, rebalancing).

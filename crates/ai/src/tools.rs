@@ -6,9 +6,9 @@ use std::collections::HashMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use mnemora_core::activity::{Activity, Devices};
-use mnemora_core::changelog::{self, RecordRef};
-use mnemora_core::tool::{Calendar, Item, Tool, ToolCx, check, json_schema};
-use mnemora_harness::{Cited, MAX_PROMPT_BYTES, Reply, ToolDef, ToolHost};
+use mnemora_core::changelog::{self, RecordRef, Source as LogSource};
+use mnemora_core::tool::{Calendar, Item, Made, Output, Tool, ToolCx, check, json_schema};
+use mnemora_harness::{Changed, Cited, MAX_PROMPT_BYTES, Reply, ToolDef, ToolHost};
 use rusqlite::Connection;
 use serde_json::Value;
 
@@ -31,7 +31,16 @@ pub struct Context {
     pub devices: Devices,
     /// The question this Run answers: its own row is never returned by the Activity Tool.
     pub question_id: String,
+    /// What the change log names the Run by when a write Tool changes something
+    /// (`run/<conversation>/<question>`, see `changelog::run_origin`).
+    pub origin: String,
 }
+
+/// Most changes one Run may make. Past it the write Tools refuse, and the answer says so.
+pub const WRITE_CAP: usize = 20;
+
+/// What a write Tool says once the Run has made [`WRITE_CAP`] changes.
+pub const LIMIT_REACHED: &str = "Limit reached: this Run has already made 20 changes. Make no more changes; say in your answer what is left to do.";
 
 /// The Tools of one Run, over the device's data. Calls run one at a time, each under the database
 /// lock only for its own read.
@@ -42,6 +51,8 @@ pub struct Toolbox<'a> {
     context: Context,
     native: bool,
     observations: usize,
+    /// Changes the write Tools have made in this Run, counted against [`WRITE_CAP`].
+    written: usize,
     /// Bytes of Tool results returned so far in this Run, counted against the prompt budget.
     spent: usize,
     returned: HashMap<String, Source>,
@@ -63,6 +74,7 @@ impl<'a> Toolbox<'a> {
             context,
             native,
             observations: 0,
+            written: 0,
             spent: 0,
             returned: HashMap::new(),
         }
@@ -102,6 +114,23 @@ fn refused(message: String) -> Reply {
     Reply {
         invalid: true,
         ..Reply::refused(&message)
+    }
+}
+
+/// A change a Tool made, with the change-log record that wrote it (the entity's newest).
+fn changed(conn: &Connection, made: &Made) -> Changed {
+    let record = changelog::read(conn, made.entity, &made.id)
+        .ok()
+        .and_then(|records| records.into_iter().last())
+        .map(|record| (record.origin.device, record.origin.seq));
+    Changed {
+        module: made.module.to_owned(),
+        entity: made.entity.to_owned(),
+        id: made.id.clone(),
+        verb: made.verb.to_owned(),
+        title: made.title.clone(),
+        detail: made.detail.clone(),
+        record,
     }
 }
 
@@ -152,22 +181,35 @@ impl ToolHost for Toolbox<'_> {
         let room = MAX_PROMPT_BYTES.saturating_sub(PROMPT_RESERVE + self.spent);
         self.observations += 1;
         let observation = format!("e{}", self.observations);
-        let output = {
-            let conn = lock(self.db);
+        let (output, changes) = if tool.writes() && self.written >= WRITE_CAP {
+            (Output::error(LIMIT_REACHED), Vec::new())
+        } else {
+            let mut conn = lock(self.db);
             let names = |device: &str| self.context.devices.name_of(device);
             let running = own_question(&conn, &self.context.question_id);
-            tool.run(
-                &conn,
-                &args,
-                &ToolCx {
-                    calendar: &self.calendar,
-                    activity: &self.context.activity,
-                    device_names: &names,
-                    result_room: room,
-                    running: running.as_ref(),
-                },
-            )
+            let cx = ToolCx {
+                calendar: &self.calendar,
+                activity: &self.context.activity,
+                device_names: &names,
+                result_room: room,
+                running: running.as_ref(),
+            };
+            if tool.writes() {
+                // Every change a write Tool makes is marked as the AI's, with this Run as origin.
+                let output = changelog::marked_by(LogSource::Ai, &self.context.origin, || {
+                    tool.write(&mut conn, &args, &cx)
+                });
+                let changes = output
+                    .changes()
+                    .iter()
+                    .map(|made| changed(&conn, made))
+                    .collect();
+                (output, changes)
+            } else {
+                (tool.run(&conn, &args, &cx), Vec::new())
+            }
         };
+        self.written += changes.len();
         for item in &output.items {
             self.returned.insert(
                 item.id.clone(),
@@ -200,6 +242,7 @@ impl ToolHost for Toolbox<'_> {
             invalid: false,
             observation,
             cited: output.items.iter().map(cited_of).collect(),
+            changes,
         }
     }
 

@@ -25,7 +25,7 @@ pub(crate) fn reply(envelope: Value) -> String {
     .to_string()
 }
 
-fn tools(calls: &[(&str, &str)]) -> Value {
+pub(crate) fn tools(calls: &[(&str, &str)]) -> Value {
     let calls: Vec<Value> = calls
         .iter()
         .map(|(name, arguments)| json!({ "name": name, "arguments": arguments }))
@@ -38,7 +38,7 @@ pub(crate) fn finish(answer: &str, sources: &[&str]) -> Value {
 }
 
 /// A fake Wrapper that plays `replies` in order, then repeats the last one.
-fn wrapper_playing(replies: Vec<String>) -> FakeServer {
+pub(crate) fn wrapper_playing(replies: Vec<String>) -> FakeServer {
     let turn = AtomicUsize::new(0);
     FakeServer::start(move |_| {
         let index = turn.fetch_add(1, Ordering::SeqCst).min(replies.len() - 1);
@@ -78,7 +78,7 @@ fn seed_entry(app: &TestApp, date: &str, text: &str) -> String {
     entry["id"].as_str().unwrap().to_owned()
 }
 
-fn ask(app: &TestApp, provider_id: &str, text: &str) -> Value {
+pub(crate) fn ask(app: &TestApp, provider_id: &str, text: &str) -> Value {
     app.invoke(
         "ai_run_start",
         json!({ "request": {
@@ -92,7 +92,7 @@ fn ask(app: &TestApp, provider_id: &str, text: &str) -> Value {
     .unwrap()
 }
 
-fn payloads(app: &TestApp, conversation: &str) -> Vec<Value> {
+pub(crate) fn payloads(app: &TestApp, conversation: &str) -> Vec<Value> {
     let view: Value = app
         .invoke("ai_conversation_get", json!({ "id": conversation }))
         .unwrap();

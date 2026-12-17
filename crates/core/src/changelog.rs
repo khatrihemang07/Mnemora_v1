@@ -4,7 +4,7 @@
 //!
 //! Snapshots hold user content, so nothing in this file may log them.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 
 use rusqlite::{Connection, OptionalExtension};
@@ -62,6 +62,12 @@ impl ChangeOp {
 }
 
 /// Where a change came from, when it was not typed in the app. A record without a source was.
+///
+/// The `source` column holds the name alone (`widget`) or, for the two kinds that point back to
+/// what made the change, `name:origin` (`ai:run/<conversation>/<run>`, `ai:reflection/<id>`,
+/// `next:reflection/<id>`). Keeping the origin inside the column needs no migration and no new
+/// wire field: the record already travels with its source, an older peer reads the name it
+/// does not know as "typed in the app", and a record's origin is as synced as its source is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Source {
@@ -71,27 +77,66 @@ pub enum Source {
     QuickAdd,
     /// The app itself: Sync resolutions, upgrades, order-key rebalancing.
     Automatic,
+    /// The AI changed it, at the person's request in a Conversation or by applying a
+    /// Reflection's Proposal. The origin names the Run or Reflection.
+    Ai,
+    /// The person picked a fixed action on a Reflection's Next item. The origin names it.
+    Next,
 }
 
 impl Source {
-    /// Reads a stored or received `source` value.
+    /// Reads a stored or received `source` value, an origin after a colon ignored.
     pub fn parse(s: &str) -> Option<Self> {
-        Some(match s {
+        Self::split(s).map(|(source, _)| source)
+    }
+
+    /// Reads a stored `source` value into the source and its origin, if it has one.
+    pub fn split(s: &str) -> Option<(Self, Option<&str>)> {
+        let (name, origin) = match s.split_once(':') {
+            Some((name, origin)) => (name, Some(origin).filter(|o| !o.is_empty())),
+            None => (s, None),
+        };
+        let source = match name {
             "widget" => Self::Widget,
             "quick_add" => Self::QuickAdd,
             "automatic" => Self::Automatic,
+            "ai" => Self::Ai,
+            "next" => Self::Next,
             _ => return None,
-        })
+        };
+        // Only the kinds that point back to something carry an origin.
+        Some((source, origin.filter(|_| source.has_origin())))
     }
 
-    /// The value stored in the `source` column.
+    /// The name stored in the `source` column.
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Widget => "widget",
             Self::QuickAdd => "quick_add",
             Self::Automatic => "automatic",
+            Self::Ai => "ai",
+            Self::Next => "next",
         }
     }
+
+    /// Whether a change of this source names what made it.
+    pub const fn has_origin(self) -> bool {
+        matches!(self, Self::Ai | Self::Next)
+    }
+
+    /// The value for the `source` column: the name, with `origin` after a colon when the source
+    /// keeps one.
+    pub fn stored(self, origin: Option<&str>) -> String {
+        match origin.filter(|o| !o.is_empty() && self.has_origin()) {
+            Some(origin) => format!("{}:{origin}", self.as_str()),
+            None => self.as_str().to_owned(),
+        }
+    }
+}
+
+/// The origin of an AI change made in a Conversation's Run.
+pub fn run_origin(conversation_id: &str, run_id: &str) -> String {
+    format!("run/{conversation_id}/{run_id}")
 }
 
 /// One record of the log, named the way every device can: the device that made it and its
@@ -100,7 +145,8 @@ impl Source {
 pub struct RecordRef {
     /// The device that made the record.
     pub device: String,
-    /// Its sequence on that device.
+    /// Its sequence on that device (a number for TypeScript; sequences stay below 2^53).
+    #[specta(type = f64)]
     pub seq: i64,
 }
 
@@ -123,6 +169,27 @@ impl Mark {
 
 thread_local! {
     static MARK: Cell<Mark> = const { Cell::new(Mark { source: None, undo: false }) };
+    /// What made the change, for a source that keeps one; set with the mark.
+    static ORIGIN: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+/// Runs `f` marked as `source` with `origin` (see [`Source`]): every record written inside it
+/// carries both. Restores the outer mark and origin after, also when `f` panics.
+pub fn marked_by<T>(source: Source, origin: &str, f: impl FnOnce() -> T) -> T {
+    struct Restore(Option<String>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            ORIGIN.with(|o| *o.borrow_mut() = self.0.take());
+        }
+    }
+    let _restore = Restore(ORIGIN.with(|o| o.replace(Some(origin.to_owned()))));
+    marked(
+        Mark {
+            source: Some(source),
+            undo: false,
+        },
+        f,
+    )
 }
 
 /// Runs `f` with `mark` on this thread: every record written inside it carries the mark. A
@@ -258,7 +325,8 @@ fn write(
             touched.fields.map(|f| Value::Object(f).to_string()),
             Value::Object(touched.prev).to_string(),
             seen,
-            mark.source.map(Source::as_str),
+            mark.source
+                .map(|s| ORIGIN.with(|o| s.stored(o.borrow().as_deref()))),
             undone.as_ref().map(|r| &r.device),
             undone.as_ref().map(|r| r.seq),
             stamped.existed_at,
@@ -718,7 +786,8 @@ pub struct Record {
     pub clock: hlc::Timestamp,
     /// The device that made it.
     pub device: String,
-    /// Where it came from: `widget`, `quick_add` or `automatic`; `None` is typed in the app.
+    /// Where it came from: a [`Source`] name, with its origin after a colon for the kinds that keep
+    /// one; `None` is typed in the app.
     pub source: Option<String>,
     /// The record it reverses (a toast Undo), named by device and sequence.
     pub undo_of: Option<RecordRef>,

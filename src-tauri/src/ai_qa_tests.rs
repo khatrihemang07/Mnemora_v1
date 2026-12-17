@@ -45,11 +45,13 @@ fn full_toolset(conn: &Connection) -> Toolset {
     offered_tools_in(conn, &modules, "This Mac").unwrap()
 }
 
-/// The names of a toolset's Tools, sorted.
+/// The names of a toolset's reading Tools, sorted. The write Tools are offered alike in both
+/// variants and are covered in `ai_writes_tests`.
 fn sorted_names(toolset: &Toolset) -> Vec<String> {
     let mut names: Vec<String> = toolset
         .tools
         .iter()
+        .filter(|tool| !tool.writes())
         .map(|tool| tool.spec().name.to_owned())
         .collect();
     names.sort();

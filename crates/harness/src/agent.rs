@@ -53,6 +53,25 @@ pub struct Cited {
     pub date: Option<String>,
 }
 
+/// A change a write Tool made, as the Run reports it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Changed {
+    /// The Module that owns it, `journal` or `todo`.
+    pub module: String,
+    /// The change log's entity kind, `todo_task` or `journal_entry`.
+    pub entity: String,
+    /// The Entry's or Task's id.
+    pub id: String,
+    /// What was done: `created`, `changed`, `done`, `deleted`...
+    pub verb: String,
+    /// A label the person recognises it by.
+    pub title: String,
+    /// What changed, in a few words.
+    pub detail: Option<String>,
+    /// The change-log record that made it: its device and sequence there.
+    pub record: Option<(String, i64)>,
+}
+
 /// What one Tool call produced, as the loop and the app need it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Reply {
@@ -68,6 +87,8 @@ pub struct Reply {
     pub observation: String,
     /// The items the result carries.
     pub cited: Vec<Cited>,
+    /// What a write Tool changed; empty for a read and for a refusal that changed nothing.
+    pub changes: Vec<Changed>,
 }
 
 impl Reply {
@@ -80,6 +101,7 @@ impl Reply {
             invalid: false,
             observation: String::new(),
             cited: Vec::new(),
+            changes: Vec::new(),
         }
     }
 }

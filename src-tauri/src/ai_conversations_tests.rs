@@ -53,6 +53,7 @@ fn seed_answer(app: &TestApp, id: &str, conversation: &str, parent: &str, text: 
         "calls": [],
         "sources": [],
         "budget_note": null,
+        "changes": [],
     });
     app.with_db(|c| {
         c.execute(

@@ -7,6 +7,7 @@ use specta::Type;
 
 use super::tool::weekday_of;
 use super::{Activity, Cursor, Devices, ItemRef, Query, Row, Status, page};
+use crate::changelog::Source;
 use crate::error::{AppError, AppResult, ErrorCode};
 use crate::local_time;
 
@@ -34,6 +35,8 @@ pub struct ActivityQuery {
     pub item: Option<ItemRef>,
     /// Words every row must hold in its line, excerpt or title.
     pub words: Option<String>,
+    /// Only the changes the AI made.
+    pub by_ai: bool,
     /// First day, `YYYY-MM-DD` in the client's zone.
     pub from: Option<String>,
     /// Last day, `YYYY-MM-DD` in the client's zone.
@@ -61,8 +64,37 @@ impl ActivityQuery {
             item: self.item.clone(),
             item_id: None,
             words: self.words.clone().filter(|w| !w.trim().is_empty()),
+            by_ai: self.by_ai,
             after_seq: None,
         })
+    }
+}
+
+/// Where a change came from, as the window reads it (see `changelog::Source`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum ChangeSource {
+    /// The home-screen widget.
+    Widget,
+    /// The floating Quick add box.
+    QuickAdd,
+    /// The app itself.
+    Automatic,
+    /// The AI: shown as "by AI", linked to its Run or Reflection by `origin`.
+    Ai,
+    /// A fixed action on a Reflection's Next item.
+    Next,
+}
+
+impl From<Source> for ChangeSource {
+    fn from(source: Source) -> Self {
+        match source {
+            Source::Widget => Self::Widget,
+            Source::QuickAdd => Self::QuickAdd,
+            Source::Automatic => Self::Automatic,
+            Source::Ai => Self::Ai,
+            Source::Next => Self::Next,
+        }
     }
 }
 
@@ -102,6 +134,10 @@ pub struct ActivityRowView {
     pub this_device: bool,
     /// The item existed before the log did: an "Already existed" row.
     pub existed: bool,
+    /// Where the change came from, when it was not typed in the app (`ai` is "by AI").
+    pub source: Option<ChangeSource>,
+    /// What made an AI or Next change: `run/<conversation>/<run>` or `reflection/<id>`.
+    pub origin: Option<String>,
     /// Where opening it goes, when it has a place.
     pub link: Option<String>,
     /// The Conflict still waiting for the person, by id: the row is tinted and Resolve opens it.
@@ -165,6 +201,8 @@ fn view(activity: &Activity, row: &Row, devices: &Devices, this_device: &str) ->
         device: devices.name_of(&row.device),
         this_device: row.device == this_device,
         existed: row.existed,
+        source: row.source.map(ChangeSource::from),
+        origin: row.origin.clone(),
         link: row.link.clone(),
         conflict: row.conflict.clone(),
     }

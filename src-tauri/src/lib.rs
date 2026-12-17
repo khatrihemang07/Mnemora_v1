@@ -252,6 +252,8 @@ mod ai_tracer_tests;
 mod ai_unresolved_tests;
 #[cfg(test)]
 mod ai_wire_tests;
+#[cfg(test)]
+mod ai_writes_tests;
 mod commands;
 mod editing;
 mod env_guard;

@@ -32,6 +32,8 @@ pub struct Query {
     pub item_id: Option<String>,
     /// Words every row must hold in its line, excerpt or title.
     pub words: Option<String>,
+    /// Keep only the changes the AI made (`Source::Ai`).
+    pub by_ai: bool,
     /// Instead of the range: the rows of every item that has a record that reached this device's
     /// log after this local sequence, however old the record's time (what Sync brings is dated by
     /// its origin). `from` and `to` are not applied.
@@ -310,6 +312,7 @@ fn keep(
         && (q.modules.is_empty() || q.modules.contains(&row.item.module))
         && q.item_id.as_deref().is_none_or(|id| id == row.item.id)
         && (q.devices.is_empty() || q.devices.contains(&row.device))
+        && (!q.by_ai || row.source == Some(crate::changelog::Source::Ai))
         && words.is_none_or(|all| {
             let text = format!(
                 "{} {} {}",
@@ -424,6 +427,7 @@ mod tests {
                         status: Status::None,
                         device: r.device,
                         source: r.source.as_deref().and_then(Source::parse),
+                        origin: None,
                         existed,
                         backfilled: r.backfilled,
                         link: None,
@@ -491,6 +495,7 @@ mod tests {
                     status: Status::None,
                     device: rec.record.device,
                     source: None,
+                    origin: None,
                     existed: false,
                     backfilled: false,
                     link: None,

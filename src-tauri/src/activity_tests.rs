@@ -439,7 +439,7 @@ fn two_synced_devices_read_the_same_page_and_the_receiver_sees_the_other_devices
             .all(|r| r["this_device"] == false && r["device"] == "Mac")
     );
     // No row carries a source.
-    assert!(rows_of(&on_a).iter().all(|r| r.get("source").is_none()));
+    assert!(rows_of(&on_a).iter().all(|r| r["source"].is_null()));
 }
 
 #[test]

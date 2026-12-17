@@ -1,5 +1,6 @@
 //! The shapes the AI Module sends across IPC. Field names are `snake_case`, as the Journal's are.
 
+use mnemora_core::changelog::RecordRef;
 use mnemora_harness::{Failure, StopReason};
 
 use crate::steering::QueuedNote;
@@ -64,6 +65,27 @@ pub struct Source {
     pub date: Option<String>,
 }
 
+/// A change the AI made to an Entry or Task in a Run, kept with the Run so the answer can show a
+/// Changes card with an Undo for each row.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct ChangeMade {
+    /// The Module that owns it, `journal` or `todo`.
+    pub module: String,
+    /// The change log's entity kind, `todo_task` or `journal_entry`.
+    pub entity: String,
+    /// The Entry's or Task's id.
+    pub id: String,
+    /// What was done: `created`, `changed`, `done`, `wont_do`, `reopened`, `rescheduled`,
+    /// `moved`, `appended`, `rewrote` or `deleted`.
+    pub verb: String,
+    /// A label the person recognises it by, as it was after the change.
+    pub title: String,
+    /// What changed, in a few words; none when the verb says it.
+    pub detail: Option<String>,
+    /// The change-log record the change was written as: what Activity and Undo name it by.
+    pub record: Option<RecordRef>,
+}
+
 /// What an entry holds. The tag is the entry's kind.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -90,6 +112,11 @@ pub enum EntryPayload {
         sources: Vec<Source>,
         /// Why the answer may be incomplete, when the Run stopped early (steps or repeated lookups).
         budget_note: Option<String>,
+        /// Every change the Run made, in order: what the Changes card lists. Only the Run's
+        /// answer carries them; absent (empty) for a Run that changed nothing and for answers
+        /// written before the AI could change things.
+        #[serde(default)]
+        changes: Vec<ChangeMade>,
     },
     /// What a Tool returned for one call.
     ToolResult {
@@ -110,6 +137,9 @@ pub enum EntryPayload {
         /// The Entries and Tasks it returned, so a later Run on this branch may cite them.
         #[serde(default)]
         items: Vec<Source>,
+        /// What the call changed, when it was a write Tool.
+        #[serde(default)]
+        changes: Vec<ChangeMade>,
     },
     /// A correction the Model was sent, such as a citation no Tool returned.
     Correction {
@@ -226,6 +256,8 @@ pub enum RunEvent {
         summary: String,
         /// Whether the call was refused.
         is_error: bool,
+        /// What the call changed, when it was a write Tool.
+        changes: Vec<ChangeMade>,
     },
     /// The notes waiting to be sent to the Model changed. The last one sent after a Run ends
     /// lists the notes that were never sent, so the person can still send them.
