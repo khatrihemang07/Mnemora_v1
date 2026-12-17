@@ -128,6 +128,7 @@ describe('the badge and Clear', () => {
       module: 'todo',
       kinds: { 'todo:done': false },
       devices: ['px'],
+      byAi: false,
       range: RANGE,
       words: 'milk',
       item: null,
@@ -201,6 +202,7 @@ describe('saved filters', () => {
       module: 'todo',
       kinds: { 'todo:reordered': true },
       devices: ['px'],
+      byAi: false,
       range: RANGE,
       words: 'milk',
       item: null,
@@ -273,5 +275,23 @@ describe('showing only one item', () => {
 
   it('says what it narrows to, in the phone’s summary', () => {
     expect(summaryParts(only, undefined)).toContain('only Pay rent');
+  });
+});
+
+describe('AI changes filter', () => {
+  const f: ActivityFilters = { ...NO_FILTERS, byAi: true };
+
+  it('asks for by_ai only when on', () => {
+    expect(toQuery(f, []).by_ai).toBe(true);
+    expect('by_ai' in toQuery(NO_FILTERS, [])).toBe(false);
+  });
+
+  it('counts, clears, summarises and is saved', () => {
+    expect(activeCount(f)).toBe(1);
+    expect(canClear(f)).toBe(true);
+    expect(clearFilters(f).byAi).toBe(false);
+    expect(summaryParts(f, undefined)).toEqual(['AI changes']);
+    expect(parseSaved(serialize(f)).byAi).toBe(true);
+    expect(parseSaved('{"module":"all"}').byAi).toBe(false);
   });
 });

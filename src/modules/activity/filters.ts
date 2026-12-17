@@ -10,6 +10,8 @@ export interface ActivityFilters {
   kinds: Record<string, boolean>;
   /** Only these devices (by id); none means every device. */
   devices: string[];
+  /** Only the changes the AI made ("AI changes"). */
+  byAi: boolean;
   /** The search view's date range (the Journal's range chip). Not kept between visits. */
   range: SearchRange | null;
   /** What the search field holds. Not kept between visits. */
@@ -26,6 +28,7 @@ export const NO_FILTERS: ActivityFilters = {
   module: MODULE_ALL,
   kinds: {},
   devices: [],
+  byAi: false,
   range: null,
   words: '',
   item: null,
@@ -55,10 +58,10 @@ export function toggled(list: string[], value: string): string[] {
 
 /**
  * How many things the Filters button counts: kinds that are not as they come, devices
- * that are narrowed to. The Module chips, the date and the search field have their own place.
+ * that are narrowed to, and AI changes. The Module chips, the date and the search field have their own place.
  */
 export function activeCount(f: ActivityFilters): number {
-  return Object.keys(f.kinds).length + f.devices.length;
+  return Object.keys(f.kinds).length + f.devices.length + (f.byAi ? 1 : 0);
 }
 
 /** Whether Clear has anything to clear: the Module, the kinds, the devices or the one item. */
@@ -92,6 +95,7 @@ export function toQuery(f: ActivityFilters, kinds: ActivityKind[]): ActivityQuer
   const words = f.words.trim();
   if (words) query.words = words;
   if (f.item) query.item = f.item;
+  if (f.byAi) query.by_ai = true;
   return query;
 }
 
@@ -107,6 +111,7 @@ export function summaryParts(f: ActivityFilters, options: ActivityOptions | unde
     const whose = found && f.module === MODULE_ALL ? ` in ${moduleLabel(found.module)}` : '';
     parts.push(`${on ? 'with' : 'no'} ${label}${whose}`);
   }
+  if (f.byAi) parts.push('AI changes');
   for (const id of f.devices) parts.push(options?.devices.find((d) => d.id === id)?.name ?? id);
   return parts;
 }
@@ -126,6 +131,7 @@ export function parseSaved(json: unknown): ActivityFilters {
       module: typeof v.module === 'string' ? v.module : MODULE_ALL,
       kinds,
       devices: isStrings(v.devices) ? v.devices : [],
+      byAi: v.byAi === true,
       range: null,
       words: '',
       item: null,

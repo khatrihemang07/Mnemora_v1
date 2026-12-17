@@ -12,6 +12,7 @@
   import Card from '../../lib/ui/Card.svelte';
   import SettingSection from '../../lib/ui/SettingSection.svelte';
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
+  import AllowChanges from './AllowChanges.svelte';
   import ProviderSheet from './ProviderSheet.svelte';
   import ReflectionsSettings from './ReflectionsSettings.svelte';
   import SavedQuestions from './SavedQuestions.svelte';
@@ -83,6 +84,8 @@
     Answers use your Journal and Tasks, read only, and only while those Modules are on.
   </p>
 </SettingSection>
+
+<AllowChanges />
 
 <ReflectionsSettings />
 

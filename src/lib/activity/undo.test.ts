@@ -1,0 +1,102 @@
+import { describe, expect, it } from 'vitest';
+import type { ActivityRowView, UndoResult } from '../ipc/bindings';
+import { changeText, fieldName, recordKey, sourceMark, undoneRecords, undoOutcome } from './undo';
+
+const result = (over: Partial<UndoResult> = {}): UndoResult => ({
+  summary: 'Undid it',
+  clashes: [],
+  had_later_edits: false,
+  new_record: { device: 'd', seq: 9 },
+  ...over,
+});
+
+describe('fieldName', () => {
+  it('names known keys and spaces out the rest', () => {
+    expect(fieldName('due_date')).toBe('Due date');
+    expect(fieldName('priority')).toBe('Priority');
+    expect(fieldName('some_new_key')).toBe('Some new key');
+  });
+});
+
+describe('undoOutcome', () => {
+  it('says Undid with Redo', () => {
+    expect(undoOutcome(result(), 'Moved to Mon')).toEqual({
+      message: 'Undid “Moved to Mon”',
+      action: { label: 'Redo', kind: 'redo' },
+    });
+  });
+
+  it('says what a clash replaced and offers the later value', () => {
+    const out = undoOutcome(
+      result({ clashes: [{ field: 'due_date', replaced: 'Wed', put_back: 'Mon' }] }),
+      'Moved',
+    );
+    expect(out.message).toBe('Undid · your later Due date Wed replaced');
+    expect(out.action).toEqual({ label: 'Use Wed instead', kind: 'useInstead', field: 'due_date' });
+  });
+
+  it('names several clashed fields without values', () => {
+    const out = undoOutcome(
+      result({
+        clashes: [
+          { field: 'due_date', replaced: 'Wed', put_back: 'Mon' },
+          { field: 'priority', replaced: 'High', put_back: 'Low' },
+        ],
+      }),
+      'x',
+    );
+    expect(out.message).toBe('Undid · your later Due date, Priority replaced');
+  });
+
+  it('says a created item with later edits was removed, with Undo', () => {
+    expect(undoOutcome(result({ had_later_edits: true }), 'Call dentist')).toEqual({
+      message: 'Removed “Call dentist” (had later edits)',
+      action: { label: 'Undo', kind: 'redo' },
+    });
+  });
+});
+
+describe('sourceMark', () => {
+  const mark = (source: ActivityRowView['source'], origin: string | null) =>
+    sourceMark({ source, origin });
+
+  it('links a Run to its Conversation', () => {
+    expect(mark('ai', 'run/c1/q1')).toEqual({
+      text: 'by AI',
+      link: { kind: 'conversation', path: '/ai?conversation=c1' },
+    });
+  });
+
+  it('links a Reflection to its page', () => {
+    expect(mark('ai', 'reflection/day/2026-12-16')?.link).toEqual({
+      kind: 'reflection',
+      path: '/ai/reflections?kind=day&date=2026-12-16',
+    });
+  });
+
+  it('writes a So far origin as plain text', () => {
+    const m = mark('ai', 'sofar/day/2026-12-16/14:05');
+    expect(m?.link).toEqual({ kind: 'text' });
+    expect(m?.text).toBe('by AI · So far Day 2026-12-16 · 14:05');
+  });
+
+  it('marks Next, and leaves other rows alone', () => {
+    expect(mark('next', null)?.text).toBe('from Next');
+    expect(mark('widget', null)).toBeNull();
+    expect(mark(null, null)).toBeNull();
+    expect(mark('ai', null)?.link).toEqual({ kind: 'text' });
+  });
+});
+
+describe('rows', () => {
+  it('joins label and detail', () => {
+    expect(changeText({ label: 'Moved', detail: 'to Mon' })).toBe('Moved to Mon');
+    expect(changeText({ label: 'Done', detail: '' })).toBe('Done');
+  });
+
+  it('finds the changes that were undone', () => {
+    const set = undoneRecords([{ undoes: { device: 'd', seq: 3 } }, { undoes: null }]);
+    expect(set.has(recordKey({ device: 'd', seq: 3 }))).toBe(true);
+    expect(set.size).toBe(1);
+  });
+});

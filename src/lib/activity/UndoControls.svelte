@@ -1,0 +1,53 @@
+<!-- UndoControls: Undo for a row (an icon button, shown on hover or focus of its group; on a phone
+     only where `always` is set, as the History sheet's) and, on an Undo row that replaced a later
+     change, "Use ‹value› instead". -->
+<script lang="ts">
+  import Undo2 from '~icons/lucide/undo-2';
+  import type { ActivityRowView } from '../ipc/bindings';
+  import IconButton from '../ui/IconButton.svelte';
+  import { changeText } from './undo';
+  import { clashesOf, undoChange, useInstead } from './undo-actions.svelte';
+
+  interface Props {
+    row: ActivityRowView;
+    /** Always visible, 44px on a phone (the History panel); else on hover or focus, desktop only. */
+    always?: boolean;
+  }
+  let { row, always = false }: Props = $props();
+  const what = $derived(changeText(row));
+  const clash = $derived(row.undoes ? clashesOf(row.record)[0] : undefined);
+</script>
+
+{#if row.undoable}
+  <span
+    class="shrink-0 transition-opacity duration-(--dur) ease-out {always
+      ? 'phone:[&_button]:size-11'
+      : 'phone:hidden desktop:opacity-0 desktop:group-hover:opacity-100 focus-within:opacity-100'}"
+  >
+    <IconButton
+      icon={Undo2}
+      label="Undo {what}"
+      size="sm"
+      variant="ghost"
+      tooltip={!always}
+      onclick={(e: MouseEvent) => {
+        e.stopPropagation();
+        void undoChange(row.record, what);
+      }}
+      onkeydown={(e: KeyboardEvent) => e.stopPropagation()}
+    />
+  </span>
+{/if}
+{#if clash}
+  <button
+    type="button"
+    class="cursor-pointer rounded-sm text-xs font-semibold text-accent hover:underline phone:min-h-11"
+    onclick={(e) => {
+      e.stopPropagation();
+      void useInstead(row.record, clash.field, what);
+    }}
+    onkeydown={(e) => e.stopPropagation()}
+  >
+    Use {clash.replaced} instead
+  </button>
+{/if}

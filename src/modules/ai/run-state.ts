@@ -1,4 +1,4 @@
-import type { AiRunEvent, EntryView, Failure } from '../../lib/ipc/bindings';
+import type { AiRunEvent, ChangeMade, EntryView, Failure } from '../../lib/ipc/bindings';
 
 /** Why a Run failed: the kind picks the banner, the message is the one sentence shown. */
 export interface RunFailure {
@@ -25,6 +25,8 @@ export interface LiveRun {
   readonly text: string;
   /** The Tool calls made so far in this Run, in order. */
   readonly steps: readonly LiveStep[];
+  /** What the Run has changed so far (from its write Tools), for the Changes card while it streams. */
+  readonly changes: readonly ChangeMade[];
   /** Set when the Run failed: shown in the answer's place. */
   readonly failure: RunFailure | null;
 }
@@ -45,6 +47,7 @@ export function applyRunEvent(runs: LiveRuns, event: AiRunEvent): LiveRuns {
     questionId: null,
     text: '',
     steps: [],
+    changes: [],
     failure: null,
   };
   const step = event.event;
@@ -76,6 +79,7 @@ export function applyRunEvent(runs: LiveRuns, event: AiRunEvent): LiveRuns {
         ...runs,
         [runId]: {
           ...current,
+          changes: [...current.changes, ...step.changes],
           steps: current.steps.map((known) =>
             known.callId === step.call_id
               ? { ...known, summary: step.summary, isError: step.is_error }

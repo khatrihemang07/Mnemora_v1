@@ -17,6 +17,7 @@
   import MarkdownView from '../../lib/ui/MarkdownView.svelte';
   import { notifyError, notify } from '../../lib/ui/toast';
   import Activity from './Activity.svelte';
+  import ChangesCard from './ChangesCard.svelte';
   import { questionOfAnswers } from './answers';
   import { pagerFocusAfterShow, pagerLabel, pagerStep } from './branch-pager';
   import { copyAsMarkdown } from './copy';
@@ -140,6 +141,7 @@
       {/if}
       <span aria-hidden="true" class="inline-block h-4 w-2 rounded-sm bg-(--hue-ai) motion-safe:animate-pulse"></span>
     </div>
+    <ChangesCard changes={run.changes} />
   {/each}
   {#each failedRuns as run (run.runId)}
     {#if run.failure}
@@ -230,6 +232,7 @@
         {#if entry.payload.budget_note}
           <p class="whitespace-pre-line text-sm text-muted">{entry.payload.budget_note}</p>
         {/if}
+        <ChangesCard changes={entry.payload.changes ?? []} />
         <div class="flex flex-wrap items-center gap-1">
           <IconButton icon={Copy} label="Copy answer as Markdown" size="sm" variant="ghost" onclick={() => void copyAsMarkdown(conversationId, entry.id)} />
           {#if questions.get(entry.id)}

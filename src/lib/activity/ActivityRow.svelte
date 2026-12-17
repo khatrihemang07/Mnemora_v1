@@ -11,6 +11,9 @@
   import ListRow from '../ui/ListRow.svelte';
   import type { TimeFormat } from '../time/format';
   import { kindIcon } from './kind-icons';
+  import RowMarks from './RowMarks.svelte';
+  import { sourceMark } from './undo';
+  import UndoControls from './UndoControls.svelte';
   import { DOT, hueOf, isConflict, type Tag, tagsOf, timeText } from './rows';
 
   interface Props {
@@ -41,6 +44,7 @@
   const tags = $derived(tagsOf(row, { oneModule }));
   const conflict = $derived(isConflict(row));
   const deleted = $derived(row.status === 'deleted');
+  const marked = $derived(sourceMark(row) !== null);
 
   function onkeydown(e: KeyboardEvent) {
     if (e.target !== e.currentTarget) return;
@@ -62,7 +66,7 @@
   aria-pressed={onselect ? selected : undefined}
   {divided}
   interactive={!!onselect && !selected}
-  class="grid gap-0.5 desktop:grid-cols-[4rem_1fr] desktop:gap-x-3.5 {onselect ? 'cursor-pointer' : ''} {selected ? 'bg-active' : ''}
+  class="group grid gap-0.5 desktop:grid-cols-[4rem_1fr] desktop:gap-x-3.5 {onselect ? 'cursor-pointer' : ''} {selected ? 'bg-active' : ''}
     {conflict ? 'bg-[color-mix(in_oklch,var(--warning)_14%,transparent)]' : ''}"
   style="--h: var({hueOf(row.item.module)})"
   onclick={() => onselect?.(row)}
@@ -79,18 +83,23 @@
       >
         {row.title}
       </span>
+      <UndoControls {row} />
     </div>
     <div class="font-content text-sm text-muted wrap-anywhere" data-activity-change>
       <span class="font-medium">{row.label}</span>{#if row.detail}<span class="text-faint">{DOT}</span>{row.detail}{/if}
       {#if row.excerpt}<span class="text-faint">{DOT}</span><span class="italic">‘{row.excerpt}’</span>{/if}
     </div>
-    {#if tags.length > 0 || conflict}
+    {#if tags.length > 0 || conflict || marked}
       <div class="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-faint" data-activity-tags>
         {#each tags as tag, i (i)}
           {@render tagText(tag, i)}
         {/each}
-        {#if conflict}
+        {#if marked}
           {#if tags.length > 0}<span aria-hidden="true">·</span>{/if}
+          <RowMarks {row} />
+        {/if}
+        {#if conflict}
+          {#if tags.length > 0 || marked}<span aria-hidden="true">·</span>{/if}
           <button
             type="button"
             class="cursor-pointer rounded-sm font-semibold text-warning-ink hover:underline"
