@@ -5,6 +5,9 @@
 
 use mnemora_core::activity::text::preview;
 use mnemora_core::activity::tool::weekday_of;
+use std::collections::BTreeSet;
+
+use mnemora_core::activity::Activity;
 use mnemora_core::digest::{DigestCx, Digester, Section};
 use mnemora_core::error::AppResult;
 use mnemora_core::local_time;
@@ -148,6 +151,55 @@ impl Digester for JournalDigest {
             && body["written_on_other_pages"]
                 .as_array()
                 .is_none_or(Vec::is_empty)
+    }
+
+    fn earliest_day(&self, conn: &Connection, zone: &str) -> AppResult<Option<String>> {
+        let (page, written): (Option<String>, Option<i64>) = conn.query_row(
+            "SELECT MIN(page_date), MIN(written_at) FROM journal_entries WHERE deleted_at IS NULL",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+        let written = written.and_then(|ms| local_time::day(ms, zone));
+        Ok([page, written].into_iter().flatten().min())
+    }
+
+    fn active_days(
+        &self,
+        conn: &Connection,
+        _activity: &Activity,
+        from: &str,
+        to: &str,
+        zone: &str,
+    ) -> AppResult<BTreeSet<String>> {
+        let mut days = BTreeSet::new();
+        let (Some(start), Some(end)) = (
+            local_time::day_start(from, zone),
+            local_time::day_end(to, zone),
+        ) else {
+            return Ok(days);
+        };
+        let mut stmt = conn.prepare(
+            "SELECT page_date, written_at FROM journal_entries
+             WHERE deleted_at IS NULL
+               AND (page_date BETWEEN ?1 AND ?2 OR (written_at >= ?3 AND written_at < ?4))",
+        )?;
+        let rows = stmt.query_map(rusqlite::params![from, to, start, end], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
+        })?;
+        for row in rows {
+            let (page, written_at) = row?;
+            if (from..=to).contains(&page.as_str()) {
+                days.insert(page.clone());
+            }
+            // Written in the range onto a Page that is not that day's.
+            if let Some(day) = local_time::day(written_at, zone)
+                && day != page
+                && (from..=to).contains(&day.as_str())
+            {
+                days.insert(day);
+            }
+        }
+        Ok(days)
     }
 
     fn section(&self, conn: &Connection, cx: &DigestCx<'_>) -> AppResult<Section> {
@@ -322,6 +374,40 @@ mod tests {
             .iter()
             .map(|e| e["text"].as_str().unwrap().to_owned())
             .collect()
+    }
+
+    #[test]
+    fn active_days_are_the_pages_with_a_live_entry_and_the_days_one_was_written_elsewhere() {
+        let mut conn = migrated();
+        write(&mut conn, "2026-10-20", 9, "On its page");
+        let gone = write(&mut conn, "2026-10-21", 9, "asdf");
+        delete_entry(&mut conn, &gone).unwrap();
+        write(&mut conn, "2026-10-19", 9, "Before the range");
+        // Written on the 23rd at 14:00 onto the 27th's Page (outside the range).
+        let ahead = write(&mut conn, "2026-10-27", 9, "Planned ahead");
+        let ms = local_time::day_start("2026-10-23", "UTC").unwrap() + 14 * 3_600_000;
+        conn.execute(
+            "UPDATE journal_entries SET written_at = ?1 WHERE id = ?2",
+            rusqlite::params![ms, ahead],
+        )
+        .unwrap();
+        let days = JournalDigest
+            .active_days(
+                &conn,
+                &Activity::new(Vec::new()),
+                "2026-10-20",
+                "2026-10-26",
+                "UTC",
+            )
+            .unwrap();
+        assert_eq!(
+            days.into_iter().collect::<Vec<_>>(),
+            ["2026-10-20", "2026-10-23"]
+        );
+        assert_eq!(
+            JournalDigest.earliest_day(&conn, "UTC").unwrap().as_deref(),
+            Some("2026-10-19")
+        );
     }
 
     #[test]
