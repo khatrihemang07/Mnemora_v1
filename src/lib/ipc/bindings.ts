@@ -214,6 +214,25 @@ export const commands = {
 	/**  Takes a dismissal back, so the Next item shows again (Undo). */
 	aiNextUndismiss: (key: string, undo: boolean | null) => typedError<null, AppError>(__TAURI_INVOKE("ai_next_undismiss", { key, undo })),
 	/**
+	 *  Applies the Proposal of a Next item, because the person tapped it. The change is the same
+	 *  one the app makes, logged as made by the AI and naming the Reflection (or So far) that
+	 *  suggested it. A journal prompt is not applied here: the screen opens Reply with it. Does not
+	 *  mark the item handled (`ai_next_handle` does).
+	 */
+	aiNextApply: (key: string, reflection: NextRef, local: LocalNow) => typedError<Applied, AppError>(__TAURI_INVOKE("ai_next_apply", { key, reflection, local })),
+	/**
+	 *  Marks a Next item as handled: it dims and says what was done, and counts as dismissed for the
+	 *  carry-over. Works on an item of any Reflection, past ones included.
+	 */
+	aiNextHandle: (key: string, today: string, action: HandledAction, target: {
+	/**  `task`, `entry` or `conversation`. */
+	kind: string,
+	/**  Its id. */
+	id: string,
+} | null) => typedError<null, AppError>(__TAURI_INVOKE("ai_next_handle", { key, today, action, target })),
+	/**  Takes a handling back, so the Next item shows as it was (Undo). */
+	aiNextUnhandle: (key: string) => typedError<null, AppError>(__TAURI_INVOKE("ai_next_unhandle", { key })),
+	/**
 	 *  The window reports the device's calendar. Starts the loop the first time (it makes what is due
 	 *  at once) and wakes it after that; nothing is made while Reflections are off.
 	 */
@@ -247,7 +266,7 @@ export const commands = {
 	/**
 	 *  Reflects on a period that is not over, as of now (a "So far"): its finished parts are made and
 	 *  kept first, then one ask reads them and the Digest so far. The answer is returned and never
-	 *  kept or synced, and has no Next. None when nothing has happened in the period yet.
+	 *  kept or synced. Its Next (and the Proposals on it) is as a finished one's. None when nothing has happened in the period yet.
 	 */
 	aiReflectionSoFar: (kind: ReflectionKind, startDate: string, local: LocalContext) => typedError<Reflection, AppError>(__TAURI_INVOKE("ai_reflection_so_far", { kind, startDate, local })),
 	/**
@@ -352,7 +371,7 @@ export const commands = {
 	 *  its time. Records a `tick` change for the Task and a `create` for the copy. `local` is the
 	 *  device's today.
 	 */
-	todoTaskComplete: (id: string, local: LocalNow) => typedError<Completion, AppError>(__TAURI_INVOKE("todo_task_complete", { id, local })),
+	todoTaskComplete: (id: string, local: LocalNow, source: string | null) => typedError<Completion, AppError>(__TAURI_INVOKE("todo_task_complete", { id, local, source })),
 	/**
 	 *  Brings a done Task back to open, in its old place. The latest occurrence of a repeating Task
 	 *  rewinds that Task to its date and returns it; older ones are refused.
@@ -362,7 +381,7 @@ export const commands = {
 	 *  Moves a repeating Task to its next date without recording anything done. Undo is
 	 *  `todo_tasks_restore_when`. Records a `tick` change (marked skipped).
 	 */
-	todoTaskSkip: (id: string, local: LocalNow) => typedError<Task, AppError>(__TAURI_INVOKE("todo_task_skip", { id, local })),
+	todoTaskSkip: (id: string, local: LocalNow, source: string | null) => typedError<Task, AppError>(__TAURI_INVOKE("todo_task_skip", { id, local, source })),
 	/**
 	 *  What has been done, a page of days at a time, newest day first. Pass the `next_cursor` of the
 	 *  last page as `before` to continue.
@@ -396,7 +415,7 @@ export const commands = {
 	 *  Task it is a Skip instead (the next date, Undo is `todo_tasks_restore_when`). Undo of a plain
 	 *  Won't do is `todo_task_reopen`. Records a `tick` change either way.
 	 */
-	todoTaskWontDo: (id: string, local: LocalNow) => typedError<Task, AppError>(__TAURI_INVOKE("todo_task_wont_do", { id, local })),
+	todoTaskWontDo: (id: string, local: LocalNow, source: string | null) => typedError<Task, AppError>(__TAURI_INVOKE("todo_task_wont_do", { id, local, source })),
 	/**
 	 *  Deletes a Task at once; the row stays for good. Occurrences of a repeating Task
 	 *  stay in Done. Records a `delete` change.
@@ -438,7 +457,7 @@ export const commands = {
 	days: number | null,
 	/**  `fixed` (from the Due date) or `after` (from the day it was done). */
 	mode: string,
-} | null, local: LocalNow) => typedError<Task, AppError>(__TAURI_INVOKE("todo_task_set_when", { id, date, time, repeat, local })),
+} | null, local: LocalNow, source: string | null) => typedError<Task, AppError>(__TAURI_INVOKE("todo_task_set_when", { id, date, time, repeat, local, source })),
 	/**
 	 *  Puts Due dates and times back as they were: Undo for a When change, past dates included.
 	 *  Tasks that no longer exist are skipped. Records an `update` change for each Task changed.
@@ -882,6 +901,16 @@ export type AppInfo = {
 	log_dir: string,
 	/**  First name from the OS account, for the greeting when no display name is set. */
 	os_first_name: string,
+};
+
+/**  What applying a Proposal did. */
+export type Applied = {
+	/**  A line saying what was done, for the toast. */
+	summary: string,
+	/**  What it made or changed, for the handled line (the first Task of several). */
+	target: HandledTarget | null,
+	/**  Every Task it made or changed. */
+	task_ids: string[],
 };
 
 /**  What needs attention now. */
@@ -1625,6 +1654,46 @@ bucket: DueBucket } |
 /**  The Inbox's "No date, in a List". */
 { kind: "no_date_in_list" };
 
+/**
+ *  A Next item the person acted on. Not part of the Reflection: it is read from the synced
+ *  handling row and put on the item when the Reflection is read.
+ */
+export type Handled = {
+	/**  What was done. */
+	action: HandledAction,
+	/**  What it points at, when it points at something. */
+	target?: HandledTarget | null,
+	/**  The day it was handled, `YYYY-MM-DD`. */
+	on: string,
+};
+
+/**  What was done with a Next item. */
+export type HandledAction = 
+/**  The Reflection's Proposal was applied. */
+"proposal" | 
+/**  The Task was marked done. */
+"done" | 
+/**  The Task was given another Due date. */
+"reschedule" | 
+/**  The Task was marked Won't do. */
+"wont_do" | 
+/**  A Task was made from it with Quick add. */
+"make_task" | 
+/**  The person said it was already done. */
+"already_done" | 
+/**  An Entry answers it. */
+"reply" | 
+/**  A Conversation was started from it. */
+"ask";
+
+/**  What a handling points at: the Task that was made, the Entry that replies, the Conversation. */
+export type HandledTarget = {
+	/**  `task`, `entry` or `conversation`. */
+	kind: string,
+	/**  Its id. */
+	id: string,
+};
+
 /**  One Entry found by a search. */
 export type Hit = {
 	/**  The Entry's id. */
@@ -1948,6 +2017,16 @@ export type NextItem = {
 	 *  from. Absent on Reflections made before it existed, and on what is not carried over.
 	 */
 	since?: string | null,
+	/**
+	 *  A change the Reflection suggests for this item, applied only by the person's tap. Kept in
+	 *  the Reflection, so it syncs with it.
+	 */
+	proposal?: Proposal | null,
+	/**
+	 *  What the person did with this item, when they did something. Never stored in the
+	 *  Reflection: filled in when it is read.
+	 */
+	handled?: Handled | null,
 };
 
 /**  What a Next item asks of the person. */
@@ -1966,6 +2045,21 @@ export type NextKind =
 "question" | 
 /**  A win to keep going. */
 "win";
+
+/**  Which Reflection a Next item is in. */
+export type NextRef = {
+	/**  The span. */
+	kind: ReflectionKind,
+	/**  Its first day, `YYYY-MM-DD`. */
+	start_date: string,
+	/**  For a So far (which is not kept): the local time it was written as of, `HH:MM`. */
+	so_far_at: string | null,
+	/**
+	 *  For a So far: the item's Proposal, as the screen holds it. A kept Reflection's own
+	 *  Proposal is read from the Reflection and this is ignored.
+	 */
+	proposal: Proposal | null,
+};
 
 /**  Which device has the older data, when two cannot pair because their data versions differ. */
 export type Older = 
@@ -2294,6 +2388,40 @@ export type Progress = {
 	done: number,
 	/**  Changes the session will move. */
 	total: number,
+};
+
+/**
+ *  A concrete change a Reflection suggests on a Next item. It is applied only when the person
+ *  taps it (`ai_next_apply`), never by the Reflection itself.
+ */
+export type Proposal = 
+/**  One to three new Tasks. */
+{ kind: "new_tasks"; 
+/**  The Tasks. */
+tasks: ProposedTask[] } | 
+/**  One change to a Task of the input. */
+{ kind: "change_task"; 
+/**  The Task. */
+task_id: string; 
+/**  What to do to it. */
+change: TaskChange } | 
+/**  Marks a Task of the input done. */
+{ kind: "done"; 
+/**  The Task. */
+task_id: string } | 
+/**  A question to write about; the screen opens a Reply with it. Applying writes nothing. */
+{ kind: "journal_prompt"; 
+/**  The question. */
+text: string };
+
+/**  A Task a Proposal would create. */
+export type ProposedTask = {
+	/**  The title, as it would be typed. */
+	title: string,
+	/**  Its Due date, `YYYY-MM-DD`, when it has one. */
+	due_date?: string | null,
+	/**  The name of the List it goes in; an unknown name means the Inbox. */
+	list?: string | null,
 };
 
 /**  The kinds of Provider. Each has fixed behaviour. */
@@ -3047,6 +3175,23 @@ export type Task = {
 	 */
 	comment_count: number,
 };
+
+/**  What a Proposal does to one existing Task. */
+export type TaskChange = 
+/**  Gives it another Due date. */
+{ kind: "reschedule"; 
+/**  The new date, `YYYY-MM-DD`. */
+date: string } | 
+/**  Marks it Won't do. */
+{ kind: "wont_do" } | 
+/**  Moves it to a List (by name; an unknown name means the Inbox). */
+{ kind: "move"; 
+/**  The List's name. */
+list: string } | 
+/**  Adds a step to its Checklist. */
+{ kind: "add_step"; 
+/**  The step's text. */
+text: string };
 
 /**  Open Tasks of one group, with what a Task dropped (or added) there takes on. */
 export type TaskGroup = {

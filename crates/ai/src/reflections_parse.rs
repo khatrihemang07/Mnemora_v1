@@ -47,6 +47,9 @@ struct RawNext {
     line: String,
     #[serde(default)]
     source_id: Option<String>,
+    /// Read loosely: a Proposal that is not good is dropped, the item stays.
+    #[serde(default)]
+    proposal: Option<Value>,
 }
 
 #[derive(Deserialize)]
@@ -151,6 +154,11 @@ pub fn parse(reply: &str, known: &HashMap<String, Source>) -> Result<Draft, Stri
             source_id,
             source_module: module,
             since: None,
+            proposal: item
+                .proposal
+                .as_ref()
+                .and_then(|p| crate::reflections_proposal::read(p, known)),
+            handled: None,
         });
     }
     next.truncate(NEXT_ITEMS);
@@ -268,5 +276,31 @@ mod tests {
                 "{word:?}"
             );
         }
+    }
+
+    #[test]
+    fn a_proposal_is_kept_on_its_item_and_a_bad_one_is_dropped_without_failing_the_reply() {
+        let reply = r#"{"verdict":"Fine.","body":"b","sources":[],"next":[
+            {"kind":"slipping","line":"Parcel","source_id":"t1","proposal":{"kind":"done","task_id":"t1"}},
+            {"kind":"due","line":"Rent","source_id":"t1","proposal":{"kind":"done","task_id":"made-up"}},
+            {"kind":"win","line":"Walking","proposal":{"kind":"change_task","task_id":"t1","change":"reschedule","date":"2026-02-31"}},
+            {"kind":"thread","line":"Dentist","proposal":[{"kind":"journal_prompt","text":"What holds you back?"},{"kind":"done","task_id":"t1"}]}
+        ]}"#;
+        let next = parse(reply, &known()).unwrap().next;
+        assert_eq!(
+            next[0].proposal,
+            Some(crate::types::Proposal::Done {
+                task_id: "t1".into()
+            })
+        );
+        assert_eq!(next[1].proposal, None, "an id from nowhere");
+        assert_eq!(next[2].proposal, None, "a date that is not a day");
+        assert!(
+            matches!(
+                next[3].proposal,
+                Some(crate::types::Proposal::JournalPrompt { .. })
+            ),
+            "one Proposal per item: the first of a list"
+        );
     }
 }

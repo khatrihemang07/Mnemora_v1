@@ -170,7 +170,7 @@ fn make_by_hand<R: Runtime>(
 
 /// Reflects on a period that is not over, as of now (a "So far"): its finished parts are made and
 /// kept first, then one ask reads them and the Digest so far. The answer is returned and never
-/// kept or synced, and has no Next. None when nothing has happened in the period yet.
+/// kept or synced. Its Next (and the Proposals on it) is as a finished one's. None when nothing has happened in the period yet.
 #[tauri::command]
 #[specta::specta]
 pub async fn ai_reflection_so_far<R: Runtime>(
@@ -266,7 +266,11 @@ fn so_far_by_hand<R: Runtime>(
     drop(manual);
     announce(app, None);
     match answer {
-        Ok(Some(reflection)) => Ok(reflection),
+        // What the person did with an item of an earlier So far shows again: handled is by key.
+        Ok(Some(reflection)) => Ok(mnemora_ai::reflection_with_handled(
+            &lock(&state.db),
+            reflection,
+        )?),
         Ok(None) => Err(refuse(
             "Nothing has been written or done in this period yet.",
         )),

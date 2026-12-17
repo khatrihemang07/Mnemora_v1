@@ -26,7 +26,8 @@ const PROVIDER: &str = "provider";
 /// Everything one making of a Reflection says. It travels whole, so the verdict a device shows
 /// always belongs to the body and the Next beside it.
 const MADE: &str = "made";
-/// A dismissal's day and whether it was taken back: the latest action wins as a whole.
+/// A dismissal's day, what was done with the item and whether it was taken back: the latest
+/// action wins as a whole.
 const DISMISSED: &str = "dismissed";
 
 /// A Conversation's header. The title is text. The Provider and Model it last used travel as one
@@ -101,6 +102,9 @@ pub(crate) const DISMISSAL_SCHEMA: SyncEntity = SyncEntity {
         SyncField::value("dismissed_on").in_group(DISMISSED),
         SyncField::value("dismissed_at").in_group(DISMISSED),
         SyncField::value("deleted_at").in_group(DISMISSED),
+        SyncField::value("action").in_group(DISMISSED),
+        SyncField::value("target_kind").in_group(DISMISSED),
+        SyncField::value("target_id").in_group(DISMISSED),
         SyncField::derived("updated_at"),
     ],
 };
@@ -245,7 +249,8 @@ pub(crate) fn reflection_snapshot(conn: &Connection, id: &str) -> AppResult<Valu
 /// A dismissal as the change log holds it, taken back or not.
 pub(crate) fn dismissal_snapshot(conn: &Connection, id: &str) -> AppResult<Value> {
     Ok(conn.query_row(
-        "SELECT key, dismissed_on, dismissed_at, updated_at, deleted_at
+        "SELECT key, dismissed_on, dismissed_at, updated_at, deleted_at, action, target_kind,
+                target_id
          FROM ai_next_dismissals WHERE id = ?1",
         [id],
         |r| {
@@ -255,6 +260,9 @@ pub(crate) fn dismissal_snapshot(conn: &Connection, id: &str) -> AppResult<Value
                 "dismissed_at": r.get::<_, i64>(2)?,
                 "updated_at": r.get::<_, i64>(3)?,
                 "deleted_at": r.get::<_, Option<i64>>(4)?,
+                "action": r.get::<_, Option<String>>(5)?,
+                "target_kind": r.get::<_, Option<String>>(6)?,
+                "target_id": r.get::<_, Option<String>>(7)?,
             }))
         },
     )?)

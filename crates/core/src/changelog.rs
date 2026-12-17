@@ -145,6 +145,18 @@ pub fn run_origin(conversation_id: &str, run_id: &str) -> String {
     format!("run/{conversation_id}/{run_id}")
 }
 
+/// The origin of an AI change made by applying a Proposal of a kept Reflection of `kind`
+/// (`day`, `week`, `month`) that starts on `start`.
+pub fn reflection_origin(kind: &str, start: &str) -> String {
+    format!("reflection/{kind}/{start}")
+}
+
+/// The origin of an AI change made by applying a Proposal of a So far, which is not kept: the
+/// period and the local time (`HH:MM`) it was written as of.
+pub fn so_far_origin(kind: &str, start: &str, at: &str) -> String {
+    format!("sofar/{kind}/{start}@{at}")
+}
+
 /// The origin of an Undo from Activity: the record it put back, `<device>/<sequence>`.
 pub fn undo_origin(record: &RecordRef) -> String {
     format!("{}/{}", record.device, record.seq)

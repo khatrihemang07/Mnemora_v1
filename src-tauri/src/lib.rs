@@ -67,6 +67,9 @@ macro_rules! specta_builder_for {
                 ai::ai_reflection_next,
                 ai::ai_next_dismiss,
                 ai::ai_next_undismiss,
+                ai_next::ai_next_apply,
+                ai_next::ai_next_handle,
+                ai_next::ai_next_unhandle,
                 ai_reflections::ai_reflections_start::<$runtime>,
                 ai_reflections::ai_reflections_try_now::<$runtime>,
                 ai_reflections::ai_reflections_status,
@@ -216,6 +219,9 @@ mod ai_fixture_tests;
 mod ai_followup_citation_tests;
 #[cfg(test)]
 mod ai_life_fixture_tests;
+mod ai_next;
+#[cfg(test)]
+mod ai_next_tests;
 #[cfg(test)]
 mod ai_provider_tests;
 mod ai_reflections;

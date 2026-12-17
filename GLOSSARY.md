@@ -262,7 +262,7 @@ The AI's kept account of one finished Day, Week or Month: how it went, judged ma
 _Avoid_: Summary, recap, report, digest
 
 **So far**:
-The AI's passing account of the Day, Week or Month still under way, made when the person asks. It is not kept or synced and has no Next; asking again makes a fresh one.
+The AI's passing account of the Day, Week or Month still under way, made when the person asks. It is not kept or synced; asking again makes a fresh one. Its Next can be acted on like a finished one's.
 _Avoid_: Draft, preview, live Reflection
 
 **Backlog**:

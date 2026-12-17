@@ -24,6 +24,7 @@ mod reflections_parse;
 mod reflections_period;
 mod reflections_plan;
 mod reflections_prompt;
+mod reflections_proposal;
 mod reflections_runtime;
 mod reflections_store;
 mod reflections_tool;
@@ -64,9 +65,11 @@ pub use provider::{
     ProviderRecord, ProviderUpdate, ProviderView, build,
 };
 pub use reflections::{
-    dismiss as dismiss_next, get as get_reflection, is_dismissed as is_next_dismissed,
-    latest_day_before as latest_day_reflection_before, latest_next as latest_reflection_next,
-    next_key, next_open, reflection_id, undismiss as undismiss_next, upsert as upsert_reflection,
+    dismiss as dismiss_next, get_handled as get_reflection, handle as handle_next,
+    is_dismissed as is_next_dismissed, latest_day_before as latest_day_reflection_before,
+    latest_next as latest_reflection_next, next_key, next_open, reflection_id,
+    undismiss as undismiss_next, upsert as upsert_reflection,
+    with_handled as reflection_with_handled,
 };
 pub use reflections_backlog::{
     add as backlog_add, clear as backlog_clear, list as backlog_list, mark as backlog_mark,
@@ -83,6 +86,7 @@ pub use reflections_make::{
 };
 pub use reflections_period::{Period, WeekStart, last_finished_day, next_finish};
 pub use reflections_prompt::RULES as REFLECTION_RULES;
+pub use reflections_proposal::sound as proposal_is_sound;
 pub use reflections_runtime::{
     BacklogStatus, Retry, Trouble, backlog_status, cut_over_wait, run_total, sleep_for, trouble,
     unreachable as provider_unreachable,
@@ -104,9 +108,10 @@ pub use title::{TITLE_CHARS, title_of, validate_local, validate_question};
 pub use tools::{LIMIT_REACHED, UNSEEN_CITATION, WRITE_CAP, cited_ids};
 pub use types::{
     Backlog, BacklogItem, BacklogState, CallRecord, ChangeMade, ConversationPage,
-    ConversationSummary, ConversationView, EntryKind, EntryPayload, EntryView, LocalContext,
-    NewReflection, NextItem, NextKind, PeriodRef, Reflection, ReflectionDates, ReflectionKind,
-    ReflectionNext, RunEvent, RunOutcome, SavedQuestion, Source,
+    ConversationSummary, ConversationView, EntryKind, EntryPayload, EntryView, Handled,
+    HandledAction, HandledTarget, LocalContext, NewReflection, NextItem, NextKind, PeriodRef,
+    Proposal, ProposedTask, Reflection, ReflectionDates, ReflectionKind, ReflectionNext, RunEvent,
+    RunOutcome, SavedQuestion, Source, TaskChange,
 };
 
 /// Module id: the migration namespace.

@@ -131,6 +131,8 @@ mod tests {
             source_id: source.map(str::to_owned),
             source_module: None,
             since: since.map(str::to_owned),
+            proposal: None,
+            handled: None,
         };
         item.key = next_key(&item);
         item

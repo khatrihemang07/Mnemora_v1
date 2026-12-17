@@ -20,6 +20,8 @@ fn item(kind: NextKind, line: &str, source: Option<&str>) -> NextItem {
         source_id: source.map(str::to_owned),
         source_module: source.map(|_| "todo".to_owned()),
         since: None,
+        proposal: None,
+        handled: None,
     }
 }
 

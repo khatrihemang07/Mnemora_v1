@@ -255,13 +255,14 @@ export function setWhen(
   date: string | null,
   time: string | null,
   repeat: RepeatRule | null,
+  source: string | null = null,
 ): Promise<Task> {
-  return unwrap(commands.todoTaskSetWhen(id, date, time, repeat, todoClock.local()));
+  return unwrap(commands.todoTaskSetWhen(id, date, time, repeat, todoClock.local(), source));
 }
 
 /** Moves a repeating Task to its next date without recording anything done. */
-export function skipTask(id: string): Promise<Task> {
-  return unwrap(commands.todoTaskSkip(id, todoClock.local()));
+export function skipTask(id: string, source: string | null = null): Promise<Task> {
+  return unwrap(commands.todoTaskSkip(id, todoClock.local(), source));
 }
 
 /** Puts dates and times back as they were (Undo), past dates included. */
@@ -281,9 +282,9 @@ export function moveOverdue(
   return unwrap(commands.todoTasksMoveOverdue(date, time, repeat, todoClock.local()));
 }
 
-/** Ticks a Task. A repeating one stays open on its next date and the result holds its copy. */
-export function completeTask(id: string): Promise<Completion> {
-  return unwrap(commands.todoTaskComplete(id, todoClock.local()));
+/** Ticks a Task (`source` `next` when a Next item did). A repeating one stays open on its next date and the result holds its copy. */
+export function completeTask(id: string, source: string | null = null): Promise<Completion> {
+  return unwrap(commands.todoTaskComplete(id, todoClock.local(), source));
 }
 
 /** Reopens a Task; `undo` says the toast Undo is doing it (Activity then nets the two out). */
@@ -302,8 +303,8 @@ export function setPriority(id: string, priority: number): Promise<Task> {
 }
 
 /** Marks an open Task Won't do; on a repeating Task Rust skips it to the next date instead. */
-export function wontDo(id: string): Promise<Task> {
-  return unwrap(commands.todoTaskWontDo(id, todoClock.local()));
+export function wontDo(id: string, source: string | null = null): Promise<Task> {
+  return unwrap(commands.todoTaskWontDo(id, todoClock.local(), source));
 }
 
 /** Deletes a Task; `restoreTask` is Undo. */

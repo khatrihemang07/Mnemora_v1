@@ -425,12 +425,27 @@ fn dismissal(conn: &Connection, change: &RemoteChange<'_>) -> AppResult<Applied>
             params![id, key, day, at, now_ms()],
         )?;
     }
+    // What was done with the item: a record without it (a plain dismissal) clears it. An action
+    // this build does not know is no action; a target needs both its parts.
+    let action = text(f, "action").filter(|a| crate::types::HandledAction::parse(a).is_some());
+    let target = action
+        .as_ref()
+        .and_then(|_| Some((text(f, "target_kind")?, text(f, "target_id")?)));
     // The group arrives whole or not at all.
     if let (Some(day), Some(at), Some(deleted_at)) = (&day, at, nullable_number(f, "deleted_at")) {
         conn.execute(
-            "UPDATE ai_next_dismissals SET dismissed_on = ?2, dismissed_at = ?3, deleted_at = ?4
+            "UPDATE ai_next_dismissals SET dismissed_on = ?2, dismissed_at = ?3, deleted_at = ?4,
+                    action = ?5, target_kind = ?6, target_id = ?7
              WHERE id = ?1",
-            params![id, day, at, deleted_at.into_column()],
+            params![
+                id,
+                day,
+                at,
+                deleted_at.into_column(),
+                action,
+                target.as_ref().map(|t| t.0.as_str()),
+                target.as_ref().map(|t| t.1.as_str()),
+            ],
         )?;
     }
     let after = sync::dismissal_snapshot(conn, id)?;

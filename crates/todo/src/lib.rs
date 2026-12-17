@@ -101,7 +101,8 @@ pub use sheet_edit::{Draft, EditReading, read_edit};
 pub use steps::{open_steps, tick_all_steps};
 pub use task::{InboxView, MAX_TITLE_CHARS, NewTaskDetails, Task, TaskState};
 pub use task_service::{
-    delete_task, restore_task, set_priority, set_task_state, task, update_task, wont_do,
+    add_checklist_step, delete_task, list_named, reschedule_to, restore_task, set_priority,
+    set_task_state, task, update_task, wont_do,
 };
 pub use when::{LocalNow, NewWhen};
 pub use when_sheet::{Pick, SheetModel, SheetRequest, TimeSheet, when_sheet, when_times};

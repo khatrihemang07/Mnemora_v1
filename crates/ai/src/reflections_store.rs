@@ -7,7 +7,9 @@ use rusqlite::{Connection, OptionalExtension, Row};
 
 use crate::error::AiError;
 use crate::sync;
-use crate::types::{NewReflection, Reflection, ReflectionKind};
+use crate::types::{
+    Handled, HandledAction, HandledTarget, NewReflection, Reflection, ReflectionKind,
+};
 
 /// The columns of a Reflection and, last, when its first making was logged: older than `made_at`
 /// once it was made again.
@@ -223,7 +225,7 @@ pub fn insert(conn: &Connection, id: &str, new: &NewReflection, now: i64) -> App
             new.end_date,
             new.verdict,
             new.body,
-            json(&new.next)?,
+            json(&stored(&new.next))?,
             json(&new.sources)?,
             new.made_at,
             new.provider_name,
@@ -246,7 +248,7 @@ pub fn replace(conn: &Connection, id: &str, new: &NewReflection, now: i64) -> Ap
             new.end_date,
             new.verdict,
             new.body,
-            json(&new.next)?,
+            json(&stored(&new.next))?,
             json(&new.sources)?,
             new.made_at,
             new.provider_name,
@@ -256,6 +258,16 @@ pub fn replace(conn: &Connection, id: &str, new: &NewReflection, now: i64) -> Ap
         ],
     )?;
     sync::log_reflection(conn, id, ChangeOp::Update)
+}
+
+/// The Next as it is kept: what the person did with an item belongs to its own row, not here.
+fn stored(next: &[crate::types::NextItem]) -> Vec<crate::types::NextItem> {
+    next.iter()
+        .map(|item| crate::types::NextItem {
+            handled: None,
+            ..item.clone()
+        })
+        .collect()
 }
 
 fn json<T: serde::Serialize>(value: &T) -> AppResult<String> {
@@ -295,23 +307,88 @@ pub fn is_dismissed(conn: &Connection, id: &str) -> AppResult<bool> {
         .is_some())
 }
 
-/// Every dismissal that stands: its id and the day it was made on.
-pub fn dismissed_days(conn: &Connection) -> AppResult<std::collections::HashMap<String, String>> {
-    let mut stmt =
-        conn.prepare("SELECT id, dismissed_on FROM ai_next_dismissals WHERE deleted_at IS NULL")?;
-    let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+/// A dismissal that stands: the day it was made on, and what was done when it is a handling.
+pub struct Standing {
+    /// The day it was made on, `YYYY-MM-DD`.
+    pub day: String,
+    /// What the person did with the item, when it was more than dismissing it.
+    pub handled: Option<Handled>,
+}
+
+/// Every dismissal and handling that stands, by id.
+pub fn standing(conn: &Connection) -> AppResult<std::collections::HashMap<String, Standing>> {
+    let mut stmt = conn.prepare(
+        "SELECT id, dismissed_on, action, target_kind, target_id
+         FROM ai_next_dismissals WHERE deleted_at IS NULL",
+    )?;
+    let rows = stmt.query_map([], |r| {
+        let day: String = r.get(1)?;
+        let action: Option<String> = r.get(2)?;
+        let target = match (
+            r.get::<_, Option<String>>(3)?,
+            r.get::<_, Option<String>>(4)?,
+        ) {
+            (Some(kind), Some(id)) => Some(HandledTarget { kind, id }),
+            _ => None,
+        };
+        let handled = action
+            .as_deref()
+            .and_then(HandledAction::parse)
+            .map(|action| Handled {
+                action,
+                target,
+                on: day.clone(),
+            });
+        Ok((r.get::<_, String>(0)?, Standing { day, handled }))
+    })?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-/// Records a dismissal, new or made again after being taken back.
+/// Records a dismissal, new or made again after being taken back. It says nothing was done.
 pub fn put_dismissal(conn: &Connection, id: &str, key: &str, day: &str, now: i64) -> AppResult<()> {
+    put(conn, id, key, day, now, None)
+}
+
+/// Records that the person did `action` with the item, new or again.
+pub fn put_handled(
+    conn: &Connection,
+    id: &str,
+    key: &str,
+    day: &str,
+    now: i64,
+    action: HandledAction,
+    target: Option<&HandledTarget>,
+) -> AppResult<()> {
+    put(conn, id, key, day, now, Some((action, target)))
+}
+
+fn put(
+    conn: &Connection,
+    id: &str,
+    key: &str,
+    day: &str,
+    now: i64,
+    handled: Option<(HandledAction, Option<&HandledTarget>)>,
+) -> AppResult<()> {
     let existed = dismissal(conn, id)?.is_some();
+    let action = handled.map(|(a, _)| a.as_str());
+    let target = handled.and_then(|(_, t)| t);
     conn.execute(
-        "INSERT INTO ai_next_dismissals(id, key, dismissed_on, dismissed_at, updated_at)
-         VALUES(?1, ?2, ?3, ?4, ?4)
+        "INSERT INTO ai_next_dismissals(id, key, dismissed_on, dismissed_at, updated_at, action,
+                                        target_kind, target_id)
+         VALUES(?1, ?2, ?3, ?4, ?4, ?5, ?6, ?7)
          ON CONFLICT(id) DO UPDATE SET dismissed_on = ?3, dismissed_at = ?4, updated_at = ?4,
-                                       deleted_at = NULL",
-        rusqlite::params![id, key, day, now],
+                                       deleted_at = NULL, action = ?5, target_kind = ?6,
+                                       target_id = ?7",
+        rusqlite::params![
+            id,
+            key,
+            day,
+            now,
+            action,
+            target.map(|t| t.kind.as_str()),
+            target.map(|t| t.id.as_str())
+        ],
     )?;
     let op = if existed {
         ChangeOp::Update

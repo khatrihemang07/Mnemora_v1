@@ -115,12 +115,7 @@ pub fn make(
         store::set_read(&conn, period.kind, &period.start, made_at, input.read_seq)?;
         made_at
     };
-    let mut next = draft.next;
-    if period.kind == ReflectionKind::Day {
-        next = settle(stamp(next, &input.previous, &period.start), &period.start);
-    } else {
-        next = carry_into_period(next, &input.parts, &period.end);
-    }
+    let next = carried(draft.next, &input, period);
     Ok(Made::Reflection(Box::new(NewReflection {
         kind: period.kind,
         start_date: period.start.clone(),
@@ -134,6 +129,16 @@ pub fn make(
         model: provider.model().to_owned(),
         made_from: Some(input.made_from),
     })))
+}
+
+/// The Next of a Reflection with the Day each item was first seen, and a Day's Intentions that
+/// expired left out.
+fn carried(next: Vec<NextItem>, input: &Input, period: &Period) -> Vec<NextItem> {
+    if period.kind == ReflectionKind::Day {
+        settle(stamp(next, &input.previous, &period.start), &period.start)
+    } else {
+        carry_into_period(next, &input.parts, &period.end)
+    }
 }
 
 /// Reflects on a period that is not over, as of now: the same input as for a finished one (a Week
@@ -157,6 +162,11 @@ pub fn make_so_far(
         return Ok(None);
     };
     let draft = ask(provider, &input)?;
+    let mut next = carried(draft.next, &input, period);
+    // Nothing is stored, so nothing sets the key a dismissal or handling is found by.
+    for item in &mut next {
+        item.key = crate::reflections::next_key(item);
+    }
     Ok(Some(Reflection {
         id: crate::reflections::reflection_id(period.kind, &period.start),
         kind: period.kind,
@@ -164,7 +174,7 @@ pub fn make_so_far(
         end_date: period.end.clone(),
         verdict: draft.verdict,
         body: draft.body,
-        next: Vec::new(),
+        next,
         sources: draft.sources,
         made_at: calendar.now,
         provider_name: provider.name().to_owned(),

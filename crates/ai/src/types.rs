@@ -464,6 +464,146 @@ impl NextKind {
     }
 }
 
+/// A Task a Proposal would create.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct ProposedTask {
+    /// The title, as it would be typed.
+    pub title: String,
+    /// Its Due date, `YYYY-MM-DD`, when it has one.
+    #[serde(default)]
+    pub due_date: Option<String>,
+    /// The name of the List it goes in; an unknown name means the Inbox.
+    #[serde(default)]
+    pub list: Option<String>,
+}
+
+/// What a Proposal does to one existing Task.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum TaskChange {
+    /// Gives it another Due date.
+    Reschedule {
+        /// The new date, `YYYY-MM-DD`.
+        date: String,
+    },
+    /// Marks it Won't do.
+    WontDo,
+    /// Moves it to a List (by name; an unknown name means the Inbox).
+    Move {
+        /// The List's name.
+        list: String,
+    },
+    /// Adds a step to its Checklist.
+    AddStep {
+        /// The step's text.
+        text: String,
+    },
+}
+
+/// A concrete change a Reflection suggests on a Next item. It is applied only when the person
+/// taps it (`ai_next_apply`), never by the Reflection itself.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Proposal {
+    /// One to three new Tasks.
+    NewTasks {
+        /// The Tasks.
+        tasks: Vec<ProposedTask>,
+    },
+    /// One change to a Task of the input.
+    ChangeTask {
+        /// The Task.
+        task_id: String,
+        /// What to do to it.
+        change: TaskChange,
+    },
+    /// Marks a Task of the input done.
+    Done {
+        /// The Task.
+        task_id: String,
+    },
+    /// A question to write about; the screen opens a Reply with it. Applying writes nothing.
+    JournalPrompt {
+        /// The question.
+        text: String,
+    },
+}
+
+/// What was done with a Next item.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum HandledAction {
+    /// The Reflection's Proposal was applied.
+    Proposal,
+    /// The Task was marked done.
+    Done,
+    /// The Task was given another Due date.
+    Reschedule,
+    /// The Task was marked Won't do.
+    WontDo,
+    /// A Task was made from it with Quick add.
+    MakeTask,
+    /// The person said it was already done.
+    AlreadyDone,
+    /// An Entry answers it.
+    Reply,
+    /// A Conversation was started from it.
+    Ask,
+}
+
+impl HandledAction {
+    /// The word it is stored as.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Proposal => "proposal",
+            Self::Done => "done",
+            Self::Reschedule => "reschedule",
+            Self::WontDo => "wont_do",
+            Self::MakeTask => "make_task",
+            Self::AlreadyDone => "already_done",
+            Self::Reply => "reply",
+            Self::Ask => "ask",
+        }
+    }
+
+    /// Reads a stored word.
+    pub fn parse(word: &str) -> Option<Self> {
+        Some(match word {
+            "proposal" => Self::Proposal,
+            "done" => Self::Done,
+            "reschedule" => Self::Reschedule,
+            "wont_do" => Self::WontDo,
+            "make_task" => Self::MakeTask,
+            "already_done" => Self::AlreadyDone,
+            "reply" => Self::Reply,
+            "ask" => Self::Ask,
+            _ => return None,
+        })
+    }
+}
+
+/// What a handling points at: the Task that was made, the Entry that replies, the Conversation.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct HandledTarget {
+    /// `task`, `entry` or `conversation`.
+    pub kind: String,
+    /// Its id.
+    pub id: String,
+}
+
+/// A Next item the person acted on. Not part of the Reflection: it is read from the synced
+/// handling row and put on the item when the Reflection is read.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct Handled {
+    /// What was done.
+    pub action: HandledAction,
+    /// What it points at, when it points at something.
+    #[serde(default)]
+    pub target: Option<HandledTarget>,
+    /// The day it was handled, `YYYY-MM-DD`.
+    pub on: String,
+}
+
 /// One thing in a Reflection's Next. Its `key` is stable across Reflections, so a dismissal
 /// outlives the Reflection being made again.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -486,6 +626,14 @@ pub struct NextItem {
     /// from. Absent on Reflections made before it existed, and on what is not carried over.
     #[serde(default)]
     pub since: Option<String>,
+    /// A change the Reflection suggests for this item, applied only by the person's tap. Kept in
+    /// the Reflection, so it syncs with it.
+    #[serde(default)]
+    pub proposal: Option<Proposal>,
+    /// What the person did with this item, when they did something. Never stored in the
+    /// Reflection: filled in when it is read.
+    #[serde(default)]
+    pub handled: Option<Handled>,
 }
 
 /// A kept account of one finished Day, Week or Month.

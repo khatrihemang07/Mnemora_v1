@@ -20,6 +20,49 @@ pub fn task(conn: &Connection, id: &str) -> AppResult<Task> {
     Ok(repo::get(conn, id)?.ok_or(TodoError::TaskNotFound)?)
 }
 
+/// The id of the live List called `name` (case and accents ignored), or none for the Inbox or a
+/// name no List has.
+pub fn list_named(conn: &Connection, name: &str) -> AppResult<Option<String>> {
+    if name.trim().eq_ignore_ascii_case("inbox") {
+        return Ok(None);
+    }
+    Ok(list_repo::all(conn)?
+        .into_iter()
+        .find(|l| crate::list::name_key(&l.name) == crate::list::name_key(name))
+        .map(|l| l.id))
+}
+
+/// Gives a Task another Due date, keeping its time and its Repeat.
+pub fn reschedule_to(
+    conn: &mut Connection,
+    id: &str,
+    date: &str,
+    local: &LocalNow,
+) -> AppResult<Task> {
+    let before = task(conn, id)?;
+    let rule = rule_of(&before)?.map(crate::recurrence::Rule::to_wire);
+    crate::schedule::set_when(
+        conn,
+        id,
+        Some(date),
+        before.due_time.as_deref(),
+        rule.as_ref(),
+        local,
+    )
+}
+
+/// Adds a Checklist step to the end of a Task's notes, as the sheet's add-step does.
+pub fn add_checklist_step(
+    conn: &mut Connection,
+    id: &str,
+    step: &str,
+    session_id: &str,
+) -> AppResult<Task> {
+    let before = task(conn, id)?;
+    let notes = crate::steps::add_step(&before.notes, step);
+    update_task(conn, id, &before.title, &notes, session_id)
+}
+
 /// Replaces a Task's title and notes: the Task sheet's autosave. Every save of one opening of the
 /// sheet carries the same `session_id`, so the change log keeps one record for all of them. The
 /// same text changes and records nothing.

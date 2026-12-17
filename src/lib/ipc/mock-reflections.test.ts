@@ -221,14 +221,16 @@ describe('the Reflections page in the mock', () => {
     ).not.toBeNull();
   });
 
-  it('reflects on a period under way without keeping it, and has no Next', async () => {
+  it('reflects on a period under way without keeping it, with a Next that has Proposals', async () => {
     const { mock } = setup();
     const so = (await mock.handle('ai_reflection_so_far', {
       kind: 'week',
       startDate: '2026-12-14',
       local,
     })) as Reflection;
-    expect(so.next).toEqual([]);
+    expect(so.next.length).toBeGreaterThan(0);
+    expect(so.next.every((i) => typeof i.key === 'string' && i.key !== '')).toBe(true);
+    expect(so.next.some((i) => i.proposal != null)).toBe(true);
     expect(so.verdict).toMatch(/^So far/);
     expect(mock.handle('ai_reflection_get', { kind: 'week', startDate: '2026-12-14' })).toBeNull();
     await expect(
@@ -302,5 +304,112 @@ describe('the Reflections page in the mock', () => {
     expect(
       mock.handle('ai_reflection_get', { kind: 'day', startDate: '2026-10-21' }),
     ).not.toBeNull();
+  });
+
+  describe('Proposals and handled Next items', () => {
+    type Item = {
+      key: string;
+      kind: string;
+      proposal?: { kind: string } | null;
+      handled?: unknown;
+    };
+    const items = (mock: ReturnType<typeof setup>['mock']) =>
+      (mock.handle('ai_reflection_next', { today: '2026-12-16' }) as { items: Item[] }).items;
+    const apply = (mock: ReturnType<typeof setup>['mock'], key: string) =>
+      mock.handle('ai_next_apply', {
+        key,
+        reflection: { kind: 'day', start_date: '2026-12-15', so_far_at: null, proposal: null },
+        local: { today: '2026-12-16', now: '10:00', offset_min: 0 },
+      }) as { summary: string; target: { kind: string; id: string } | null; task_ids: string[] };
+
+    it('has a Proposal of each kind on the sample Next', () => {
+      const { mock } = setup();
+      const kinds = items(mock).map((i) => i.proposal?.kind);
+      expect(new Set(kinds.filter(Boolean))).toEqual(
+        new Set(['new_tasks', 'change_task', 'done', 'journal_prompt']),
+      );
+    });
+
+    it('applies a Proposal and says what it did, and a journal prompt writes nothing', () => {
+      const { mock } = setup();
+      const by = (kind: string) => items(mock).find((i) => i.proposal?.kind === kind) as Item;
+      const made = apply(mock, by('new_tasks').key);
+      expect(made.summary).toBe('Made a Task');
+      expect(made.task_ids).toHaveLength(1);
+      expect(made.target).toEqual({ kind: 'task', id: made.task_ids[0] });
+      expect(apply(mock, by('done').key)).toMatchObject({ summary: 'Marked done' });
+      expect(apply(mock, by('change_task').key).summary).toMatch(/Rescheduled|Added a step/);
+      expect(apply(mock, by('journal_prompt').key)).toMatchObject({ task_ids: [], target: null });
+    });
+
+    it('refuses an item with no Proposal, a bad So far one and a bad time', () => {
+      const { mock } = setup();
+      const plain = items(mock).find((i) => !i.proposal) as Item;
+      expect(() => apply(mock, plain.key)).toThrow(/no Proposal/);
+      const so = (proposal: unknown, soFarAt = '14:20') =>
+        mock.handle('ai_next_apply', {
+          key: 'x',
+          reflection: { kind: 'week', start_date: '2026-12-14', so_far_at: soFarAt, proposal },
+          local: { today: '2026-12-16', now: '10:00', offset_min: 0 },
+        });
+      expect(so({ kind: 'done', task_id: 't1' })).toMatchObject({ summary: 'Marked done' });
+      expect(() => so({ kind: 'done', task_id: ' ' })).toThrow();
+      expect(() =>
+        so({ kind: 'change_task', task_id: 't', change: { kind: 'reschedule', date: 'soon' } }),
+      ).toThrow();
+      expect(() => so({ kind: 'done', task_id: 't1' }, '2pm')).toThrow(/time of day/);
+    });
+
+    it('marks an item handled: it stays with what was done, on any Reflection, until taken back', () => {
+      const { mock } = setup();
+      const key = (items(mock).find((i) => i.kind === 'intention') as Item).key;
+      mock.handle('ai_next_handle', {
+        key,
+        today: '2026-12-16',
+        action: 'make_task',
+        target: { kind: 'task', id: 'made-1' },
+      });
+      const shown = items(mock).find((i) => i.key === key);
+      expect(shown?.handled).toEqual({
+        action: 'make_task',
+        target: { kind: 'task', id: 'made-1' },
+        on: '2026-12-16',
+      });
+      const kept = mock.handle('ai_reflection_get', {
+        kind: 'day',
+        startDate: '2026-12-15',
+      }) as Reflection;
+      expect(kept.next.find((i) => i.key === key)?.handled).toMatchObject({ action: 'make_task' });
+      // An older Reflection takes it too: the key is the same.
+      const older = mock.handle('ai_reflection_get', {
+        kind: 'day',
+        startDate: '2026-12-14',
+      }) as Reflection;
+      expect(older.next.find((i) => i.key === key)?.handled).toMatchObject({ action: 'make_task' });
+      // The other items are untouched, and dismissing replaces handling.
+      expect(items(mock).filter((i) => i.handled)).toHaveLength(1);
+      mock.handle('ai_next_dismiss', { key, today: '2026-12-16' });
+      expect(items(mock).map((i) => i.key)).not.toContain(key);
+      mock.handle('ai_next_handle', {
+        key,
+        today: '2026-12-16',
+        action: 'already_done',
+        target: null,
+      });
+      expect(items(mock).find((i) => i.key === key)?.handled).toMatchObject({
+        action: 'already_done',
+      });
+      mock.handle('ai_next_unhandle', { key });
+      expect(items(mock).find((i) => i.key === key)?.handled).toBeNull();
+      expect(() => mock.handle('ai_next_unhandle', { key })).toThrow();
+      expect(() =>
+        mock.handle('ai_next_handle', {
+          key: ' ',
+          today: '2026-12-16',
+          action: 'done',
+          target: null,
+        }),
+      ).toThrow();
+    });
   });
 });
