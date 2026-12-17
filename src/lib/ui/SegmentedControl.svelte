@@ -10,6 +10,9 @@
   An option may carry a `count` (a small number after the label, red with `alert`), `attrs` (extra
   attributes on its button, e.g. a drag-target marker) and `lit` (a hue token: an inset ring in it, for a
   segment that is the current drop target). `value` may be null: no segment is lit.
+  With `slide` the lit segment's pill is one element that glides to the new segment (transform and
+  size over `--dur`, so instant under reduced motion) instead of each segment drawing its own; the
+  first placement and a resize never animate.
 -->
 <script lang="ts" generics="T extends string">
   import { ToggleGroup } from 'bits-ui';
@@ -33,10 +36,41 @@
     twoRows?: boolean;
     /** Lets a long label wrap onto more lines instead of being cut short. */
     wrap?: boolean;
+    /** The lit pill glides between segments. */
+    slide?: boolean;
   }
-  let { value, options, label, onchange, twoRows = false, wrap = false }: Props = $props();
+  let { value, options, label, onchange, twoRows = false, wrap = false, slide = false }: Props = $props();
   const gridWhenNarrow = $derived(options.length > 3);
   const twoByTwo = $derived(twoRows && gridWhenNarrow);
+
+  let group = $state<HTMLElement | null>(null);
+  /** Where the lit segment is inside the group; null with none lit. */
+  let pill = $state<{ x: number; y: number; w: number; h: number } | null>(null);
+  /** Set once the pill has its first place, so that placement is not animated. */
+  let placed = $state(false);
+
+  function place() {
+    const on = group?.querySelector<HTMLElement>('[data-state="on"]');
+    pill = on ? { x: on.offsetLeft, y: on.offsetTop, w: on.offsetWidth, h: on.offsetHeight } : null;
+  }
+  $effect(() => {
+    if (!slide || !group) return;
+    void value;
+    void options;
+    place();
+    const ro = new ResizeObserver(() => {
+      const was = placed;
+      placed = false;
+      place();
+      if (was) requestAnimationFrame(() => (placed = true));
+    });
+    ro.observe(group);
+    const frame = requestAnimationFrame(() => (placed = true));
+    return () => {
+      cancelAnimationFrame(frame);
+      ro.disconnect();
+    };
+  });
 </script>
 
 <div class="min-w-0 max-[719.98px]:@container">
@@ -44,18 +78,29 @@
     type="single"
     bind:value={() => value ?? '', (v) => v && onchange(v as T)}
     aria-label={label}
-    class="grid gap-0.5 rounded-sm bg-surface-2 p-0.5
+    bind:ref={group}
+    class="grid gap-0.5 rounded-sm bg-surface-2 p-0.5 {slide ? 'relative' : ''}
       {twoByTwo ? 'grid-cols-2' : 'auto-cols-fr grid-flow-col'}
       {gridWhenNarrow && !twoByTwo ? '@max-[360px]:grid-flow-row @max-[360px]:grid-cols-2' : ''}"
   >
+    {#if slide && pill}
+      <span
+        aria-hidden="true"
+        class="pointer-events-none absolute top-0 left-0 rounded-sm bg-surface shadow-card
+          {placed ? 'transition-[transform,width,height] duration-(--dur) ease-out' : ''}"
+        style:width="{pill.w}px"
+        style:height="{pill.h}px"
+        style:transform="translate3d({pill.x}px,{pill.y}px,0)"
+      ></span>
+    {/if}
     {#each options as o (o.value)}
       <ToggleGroup.Item
         value={o.value}
         {...o.attrs}
         style={o.lit ? `--lit-hue: var(${o.lit})` : undefined}
-        class="inline-flex min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-sm px-2.5 text-sm font-medium text-muted select-none
+        class="{slide ? 'relative' : ''} inline-flex min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-sm px-2.5 text-sm font-medium text-muted select-none
           transition-[background-color,color,box-shadow] duration-(--dur) ease-out hover:text-ink
-          data-[state=on]:bg-surface data-[state=on]:text-ink data-[state=on]:shadow-card
+          data-[state=on]:text-ink {slide ? '' : 'data-[state=on]:bg-surface data-[state=on]:shadow-card'}
           {o.lit ? 'bg-hover shadow-[inset_0_0_0_1.5px_var(--lit-hue)]!' : ''}
           {wrap ? 'h-auto min-h-[max(1.75rem,calc(var(--row)-8px))] py-1 text-center text-balance' : 'h-[max(1.75rem,calc(var(--row)-8px))] whitespace-nowrap'}"
       >

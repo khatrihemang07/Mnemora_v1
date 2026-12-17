@@ -1,7 +1,7 @@
 <!--
   Toaster: the single toast host (N5-A). Bottom-right, one toast at a time (a new one replaces it, same-kind Undo toasts merge: see toast.ts), one line with an ellipsis, pauses on hover.
   Lifetimes come from toast.ts: 5s with a button or an error, 2s for a plain confirmation.
-  On the phone it sits above the tab bar (above the AI composer too, when one is shown), and moves to the top of the screen while a bottom sheet is
+  On the phone it sits above the tab bar (above Todo's View bar and + button, or the AI composer, when one is shown), and moves to the top of the screen while a bottom sheet is
   open: the sheet covers the bottom, and a toast there would sit on its content (a picker's summary
   line, a comment box). The top is the scrim, which the toast and its Undo can use freely.
   On the phone a toast swipes away sideways or towards its own edge (down at the bottom, up at the top); a tap on it neither pauses nor extends it. A swipe ends the Undo group as a timeout does (toast.ts).
@@ -9,12 +9,19 @@
 <script lang="ts">
   import { Toaster } from 'svelte-sonner';
   import { viewport } from '../viewport.svelte';
-  import { openSheets, phoneBottom, phoneFab } from './sheet-open.svelte';
+  import { openSheets, phoneBottom, phoneFab, phoneViewBar } from './sheet-open.svelte';
   import { MINOR_MS, toastSwipeDirections } from './toast';
+
+  /** Todo's View bar, in pixels (`h-14`), between the tab bar and the + button. */
+  const VIEW_BAR = 56;
 
   const atTop = $derived(viewport.isPhone && openSheets.count > 0);
   /** How far up from the bottom a phone's toasts sit: above a page's own bottom when it has one. */
-  const lift = $derived(phoneBottom.px > 0 ? phoneBottom.px : phoneFab.shown ? 144 : 72);
+  const lift = $derived(
+    phoneBottom.px > 0
+      ? phoneBottom.px
+      : 72 + (phoneViewBar.shown ? VIEW_BAR : 0) + (phoneFab.shown ? 72 : 0),
+  );
 
   // A tap on a phone is followed by emulated mouse events, and sonner pauses a toast for as long as
   // it thinks a mouse hovers it: that would hold the toast up for good. Swallow them before sonner
