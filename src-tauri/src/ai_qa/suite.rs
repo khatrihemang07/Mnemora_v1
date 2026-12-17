@@ -6,9 +6,13 @@
 use serde::Deserialize;
 
 use super::questions::BUILT_IN_QUESTIONS;
+use super::writes::WritesSpec;
 
 /// The understanding suite: questions, rubrics and how often each is asked.
 const UNDERSTANDING: &str = include_str!("../fixtures/understanding_suite.json");
+
+/// The writes suite: asks that may change Entries and Tasks, each graded on the database after its Run.
+const WRITES: &str = include_str!("../fixtures/writes_suite.json");
 
 /// Which suite a run asks (`--suite`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -18,6 +22,9 @@ pub enum SuiteKind {
     Default,
     /// The understanding suite, over the life fixture.
     Understanding,
+    /// The writes suite, over the life fixture: each ask runs on its own fresh copy and is graded
+    /// on what it changed.
+    Writes,
 }
 
 impl SuiteKind {
@@ -26,8 +33,9 @@ impl SuiteKind {
         match name {
             "default" => Ok(Self::Default),
             "understanding" => Ok(Self::Understanding),
+            "writes" => Ok(Self::Writes),
             other => Err(format!(
-                "--suite takes default or understanding, not {other}"
+                "--suite takes default, understanding or writes, not {other}"
             )),
         }
     }
@@ -57,6 +65,8 @@ pub struct Planned {
     pub repeats: usize,
     /// The rubric, when the suite has one.
     pub rubric: Option<Rubric>,
+    /// What to set up before the Run and how to grade the database after it, for the writes suite.
+    pub writes: Option<WritesSpec>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -66,6 +76,10 @@ struct Item {
     question: String,
     must: Vec<String>,
     must_not: Vec<String>,
+    #[serde(default)]
+    setup: Vec<super::writes::SetupEntry>,
+    #[serde(default)]
+    checks: Vec<super::writes::Check>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -88,6 +102,7 @@ impl Suite {
                 BUILT_IN_QUESTIONS.iter().map(|q| (*q).to_owned()).collect(),
             )),
             SuiteKind::Understanding => Self::parse(UNDERSTANDING),
+            SuiteKind::Writes => Self::parse_writes(WRITES),
         }
     }
 
@@ -103,6 +118,7 @@ impl Suite {
                     repeat: 1,
                     repeats: 1,
                     rubric: None,
+                    writes: None,
                 })
                 .collect(),
         }
@@ -110,6 +126,15 @@ impl Suite {
 
     /// A suite from its JSON: `{"repeats": n, "questions": [{id, kind, question, must, must_not}]}`.
     pub fn parse(text: &str) -> Result<Self, String> {
+        Self::parse_with(text, false)
+    }
+
+    /// A writes suite from its JSON: the same shape, and each question's `setup` and `checks` are kept.
+    pub fn parse_writes(text: &str) -> Result<Self, String> {
+        Self::parse_with(text, true)
+    }
+
+    fn parse_with(text: &str, writes: bool) -> Result<Self, String> {
         let file: File = serde_json::from_str(text)
             .map_err(|e| format!("the suite file is not a suite: {e}"))?;
         if file.questions.is_empty() {
@@ -124,6 +149,10 @@ impl Suite {
                 must: item.must,
                 must_not: item.must_not,
             };
+            let spec = writes.then(|| WritesSpec {
+                setup: item.setup.clone(),
+                checks: item.checks.clone(),
+            });
             for repeat in 1..=file.repeats {
                 plans.push(Planned {
                     id: item.id.clone(),
@@ -132,6 +161,7 @@ impl Suite {
                     repeat,
                     repeats: file.repeats,
                     rubric: Some(rubric.clone()),
+                    writes: spec.clone(),
                 });
             }
         }

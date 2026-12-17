@@ -646,7 +646,7 @@ fn the_suite_flag_names_a_suite_defaults_the_variant_to_after_and_refuses_a_ques
 
     assert_eq!(
         ai_qa::parse_args(["--suite", "bogus"].map(str::to_owned)).unwrap_err(),
-        "--suite takes default or understanding, not bogus"
+        "--suite takes default, understanding or writes, not bogus"
     );
     assert!(
         ai_qa::parse_args(["--suite", "understanding", "--questions", "q.json"].map(str::to_owned))
@@ -698,4 +698,19 @@ fn an_answer_without_a_plan_has_no_rubric_and_no_answer_file() {
     let markdown = ai_qa::answer_markdown(Variant::After, &setup_for_tests(), 1, &answer);
     assert!(!markdown.contains("Must mention"), "{markdown}");
     assert!(!markdown.contains("Repeat"), "{markdown}");
+}
+
+#[test]
+fn the_writes_suite_is_eleven_asks_twice_each_with_checks_and_a_rubric() {
+    let suite = ai_qa::Suite::of(ai_qa::SuiteKind::Writes).unwrap();
+    let plans = suite.plans();
+    assert_eq!(plans.len(), 22);
+    assert!(
+        plans.iter().all(|plan| plan.rubric.is_some()
+            && plan.writes.as_ref().is_some_and(|w| !w.checks.is_empty()))
+    );
+    let args =
+        ai_qa::parse_args(["--out", "/tmp/o", "--suite", "writes"].map(str::to_owned)).unwrap();
+    assert_eq!(args.suite, ai_qa::SuiteKind::Writes);
+    assert_eq!(args.variants, [Variant::After]);
 }

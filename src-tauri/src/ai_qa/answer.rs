@@ -59,6 +59,8 @@ pub struct Answer {
     pub first_request: Option<Request>,
     /// Which suite question this answers, with its rubric, when the suite has one.
     pub plan: Option<Planned>,
+    /// What the Run changed and how the checks graded it, for a writes-suite ask.
+    pub writes: Option<super::writes::WritesResult>,
 }
 
 impl Answer {
@@ -76,6 +78,7 @@ impl Answer {
             first_step_calls: 0,
             retried: false,
             plan: None,
+            writes: None,
         }
     }
 }
@@ -161,6 +164,7 @@ pub fn answer(
         first_step_calls,
         retried,
         plan: None,
+        writes: None,
     }
 }
 

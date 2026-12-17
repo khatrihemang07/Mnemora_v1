@@ -10,6 +10,7 @@ use super::answer::{Answer, CallLine};
 use super::dump::dump_request;
 use super::knobs::{Off, Variant};
 use super::suite::Rubric;
+use super::writes::WritesResult;
 
 /// The side-by-side summary's file name, in `--out`.
 const SIDE_BY_SIDE: &str = "qa-side-by-side.md";
@@ -134,6 +135,9 @@ fn answer_section(number: usize, answer: &Answer) -> String {
         }
         out.push('\n');
     }
+    if let Some(result) = &answer.writes {
+        out.push_str(&writes_block(result));
+    }
     let _ = writeln!(out, "Answer:\n");
     let _ = writeln!(out, "{}\n", answer_or_none(answer));
     if let Some(rubric) = answer.plan.as_ref().and_then(|plan| plan.rubric.as_ref()) {
@@ -144,6 +148,71 @@ fn answer_section(number: usize, answer: &Answer) -> String {
             out,
             "### First request of this Run (no Tool call on its first Step)\n\n{}",
             dump_request(request)
+        );
+    }
+    out
+}
+
+/// What a writes-suite Run changed and how each check held.
+fn writes_block(result: &WritesResult) -> String {
+    let mut out = String::new();
+    let _ = writeln!(
+        out,
+        "Changes marked as the AI's ({}):\n",
+        result.ai_log.len()
+    );
+    for line in &result.ai_log {
+        let _ = writeln!(out, "- {line}");
+    }
+    if !result.other_log.is_empty() {
+        let _ = writeln!(out, "\nChange-log rows with another source:\n");
+        for line in &result.other_log {
+            let _ = writeln!(out, "- {line}");
+        }
+    }
+    let _ = writeln!(out, "\nTasks and Entries that differ afterwards:\n");
+    if result.diff.is_empty() {
+        let _ = writeln!(out, "- none");
+    }
+    for line in &result.diff {
+        let _ = writeln!(out, "- {line}");
+    }
+    let verdict = if result.passed() { "PASS" } else { "FAIL" };
+    let _ = writeln!(out, "\nAutomatic checks: {verdict}\n");
+    for (text, held) in &result.checks {
+        let _ = writeln!(out, "- {} {text}", if *held { "ok  " } else { "FAIL" });
+    }
+    out.push('\n');
+    out
+}
+
+/// A table of the writes-suite asks and whether each one's checks held, one row per Run.
+fn writes_summary(answers: &[Answer]) -> String {
+    let mut out = String::from(
+        "# Writes suite: automatic checks\n\n| Ask | Repeat | Result | AI changes | Failed checks |\n|---|---|---|---|---|\n",
+    );
+    for answer in answers {
+        let (Some(plan), Some(result)) = (&answer.plan, &answer.writes) else {
+            continue;
+        };
+        let failed: Vec<&str> = result
+            .checks
+            .iter()
+            .filter(|(_, held)| !held)
+            .map(|(text, _)| text.as_str())
+            .collect();
+        let _ = writeln!(
+            out,
+            "| {} | {} | {} | {} | {} |",
+            plan.id,
+            plan.repeat,
+            if result.passed() { "pass" } else { "FAIL" },
+            result.ai_log.len(),
+            if failed.is_empty() {
+                "-".to_owned()
+            } else {
+                failed.join("; ")
+            }
         );
     }
     out
@@ -283,6 +352,12 @@ pub fn write_reports(
         .map_err(|e| format!("{}: {e}", path.display()))?;
         lines.push(format!("Wrote {}", path.display()));
         lines.extend(write_answer_files(out, setup, *variant, answers)?);
+        if answers.iter().any(|answer| answer.writes.is_some()) {
+            let path = out.join(format!("writes-summary-{}.md", variant.label()));
+            std::fs::write(&path, writes_summary(answers))
+                .map_err(|e| format!("{}: {e}", path.display()))?;
+            lines.push(format!("Wrote {}", path.display()));
+        }
     }
     if let [(_, before), (_, after)] = per_variant {
         let path = out.join(SIDE_BY_SIDE);

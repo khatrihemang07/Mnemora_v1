@@ -300,6 +300,13 @@ fn reflection_md(title: &str, new: &mnemora_ai::NewReflection, seconds: u64) -> 
                 item.since.as_deref().unwrap_or("-"),
                 item.source_id.as_deref().unwrap_or("-")
             );
+            if let Some(proposal) = &item.proposal {
+                let _ = writeln!(
+                    text,
+                    "  - proposal: {}",
+                    serde_json::to_string(proposal).unwrap_or_default()
+                );
+            }
         }
         text.push('\n');
     }
