@@ -10,8 +10,8 @@ import { notifyError } from '../../lib/ui/toast';
 import { aiKeys } from './queries';
 
 /**
- * Runs a Backlog command and keeps what shows it current: the list takes the answer, the status
- * (whose line counts the Backlog) is fetched again. A failure is a toast; nothing else changes.
+ * Runs a Backlog command and keeps what shows it current: the list takes the answer; the status
+ * (whose line counts the Backlog) follows the Reflections event every command raises. A failure is a toast; nothing else changes.
  */
 async function run(
   command: () => ReturnType<typeof commands.aiReflectionBacklogClear>,
@@ -19,7 +19,6 @@ async function run(
 ): Promise<boolean> {
   try {
     queryClient.setQueryData(aiKeys.backlog, await unwrap(command()));
-    void queryClient.invalidateQueries({ queryKey: aiKeys.reflectionStatus });
     return true;
   } catch (error) {
     notifyError(error instanceof Error ? error.message : failure);

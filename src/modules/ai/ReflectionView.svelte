@@ -44,6 +44,7 @@
     STALE_LINE,
     updatedLabel,
   } from './reflection-text';
+  import { refreshReflections } from './reflections-events';
   import { useLocalContext } from './reflections-local.svelte';
   import Sources from './Sources.svelte';
 
@@ -102,7 +103,7 @@
     try {
       const made = await unwrap(commands.aiReflectionMake(kind, start, local.context()));
       queryClient.setQueryData(aiKeys.reflection(kind, start), made);
-      void queryClient.invalidateQueries({ queryKey: aiKeys.reflections });
+      void refreshReflections(queryClient);
     } catch (failure) {
       if (busy === mine) {
         problem = failure instanceof Error ? failure.message : 'Could not make the Reflection.';

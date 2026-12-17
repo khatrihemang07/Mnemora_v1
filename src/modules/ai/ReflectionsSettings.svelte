@@ -19,6 +19,7 @@
   import { notifyError } from '../../lib/ui/toast';
   import type { Choice } from './choice';
   import ModelPicker from './ModelPicker.svelte';
+  import { refreshReflections } from './reflections-events';
   import { aiKeys, reflectionSettingsOptions, reflectionStatusOptions } from './queries';
   import { settingsStatus } from './reflection-text';
   import { useLocalContext } from './reflections-local.svelte';
@@ -77,7 +78,7 @@
     try {
       const saved = await unwrap(commands.aiReflectionsSettingsSet(request));
       queryClient.setQueryData(aiKeys.reflectionSettings, saved);
-      void queryClient.invalidateQueries({ queryKey: aiKeys.reflections });
+      void refreshReflections(queryClient);
     } catch (failure) {
       notifyError(failure instanceof Error ? failure.message : 'Could not save the Reflections settings.');
     }

@@ -415,7 +415,12 @@ export function createReflectionsMock({
       announce();
       await pause();
       const isTarget = n === steps.length - 1;
-      if (isTarget && !keepTarget) break;
+      if (isTarget && !keepTarget) {
+        // Nothing is kept for the target: the status goes back to idle, as Rust's final announce does.
+        making = null;
+        announce();
+        break;
+      }
       const before = store.get(idOf(step.kind, step.start));
       const at = now();
       last = make(step.kind, step.start, at, before?.first_made_at);

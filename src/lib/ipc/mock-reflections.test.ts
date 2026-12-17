@@ -253,6 +253,12 @@ describe('the Reflections page in the mock', () => {
     ).rejects.toMatchObject({ code: 'validation' });
   });
 
+  it('goes back to idle after a So far, the last event saying so', async () => {
+    const { mock, events } = setup();
+    await mock.handle('ai_reflection_so_far', { kind: 'week', startDate: '2026-12-14', local });
+    expect(events.at(-1)?.status.state).toBe('idle');
+  });
+
   it('makes the Backlog oldest first, removes quiet periods silently and counts the run', async () => {
     const { mock, events } = setup();
     add(mock, ['2026-10-22', '2026-10-20', '2026-10-21']);

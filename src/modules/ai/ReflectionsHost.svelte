@@ -8,7 +8,7 @@
   import { commands, events } from '../../lib/ipc/bindings';
   import { queryClient } from '../../lib/ipc/query-client';
   import { unwrap } from '../../lib/ipc/unwrap';
-  import { aiKeys } from './queries';
+  import { applyReflectionsEvent } from './reflections-events';
   import { useLocalContext } from './reflections-local.svelte';
 
   const local = useLocalContext();
@@ -26,12 +26,7 @@
     let stop: (() => void) | undefined;
     let disposed = false;
     void events.aiReflectionsEvent
-      .listen(({ payload }) => {
-        queryClient.setQueryData(aiKeys.reflectionStatus, payload.status);
-        // A made Reflection changes periods, marks and Next; any event may change the Backlog's rows.
-        if (payload.made !== null) void queryClient.invalidateQueries({ queryKey: aiKeys.reflections });
-        else void queryClient.invalidateQueries({ queryKey: aiKeys.backlog });
-      })
+      .listen(({ payload }) => applyReflectionsEvent(queryClient, payload))
       .then((unlisten) => {
         if (disposed) unlisten();
         else stop = unlisten;
