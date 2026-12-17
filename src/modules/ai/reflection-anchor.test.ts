@@ -51,8 +51,12 @@ describe('landing on a larger kind', () => {
   it('takes the period holding the anchor Day', () => {
     expect(landOn('day', '2026-12-09', 'week', base({ anchor: '2026-12-09' }))).toBe('2026-12-07');
     expect(landOn('day', '2026-12-09', 'month', base({ anchor: '2026-12-09' }))).toBe('2026-12-01');
+  });
+
+  it('a Week always goes to its owner Month, even when the anchor Day lies in the other month', () => {
+    // Week 30 Nov - 6 Dec belongs to December.
     expect(landOn('week', '2026-11-30', 'month', base({ anchor: '2026-11-30' }))).toBe(
-      '2026-11-01',
+      '2026-12-01',
     );
   });
 
@@ -77,6 +81,15 @@ describe('round trips do not drift', () => {
     for (const day of ['2026-11-30', '2026-12-01', '2026-12-09', '2026-10-31', '2026-11-01'])
       expect(trip(day)).toBe(day);
     expect(trip('2026-11-29', 'sun')).toBe('2026-11-29');
+  });
+
+  it('Day 30 Nov, Week, Month (December), Week, Day returns to 30 Nov through the anchor', () => {
+    const ctx = base({ anchor: '2026-11-30' });
+    const week = landOn('day', '2026-11-30', 'week', ctx);
+    const month = landOn('week', week, 'month', ctx);
+    expect(month).toBe('2026-12-01');
+    const weekAgain = landOn('month', month, 'week', ctx);
+    expect(landOn('week', weekAgain, 'day', ctx)).toBe('2026-11-30');
   });
 
   it('Month, Day, Month comes back to the Month', () => {

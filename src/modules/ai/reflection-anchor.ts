@@ -1,5 +1,5 @@
 import type { ReflectionKind } from '../../lib/ipc/bindings';
-import { carryPeriod, isFinished, periodEnd, periodStartOf } from './reflection-period';
+import { carryPeriod, isFinished, ownerMonth, periodEnd, periodStartOf } from './reflection-period';
 
 let remembered: string | null = null;
 
@@ -33,7 +33,7 @@ const SIZE: Record<ReflectionKind, number> = { day: 0, week: 1, month: 2 };
  * To a smaller kind: the anchor Day when it lies inside the period (a Week: the one holding it),
  * else the latest finished Day of the period with records or a Reflection, else the period's start
  * (`carryPeriod`). To a larger kind: the period holding the anchor Day when it lies inside the one
- * left, else the owner Month of a Week (`carryPeriod`).
+ * left (a Day's Week or Month), and from a Week always its owner Month (`carryPeriod`), even when the anchor Day lies in the other month.
  */
 export function landOn(
   from: ReflectionKind,
@@ -46,9 +46,16 @@ export function landOn(
   const anchor = from === 'day' ? start : ctx.anchor;
   const inside = anchor !== null && anchor >= start && anchor <= end ? anchor : null;
   if (SIZE[to] > SIZE[from]) {
-    return inside === null
+    // A Week always goes to its owner Month, so Month, Week, Month is stable.
+    return inside === null || from === 'week'
       ? carryPeriod(from, start, to, ctx.weekStart)
       : periodStartOf(to, inside, ctx.weekStart);
+  }
+  // A Month reached from the Week holding the anchor Day (which that Month owns, though the Day may
+  // lie in the neighbouring month) goes back to that Week.
+  if (from === 'month' && to === 'week' && inside === null && anchor !== null) {
+    const held = periodStartOf('week', anchor, ctx.weekStart);
+    if (ownerMonth(held) === start) return held;
   }
   const day = inside ?? latestWithRecords(start, end, ctx);
   if (day === null) return carryPeriod(from, start, to, ctx.weekStart);
