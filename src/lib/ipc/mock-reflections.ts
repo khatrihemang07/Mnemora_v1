@@ -491,8 +491,8 @@ export function createReflectionsMock({
           if (failBacklogAfter !== null && backlogMade >= failBacklogAfter) {
             failBacklogAfter = null;
             item.state = 'failed';
-            item.reason = 'The Provider could not be reached.';
-            backlogStopped = 'The Provider could not be reached.';
+            item.reason = 'The AI service rejected the key.';
+            backlogStopped = 'The AI service rejected the key.';
             announce();
             break;
           }

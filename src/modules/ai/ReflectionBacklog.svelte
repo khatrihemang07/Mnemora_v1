@@ -28,13 +28,16 @@
   import { backlogLine } from './reflection-text';
 
   const status = createQuery(() => reflectionStatusOptions);
-  const line = $derived(status.data ? backlogLine(status.data.backlog) : null);
+  // A Provider out of reach is waiting, not a failure: the loop goes on by itself.
+  const waitingFor = $derived(status.data?.state === 'waiting' ? status.data.provider_name : null);
+  const line = $derived(status.data ? backlogLine(status.data.backlog, waitingFor) : null);
 
   let open = $state(false);
   let box = $state<HTMLElement | null>(null);
   const list = createQuery(() => ({ ...backlogOptions, enabled: open }));
   const items = $derived(list.data?.items ?? []);
   const paused = $derived(list.data?.paused ?? status.data?.backlog.paused ?? false);
+  const stopped = $derived(list.data?.stopped ?? status.data?.backlog.stopped ?? null);
 
   // The list closes with the Backlog: nothing left to show.
   $effect(() => {
@@ -51,13 +54,20 @@
 </script>
 
 {#snippet actions()}
-  <div class="flex items-center justify-between gap-2 px-1 pt-1">
-    <Button variant="ghost" size="sm" disabled={items.length === 0} onclick={() => void clearBacklog()}>
+  <div class="flex items-center justify-between gap-2 px-1 pt-1 phone:px-4 phone:pt-2 phone:pb-3">
+    <Button
+      variant="ghost"
+      size="sm"
+      class="phone:h-11 phone:px-4 phone:text-sm"
+      disabled={items.length === 0}
+      onclick={() => void clearBacklog()}
+    >
       Clear
     </Button>
     <Button
       variant="secondary"
       size="sm"
+      class="phone:h-11 phone:px-5 phone:text-sm"
       onclick={() => void (paused ? resumeBacklog() : pauseBacklog())}
     >
       {paused ? 'Resume' : 'Pause'}
@@ -67,6 +77,9 @@
 
 {#snippet rows()}
   <div class="flex min-h-0 flex-col gap-2">
+    {#if stopped}
+      <p class="px-2 text-sm text-danger" data-testid="backlog-stopped">Stopped: {stopped}</p>
+    {/if}
     {#if items.length === 0}
       <p class="px-2 py-3 text-sm text-muted">Nothing is waiting.</p>
     {:else}
@@ -114,20 +127,25 @@
     {#if line}
       <p
         bind:this={box}
-        class="flex flex-wrap items-center justify-center gap-x-1.5 pb-2 text-sm text-muted"
+        class="flex items-center justify-center gap-x-1.5 pb-2 text-sm text-muted"
         role="status"
       >
-        {#if line.action === 'pause'}
+        {#if line.busy}
           <LoaderCircle class="size-3.5 shrink-0 motion-safe:animate-spin" aria-hidden="true" />
         {/if}
-        <span>{line.text}</span>
-        <span aria-hidden="true">·</span>
-        <TextLink class="font-semibold underline underline-offset-2" onclick={act}
+        <!-- One line on a phone: the short text gives way (truncates) before the buttons do. -->
+        <span class="min-w-0 truncate phone:hidden">{line.text}</span>
+        <span class="hidden min-w-0 truncate phone:inline">{line.short}</span>
+        <span aria-hidden="true" class="shrink-0">·</span>
+        <TextLink
+          class="shrink-0 font-semibold underline underline-offset-2 phone:-my-3 phone:py-3"
+          onclick={act}
           >{line.action === 'pause' ? 'Pause' : line.action === 'resume' ? 'Resume' : 'Try again'}</TextLink
         >
-        <span aria-hidden="true">·</span>
-        <TextLink class="font-semibold underline underline-offset-2" onclick={() => (open = true)}
-          >View</TextLink
+        <span aria-hidden="true" class="shrink-0">·</span>
+        <TextLink
+          class="shrink-0 font-semibold underline underline-offset-2 phone:-my-3 phone:py-3"
+          onclick={() => (open = true)}>View</TextLink
         >
       </p>
     {/if}

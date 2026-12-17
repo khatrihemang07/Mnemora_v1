@@ -188,25 +188,51 @@ export function olderDayName(date: string, today: string): string {
 /** A line of the page and what it offers to do. */
 export interface BacklogLine {
   text: string;
+  /** The same in few words, for a phone: it must fit on one line beside its buttons. */
+  short: string;
   /** The button beside the text: pause the loop, resume it, or try again after a stop. */
   action: 'pause' | 'resume' | 'retry';
+  /** Something is being made right now (the line shows a spinner). */
+  busy: boolean;
 }
 
 /**
- * The Backlog's status line: "Making 4 of 36 · Nov 2026", "Backlog paused · 32 waiting" or
- * "Made 9 of 36 · stopped: <reason>"; none when nothing is queued.
+ * The Backlog's status line: "Making 4 of 36 · Nov 2026", "Backlog paused · 32 waiting",
+ * "Backlog waiting for <Provider> · 32 waiting" (the Provider is out of reach; it goes on by
+ * itself) or "Made 9 of 36 · stopped: <reason>"; none when nothing is queued. `waitingFor` is the
+ * Provider the loop is waiting for, if it is.
  */
-export function backlogLine(backlog: BacklogStatus): BacklogLine | null {
+export function backlogLine(backlog: BacklogStatus, waitingFor: string | null): BacklogLine | null {
   const { waiting, making, failed, paused, stopped, made, total, current } = backlog;
-  if (stopped !== null)
-    return { text: `Made ${made} of ${total} · stopped: ${stopped}`, action: 'retry' };
-  if (failed > 0 && making === 0 && !paused) {
-    return { text: `Made ${made} of ${total} · ${failed} failed`, action: 'retry' };
+  if (stopped !== null) {
+    return {
+      text: `Made ${made} of ${total} · stopped: ${stopped}`,
+      short: `Stopped after ${made} of ${total}`,
+      action: 'retry',
+      busy: false,
+    };
   }
-  if (waiting + making === 0) return null;
-  if (paused) return { text: `Backlog paused · ${waiting + making} waiting`, action: 'resume' };
+  if (failed > 0 && making === 0 && !paused) {
+    const text = `Made ${made} of ${total} · ${failed} failed`;
+    return { text, short: text, action: 'retry', busy: false };
+  }
+  const queued = waiting + making;
+  if (queued === 0) return null;
+  if (paused) {
+    const text = `Backlog paused · ${queued} waiting`;
+    return { text, short: text, action: 'resume', busy: false };
+  }
+  if (waitingFor !== null) {
+    return {
+      text: `Backlog waiting for ${waitingFor} · ${queued} waiting`,
+      short: `Waiting for ${waitingFor} · ${queued}`,
+      action: 'pause',
+      busy: false,
+    };
+  }
   const where = current ? ` · ${periodLabel(current.kind, current.start_date)}` : '';
-  return { text: `Making ${Math.min(made + 1, total)} of ${total}${where}`, action: 'pause' };
+  const text = `Making ${Math.min(made + 1, total)} of ${total}${where}`;
+  return { text, short: text, action: 'pause', busy: true };
 }
 
 /**

@@ -261,9 +261,9 @@ describe('the Reflections page in the mock', () => {
     add(mock, ['2026-10-21', '2026-10-22', '2026-10-23']);
     await mock.controls.settle();
     const stopped = backlog(mock);
-    expect(stopped.stopped).toBe('The Provider could not be reached.');
+    expect(stopped.stopped).toBe('The AI service rejected the key.');
     expect(stopped.items.map((i) => i.state)).toEqual(['failed', 'waiting']);
-    expect(stopped.items[0]?.reason).toBe('The Provider could not be reached.');
+    expect(stopped.items[0]?.reason).toBe('The AI service rejected the key.');
     expect(events.at(-1)?.status.backlog).toMatchObject({ made: 1, total: 3 });
     mock.handle('ai_reflection_backlog_resume', {});
     await mock.controls.settle();

@@ -262,7 +262,7 @@ The AI's passing account of the Day, Week or Month still under way, made when th
 _Avoid_: Draft, preview, live Reflection
 
 **Backlog**:
-Older periods the person asked to have Reflections made for. They are made one at a time, after what is due, and wait on this device until they are made or cleared.
+Older periods the person asked to have Reflections made for. They are made one at a time, after what is due, and wait on this device until they are made or cleared. When the Provider cannot be reached the Backlog waits for it and goes on by itself; it stops, asking to be tried again, only when something will not mend by waiting.
 _Avoid_: Queue, backfill, catch-up
 
 **Next**:

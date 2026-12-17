@@ -418,6 +418,38 @@ fn a_provider_failure_stops_the_backlog_with_the_reason_and_resume_goes_on() {
 }
 
 #[test]
+fn an_unreachable_provider_leaves_the_backlog_waiting_and_it_goes_on_by_itself() {
+    for failure in [Failure::Unreachable, Failure::Interrupted, Failure::Timeout] {
+        let app = app();
+        let a = seed_entry(&app, "2026-10-05", "One.");
+        let b = seed_entry(&app, "2026-10-06", "Two.");
+        let provider = scripted(vec![
+            Reply::fail(failure),
+            // The Provider is back on the next round:
+            day_reply("One.", &a),
+            day_reply("Two.", &b),
+        ]);
+        start(&app, &provider);
+        backlog_add(&app, &[("day", "2026-10-05"), ("day", "2026-10-06")]);
+        try_now(&app);
+
+        let held = backlog(&app);
+        assert_eq!(held["stopped"], Value::Null, "{failure:?}: not a stop");
+        assert_eq!(held["failed"], 0, "{failure:?}: not a failure");
+        assert_eq!(held["waiting"], 2, "{failure:?}: both still wait");
+        assert_eq!(held["making"], 0);
+        let status: Value = app.invoke("ai_reflections_status", json!({})).unwrap();
+        assert_eq!(status["state"], "waiting", "{failure:?}");
+        assert_eq!(status["backlog"]["current"], Value::Null);
+        assert_eq!(provider.requests().len(), 1, "it did not go on to the next");
+
+        try_now(&app);
+        assert_eq!(backlog(&app)["items"], json!([]), "{failure:?}");
+        assert_ne!(get(&app, "day", "2026-10-06"), Value::Null);
+    }
+}
+
+#[test]
 fn pausing_persists_and_remove_and_clear_take_periods_out() {
     let app = app();
     let a = seed_entry(&app, "2026-10-05", "One.");

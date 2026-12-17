@@ -346,7 +346,12 @@ fn announce<R: Runtime>(app: &AppHandle<R>, made: Option<ReflectionMade>) {
 fn unreachable(failure: Failure) -> bool {
     matches!(
         failure,
-        Failure::Unreachable | Failure::Offline | Failure::Timeout | Failure::NoProvider
+        Failure::Unreachable
+            | Failure::Offline
+            | Failure::Timeout
+            | Failure::NoProvider
+            // A request cut off by the app going to the background: asked again, not a failure.
+            | Failure::Interrupted
     )
 }
 
@@ -367,7 +372,6 @@ fn trouble(failure: Failure) -> Trouble {
             | Failure::ModelUnavailable
             | Failure::ModelCannotUseTools
             | Failure::RateLimited
-            | Failure::Interrupted
     ) {
         Trouble::Everything(mnemora_ai::failure_message(failure))
     } else {
@@ -502,7 +506,7 @@ fn round<R: Runtime>(
             Step::Did => continue,
             Step::Nothing => {}
         }
-        match backlog_step(app, state, local, &tools, &mut tried) {
+        match backlog_step(app, state, local, &tools, &mut tried)? {
             Step::Did => {}
             Step::Nothing => return Ok(()),
         }
@@ -599,21 +603,22 @@ fn refer(period: &Period) -> PeriodRef {
     }
 }
 
-/// Makes the oldest period waiting in the Backlog, with its missing parts. A Provider that cannot
-/// answer stops the Backlog with the reason (what was made stays); a period that gave nothing to
-/// say is removed quietly.
+/// Makes the oldest period waiting in the Backlog, with its missing parts. A Provider out of reach
+/// leaves it waiting (the round ends Waiting and is tried again); a Provider or Model that is no
+/// good stops the Backlog with the reason (what was made stays); a period that gave nothing to say
+/// is removed quietly.
 fn backlog_step<R: Runtime>(
     app: &AppHandle<R>,
     state: &AppState,
     local: &LocalContext,
     tools: &Tools,
     tried: &mut HashSet<Period>,
-) -> Step {
+) -> Result<Step, Option<ReflectionState>> {
     let runtime = &state.ai.reflections;
     let item = {
         let conn = lock(&state.db);
         if !mnemora_ai::backlog_may_run(&conn).unwrap_or(false) {
-            return Step::Nothing;
+            return Ok(Step::Nothing);
         }
         let next = mnemora_ai::backlog_next(&conn, &|p| tried.contains(p));
         if let Ok(Some(item)) = next {
@@ -622,7 +627,7 @@ fn backlog_step<R: Runtime>(
             if mnemora_ai::backlog_list(&conn).is_ok_and(|b| b.items.is_empty()) {
                 lock(&runtime.memo).backlog_made = 0;
             }
-            return Step::Nothing;
+            return Ok(Step::Nothing);
         }
     };
     let finish = |item: &Period| {
@@ -652,11 +657,11 @@ fn backlog_step<R: Runtime>(
     let kept = mnemora_ai::get_reflection(&lock(&state.db), item.kind, &item.start);
     if kept.is_ok_and(|k| k.is_some()) {
         finish(&item);
-        return Step::Did;
+        return Ok(Step::Did);
     }
     let Some(_claim) = Making::claim(&runtime.making, &item) else {
         tried.insert(item);
-        return Step::Did;
+        return Ok(Step::Did);
     };
     let _ = mnemora_ai::backlog_mark(
         &lock(&state.db),
@@ -687,6 +692,20 @@ fn backlog_step<R: Runtime>(
     runtime.set_state(ReflectionState::Idle);
     match result {
         Ok(_) => finish(&item),
+        Err(Failed::Provider(failure)) if unreachable(failure) => {
+            // Not a failure: it waits as it was, and the round ends Waiting for the Provider.
+            let _ = mnemora_ai::backlog_mark(
+                &lock(&state.db),
+                item.kind,
+                &item.start,
+                mnemora_ai::BacklogState::Waiting,
+                None,
+            );
+            announce(app, None);
+            return Err(Some(ReflectionState::Waiting {
+                provider_name: tools.provider_name.clone(),
+            }));
+        }
         Err(Failed::Provider(failure)) => {
             let text = mnemora_ai::failure_message(failure);
             fail(&item, text);
@@ -709,7 +728,7 @@ fn backlog_step<R: Runtime>(
         }
     }
     announce(app, None);
-    Step::Did
+    Ok(Step::Did)
 }
 
 /// Makes `target` with the missing parts it is made from first (a Week's Days, a Month's Weeks and

@@ -357,7 +357,7 @@ describe('the Backlog line', () => {
   });
 
   it('says nothing when there is nothing queued', () => {
-    expect(backlogLine(backlog())).toBeNull();
+    expect(backlogLine(backlog(), null)).toBeNull();
   });
 
   it('counts the one being made, with its period and Pause', () => {
@@ -370,14 +370,22 @@ describe('the Backlog line', () => {
           total: 36,
           current: { kind: 'month', start_date: '2026-11-01' },
         }),
+        null,
       ),
-    ).toEqual({ text: 'Making 4 of 36 · November 2026', action: 'pause' });
+    ).toEqual({
+      text: 'Making 4 of 36 · November 2026',
+      short: 'Making 4 of 36 · November 2026',
+      action: 'pause',
+      busy: true,
+    });
   });
 
   it('says it is paused with what waits, and offers Resume', () => {
-    expect(backlogLine(backlog({ paused: true, waiting: 32, made: 4, total: 36 }))).toEqual({
+    expect(backlogLine(backlog({ paused: true, waiting: 32, made: 4, total: 36 }), null)).toEqual({
       text: 'Backlog paused · 32 waiting',
+      short: 'Backlog paused · 32 waiting',
       action: 'resume',
+      busy: false,
     });
   });
 
@@ -391,15 +399,38 @@ describe('the Backlog line', () => {
           made: 9,
           total: 36,
         }),
+        null,
       ),
     ).toEqual({
       text: 'Made 9 of 36 · stopped: The Provider is out of quota.',
+      short: 'Stopped after 9 of 36',
       action: 'retry',
+      busy: false,
     });
   });
 
   it('a pause outranks nothing: paused with nothing waiting shows nothing', () => {
-    expect(backlogLine(backlog({ paused: true }))).toBeNull();
+    expect(backlogLine(backlog({ paused: true }), null)).toBeNull();
+  });
+
+  it('waits for an unreachable Provider: no spinner, it goes on by itself', () => {
+    expect(
+      backlogLine(backlog({ waiting: 1, made: 0, total: 1 }), 'Local AI Wrapper'),
+    ).toEqual({
+      text: 'Backlog waiting for Local AI Wrapper · 1 waiting',
+      short: 'Waiting for Local AI Wrapper · 1',
+      action: 'pause',
+      busy: false,
+    });
+  });
+
+  it('a stop for a reason that will not mend itself outranks waiting; a pause too', () => {
+    expect(backlogLine(backlog({ stopped: 'Bad key.', waiting: 1, total: 1 }), 'X')?.action).toBe(
+      'retry',
+    );
+    expect(backlogLine(backlog({ paused: true, waiting: 1, total: 1 }), 'X')?.action).toBe(
+      'resume',
+    );
   });
 });
 
