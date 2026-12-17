@@ -356,8 +356,14 @@ pub(crate) fn tick<R: Runtime>(app: &AppHandle<R>) {
     runtime.set_problem(None);
     lock(&runtime.memo).backlog_waiting = false;
     let round = round(app, &state, &local);
+    // Waiting for the Provider with a Backlog behind it, whichever step met the missing Provider
+    // first (due work goes first, so the Backlog step may never have run).
+    let backlog_behind = matches!(round, Err(Some(ReflectionState::Waiting { .. })))
+        && mnemora_ai::backlog_list(&lock(&state.db))
+            .is_ok_and(|b| !b.paused && b.stopped.is_none() && b.waiting > 0);
     {
         let mut memo = lock(&runtime.memo);
+        memo.backlog_waiting |= backlog_behind;
         memo.state = Some(match &round {
             Err(Some(waiting)) => waiting.clone(),
             _ => ReflectionState::Idle,

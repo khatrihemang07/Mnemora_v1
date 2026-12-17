@@ -455,6 +455,34 @@ fn an_unreachable_provider_leaves_the_backlog_waiting_and_it_goes_on_by_itself()
 }
 
 #[test]
+fn a_backlog_behind_due_work_that_waits_for_the_provider_is_still_tried_again_soon() {
+    let app = app();
+    let due = seed_entry(&app, "2026-12-15", "Quiet day at home.");
+    let old = seed_entry(&app, "2026-10-05", "One.");
+    let provider = scripted(vec![
+        // Due work goes first and finds the Provider gone; the Backlog step never runs.
+        Reply::fail(Failure::Unreachable),
+        Reply::text(&[&reply("Quiet.", json!([]), &[&due])]),
+        day_reply("One.", &old),
+    ]);
+    start(&app, &provider);
+    backlog_add(&app, &[("day", "2026-10-05")]);
+    try_now(&app);
+
+    assert_eq!(provider.requests().len(), 1);
+    assert_eq!(backlog(&app)["waiting"], 1);
+    assert_eq!(
+        app.state().ai.reflections.retry(),
+        mnemora_ai::Retry::BacklogWaiting,
+        "a Backlog is waiting, whichever step met the missing Provider"
+    );
+
+    try_now(&app);
+    assert_eq!(backlog(&app)["items"], json!([]));
+    assert_eq!(app.state().ai.reflections.retry(), mnemora_ai::Retry::No);
+}
+
+#[test]
 fn pausing_persists_and_remove_and_clear_take_periods_out() {
     let app = app();
     let a = seed_entry(&app, "2026-10-05", "One.");
