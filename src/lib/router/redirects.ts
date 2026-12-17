@@ -22,7 +22,9 @@ function movedTab(pathname: string, search: string): RoutePath | null {
   const params = new URLSearchParams(search);
   if (params.get('tab') !== 'reflections') return null;
   const named = OLD_REFLECTION.exec(params.get('reflection') ?? '');
-  return (named ? `/ai/reflections?kind=${named[1]}&date=${named[2]}` : '/ai/reflections') as RoutePath;
+  return (
+    named ? `/ai/reflections?kind=${named[1]}&date=${named[2]}` : '/ai/reflections'
+  ) as RoutePath;
 }
 
 /** Where an address that moved now lives (its query kept), or `null` for one that did not move. */
