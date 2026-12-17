@@ -79,6 +79,31 @@ export function periodStartOf(
   return addDays(date, -back);
 }
 
+/** The Month that owns the Week starting on `weekStart`: the one holding its fourth day (most of its days). */
+export const ownerMonth = (weekStart: string): string => `${addDays(weekStart, 3).slice(0, 7)}-01`;
+
+/**
+ * The first day of the period of kind `to` a switch from the period of kind `from` starting on
+ * `start` lands on. A Week counts as in its owner Month (as the Month's parts strip lists it), so
+ * Month, Week and back is the same Month, and a Day reached from a Week is inside that Month.
+ */
+export function carryPeriod(
+  from: ReflectionKind,
+  start: string,
+  to: ReflectionKind,
+  weekStart: 'mon' | 'sun',
+): string {
+  if (from === 'week' && to === 'month') return ownerMonth(start);
+  if (from === 'week' && to === 'day') {
+    const month = ownerMonth(start);
+    return start < month ? month : start;
+  }
+  if (from === 'month' && to === 'week') {
+    return weeksOfMonth(start, weekStart)[0] ?? periodStartOf('week', start, weekStart);
+  }
+  return periodStartOf(to, start, weekStart);
+}
+
 /** The last day of the period of `kind` that starts on `start`. */
 export function periodEnd(kind: ReflectionKind, start: string): string {
   if (kind === 'day') return start;

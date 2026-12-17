@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   canStepBack,
+  carryPeriod,
   canStepForward,
   daysOfWeek,
   isFinished,
@@ -102,6 +103,36 @@ describe('switching kind carries the date', () => {
   it('a Week or Month goes back to its first day as a Day', () => {
     expect(periodStartOf('day', '2026-12-07', 'mon')).toBe('2026-12-07');
     expect(periodStartOf('week', '2026-12-01', 'mon')).toBe('2026-11-30');
+  });
+});
+
+describe('carryPeriod: the period of another kind a switch lands on', () => {
+  it('a Week goes to the Month that owns it (the one holding most of its days)', () => {
+    expect(carryPeriod('week', '2026-11-30', 'month', 'mon')).toBe('2026-12-01');
+    expect(carryPeriod('week', '2026-10-26', 'month', 'mon')).toBe('2026-10-01');
+    expect(carryPeriod('week', '2026-12-13', 'month', 'sun')).toBe('2026-12-01');
+  });
+
+  it('Month December to Week to Month comes back to December', () => {
+    const week = carryPeriod('month', '2026-12-01', 'week', 'mon');
+    expect(week).toBe('2026-11-30');
+    expect(carryPeriod('week', week, 'month', 'mon')).toBe('2026-12-01');
+  });
+
+  it('a Month goes to the first Week it owns, not one that belongs to the month before', () => {
+    expect(carryPeriod('month', '2026-11-01', 'week', 'mon')).toBe('2026-11-02');
+  });
+
+  it('a Week goes to its first day inside its Month, so the Day stays in that Month', () => {
+    expect(carryPeriod('week', '2026-11-30', 'day', 'mon')).toBe('2026-12-01');
+    expect(carryPeriod('week', '2026-12-07', 'day', 'mon')).toBe('2026-12-07');
+    expect(carryPeriod('week', '2026-10-26', 'day', 'mon')).toBe('2026-10-26');
+  });
+
+  it('a Day goes to the Week and Month holding it; a Month to its first Day', () => {
+    expect(carryPeriod('day', '2026-12-09', 'week', 'mon')).toBe('2026-12-07');
+    expect(carryPeriod('day', '2026-12-01', 'month', 'mon')).toBe('2026-12-01');
+    expect(carryPeriod('month', '2026-12-01', 'day', 'mon')).toBe('2026-12-01');
   });
 });
 

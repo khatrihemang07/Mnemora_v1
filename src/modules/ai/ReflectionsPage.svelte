@@ -47,6 +47,7 @@
   import {
     canStepBack,
     canStepForward,
+    carryPeriod,
     daysOfWeek,
     KIND_LABEL,
     periodLabel,
@@ -118,9 +119,9 @@
   }
 
   const step = (direction: -1 | 1) => go(kind, stepPeriod(kind, start, direction));
-  /** A new kind carries the date: the period of that kind holding this period's first day. */
+  /** A new kind carries the date (`carryPeriod`: a Week counts as in its owner Month). */
   const switchKind = (to: ReflectionKind) => {
-    if (to !== kind) go(to, periodStartOf(to, start, local.weekStart));
+    if (to !== kind) go(to, carryPeriod(kind, start, to, local.weekStart));
   };
   const toCurrent = () => go(kind, periodStartOf(kind, local.today, local.weekStart));
 
