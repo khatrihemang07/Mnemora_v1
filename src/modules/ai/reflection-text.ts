@@ -83,6 +83,8 @@ export function reflectionsBar(status: ReflectionStatus | null): ReflectionsBar 
     };
   }
   if (status.state === 'waiting') {
+    // The Backlog line already says it, with the same Provider.
+    if (backlogLine(status.backlog, status.provider_name)?.waitsForProvider) return null;
     return {
       kind: 'waiting',
       text: `Waiting for ${status.provider_name}`,
@@ -194,6 +196,8 @@ export interface BacklogLine {
   action: 'pause' | 'resume' | 'retry';
   /** Something is being made right now (the line shows a spinner). */
   busy: boolean;
+  /** The line says the Backlog waits for a Provider out of reach, so the page need not say it too. */
+  waitsForProvider?: boolean;
 }
 
 /**
@@ -228,6 +232,7 @@ export function backlogLine(backlog: BacklogStatus, waitingFor: string | null): 
       short: `Waiting for ${waitingFor} · ${open}`,
       action: 'pause',
       busy: false,
+      waitsForProvider: true,
     };
   }
   const where = current ? ` · ${periodLabel(current.kind, current.start_date)}` : '';

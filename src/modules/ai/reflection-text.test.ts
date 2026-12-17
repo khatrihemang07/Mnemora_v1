@@ -339,6 +339,21 @@ describe('the status bar on the Reflections tab', () => {
     });
   });
 
+  it('says nothing of the wait when the Backlog line already says it', () => {
+    const waiting = { ...common(), state: 'waiting' as const, provider_name: 'Local AI Wrapper' };
+    const withBacklog = {
+      ...waiting,
+      backlog: { ...waiting.backlog, waiting: 3, total: 3 },
+    };
+    expect(reflectionsBar(withBacklog)).toBeNull();
+    // A paused Backlog does not say it, so the page still does.
+    expect(reflectionsBar({ ...withBacklog, backlog: { ...withBacklog.backlog, paused: true } })).toEqual({
+      kind: 'waiting',
+      text: 'Waiting for Local AI Wrapper',
+      provider: 'Local AI Wrapper',
+    });
+  });
+
   it('shows the problem when stuck, and nothing when idle or off', () => {
     expect(reflectionsBar(idle({ problem: 'The key was rejected.' }))).toEqual({
       kind: 'problem',
