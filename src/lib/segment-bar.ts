@@ -1,4 +1,8 @@
-import { PAGER_RUBBER, pagerRelease } from '../../lib/swipe';
+/**
+ * Pure maths of a phone segment bar with a lit pill that follows the finger, generic over the
+ * segment count. Each bar keeps its own walk rules (what a settle on an index means) locally.
+ */
+import { PAGER_RUBBER, pagerRelease } from './swipe';
 
 /** A segment's box inside the bar's track. */
 export interface Box {
@@ -10,13 +14,13 @@ export interface Box {
 export const OVERSHOOT_PX = 24;
 
 /**
- * What a released swipe on the kind bar lands on, as an index into the segments (Day, Week, Month).
+ * What a released swipe on a segment bar (Todo's View bar, the Reflections kind bar) lands on, as an index into its segments.
  * The pill sat at `from` and was dragged `dx` (right is positive); `centers` are the segments'
  * centre x and `stepPx` one segment's width. It lands on the segment nearest the pill; a drag that
  * stays nearest to where it began still moves one on a flick or a third of a segment (the Module
  * pager's rule). Never past either end.
  */
-export function kindSettle(a: {
+export function settleIndex(a: {
   from: number;
   dx: number;
   velocity: number;

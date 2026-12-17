@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { macNeighbour, phoneNeighbour, phoneSettle, tabKeyTarget } from './view-walk';
+import { macNeighbour, phoneNeighbour, phoneSettle } from './view-walk';
 import { listView, smartView } from './views';
 
 describe('phoneNeighbour', () => {
@@ -71,20 +71,5 @@ describe('phoneSettle', () => {
   it('goes from ☰ to Upcoming on a swipe towards it', () => {
     expect(phoneSettle({ ...base, from: 'more', dx: -40, velocity: -0.6 })).toBe('upcoming');
     expect(phoneSettle({ ...base, from: 'more', dx: -90, velocity: 0 })).toBe('upcoming');
-  });
-});
-
-describe('tabKeyTarget', () => {
-  it('moves focus along the tabs, stopping at the ends', () => {
-    expect(tabKeyTarget(1, 'ArrowRight', 4)).toBe(2);
-    expect(tabKeyTarget(1, 'ArrowLeft', 4)).toBe(0);
-    expect(tabKeyTarget(0, 'ArrowLeft', 4)).toBe(0);
-    expect(tabKeyTarget(3, 'ArrowRight', 4)).toBe(3);
-  });
-
-  it('jumps to the ends on Home and End, and ignores other keys', () => {
-    expect(tabKeyTarget(2, 'Home', 4)).toBe(0);
-    expect(tabKeyTarget(1, 'End', 4)).toBe(3);
-    expect(tabKeyTarget(1, 'a', 4)).toBeNull();
   });
 });

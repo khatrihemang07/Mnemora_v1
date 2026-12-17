@@ -6,7 +6,7 @@
   Module; the page above it still does): the pill follows the finger, and on release settles on the
   nearest segment (a flick moves one) and the view changes with a light tick. Past Upcoming it opens
   the Lists sheet; before Inbox it rubber-bands; from ☰ a swipe towards Upcoming goes there (the
-  walk is `phoneSettle` in view-walk.ts, the drag maths is the Module pager's in lib/swipe.ts). The
+  walk is `phoneSettle` in view-walk.ts, the drag and pill maths are lib/segment-bar.ts and the Module pager's lib/swipe.ts). The
   click that ends a swipe is swallowed. Touch sized: each segment a full-height target. Arrow keys, Home and End move focus (roving tabindex). The page
   hides the bar while the keyboard is up or Todo search is open.
 -->
@@ -14,17 +14,16 @@
   import { untrack } from 'svelte';
   import Menu from '~icons/lucide/menu';
   import { lightTick } from '../../lib/haptic';
-  import { createPagerGesture, PAGER_RUBBER, type PagerGesture, type PagerSample, releaseVelocity } from '../../lib/swipe';
+  import { createPagerGesture, type PagerGesture, type PagerSample, releaseVelocity } from '../../lib/swipe';
+  import { pillBox, tabKeyTarget } from '../../lib/segment-bar';
   import { viewport } from '../../lib/viewport.svelte';
   import { todoNav } from './nav.svelte';
   import { VIEW_ICONS } from './view-icons';
-  import { PHONE_STOPS, type PhoneStop, phoneSettle, tabKeyTarget } from './view-walk';
+  import { PHONE_STOPS, type PhoneStop, phoneSettle } from './view-walk';
   import { activeSegment, PHONE_SEGMENTS, smartView, viewLabel } from './views';
 
   let { onmore, moreOpen }: { onmore: () => void; moreOpen: boolean } = $props();
 
-  /** The pill may be pulled this far past the first or last segment. */
-  const OVERSHOOT_PX = 24;
   /** A click this soon after a swipe is its tail and must not press a segment. */
   const CLICK_GUARD_MS = 350;
 
@@ -55,33 +54,8 @@
   const centers = $derived(boxes.map((b) => b.left + b.width / 2));
   const from = $derived(PHONE_STOPS.indexOf(active));
 
-  /** The pill's box: under the lit segment, or where the finger has pulled it (its width follows the segments it passes). */
-  const pill = $derived.by(() => {
-    const here = boxes[from];
-    if (!here) return null;
-    if (pull === null) return here;
-    const first = centers[0] ?? 0;
-    const last = centers[centers.length - 1] ?? 0;
-    const raw = (centers[from] ?? 0) + pull;
-    // Past an end the pill rubber-bands: a pull that began on that end stop is already scaled by
-    // the gesture; one that travelled there from further in is scaled here.
-    const scaled = (from === 0 && pull < 0) || (from === centers.length - 1 && pull > 0);
-    const over = (d: number) => Math.min(OVERSHOOT_PX, scaled ? d : d * PAGER_RUBBER);
-    const c = raw < first ? first - over(first - raw) : raw > last ? last + over(raw - last) : raw;
-    const at = Math.max(first, Math.min(last, c));
-    let i = 0;
-    while (i < centers.length - 2 && at > (centers[i + 1] ?? 0)) i++;
-    const a = boxes[i];
-    const b = boxes[i + 1];
-    if (!a || !b) return here;
-    const t = ((at - (centers[i] ?? 0)) / ((centers[i + 1] ?? 1) - (centers[i] ?? 0))) || 0;
-    const width = a.width + (b.width - a.width) * t;
-    // Past an end the pill squishes against the track's edge instead of sliding out of it.
-    const lo = boxes[0]?.left ?? 0;
-    const hi = (boxes[boxes.length - 1]?.left ?? 0) + (boxes[boxes.length - 1]?.width ?? 0);
-    const left = Math.max(lo, c - width / 2);
-    return { left, width: Math.min(hi, c + width / 2) - left };
-  });
+  /** The pill's box: under the lit segment, or where the finger has pulled it. */
+  const pill = $derived(pillBox(boxes, from, pull));
 
   // --- the swipe ---
   let gesture: PagerGesture | null = null;

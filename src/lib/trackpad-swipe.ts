@@ -30,7 +30,7 @@ export interface TrackpadSwipe {
  * Turns the stream of wheel events into "one step per two-finger swipe", with no DOM. Only events
  * that are mostly sideways and without Shift add up (a mouse wheel and Shift+scroll send vertical
  * deltas); every event keeps the gesture alive, so a long momentum tail never counts as a new swipe.
- * Generic: the same accumulator as Todo's `trackpad-swipe.ts`, kept in `lib/` for the Reflections page.
+ * Shared by Todo's views and the Reflections page.
  */
 export function createTrackpadSwipe(
   o: { threshold?: number; quietMs?: number } = {},

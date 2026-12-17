@@ -1,4 +1,4 @@
-import { pagerRelease } from '../../lib/swipe';
+import { settleIndex } from '../../lib/segment-bar';
 import { PHONE_SEGMENTS, SMART_VIEWS, type SmartViewId, smartView, type TodoView } from './views';
 
 /** Where the phone's lit pill can rest: a pinned view, or ☰ (All, Done and the Lists). */
@@ -35,23 +35,9 @@ export function phoneSettle(a: {
   stepPx: number;
 }): PhoneTarget {
   const start = PHONE_STOPS.indexOf(a.from);
-  const at = (a.centers[start] ?? 0) + a.dx;
-  let nearest = 0;
-  for (let i = 1; i < PHONE_STOPS.length; i++) {
-    if (Math.abs((a.centers[i] ?? 0) - at) < Math.abs((a.centers[nearest] ?? 0) - at)) nearest = i;
-  }
-  if (nearest === start) {
-    // The pager's step is -1 for a drag to the right.
-    const step = pagerRelease({
-      dx: a.dx,
-      velocity: a.velocity,
-      width: a.stepPx,
-      hasPrev: true,
-      hasNext: true,
-    });
-    return step === 0 ? null : phoneNeighbour(a.from, step === -1 ? 1 : -1);
-  }
-  const stop = PHONE_STOPS[nearest] as PhoneStop;
+  const landed = settleIndex({ ...a, from: start });
+  if (landed === start) return null;
+  const stop = PHONE_STOPS[landed] as PhoneStop;
   return stop === 'more' ? 'lists' : stop;
 }
 
@@ -63,13 +49,4 @@ export function macNeighbour(view: TodoView, dir: -1 | 1): TodoView | null {
   if (view.kind === 'list') return dir === 1 ? smartView('done') : null;
   const next = SMART_VIEWS[SMART_VIEWS.findIndex((v) => v.id === view.id) + dir];
   return next ? smartView(next.id) : null;
-}
-
-/** Where arrow keys, Home and End move focus among `count` tabs (it never wraps); null for any other key. */
-export function tabKeyTarget(index: number, key: string, count: number): number | null {
-  if (key === 'ArrowRight') return Math.min(count - 1, index + 1);
-  if (key === 'ArrowLeft') return Math.max(0, index - 1);
-  if (key === 'Home') return 0;
-  if (key === 'End') return count - 1;
-  return null;
 }

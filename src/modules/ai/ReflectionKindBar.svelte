@@ -5,7 +5,7 @@
   switches, and a swipe on the bar is a `data-no-pager` region (it never changes Module; the page
   above it still does): the pill follows the finger, and on release settles on the nearest kind (a
   flick moves one), the kind changes with a light tick, and it rubber-bands past Day and Month (the
-  walk is `kindSettle` in kind-walk.ts, the drag maths is the Module pager's in lib/swipe.ts). The
+  drag and pill maths are lib/segment-bar.ts, shared with Todo's View bar). The
   click that ends a swipe is swallowed. The pill and its settle are instant under reduced motion; it
   still follows the finger. Arrow keys, Home and End move focus between the kinds (roving tabindex).
   The page hides the bar while the keyboard is up.
@@ -22,7 +22,7 @@
   } from '../../lib/swipe';
   import SegmentedControl from '../../lib/ui/SegmentedControl.svelte';
   import { viewport } from '../../lib/viewport.svelte';
-  import { kindSettle, pillBox, tabKeyTarget, type Box } from './kind-walk';
+  import { type Box, pillBox, settleIndex, tabKeyTarget } from '../../lib/segment-bar';
   import { KIND_LABEL, KIND_ORDER } from './reflection-period';
 
   interface Props {
@@ -109,7 +109,7 @@
     const locked = pull !== null;
     samples.push({ x: e.clientX, t: e.timeStamp });
     const target = locked
-      ? kindSettle({
+      ? settleIndex({
           from,
           dx: e.clientX - startX,
           velocity: releaseVelocity(samples),

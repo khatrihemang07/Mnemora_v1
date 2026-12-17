@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { kindSettle, pillBox, tabKeyTarget } from './kind-walk';
+import { settleIndex, pillBox, tabKeyTarget } from './segment-bar';
 
 const boxes = [
   { left: 0, width: 100 },
@@ -8,9 +8,9 @@ const boxes = [
 ];
 const centers = [50, 150, 250];
 
-describe('kindSettle', () => {
+describe('settleIndex', () => {
   const settle = (from: number, dx: number, velocity = 0) =>
-    kindSettle({ from, dx, velocity, centers, stepPx: 100 });
+    settleIndex({ from, dx, velocity, centers, stepPx: 100 });
 
   it('lands on the segment nearest the pill', () => {
     expect(settle(0, 100)).toBe(1);
@@ -33,7 +33,7 @@ describe('kindSettle', () => {
     expect(settle(1, -31, -0.5)).toBe(0);
   });
 
-  it('never goes past Day or Month', () => {
+  it('never goes past the first or last segment', () => {
     expect(settle(0, -80)).toBe(0);
     expect(settle(0, -31, -0.5)).toBe(0);
     expect(settle(2, 80)).toBe(2);
