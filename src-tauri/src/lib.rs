@@ -70,17 +70,17 @@ macro_rules! specta_builder_for {
                 ai_reflections::ai_reflections_status,
                 ai_reflections::ai_reflections_settings_get,
                 ai_reflections::ai_reflections_settings_set::<$runtime>,
-                ai_reflections::ai_reflection_make::<$runtime>,
-                ai_reflections::ai_reflection_finished,
-                ai_reflections::ai_reflection_so_far::<$runtime>,
-                ai_reflections::ai_reflection_dates,
-                ai_reflections::ai_reflection_is_stale,
-                ai_reflections::ai_reflection_backlog_list,
-                ai_reflections::ai_reflection_backlog_add::<$runtime>,
-                ai_reflections::ai_reflection_backlog_remove::<$runtime>,
-                ai_reflections::ai_reflection_backlog_clear::<$runtime>,
-                ai_reflections::ai_reflection_backlog_pause::<$runtime>,
-                ai_reflections::ai_reflection_backlog_resume::<$runtime>,
+                ai_reflections_manual::ai_reflection_make::<$runtime>,
+                ai_reflections_manual::ai_reflection_finished,
+                ai_reflections_manual::ai_reflection_so_far::<$runtime>,
+                ai_reflections_page::ai_reflection_dates,
+                ai_reflections_page::ai_reflection_is_stale,
+                ai_reflections_page::ai_reflection_backlog_list,
+                ai_reflections_page::ai_reflection_backlog_add::<$runtime>,
+                ai_reflections_page::ai_reflection_backlog_remove::<$runtime>,
+                ai_reflections_page::ai_reflection_backlog_clear::<$runtime>,
+                ai_reflections_page::ai_reflection_backlog_pause::<$runtime>,
+                ai_reflections_page::ai_reflection_backlog_resume::<$runtime>,
                 journal::journal_entry_delete,
                 journal::journal_entry_restore,
                 journal::journal_entry_move,
@@ -215,6 +215,8 @@ mod ai_life_fixture_tests;
 #[cfg(test)]
 mod ai_provider_tests;
 mod ai_reflections;
+mod ai_reflections_manual;
+mod ai_reflections_page;
 #[cfg(test)]
 mod changelog_marks_tests;
 // The headless QA harness: real Runs over a copy of the Sandbox, for `examples/ai_qa.rs`.

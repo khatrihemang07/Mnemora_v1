@@ -251,7 +251,7 @@ export const commands = {
 	aiReflectionIsStale: (kind: ReflectionKind, startDate: string, local: LocalContext) => typedError<boolean, AppError>(__TAURI_INVOKE("ai_reflection_is_stale", { kind, startDate, local })),
 	/**  The Backlog as this device holds it. */
 	aiReflectionBacklogList: () => typedError<Backlog, AppError>(__TAURI_INVOKE("ai_reflection_backlog_list")),
-	/**  Queues periods for the Backlog (those already queued or kept are left out) and wakes the loop. */
+	/**  Adds periods to the Backlog (those already in it or kept are left out) and wakes the loop. */
 	aiReflectionBacklogAdd: (periods: PeriodRef[], local: LocalContext) => typedError<Backlog, AppError>(__TAURI_INVOKE("ai_reflection_backlog_add", { periods, local })),
 	/**  Takes one period out of the Backlog. */
 	aiReflectionBacklogRemove: (kind: ReflectionKind, startDate: string) => typedError<Backlog, AppError>(__TAURI_INVOKE("ai_reflection_backlog_remove", { kind, startDate })),
@@ -881,7 +881,7 @@ export type Attention = {
 
 /**  The Backlog as this device holds it: oldest first (Days, then Weeks, then Months by end date). */
 export type Backlog = {
-	/**  The queued periods. */
+	/**  The periods in the Backlog. */
 	items: BacklogItem[],
 	/**  How many are waiting. */
 	waiting: number,
@@ -895,7 +895,7 @@ export type Backlog = {
 	stopped: string | null,
 };
 
-/**  A period queued in the Backlog. */
+/**  A period in the Backlog. */
 export type BacklogItem = {
 	/**  The span. */
 	kind: ReflectionKind,
@@ -909,9 +909,9 @@ export type BacklogItem = {
 	reason: string | null,
 };
 
-/**  Where a queued period stands. */
+/**  Where a Backlog period stands. */
 export type BacklogState = 
-/**  Queued. */
+/**  Waiting its turn. */
 "waiting" | 
 /**  Being made now. */
 "making" | 
@@ -932,7 +932,7 @@ export type BacklogStatus = {
 	stopped: string | null,
 	/**  Periods made in this run (since the Backlog last was empty). */
 	made: number,
-	/**  Periods of this run: those made plus those still queued. */
+	/**  Periods of this run: those made plus those still waiting in the Backlog. */
 	total: number,
 	/**  The period being made now. */
 	current: PeriodRef | null,

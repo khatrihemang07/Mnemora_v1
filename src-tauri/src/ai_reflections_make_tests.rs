@@ -293,11 +293,14 @@ fn an_unreachable_provider_waits_quietly_and_the_next_try_makes_what_is_due() {
     assert_eq!(waiting["state"], "waiting");
     assert_eq!(waiting["provider_name"], "Scripted");
     assert_eq!(get(&app, "day", "2026-12-15"), Value::Null);
+    // Due work that waits for the Provider is tried again at the usual retry.
+    assert_eq!(app.state().ai.reflections.retry(), mnemora_ai::Retry::Later);
 
     let made = try_now(&app);
     assert_eq!(made["state"], "idle");
     assert_eq!(made["problem"], Value::Null);
     assert_ne!(get(&app, "day", "2026-12-15"), Value::Null);
+    assert_eq!(app.state().ai.reflections.retry(), mnemora_ai::Retry::No);
 }
 
 #[test]

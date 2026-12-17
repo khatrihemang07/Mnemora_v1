@@ -442,6 +442,11 @@ fn an_unreachable_provider_leaves_the_backlog_waiting_and_it_goes_on_by_itself()
         assert_eq!(status["state"], "waiting", "{failure:?}");
         assert_eq!(status["backlog"]["current"], Value::Null);
         assert_eq!(provider.requests().len(), 1, "it did not go on to the next");
+        assert_eq!(
+            app.state().ai.reflections.retry(),
+            mnemora_ai::Retry::BacklogWaiting,
+            "{failure:?}: a waiting Backlog is tried again soon"
+        );
 
         try_now(&app);
         assert_eq!(backlog(&app)["items"], json!([]), "{failure:?}");
@@ -490,4 +495,52 @@ fn pausing_persists_and_remove_and_clear_take_periods_out() {
         json!({ "periods": [{ "kind": "week", "start_date": "2026-10-06" }], "local": local() }),
     );
     assert!(bad.is_err());
+}
+
+#[test]
+fn the_backlog_lists_oldest_first_days_before_weeks_before_months_and_leaves_out_repeats_and_kept_periods()
+ {
+    let app = app();
+    let a = seed_entry(&app, "2026-11-02", "Monday.");
+    let provider = scripted(vec![day_reply("Kept already.", &a)]);
+    start(&app, &provider);
+    set(&app, false);
+    make(&app, "day", "2026-11-02").unwrap();
+
+    let added = backlog_add(
+        &app,
+        &[
+            ("month", "2026-11-01"),
+            ("week", "2026-11-23"),
+            ("day", "2026-11-30"),
+            ("day", "2026-11-09"),
+            ("day", "2026-11-09"),
+            ("day", "2026-11-02"),
+        ],
+    );
+    assert_eq!(
+        added["waiting"], 4,
+        "the repeat and the kept Day are left out"
+    );
+    let order: Vec<String> = added["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| {
+            format!(
+                "{}:{}",
+                i["kind"].as_str().unwrap(),
+                i["start_date"].as_str().unwrap()
+            )
+        })
+        .collect();
+    assert_eq!(
+        order,
+        [
+            "day:2026-11-09",
+            "week:2026-11-23",
+            "day:2026-11-30",
+            "month:2026-11-01"
+        ]
+    );
 }
