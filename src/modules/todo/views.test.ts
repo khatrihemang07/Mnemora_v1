@@ -6,6 +6,7 @@ import {
   DEFAULT_VIEW,
   listsMenuState,
   listView,
+  PHONE_SEGMENTS,
   SMART_VIEWS,
   sameView,
   smartView,
@@ -60,6 +61,7 @@ describe('viewCount', () => {
 
 describe('phone views', () => {
   it('lights the segment of the view, or ☰ for the rest', () => {
+    expect(PHONE_SEGMENTS).toEqual(['inbox', 'today', 'upcoming']);
     expect(activeSegment(smartView('upcoming'))).toBe('upcoming');
     expect(activeSegment(smartView('all'))).toBe('more');
     expect(activeSegment(smartView('done'))).toBe('more');

@@ -38,8 +38,8 @@ export function viewAfterListGone(view: TodoView, listId: string): TodoView {
   return view.kind === 'list' && view.id === listId ? smartView('inbox') : view;
 }
 
-/** The phone's pinned segments, left to right; ☰ at the end holds the rest. */
-export const PHONE_SEGMENTS: readonly SmartViewId[] = ['today', 'upcoming', 'inbox'];
+/** The View bar's segments on a phone, left to right; ☰ after them holds the rest. */
+export const PHONE_SEGMENTS: readonly SmartViewId[] = ['inbox', 'today', 'upcoming'];
 
 /** Which segment is lit: one of the three, or `more` (☰) for All, Done and the Lists. */
 export function activeSegment(view: TodoView): SmartViewId | 'more' {
