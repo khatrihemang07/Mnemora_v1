@@ -13,7 +13,7 @@
  *   the Reflections tab's "Making the Reflection for … · 2 of 5"). `making(true, 4)` makes the Day 4 days
  *   back instead (Home's "Making your Reflections · 2 of 5"). `making(false)` finishes it.
  * - `enabled(false)`: Reflections off (Home's Next card is hidden).
- * - A period more than 60 days back has nothing in it: making it is refused, as Rust refuses a quiet one.
+ * - A period with no record day in it (all of it more than 60 days back, say) is refused, as Rust refuses a quiet one: the same rule the picker marks by, so a Month that straddles the edge can be made.
  * - Record days: within the last 60 days a Day has records unless its date is a multiple of 4 (and
  *   every Day that is kept has). A Week or Month has records when any of its Days has. The earliest
  *   record day is the first such Day.
@@ -435,15 +435,11 @@ export function createReflectionsMock({
     return last;
   }
 
-  async function makeNow(
-    kind: ReflectionKind,
-    start: string,
-    todayDate: string,
-  ): Promise<Reflection> {
+  async function makeNow(kind: ReflectionKind, start: string): Promise<Reflection> {
     if (finishedAt(kind, start) > now()) {
       throw aiError('validation', 'That period is not over yet.');
     }
-    if (parseDay(todayDate).getTime() - parseDay(start).getTime() > 60 * DAY_MS) {
+    if (!periodHasRecords(kind, start)) {
       throw aiError(
         'validation',
         'Nothing was written or done in that period, so there is nothing to reflect on.',
@@ -703,10 +699,8 @@ export function createReflectionsMock({
           announce();
           pump();
           return backlogView();
-        case 'ai_reflection_make': {
-          const local = args.local as { today: string };
-          return makeNow(args.kind as ReflectionKind, String(args.startDate), local.today);
-        }
+        case 'ai_reflection_make':
+          return makeNow(args.kind as ReflectionKind, String(args.startDate));
         default:
           return undefined;
       }

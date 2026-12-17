@@ -170,6 +170,17 @@ describe('the Reflections page in the mock', () => {
     expect(got.earliest).toBe('2026-10-17');
   });
 
+  it('makes a Month the picker offers even when it starts more than 60 days back', async () => {
+    const { mock } = setup();
+    expect(dates(mock, '2026-10-01', '2026-10-31').months).toEqual(['2026-10-01']);
+    const made = (await mock.handle('ai_reflection_make', {
+      kind: 'month',
+      startDate: '2026-10-01',
+      local,
+    })) as Reflection;
+    expect(made.start_date).toBe('2026-10-01');
+  });
+
   it('flags a kept Reflection whose records changed, until it is made again', async () => {
     const { mock } = setup();
     expect(dates(mock, '2026-11-30', '2026-12-13').stale).toEqual([
