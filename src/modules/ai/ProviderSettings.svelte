@@ -80,7 +80,7 @@
       </div>
     </Card>
   {/if}
-  <p class="mt-4 px-1 text-sm text-muted">
+  <p class="px-(--pad) py-3 text-sm text-muted">
     The AI reads your Journal and Tasks while those Modules are on. It changes them only when you ask and the Changes switch below is on.
   </p>
 </SettingSection>

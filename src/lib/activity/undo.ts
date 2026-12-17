@@ -1,4 +1,5 @@
 import type { ActivityRowView, RecordRef, UndoResult } from '../ipc/bindings';
+import { dateParts } from '../time/day-heading';
 
 /** How a snapshot key reads to a person ("due_date" is "Due date"). */
 const FIELD_NAMES: Record<string, string> = {
@@ -95,18 +96,27 @@ export interface SourceMark {
 const KINDS = ['day', 'week', 'month'];
 
 /**
- * "So far Day 2026-12-16 · 14:05" from `sofar/<kind>/<start>@<HH:MM>` (what Rust writes); the time
- * may be missing, or follow a slash from an older build.
+ * "So far · Wed 16 Dec · 14:05" from `sofar/<kind>/<start>@<HH:MM>` (what Rust writes); the time
+ * may be missing, or follow a slash from an older build. A Week reads "So far · week of 14 Dec", a
+ * Month "So far · December".
  */
 function soFarText(parts: string[]): string {
   const [kind, startAt, later] = parts;
   const [start, at] = (startAt ?? '').split('@');
   const time = at ?? later;
-  const label =
-    kind && KINDS.includes(kind) ? `${kind.charAt(0).toUpperCase()}${kind.slice(1)}` : '';
-  const period = [label, start].filter(Boolean).join(' ');
   const clock = time && /^\d{1,2}:\d{2}$/.test(time) ? time : '';
-  return ['So far', period].filter(Boolean).join(' ') + (clock ? ` · ${clock}` : '');
+  const valid = !!start && /^\d{4}-\d{2}-\d{2}$/.test(start);
+  let period = '';
+  if (valid && kind === 'day') {
+    const { d, part } = dateParts(start);
+    period = `${part({ weekday: 'short' })} ${d} ${part({ month: 'short' })}`;
+  } else if (valid && kind === 'week') {
+    const { d, part } = dateParts(start);
+    period = `week of ${d} ${part({ month: 'short' })}`;
+  } else if (valid && kind === 'month') {
+    period = dateParts(start).part({ month: 'long' });
+  }
+  return ['So far', period, clock].filter(Boolean).join(' · ');
 }
 
 /**

@@ -1,5 +1,5 @@
 <!--
-  Toaster: the single toast host (N5-A). Bottom-right, one toast at a time (a new one replaces it, same-kind Undo toasts merge: see toast.ts), one line with an ellipsis, pauses on hover.
+  Toaster: the single toast host (N5-A). Bottom-right, one toast at a time (a new one replaces it, same-kind Undo toasts merge: see toast.ts), up to two lines with an ellipsis, pauses on hover.
   Lifetimes come from toast.ts: 5s with a button or an error, 2s for a plain confirmation.
   On the phone it sits above the tab bar (above a page's bottom bar, the + button or the AI composer too, when one is shown), and moves to the top of the screen while a bottom sheet is
   open: the sheet covers the bottom, and a toast there would sit on its content (a picker's summary
@@ -91,11 +91,20 @@
   :global(html [data-sonner-toast]) {
     pointer-events: auto;
   }
-  /* One line, cut off with an ellipsis; the content column already shrinks (min-width 0), so the button stays visible. */
+  /* At most two lines, then an ellipsis; the content column already shrinks (min-width 0), so the button stays visible. */
   :global(html [data-sonner-toast] [data-title]) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
     overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+  }
+  /* On a phone a toast's button (Undo, Redo, Use ... instead) is a 44px touch target. */
+  :global(html[data-phone] [data-sonner-toast][data-styled='true'] [data-button]) {
+    min-height: 44px;
+    min-width: 44px;
+    height: auto;
+    padding-inline: 12px;
   }
   :global(html [data-sonner-toast][data-styled='true'] [data-button]) {
     background: var(--accent);

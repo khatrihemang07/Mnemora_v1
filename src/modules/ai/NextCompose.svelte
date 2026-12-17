@@ -70,6 +70,7 @@
   data-no-pager
   class={viewport.isPhone ? 'flex flex-col gap-2 px-1 pb-2' : 'mt-1 mb-2 flex flex-col gap-2 rounded-md border border-line bg-surface px-3 py-2'}
 >
+  <div class="rounded-md border border-line bg-surface p-2 transition-colors duration-(--dur) ease-out focus-within:border-accent">
   <AutoTextarea
     bind:ref
     bind:value={text}
@@ -81,6 +82,7 @@
     class="font-content leading-[1.45]"
     onkeydown={keydown}
   />
+  </div>
   <div class="flex items-center justify-end gap-2">
     {#if !viewport.isPhone}
       <span class="mr-auto text-xs text-muted">

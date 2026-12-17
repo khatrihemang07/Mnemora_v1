@@ -44,7 +44,7 @@
 {#if clash}
   <button
     type="button"
-    class="cursor-pointer rounded-sm text-xs font-semibold text-accent hover:underline phone:min-h-11"
+    class="cursor-pointer rounded-sm text-xs font-semibold text-accent hover:underline phone:-my-2 phone:min-h-11 phone:min-w-11"
     onclick={(e) => {
       e.stopPropagation();
       void useInstead(row.record, clash.field, subject);

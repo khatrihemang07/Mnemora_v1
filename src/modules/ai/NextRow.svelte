@@ -229,7 +229,7 @@
           ? 'sr-only'
           : 'opacity-0 group-focus-within:opacity-100 desktop:group-hover:opacity-100'}"
       >
-        <IconButton icon={X} label="Dismiss: {item.line}" size="sm" variant="quiet" class="phone:size-11" onclick={ondismiss} />
+        <IconButton icon={X} label="Dismiss: {item.line}" tip="Dismiss" size="sm" variant="quiet" class="phone:size-11" onclick={ondismiss} />
       </span>
     {/if}
     </div>
@@ -247,18 +247,18 @@
       </div>
     {/if}
     {#if handled && context}
-      <p class="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-muted" role="status">
+      <p class="relative mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-muted" role="status">
         <span>✓ {handledLine(handled)}</span>
         {#if handledOpens(handled)}
           <span aria-hidden="true">·</span>
           <TextLink
-            class="font-semibold underline underline-offset-2 phone:inline-flex phone:min-h-11 phone:items-center phone:px-1"
+            class="font-semibold underline underline-offset-2 phone:inline-flex phone:min-h-11 phone:min-w-11 phone:items-center phone:justify-center phone:px-1"
             onclick={() => openHandled(handled)}>Open</TextLink
           >
         {/if}
         <span aria-hidden="true">·</span>
         <TextLink
-          class="font-semibold underline underline-offset-2 phone:inline-flex phone:min-h-11 phone:items-center phone:px-1"
+          class="font-semibold underline underline-offset-2 phone:inline-flex phone:min-h-11 phone:min-w-11 phone:items-center phone:justify-center phone:px-1"
           onclick={() => void undoHandled(item, context, handled)}>Undo</TextLink
         >
       </p>

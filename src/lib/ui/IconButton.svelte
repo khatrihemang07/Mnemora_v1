@@ -19,6 +19,8 @@
     ref?: HTMLButtonElement | null;
     /** `false`: no hover tooltip (a button inside a panel, where the tooltip would eat the first Esc). */
     tooltip?: boolean;
+    /** The tooltip's words when shorter than `label` (the label may carry context for a screen reader). */
+    tip?: string;
   }
   let {
     icon: Icon,
@@ -30,6 +32,7 @@
     tooltipSide = 'bottom',
     ref = $bindable(null),
     tooltip = true,
+    tip,
     class: cls = '',
     ...rest
   }: Props = $props();
@@ -66,7 +69,7 @@
 {/snippet}
 
 {#if tooltip}
-  <Tooltip {label} {shortcut} side={tooltipSide}>
+  <Tooltip label={tip ?? label} {shortcut} side={tooltipSide}>
     {#snippet trigger({ props })}
       {@render button(props)}
     {/snippet}
