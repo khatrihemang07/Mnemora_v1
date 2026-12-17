@@ -487,7 +487,7 @@ pub fn undo(conn: &mut Connection, activity: &Activity, key: &str) -> AppResult<
 /// The key is shared by every Reflection naming the same Task or Entry: that is one thing to act
 /// on, so it is one handling.
 pub fn release_undone(conn: &mut Connection, activity: &Activity) -> AppResult<()> {
-    let mut scope = Scope::begin(conn)?;
+    let scope = Scope::begin(conn)?;
     for (key, handled) in handled_next_keys(&scope)? {
         let records: Vec<_> = handled
             .targets

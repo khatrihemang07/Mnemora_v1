@@ -1147,3 +1147,26 @@ fn undoing_the_action_from_activity_shows_the_item_open_again_and_only_when_all_
         .unwrap();
     assert!(get(&app, "day", DAY)["next"][0]["handled"].is_null());
 }
+
+#[test]
+fn a_reply_entry_is_marked_as_from_next_and_a_claim_to_be_the_ai_is_not_believed() {
+    let app = TestApp::new();
+    let entry = |text: &str, source: &str| -> String {
+        let made: Value = app
+            .invoke(
+                "journal_entry_create",
+                json!({ "entry": { "page_date": TODAY, "text": text, "written_tz": "UTC",
+                                   "written_offset_min": 0, "session_id": text },
+                         "source": source }),
+            )
+            .unwrap();
+        made["id"].as_str().unwrap().to_owned()
+    };
+    let reply = entry("My reply", &format!("next:{ORIGIN}"));
+    assert_eq!(
+        source_of(&app, "journal_entry", &reply).as_deref(),
+        Some(format!("next:{ORIGIN}").as_str())
+    );
+    let claim = entry("Not the AI", "ai:run/c/q");
+    assert_eq!(source_of(&app, "journal_entry", &claim), None);
+}

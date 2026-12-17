@@ -6,14 +6,19 @@ use tauri::State;
 
 use crate::state::{AppState, lock};
 
-/// Writes a new Entry on a Page. Rejects blank text and invalid dates or zones.
+/// Writes a new Entry on a Page. Rejects blank text and invalid dates or zones. `source` says
+/// where the screen got it from when that is a Reply to a Reflection's Next item (`next:...`);
+/// any other source is ignored (see `from_screen`).
 #[tauri::command]
 #[specta::specta]
 pub fn journal_entry_create(
     state: State<'_, AppState>,
     entry: NewEntry,
+    source: Option<String>,
 ) -> Result<Entry, AppError> {
-    mnemora_journal::create_entry(&mut lock(&state.db), entry)
+    crate::todo::from_screen(source.as_deref(), || {
+        mnemora_journal::create_entry(&mut lock(&state.db), entry)
+    })
 }
 
 /// Replaces an Entry's text. `session_id` groups a composer session's saves in the change log.

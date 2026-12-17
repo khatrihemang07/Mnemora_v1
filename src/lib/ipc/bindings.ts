@@ -77,8 +77,12 @@ export const commands = {
 	 *  refresh silently.
 	 */
 	editingRelease: (entity: string, entityId: string, scope: string) => typedError<null, AppError>(__TAURI_INVOKE("editing_release", { entity, entityId, scope })),
-	/**  Writes a new Entry on a Page. Rejects blank text and invalid dates or zones. */
-	journalEntryCreate: (entry: NewEntry) => typedError<Entry, AppError>(__TAURI_INVOKE("journal_entry_create", { entry })),
+	/**
+	 *  Writes a new Entry on a Page. Rejects blank text and invalid dates or zones. `source` says
+	 *  where the screen got it from when that is a Reply to a Reflection's Next item (`next:...`);
+	 *  any other source is ignored (see `from_screen`).
+	 */
+	journalEntryCreate: (entry: NewEntry, source: string | null) => typedError<Entry, AppError>(__TAURI_INVOKE("journal_entry_create", { entry, source })),
 	/**  Replaces an Entry's text. `session_id` groups a composer session's saves in the change log. */
 	journalEntryUpdate: (id: string, text: string, sessionId: string) => typedError<Entry, AppError>(__TAURI_INVOKE("journal_entry_update", { id, text, sessionId })),
 	/**  Ticks or unticks the checklist item on the 0-based source `line`. Never marks the Entry edited. */

@@ -256,7 +256,7 @@ export async function saveReply(
         written_tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
         written_offset_min: now.offset_min,
         session_id: crypto.randomUUID(),
-      }),
+      }, nextSource(context)),
     );
     // The Reply is handled on the Page of the day it was written.
     const acted = await runNextAction(

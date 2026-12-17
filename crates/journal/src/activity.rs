@@ -92,7 +92,11 @@ impl Describer for EntryActivity {
         let Some((_, current)) = steps.last() else {
             return Ok(Vec::new());
         };
-        let title = preview(text_of(current, "body").unwrap_or_default(), PREVIEW_CHARS);
+        // Without Markdown syntax: a Reply starts with a linked quote, which reads as a link, not text.
+        let title = preview(
+            &plain::plain_text(text_of(current, "body").unwrap_or_default()),
+            PREVIEW_CHARS,
+        );
         let status = if is_deleted(current) {
             Status::Deleted
         } else {
@@ -172,7 +176,7 @@ fn first(new: &Value, page: Option<String>) -> Change {
         day_text(page.as_deref().unwrap_or_default()),
         if n == 1 { "word" } else { "words" }
     );
-    ("written", line, Some(excerpt(body, EXCERPT_CHARS)), page)
+    ("written", line, Some(excerpt(&plain::plain_text(body), EXCERPT_CHARS)), page)
 }
 
 /// Whether a change to the text is an edit: a tick always is, and any other change only more than
@@ -256,6 +260,17 @@ mod tests {
     }
 
     #[test]
+    fn a_reply_entry_reads_without_its_quote_and_link_syntax() {
+        let mut conn = migrated();
+        let text = "> [What next? \u{2014} Next, Tue 16 Dec](mnemora://ai?reflection=x)\n\nMy answer";
+        let id = write(&mut conn, "2026-12-02", text);
+        let row = rows_of(&conn, &id).remove(0);
+        assert!(!row.title.contains("](") && !row.title.starts_with('>'), "{}", row.title);
+        assert!(row.title.contains("What next?") && row.title.contains("My answer"));
+        assert!(!row.excerpt.unwrap().contains("]("));
+    }
+
+    #[test]
     fn a_written_entry_names_its_page_and_words_and_starts_with_its_text() {
         let mut conn = migrated();
         let id = write(&mut conn, "2026-12-02", "one two three");
@@ -306,7 +321,7 @@ mod tests {
         );
         assert_eq!(
             rows[1].title,
-            "one two three four five six seven eight nine"
+            "one two three · four five six seven eight nine"
         );
     }
 

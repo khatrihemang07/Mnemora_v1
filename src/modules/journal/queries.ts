@@ -93,7 +93,7 @@ export function createEntry(
       written_tz: where.tz,
       written_offset_min: where.offsetMin,
       session_id: sessionId,
-    }),
+    }, null),
   );
 }
 
