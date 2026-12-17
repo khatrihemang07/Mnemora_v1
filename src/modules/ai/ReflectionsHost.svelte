@@ -25,6 +25,13 @@
   onMount(() => {
     let stop: (() => void) | undefined;
     let disposed = false;
+    // Back in front (the phone resumed the app): wake the loop, so a Backlog left waiting for a
+    // Provider the suspension cut off goes on at once instead of at the next retry.
+    const shown = () => {
+      if (document.visibilityState !== 'visible') return;
+      void unwrap(commands.aiReflectionsStart(local.context())).catch(() => {});
+    };
+    document.addEventListener('visibilitychange', shown);
     void events.aiReflectionsEvent
       .listen(({ payload }) => applyReflectionsEvent(queryClient, payload))
       .then((unlisten) => {
@@ -33,6 +40,7 @@
       });
     return () => {
       disposed = true;
+      document.removeEventListener('visibilitychange', shown);
       stop?.();
     };
   });
