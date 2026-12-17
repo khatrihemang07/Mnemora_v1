@@ -177,6 +177,26 @@
     void failed.length;
     if (scroller) atEnd = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < END_PX;
   });
+  // The keyboard opening (or closing) resizes the thread without a scroll event: a thread that was
+  // at its end stays there, or the newest answer ends up a keyboard's height out of sight.
+  $effect(() => {
+    const element = scroller;
+    if (!element) return;
+    const measure = () =>
+      (atEnd = element.scrollHeight - element.scrollTop - element.clientHeight < END_PX);
+    let height = element.clientHeight;
+    const watch = new ResizeObserver(() => {
+      if (element.clientHeight === height) return;
+      height = element.clientHeight;
+      if (atEnd) element.scrollTo({ top: element.scrollHeight });
+    });
+    watch.observe(element);
+    element.addEventListener('scroll', measure, { passive: true });
+    return () => {
+      watch.disconnect();
+      element.removeEventListener('scroll', measure);
+    };
+  });
   $effect(() => {
     void entries.length;
     void streamed;

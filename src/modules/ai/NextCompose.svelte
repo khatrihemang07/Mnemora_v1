@@ -8,6 +8,7 @@
 <script lang="ts">
   import AutoTextarea from '../../lib/ui/AutoTextarea.svelte';
   import Button from '../../lib/ui/Button.svelte';
+  import { revealInScroller } from '../../lib/ui/reveal';
   import Sheet from '../../lib/ui/Sheet.svelte';
   import { viewport } from '../../lib/viewport.svelte';
 
@@ -31,6 +32,12 @@
   const reply = $derived(mode === 'reply');
   const label = $derived(reply ? 'Your reply' : 'Task name');
   const empty = $derived(text.trim() === '');
+
+  // On a desktop the box opens inline and can sit below the fold: bring it into view.
+  let boxEl = $state<HTMLElement | null>(null);
+  $effect(() => {
+    if (boxEl && !viewport.isPhone) revealInScroller(boxEl);
+  });
 
   // Focus once the field exists (on a phone it appears with the Sheet), caret at the end.
   let focused = false;
@@ -67,6 +74,7 @@
 
 {#snippet box()}
 <div
+  bind:this={boxEl}
   data-no-pager
   class={viewport.isPhone ? 'flex flex-col gap-2 px-1 pb-2' : 'mt-1 mb-2 flex flex-col gap-2 rounded-md border border-line bg-surface px-3 py-2'}
 >
@@ -78,8 +86,9 @@
     multiline={reply}
     enterBreaks={reply && viewport.isPhone}
     maxHeight={160}
+    data-bare
     placeholder={reply ? 'Write your reply…' : 'Task name'}
-    class="font-content leading-[1.45]"
+    class="min-h-6 px-2 py-1 font-content leading-[1.45]"
     onkeydown={keydown}
   />
   </div>

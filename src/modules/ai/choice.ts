@@ -60,7 +60,10 @@ export function askPlan(
   if (usual) return { kind: 'send', choice: usual };
   const live = sources.providers.some((p) => p.id === reflections?.provider_id);
   if (reflections?.provider_id && reflections.model && live) {
-    return { kind: 'send', choice: { providerId: reflections.provider_id, model: reflections.model } };
+    return {
+      kind: 'send',
+      choice: { providerId: reflections.provider_id, model: reflections.model },
+    };
   }
   return { kind: 'choose' };
 }

@@ -417,7 +417,8 @@ body[data-dragging] * {
   [role="option"],
   [role="tab"],
   [role="menuitem"],
-  [data-task-row]
+  [data-task-row],
+  [data-activity-row]
 ) {
   user-select: none;
   -webkit-user-select: none;

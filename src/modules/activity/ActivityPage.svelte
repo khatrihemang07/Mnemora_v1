@@ -171,7 +171,9 @@
     void head.dataUpdatedAt;
     if (!stale || (away && !removed)) return;
     untrack(() => {
-      listRef?.releaseAnchor();
+      // Only the very top follows the new rows; a list a little way down (inside the "away"
+      // margin) keeps its row under the finger while rows slip in above it.
+      if (viewTop <= 0 || removed) listRef?.releaseAnchor();
       takeInNew();
     });
   });

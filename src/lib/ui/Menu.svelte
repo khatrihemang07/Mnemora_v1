@@ -156,7 +156,7 @@
             picked = true;
             item.onselect();
           }}
-          class="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-sm px-2.5 py-1.5 select-none data-highlighted:bg-hover data-disabled:cursor-default data-disabled:opacity-50 data-disabled:data-highlighted:bg-transparent
+          class="flex min-h-9 phone:min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2.5 py-1.5 select-none data-highlighted:bg-hover data-disabled:cursor-default data-disabled:opacity-50 data-disabled:data-highlighted:bg-transparent
             desktop:min-h-8 {item.danger ? 'text-danger' : 'text-ink'}"
         >
           {#if item.icon}<item.icon class="size-4 shrink-0 {item.danger ? '' : (item.iconClass ?? 'text-muted')}" />{/if}

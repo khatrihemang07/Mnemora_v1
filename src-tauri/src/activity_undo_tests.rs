@@ -613,7 +613,10 @@ fn undoing_a_notes_edit_by_the_ai_shows_as_a_row_of_its_own() {
     let undone: Value = app
         .invoke("activity_undone", json!({ "records": [edit] }))
         .unwrap();
-    assert_eq!(undone, json!([{ "record": edit, "by": result["new_record"] }]));
+    assert_eq!(
+        undone,
+        json!([{ "record": edit, "by": result["new_record"] }])
+    );
 }
 
 #[test]
@@ -634,7 +637,11 @@ fn a_row_that_has_been_undone_says_so_until_it_is_redone() {
     let result = undo(&app, &change).unwrap();
     assert_eq!(undone_of(&app, &change), [true]);
     let redo: RecordRef = serde_json::from_value(result["new_record"].clone()).unwrap();
-    assert_eq!(undone_of(&app, &redo), [false], "the Undo itself can be undone");
+    assert_eq!(
+        undone_of(&app, &redo),
+        [false],
+        "the Undo itself can be undone"
+    );
 
     undo(&app, &redo).unwrap();
     assert_eq!(undone_of(&app, &change), [false]);

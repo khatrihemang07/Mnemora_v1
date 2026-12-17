@@ -4,7 +4,15 @@ import { unwrap } from '../ipc/unwrap';
 import { notifyAction, notifyError } from '../ui/toast';
 import { undoOutcome } from './undo';
 
-const refresh = () => queryClient.invalidateQueries({ queryKey: ['activity'] });
+const refresh = () => {
+  // A Next item the Undo took back shows open again: Reflections are read again too (not their
+  // status, which only its own event updates). Only the queries on screen are fetched.
+  void queryClient.invalidateQueries({
+    queryKey: ['ai', 'reflections'],
+    predicate: (query) => query.queryKey[2] !== 'status',
+  });
+  return queryClient.invalidateQueries({ queryKey: ['activity'] });
+};
 
 /** Undoes a change and tells the person what happened, with Redo or "Use ‹value› instead". */
 export async function undoChange(

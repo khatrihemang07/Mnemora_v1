@@ -361,7 +361,8 @@ pub fn standing(conn: &Connection) -> AppResult<std::collections::HashMap<String
 /// The key and handling of every item handled and still standing.
 pub fn handled_keys(conn: &Connection) -> AppResult<Vec<(String, Handled)>> {
     let standing = standing(conn)?;
-    let mut stmt = conn.prepare("SELECT id, key FROM ai_next_dismissals WHERE deleted_at IS NULL")?;
+    let mut stmt =
+        conn.prepare("SELECT id, key FROM ai_next_dismissals WHERE deleted_at IS NULL")?;
     let keys = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
     let mut out = Vec::new();
     for pair in keys {

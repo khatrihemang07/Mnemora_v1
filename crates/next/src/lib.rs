@@ -7,8 +7,8 @@
 
 use mnemora_ai::{
     Handled, HandledAction, HandledDid, HandledTarget, Origin, Proposal, ReflectionKind,
-    TargetKind, TaskChange, get_reflection, handle_next, handled_next, proposal_is_sound,
-    handled_next_keys, undismiss_next,
+    TargetKind, TaskChange, get_reflection, handle_next, handled_next, handled_next_keys,
+    proposal_is_sound, undismiss_next,
 };
 use mnemora_core::activity::{Activity, UndoResult};
 use mnemora_core::changelog::{self, Logged, Source};

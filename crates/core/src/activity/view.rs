@@ -103,6 +103,7 @@ impl From<Source> for ChangeSource {
 
 /// One row of the page, ready to draw.
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[allow(clippy::struct_excessive_bools)] // independent facts about one row, each read by the screen
 pub struct ActivityRowView {
     /// A place in the newest-first order that no other row shares; what "N new" compares.
     pub key: String,

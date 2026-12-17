@@ -8,19 +8,25 @@
 -->
 <script lang="ts">
   import { Toaster } from 'svelte-sonner';
+  import { keyboard } from '../keyboard.svelte';
   import { viewport } from '../viewport.svelte';
   import { openSheets, phoneBottom, phoneFab, phoneViewBar } from './sheet-open.svelte';
   import { MINOR_MS, toastSwipeDirections } from './toast';
 
   /** A page's bottom bar (Todo's View bar, the Reflections kind bar), in pixels (`h-14`), between the tab bar and the + button. */
   const VIEW_BAR = 56;
+  /** The phone tab bar's height, which `phoneBottom` counts and the keyboard covers. */
+  const TAB_BAR = 72;
 
   const atTop = $derived(viewport.isPhone && openSheets.count > 0);
   /** How far up from the bottom a phone's toasts sit: above a page's own bottom when it has one. */
   const lift = $derived(
-    phoneBottom.px > 0
-      ? phoneBottom.px
-      : 72 + (phoneViewBar.shown ? VIEW_BAR : 0) + (phoneFab.shown ? 72 : 0),
+    keyboard.open
+      ? // The keyboard covers the tab bar: sit just above it (and above a page's own dock, which rides on it).
+        keyboard.inset + Math.max(phoneBottom.px - TAB_BAR, 0) + 12
+      : phoneBottom.px > 0
+        ? phoneBottom.px
+        : 72 + (phoneViewBar.shown ? VIEW_BAR : 0) + (phoneFab.shown ? 72 : 0),
   );
 
   // A tap on a phone is followed by emulated mouse events, and sonner pauses a toast for as long as

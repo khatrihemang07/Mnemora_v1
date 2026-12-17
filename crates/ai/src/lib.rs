@@ -68,9 +68,10 @@ pub use provider::{
 };
 pub use reflections::{
     dismiss as dismiss_next, get_handled as get_reflection, handle as handle_next,
-    handled_of as handled_next, handled_keys as handled_next_keys, is_dismissed as is_next_dismissed,
-    latest_day_before as latest_day_reflection_before, latest_next as latest_reflection_next,
-    next_key, next_open, reflection_id, undismiss as undismiss_next, upsert as upsert_reflection,
+    handled_keys as handled_next_keys, handled_of as handled_next,
+    is_dismissed as is_next_dismissed, latest_day_before as latest_day_reflection_before,
+    latest_next as latest_reflection_next, next_key, next_open, reflection_id,
+    undismiss as undismiss_next, upsert as upsert_reflection,
     with_handled as reflection_with_handled,
 };
 pub use reflections_backlog::{

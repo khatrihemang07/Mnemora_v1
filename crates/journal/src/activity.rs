@@ -176,7 +176,12 @@ fn first(new: &Value, page: Option<String>) -> Change {
         day_text(page.as_deref().unwrap_or_default()),
         if n == 1 { "word" } else { "words" }
     );
-    ("written", line, Some(excerpt(&plain::plain_text(body), EXCERPT_CHARS)), page)
+    (
+        "written",
+        line,
+        Some(excerpt(&plain::plain_text(body), EXCERPT_CHARS)),
+        page,
+    )
 }
 
 /// Whether a change to the text is an edit: a tick always is, and any other change only more than
@@ -262,10 +267,15 @@ mod tests {
     #[test]
     fn a_reply_entry_reads_without_its_quote_and_link_syntax() {
         let mut conn = migrated();
-        let text = "> [What next? \u{2014} Next, Tue 16 Dec](mnemora://ai?reflection=x)\n\nMy answer";
+        let text =
+            "> [What next? \u{2014} Next, Tue 16 Dec](mnemora://ai?reflection=x)\n\nMy answer";
         let id = write(&mut conn, "2026-12-02", text);
         let row = rows_of(&conn, &id).remove(0);
-        assert!(!row.title.contains("](") && !row.title.starts_with('>'), "{}", row.title);
+        assert!(
+            !row.title.contains("](") && !row.title.starts_with('>'),
+            "{}",
+            row.title
+        );
         assert!(row.title.contains("What next?") && row.title.contains("My answer"));
         assert!(!row.excerpt.unwrap().contains("]("));
     }
