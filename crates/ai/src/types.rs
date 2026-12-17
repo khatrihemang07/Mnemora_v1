@@ -306,6 +306,97 @@ impl ReflectionKind {
     }
 }
 
+/// A Day, Week or Month, by its kind and first day.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, Type)]
+pub struct PeriodRef {
+    /// The span.
+    pub kind: ReflectionKind,
+    /// Its first day, `YYYY-MM-DD`.
+    pub start_date: String,
+}
+
+/// Which periods in a range have records to read and which have a Reflection, for the date picker.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct ReflectionDates {
+    /// The earliest day any Entry or Task is dated; none when there is nothing at all.
+    pub earliest: Option<String>,
+    /// The days in the range with something to read (a Day whose Digest is not quiet).
+    pub days: Vec<String>,
+    /// The first days of the Weeks that touch the range and have a day with something to read.
+    pub weeks: Vec<String>,
+    /// The first days of the Months that touch the range and have a day with something to read.
+    pub months: Vec<String>,
+    /// The periods that touch the range and have a kept Reflection.
+    pub kept: Vec<PeriodRef>,
+    /// Kept ones, of any age, whose records changed after they were made.
+    pub stale: Vec<PeriodRef>,
+}
+
+/// Where a queued period stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum BacklogState {
+    /// Queued.
+    Waiting,
+    /// Being made now.
+    Making,
+    /// Could not be made; the reason is with it.
+    Failed,
+}
+
+impl BacklogState {
+    /// The word it is stored as.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Waiting => "waiting",
+            Self::Making => "making",
+            Self::Failed => "failed",
+        }
+    }
+
+    /// Reads a stored word.
+    pub fn parse(word: &str) -> Option<Self> {
+        match word {
+            "waiting" => Some(Self::Waiting),
+            "making" => Some(Self::Making),
+            "failed" => Some(Self::Failed),
+            _ => None,
+        }
+    }
+}
+
+/// A period queued in the Backlog.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct BacklogItem {
+    /// The span.
+    pub kind: ReflectionKind,
+    /// Its first day.
+    pub start_date: String,
+    /// Its last day.
+    pub end_date: String,
+    /// Where it stands. A period that is made is removed, not marked.
+    pub state: BacklogState,
+    /// Why it could not be made, when it failed.
+    pub reason: Option<String>,
+}
+
+/// The Backlog as this device holds it: oldest first (Days, then Weeks, then Months by end date).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct Backlog {
+    /// The queued periods.
+    pub items: Vec<BacklogItem>,
+    /// How many are waiting.
+    pub waiting: u32,
+    /// How many are being made (at most one).
+    pub making: u32,
+    /// How many failed.
+    pub failed: u32,
+    /// The person paused it.
+    pub paused: bool,
+    /// Why the Backlog stopped by itself (the Provider could not answer); none when it did not.
+    pub stopped: Option<String>,
+}
+
 /// What a Next item asks of the person.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "snake_case")]

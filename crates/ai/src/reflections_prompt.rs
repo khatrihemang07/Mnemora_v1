@@ -47,6 +47,30 @@ pub fn system(
     )
 }
 
+/// What is different about a period that is not over.
+fn so_far(as_of: &str) -> String {
+    format!(
+        "This period is still under way: it is written as of {as_of}, and nothing after that has happened yet. Say \"so far, as of {as_of}\" in the way you write (not as a heading), and write what has happened and how it stands, not what the period turned out to be. Do not judge the whole period. Ignore the instruction to write from the end of the period: write from {as_of}. next: an empty list, always.\n"
+    )
+}
+
+/// The system prompt for a Reflection of a period that is not over, written as of `as_of` (a local
+/// date and time such as `2026-12-16 14:20`).
+pub fn system_so_far(
+    kind: ReflectionKind,
+    start: &str,
+    end: &str,
+    zone: &str,
+    week_start: WeekStart,
+    as_of: &str,
+) -> String {
+    format!(
+        "{}{}",
+        system(kind, start, end, zone, week_start),
+        so_far(as_of)
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -106,6 +130,31 @@ mod tests {
             WeekStart::Monday,
         );
         assert!(month.contains("Week Reflections") && !month.contains("dropped_intentions"));
+    }
+
+    #[test]
+    fn a_so_far_prompt_says_the_period_is_under_way_and_asks_for_no_next() {
+        let prompt = system_so_far(
+            ReflectionKind::Week,
+            "2026-12-14",
+            "2026-12-20",
+            "UTC",
+            WeekStart::Monday,
+            "2026-12-16 14:20",
+        );
+        assert!(prompt.contains("This period is a Week."));
+        assert!(prompt.contains("still under way"));
+        assert!(prompt.contains("so far, as of 2026-12-16 14:20"));
+        assert!(prompt.contains("next: an empty list"));
+        // The ordinary prompt says none of it.
+        let done = system(
+            ReflectionKind::Week,
+            "2026-12-14",
+            "2026-12-20",
+            "UTC",
+            WeekStart::Monday,
+        );
+        assert!(!done.contains("still under way"));
     }
 
     #[test]

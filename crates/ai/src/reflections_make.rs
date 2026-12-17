@@ -18,7 +18,7 @@ use crate::reflections::{get, latest_day_before, next_open};
 use crate::reflections_next::{carry_into_period, dropped, settle, stamp, with_since};
 use crate::reflections_parse::{Draft, parse};
 use crate::reflections_period::{Period, WeekStart};
-use crate::reflections_prompt::system;
+use crate::reflections_prompt::{system, system_so_far};
 use crate::reflections_store as store;
 use crate::types::{NewReflection, NextItem, Reflection, ReflectionKind, Source};
 
@@ -98,7 +98,7 @@ pub fn make(
 ) -> Result<Made, Failed> {
     let input = {
         let conn = lock(db);
-        input_for(&conn, digesters, activity, period, calendar)?
+        input_for(&conn, digesters, activity, period, calendar, None)?
     };
     let Some(input) = input else {
         return Ok(Made::Nothing);
@@ -134,6 +134,44 @@ pub fn make(
         model: provider.model().to_owned(),
         made_from: Some(input.made_from),
     })))
+}
+
+/// Reflects on a period that is not over, as of now: the same input as for a finished one (a Week
+/// or Month reads the Reflections its finished parts already have), one ask of the Provider, and a
+/// Reflection-shaped value with no Next. Nothing is kept and no mark is written.
+pub fn make_so_far(
+    db: &Mutex<Connection>,
+    provider: &Arc<dyn Provider>,
+    digesters: &[Box<dyn Digester>],
+    activity: &Activity,
+    period: &Period,
+    calendar: &Calendar,
+) -> Result<Option<Reflection>, Failed> {
+    let as_of = mnemora_core::local_time::minute(calendar.now, &calendar.zone)
+        .unwrap_or_else(|| period.start.clone());
+    let input = {
+        let conn = lock(db);
+        input_for(&conn, digesters, activity, period, calendar, Some(&as_of))?
+    };
+    let Some(input) = input else {
+        return Ok(None);
+    };
+    let draft = ask(provider, &input)?;
+    Ok(Some(Reflection {
+        id: crate::reflections::reflection_id(period.kind, &period.start),
+        kind: period.kind,
+        start_date: period.start.clone(),
+        end_date: period.end.clone(),
+        verdict: draft.verdict,
+        body: draft.body,
+        next: Vec::new(),
+        sources: draft.sources,
+        made_at: calendar.now,
+        provider_name: provider.name().to_owned(),
+        model: provider.model().to_owned(),
+        made_from: Some(input.made_from),
+        first_made_at: calendar.now,
+    }))
 }
 
 /// One Step, and one more with what was wrong when the first reply failed the checks.
@@ -247,21 +285,39 @@ fn figures(digest: &Digest) -> Value {
     Value::Object(out)
 }
 
+/// The system prompt: the ordinary one, or the one for a period that is not over.
+fn system_for(period: &Period, calendar: &Calendar, as_of: Option<&str>) -> String {
+    let zone = calendar.zone.as_str();
+    match as_of {
+        None => system(
+            period.kind,
+            &period.start,
+            &period.end,
+            zone,
+            calendar.week_start,
+        ),
+        Some(as_of) => system_so_far(
+            period.kind,
+            &period.start,
+            &period.end,
+            zone,
+            calendar.week_start,
+            as_of,
+        ),
+    }
+}
+
+/// `as_of` is the local date and time a period that is not over is written as of.
 fn input_for(
     conn: &Connection,
     digesters: &[Box<dyn Digester>],
     activity: &Activity,
     period: &Period,
     calendar: &Calendar,
+    as_of: Option<&str>,
 ) -> Result<Option<Input>, Failed> {
     let zone = calendar.zone.as_str();
-    let system = system(
-        period.kind,
-        &period.start,
-        &period.end,
-        zone,
-        calendar.week_start,
-    );
+    let system = system_for(period, calendar, as_of);
     // The same log, lent Modules included, that staleness reads: a Conflict logged after the last
     // Entry change must not make the Reflection stale for good.
     let modules: Vec<String> = digesters.iter().map(|d| d.module().to_owned()).collect();

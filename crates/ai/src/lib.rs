@@ -14,6 +14,9 @@ mod prompt;
 mod provider;
 mod provider_store;
 mod reflections;
+mod reflections_backlog;
+mod reflections_cascade;
+mod reflections_dates;
 mod reflections_engine;
 mod reflections_make;
 mod reflections_next;
@@ -64,8 +67,19 @@ pub use reflections::{
     list as list_reflections, next_key, next_open, reflection_id, undismiss as undismiss_next,
     upsert as upsert_reflection,
 };
-pub use reflections_engine::due_now as reflections_due;
-pub use reflections_make::{Calendar, Failed, Made, make as make_reflection};
+pub use reflections_backlog::{
+    add as backlog_add, clear as backlog_clear, list as backlog_list, mark as backlog_mark,
+    may_run as backlog_may_run, next_waiting as backlog_next, pause as backlog_pause,
+    recover as backlog_recover, remove as backlog_remove, resume as backlog_resume,
+    stop as backlog_stop,
+};
+pub use reflections_cascade::plan_for as cascade_plan;
+pub use reflections_engine::{
+    due_now as reflections_due, record_dates as reflection_dates, stale_among as stale_reflections,
+};
+pub use reflections_make::{
+    Calendar, Failed, Made, make as make_reflection, make_so_far as make_reflection_so_far,
+};
 pub use reflections_period::{Period, WeekStart, last_finished_day, next_finish};
 pub use reflections_prompt::RULES as REFLECTION_RULES;
 pub use reflections_store::{any as any_reflections, last_made as reflections_last_made};
@@ -84,9 +98,10 @@ pub use steering::{QueuedNote, Steering};
 pub use title::{TITLE_CHARS, title_of, validate_local, validate_question};
 pub use tools::{UNSEEN_CITATION, cited_ids};
 pub use types::{
-    CallRecord, ConversationPage, ConversationSummary, ConversationView, EntryKind, EntryPayload,
-    EntryView, LocalContext, NewReflection, NextItem, NextKind, Reflection, ReflectionKind,
-    ReflectionNext, ReflectionPage, RunEvent, RunOutcome, SavedQuestion, Source,
+    Backlog, BacklogItem, BacklogState, CallRecord, ConversationPage, ConversationSummary,
+    ConversationView, EntryKind, EntryPayload, EntryView, LocalContext, NewReflection, NextItem,
+    NextKind, PeriodRef, Reflection, ReflectionDates, ReflectionKind, ReflectionNext,
+    ReflectionPage, RunEvent, RunOutcome, SavedQuestion, Source,
 };
 
 /// Module id: the migration namespace.
