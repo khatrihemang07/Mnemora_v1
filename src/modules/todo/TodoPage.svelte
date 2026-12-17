@@ -1,6 +1,6 @@
 <!--
   TodoPage: Todo's single route. The view (Inbox, Today, Upcoming, All, Done or a List) is held in
-  Todo's own state, set from the desktop bar (or the phone's segments); this shows the one that is current. Search (the top
+  Todo's own state, set from the desktop bar (or the phone's View bar); this shows the one that is current. Search (the top
   bar's button, ⌘F, or ⌘K) lays its results over the view, which stays mounted underneath. The open
   Task's sheet (`?task=‹id›`) and the "steps still open" question live here too, and so does the
   desktop key map: every key goes through the one reducer in task-keymap.ts, which says what it
@@ -8,13 +8,13 @@
   keys stay out of text fields, menus and Dialogs. Tasks are dragged by their rows (see
   drag.svelte.ts); the layer that floats above the page while one is held lives here.
   On the desktop the bar under the title (`TodoBar`: the segments and the "Lists ▾" menu) sits above
-  the scroller, so it stays put and can take a dragged Task from anywhere in a long view; a
-  wheel only scrolls.
-  On a phone this is also where the chrome lives: the segments pinned under the large title, the
-  Lists sheet behind ☰, the swipe that walks Today, Upcoming, Inbox, All, Done and then each List
-  (from the title, the segment bar, a group header or empty space; rows keep their own sideways
-  swipes), the teal + button, and scrolling to the top when the
-  Todo tab is tapped again.
+  the scroller, so it stays put and can take a dragged Task from anywhere in a long view. A
+  vertical wheel only scrolls; a horizontal two-finger trackpad swipe anywhere on the page moves one
+  view along Inbox, Today, Upcoming, All, Done (`trackpad-swipe.ts`, `macNeighbour`), once per swipe.
+  On a phone this is also where the chrome lives: the View bar (`ViewBar`) at the bottom, just above
+  the tab bar (hidden while the keyboard is up or search is open), the Lists sheet behind its ☰, the
+  teal + button above it, and scrolling to the top when the Todo tab is tapped again. A sideways
+  swipe on the page changes Module (the pager); on the View bar it changes view.
 -->
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte';
@@ -22,8 +22,10 @@
   import type { Task } from '../../lib/ipc/bindings';
   import { keyboard } from '../../lib/keyboard.svelte';
   import { addDays } from '../../lib/ui/calendar';
-  import { phoneFab } from '../../lib/ui/sheet-open.svelte';
+  import { phoneFab, phoneViewBar } from '../../lib/ui/sheet-open.svelte';
   import { interceptBack, usePageSlot } from '../../lib/router';
+  import { scrollsSideways } from '../../lib/pager-guard';
+  import { isMobileOs } from '../../lib/platform';
   import { viewport } from '../../lib/viewport.svelte';
   import { clock } from '../../lib/time/clock.svelte';
   import { createQuery } from '@tanstack/svelte-query';
@@ -37,7 +39,6 @@
   import ListsSheet from './ListsSheet.svelte';
   import { todoNav } from './nav.svelte';
   import OpenStepsDialog from './OpenStepsDialog.svelte';
-  import PhoneSegments from './PhoneSegments.svelte';
   import { followCoreSettings } from './prefs.svelte';
   import { listsQuery } from './queries';
   import { quickAdd } from './quick-add.svelte';
@@ -60,6 +61,9 @@
   import TodoBar from './TodoBar.svelte';
   import TodoSearch from './TodoSearch.svelte';
   import UpcomingPage from './UpcomingPage.svelte';
+  import { createTrackpadSwipe } from './trackpad-swipe';
+  import ViewBar from './ViewBar.svelte';
+  import { macNeighbour } from './view-walk';
   import { addPlaceFor, smartView } from './views';
 
   // The shared clock ticks only while someone is subscribed; the views read the day and the minute
@@ -96,19 +100,56 @@
     return interceptBack(() => void todoNav.back());
   });
 
+  // --- Mac trackpad ----------------------------------------------------------------------------
+  let root = $state<HTMLElement | null>(null);
+  const swipe = createTrackpadSwipe();
+
+  // A two-finger sideways swipe moves one view (fingers left: the next view to the right, whatever
+  // the scroll-direction setting). Not passive: a swipe we take must not also scroll or navigate the
+  // WebView. Left alone: over sideways-scrolling content, text fields, anything open, or no neighbour.
+  $effect(() => {
+    if (!root || isMobileOs) return;
+    const page = root;
+    const onwheel = (e: WheelEvent) => {
+      const step = swipe.feed({
+        deltaX: e.deltaX,
+        deltaY: e.deltaY,
+        shiftKey: e.shiftKey,
+        natural: (e as WheelEvent & { webkitDirectionInvertedFromDevice?: boolean })
+          .webkitDirectionInvertedFromDevice,
+        t: e.timeStamp,
+      });
+      if (e.shiftKey || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+      if (!slot.active || todoSearch.active || taskSheet.id !== null || overlayOpen(false)) return;
+      if (quickEditing.id !== null || document.querySelector('[data-capture-box]')) return;
+      if (isTyping(e.target) || isTyping(document.activeElement)) return;
+      if (e.target instanceof Element && (e.target.closest('[data-no-pager]') || scrollsSideways(e.target, page))) return;
+      if (step === 0) return;
+      const next = macNeighbour(todoNav.view, step);
+      if (!next) return;
+      e.preventDefault();
+      todoNav.go(next);
+    };
+    page.addEventListener('wheel', onwheel, { passive: false });
+    return () => page.removeEventListener('wheel', onwheel);
+  });
+
   let searchView = $state<ReturnType<typeof TodoSearch> | null>(null);
 
   // --- Phone chrome ----------------------------------------------------------------------------
   let listsOpen = $state(false);
   let scroller = $state<HTMLElement | null>(null);
 
-  // The segments sit under each page's large title, so the title row asks for them (see PageHeader).
-  $effect(() => {
-    if (!viewport.isPhone || todoSearch.active) return;
-    return slot.setPhoneBar(segments);
-  });
+  /** The View bar shows on a phone, except while search or the keyboard has the screen (as the tab bar). */
+  const viewBarShown = $derived(viewport.isPhone && !todoSearch.active && !keyboard.open);
 
-  // Toasts keep clear of the + button while it shows.
+  // Toasts keep clear of the View bar and the + button while they show.
+  $effect(() => {
+    phoneViewBar.shown = slot.active && viewBarShown;
+    return () => {
+      phoneViewBar.shown = false;
+    };
+  });
   $effect(() => {
     phoneFab.shown = slot.active && viewport.isPhone && !todoSearch.active && !keyboard.open && !quickAdd.floating;
     return () => {
@@ -277,11 +318,7 @@
 
 <svelte:window {onkeydown} {onkeyup} {onfocusin} {onpointerdown} onmouseup={onmouseback} onauxclick={(e) => e.button === 3 && slot.active && todoNav.origin !== null && e.preventDefault()} />
 
-{#snippet segments()}
-  <PhoneSegments onmore={() => (listsOpen = true)} moreOpen={listsOpen} />
-{/snippet}
-
-<div class="relative flex h-full flex-col">
+<div bind:this={root} class="relative flex h-full flex-col">
   {#if !viewport.isPhone}
     <div class="shrink-0 px-(--pad) pt-(--page-top)" inert={todoSearch.active}>
       <div class="page-column"><TodoBar /></div>
@@ -321,11 +358,14 @@
       type="button"
       aria-label="New task"
       onclick={addHere}
-      class="absolute right-4 bottom-4 z-20 grid size-14 cursor-pointer place-items-center rounded-lg bg-hue-todo text-on-accent
+      class="absolute right-4 bottom-[4.5rem] z-20 grid size-14 cursor-pointer place-items-center rounded-lg bg-hue-todo text-on-accent
         shadow-[0_8px_22px_-6px_color-mix(in_oklch,var(--hue-todo)_60%,transparent)] transition-transform duration-(--dur) ease-out active:scale-[0.94]"
     >
       <Plus class="size-6" />
     </button>
+  {/if}
+  {#if viewBarShown}
+    <ViewBar onmore={() => (listsOpen = true)} moreOpen={listsOpen} />
   {/if}
 </div>
 

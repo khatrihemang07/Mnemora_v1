@@ -7,9 +7,8 @@
   An optional `back` ({label, onclick}) draws a ← before the title (phone here, the top bar on desktop).
   `moduleActions` asks the desktop top bar to also show the buttons other Modules offer ("New entry"
   and "New task"); a phone has no top bar, so it ignores it.
-  On a phone a bar the page pinned (`slot.phoneBar`, Todo's view segments) follows the title row. A
-  page held beside the current one while the Module pager drags (not `active`) leaves the desktop top
-  bar alone.
+  A page held beside the current one while the Module pager drags (not `active`) leaves the desktop
+  top bar alone.
 -->
 <script lang="ts">
   import type { Component, Snippet } from 'svelte';
@@ -65,5 +64,4 @@
     <!-- One group, so several actions sit together on the right rather than spread out. -->
     {#if actions}<div class="flex items-center gap-1">{@render actions()}</div>{/if}
   </div>
-  {#if slot.phoneBar}{@render slot.phoneBar()}{/if}
 {/if}

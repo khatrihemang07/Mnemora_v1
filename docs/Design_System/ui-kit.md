@@ -226,10 +226,8 @@ Using a count rather than a flag matters when arrow keys outrun the route. Two c
 | Member | Purpose |
 |---|---|
 | `current` | The `PageHeaderEntry` (title, optional Module icon and hue, `actions` and `heading` snippets) shown on desktop. |
-| `phoneBar` | A snippet pinned under the large phone title, for example Todo's view segments. |
 | `env` | The build's `Environment`, set once by the shell. The phone title shows a SANDBOX badge from it. |
 | `set(entry)` | Claims the desktop bar. The returned function releases it only if no newer page has taken over. |
-| `setPhoneBar(bar)` | Pins a phone bar. The returned function releases it under the same rule. |
 
 The release rule is the important part. When one page replaces another, the old page's cleanup runs after the new page has set its header. Checking identity (`this.current === entry`) means the old cleanup does not clear the new page's header.
 
