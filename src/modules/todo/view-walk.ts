@@ -64,3 +64,12 @@ export function macNeighbour(view: TodoView, dir: -1 | 1): TodoView | null {
   const next = SMART_VIEWS[SMART_VIEWS.findIndex((v) => v.id === view.id) + dir];
   return next ? smartView(next.id) : null;
 }
+
+/** Where arrow keys, Home and End move focus among `count` tabs (it never wraps); null for any other key. */
+export function tabKeyTarget(index: number, key: string, count: number): number | null {
+  if (key === 'ArrowRight') return Math.min(count - 1, index + 1);
+  if (key === 'ArrowLeft') return Math.max(0, index - 1);
+  if (key === 'Home') return 0;
+  if (key === 'End') return count - 1;
+  return null;
+}

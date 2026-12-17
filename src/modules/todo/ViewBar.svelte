@@ -7,7 +7,7 @@
   nearest segment (a flick moves one) and the view changes with a light tick. Past Upcoming it opens
   the Lists sheet; before Inbox it rubber-bands; from ☰ a swipe towards Upcoming goes there (the
   walk is `phoneSettle` in view-walk.ts, the drag maths is the Module pager's in lib/swipe.ts). The
-  click that ends a swipe is swallowed. Touch sized: each segment a full-height target. The page
+  click that ends a swipe is swallowed. Touch sized: each segment a full-height target. Arrow keys, Home and End move focus (roving tabindex). The page
   hides the bar while the keyboard is up or Todo search is open.
 -->
 <script lang="ts">
@@ -18,7 +18,7 @@
   import { viewport } from '../../lib/viewport.svelte';
   import { todoNav } from './nav.svelte';
   import { VIEW_ICONS } from './view-icons';
-  import { PHONE_STOPS, type PhoneStop, phoneSettle } from './view-walk';
+  import { PHONE_STOPS, type PhoneStop, phoneSettle, tabKeyTarget } from './view-walk';
   import { activeSegment, PHONE_SEGMENTS, smartView, viewLabel } from './views';
 
   let { onmore, moreOpen }: { onmore: () => void; moreOpen: boolean } = $props();
@@ -76,7 +76,11 @@
     if (!a || !b) return here;
     const t = ((at - (centers[i] ?? 0)) / ((centers[i + 1] ?? 1) - (centers[i] ?? 0))) || 0;
     const width = a.width + (b.width - a.width) * t;
-    return { left: c - width / 2, width };
+    // Past an end the pill squishes against the track's edge instead of sliding out of it.
+    const lo = boxes[0]?.left ?? 0;
+    const hi = (boxes[boxes.length - 1]?.left ?? 0) + (boxes[boxes.length - 1]?.width ?? 0);
+    const left = Math.max(lo, c - width / 2);
+    return { left, width: Math.min(hi, c + width / 2) - left };
   });
 
   // --- the swipe ---
@@ -154,6 +158,16 @@
     e.stopPropagation();
   }
 
+  /** Arrow keys, Home and End move focus between the tabs, as the desktop's segments do; Enter or Space presses. */
+  function onkeydown(e: KeyboardEvent) {
+    const tabs = [...(track?.querySelectorAll<HTMLElement>('[role="tab"]') ?? [])];
+    const at = tabs.indexOf(e.target as HTMLElement);
+    const to = at < 0 ? null : tabKeyTarget(at, e.key, tabs.length);
+    if (to === null) return;
+    e.preventDefault();
+    tabs[to]?.focus();
+  }
+
   const seg =
     'relative z-10 grid h-full cursor-pointer place-items-center rounded-md text-sm font-medium transition-colors duration-(--dur) ease-out active:scale-[0.98]';
 </script>
@@ -170,6 +184,7 @@
     {onpointerup}
     {onpointercancel}
     {onclickcapture}
+    {onkeydown}
   >
     {#if pill}
       <span
@@ -186,6 +201,7 @@
         type="button"
         role="tab"
         aria-selected={active === id}
+        tabindex={active === id ? 0 : -1}
         onclick={() => todoNav.go(smartView(id))}
         class="{seg} {active === id ? 'font-semibold text-ink' : 'text-muted'}"
       >
@@ -196,6 +212,7 @@
       type="button"
       role="tab"
       aria-selected={active === 'more'}
+      tabindex={active === 'more' ? 0 : -1}
       aria-haspopup="dialog"
       aria-expanded={moreOpen}
       aria-label="All, Done and Lists"
