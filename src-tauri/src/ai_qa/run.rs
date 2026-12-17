@@ -18,6 +18,7 @@ use super::provider::{Ablated, default_model, pick_provider};
 use super::questions::load_questions;
 use super::report::{run_setup, write_reports};
 use super::suite::{Planned, Suite};
+use super::writes::{self, WritesSpec};
 use crate::ai::offered_tools_in;
 use crate::ai_seed::{self, DbState};
 use crate::qa_cli::exit_code;
@@ -180,10 +181,10 @@ fn run_on_copy(
             &prepared,
             &modules,
             off,
-            questions,
+            plans,
             &local,
-            options.dump_first_on_zero_calls,
-        );
+            (copy, out, options.dump_first_on_zero_calls),
+        )?;
         // Only a suite with a rubric makes the answers graded ones (own files, a score slot each).
         for (answer, plan) in answers.iter_mut().zip(plans) {
             answer.plan = plan.rubric.is_some().then(|| plan.clone());
@@ -229,12 +230,19 @@ fn ask_questions(
     prepared: &Prepared,
     modules: &[Box<dyn Module>],
     off: Off,
-    questions: &[String],
+    plans: &[Planned],
     local: &LocalContext,
-    dump_first: bool,
-) -> Vec<Answer> {
+    (copy, out, dump_first): (&Path, &Path, bool),
+) -> Result<Vec<Answer>, String> {
     let mut answers = Vec::new();
-    for question in questions {
+    for plan in plans {
+        let question = &plan.question;
+        if let Some(spec) = &plan.writes {
+            let mut reply = ask_write(prepared, modules, off, plan, spec, local, (copy, out))?;
+            reply.question.clone_from(question);
+            answers.push(reply);
+            continue;
+        }
         // A Conversation of several turns needs a fresh Toolset for each.
         let toolset = || {
             let conn = lock(db);
@@ -264,7 +272,57 @@ fn ask_questions(
         }
         answers.push(reply);
     }
-    answers
+    Ok(answers)
+}
+
+/// Asks one writes-suite question on its own fresh copy of the seeded database: the setup Entries are
+/// written, the Run is made, and the copy is graded by what it changed. The copy is removed after.
+fn ask_write(
+    prepared: &Prepared,
+    modules: &[Box<dyn Module>],
+    off: Off,
+    plan: &Planned,
+    spec: &WritesSpec,
+    local: &LocalContext,
+    (copy, out): (&Path, &Path),
+) -> Result<Answer, String> {
+    let scratch = out.join(format!("writes-{}-r{}.db", plan.id, plan.repeat));
+    copy_database(copy, &scratch)?;
+    let result = (|| {
+        let conn = db::open(&scratch).map_err(|e| e.to_string())?;
+        writes::apply_setup(&conn, &spec.setup, &local.today, &local.time_zone)?;
+        let before = writes::snapshot(&conn)?;
+        let db = Mutex::new(conn);
+        let toolset = || {
+            let conn = lock(&db);
+            let toolset = offered_tools_in(&conn, modules, &mnemora_sync::default_device_name())
+                .map_err(|e| e.message)?;
+            Ok::<_, String>(toolset_for(off, toolset))
+        };
+        let ablated = Arc::new(Ablated::new(
+            mnemora_ai::build(
+                &prepared.record,
+                &prepared.choice.model,
+                prepared.key.clone(),
+            ),
+            off,
+        ));
+        let mut reply = answer(
+            &db,
+            ablated.clone(),
+            &prepared.choice,
+            &plan.question,
+            local,
+            &toolset,
+        );
+        reply.last_request = ablated.last_sent();
+        reply.writes = Some(writes::grade(&lock(&db), &before, spec, &local.today)?);
+        Ok::<_, String>(reply)
+    })();
+    let removed = ai_seed::remove_database(&scratch);
+    let reply = result?;
+    removed?;
+    Ok(reply)
 }
 
 /// Copies the database at `source` to `target` with `VACUUM INTO`, which reads the source and writes

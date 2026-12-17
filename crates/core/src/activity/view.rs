@@ -6,7 +6,8 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 
 use super::tool::weekday_of;
-use super::{Activity, Cursor, Devices, ItemRef, Query, Row, Status, page};
+use super::{Activity, Clash, Cursor, Devices, ItemRef, Query, Row, Status, page};
+use crate::changelog::{self, RecordRef, Source};
 use crate::error::{AppError, AppResult, ErrorCode};
 use crate::local_time;
 
@@ -34,6 +35,8 @@ pub struct ActivityQuery {
     pub item: Option<ItemRef>,
     /// Words every row must hold in its line, excerpt or title.
     pub words: Option<String>,
+    /// Only the changes the AI made.
+    pub by_ai: bool,
     /// First day, `YYYY-MM-DD` in the client's zone.
     pub from: Option<String>,
     /// Last day, `YYYY-MM-DD` in the client's zone.
@@ -61,13 +64,46 @@ impl ActivityQuery {
             item: self.item.clone(),
             item_id: None,
             words: self.words.clone().filter(|w| !w.trim().is_empty()),
+            by_ai: self.by_ai,
             after_seq: None,
         })
     }
 }
 
+/// Where a change came from, as the window reads it (see `changelog::Source`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum ChangeSource {
+    /// The home-screen widget.
+    Widget,
+    /// The floating Quick add box.
+    QuickAdd,
+    /// The app itself.
+    Automatic,
+    /// The AI: shown as "by AI", linked to its Run or Reflection by `origin`.
+    Ai,
+    /// A fixed action on a Reflection's Next item.
+    Next,
+    /// An Undo from Activity: `undoes` names the change it put back.
+    Undo,
+}
+
+impl From<Source> for ChangeSource {
+    fn from(source: Source) -> Self {
+        match source {
+            Source::Widget => Self::Widget,
+            Source::QuickAdd => Self::QuickAdd,
+            Source::Automatic => Self::Automatic,
+            Source::Ai => Self::Ai,
+            Source::Next => Self::Next,
+            Source::Undo => Self::Undo,
+        }
+    }
+}
+
 /// One row of the page, ready to draw.
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[allow(clippy::struct_excessive_bools)] // independent facts about one row, each read by the screen
 pub struct ActivityRowView {
     /// A place in the newest-first order that no other row shares; what "N new" compares.
     pub key: String,
@@ -102,6 +138,21 @@ pub struct ActivityRowView {
     pub this_device: bool,
     /// The item existed before the log did: an "Already existed" row.
     pub existed: bool,
+    /// Where the change came from, when it was not typed in the app (`ai` is "by AI").
+    pub source: Option<ChangeSource>,
+    /// What made an AI or Next change: `run/<conversation>/<run>` or `reflection/<id>`.
+    pub origin: Option<String>,
+    /// The change this row is, by device and sequence: what `activity_undo` takes.
+    pub record: RecordRef,
+    /// Whether the row has an Undo: a content change of a Task or Entry, not the app's own.
+    pub undoable: bool,
+    /// The change has been undone and not redone: its own Undo is no longer on offer.
+    pub undone: bool,
+    /// For a row that is an Undo, the change it put back.
+    pub undoes: Option<RecordRef>,
+    /// For a row that is an Undo: the fields a later change had set, which it replaced (newest
+    /// wins), so "Use ‹value› instead" survives a reload. Derived from the change log.
+    pub clashes: Vec<Clash>,
     /// Where opening it goes, when it has a place.
     pub link: Option<String>,
     /// The Conflict still waiting for the person, by id: the row is tinted and Resolve opens it.
@@ -165,6 +216,15 @@ fn view(activity: &Activity, row: &Row, devices: &Devices, this_device: &str) ->
         device: devices.name_of(&row.device),
         this_device: row.device == this_device,
         existed: row.existed,
+        source: row.source.map(ChangeSource::from),
+        origin: row.origin.clone(),
+        record: row.record.clone(),
+        undoable: activity.undoable(row),
+        undone: false,
+        undoes: (row.source == Some(Source::Undo))
+            .then(|| row.origin.as_deref().and_then(changelog::undone_record))
+            .flatten(),
+        clashes: Vec::new(),
         link: row.link.clone(),
         conflict: row.conflict.clone(),
     }
@@ -262,8 +322,29 @@ pub fn timeline(
     };
     let size = usize::try_from(req.limit.clamp(1, MAX_PAGE)).unwrap_or(1);
     let found = page(activity, conn, req.query, after.as_ref(), size)?;
+    let mut days = days_of(activity, &found.rows, devices, this_device, req.zone);
+    // What stands undone is read from the log, in one pass over the page's items.
+    let offered: Vec<RecordRef> = days
+        .iter()
+        .flat_map(|d| &d.rows)
+        .filter(|r| r.undoable)
+        .map(|r| r.record.clone())
+        .collect();
+    let undone: std::collections::HashSet<RecordRef> = activity
+        .undone(conn, &offered)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|u| u.record)
+        .collect();
+    for row in days.iter_mut().flat_map(|d| d.rows.iter_mut()) {
+        row.undone = undone.contains(&row.record);
+        if row.undoes.is_some() {
+            // A log that cannot be read for one row must not blank the page.
+            row.clashes = activity.clashes_of(conn, &row.record).unwrap_or_default();
+        }
+    }
     Ok(ActivityTimeline {
-        days: days_of(activity, &found.rows, devices, this_device, req.zone),
+        days,
         next: found.next,
         top: found.top,
     })

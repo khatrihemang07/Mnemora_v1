@@ -79,6 +79,11 @@
   </section>
 
   <section>
+    <h3 class="mb-1 text-2xs font-semibold tracking-wide text-faint uppercase">Made by</h3>
+    {@render tick(filters.byAi, 'AI changes', '', () => onchange({ ...filters, byAi: !filters.byAi }))}
+  </section>
+
+  <section>
     <h3 class="mb-1 text-2xs font-semibold tracking-wide text-faint uppercase">Device</h3>
     {#each options.devices as d (d.id)}
       {@render tick(

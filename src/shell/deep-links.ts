@@ -1,4 +1,5 @@
 import { commands, events } from '../lib/ipc/bindings';
+import { setInAppNavigator, setInternalLinkOpener } from '../lib/open-external';
 import type { ModuleManifest, RoutePath } from '../lib/router';
 import { modules } from './registry';
 import { router } from './router';
@@ -48,6 +49,9 @@ export async function startLinkBridge(deps: Deps): Promise<() => void> {
 
 /** The app's own wiring of `startLinkBridge`. */
 export function startAppLinkBridge(): Promise<() => void> {
+  // A `mnemora:` link clicked inside the app (a Reply's quote line) opens in the app, not outside.
+  setInternalLinkOpener((raw) => void router.navigate(routeForLink(raw, modules)));
+  setInAppNavigator((path) => void router.navigate(path as RoutePath));
   return startLinkBridge({
     take: () => commands.appTakeLinks(),
     onOpened: (handler) => events.linkOpenedEvent.listen(handler),

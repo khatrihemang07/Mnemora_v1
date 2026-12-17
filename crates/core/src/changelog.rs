@@ -4,7 +4,7 @@
 //!
 //! Snapshots hold user content, so nothing in this file may log them.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 
 use rusqlite::{Connection, OptionalExtension};
@@ -62,6 +62,12 @@ impl ChangeOp {
 }
 
 /// Where a change came from, when it was not typed in the app. A record without a source was.
+///
+/// The `source` column holds the name alone (`widget`) or, for the two kinds that point back to
+/// what made the change, `name:origin` (`ai:run/<conversation>/<run>`, `ai:reflection/<id>`,
+/// `next:reflection/<id>`). Keeping the origin inside the column needs no migration and no new
+/// wire field: the record already travels with its source, an older peer reads the name it
+/// does not know as "typed in the app", and a record's origin is as synced as its source is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Source {
@@ -71,27 +77,81 @@ pub enum Source {
     QuickAdd,
     /// The app itself: Sync resolutions, upgrades, order-key rebalancing.
     Automatic,
+    /// The AI changed it, at the person's request in a Conversation or by applying a
+    /// Reflection's Proposal. The origin names the Run or Reflection.
+    Ai,
+    /// The person picked a fixed action on a Reflection's Next item. The origin names it.
+    Next,
+    /// An Undo from Activity: a change that puts back what one earlier record set. The origin
+    /// names that record (see [`undo_origin`]). Unlike a toast Undo (`Mark::undo`) it is a row of
+    /// its own, which can be undone in turn.
+    Undo,
 }
 
 impl Source {
-    /// Reads a stored or received `source` value.
+    /// Reads a stored or received `source` value, an origin after a colon ignored.
     pub fn parse(s: &str) -> Option<Self> {
-        Some(match s {
+        Self::split(s).map(|(source, _)| source)
+    }
+
+    /// Reads a stored `source` value into the source and its origin, if it has one.
+    pub fn split(s: &str) -> Option<(Self, Option<&str>)> {
+        let (name, origin) = match s.split_once(':') {
+            Some((name, origin)) => (name, Some(origin).filter(|o| !o.is_empty())),
+            None => (s, None),
+        };
+        let source = match name {
             "widget" => Self::Widget,
             "quick_add" => Self::QuickAdd,
             "automatic" => Self::Automatic,
+            "ai" => Self::Ai,
+            "next" => Self::Next,
+            "undo" => Self::Undo,
             _ => return None,
-        })
+        };
+        // Only the kinds that point back to something carry an origin.
+        Some((source, origin.filter(|_| source.has_origin())))
     }
 
-    /// The value stored in the `source` column.
+    /// The name stored in the `source` column.
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Widget => "widget",
             Self::QuickAdd => "quick_add",
             Self::Automatic => "automatic",
+            Self::Ai => "ai",
+            Self::Next => "next",
+            Self::Undo => "undo",
         }
     }
+
+    /// Whether a change of this source names what made it.
+    pub const fn has_origin(self) -> bool {
+        matches!(self, Self::Ai | Self::Next | Self::Undo)
+    }
+
+    /// The value for the `source` column: the name, with `origin` after a colon when the source
+    /// keeps one.
+    pub fn stored(self, origin: Option<&str>) -> String {
+        match origin.filter(|o| !o.is_empty() && self.has_origin()) {
+            Some(origin) => format!("{}:{origin}", self.as_str()),
+            None => self.as_str().to_owned(),
+        }
+    }
+}
+
+/// The origin of an Undo from Activity: the record it put back, `<device>/<sequence>`.
+pub fn undo_origin(record: &RecordRef) -> String {
+    format!("{}/{}", record.device, record.seq)
+}
+
+/// The record an Undo's origin names (see [`undo_origin`]).
+pub fn undone_record(origin: &str) -> Option<RecordRef> {
+    let (device, seq) = origin.rsplit_once('/')?;
+    Some(RecordRef {
+        device: device.to_owned(),
+        seq: seq.parse().ok()?,
+    })
 }
 
 /// One record of the log, named the way every device can: the device that made it and its
@@ -100,7 +160,8 @@ impl Source {
 pub struct RecordRef {
     /// The device that made the record.
     pub device: String,
-    /// Its sequence on that device.
+    /// Its sequence on that device (a number for TypeScript; sequences stay below 2^53).
+    #[specta(type = f64)]
     pub seq: i64,
 }
 
@@ -123,6 +184,27 @@ impl Mark {
 
 thread_local! {
     static MARK: Cell<Mark> = const { Cell::new(Mark { source: None, undo: false }) };
+    /// What made the change, for a source that keeps one; set with the mark.
+    static ORIGIN: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+/// Runs `f` marked as `source` with `origin` (see [`Source`]): every record written inside it
+/// carries both. Restores the outer mark and origin after, also when `f` panics.
+pub fn marked_by<T>(source: Source, origin: &str, f: impl FnOnce() -> T) -> T {
+    struct Restore(Option<String>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            ORIGIN.with(|o| *o.borrow_mut() = self.0.take());
+        }
+    }
+    let _restore = Restore(ORIGIN.with(|o| o.replace(Some(origin.to_owned()))));
+    marked(
+        Mark {
+            source: Some(source),
+            undo: false,
+        },
+        f,
+    )
 }
 
 /// Runs `f` with `mark` on this thread: every record written inside it carries the mark. A
@@ -258,7 +340,8 @@ fn write(
             touched.fields.map(|f| Value::Object(f).to_string()),
             Value::Object(touched.prev).to_string(),
             seen,
-            mark.source.map(Source::as_str),
+            mark.source
+                .map(|s| ORIGIN.with(|o| s.stored(o.borrow().as_deref()))),
             undone.as_ref().map(|r| &r.device),
             undone.as_ref().map(|r| r.seq),
             stamped.existed_at,
@@ -718,7 +801,8 @@ pub struct Record {
     pub clock: hlc::Timestamp,
     /// The device that made it.
     pub device: String,
-    /// Where it came from: `widget`, `quick_add` or `automatic`; `None` is typed in the app.
+    /// Where it came from: a [`Source`] name, with its origin after a colon for the kinds that keep
+    /// one; `None` is typed in the app.
     pub source: Option<String>,
     /// The record it reverses (a toast Undo), named by device and sequence.
     pub undo_of: Option<RecordRef>,
@@ -787,6 +871,85 @@ fn stored(r: &rusqlite::Row<'_>) -> rusqlite::Result<Option<EntityRecord>> {
             backfilled: r.get(15)?,
         },
     }))
+}
+
+/// The entity a record is about, as `(entity, entity id)`, if this device holds the record.
+pub fn locate(conn: &Connection, record: &RecordRef) -> AppResult<Option<(String, String)>> {
+    Ok(conn
+        .query_row(
+            "SELECT entity, entity_id FROM change_log WHERE origin_device = ?1 AND origin_seq = ?2",
+            rusqlite::params![record.device, record.seq],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?)
+}
+
+/// The newest record of an entity that this device made.
+pub fn latest_local(
+    conn: &Connection,
+    entity: &str,
+    entity_id: &str,
+) -> AppResult<Option<RecordRef>> {
+    Ok(conn
+        .query_row(
+            "SELECT origin_device, origin_seq FROM change_log
+             WHERE entity = ?1 AND entity_id = ?2
+               AND origin_device = (SELECT device_id FROM device_clock)
+             ORDER BY seq DESC LIMIT 1",
+            [entity, entity_id],
+            |r| {
+                Ok(RecordRef {
+                    device: r.get(0)?,
+                    seq: r.get(1)?,
+                })
+            },
+        )
+        .optional()?)
+}
+
+/// A record this device made, with what it changed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Logged {
+    /// The record.
+    pub record: RecordRef,
+    /// The kind of entity it changed, such as `todo_task`.
+    pub entity: String,
+    /// The entity's id.
+    pub entity_id: String,
+}
+
+/// A place in this device's log: pass it to [`made_since`] after some work to find the records
+/// the work made.
+pub fn mark(conn: &Connection) -> AppResult<i64> {
+    Ok(conn.query_row("SELECT seq FROM device_clock", [], |r| r.get(0))?)
+}
+
+/// The records this device made after `mark` (see [`mark`]), oldest first.
+pub fn made_since(conn: &Connection, mark: i64) -> AppResult<Vec<Logged>> {
+    let mut stmt = conn.prepare(
+        "SELECT origin_device, origin_seq, entity, entity_id FROM change_log
+         WHERE seq > ?1 AND origin_device = (SELECT device_id FROM device_clock)
+         ORDER BY seq",
+    )?;
+    let rows = stmt.query_map([mark], |r| {
+        Ok(Logged {
+            record: RecordRef {
+                device: r.get(0)?,
+                seq: r.get(1)?,
+            },
+            entity: r.get(2)?,
+            entity_id: r.get(3)?,
+        })
+    })?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// The record that created an entity, if the log holds it.
+pub fn created(conn: &Connection, entity: &str, entity_id: &str) -> AppResult<Option<RecordRef>> {
+    Ok(read(conn, entity, entity_id)?
+        .into_iter()
+        .find(|r| r.op == ChangeOp::Create.as_str())
+        .map(|r| r.origin))
 }
 
 /// Every record of one entity, oldest first by clock `(ms, counter, origin device)`: the same

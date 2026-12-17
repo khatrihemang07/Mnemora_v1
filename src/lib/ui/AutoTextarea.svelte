@@ -59,12 +59,23 @@
     const el = ref;
     if (!el) return;
     const refit = () => fit(el);
-    const watch = new ResizeObserver(refit);
+    // Fitting changes the field's height, which the observer would report again in the same frame
+    // ("ResizeObserver loop completed with undelivered notifications"): only a change of width
+    // matters here, and the refit waits for the next frame.
+    let width = el.offsetWidth;
+    let frame = 0;
+    const watch = new ResizeObserver(() => {
+      if (el.offsetWidth === width) return;
+      width = el.offsetWidth;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(refit);
+    });
     watch.observe(el);
     // The field's own size does not change when a font arrives and the lines wrap differently.
     void document.fonts?.ready.then(refit);
     document.fonts?.addEventListener('loadingdone', refit);
     return () => {
+      cancelAnimationFrame(frame);
       watch.disconnect();
       document.fonts?.removeEventListener('loadingdone', refit);
     };

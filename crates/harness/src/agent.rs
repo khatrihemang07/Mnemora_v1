@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use crate::control::Control;
 use crate::message::{Call, Message};
-use crate::provider::{Failure, Provider, Request, StopReason, ToolDef};
+use crate::provider::{Failure, Provider, Request, StopReason, ToolDef, ToolProtocol};
 use crate::step::{Answer, run_step};
 
 /// Model requests per Run. The last one is answer-only: it is sent no Tools.
@@ -40,6 +40,43 @@ pub const TOO_MANY: &str =
 /// The result of a call made when no Tools are offered.
 pub const NO_TOOLS_NOW: &str = "No Tools are available for this answer. Answer from what you have.";
 
+/// Sent once per Run when an answer claims a Tool failed or is unavailable though no Tool result in
+/// the Run carried an error. A Provider that wraps another agent can tell its Model a Tool "does not
+/// exist" without the Run ever hearing of it, and the Model then reports that as fact.
+pub const NO_TOOL_ERROR: &str = "No Tool returned an error in this Run, and every Tool offered \
+    is available. A Tool runs only when your reply calls it. Call the Tool now, or answer without \
+    saying a Tool failed or is unavailable. Do not mention this note.";
+/// The same for a Provider that reads its Tool calls from a JSON reply: it says where a call goes.
+pub const NO_TOOL_ERROR_ENVELOPE: &str = "No Tool returned an error in this Run, and every Tool \
+    offered is available. A Tool runs only when it is in the calls of your JSON reply: send \
+    action \"tools\" with the call, name and arguments, and nothing else. A call made any other \
+    way never runs and no Tool can say it does not exist. Send the call now, or answer without \
+    saying a Tool failed or is unavailable. Do not mention this note.";
+
+/// Words that mark an answer as claiming a Tool failed or is unavailable (apostrophes straightened,
+/// lower case). Only read together with a mention of a tool or a call (see [`claims_tool_error`]).
+const ERROR_CLAIMS: [&str; 12] = [
+    "isn't available",
+    "is not available",
+    "aren't available",
+    "are not available",
+    "unavailable",
+    "no such tool",
+    "returned an error",
+    "returned errors",
+    "failed twice",
+    "error both times",
+    "call failed",
+    "calls failed",
+];
+
+/// Whether an answer says a Tool call failed or a Tool is unavailable.
+pub fn claims_tool_error(text: &str) -> bool {
+    let text = text.to_lowercase().replace('\u{2019}', "'");
+    (text.contains("tool") || text.contains(" call"))
+        && ERROR_CLAIMS.iter().any(|claim| text.contains(claim))
+}
+
 /// An item a Tool returned that an answer may cite.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Cited {
@@ -51,6 +88,27 @@ pub struct Cited {
     pub title: String,
     /// Its date, when it has one.
     pub date: Option<String>,
+}
+
+/// A change a write Tool made, as the Run reports it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Changed {
+    /// The Module that owns it, `journal` or `todo`.
+    pub module: String,
+    /// The change log's entity kind, `todo_task` or `journal_entry`.
+    pub entity: String,
+    /// The Entry's or Task's id.
+    pub id: String,
+    /// What was done: `created`, `changed`, `done`, `deleted`...
+    pub verb: String,
+    /// A label the person recognises it by.
+    pub title: String,
+    /// What changed, in a few words.
+    pub detail: Option<String>,
+    /// The Page date of an Entry; none for a Task.
+    pub date: Option<String>,
+    /// The change-log record that made it: its device and sequence there.
+    pub record: Option<(String, i64)>,
 }
 
 /// What one Tool call produced, as the loop and the app need it.
@@ -68,6 +126,8 @@ pub struct Reply {
     pub observation: String,
     /// The items the result carries.
     pub cited: Vec<Cited>,
+    /// What a write Tool changed; empty for a read and for a refusal that changed nothing.
+    pub changes: Vec<Changed>,
 }
 
 impl Reply {
@@ -80,6 +140,7 @@ impl Reply {
             invalid: false,
             observation: String::new(),
             cited: Vec::new(),
+            changes: Vec::new(),
         }
     }
 }
@@ -197,6 +258,7 @@ pub fn run(
     let mut repeat_streak = 0;
     let mut invalid_streak = 0;
     let mut closing = false;
+    let mut claims = Claims::new(!host.specs().is_empty());
     loop {
         if control.ended() {
             return Outcome::Stopped;
@@ -245,17 +307,16 @@ pub fn run(
         }
 
         // The first Step made no Tool call: the app may send the Model back once.
-        if requests == 1
-            && !last
-            && answer.calls.is_empty()
-            && let Some(retry) = &prompts.retry
-            && (retry.when)(&answer.text)
-        {
-            emit(Event::Correction(retry.nudge.clone()));
-            messages.push(Message::Correction(retry.nudge.clone()));
+        if let Some(nudge) = first_step_retry(prompts, requests == 1 && !last, &answer) {
+            emit(Event::Correction(nudge.clone()));
+            messages.push(Message::Correction(nudge));
             continue;
         }
 
+        if claims.wrongly_blames(&answer, last || closing) {
+            send_back_claim(&*provider, answer.text, &mut messages, emit);
+            continue;
+        }
         if answer.calls.is_empty() || (last && !answer.text.is_empty()) {
             let forced = forced_by(last, closing);
             match finish(answer, last, forced, host, &mut messages, steer, emit) {
@@ -290,6 +351,7 @@ pub fn run(
         if !control.ended() {
             deliver(steer, &mut messages, emit);
         }
+        claims.any_error |= tally.errored;
 
         repeat_streak = if tally.repeats == calls_made {
             repeat_streak + 1
@@ -302,6 +364,66 @@ pub fn run(
             return Outcome::Failed(Failure::BadResponse);
         }
     }
+}
+
+/// The nudge to send when the Run's first Step made no Tool call and the app wants it retried.
+fn first_step_retry(prompts: &Prompts, first: bool, answer: &Answer) -> Option<String> {
+    let retry = prompts.retry.as_ref()?;
+    (first && answer.calls.is_empty() && (retry.when)(&answer.text)).then(|| retry.nudge.clone())
+}
+
+/// What the loop knows for the check on answers that blame a Tool.
+struct Claims {
+    /// Whether any Tool is offered in this Run.
+    tools_offered: bool,
+    /// Whether any Tool result so far carried an error.
+    any_error: bool,
+    /// Whether the Run was already sent back once for a claim.
+    checked: bool,
+}
+
+impl Claims {
+    fn new(tools_offered: bool) -> Self {
+        Self {
+            tools_offered,
+            any_error: false,
+            checked: false,
+        }
+    }
+
+    /// Whether this answer is one the Model must be sent back for (once per Run): it blames a Tool
+    /// though none returned an error, and there is still a request to answer again in.
+    fn wrongly_blames(&mut self, answer: &Answer, no_request_left: bool) -> bool {
+        let blames = answer.calls.is_empty()
+            && self.tools_offered
+            && !self.any_error
+            && !self.checked
+            && !no_request_left
+            && claims_tool_error(&answer.text);
+        self.checked |= blames;
+        blames
+    }
+}
+
+/// Drops an answer that blames a Tool no result blames. It is not kept in the Conversation, but the
+/// Model sees what it wrote, followed by the correction that fits how the Provider reads calls.
+fn send_back_claim(
+    provider: &dyn Provider,
+    text: String,
+    messages: &mut Vec<Message>,
+    emit: &mut dyn FnMut(Event),
+) {
+    let correction = if provider.tool_protocol() == ToolProtocol::Envelope {
+        NO_TOOL_ERROR_ENVELOPE
+    } else {
+        NO_TOOL_ERROR
+    };
+    messages.push(Message::Assistant {
+        text,
+        calls: Vec::new(),
+    });
+    emit(Event::Correction(correction.to_owned()));
+    messages.push(Message::Correction(correction.to_owned()));
 }
 
 /// Why an answer is forced: it is the last request, or the Model repeated its calls and the loop
@@ -513,6 +635,8 @@ fn finish(
 /// an earlier call.
 struct Tally {
     invalid: bool,
+    /// Whether any call's result carried an error.
+    errored: bool,
     repeats: usize,
 }
 
@@ -529,6 +653,7 @@ fn run_calls(
 ) -> Tally {
     let mut tally = Tally {
         invalid: false,
+        errored: false,
         repeats: 0,
     };
     for (index, call) in calls.iter().enumerate() {
@@ -570,6 +695,7 @@ fn run_calls(
             }
             reply
         };
+        tally.errored = tally.errored || reply.is_error;
         messages.push(Message::Tool {
             call_id: call.id.clone(),
             name: call.name.clone(),
@@ -610,4 +736,32 @@ fn request_bytes(request: &Request) -> usize {
         .map(|tool| tool.name.len() + tool.about.len() + tool.schema.len())
         .sum();
     request.system.len() + branch + tools
+}
+
+#[cfg(test)]
+mod tests {
+    use super::claims_tool_error;
+
+    #[test]
+    fn a_claim_that_a_tool_failed_or_is_unavailable_is_read() {
+        for claim in [
+            "The update tool returned \"No such tool available: todo_update\" on two tries.",
+            "The tool that changes Tasks isn\u{2019}t available in this session.",
+            "The edit call returned an error both times I tried.",
+            "The delete tool is not available to me.",
+        ] {
+            assert!(claims_tool_error(claim), "{claim}");
+        }
+    }
+
+    #[test]
+    fn plain_answers_are_not_read_as_a_claim() {
+        for answer in [
+            "I added the Task and set it due Friday.",
+            "Your Journal is unavailable offline in this view.",
+            "I can't add a Task. Changes are switched off in AI Settings.",
+        ] {
+            assert!(!claims_tool_error(answer), "{answer}");
+        }
+    }
 }

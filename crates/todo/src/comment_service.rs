@@ -52,7 +52,7 @@ pub fn comments(conn: &Connection, task_id: &str) -> AppResult<Vec<Comment>> {
 /// Adds a Comment to a Task, whatever state the Task is in.
 pub fn add_comment(conn: &mut Connection, task_id: &str, body: &str) -> AppResult<Comment> {
     let body = validate_body(body)?;
-    let tx = conn.transaction()?;
+    let tx = mnemora_core::db::Scope::begin(conn)?;
     repo::get(&tx, task_id)?.ok_or(TodoError::TaskNotFound)?;
     let now = now_ms();
     let comment = Comment {
@@ -72,7 +72,7 @@ pub fn add_comment(conn: &mut Connection, task_id: &str, body: &str) -> AppResul
 /// Replaces a Comment's text and marks it edited. The same text changes nothing.
 pub fn edit_comment(conn: &mut Connection, id: &str, body: &str) -> AppResult<Comment> {
     let body = validate_body(body)?;
-    let tx = conn.transaction()?;
+    let tx = mnemora_core::db::Scope::begin(conn)?;
     let mut comment = comment_repo::get(&tx, id)?.ok_or(TodoError::CommentNotFound)?;
     if comment.body == body {
         return Ok(comment);
@@ -89,7 +89,7 @@ pub fn edit_comment(conn: &mut Connection, id: &str, body: &str) -> AppResult<Co
 /// Soft-deletes a Comment; `restore_comment` is Undo. The row stays for good: it is its own
 /// tombstone.
 pub fn delete_comment(conn: &mut Connection, id: &str) -> AppResult<()> {
-    let tx = conn.transaction()?;
+    let tx = mnemora_core::db::Scope::begin(conn)?;
     let mut comment = comment_repo::get(&tx, id)?.ok_or(TodoError::CommentNotFound)?;
     let now = now_ms().max(comment.updated_at + 1);
     comment_repo::set_deleted(&tx, id, Some(now), now)?;
@@ -101,7 +101,7 @@ pub fn delete_comment(conn: &mut Connection, id: &str) -> AppResult<()> {
 
 /// Brings a deleted Comment back, where it was.
 pub fn restore_comment(conn: &mut Connection, id: &str) -> AppResult<Comment> {
-    let tx = conn.transaction()?;
+    let tx = mnemora_core::db::Scope::begin(conn)?;
     let (mut comment, deleted_at) =
         comment_repo::get_any(&tx, id)?.ok_or(TodoError::CommentNotFound)?;
     let Some(deleted_at) = deleted_at else {

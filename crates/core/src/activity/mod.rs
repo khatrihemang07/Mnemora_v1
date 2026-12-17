@@ -10,6 +10,7 @@ pub mod record;
 pub mod summary;
 pub mod text;
 pub mod tool;
+pub mod undo;
 pub mod view;
 
 use rusqlite::Connection;
@@ -22,6 +23,7 @@ use crate::hlc;
 pub use engine::{Activity, Query};
 pub use page::{Cursor, Page, page};
 pub use record::{ALREADY_EXISTED, Standing, advance, is_deleted};
+pub use undo::{Clash, Reverter, UndoResult, UndoneRecord};
 
 /// A Task, List or Entry: what a row is about, and what a History shows.
 #[derive(
@@ -97,6 +99,8 @@ pub struct Row {
     pub device: String,
     /// Where it came from, when it was not typed in the app.
     pub source: Option<Source>,
+    /// What made an AI or Next change: `run/<conversation>/<run>` or `reflection/<id>`.
+    pub origin: Option<String>,
     /// The item existed before the log did: an "Already existed" row.
     pub existed: bool,
     /// The record was written by a back-fill.

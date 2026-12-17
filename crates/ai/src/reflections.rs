@@ -7,9 +7,11 @@ use mnemora_core::error::AppResult;
 use mnemora_core::local_time::{is_day, previous_day};
 
 use crate::error::AiError;
-use crate::reflections_store as store;
+use crate::reflections_store::{self as store, Did};
 use crate::title::collapse;
-use crate::types::{NewReflection, NextItem, NextKind, Reflection, ReflectionKind, ReflectionNext};
+use crate::types::{
+    Handled, NewReflection, NextItem, NextKind, Reflection, ReflectionKind, ReflectionNext,
+};
 
 /// Longest verdict, in characters.
 pub const VERDICT_CHARS: usize = 400;
@@ -104,6 +106,8 @@ pub fn validate(new: &NewReflection) -> Result<NewReflection, AiError> {
         }
         item.source_id = item.source_id.filter(|s| !s.is_empty());
         item.source_module = item.source_module.filter(|_| item.source_id.is_some());
+        item.proposal = item.proposal.filter(crate::reflections_proposal::sound);
+        item.handled = None;
         item.key = next_key(&item);
         if seen.insert(item.key.clone()) {
             items.push(item);
@@ -142,6 +146,17 @@ pub fn get(
     store::get(conn, kind, start_date)
 }
 
+/// The Reflection of a period, if one is kept, with what was done with its Next items.
+pub fn get_handled(
+    conn: &rusqlite::Connection,
+    kind: ReflectionKind,
+    start_date: &str,
+) -> AppResult<Option<Reflection>> {
+    store::get(conn, kind, start_date)?
+        .map(|r| with_handled(conn, r))
+        .transpose()
+}
+
 /// The newest Day Reflection that starts before `date`.
 pub fn latest_day_before(conn: &rusqlite::Connection, date: &str) -> AppResult<Option<Reflection>> {
     store::latest_before(conn, ReflectionKind::Day, date)
@@ -156,7 +171,8 @@ pub fn dismiss(conn: &rusqlite::Connection, key: &str, today: &str, now: i64) ->
     store::put_dismissal(conn, &dismissal_id(key), key, today, now)
 }
 
-/// Takes a dismissal back, so the item shows again. A key never dismissed is not found.
+/// Takes a dismissal or a handling back, so the item shows again. A key never dismissed or
+/// handled is not found.
 pub fn undismiss(conn: &rusqlite::Connection, key: &str, now: i64) -> AppResult<()> {
     let id = dismissal_id(key.trim());
     match store::dismissal(conn, &id)? {
@@ -164,6 +180,48 @@ pub fn undismiss(conn: &rusqlite::Connection, key: &str, now: i64) -> AppResult<
         _ => Err(AiError::NotFound.into()),
     }
 }
+
+/// Records that the person did `action` with the item `key` on `today`: it counts as dismissed
+/// for the carry-over and shows what was done. Handling again replaces what was done.
+pub fn handle(
+    conn: &rusqlite::Connection,
+    key: &str,
+    today: &str,
+    did: Did<'_>,
+    now: i64,
+) -> AppResult<()> {
+    let key = key.trim();
+    let fine = |t: &str| !t.trim().is_empty() && t.chars().count() <= 200;
+    if key.is_empty()
+        || key.chars().count() > NEXT_LINE_CHARS + 40
+        || !is_day(today)
+        || did.targets.len() > MAX_TARGETS
+        || did.targets.iter().any(|t| !fine(&t.id))
+        || did.detail.is_some_and(|d| d.chars().count() > 80)
+    {
+        return Err(AiError::Validation("There is nothing to mark as handled.").into());
+    }
+    let did = Did {
+        detail: did.detail.map(str::trim).filter(|d| !d.is_empty()),
+        ..did
+    };
+    store::put_handled(conn, &dismissal_id(key), key, today, now, &did)
+}
+
+/// What was done with the item `key` and still stands, when something was.
+pub fn handled_of(conn: &rusqlite::Connection, key: &str) -> AppResult<Option<Handled>> {
+    Ok(store::standing(conn)?
+        .remove(&dismissal_id(key.trim()))
+        .and_then(|s| s.handled))
+}
+
+/// Every handled item that stands, by key.
+pub fn handled_keys(conn: &rusqlite::Connection) -> AppResult<Vec<(String, Handled)>> {
+    store::handled_keys(conn)
+}
+
+/// The most Tasks one handling can point at (a split makes three).
+const MAX_TARGETS: usize = 10;
 
 /// Whether the person dismissed the item with this key.
 pub fn is_dismissed(conn: &rusqlite::Connection, key: &str) -> AppResult<bool> {
@@ -181,19 +239,62 @@ pub fn hides(item: &NextItem, dismissed_on: &str, end: &str) -> bool {
     }
 }
 
-/// A Reflection's Next items without the ones dismissed, in the order the Reflection gave them.
+/// The dismissal or handling that applies to `item` of a Reflection that ends on `end`.
+fn standing_of<'a>(
+    item: &NextItem,
+    standing: &'a std::collections::HashMap<String, store::Standing>,
+    end: &str,
+) -> Option<&'a store::Standing> {
+    standing
+        .get(&dismissal_id(&next_key(item)))
+        .filter(|s| hides(item, &s.day, end))
+}
+
+/// A Reflection's Next items without the ones dismissed or handled, in the order the Reflection
+/// gave them: what carries over to the next Reflection.
 pub fn next_open(conn: &rusqlite::Connection, reflection: &Reflection) -> AppResult<Vec<NextItem>> {
-    let dismissed = store::dismissed_days(conn)?;
+    let standing = store::standing(conn)?;
     Ok(reflection
         .next
         .iter()
-        .filter(|item| {
-            dismissed
-                .get(&dismissal_id(&next_key(item)))
-                .is_none_or(|day| !hides(item, day, &reflection.end_date))
-        })
+        .filter(|item| standing_of(item, &standing, &reflection.end_date).is_none())
         .cloned()
         .collect())
+}
+
+/// What the person sees of a Reflection's Next: the items not dismissed, each with what was done
+/// with it when it was handled (a handled item stays, so it can say so).
+pub fn next_shown(
+    conn: &rusqlite::Connection,
+    reflection: &Reflection,
+) -> AppResult<Vec<NextItem>> {
+    let standing = store::standing(conn)?;
+    Ok(reflection
+        .next
+        .iter()
+        .filter_map(
+            |item| match standing_of(item, &standing, &reflection.end_date) {
+                None => Some(item.clone()),
+                Some(s) => s.handled.clone().map(|handled| NextItem {
+                    handled: Some(handled),
+                    ..item.clone()
+                }),
+            },
+        )
+        .collect())
+}
+
+/// The Reflection of a period with what the person did with its Next items put on them.
+pub fn with_handled(
+    conn: &rusqlite::Connection,
+    mut reflection: Reflection,
+) -> AppResult<Reflection> {
+    let standing = store::standing(conn)?;
+    let end = reflection.end_date.clone();
+    for item in &mut reflection.next {
+        item.handled = standing_of(item, &standing, &end).and_then(|s| s.handled.clone());
+    }
+    Ok(reflection)
 }
 
 /// The open Next of the newest Day Reflection before `today`; `current` says it is yesterday's.
@@ -205,7 +306,7 @@ pub fn latest_next(conn: &rusqlite::Connection, today: &str) -> AppResult<Option
         return Ok(None);
     };
     Ok(Some(ReflectionNext {
-        items: next_open(conn, &day)?,
+        items: next_shown(conn, &day)?,
         current: previous_day(today).as_deref() == Some(day.start_date.as_str()),
         date: day.start_date,
         reflection_id: day.id,

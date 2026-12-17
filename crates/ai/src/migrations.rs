@@ -140,5 +140,23 @@ pub fn all() -> Migrations<'static> {
              ) STRICT;
              INSERT INTO ai_reflection_backlog_state(id, paused, stopped) VALUES(1, 0, NULL);",
         ),
+        // What the person did with a Next item (spec, "Handled"): a dismissal row that also says
+        // what was done (`action`) and what it made or points at (`target_kind`, `target_id`).
+        // A plain dismissal has no action. The columns are in the dismissal's sync group, so
+        // dismissing, handling and taking back are one latest-wins action across devices. Adding
+        // columns bumps this Module's data version, so a build without them pauses against this
+        // one instead of dropping what was done.
+        M::up(
+            "ALTER TABLE ai_next_dismissals ADD COLUMN action TEXT;
+             ALTER TABLE ai_next_dismissals ADD COLUMN target_kind TEXT;
+             ALTER TABLE ai_next_dismissals ADD COLUMN target_id TEXT;",
+        ),
+        // A short detail of what was done (the new Due date) and every target as JSON (a split
+        // makes several Tasks); `target_kind`/`target_id` keep the first for builds that read
+        // only one. Same sync group and same data-version rule as the columns above (ADR 0003).
+        M::up(
+            "ALTER TABLE ai_next_dismissals ADD COLUMN detail TEXT;
+             ALTER TABLE ai_next_dismissals ADD COLUMN targets TEXT;",
+        ),
     ])
 }

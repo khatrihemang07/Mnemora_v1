@@ -87,13 +87,16 @@ export function createEntry(
   sessionId: string,
 ): Promise<Entry> {
   return unwrap(
-    commands.journalEntryCreate({
-      page_date: pageDate,
-      text,
-      written_tz: where.tz,
-      written_offset_min: where.offsetMin,
-      session_id: sessionId,
-    }),
+    commands.journalEntryCreate(
+      {
+        page_date: pageDate,
+        text,
+        written_tz: where.tz,
+        written_offset_min: where.offsetMin,
+        session_id: sessionId,
+      },
+      null,
+    ),
   );
 }
 

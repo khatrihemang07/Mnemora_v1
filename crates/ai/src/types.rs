@@ -1,5 +1,6 @@
 //! The shapes the AI Module sends across IPC. Field names are `snake_case`, as the Journal's are.
 
+use mnemora_core::changelog::RecordRef;
 use mnemora_harness::{Failure, StopReason};
 
 use crate::steering::QueuedNote;
@@ -64,6 +65,31 @@ pub struct Source {
     pub date: Option<String>,
 }
 
+/// A change the AI made to an Entry or Task in a Run, kept with the Run so the answer can show a
+/// Changes card with an Undo for each row.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct ChangeMade {
+    /// The Module that owns it, `journal` or `todo`.
+    pub module: String,
+    /// The change log's entity kind, `todo_task` or `journal_entry`.
+    pub entity: String,
+    /// The Entry's or Task's id.
+    pub id: String,
+    /// What was done: `created`, `changed`, `done`, `wont_do`, `reopened`, `rescheduled`,
+    /// `moved`, `appended`, `rewrote` or `deleted`.
+    pub verb: String,
+    /// A label the person recognises it by, as it was after the change.
+    pub title: String,
+    /// What changed, in a few words; none when the verb says it.
+    pub detail: Option<String>,
+    /// The Page date of an Entry, so a link can open its Page; none for a Task, and for a change
+    /// kept before it was recorded.
+    #[serde(default)]
+    pub date: Option<String>,
+    /// The change-log record the change was written as: what Activity and Undo name it by.
+    pub record: Option<RecordRef>,
+}
+
 /// What an entry holds. The tag is the entry's kind.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -90,6 +116,11 @@ pub enum EntryPayload {
         sources: Vec<Source>,
         /// Why the answer may be incomplete, when the Run stopped early (steps or repeated lookups).
         budget_note: Option<String>,
+        /// Every change the Run made, in order: what the Changes card lists. Only the Run's
+        /// answer carries them; absent (empty) for a Run that changed nothing and for answers
+        /// written before the AI could change things.
+        #[serde(default)]
+        changes: Vec<ChangeMade>,
     },
     /// What a Tool returned for one call.
     ToolResult {
@@ -110,6 +141,9 @@ pub enum EntryPayload {
         /// The Entries and Tasks it returned, so a later Run on this branch may cite them.
         #[serde(default)]
         items: Vec<Source>,
+        /// What the call changed, when it was a write Tool.
+        #[serde(default)]
+        changes: Vec<ChangeMade>,
     },
     /// A correction the Model was sent, such as a citation no Tool returned.
     Correction {
@@ -226,6 +260,8 @@ pub enum RunEvent {
         summary: String,
         /// Whether the call was refused.
         is_error: bool,
+        /// What the call changed, when it was a write Tool.
+        changes: Vec<ChangeMade>,
     },
     /// The notes waiting to be sent to the Model changed. The last one sent after a Run ends
     /// lists the notes that were never sent, so the person can still send them.
@@ -432,6 +468,199 @@ impl NextKind {
     }
 }
 
+/// A Task a Proposal would create.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct ProposedTask {
+    /// The title, as it would be typed.
+    pub title: String,
+    /// Its Due date, `YYYY-MM-DD`, when it has one.
+    #[serde(default)]
+    pub due_date: Option<String>,
+    /// The name of the List it goes in; an unknown name means the Inbox.
+    #[serde(default)]
+    pub list: Option<String>,
+}
+
+/// What a Proposal does to one existing Task.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum TaskChange {
+    /// Gives it another Due date.
+    Reschedule {
+        /// The new date, `YYYY-MM-DD`.
+        date: String,
+    },
+    /// Marks it Won't do.
+    WontDo,
+    /// Moves it to a List (by name; an unknown name means the Inbox).
+    Move {
+        /// The List's name.
+        list: String,
+    },
+    /// Adds a step to its Checklist.
+    AddStep {
+        /// The step's text.
+        text: String,
+    },
+}
+
+/// A concrete change a Reflection suggests on a Next item. It is applied only when the person
+/// taps it (`ai_next_apply`), never by the Reflection itself.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Proposal {
+    /// One to three new Tasks.
+    NewTasks {
+        /// The Tasks.
+        tasks: Vec<ProposedTask>,
+    },
+    /// One change to a Task of the input.
+    ChangeTask {
+        /// The Task.
+        task_id: String,
+        /// What to do to it.
+        change: TaskChange,
+    },
+    /// Marks a Task of the input done.
+    Done {
+        /// The Task.
+        task_id: String,
+    },
+    /// A question to write about; the screen opens a Reply with it. Applying writes nothing.
+    JournalPrompt {
+        /// The question.
+        text: String,
+    },
+}
+
+/// What was done with a Next item.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum HandledAction {
+    /// The Reflection's Proposal was applied.
+    Proposal,
+    /// The Task was marked done.
+    Done,
+    /// The Task was given another Due date.
+    Reschedule,
+    /// The Task was marked Won't do.
+    WontDo,
+    /// A Task was made from it with Quick add.
+    MakeTask,
+    /// The person said it was already done.
+    AlreadyDone,
+    /// An Entry answers it.
+    Reply,
+    /// A Conversation was started from it.
+    Ask,
+}
+
+impl HandledAction {
+    /// The word it is stored as.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Proposal => "proposal",
+            Self::Done => "done",
+            Self::Reschedule => "reschedule",
+            Self::WontDo => "wont_do",
+            Self::MakeTask => "make_task",
+            Self::AlreadyDone => "already_done",
+            Self::Reply => "reply",
+            Self::Ask => "ask",
+        }
+    }
+
+    /// Reads a stored word.
+    pub fn parse(word: &str) -> Option<Self> {
+        Some(match word {
+            "proposal" => Self::Proposal,
+            "done" => Self::Done,
+            "reschedule" => Self::Reschedule,
+            "wont_do" => Self::WontDo,
+            "make_task" => Self::MakeTask,
+            "already_done" => Self::AlreadyDone,
+            "reply" => Self::Reply,
+            "ask" => Self::Ask,
+            _ => return None,
+        })
+    }
+}
+
+/// What a handling points at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum TargetKind {
+    /// A Task that was made or changed.
+    Task,
+    /// The Journal Entry that replies.
+    Entry,
+    /// The Conversation that was started.
+    Conversation,
+}
+
+impl TargetKind {
+    /// The word it is stored as.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Task => "task",
+            Self::Entry => "entry",
+            Self::Conversation => "conversation",
+        }
+    }
+
+    /// Reads a stored word.
+    pub fn parse(word: &str) -> Option<Self> {
+        Some(match word {
+            "task" => Self::Task,
+            "entry" => Self::Entry,
+            "conversation" => Self::Conversation,
+            _ => return None,
+        })
+    }
+}
+
+/// What a handling points at: the Task that was made, the Entry that replies, the Conversation.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct HandledTarget {
+    /// What it is.
+    pub kind: TargetKind,
+    /// Its id.
+    pub id: String,
+    /// The change-log records the action made to it, oldest first: exactly what Undo reverses.
+    /// Empty when the action wrote nothing there (a Conversation) or on a handling kept before
+    /// records were noted.
+    #[serde(default)]
+    pub records: Vec<RecordRef>,
+}
+
+impl HandledTarget {
+    /// A target with no records.
+    pub fn new(kind: TargetKind, id: &str) -> Self {
+        Self {
+            kind,
+            id: id.to_owned(),
+            records: Vec::new(),
+        }
+    }
+}
+
+/// A Next item the person acted on. Not part of the Reflection: it is read from the synced
+/// handling row and put on the item when the Reflection is read.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct Handled {
+    /// What was done.
+    pub action: HandledAction,
+    /// Everything it made or changed (a split makes up to three Tasks), the first being what
+    /// Open follows.
+    #[serde(default)]
+    pub targets: Vec<HandledTarget>,
+    /// A few words about what was done, such as the new Due date of a Reschedule.
+    #[serde(default)]
+    pub detail: Option<String>,
+    /// The day it was handled, `YYYY-MM-DD`.
+    pub on: String,
+}
+
 /// One thing in a Reflection's Next. Its `key` is stable across Reflections, so a dismissal
 /// outlives the Reflection being made again.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -454,6 +683,14 @@ pub struct NextItem {
     /// from. Absent on Reflections made before it existed, and on what is not carried over.
     #[serde(default)]
     pub since: Option<String>,
+    /// A change the Reflection suggests for this item, applied only by the person's tap. Kept in
+    /// the Reflection, so it syncs with it.
+    #[serde(default)]
+    pub proposal: Option<Proposal>,
+    /// What the person did with this item, when they did something. Never stored in the
+    /// Reflection: filled in when it is read.
+    #[serde(default)]
+    pub handled: Option<Handled>,
 }
 
 /// A kept account of one finished Day, Week or Month.

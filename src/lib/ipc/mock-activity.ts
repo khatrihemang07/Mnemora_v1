@@ -18,8 +18,11 @@ import type {
   ActivityRowView,
   ActivitySummary,
   ActivityTimeline,
+  Clash,
   ItemRef,
+  RecordRef,
   Status,
+  UndoResult,
 } from './bindings';
 
 const COMMANDS = [
@@ -28,6 +31,9 @@ const COMMANDS = [
   'activity_item',
   'activity_options',
   'activity_summary',
+  'activity_undo',
+  'activity_use_instead',
+  'activity_undone',
 ];
 
 const MIN = 60_000;
@@ -127,13 +133,41 @@ export function detailOf(label: string, line: string): string {
     : line;
 }
 
+/** The kinds of a Task or Entry that have an Undo (the Rust Reverters' lists). */
+const UNDOABLE: Record<string, string[]> = {
+  todo: [
+    'created',
+    'edited',
+    'done',
+    'wont',
+    'reopened',
+    'moved',
+    'due',
+    'priority',
+    'repeat',
+    'deleted',
+    'restored',
+  ],
+  journal: ['written', 'edited', 'moved', 'deleted', 'restored'],
+};
+
+/** What undoing a row of a kind does to its item's standing: a creation deletes, a delete restores. */
+const UNDOING: Record<string, { kind: string; status: Status } | undefined> = {
+  // As in Rust, undoing a close writes a Reopened row (not a second Done) and the reverse.
+  done: { kind: 'reopened', status: 'open' },
+  wont: { kind: 'reopened', status: 'open' },
+  reopened: { kind: 'done', status: 'done' },
+  created: { kind: 'deleted', status: 'deleted' },
+  written: { kind: 'deleted', status: 'none' },
+  deleted: { kind: 'restored', status: 'open' },
+  restored: { kind: 'deleted', status: 'deleted' },
+};
+
 /** A row the mock holds: what the page shows, with its place in the log. */
 interface Held extends ActivityRowView {
   /** Within one millisecond. */
   counter: number;
   seq: number;
-  /** The item's rows are about this record (for Undo). */
-  undone?: boolean;
 }
 
 /** One step of fixtures/activity-rules.json. */
@@ -145,6 +179,8 @@ export interface Step {
     | 'task_reopen'
     | 'task_reorder'
     | 'task_delete'
+    | 'task_set_due'
+    | 'undo'
     | 'entry_write'
     | 'setting_save'
     | 'saved_question_add';
@@ -152,6 +188,11 @@ export interface Step {
   task?: number;
   before_task?: number;
   undo?: boolean;
+  /** For `task_create`: its Due date. */
+  due?: string;
+  /** For `undo`: the row to undo, as `title: kind`, and which of the matching ones (oldest first). */
+  of?: string;
+  nth?: number;
   date?: string;
   text?: string;
   key?: string;
@@ -202,8 +243,21 @@ export function dayStart(day: string, zone: string): number | null {
 const weekdayOf = (day: string): string =>
   ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(`${day}T00:00:00Z`).getUTCDay()] ?? '';
 
+/** Whether an Undo that has not itself been undone names `record` (Rust's `standing_undo`). */
+function standsUndone(rows: Held[], record: RecordRef): boolean {
+  return rows.some(
+    (r) =>
+      r.undoes?.device === record.device &&
+      r.undoes?.seq === record.seq &&
+      !standsUndone(rows, r.record),
+  );
+}
+
 function plain(rows: Held[]): ActivityRowView[] {
-  return rows.map(({ counter: _c, seq: _s, undone: _u, ...row }) => ({ ...row }));
+  return rows.map(({ counter: _c, seq: _s, ...row }) => ({
+    ...row,
+    undone: row.undoable && standsUndone(rows, row.record),
+  }));
 }
 
 /** The browser mock of the Activity page's commands. */
@@ -216,6 +270,9 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
   const created: ItemRef[] = [];
   const titles = new Map<string, string>();
   const onchange: { current: () => void } = { current: () => {} };
+  /** The Due date each Task holds now, and what each Due-date row changed: enough to find a clash. */
+  const dues = new Map<string, string | null>();
+  const dueChanges = new Map<number, { before: string | null; after: string | null }>();
 
   function add(
     at: number,
@@ -243,12 +300,25 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
       device: NAMES[device] ?? 'Another device',
       this_device: device === ME,
       existed: false,
+      source: null,
+      origin: null,
+      record: { device, seq },
+      undoable: false,
+      undone: false,
+      undoes: null,
+      clashes: [],
       link: null,
       conflict: null,
       ...rest,
       counter: 0,
       seq,
     };
+    // Content of a Task or Entry has an Undo, unless the app made it itself.
+    row.undoable =
+      rest.undoable ??
+      (row.source !== 'automatic' &&
+        !row.existed &&
+        (UNDOABLE[item.module]?.includes(kindName) ?? false));
     rows.push(row);
     return row;
   }
@@ -270,7 +340,23 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
         const item: ItemRef = { module: 'todo', entity: 'task', id: `mock-task-${++tasks}` };
         created.push(item);
         titles.set(item.id, step.title as string);
+        dues.set(item.id, step.due ?? null);
         add(at, item, 'created', 'Created', { status: 'open', link: linkOf(item) });
+        break;
+      }
+      case 'task_set_due': {
+        const item = taskItem(step.task as number);
+        const before = dues.get(item.id) ?? null;
+        dues.set(item.id, step.date ?? null);
+        const row = add(at, item, 'due', 'Due date', { status: 'open', link: linkOf(item) });
+        dueChanges.set(row.seq, { before, after: step.date ?? null });
+        break;
+      }
+      case 'undo': {
+        const wanted = rows.filter((r) => `${r.title}: ${r.kind}` === step.of);
+        const row = wanted[step.nth ?? 0];
+        if (!row) throw validation(`No row ${step.of}`);
+        undo(row.record, at);
         break;
       }
       case 'task_done':
@@ -356,6 +442,7 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
         kinds ? kinds.some((k) => namesKind(k, r)) : !HIDDEN.has(`${r.item.module}:${r.kind}`),
       )
       .filter((r) => !query.devices?.length || query.devices.includes(r.device_id))
+      .filter((r) => !query.by_ai || r.source === 'ai')
       .filter((r) => !item || (r.item.id === item.id && r.item.module === item.module))
       .filter((r) => {
         const text = `${r.line} ${r.excerpt ?? ''} ${r.title}`.toLowerCase();
@@ -430,14 +517,101 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
   }
 
   /** A row for something just done on this device: the browser's counterpart of using the app. */
-  function addNow(title = 'Buy oat milk', kindName = 'done', id?: string): void {
+  function addNow(
+    title = 'Buy oat milk',
+    kindName = 'done',
+    id?: string,
+    source: ActivityRowView['source'] = null,
+    origin: string | null = source === 'ai' ? 'run/mock-conversation/mock-run' : null,
+  ): RecordRef {
     const item: ItemRef = { module: 'todo', entity: 'task', id: id ?? `mock-live-${++tasks}` };
     titles.set(item.id, title);
-    add(now(), item, kindName, KINDS.find((k) => k.kind === kindName)?.label ?? kindName, {
-      status: 'done',
-      link: linkOf(item),
-    });
+    const made = add(
+      now(),
+      item,
+      kindName,
+      KINDS.find((k) => k.kind === kindName)?.label ?? kindName,
+      {
+        status: kindName === 'created' || kindName === 'reopened' ? 'open' : 'done',
+        link: linkOf(item),
+        source,
+        origin,
+      },
+    );
     onchange.current();
+    return made.record;
+  }
+
+  /** The next Undo reports a clash on `field`: a later change's value `replaced` was put back over. */
+  let armed: Clash | null = null;
+
+  /** The row of a record, or the error Rust gives for one that is gone. */
+  function rowOf(record: RecordRef): Held {
+    const found = rows.find(
+      (r) => r.record.device === record.device && r.record.seq === record.seq,
+    );
+    if (!found)
+      throw { code: 'not_found', message: 'That change is no longer in the log.', details: null };
+    return found;
+  }
+
+  /** The Undo row that stands for `record`: the newest naming it that has not been undone itself. */
+  function standing(record: RecordRef): Held | undefined {
+    return rows
+      .filter((r) => r.undoes?.device === record.device && r.undoes?.seq === record.seq)
+      .reverse()
+      .find((r) => standing(r.record) === undefined);
+  }
+
+  /**
+   * `activity_undo`, simply: a new row of the same kind, marked `undo` and naming the row it put
+   * back; a creation is deleted and a delete restored. The mock holds no values except a Task's
+   * Due date, so a clash is only found there (or armed with `armClash`); the Rust command finds
+   * them in every field (see fixtures/undo-rules.json and activity_undo_tests.rs).
+   */
+  function undo(record: RecordRef, at: number = now()): UndoResult {
+    const target = rowOf(record);
+    if (!target.undoable) throw validation('That change cannot be undone.');
+    if (standing(record)) {
+      throw validation('That change is already undone. Undo the Undo to bring it back.');
+    }
+    const turns = UNDOING[target.kind];
+    const laterRows = rows.some((r) => r.item.id === target.item.id && r.seq > target.seq);
+    const kindName = turns?.kind ?? target.kind;
+    const reversed = turns ? labelOf(target.item.module, kindName) : reverse(target.line);
+    let clash = armed;
+    armed = null;
+    // A Due-date row put back over a later change of the date reports it (newest wins).
+    const change = dueChanges.get(target.seq);
+    if (change) {
+      const current = dues.get(target.item.id) ?? null;
+      if (!clash && current !== change.after) {
+        clash = {
+          field: 'due_date',
+          replaced: current ?? 'none',
+          put_back: change.before ?? 'none',
+        };
+      }
+      dues.set(target.item.id, change.before);
+    }
+    const made = add(at, target.item, kindName, reversed, {
+      clashes: clash ? [clash] : [],
+      status: turns?.status ?? target.status,
+      link: target.link,
+      title: target.title,
+      source: 'undo',
+      origin: `${record.device}/${record.seq}`,
+      undoes: record,
+      date: target.date,
+    });
+    if (turns) for (const r of rows) if (r.item.id === target.item.id) r.status = turns.status;
+    onchange.current();
+    return {
+      summary: `Undid ${target.line}`,
+      clashes: clash ? [clash] : [],
+      had_later_edits: target.kind === 'created' && laterRows,
+      new_record: made.record,
+    };
   }
 
   if (options.sample) seedSample(add, titles, now);
@@ -466,6 +640,33 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
           });
         case 'activity_options':
           return optionsOf();
+        case 'activity_undo':
+          return undo(a.record as RecordRef);
+        case 'activity_undone':
+          return (a.records as RecordRef[]).flatMap((record) => {
+            const by = standing(record);
+            return by ? [{ record, by: by.record }] : [];
+          });
+        case 'activity_use_instead': {
+          // Uses what the Undo replaced: the mock has none, so it reads as a change of its own.
+          if (!Array.isArray(a.fields) || a.fields.length === 0) {
+            throw validation('That field has nothing to put back.');
+          }
+          const target = rowOf(a.undo as RecordRef);
+          if (target.source !== 'undo') throw validation('That is not an Undo.');
+          const made = add(now(), target.item, target.kind, target.line, {
+            status: target.status,
+            link: target.link,
+            title: target.title,
+          });
+          onchange.current();
+          return {
+            summary: `Used what was there instead of ${target.line}`,
+            clashes: [],
+            had_later_edits: false,
+            new_record: made.record,
+          } satisfies UndoResult;
+        }
         default:
           return summary(String(a.zone ?? 'UTC'), String(a.today ?? ''));
       }
@@ -473,6 +674,10 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
     apply,
     page,
     addNow,
+    /** Makes the next Undo report a clash: `field` held `replaced` set by a later change. */
+    armClash(field = 'due_date', replaced = 'Fri 20 Dec', putBack = 'Mon 16 Dec'): void {
+      armed = { field, replaced, put_back: putBack };
+    },
     /** The item was restored (from the History panel): its rows read open again and a Restored row is added. */
     restored(item: ItemRef): void {
       for (const row of rows) if (row.item.id === item.id) row.status = 'open';
@@ -488,6 +693,15 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
 }
 
 const linkOf = (item: ItemRef): string => `mnemora://todo?view=all&task=${item.id}`;
+
+/** "Fri → Mon" read the other way round; any other line is kept. */
+function reverse(line: string): string {
+  const at = line.indexOf(' → ');
+  if (at < 0) return line;
+  const head = line.slice(0, at);
+  const lead = Math.max(head.lastIndexOf(' · '), -1) + (head.includes(' · ') ? 3 : 0);
+  return `${head.slice(0, lead)}${line.slice(at + 3)} → ${head.slice(lead)}`;
+}
 
 function validation(message: string) {
   return { code: 'validation', message, details: null };

@@ -23,6 +23,20 @@ describe('kept settings', () => {
     });
   });
 
+  it('keeps the Module toggles and the AI switches over a reload', () => {
+    const storage = fake();
+    keep(storage, {
+      'core.enabled_optional_modules': ['ai'],
+      'core.disabled_modules': [],
+      'ai.allow_changes': false,
+    });
+    expect(loadKept(storage)).toEqual({
+      'core.enabled_optional_modules': ['ai'],
+      'core.disabled_modules': [],
+      'ai.allow_changes': false,
+    });
+  });
+
   it('starts empty when nothing or something unreadable was kept', () => {
     expect(loadKept(fake())).toEqual({});
     expect(loadKept({ getItem: () => '{nope' })).toEqual({});

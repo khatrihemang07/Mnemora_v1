@@ -1,0 +1,307 @@
+{
+  "about": "Rules for acting on a Next item, shared by the Rust commands (src-tauri/src/ai_next_tests.rs) and the browser mock (src/lib/ipc/mock-reflections.test.ts). See ADR 0009 and 0028. Each case keeps a Day Reflection (2026-10-24) with `next` on a fresh app whose today is `today`, after making `tasks` ({title, due?}, referenced as '$t<n>'), `lists` (names) and `entries` (text, referenced as '$e<n>'; '$t' and '$e' in a string are replaced by the n-th id). A next item is {kind, line, task?: n (its source), proposal?}. Then each step acts on item `item` with `ai_next_act` (`act` is a NextAct) or takes it back (`undo: true`), and checks `expect`: {summary, action, detail, targets (how many)} for an act, {error: 'part of the message'} for one that is refused (the item stays as it was) or {ok: true} for an undo, and `shows` (the item's handled action in the Reflection afterwards, null when it is not handled).",
+  "today": "2026-10-25",
+  "cases": [
+    {
+      "rule": "apply.words",
+      "name": "each Proposal says what it did, with a day as the handled line keeps it",
+      "tasks": [
+        { "title": "Call the bank", "due": "2026-10-27" },
+        { "title": "Write the letter" },
+        { "title": "File expenses" },
+        { "title": "Plan the trip" },
+        { "title": "Send the parcel" },
+        { "title": "Book the gym" }
+      ],
+      "lists": ["Work"],
+      "next": [
+        {
+          "kind": "due",
+          "line": "Bank",
+          "task": 0,
+          "proposal": {
+            "kind": "change_task",
+            "task_id": "$t0",
+            "change": { "kind": "reschedule", "date": "2026-10-28" }
+          }
+        },
+        {
+          "kind": "slipping",
+          "line": "Letter",
+          "task": 1,
+          "proposal": { "kind": "change_task", "task_id": "$t1", "change": { "kind": "wont_do" } }
+        },
+        {
+          "kind": "thread",
+          "line": "Expenses",
+          "task": 2,
+          "proposal": {
+            "kind": "change_task",
+            "task_id": "$t2",
+            "change": { "kind": "move", "list": "Work" }
+          }
+        },
+        {
+          "kind": "win",
+          "line": "Trip",
+          "task": 3,
+          "proposal": {
+            "kind": "change_task",
+            "task_id": "$t3",
+            "change": { "kind": "add_step", "text": "Book the train" }
+          }
+        },
+        {
+          "kind": "slipping",
+          "line": "Parcel",
+          "task": 4,
+          "proposal": { "kind": "done", "task_id": "$t4" }
+        },
+        {
+          "kind": "question",
+          "line": "Gym?",
+          "proposal": {
+            "kind": "new_tasks",
+            "tasks": [
+              { "title": "Book the gym", "due_date": "2026-10-30", "list": "Work" },
+              { "title": "Buy a towel" }
+            ]
+          }
+        },
+        {
+          "kind": "due",
+          "line": "Far",
+          "task": 5,
+          "proposal": {
+            "kind": "change_task",
+            "task_id": "$t5",
+            "change": { "kind": "reschedule", "date": "2026-11-03" }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "item": 0,
+          "act": { "kind": "proposal" },
+          "expect": {
+            "summary": "Rescheduled to Wed 28 Oct",
+            "action": "proposal",
+            "detail": "Rescheduled to Wed",
+            "targets": 1,
+            "shows": "proposal"
+          }
+        },
+        {
+          "item": 1,
+          "act": { "kind": "proposal" },
+          "expect": {
+            "summary": "Marked Won’t do",
+            "action": "proposal",
+            "detail": "Marked Won’t do",
+            "targets": 1,
+            "shows": "proposal"
+          }
+        },
+        {
+          "item": 2,
+          "act": { "kind": "proposal" },
+          "expect": {
+            "summary": "Moved",
+            "action": "proposal",
+            "detail": "Moved to Work",
+            "targets": 1,
+            "shows": "proposal"
+          }
+        },
+        {
+          "item": 3,
+          "act": { "kind": "proposal" },
+          "expect": {
+            "summary": "Added a step",
+            "action": "proposal",
+            "detail": "Added a step",
+            "targets": 1,
+            "shows": "proposal"
+          }
+        },
+        {
+          "item": 4,
+          "act": { "kind": "proposal" },
+          "expect": {
+            "summary": "Marked done",
+            "action": "proposal",
+            "detail": "Marked done",
+            "targets": 1,
+            "shows": "proposal"
+          }
+        },
+        {
+          "item": 5,
+          "act": { "kind": "proposal" },
+          "expect": {
+            "summary": "Made 2 Tasks",
+            "action": "proposal",
+            "detail": "Made 2 Tasks",
+            "targets": 2,
+            "shows": "proposal"
+          }
+        },
+        {
+          "item": 6,
+          "act": { "kind": "proposal" },
+          "expect": {
+            "summary": "Rescheduled to Tue 3 Nov",
+            "action": "proposal",
+            "detail": "Rescheduled to Tue 3 Nov",
+            "targets": 1,
+            "shows": "proposal"
+          }
+        }
+      ]
+    },
+    {
+      "rule": "apply.refused",
+      "name": "an item with no Proposal, or a journal prompt, is not applied and stays unhandled",
+      "tasks": [],
+      "lists": [],
+      "next": [
+        { "kind": "win", "line": "No proposal" },
+        {
+          "kind": "wellbeing",
+          "line": "Rest",
+          "proposal": { "kind": "journal_prompt", "text": "What helped?" }
+        }
+      ],
+      "steps": [
+        {
+          "item": 0,
+          "act": { "kind": "proposal" },
+          "expect": { "error": "no Proposal", "shows": null }
+        },
+        { "item": 1, "act": { "kind": "proposal" }, "expect": { "error": "Reply", "shows": null } }
+      ]
+    },
+    {
+      "rule": "act.fixed",
+      "name": "a fixed action handles the item with what it did",
+      "tasks": [
+        { "title": "A" },
+        { "title": "B" },
+        { "title": "C" },
+        { "title": "Made with Quick add" }
+      ],
+      "lists": [],
+      "entries": ["My reply"],
+      "next": [
+        { "kind": "slipping", "line": "Do A", "task": 0 },
+        { "kind": "due", "line": "Do B", "task": 1 },
+        { "kind": "slipping", "line": "Do C", "task": 2 },
+        { "kind": "intention", "line": "Already done" },
+        { "kind": "intention", "line": "Make one" },
+        { "kind": "question", "line": "Reply" },
+        { "kind": "thread", "line": "Ask" }
+      ],
+      "steps": [
+        {
+          "item": 0,
+          "act": { "kind": "done", "task_id": "$t0" },
+          "expect": {
+            "summary": "Done",
+            "action": "done",
+            "detail": null,
+            "targets": 1,
+            "shows": "done"
+          }
+        },
+        {
+          "item": 1,
+          "act": { "kind": "reschedule", "task_id": "$t1", "date": "2026-10-28" },
+          "expect": {
+            "summary": "Rescheduled to Wed 28 Oct",
+            "action": "reschedule",
+            "detail": "Rescheduled to Wed",
+            "targets": 1,
+            "shows": "reschedule"
+          }
+        },
+        {
+          "item": 2,
+          "act": { "kind": "wont_do", "task_id": "$t2" },
+          "expect": {
+            "summary": "Marked Won’t do",
+            "action": "wont_do",
+            "detail": null,
+            "targets": 1,
+            "shows": "wont_do"
+          }
+        },
+        {
+          "item": 3,
+          "act": { "kind": "already_done" },
+          "expect": {
+            "summary": "Marked as already done",
+            "action": "already_done",
+            "detail": null,
+            "targets": 0,
+            "shows": "already_done"
+          }
+        },
+        {
+          "item": 4,
+          "act": { "kind": "make_task", "task_id": "$t3" },
+          "expect": {
+            "summary": "Made a Task",
+            "action": "make_task",
+            "detail": null,
+            "targets": 1,
+            "shows": "make_task"
+          }
+        },
+        {
+          "item": 5,
+          "act": { "kind": "reply", "entry_id": "$e0" },
+          "expect": {
+            "summary": "Saved to today",
+            "action": "reply",
+            "detail": null,
+            "targets": 1,
+            "shows": "reply"
+          }
+        },
+        {
+          "item": 6,
+          "act": { "kind": "ask", "conversation_id": "c-1" },
+          "expect": {
+            "summary": "Asked",
+            "action": "ask",
+            "detail": null,
+            "targets": 1,
+            "shows": "ask"
+          }
+        }
+      ]
+    },
+    {
+      "rule": "act.undo",
+      "name": "taking a handling back shows the item as it was, once",
+      "tasks": [],
+      "lists": [],
+      "next": [{ "kind": "intention", "line": "Call the dentist" }],
+      "steps": [
+        {
+          "item": 0,
+          "act": { "kind": "already_done" },
+          "expect": {
+            "summary": "Marked as already done",
+            "action": "already_done",
+            "detail": null,
+            "targets": 0,
+            "shows": "already_done"
+          }
+        },
+        { "item": 0, "undo": true, "expect": { "ok": true, "shows": null } },
+        { "item": 0, "undo": true, "expect": { "error": "not handled", "shows": null } }
+      ]
+    }
+  ]
+}

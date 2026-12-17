@@ -173,6 +173,7 @@ fn a_question_is_answered_and_saved_as_one_conversation_with_its_events_in_order
             "calls": [],
             "sources": [],
             "budget_note": null,
+            "changes": [],
         })
     );
 }

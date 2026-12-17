@@ -23,6 +23,7 @@
   import { readCore } from '../../lib/settings/core';
   import { appInfoQuery, settingsQuery } from '../../lib/settings/queries';
   import { viewport } from '../../lib/viewport.svelte';
+  import Plus from '~icons/lucide/plus';
   import Button from '../../lib/ui/Button.svelte';
   import Dialog from '../../lib/ui/Dialog.svelte';
   import EmptyState from '../../lib/ui/EmptyState.svelte';
@@ -33,26 +34,33 @@
   import PageHeader from '../../lib/ui/PageHeader.svelte';
   import Popover from '../../lib/ui/Popover.svelte';
   import Sheet from '../../lib/ui/Sheet.svelte';
-  import { notifyError, notifyUndo } from '../../lib/ui/toast';
+  import { notifyAction, notifyError, notifyUndo } from '../../lib/ui/toast';
   import { moduleContext } from '../../shell/module-context';
   import ActionMenu from './ActionMenu.svelte';
   import AiComposer from './AiComposer.svelte';
   import AiThread from './AiThread.svelte';
-  import { type Choice, effectiveChoice } from './choice';
+  import { askPlan, type Choice, effectiveChoice } from './choice';
   import { showBranch } from './branch-actions';
   import BranchPicker from './BranchPicker.svelte';
   import ConversationHistory from './ConversationHistory.svelte';
   import { phoneBottom } from '../../lib/ui/sheet-open.svelte';
   import { announcementFor } from './announce';
   import { copyAsMarkdown } from './copy';
-  import type { BannerAction } from './failure-banner';
+  import { type BannerAction, retryConfirmText, retryNeedsConfirm } from './failure-banner';
   import { returnFocus } from './focus';
   import { aiRequests } from './ai-requests.svelte';
   import { liveRuns } from './live.svelte';
   import { localContext } from './local-context';
   import ProviderSheet from './ProviderSheet.svelte';
   import QueuedNotes from './QueuedNotes.svelte';
-  import { aiKeys, conversationOptions, providersOptions, savedOptions, usageOptions } from './queries';
+  import {
+    aiKeys,
+    conversationOptions,
+    providersOptions,
+    reflectionSettingsOptions,
+    savedOptions,
+    usageOptions,
+  } from './queries';
   import { recalledText } from './queue-state';
   import { answeringIn, bannerRuns, failedIn, lastQuestionId, type LiveRun } from './run-state';
 
@@ -65,6 +73,7 @@
   }));
   const providers = createQuery(() => providersOptions);
   const usage = createQuery(() => usageOptions);
+  const reflectionSettings = createQuery(() => reflectionSettingsOptions);
   const saved = createQuery(() => savedOptions);
   const settings = createQuery(() => settingsQuery);
   const weekStart = $derived(readCore(settings.data?.values).weekStart);
@@ -169,6 +178,26 @@
     void failed.length;
     if (scroller) atEnd = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < END_PX;
   });
+  // The keyboard opening (or closing) resizes the thread without a scroll event: a thread that was
+  // at its end stays there, or the newest answer ends up a keyboard's height out of sight.
+  $effect(() => {
+    const element = scroller;
+    if (!element) return;
+    const measure = () =>
+      (atEnd = element.scrollHeight - element.scrollTop - element.clientHeight < END_PX);
+    let height = element.clientHeight;
+    const watch = new ResizeObserver(() => {
+      if (element.clientHeight === height) return;
+      height = element.clientHeight;
+      if (atEnd) element.scrollTo({ top: element.scrollHeight });
+    });
+    watch.observe(element);
+    element.addEventListener('scroll', measure, { passive: true });
+    return () => {
+      watch.disconnect();
+      element.removeEventListener('scroll', measure);
+    };
+  });
   $effect(() => {
     void entries.length;
     void streamed;
@@ -184,11 +213,39 @@
     if (kind === null) return;
     aiRequests.take();
     const text = aiRequests.takePrefill();
+    const asked = aiRequests.takeSendNow();
     if (kind === 'new') newConversation();
     else if (kind === 'composer') composerRef?.focus();
     else historyOpen = true;
     if (text !== null) composerPrefill = { text };
+    // "Ask AI" on a Next item: a new Conversation whose first question goes at once.
+    if (asked) askNow(asked);
   });
+
+  /** "Ask AI": sends at once with the Model Reflections would use too; else the question waits in the box. */
+  function askNow(asked: { text: string; onstarted?: (conversationId: string) => void }) {
+    const plan = askPlan(
+      {
+        picked,
+        conversation: null,
+        usage: usage.data ?? null,
+        providers: providers.data ?? [],
+      },
+      reflectionSettings.data ?? null,
+    );
+    if (plan.kind === 'send') {
+      void send(asked.text, { conversationId: null, choice: plan.choice }, null, asked.onstarted);
+      return;
+    }
+    composerPrefill = { text: asked.text };
+    if (plan.kind === 'no_provider') {
+      notifyAction('Set up a Provider in Settings first', 'Open AI Settings', () =>
+        moduleContext.navigate('/settings'),
+      );
+    } else {
+      notifyError('Choose a Model first.');
+    }
+  }
 
   // "Ask about this": once the box is there it takes the text, with the caret at its end and focus in it.
   $effect(() => {
@@ -251,6 +308,7 @@
     text: string,
     target: { conversationId: string | null; choice: Choice } | null = null,
     branchOf: string | null = null,
+    onstarted?: (conversationId: string) => void,
   ): Promise<boolean> {
     const asked = target?.choice ?? choice;
     if (!asked) {
@@ -278,6 +336,7 @@
       if (started.conversation_id !== conversationId) {
         urlParam.set('conversation', started.conversation_id, true);
       }
+      onstarted?.(started.conversation_id);
       return true;
     } catch (error) {
       notifyError(error instanceof Error ? error.message : 'Could not send the question.');
@@ -435,9 +494,21 @@
     return recalledText(taken);
   }
 
+  /** A failed Run that made changes, waiting for the person to say whether to ask it again. */
+  let confirmRetry = $state<LiveRun | null>(null);
+
+  // The question goes when its Run does (a new Run starts, or the Conversation changes).
+  $effect(() => {
+    const pending = confirmRetry;
+    if (pending && !failed.some((run) => run.runId === pending.runId)) confirmRetry = null;
+  });
+
   function handlersFor(run: LiveRun): Partial<Record<BannerAction, () => void>> {
     return {
-      retry: () => void tryAgain(run),
+      retry: () => {
+        if (retryNeedsConfirm(run.changes.length)) confirmRetry = run;
+        else void tryAgain(run);
+      },
       change_model: () => (pickerOpen = true),
       change_provider: () => (pickerOpen = true),
       branch_from_earlier: () => openBranch(null),
@@ -599,6 +670,14 @@
     {/if}
   </div>
   <div bind:this={dock} class="px-(--pad) pb-(--pad)">
+    {#if confirmRetry}
+      {@const pending = confirmRetry}
+      <div role="alert" class="mb-2 flex flex-wrap items-center gap-2 rounded-md bg-surface-2 px-3 py-2 text-sm text-ink">
+        <span class="min-w-0 flex-1">{retryConfirmText(pending.changes.length)}</span>
+        <Button size="sm" variant="primary" onclick={() => { confirmRetry = null; void tryAgain(pending); }}>Try again</Button>
+        <Button size="sm" variant="secondary" onclick={() => (confirmRetry = null)}>Cancel</Button>
+      </div>
+    {/if}
     <QueuedNotes notes={queued} onsendnow={(note) => void sendNow(note)} onremove={(note) => void takeBack(note)} />
     <AiComposer
       {busy}
@@ -636,12 +715,16 @@
     onclose={() => (historyOpen = false)}
     restoreFocus={() => returnFocus(historyButton, composerRef)}
   >
-    <ConversationHistory
-      scroll={false}
-      currentId={conversationId}
-      onpick={openConversation}
-      onnew={() => { historyOpen = false; newConversation(); }}
-    />
+    <ConversationHistory scroll={false} currentId={conversationId} onpick={openConversation} />
+    {#snippet footer()}
+      <!-- The Sheet pins its footer above the navigation bar and the keyboard, so the button is
+           never under the Android navigation buttons. -->
+      <div class="px-3 pt-2 pb-2.5">
+        <Button variant="primary" size="lg" class="w-full" onclick={() => { historyOpen = false; newConversation(); }}>
+          <Plus class="size-4" /> New Conversation
+        </Button>
+      </div>
+    {/snippet}
   </Sheet>
 {:else}
   <Popover

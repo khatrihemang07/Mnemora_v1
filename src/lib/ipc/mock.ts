@@ -134,6 +134,8 @@ const DEFS: Record<string, { default: JsonValue; validate: Validator }> = {
   'core.enabled_optional_modules': { default: [], validate: list(64) },
   'journal.page_summary': { default: true, validate: bool },
   'todo.parse_dates': { default: true, validate: bool },
+  // "Let the AI change Journal and Tasks" (crates/ai/src/lib.rs): off hides the write Tools.
+  'ai.allow_changes': { default: true, validate: bool },
   // How the views group and sort, and what Done Tasks do in a List (crates/todo/src/arrange.rs).
   'todo.group_today': { default: 'priority', validate: oneOf(...PREF_VALUES.group_today) },
   'todo.group_upcoming': { default: 'day', validate: oneOf(...PREF_VALUES.group_upcoming) },
@@ -205,23 +207,58 @@ export async function installMock() {
   seedSampleItems(todo, journal, Date.now());
   const timeline = createActivityRowsMock({ sample: true });
   timeline.onchange.current = () => void events.activityChangedEvent.emit();
+  /** A Task of the Todo mock, so a row's Open lands on it. */
+  const taskFor = (title: string): string => {
+    const task = todo.handle('todo_task_create', { title, listId: null }) as { id: string };
+    void events.todoChangedEvent.emit();
+    return task.id;
+  };
   (window as unknown as { __activityMock: unknown }).__activityMock = {
-    // The row is about a real Task of the Todo mock, so Open lands on it.
-    add: (title = 'Buy oat milk', kind?: string) => {
-      const task = todo.handle('todo_task_create', { title, listId: null }) as { id: string };
-      void events.todoChangedEvent.emit();
-      timeline.addNow(title, kind, task.id);
-    },
+    // The row is about a real Task of the Todo mock, so Open lands on it. `source` and `origin` make
+    // it a "by AI" or "from Next" row: `add('Plan', 'created', 'ai', 'run/<conversation>/<run>')`,
+    // `add('Plan', 'done', 'ai', 'reflection/day/2026-12-16')`, `add('Plan', 'done', 'ai', 'sofar/day/2026-12-16@14:05')`,
+    // `add('Plan', 'done', 'next')`.
+    add: (
+      title = 'Buy oat milk',
+      kind?: string,
+      source: 'ai' | 'next' | null = null,
+      origin?: string,
+    ) => timeline.addNow(title, kind, taskFor(title), source, origin),
+    // The next Undo (in Activity) reports that a later change was replaced: its toast and row offer
+    // "Use <replaced> instead", which also shows after a reload of the list.
+    armClash: (field?: string, replaced?: string, putBack?: string) =>
+      timeline.armClash(field, replaced, putBack),
     empty: () => {
       timeline.reset();
       void events.activityChangedEvent.emit();
     },
   };
-  const ai = createAiMock({ emit: (event) => void events.aiRunEvent.emit(event) });
+  const ai = createAiMock({
+    emit: (event) => void events.aiRunEvent.emit(event),
+    // A Run's write is real here: a Task in the Todo mock and an Activity row marked "by AI".
+    write: (spec, origin) => {
+      const id = taskFor(spec.title);
+      const kind = { created: 'created', done: 'done', rescheduled: 'due' }[spec.verb];
+      const record = timeline.addNow(spec.title, kind, id, 'ai', origin);
+      return {
+        module: 'todo',
+        entity: 'todo_task',
+        id,
+        verb: spec.verb,
+        title: spec.title,
+        detail: spec.detail,
+        record,
+      };
+    },
+  });
   const reflections = createReflectionsMock({
     emit: (event) => void events.aiReflectionsEvent.emit(event),
     weekStart: () => (values['core.week_start'] === 'sun' ? 'sun' : 'mon'),
     providers: () => ai.handle('ai_provider_list', {}) as { id: string; name: string }[],
+    // What acting on a Next item writes shows in Activity, as the AI's or from Next, from the
+    // Reflection it was made in.
+    written: ({ task, row, summary, source, origin }) =>
+      timeline.addNow(summary, row, task, source, origin),
   });
   // Console: `__reflectionsMock.waiting(true)`, `.making(true)`, `.enabled(false)` (see mock-reflections.ts).
   (window as unknown as { __reflectionsMock: unknown }).__reflectionsMock = reflections.controls;
@@ -529,6 +566,27 @@ export async function installMock() {
           if (conflicts.handles(cmd)) return conflicts.handle(cmd, a);
           if (sync.handles(cmd)) return sync.handle(cmd, a);
           if (todo.handles(cmd) || todo.handlesEditing(cmd, a)) return todo.handle(cmd, a);
+          if (cmd === 'ai_next_undo') {
+            // Takes back exactly what the action made: its records through Undo, then the handling.
+            const done = reflections.handledOf(String(a.key));
+            const results: unknown[] = [];
+            for (const target of done?.targets ?? []) {
+              for (const record of [...(target.records ?? [])].reverse()) {
+                try {
+                  results.push(timeline.handle('activity_undo', { record }));
+                } catch {
+                  // Nothing left to put back: the handling still comes off.
+                }
+              }
+              // The mock's Todo and Journal hold what Quick add and Reply made, with no records.
+              if (done?.action === 'make_task' && target.kind === 'task')
+                todo.handle('todo_task_delete', { id: target.id });
+              if (done?.action === 'reply' && target.kind === 'entry')
+                journal.handle('journal_entry_delete', { id: target.id });
+            }
+            reflections.handle(cmd, a);
+            return results;
+          }
           if (reflections.handles(cmd)) return reflections.handle(cmd, a);
           if (ai.handles(cmd)) return ai.handle(cmd, a);
           return journal.handles(cmd) ? journal.handle(cmd, a) : undefined;

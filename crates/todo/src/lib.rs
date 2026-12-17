@@ -41,14 +41,16 @@ mod sync;
 mod task;
 mod task_service;
 mod tools;
+mod undo;
 mod upgrade;
 mod when;
 mod when_sheet;
 mod when_sheet_rules;
 mod widget;
 mod widget_text;
+mod write_tools;
 
-use mnemora_core::activity::Describer;
+use mnemora_core::activity::{Describer, Reverter};
 use mnemora_core::db::migrate::MigrationReport;
 use mnemora_core::device::DeviceStore;
 use mnemora_core::digest::Digester;
@@ -99,7 +101,8 @@ pub use sheet_edit::{Draft, EditReading, read_edit};
 pub use steps::{open_steps, tick_all_steps};
 pub use task::{InboxView, MAX_TITLE_CHARS, NewTaskDetails, Task, TaskState};
 pub use task_service::{
-    delete_task, restore_task, set_priority, set_task_state, task, update_task, wont_do,
+    add_checklist_step, delete_task, list_named, reschedule_to, restore_task, set_priority,
+    set_task_state, task, update_task, wont_do,
 };
 pub use when::{LocalNow, NewWhen};
 pub use when_sheet::{Pick, SheetModel, SheetRequest, TimeSheet, when_sheet, when_times};
@@ -152,6 +155,10 @@ impl Module for TodoModule {
 
     fn activity(&self) -> Option<Box<dyn Describer>> {
         Some(Box::new(activity::TodoActivity))
+    }
+
+    fn reverter(&self) -> Option<Box<dyn Reverter>> {
+        Some(Box::new(undo::TodoReverter))
     }
 
     fn digest(&self) -> Option<Box<dyn Digester>> {

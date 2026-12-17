@@ -64,7 +64,7 @@ pub fn quick_edit(
     let title = validate_title(&edit.title)?;
     let priority = validate_priority(edit.priority)?;
     let understood = validate_understood(edit.understood.as_deref())?.map(str::to_owned);
-    let tx = conn.transaction()?;
+    let tx = mnemora_core::db::Scope::begin(conn)?;
     let mut task = repo::get(&tx, id)?.ok_or(TodoError::TaskNotFound)?;
     let wanted = edit.repeat.as_ref().map(RepeatRule::check).transpose()?;
     let same_when = task.due_date == edit.due_date

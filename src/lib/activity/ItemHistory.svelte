@@ -13,6 +13,9 @@
   import ErrorBanner from '../ui/ErrorBanner.svelte';
   import Skeleton from '../ui/Skeleton.svelte';
   import { kindIcon } from './kind-icons';
+  import RowMarks from './RowMarks.svelte';
+  import { sourceMark } from './undo';
+  import UndoControls from './UndoControls.svelte';
   import { historyRows, itemHistoryQuery, optionsQuery } from './queries';
   import { DOT, hueOf, isConflict, smallPrint } from './rows';
 
@@ -41,7 +44,7 @@
       {#each rows as r (r.key)}
         {@const Icon = kindIcon(r.item.module, r.kind)}
         <li
-          class="flex items-start gap-3 py-2"
+          class="group flex items-start gap-3 py-2"
           style="--h: var({hueOf(r.item.module)})"
           data-history-row={r.key}
         >
@@ -65,9 +68,10 @@
             </div>
             {#if r.excerpt}<div class="text-muted italic wrap-anywhere">‘{r.excerpt}’</div>{/if}
             <div class="text-xs text-faint">
-              {smallPrint(r, clock.now, timeFormat)}
+              {smallPrint(r, clock.now, timeFormat)}{#if sourceMark(r)}{DOT}<RowMarks row={r} />{/if}
             </div>
           </div>
+          <UndoControls row={r} always />
         </li>
       {/each}
     </ol>

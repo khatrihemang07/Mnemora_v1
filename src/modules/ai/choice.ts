@@ -39,3 +39,31 @@ export function effectiveChoice(sources: ChoiceSources): Choice | null {
     latest && !lacksProvider ? { providerId: latest.provider_id, model: latest.model } : null;
   return usable(sources.picked) ?? usable(fromConversation) ?? usable(fromUsage);
 }
+
+/** What "Ask AI" does with a question it must send at once. */
+export type AskPlan =
+  | { kind: 'send'; choice: Choice }
+  | { kind: 'no_provider' }
+  | { kind: 'choose' };
+
+/**
+ * The Model a question that must be sent at once uses: the usual one (`effectiveChoice`), else the
+ * Model Reflections use, else nothing. With no Provider at all the person must set one up; with
+ * Providers but no usable Model they choose one, and the question waits in the box.
+ */
+export function askPlan(
+  sources: ChoiceSources,
+  reflections: { provider_id: string | null; model: string | null } | null,
+): AskPlan {
+  if (sources.providers.length === 0) return { kind: 'no_provider' };
+  const usual = effectiveChoice(sources);
+  if (usual) return { kind: 'send', choice: usual };
+  const live = sources.providers.some((p) => p.id === reflections?.provider_id);
+  if (reflections?.provider_id && reflections.model && live) {
+    return {
+      kind: 'send',
+      choice: { providerId: reflections.provider_id, model: reflections.model },
+    };
+  }
+  return { kind: 'choose' };
+}

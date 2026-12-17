@@ -9,6 +9,8 @@
   on show (Today: due today, Upcoming: tomorrow, a List: in it). Esc closes it.
 -->
 <script lang="ts">
+  import { onMount } from 'svelte';
+  import { quickAddRequests } from '../../lib/quick-add-request.svelte';
   import type { ModuleContext } from '../../lib/router';
   import { viewport } from '../../lib/viewport.svelte';
   import Sheet from '../../lib/ui/Sheet.svelte';
@@ -29,6 +31,19 @@
 
   // The box reads the Week start and the recognition Preference, even outside Todo's pages.
   followCoreSettings();
+
+  // Another Module may ask for the box with text and a callback (the AI's "Make it a Task").
+  onMount(() => {
+    quickAddRequests.hosted = true;
+    return () => {
+      quickAddRequests.hosted = false;
+    };
+  });
+  $effect(() => {
+    if (!quickAddRequests.pending) return;
+    const request = quickAddRequests.take();
+    if (request) quickAdd.openWith(request);
+  });
 
   let guard = $state({ escape: false });
   let boxRef = $state<ReturnType<typeof CaptureBox> | null>(null);
@@ -52,9 +67,18 @@
     date={quickAdd.date}
     listId={quickAdd.listId}
     quickAdded={quickAdd.tagged}
+    source={quickAdd.source}
+    initialText={quickAdd.text}
     placeholder={docked ? 'Task name' : quickAdd.date ? 'Quick add, due ' + (quickAdd.date === todoClock.today ? 'today' : 'tomorrow') : 'Quick add to Inbox'}
     onclose={() => quickAdd.close()}
     onadded={(task, where) => {
+      // Opened by another Module: it says what happened; the box closes whatever the device.
+      const requested = quickAdd.onadded;
+      if (requested) {
+        quickAdd.close();
+        requested(task);
+        return;
+      }
       const place = landedIn(task, where === 'Inbox' ? null : where, todoClock.today);
       // The phone's card stays open for the next Task and says it itself; the desktop box closes.
       if (docked) {

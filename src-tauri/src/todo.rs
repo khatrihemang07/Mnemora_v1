@@ -28,6 +28,27 @@ fn write<T>(
     result
 }
 
+/// Runs `job` marked with where the change came from, when the screen says so. Only what a
+/// person's own screen can truthfully claim is accepted: the widget, Quick add and a fixed
+/// action on a Reflection's Next item (`next`, with an origin after a colon when it has one).
+/// Anything else, the AI's mark included, is typed in the app.
+pub(crate) fn from_screen<T>(source: Option<&str>, job: impl FnOnce() -> T) -> T {
+    match source.and_then(Source::split) {
+        Some((source @ (Source::Widget | Source::QuickAdd | Source::Next), origin)) => match origin
+        {
+            Some(origin) => changelog::marked_by(source, origin, job),
+            None => changelog::marked(
+                Mark {
+                    source: Some(source),
+                    undo: false,
+                },
+                job,
+            ),
+        },
+        _ => job(),
+    }
+}
+
 /// The Inbox: open Tasks that belong to no List, grouped and sorted as the Preferences say, then
 /// "No date, in a List" for the undated Tasks that sit in a List (not counted in the badge).
 #[tauri::command]
@@ -51,14 +72,10 @@ pub fn todo_task_create(
     details: Option<NewTaskDetails>,
     source: Option<String>,
 ) -> Result<Task, AppError> {
-    // Only the floating Quick add box says where the Task came from; anything else is typed in
-    // the app.
-    let mark = Mark {
-        source: source.as_deref().and_then(Source::parse),
-        undo: false,
-    };
+    // Only the floating Quick add box, the widget or a Next item says where the Task came from;
+    // anything else is typed in the app.
     write(&state, |db| {
-        changelog::marked(mark, || {
+        from_screen(source.as_deref(), || {
             mnemora_todo::create_task(
                 db,
                 &title,
@@ -126,16 +143,19 @@ pub fn todo_task_set_when(
     time: Option<String>,
     repeat: Option<RepeatRule>,
     local: LocalNow,
+    source: Option<String>,
 ) -> Result<Task, AppError> {
     write(&state, |db| {
-        mnemora_todo::set_when(
-            db,
-            &id,
-            date.as_deref(),
-            time.as_deref(),
-            repeat.as_ref(),
-            &local,
-        )
+        from_screen(source.as_deref(), || {
+            mnemora_todo::set_when(
+                db,
+                &id,
+                date.as_deref(),
+                time.as_deref(),
+                repeat.as_ref(),
+                &local,
+            )
+        })
     })
 }
 
@@ -227,8 +247,13 @@ pub fn todo_task_complete(
     state: State<'_, AppState>,
     id: String,
     local: LocalNow,
+    source: Option<String>,
 ) -> Result<Completion, AppError> {
-    write(&state, |db| mnemora_todo::complete_task(db, &id, &local))
+    write(&state, |db| {
+        from_screen(source.as_deref(), || {
+            mnemora_todo::complete_task(db, &id, &local)
+        })
+    })
 }
 
 /// Moves a repeating Task to its next date without recording anything done. Undo is
@@ -239,8 +264,13 @@ pub fn todo_task_skip(
     state: State<'_, AppState>,
     id: String,
     local: LocalNow,
+    source: Option<String>,
 ) -> Result<Task, AppError> {
-    write(&state, |db| mnemora_todo::skip_task(db, &id, &local))
+    write(&state, |db| {
+        from_screen(source.as_deref(), || {
+            mnemora_todo::skip_task(db, &id, &local)
+        })
+    })
 }
 
 /// What has been done, a page of days at a time, newest day first. Pass the `next_cursor` of the
@@ -348,8 +378,11 @@ pub fn todo_task_wont_do(
     state: State<'_, AppState>,
     id: String,
     local: LocalNow,
+    source: Option<String>,
 ) -> Result<Task, AppError> {
-    write(&state, |db| mnemora_todo::wont_do(db, &id, &local))
+    write(&state, |db| {
+        from_screen(source.as_deref(), || mnemora_todo::wont_do(db, &id, &local))
+    })
 }
 
 /// Deletes a Task at once; the row stays for good. Occurrences of a repeating Task

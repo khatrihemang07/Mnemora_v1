@@ -261,7 +261,9 @@ fn so_far_reads_the_finished_parts_then_asks_once_and_keeps_nothing() {
         .unwrap();
 
     assert_eq!(made["verdict"], "A week under way.");
-    assert_eq!(made["next"], json!([]), "a So far has no Next");
+    // A So far has a Next like a finished one's, keyed so that handling it is remembered.
+    assert_eq!(made["next"][0]["line"], "Keep going");
+    assert_eq!(made["next"][0]["key"], "win:~keep going");
     assert_eq!(made["kind"], "week");
     assert_eq!(provider.requests().len(), 3);
     // The finished Days are real, kept Reflections; the Week and the Day under way are not.

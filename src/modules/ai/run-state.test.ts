@@ -34,6 +34,7 @@ describe('applyRunEvent', () => {
         questionId: null,
         text: 'Hello',
         steps: [],
+        changes: [],
         failure: null,
       },
     ]);
@@ -57,6 +58,7 @@ describe('applyRunEvent', () => {
         conversationId: 'c1',
         questionId: null,
         steps: [],
+        changes: [],
         text: '',
         failure: { kind: 'unreachable', message: 'Could not reach it.' },
       },
@@ -115,6 +117,7 @@ describe('applyRunEvent with Tool steps', () => {
         name: 'journal_list',
         summary: 'Listed entries, 7 entries',
         is_error: false,
+        changes: [],
       }),
       step({ type: 'stepStarted' }),
       step({ type: 'toolStarted', call_id: 'c2', name: 'todo_list' }),
@@ -239,5 +242,32 @@ describe('lastQuestionId', () => {
 
   it('is null when the Branch has no question', () => {
     expect(lastQuestionId([])).toBeNull();
+  });
+});
+
+describe('applyRunEvent with changes', () => {
+  it('collects what write Tools changed while the Run streams', () => {
+    const made = {
+      module: 'todo',
+      entity: 'todo_task',
+      id: 't1',
+      verb: 'created',
+      title: 'Call dentist',
+      detail: null,
+      record: { device: 'd', seq: 1 },
+    };
+    const runs = [
+      step({ type: 'runStarted' }),
+      step({ type: 'toolStarted', call_id: 'c1', name: 'todo_create' }),
+      step({
+        type: 'toolEnded',
+        call_id: 'c1',
+        name: 'todo_create',
+        summary: 'Created',
+        is_error: false,
+        changes: [made],
+      }),
+    ].reduce<LiveRuns>(applyRunEvent, {});
+    expect(answeringIn(runs, 'c1')[0]?.changes).toEqual([made]);
   });
 });

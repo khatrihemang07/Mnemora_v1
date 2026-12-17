@@ -2,6 +2,7 @@
 
 pub mod backup;
 pub mod migrate;
+pub mod scope;
 
 use std::path::Path;
 use std::sync::Arc;
@@ -9,6 +10,7 @@ use std::sync::Arc;
 pub use rusqlite::Connection;
 use rusqlite::OpenFlags;
 use rusqlite::functions::FunctionFlags;
+pub use scope::Scope;
 
 use crate::error::AppResult;
 use crate::util::now_ms;

@@ -14,7 +14,7 @@ pub const USAGE: &str =
   --provider <name>   the Provider to ask (default: the Sandbox's only one, or the one used last)
   --model <id>        the Model id (default: the Model last used with that Provider)
   --zone <zone>       the calendar's IANA zone (default: this Mac's)
-  --suite <name>      default (the built-in ten) or understanding (eight questions twice each, with rubrics; seed the Sandbox with --fixture life)
+  --suite <name>      default (the built-in ten), understanding (eight questions twice each, with rubrics) or writes (asks that may change things, each on a fresh copy, graded on the database; both over --fixture life)
   --questions <file>  a JSON list of questions (default: the built-in ten; not with --suite understanding)
   --data-dir <folder> the Sandbox data folder (default: the one the Sandbox app would use)
   --base <folder>     the platform data folder the Sandbox lives in (default: this user's)
@@ -112,7 +112,7 @@ pub fn parse_args<I: IntoIterator<Item = String>>(args: I) -> Result<Args, Strin
     }
     // The understanding suite measures the current build: the before variant is an ablation of the
     // old prompt, which it has no use for.
-    if options.suite == SuiteKind::Understanding && !variant_given {
+    if options.suite != SuiteKind::Default && !variant_given {
         options.variants = vec![Variant::After];
     }
     Ok(options)

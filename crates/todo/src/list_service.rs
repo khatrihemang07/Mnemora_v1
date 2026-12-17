@@ -187,7 +187,7 @@ pub fn all(conn: &Connection, local: &LocalNow) -> AppResult<AllView> {
 pub fn create_list(conn: &mut Connection, name: &str) -> AppResult<TodoList> {
     let name = validate_list_name(name)?;
     let key = name_key(name);
-    let tx = conn.transaction()?;
+    let tx = mnemora_core::db::Scope::begin(conn)?;
     if list_repo::name_taken(&tx, &key, None)? {
         return Err(TodoError::NameTaken(name.to_owned()).into());
     }
@@ -212,7 +212,7 @@ pub fn create_list(conn: &mut Connection, name: &str) -> AppResult<TodoList> {
 pub fn rename_list(conn: &mut Connection, id: &str, name: &str) -> AppResult<TodoList> {
     let name = validate_list_name(name)?;
     let key = name_key(name);
-    let tx = conn.transaction()?;
+    let tx = mnemora_core::db::Scope::begin(conn)?;
     let mut list = list_repo::get(&tx, id)?.ok_or(TodoError::ListNotFound)?;
     if list_repo::name_taken(&tx, &key, Some(id))? {
         return Err(TodoError::NameTaken(name.to_owned()).into());
@@ -231,7 +231,7 @@ pub fn rename_list(conn: &mut Connection, id: &str, name: &str) -> AppResult<Tod
 /// Sets a List's emoji; none (or blank) goes back to the neutral icon.
 pub fn set_list_emoji(conn: &mut Connection, id: &str, emoji: Option<&str>) -> AppResult<TodoList> {
     let emoji = validate_emoji(emoji)?;
-    let tx = conn.transaction()?;
+    let tx = mnemora_core::db::Scope::begin(conn)?;
     let mut list = list_repo::get(&tx, id)?.ok_or(TodoError::ListNotFound)?;
     if list.emoji.as_deref() == emoji {
         return Ok(list);
@@ -251,7 +251,7 @@ pub fn delete_list(
     id: &str,
     choice: &DeleteChoice,
 ) -> AppResult<ListDeletion> {
-    let tx = conn.transaction()?;
+    let tx = mnemora_core::db::Scope::begin(conn)?;
     let list = list_repo::get(&tx, id)?.ok_or(TodoError::ListNotFound)?;
     let target = match choice {
         DeleteChoice::DeleteTasks | DeleteChoice::MoveToInbox => None,
@@ -294,7 +294,7 @@ pub fn delete_list(
 /// Undoes `delete_list`: the List returns, its deleted Tasks come back and its moved Tasks go
 /// home again. Fails if a newer List has taken the name meanwhile.
 pub fn restore_list(conn: &mut Connection, deletion: &ListDeletion) -> AppResult<TodoList> {
-    let tx = conn.transaction()?;
+    let tx = mnemora_core::db::Scope::begin(conn)?;
     let (mut list, deleted_at) =
         list_repo::get_any(&tx, &deletion.list_id)?.ok_or(TodoError::ListNotFound)?;
     if deleted_at.is_none() {
@@ -327,7 +327,7 @@ pub fn restore_list(conn: &mut Connection, deletion: &ListDeletion) -> AppResult
 
 /// Sets how a List's page sorts the Tasks inside each group. Records an `update` change.
 pub fn set_list_sort(conn: &mut Connection, id: &str, sort: TaskSort) -> AppResult<TodoList> {
-    let tx = conn.transaction()?;
+    let tx = mnemora_core::db::Scope::begin(conn)?;
     let mut list = list_repo::get(&tx, id)?.ok_or(TodoError::ListNotFound)?;
     if list.task_sort != sort {
         list.task_sort = sort;
@@ -344,7 +344,7 @@ pub fn set_list_group(conn: &mut Connection, id: &str, group_by: GroupBy) -> App
     if !matches!(group_by, GroupBy::None | GroupBy::Priority | GroupBy::Due) {
         return Err(TodoError::Validation("A List groups by Priority or Due date").into());
     }
-    let tx = conn.transaction()?;
+    let tx = mnemora_core::db::Scope::begin(conn)?;
     let mut list = list_repo::get(&tx, id)?.ok_or(TodoError::ListNotFound)?;
     if list.group_by != group_by {
         list.group_by = group_by;

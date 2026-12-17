@@ -4,6 +4,11 @@
  * dismissals, "make" with a short pause, and the settings and status the AI Settings card shows.
  * It mirrors the Rust rules loosely: one Reflection per (kind, first day), a period must be over to
  * be made, a Next item is keyed by its kind and source (or its line), and a dismissed one is hidden.
+ * A Next item may carry a Proposal (new Tasks, a change to a Task, Done, a journal prompt);
+ * `ai_next_act` checks it as Rust does, says what it did and marks the item handled (it writes
+ * nothing itself: `written` lets the caller add the rows a write would make). `ai_next_undo` takes
+ * the handling back; a handled item stays in the Next with `handled` on it and counts as
+ * dismissed for the carry-over. The rules are shared with Rust through fixtures/next-rules.json.
  *
  * ## Dev console (`__reflectionsMock`)
  *
@@ -24,20 +29,30 @@
  *   `failBacklogAfter(n)` makes it stop with a Provider reason after `n` periods; `settle()` waits for
  *   it (tests).
  */
+import { formatOrigin } from '../origin';
 import type {
+  Acted,
   AiReflectionsEvent,
   AppError,
   Backlog,
   BacklogItem,
   BacklogStatus,
+  Handled,
+  HandledAction,
+  HandledTarget,
+  NextAct,
   NextItem,
+  NextRef,
   PeriodRef,
+  Proposal,
+  RecordRef,
   Reflection,
   ReflectionDates,
   ReflectionKind,
   ReflectionSettings,
   ReflectionStatus,
   Source,
+  TaskChange,
 } from './bindings';
 import { pageDateOf } from './mock-activity-seed';
 
@@ -59,6 +74,17 @@ export interface ReflectionsMockOptions {
   now?: () => number;
   /** How long "make" pauses, so its progress can be seen. */
   pauseMs?: number;
+  /**
+   * Called for each Task an action made or changed (`row` is the Activity kind of the change):
+   * returns the record it wrote, kept with the handling for Undo.
+   */
+  written?: (change: {
+    task: string;
+    row: 'created' | 'done' | 'wont' | 'due' | 'moved' | 'edited';
+    summary: string;
+    source: 'ai' | 'next';
+    origin: string;
+  }) => RecordRef | null;
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -106,6 +132,46 @@ const keyOf = (item: NextItem) => {
 const hides = (item: NextItem, dismissedOn: string, end: string) =>
   item.kind === 'slipping' || item.kind === 'due' ? dismissedOn > end : true;
 
+const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && dayString(parseDay(s)) === s;
+
+/**
+ * Whether a Proposal is one Rust would keep and apply (`proposal_is_sound`): texts present and
+ * short, real dates, one to three new Tasks.
+ */
+export function proposalIsSound(p: Proposal | null | undefined): p is Proposal {
+  if (!p) return false;
+  const fine = (t: string | null | undefined) =>
+    typeof t === 'string' && t.trim() !== '' && t.length <= 300 && !t.includes('\n');
+  switch (p.kind) {
+    case 'new_tasks':
+      return (
+        p.tasks.length >= 1 &&
+        p.tasks.length <= 3 &&
+        p.tasks.every(
+          (t) =>
+            fine(t.title) &&
+            (t.due_date == null || isDay(t.due_date)) &&
+            (t.list == null || fine(t.list)),
+        )
+      );
+    case 'change_task':
+      return (
+        fine(p.task_id) &&
+        (p.change.kind === 'reschedule'
+          ? isDay(p.change.date)
+          : p.change.kind === 'wont_do'
+            ? true
+            : p.change.kind === 'move'
+              ? fine(p.change.list)
+              : fine(p.change.text))
+      );
+    case 'done':
+      return fine(p.task_id);
+    case 'journal_prompt':
+      return fine(p.text);
+  }
+}
+
 /** The instant a period is finished: 01:00 local on the day after its last day (Rust's rule). */
 const finishedAt = (kind: ReflectionKind, start: string) => {
   const after = parseDay(addDays(endOf(kind, start), 1));
@@ -122,10 +188,13 @@ export function createReflectionsMock({
   providers,
   now = () => Date.now(),
   pauseMs = 900,
+  written,
 }: ReflectionsMockOptions) {
   const store = new Map<string, Reflection>();
   /** Dismissed keys, with the day each was dismissed on. */
   const dismissed = new Map<string, string>();
+  /** Handled keys: what was done and the day. Like Rust, one standing row per key with `dismissed`. */
+  const handled = new Map<string, Handled>();
   let enabled = true;
   let chosen: { provider_id: string; model: string } | null = null;
   let waiting = false;
@@ -221,25 +290,51 @@ export function createReflectionsMock({
   const nextItems = (): NextItem[] =>
     withKey([
       { kind: 'win', line: 'Two good walks this week. Keep the evening one.' },
-      { kind: 'due', line: 'Pay rent is due Friday.', source_id: 'i-rent', source_module: 'todo' },
+      {
+        kind: 'due',
+        line: 'Pay rent is due Friday.',
+        source_id: 'i-rent',
+        source_module: 'todo',
+        proposal: { kind: 'done', task_id: 'i-rent' },
+      },
       {
         kind: 'intention',
         line: 'You said you would call Anika about the weekend.',
         source_id: 'e-wed1',
         source_module: 'journal',
+        proposal: {
+          kind: 'new_tasks',
+          tasks: [
+            { title: 'Call Anika about the weekend', due_date: addDays(today(), 1), list: null },
+          ],
+        },
       },
       {
         kind: 'slipping',
         line: 'Call HDFC about the card has moved three times.',
         source_id: 'i-hdfc',
         source_module: 'todo',
+        proposal: {
+          kind: 'change_task',
+          task_id: 'i-hdfc',
+          change: { kind: 'reschedule', date: addDays(today(), 2) },
+        },
       },
-      { kind: 'question', line: 'What would make the mornings easier?' },
+      {
+        kind: 'question',
+        line: 'What would make the mornings easier?',
+        proposal: { kind: 'journal_prompt', text: 'What would make the mornings easier?' },
+      },
       {
         kind: 'thread',
         line: 'The cold mornings keep coming up. Is the radiator fixed?',
         source_id: 'e-mon2',
         source_module: 'journal',
+        proposal: {
+          kind: 'change_task',
+          task_id: 'i-pass2',
+          change: { kind: 'add_step', text: 'Ask about the radiator' },
+        },
       },
       { kind: 'wellbeing', line: 'You wrote that you slept badly. Go gently today.' },
     ]);
@@ -376,6 +471,17 @@ export function createReflectionsMock({
     };
   }
 
+  /** `items` with what was done with each put on it (Rust's `with_handled`). */
+  function decorate(items: NextItem[], end: string): NextItem[] {
+    return items.map((item) => {
+      const key = item.key ?? keyOf(item);
+      const done = handled.get(key);
+      return done && hides(item, done.on, end)
+        ? { ...item, handled: done }
+        : { ...item, handled: null };
+    });
+  }
+
   function nextView(todayDate: string) {
     const days = [...store.values()]
       .filter((r) => r.kind === 'day' && r.start_date < todayDate)
@@ -386,11 +492,190 @@ export function createReflectionsMock({
       reflection_id: newest.id,
       date: newest.start_date,
       current: newest.start_date === addDays(todayDate, -1),
-      items: newest.next.filter((item) => {
-        const on = dismissed.get(item.key ?? keyOf(item));
-        return on === undefined || !hides(item, on, newest.end_date);
-      }),
+      // Dismissed items go; handled ones stay, with what was done (Rust's `next_shown`).
+      items: decorate(
+        newest.next.filter((item) => {
+          const key = item.key ?? keyOf(item);
+          const on = dismissed.get(key);
+          return on === undefined || !hides(item, on, newest.end_date);
+        }),
+        newest.end_date,
+      ),
     };
+  }
+
+  /** The Reflection of a period with what was done with its Next items on them. */
+  function getReflection(kind: ReflectionKind, start: string): Reflection | null {
+    const kept = store.get(idOf(kind, start));
+    return kept ? { ...kept, next: decorate(kept.next, kept.end_date) } : null;
+  }
+
+  const time = /^([01]\d|2[0-3]):[0-5]\d$/;
+  /** The Activity kind of a write, and what to say about it. */
+  interface Words {
+    summary: string;
+    phrase: string;
+    row: 'created' | 'done' | 'wont' | 'due' | 'moved' | 'edited';
+  }
+  const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const MONTHS = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+
+  /** A day as the handled line keeps it: the weekday within the coming week, else `Fri 18 Dec` (Rust's `day_phrase`). */
+  function dayPhrase(date: string, todayDate: string): string {
+    const d = parseDay(date);
+    const weekday = WEEKDAYS[d.getDay()] as string;
+    for (let n = 0; n < 7; n++) if (date === addDays(todayDate, n)) return weekday;
+    return `${weekday} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+  }
+
+  /** A day in full for a toast, `Fri 18 Dec` (Rust's `short_day`). */
+  function fullDay(date: string): string {
+    const d = parseDay(date);
+    return `${WEEKDAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+  }
+
+  /** The Reflection (or So far) an item is in, checked as Rust does. */
+  function checkOrigin(from: NextRef): { kind: ReflectionKind; start: string; soFar: boolean } {
+    const o = from.origin;
+    if (o.type === 'run') throw aiError('validation', 'A Next item is in a Reflection.');
+    const real = isDay(o.start) && (o.type === 'reflection' || (o.at !== null && time.test(o.at)));
+    if (!real) throw aiError('validation', 'That is not a real period.');
+    return { kind: o.period, start: o.start, soFar: o.type === 'so_far' };
+  }
+
+  /** The words and Activity kind of a change to a Task. */
+  function changeWords(change: TaskChange, todayDate: string): Words {
+    switch (change.kind) {
+      case 'reschedule':
+        return {
+          summary: `Rescheduled to ${fullDay(change.date)}`,
+          phrase: `Rescheduled to ${dayPhrase(change.date, todayDate)}`,
+          row: 'due',
+        };
+      case 'wont_do':
+        return { summary: 'Marked Won’t do', phrase: 'Marked Won’t do', row: 'wont' };
+      case 'move':
+        return { summary: 'Moved', phrase: `Moved to ${change.list}`, row: 'moved' };
+      case 'add_step':
+        return { summary: 'Added a step', phrase: 'Added a step', row: 'edited' };
+    }
+  }
+
+  /** What applying a Proposal made or changed, and the words for the handled line. */
+  function applyProposal(proposal: Proposal, todayDate: string): Words & { tasks: string[] } {
+    switch (proposal.kind) {
+      case 'new_tasks': {
+        const tasks = proposal.tasks.map((_, n) => `mock-task-${Date.now()}-${n}`);
+        const summary = tasks.length === 1 ? 'Made a Task' : `Made ${tasks.length} Tasks`;
+        return { summary, phrase: summary, tasks, row: 'created' };
+      }
+      case 'done':
+        return {
+          summary: 'Marked done',
+          phrase: 'Marked done',
+          tasks: [proposal.task_id],
+          row: 'done',
+        };
+      case 'change_task':
+        return {
+          ...changeWords(proposal.change, todayDate),
+          tasks: [proposal.task_id],
+        };
+      case 'journal_prompt':
+        throw aiError('validation', 'A journal prompt is answered with a Reply.');
+    }
+  }
+
+  /** `ai_next_act`: what Rust's `mnemora_next::act` does, with the writes left to `written`. */
+  function act(key: string, from: NextRef, what: NextAct, local: { today: string }): Acted {
+    const { kind, start, soFar } = checkOrigin(from);
+    const trimmed = key.trim();
+    if (trimmed === '') throw aiError('validation', 'There is nothing to mark as handled.');
+    const origin = formatOrigin(from.origin);
+    let summary: string;
+    let phrase: string | null = null;
+    let action: HandledAction;
+    let targets: HandledTarget[] = [];
+    const write = (
+      tasks: string[],
+      row: Parameters<NonNullable<ReflectionsMockOptions['written']>>[0]['row'],
+      source: 'ai' | 'next',
+      said: string,
+    ): HandledTarget[] =>
+      tasks.map((id) => {
+        const record = written?.({ task: id, row, summary: said, source, origin }) ?? null;
+        return { kind: 'task', id, records: record ? [record] : [] };
+      });
+    switch (what.kind) {
+      case 'proposal': {
+        const proposal = soFar
+          ? from.proposal
+          : store.get(idOf(kind, start))?.next.find((item) => (item.key ?? keyOf(item)) === trimmed)
+              ?.proposal;
+        if (!proposalIsSound(proposal)) throw aiError('validation', 'That item has no Proposal.');
+        const done = applyProposal(proposal, local.today);
+        ({ summary } = done);
+        phrase = done.phrase;
+        action = 'proposal';
+        targets = write(done.tasks, done.row, 'ai', done.summary);
+        break;
+      }
+      case 'done':
+        summary = 'Done';
+        action = 'done';
+        targets = write([what.task_id], 'done', 'next', summary);
+        break;
+      case 'wont_do':
+        summary = 'Marked Won’t do';
+        action = 'wont_do';
+        targets = write([what.task_id], 'wont', 'next', summary);
+        break;
+      case 'reschedule':
+        if (!isDay(what.date)) throw aiError('validation', 'Not a valid date');
+        summary = `Rescheduled to ${fullDay(what.date)}`;
+        phrase = `Rescheduled to ${dayPhrase(what.date, local.today)}`;
+        action = 'reschedule';
+        targets = write([what.task_id], 'due', 'next', summary);
+        break;
+      case 'already_done':
+        summary = 'Marked as already done';
+        action = 'already_done';
+        break;
+      case 'make_task':
+        summary = 'Made a Task';
+        action = 'make_task';
+        targets = [{ kind: 'task', id: what.task_id, records: [] }];
+        break;
+      case 'reply':
+        summary = 'Saved to today';
+        action = 'reply';
+        targets = [{ kind: 'entry', id: what.entry_id, records: [] }];
+        break;
+      case 'ask':
+        if (what.conversation_id.trim() === '')
+          throw aiError('validation', 'There is no Conversation.');
+        summary = 'Asked';
+        action = 'ask';
+        targets = [{ kind: 'conversation', id: what.conversation_id, records: [] }];
+        break;
+    }
+    const done: Handled = { action, targets, detail: phrase, on: local.today };
+    dismissed.delete(trimmed);
+    handled.set(trimmed, done);
+    return { summary, handled: done };
   }
 
   const pause = () => new Promise((resolve) => setTimeout(resolve, pauseMs));
@@ -466,7 +751,8 @@ export function createReflectionsMock({
     return {
       ...make(kind, start, at),
       verdict: 'So far, a steady period with one thing still open.',
-      next: [],
+      // A Next like a finished one's, with the Proposals on it; what was handled shows again.
+      next: decorate(nextItems().slice(0, 4), endOf(kind, start)),
     };
   }
 
@@ -566,6 +852,7 @@ export function createReflectionsMock({
         store.clear();
         staleIds.clear();
         dismissed.clear();
+        handled.clear();
         for (const [n, day] of days.entries()) {
           store.set(idOf('day', day.start), {
             ...make('day', day.start, n + 1),
@@ -574,22 +861,38 @@ export function createReflectionsMock({
         }
       },
     },
-    handles: (cmd: string) =>
-      cmd.startsWith('ai_reflection') || cmd === 'ai_next_dismiss' || cmd === 'ai_next_undismiss',
+    /** What was done with the item `key`, when something was (for the mock that takes it back). */
+    handledOf: (key: string): Handled | null => handled.get(key.trim()) ?? null,
+    handles: (cmd: string) => cmd.startsWith('ai_reflection') || cmd.startsWith('ai_next_'),
     handle(cmd: string, args: Record<string, unknown>): unknown {
       switch (cmd) {
         case 'ai_reflection_get':
-          return store.get(idOf(args.kind as ReflectionKind, String(args.startDate))) ?? null;
+          return getReflection(args.kind as ReflectionKind, String(args.startDate));
         case 'ai_reflection_next':
           return nextView(String(args.today));
         case 'ai_reflection_finished':
           return finishedAt(args.kind as ReflectionKind, String(args.startDate)) <= now();
         case 'ai_next_dismiss':
+          handled.delete(String(args.key));
           dismissed.set(String(args.key), String(args.today));
           return null;
         case 'ai_next_undismiss':
           dismissed.delete(String(args.key));
           return null;
+        case 'ai_next_act':
+          return act(
+            String(args.key),
+            args.reflection as NextRef,
+            args.act as NextAct,
+            args.local as { today: string },
+          );
+        case 'ai_next_undo': {
+          const key = String(args.key).trim();
+          if (!handled.has(key)) throw aiError('not_found', 'That item was not handled.');
+          handled.delete(key);
+          dismissed.delete(key);
+          return [];
+        }
         case 'ai_reflections_start':
           return null;
         case 'ai_reflections_try_now':

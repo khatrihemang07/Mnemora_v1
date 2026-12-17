@@ -1,6 +1,9 @@
-//! The read-only Tool contract (ADR 0002 amendment, ADR 0018). A Module offers Tools through
-//! `Module::tools`; the AI Module runs them. A Tool only reads: it gets a connection and returns
-//! data, and every failure it meets is an error result, never a panic or an exception.
+//! The Tool contract (ADR 0002 amendment, ADR 0018, ADR 0028). A Module offers Tools through
+//! `Module::tools`; the AI Module runs them. Most Tools only read: they get a connection and
+//! return data. A Tool that changes things says so (`Tool::writes`) and implements
+//! `Tool::write` instead of `run`; the AI Module offers it only while the person allows the AI
+//! to change things, runs it under the change log's AI mark and counts it against the Run's
+//! cap. Every failure a Tool meets is an error result, never a panic or an exception.
 
 use rusqlite::Connection;
 use serde::Serialize;
@@ -245,10 +248,17 @@ pub struct Output {
     /// Whether this is an error the Model should read as a refusal.
     pub is_error: bool,
     /// A line the Model reads before anything else in the result, such as "NOT COMPLETE: ...".
-    pub lead: Option<String>,
+    pub lead: Option<Box<str>>,
     /// The most bytes the body may take: [`RESULT_CAP`] unless the Tool raised it with [`Output::capped`].
     pub cap: usize,
+    /// What a write Tool changed; none for a reading Tool and for a refusal. Boxed so a result
+    /// that carries none stays small (it is the error side of several `Result`s).
+    changes: Option<Box<Changes>>,
 }
+
+/// The changes of one write result.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Changes(Vec<Made>);
 
 impl Output {
     /// A result with data.
@@ -260,13 +270,26 @@ impl Output {
             is_error: false,
             lead: None,
             cap: RESULT_CAP,
+            changes: None,
         }
+    }
+
+    /// The result of a write: `changes` is what it changed.
+    #[must_use]
+    pub fn made(mut self, changes: Vec<Made>) -> Self {
+        self.changes = (!changes.is_empty()).then(|| Box::new(Changes(changes)));
+        self
+    }
+
+    /// What a write Tool changed, in order.
+    pub fn changes(&self) -> &[Made] {
+        self.changes.as_deref().map_or(&[], |c| c.0.as_slice())
     }
 
     /// The result with `lead` as the first line the Model reads.
     #[must_use]
     pub fn led_by(mut self, lead: String) -> Self {
-        self.lead = Some(lead);
+        self.lead = Some(lead.into_boxed_str());
         self
     }
 
@@ -275,6 +298,11 @@ impl Output {
     pub fn capped(mut self, cap: usize) -> Self {
         self.cap = cap;
         self
+    }
+
+    /// A refusal that says what the Module's own error said.
+    pub fn refused(error: &crate::error::AppError) -> Self {
+        Self::error(&error.message)
     }
 
     /// A refusal: the sentence says what is wrong, and no item is returned.
@@ -286,17 +314,92 @@ impl Output {
             is_error: true,
             lead: None,
             cap: RESULT_CAP,
+            changes: None,
         }
     }
 }
 
-/// A read-only capability a Module offers the AI (ADR 0002 amendment).
+/// One change a write Tool made, as the Run reports it to the person (the Changes card).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Made {
+    /// The Module that owns the entity, `journal` or `todo`.
+    pub module: &'static str,
+    /// The change log's entity kind, `todo_task` or `journal_entry`.
+    pub entity: &'static str,
+    /// The entity's id.
+    pub id: String,
+    /// What was done: `created`, `changed`, `done`, `wont_do`, `reopened`, `rescheduled`,
+    /// `moved`, `appended`, `rewrote` or `deleted`.
+    pub verb: &'static str,
+    /// A label the person recognises it by, as it is after the change.
+    pub title: String,
+    /// What changed, in a few words ("Due Fri 23 Oct"); none when the verb says it.
+    pub detail: Option<String>,
+    /// The Page date of an Entry (what a link to it needs); none for a Task.
+    pub date: Option<String>,
+}
+
+impl Made {
+    /// A change to `id` of `entity`, in words the person recognises it by (`title`), with no
+    /// detail and no date yet.
+    pub fn new(
+        module: &'static str,
+        entity: &'static str,
+        id: &str,
+        verb: &'static str,
+        title: String,
+    ) -> Self {
+        Self {
+            module,
+            entity,
+            id: id.to_owned(),
+            verb,
+            title,
+            detail: None,
+            date: None,
+        }
+    }
+
+    /// With what changed, in a few words.
+    #[must_use]
+    pub fn detail(mut self, detail: Option<String>) -> Self {
+        self.detail = detail;
+        self
+    }
+
+    /// With the Page date of an Entry.
+    #[must_use]
+    pub fn on(mut self, date: &str) -> Self {
+        self.date = Some(date.to_owned());
+        self
+    }
+}
+
+/// A capability a Module offers the AI (ADR 0002 amendment). It reads through `run`, or, when
+/// `writes` is true, changes things through `write`.
 pub trait Tool: Send + Sync {
     /// Its name, description and parameters.
     fn spec(&self) -> Spec;
 
-    /// Runs it on checked arguments. Never writes.
-    fn run(&self, conn: &Connection, args: &Args, cx: &ToolCx<'_>) -> Output;
+    /// Whether it changes Entries or Tasks. A Tool that does is offered only while the person
+    /// allows it, and is run through `write`.
+    fn writes(&self) -> bool {
+        false
+    }
+
+    /// Runs a reading Tool on checked arguments. Never writes. A write Tool does not implement
+    /// it: the default refuses.
+    fn run(&self, _conn: &Connection, _args: &Args, _cx: &ToolCx<'_>) -> Output {
+        Output::error("This Tool changes things and is not run as a read.")
+    }
+
+    /// Runs a write Tool on checked arguments. It calls the Module's own service functions, so
+    /// every change is recorded in the change log and syncs; the caller marks the log with where
+    /// the change came from and counts it. It returns what it changed in `Output::changes`. A
+    /// reading Tool refuses here.
+    fn write(&self, _conn: &mut Connection, _args: &Args, _cx: &ToolCx<'_>) -> Output {
+        Output::error("This Tool cannot change anything.")
+    }
 }
 
 /// A count argument (an offset or a limit) as a `usize`, or `default` when it was not sent or is

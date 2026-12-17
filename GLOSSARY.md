@@ -44,6 +44,10 @@ _Avoid_: Dashboard, landing page
 The record of what was done in every Module, by you or by the app, in the order it was done: an Entry written, a Task moved, a question asked of the AI, a Conflict settled. Each item is tagged with its Module, its kind and the device it came from, and is dated when it was done, not by the Page or Due date it touched. It is the same on every device and is what the AI reads to tell what happened in a period.
 _Avoid_: Log, feed, Recent changes
 
+**Undo** (in Activity):
+A new change that puts back what one earlier change to an Entry or Task set, whoever made it and on whichever device. Only the fields that change touched go back; when a later change set the same field, the Undo still wins and says what it replaced, with a way to use that instead. Undoing a creation deletes the item; undoing an Undo does the change again.
+_Avoid_: Revert, rollback, restore (that brings back a deleted item)
+
 ### Journal
 
 **Entry**:
@@ -242,7 +246,7 @@ A model that a Provider offers, chosen for a Conversation. A person can also typ
 _Avoid_: Engine
 
 **Tool**:
-A read-only action the Model may ask for, such as listing Journal Entries or searching Tasks. A Module offers its Tools, and they are available only while that Module is on.
+An action the Model may ask for: reading, such as listing Journal Entries or searching Tasks, or changing Entries and Tasks when the person's question asks for a change. A Module offers its Tools, and they are available only while that Module is on; the changing ones only while the person lets the AI change things. Every change the AI makes is marked as the AI's and can be undone.
 _Avoid_: Function, plugin, skill
 
 **Batch**:
@@ -262,7 +266,7 @@ The AI's kept account of one finished Day, Week or Month: how it went, judged ma
 _Avoid_: Summary, recap, report, digest
 
 **So far**:
-The AI's passing account of the Day, Week or Month still under way, made when the person asks. It is not kept or synced and has no Next; asking again makes a fresh one.
+The AI's passing account of the Day, Week or Month still under way, made when the person asks. It is not kept or synced; asking again makes a fresh one. Its Next can be acted on like a finished one's.
 _Avoid_: Draft, preview, live Reflection
 
 **Backlog**:
@@ -270,8 +274,20 @@ Older periods the person asked to have Reflections made for. They are made one a
 _Avoid_: Queue, backfill, catch-up
 
 **Next**:
-The closing part of a Reflection that looks forward: Intentions still open, Slipping Tasks and what is due, and what understanding the period suggests: a thread to move on, a note on how the person is, a question they raised, a win to keep going. An item can be dismissed. The Next of yesterday's Reflection is what the person sees first the following day.
+The closing part of a Reflection that looks forward: Intentions still open, Slipping Tasks and what is due, and what understanding the period suggests: a thread to move on, a note on how the person is, a question they raised, a win to keep going. An item can be acted on (its Proposal or a fixed action such as Done or Make it a Task), replied to, asked about or dismissed. The Next of yesterday's Reflection is what the person sees first the following day.
 _Avoid_: Brief, plan, agenda
+
+**Proposal**:
+One change a Reflection suggests on a Next item, such as new Tasks, moving a Task to another day or a question to write about. It changes nothing until the person taps it; the change is then marked as the AI's.
+_Avoid_: Suggestion, fix, recommendation
+
+**Handled**:
+A Next item the person acted on: it stays in its place, faint, saying what was done, and no longer carries over.
+_Avoid_: Done (that is a Task), resolved, completed
+
+**Reply**:
+An Entry on today's Page that answers a Next item, beginning with the item as a quote that links back to its Reflection.
+_Avoid_: Comment, response, note
 
 **Intention**:
 Something an Entry says the person means to do, which no Task records. It stays in Next until it looks done or for three days, then is named once in the Week's Reflection as possibly dropped.

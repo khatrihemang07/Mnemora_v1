@@ -198,7 +198,7 @@ pub fn set_when(
     repeat: Option<&RepeatRule>,
     local: &LocalNow,
 ) -> AppResult<Task> {
-    let tx = conn.transaction()?;
+    let tx = mnemora_core::db::Scope::begin(conn)?;
     let mut task = repo::get(&tx, id)?.ok_or(TodoError::TaskNotFound)?;
     // Only a new pick is held to "not in the past": what the Task already has may stay.
     let kept =
@@ -231,7 +231,7 @@ pub fn restore_when(conn: &mut Connection, changes: &[DueChange]) -> AppResult<V
         }
         rules.push(c.repeat.as_ref().map(RepeatRule::check).transpose()?);
     }
-    let tx = conn.transaction()?;
+    let tx = mnemora_core::db::Scope::begin(conn)?;
     let mut restored = Vec::with_capacity(changes.len());
     for (c, rule) in changes.iter().zip(rules) {
         let Some(mut task) = repo::get(&tx, &c.id)? else {
@@ -282,7 +282,7 @@ pub fn move_overdue(
     local: &LocalNow,
 ) -> AppResult<Rescheduled> {
     let (date, time, rule) = settle_when(to.date, to.time, to.repeat, local)?;
-    let tx = conn.transaction()?;
+    let tx = mnemora_core::db::Scope::begin(conn)?;
     let mut moved = 0;
     for mut task in repo::overdue(&tx, &local.today)? {
         let (time, rule) = if date.is_some() {

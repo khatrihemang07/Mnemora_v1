@@ -16,6 +16,9 @@ macro_rules! specta_builder_for {
                 activity::activity_item,
                 activity::activity_options,
                 activity::activity_summary,
+                activity::activity_undo,
+                activity::activity_use_instead,
+                activity::activity_undone,
                 commands::settings_get_all,
                 commands::settings_save,
                 commands::device_get,
@@ -65,6 +68,8 @@ macro_rules! specta_builder_for {
                 ai::ai_reflection_next,
                 ai::ai_next_dismiss,
                 ai::ai_next_undismiss,
+                ai_next::ai_next_act,
+                ai_next::ai_next_undo,
                 ai_reflections::ai_reflections_start::<$runtime>,
                 ai_reflections::ai_reflections_try_now::<$runtime>,
                 ai_reflections::ai_reflections_status,
@@ -187,6 +192,8 @@ mod activity;
 mod activity_notifier;
 #[cfg(test)]
 mod activity_tests;
+#[cfg(test)]
+mod activity_undo_tests;
 mod ai;
 #[cfg(test)]
 mod ai_activity_tests;
@@ -212,6 +219,9 @@ mod ai_fixture_tests;
 mod ai_followup_citation_tests;
 #[cfg(test)]
 mod ai_life_fixture_tests;
+mod ai_next;
+#[cfg(test)]
+mod ai_next_tests;
 #[cfg(test)]
 mod ai_provider_tests;
 mod ai_reflections;
@@ -252,6 +262,8 @@ mod ai_tracer_tests;
 mod ai_unresolved_tests;
 #[cfg(test)]
 mod ai_wire_tests;
+#[cfg(test)]
+mod ai_writes_tests;
 mod commands;
 mod editing;
 mod env_guard;

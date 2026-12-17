@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ModelUsage, ProviderView } from '../../lib/ipc/bindings';
-import { type ChoiceSources, effectiveChoice } from './choice';
+import { askPlan, type ChoiceSources, effectiveChoice } from './choice';
 
 const provider = (id: string): ProviderView => ({
   id,
@@ -82,5 +82,27 @@ describe('the Model a question starts with', () => {
       usage: usage('mac', 'claude-haiku'),
     });
     expect(choice).toEqual({ providerId: 'mac', model: 'claude-haiku' });
+  });
+});
+
+describe('the Model "Ask AI" sends with', () => {
+  const reflections = { provider_id: 'server', model: 'codex-luna' };
+
+  it('is the usual one when there is one', () => {
+    const picked = { providerId: 'mac', model: 'claude-haiku' };
+    expect(askPlan({ ...base, picked }, reflections)).toEqual({ kind: 'send', choice: picked });
+  });
+
+  it('falls back to the Model Reflections use', () => {
+    expect(askPlan(base, reflections)).toEqual({
+      kind: 'send',
+      choice: { providerId: 'server', model: 'codex-luna' },
+    });
+  });
+
+  it('asks the person to choose when no Model is known, and to set up a Provider when there is none', () => {
+    expect(askPlan(base, { provider_id: null, model: null })).toEqual({ kind: 'choose' });
+    expect(askPlan(base, { provider_id: 'gone', model: 'x' })).toEqual({ kind: 'choose' });
+    expect(askPlan({ ...base, providers: [] }, reflections)).toEqual({ kind: 'no_provider' });
   });
 });

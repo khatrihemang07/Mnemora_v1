@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AiReflectionsEvent, Reflection } from './bindings';
+import rules from './fixtures/next-rules.json';
 import cases from './fixtures/reflection-next.json';
 import { createReflectionsMock } from './mock-reflections';
 
@@ -221,14 +222,16 @@ describe('the Reflections page in the mock', () => {
     ).not.toBeNull();
   });
 
-  it('reflects on a period under way without keeping it, and has no Next', async () => {
+  it('reflects on a period under way without keeping it, with a Next that has Proposals', async () => {
     const { mock } = setup();
     const so = (await mock.handle('ai_reflection_so_far', {
       kind: 'week',
       startDate: '2026-12-14',
       local,
     })) as Reflection;
-    expect(so.next).toEqual([]);
+    expect(so.next.length).toBeGreaterThan(0);
+    expect(so.next.every((i) => typeof i.key === 'string' && i.key !== '')).toBe(true);
+    expect(so.next.some((i) => i.proposal != null)).toBe(true);
     expect(so.verdict).toMatch(/^So far/);
     expect(mock.handle('ai_reflection_get', { kind: 'week', startDate: '2026-12-14' })).toBeNull();
     await expect(
@@ -302,5 +305,216 @@ describe('the Reflections page in the mock', () => {
     expect(
       mock.handle('ai_reflection_get', { kind: 'day', startDate: '2026-10-21' }),
     ).not.toBeNull();
+  });
+
+  describe('Proposals and handled Next items', () => {
+    type Item = {
+      key: string;
+      kind: string;
+      proposal?: { kind: string } | null;
+      handled?: unknown;
+    };
+    const items = (mock: ReturnType<typeof setup>['mock']) =>
+      (mock.handle('ai_reflection_next', { today: '2026-12-16' }) as { items: Item[] }).items;
+    const local = { today: '2026-12-16', now: '10:00', offset_min: 0 };
+    const reflection = {
+      origin: { type: 'reflection', period: 'day', start: '2026-12-15' },
+      proposal: null,
+    };
+    const act = (mock: ReturnType<typeof setup>['mock'], key: string, what: object) =>
+      mock.handle('ai_next_act', { key, reflection, act: what, local }) as {
+        summary: string;
+        handled: { action: string; targets: { kind: string; id: string }[]; detail: string | null };
+      };
+
+    it('has a Proposal of each kind on the sample Next', () => {
+      const { mock } = setup();
+      const kinds = items(mock).map((i) => i.proposal?.kind);
+      expect(new Set(kinds.filter(Boolean))).toEqual(
+        new Set(['new_tasks', 'change_task', 'done', 'journal_prompt']),
+      );
+    });
+
+    it('refuses a bad So far Proposal, a bad time and a Run as the origin', () => {
+      const { mock } = setup();
+      const so = (proposal: unknown, at: string | null = '14:20') =>
+        mock.handle('ai_next_act', {
+          key: 'x',
+          reflection: {
+            origin: { type: 'so_far', period: 'week', start: '2026-12-14', at },
+            proposal,
+          },
+          act: { kind: 'proposal' },
+          local,
+        });
+      expect(so({ kind: 'done', task_id: 't1' })).toMatchObject({ summary: 'Marked done' });
+      expect(() => so({ kind: 'done', task_id: ' ' })).toThrow();
+      expect(() =>
+        so({ kind: 'change_task', task_id: 't', change: { kind: 'reschedule', date: 'soon' } }),
+      ).toThrow();
+      expect(() => so({ kind: 'done', task_id: 't1' }, '2pm')).toThrow(/real period/);
+      expect(() => so({ kind: 'done', task_id: 't1' }, null)).toThrow(/real period/);
+      expect(() =>
+        mock.handle('ai_next_act', {
+          key: 'x',
+          reflection: { origin: { type: 'run', conversation: 'c', run: 'q' }, proposal: null },
+          act: { kind: 'already_done' },
+          local,
+        }),
+      ).toThrow();
+    });
+
+    it('keeps the records a write made with the handling, for Undo', () => {
+      const written: string[] = [];
+      const mock = createReflectionsMock({
+        emit: () => {},
+        weekStart: () => 'mon',
+        providers: () => [],
+        now: () => NOW,
+        pauseMs: 0,
+        written: ({ task, source, origin }) => {
+          written.push(`${task} ${source} ${origin}`);
+          return { device: 'd', seq: written.length };
+        },
+      });
+      const key = (items(mock).find((i) => i.proposal?.kind === 'done') as Item).key;
+      const done = act(mock, key, { kind: 'proposal' });
+      expect(done.handled.targets).toEqual([
+        { kind: 'task', id: 'i-rent', records: [{ device: 'd', seq: 1 }] },
+      ]);
+      expect(written).toEqual(['i-rent ai reflection/day/2026-12-15']);
+    });
+
+    it('marks an item handled: it stays with what was done, on any Reflection, until taken back', () => {
+      const { mock } = setup();
+      const key = (items(mock).find((i) => i.kind === 'intention') as Item).key;
+      act(mock, key, { kind: 'make_task', task_id: 'made-1' });
+      const shown = items(mock).find((i) => i.key === key);
+      expect(shown?.handled).toEqual({
+        action: 'make_task',
+        targets: [{ kind: 'task', id: 'made-1', records: [] }],
+        detail: null,
+        on: '2026-12-16',
+      });
+      const kept = mock.handle('ai_reflection_get', {
+        kind: 'day',
+        startDate: '2026-12-15',
+      }) as Reflection;
+      expect(kept.next.find((i) => i.key === key)?.handled).toMatchObject({ action: 'make_task' });
+      // An older Reflection takes it too: the key is the same.
+      const older = mock.handle('ai_reflection_get', {
+        kind: 'day',
+        startDate: '2026-12-14',
+      }) as Reflection;
+      expect(older.next.find((i) => i.key === key)?.handled).toMatchObject({ action: 'make_task' });
+      // The other items are untouched, and dismissing replaces handling.
+      expect(items(mock).filter((i) => i.handled)).toHaveLength(1);
+      mock.handle('ai_next_dismiss', { key, today: '2026-12-16' });
+      expect(items(mock).map((i) => i.key)).not.toContain(key);
+      act(mock, key, { kind: 'already_done' });
+      expect(items(mock).find((i) => i.key === key)?.handled).toMatchObject({
+        action: 'already_done',
+      });
+      mock.handle('ai_next_undo', { key });
+      expect(items(mock).find((i) => i.key === key)?.handled).toBeNull();
+      expect(() => mock.handle('ai_next_undo', { key })).toThrow();
+      expect(() => act(mock, ' ', { kind: 'already_done' })).toThrow();
+    });
+  });
+
+  describe('the shared Next rules, against the browser mock', () => {
+    interface Step {
+      item: number;
+      act?: object;
+      undo?: boolean;
+      expect: {
+        summary?: string;
+        action?: string;
+        detail?: string | null;
+        targets?: number;
+        error?: string;
+        ok?: boolean;
+        shows: string | null;
+      };
+    }
+    interface Case {
+      rule: string;
+      name: string;
+      tasks: unknown[];
+      entries?: string[];
+      next: { kind: string; line: string; task?: number; proposal?: unknown }[];
+      steps: Step[];
+    }
+    const DAY = '2026-10-24';
+    // The mock holds no Tasks: ids are only names here.
+    const fill = (value: unknown): unknown => {
+      if (typeof value === 'string')
+        return /^\$[te]\d+$/.test(value)
+          ? `${value.slice(1, 2) === 't' ? 'task' : 'entry'}-${value.slice(2)}`
+          : value;
+      if (Array.isArray(value)) return value.map(fill);
+      if (value && typeof value === 'object')
+        return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, fill(v)]));
+      return value;
+    };
+
+    for (const c of rules.cases as unknown as Case[]) {
+      it(`${c.rule}: ${c.name}`, () => {
+        const { mock } = setup();
+        mock.controls.keepOnly([
+          {
+            start: DAY,
+            next: c.next.map(({ task, proposal, ...item }) => ({
+              ...item,
+              ...(task !== undefined ? { source_id: `task-${task}`, source_module: 'todo' } : {}),
+              ...(proposal ? { proposal: fill(proposal) } : {}),
+            })) as never,
+          },
+        ]);
+        const kept = () =>
+          (mock.handle('ai_reflection_get', { kind: 'day', startDate: DAY }) as Reflection).next;
+        for (const step of c.steps) {
+          const line = (c.next[step.item] as { line: string }).line;
+          const key = (kept().find((i) => i.line === line) as { key: string }).key;
+          const run = () =>
+            step.undo
+              ? mock.handle('ai_next_undo', { key })
+              : (mock.handle('ai_next_act', {
+                  key,
+                  reflection: {
+                    origin: { type: 'reflection', period: 'day', start: DAY },
+                    proposal: null,
+                  },
+                  act: fill(step.act),
+                  local: { today: rules.today, now: '12:00', offset_min: 0 },
+                }) as {
+                  summary: string;
+                  handled: { action: string; detail: string | null; targets: unknown[] };
+                });
+          const { expect: want } = step;
+          if (want.error) {
+            expect(run, `${c.name}`).toThrow(new RegExp(want.error));
+          } else if (want.ok) {
+            run();
+          } else {
+            const acted = run() as ReturnType<typeof run> & {
+              summary: string;
+              handled: { action: string; detail: string | null; targets: unknown[] };
+            };
+            expect(acted.summary, `${c.name}: summary`).toBe(want.summary);
+            expect(acted.handled.action, `${c.name}: action`).toBe(want.action);
+            expect(acted.handled.detail, `${c.name}: detail`).toBe(want.detail);
+            expect(acted.handled.targets, `${c.name}: targets`).toHaveLength(
+              want.targets as number,
+            );
+          }
+          expect(
+            (kept().find((i) => i.line === line) as { handled?: { action: string } | null }).handled
+              ?.action ?? null,
+            `${c.name}: shows`,
+          ).toBe(want.shows);
+        }
+      });
+    }
   });
 });

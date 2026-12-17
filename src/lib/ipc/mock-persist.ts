@@ -1,6 +1,7 @@
 /**
  * The few Settings the browser mock keeps across a reload, in `localStorage`: Activity's filters and
- * its first-open explainer, which Rust keeps on this device (device.toml). Everything else in the
+ * its first-open explainer (which Rust keeps on this device, device.toml), the Module toggles and
+ * the `ai.*` switches. Everything else in the
  * mock starts fresh on every load. Dev only.
  */
 import type { JsonValue } from './bindings';
@@ -8,7 +9,14 @@ import type { JsonValue } from './bindings';
 const STORAGE_KEY = 'mnemora-mock:kept-settings';
 
 /** The Settings that survive a reload. */
-export const KEPT_KEYS = ['core.activity_filters', 'core.activity_explainer_seen'];
+export const KEPT_KEYS = [
+  'core.activity_filters',
+  'core.activity_explainer_seen',
+  // Which Modules are on and the AI's own switches, so QA need not set them up after every reload.
+  'core.disabled_modules',
+  'core.enabled_optional_modules',
+  'ai.allow_changes',
+];
 
 type Reader = Pick<Storage, 'getItem'>;
 type Writer = Pick<Storage, 'setItem'>;

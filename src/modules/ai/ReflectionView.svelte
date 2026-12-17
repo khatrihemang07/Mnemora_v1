@@ -158,6 +158,12 @@
     void openNextItem(item, { kind, start });
   }
 
+  /** `HH:MM` on this device's clock: what a So far's actions name it by. */
+  const hmOf = (at: number) => {
+    const d = new Date(at);
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  };
+
   const tryAgain = () => (retry === 'soFar' ? void reflectSoFar() : void make());
 </script>
 
@@ -186,14 +192,21 @@
     <div class={working ? 'opacity-60' : ''}>
       <MarkdownView source={withoutCitations(read.body)} />
     </div>
-    {#if !isSoFar}
+    {#if read.next.length > 0}
       {@const groups = groupNext(read.next)}
-      {#if groups.length > 0}
-        <section class="flex flex-col gap-2" aria-label="Next">
-          <h3 class="font-content font-(weight:--display-weight) text-ink">Next</h3>
-          <NextGroups {groups} onopen={open} />
-        </section>
-      {/if}
+      <section class="flex flex-col gap-2" aria-label="Next">
+        <h3 class="font-content font-(weight:--display-weight) text-ink">Next</h3>
+        <NextGroups
+          {groups}
+          onopen={open}
+          context={{
+            kind,
+            start,
+            soFarAt: isSoFar && soFar ? hmOf(soFar.at) : null,
+            today: local.today,
+          }}
+        />
+      </section>
     {/if}
     <Sources sources={read.sources} />
     <p class="text-xs text-muted">

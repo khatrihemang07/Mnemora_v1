@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ActivityRowView, ActivityTimeline } from '../ipc/bindings';
-import { HISTORY_PAGE, historyRows, itemHistoryQuery } from './queries';
+import { HISTORY_PAGE, historyRows, itemHistoryQuery, undoneByKey, undoneQuery } from './queries';
 
 const row = (key: string): ActivityRowView => ({ key }) as ActivityRowView;
 const page = (keys: string[], next: string | null): ActivityTimeline => ({
@@ -26,5 +26,19 @@ describe('an item’s History pages', () => {
     const rows = historyRows([page(['a', 'b'], 'c1'), page(['c'], null)]);
     expect(rows.map((r) => r.key)).toEqual(['a', 'b', 'c']);
     expect(historyRows(undefined)).toEqual([]);
+  });
+});
+
+describe('what was undone', () => {
+  it('is keyed by the records asked about and waits when there are none', () => {
+    const a = { device: 'd', seq: 1 };
+    expect(undoneQuery([a]).queryKey).toEqual(['activity', 'undone', ['d/1']]);
+    expect(undoneQuery([]).enabled).toBe(false);
+  });
+
+  it('maps each undone record to the Undo that did it', () => {
+    const map = undoneByKey([{ record: { device: 'd', seq: 1 }, by: { device: 'd', seq: 7 } }]);
+    expect(map.get('d/1')).toEqual({ device: 'd', seq: 7 });
+    expect(undoneByKey(undefined).size).toBe(0);
   });
 });

@@ -17,15 +17,18 @@
   import MarkdownView from '../../lib/ui/MarkdownView.svelte';
   import { notifyError, notify } from '../../lib/ui/toast';
   import Activity from './Activity.svelte';
+  import ChangesCard from './ChangesCard.svelte';
   import { questionOfAnswers } from './answers';
   import { pagerFocusAfterShow, pagerLabel, pagerStep } from './branch-pager';
   import { copyAsMarkdown } from './copy';
   import { stepsByQuestion, withoutCitations } from './activity';
   import type { BannerAction } from './failure-banner';
   import FailureBanner from './FailureBanner.svelte';
+  import FromNextChip from './FromNextChip.svelte';
   import { claimGesture } from '../../lib/pager-guard';
   import { LONG_PRESS_MS, type Point, pressMovedTooFar } from './long-press';
   import { type LiveRun, runsUnder, unplacedRuns } from './run-state';
+  import { splitFromNext } from './next-handled';
   import { saveQuestion } from './saved-actions';
   import Sources from './Sources.svelte';
 
@@ -140,9 +143,12 @@
       {/if}
       <span aria-hidden="true" class="inline-block h-4 w-2 rounded-sm bg-(--hue-ai) motion-safe:animate-pulse"></span>
     </div>
+    <ChangesCard changes={run.changes} />
   {/each}
   {#each failedRuns as run (run.runId)}
     {#if run.failure}
+      <!-- What the Run changed before it failed stays on a card, so the person can see and undo it. -->
+      <ChangesCard changes={run.changes} />
       <FailureBanner failure={run.failure} handlers={handlersFor(run)} />
     {/if}
   {/each}
@@ -155,6 +161,7 @@
       {@const previous = pagerStep(entry.sibling_index, entry.sibling_count, 'previous')}
       {@const next = pagerStep(entry.sibling_index, entry.sibling_count, 'next')}
       {@const questionText = entry.payload.text}
+      {@const fromNext = splitFromNext(questionText)}
       <div class="flex flex-col gap-4" data-question-at={index}>
         <div
           role="group"
@@ -166,7 +173,7 @@
           onpointercancel={cancelHold}
           onpointerleave={cancelHold}
         >
-          <h2 class="min-w-0 font-content text-xl break-words whitespace-pre-wrap text-ink">{entry.payload.text}</h2>
+          <h2 class="min-w-0 font-content text-xl break-words whitespace-pre-wrap text-ink">{fromNext.text}</h2>
           <div class="flex items-center gap-0.5">
             {#if entry.sibling_count > 1}
               <IconButton
@@ -215,6 +222,9 @@
             {/if}
           </div>
         </div>
+        {#if fromNext.chip}
+          <FromNextChip chip={fromNext.chip} />
+        {/if}
         {#if liveHere === 0 && (steps.get(entry.id)?.length ?? 0) > 0}
           <Activity steps={steps.get(entry.id) ?? []} running={false} />
         {/if}
@@ -230,6 +240,7 @@
         {#if entry.payload.budget_note}
           <p class="whitespace-pre-line text-sm text-muted">{entry.payload.budget_note}</p>
         {/if}
+        <ChangesCard changes={entry.payload.changes ?? []} />
         <div class="flex flex-wrap items-center gap-1">
           <IconButton icon={Copy} label="Copy answer as Markdown" size="sm" variant="ghost" onclick={() => void copyAsMarkdown(conversationId, entry.id)} />
           {#if questions.get(entry.id)}

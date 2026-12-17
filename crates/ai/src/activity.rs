@@ -471,6 +471,7 @@ mod tests {
             },
             sources: Vec::new(),
             budget_note: None,
+            changes: Vec::new(),
         }
     }
 

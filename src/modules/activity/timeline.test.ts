@@ -31,6 +31,13 @@ const row = (key: string, at: number, id = 'a'): ActivityRowView => ({
   device: 'Mac',
   this_device: true,
   existed: false,
+  source: null,
+  origin: null,
+  record: { device: 'me', seq: 1 },
+  undoable: false,
+  undone: false,
+  undoes: null,
+  clashes: [],
   link: null,
   conflict: null,
 });
@@ -63,6 +70,14 @@ describe('itemsOf', () => {
     expect(items.map((i) => i.kind)).toEqual(['day', 'row', 'day', 'row']);
     expect(items[0]).toMatchObject({ date: '2026-12-03', count: 1 });
     expect(items[2]).toMatchObject({ date: '2026-12-02' });
+  });
+
+  it('marks only the last day as continuing when another page is still to load', () => {
+    const days = [day('2026-12-03', [row('b', T, 'a')]), day('2026-12-02', [row('a', T - 1, 'b')])];
+    const heads = (more: boolean) =>
+      itemsOf(days, new Set(), false, more).flatMap((i) => (i.kind === 'day' ? [i.more] : []));
+    expect(heads(true)).toEqual([false, true]);
+    expect(heads(false)).toEqual([false, false]);
   });
 
   it('puts a hairline between rows of one day, never above the first row of a day', () => {

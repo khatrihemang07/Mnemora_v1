@@ -4,8 +4,9 @@
  * (ADR 0009). Keep `run` in step with `run_rule_case` there.
  */
 import { describe, expect, it } from 'vitest';
-import type { ActivityQuery, ActivityTimeline } from './bindings';
+import type { ActivityQuery, ActivityTimeline, UndoResult } from './bindings';
 import rules from './fixtures/activity-rules.json';
+import undoRules from './fixtures/undo-rules.json';
 import { createActivityRowsMock, dayIn, type Step } from './mock-activity';
 import { pageDateOf, seedSampleItems } from './mock-activity-seed';
 import { createJournalMock } from './mock-journal';
@@ -59,6 +60,80 @@ describe('the shared Activity rules, against the browser mock', () => {
   for (const c of rules.cases as unknown as Case[]) {
     it(`${c.rule}: ${c.name}`, () => run(c));
   }
+});
+
+describe('Undo and the by-AI filter in the mock', () => {
+  const zone = 'UTC';
+  const tasks = () => {
+    const mock = createActivityRowsMock();
+    mock.apply({ at: '2026-10-20 09:00', op: 'task_create', title: 'Book dentist' });
+    mock.apply({ at: '2026-10-20 10:00', op: 'task_done', task: 0 });
+    return mock;
+  };
+
+  it('says which rows have an Undo and names each by its record', () => {
+    const mock = tasks();
+    expect(mock.rows.map((r) => [r.kind, r.undoable])).toEqual([
+      ['created', true],
+      ['done', true],
+    ]);
+    expect(new Set(mock.rows.map((r) => r.record.seq)).size).toBe(2);
+  });
+
+  it('adds an Undo row of its own, which can be undone in turn', () => {
+    const mock = tasks();
+    const done = mock.rows[1];
+    const result = mock.handle('activity_undo', { record: done?.record }) as UndoResult;
+    expect(result.clashes).toEqual([]);
+    const undone = mock.rows.find((r) => r.source === 'undo');
+    expect(undone?.undoes).toEqual(done?.record);
+    expect(undone?.record).toEqual(result.new_record);
+    expect(mock.rows).toHaveLength(3);
+    // Redo.
+    mock.handle('activity_undo', { record: result.new_record });
+    expect(mock.rows).toHaveLength(4);
+  });
+
+  it('says what was undone and refuses to undo the same change twice', () => {
+    const mock = tasks();
+    const done = mock.rows[1]?.record;
+    expect(mock.handle('activity_undone', { records: [done] })).toEqual([]);
+    const result = mock.handle('activity_undo', { record: done }) as UndoResult;
+    expect(mock.handle('activity_undone', { records: [done] })).toEqual([
+      { record: done, by: result.new_record },
+    ]);
+    expect(() => mock.handle('activity_undo', { record: done })).toThrow(/already undone/);
+    expect(mock.rows).toHaveLength(3);
+    // Redo takes the Undo's place away: the change reads as not undone and can be undone again.
+    mock.handle('activity_undo', { record: result.new_record });
+    expect(mock.handle('activity_undone', { records: [done] })).toEqual([]);
+    mock.handle('activity_undo', { record: done });
+  });
+
+  it('deletes what a creation made and says when it had later edits', () => {
+    const mock = tasks();
+    const result = mock.handle('activity_undo', { record: mock.rows[0]?.record }) as UndoResult;
+    expect(result.had_later_edits).toBe(true);
+    expect(mock.rows.at(-1)).toMatchObject({ kind: 'deleted', status: 'deleted' });
+  });
+
+  it('refuses a row that has no Undo and one that is not in the log', () => {
+    const mock = createActivityRowsMock({ sample: true });
+    const setting = mock.rows.find((r) => r.item.module === 'settings');
+    expect(setting?.undoable).toBe(false);
+    expect(() => mock.handle('activity_undo', { record: setting?.record })).toThrow();
+    expect(() => mock.handle('activity_undo', { record: { device: 'x', seq: 99999 } })).toThrow();
+  });
+
+  it('keeps only the AI’s changes when asked', () => {
+    const mock = tasks();
+    expect(mock.page({ query: { by_ai: true }, limit: 50, zone }).days).toEqual([]);
+    mock.addNow('Plan', 'created', undefined, 'ai');
+    const rows = (query: ActivityQuery) =>
+      mock.page({ query, limit: 50, zone }).days.flatMap((d) => d.rows);
+    expect(rows({ by_ai: true }).map((r) => r.title)).toEqual(['Plan']);
+    expect(rows({}).length).toBe(3);
+  });
 });
 
 describe('the mock beyond the fixtures', () => {
@@ -243,4 +318,59 @@ describe('the sample week', () => {
     expect(written).toHaveLength(today.length);
     expect(written.every((r) => r.date === pageDateOf(now, 0))).toBe(true);
   });
+});
+
+describe('Undo rows in the mock', () => {
+  const zone = 'UTC';
+  it('reads an Undo of a Done as Reopened, not a second Done', () => {
+    const mock = createActivityRowsMock();
+    const record = mock.addNow('Plan', 'done', 'task-1');
+    mock.handle('activity_undo', { record });
+    const rows = mock.page({ query: {}, limit: 50, zone }).days.flatMap((d) => d.rows);
+    expect(rows[0]).toMatchObject({ kind: 'reopened', label: 'Reopened', source: 'undo' });
+  });
+
+  it('reports an armed clash on the next Undo and keeps it on the row', () => {
+    const mock = createActivityRowsMock();
+    const record = mock.addNow('Plan', 'done', 'task-2');
+    mock.armClash('due_date', 'Fri 20 Dec', 'Mon 16 Dec');
+    const result = mock.handle('activity_undo', { record }) as { clashes: { replaced: string }[] };
+    expect(result.clashes[0]?.replaced).toBe('Fri 20 Dec');
+    const rows = mock.page({ query: {}, limit: 50, zone }).days.flatMap((d) => d.rows);
+    expect(rows[0]?.clashes[0]?.field).toBe('due_date');
+  });
+
+  it('makes "by AI" rows with their origin', () => {
+    const mock = createActivityRowsMock();
+    mock.addNow('Plan', 'created', 'task-3', 'ai', 'reflection/day/2026-12-16');
+    expect(mock.rows[0]).toMatchObject({ source: 'ai', origin: 'reflection/day/2026-12-16' });
+  });
+});
+
+interface UndoCase {
+  rule: string;
+  name: string;
+  steps: Step[];
+  expect: {
+    rows: { row: string; undoable: boolean; source?: string }[];
+    clashes?: { field: string; replaced: string; put_back: string }[];
+  };
+}
+
+describe('the shared Undo rules, against the browser mock', () => {
+  for (const c of undoRules.cases as unknown as UndoCase[]) {
+    it(`${c.rule}: ${c.name}`, () => {
+      const mock = createActivityRowsMock();
+      for (const step of c.steps) mock.apply(step);
+      const got = mock.page({ query: {}, limit: 200, zone: 'UTC' }).days.flatMap((d) => d.rows);
+      expect(
+        got.map((r) => ({
+          row: `${r.title}: ${r.kind}`,
+          undoable: r.undoable,
+          ...(r.source ? { source: r.source } : {}),
+        })),
+      ).toEqual(c.expect.rows);
+      if (c.expect.clashes) expect(got[0]?.clashes).toEqual(c.expect.clashes);
+    });
+  }
 });

@@ -9,6 +9,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::reflections_next::NEXT_ITEMS;
+use crate::reflections_proposal::Grounds;
 use crate::types::{NextItem, NextKind, Source};
 
 /// A reply that passed every check, before the carry-over rules stamp it.
@@ -47,6 +48,9 @@ struct RawNext {
     line: String,
     #[serde(default)]
     source_id: Option<String>,
+    /// Read loosely: a Proposal that is not good is dropped, the item stays.
+    #[serde(default)]
+    proposal: Option<Value>,
 }
 
 #[derive(Deserialize)]
@@ -83,7 +87,11 @@ const NOT_JSON: &str = "Your reply was not one JSON object. Send only the JSON o
 
 /// Reads `reply`. `known` is every Entry and Task of the input, by id. `Err` is what to tell the
 /// Model.
-pub fn parse(reply: &str, known: &HashMap<String, Source>) -> Result<Draft, String> {
+pub fn parse(
+    reply: &str,
+    known: &HashMap<String, Source>,
+    grounds: &Grounds,
+) -> Result<Draft, String> {
     let json = object_in(reply).ok_or_else(|| NOT_JSON.to_owned())?;
     let raw: Raw = serde_json::from_str(json).map_err(|e| {
         format!("Your reply was not the JSON asked for ({e}). Send an object with verdict (text), body (text), next (a list of kind, line, source_id) and sources (a list of ids).")
@@ -151,6 +159,11 @@ pub fn parse(reply: &str, known: &HashMap<String, Source>) -> Result<Draft, Stri
             source_id,
             source_module: module,
             since: None,
+            proposal: item
+                .proposal
+                .as_ref()
+                .and_then(|p| crate::reflections_proposal::read(p, known, grounds)),
+            handled: None,
         });
     }
     next.truncate(NEXT_ITEMS);
@@ -192,7 +205,7 @@ mod tests {
 
     #[test]
     fn a_good_reply_is_read_with_its_sources_and_the_module_of_each_item() {
-        let draft = parse(GOOD, &known()).unwrap();
+        let draft = parse(GOOD, &known(), &Grounds::default()).unwrap();
         assert_eq!(draft.verdict, "A slow day that still moved.");
         assert_eq!(draft.next[0].kind, NextKind::Intention);
         assert_eq!(draft.next[0].source_module.as_deref(), Some("journal"));
@@ -208,38 +221,57 @@ mod tests {
     #[test]
     fn a_code_fence_or_a_line_of_talk_around_the_json_is_stripped() {
         let fenced = format!("Here you go:\n```json\n{GOOD}\n```\nHope it helps.");
-        assert!(parse(&fenced, &known()).is_ok());
-        assert!(parse("no json at all", &known()).is_err());
-        assert!(parse("{ not json }", &known()).is_err());
+        assert!(parse(&fenced, &known(), &Grounds::default()).is_ok());
+        assert!(parse("no json at all", &known(), &Grounds::default()).is_err());
+        assert!(parse("{ not json }", &known(), &Grounds::default()).is_err());
     }
 
     #[test]
     fn a_body_may_be_a_list_of_paragraphs() {
         let reply = r#"{"verdict":"Fine.","body":["One.","Two."],"next":[],"sources":[]}"#;
-        assert_eq!(parse(reply, &known()).unwrap().body, "One.\n\nTwo.");
+        assert_eq!(
+            parse(reply, &known(), &Grounds::default()).unwrap().body,
+            "One.\n\nTwo."
+        );
     }
 
     #[test]
     fn an_id_the_input_did_not_hold_is_refused_whether_in_sources_or_in_the_next() {
         let in_sources = r#"{"verdict":"Fine.","body":"b","next":[],"sources":["nope"]}"#;
-        assert!(parse(in_sources, &known()).unwrap_err().contains("nope"));
+        assert!(
+            parse(in_sources, &known(), &Grounds::default())
+                .unwrap_err()
+                .contains("nope")
+        );
         let in_next = r#"{"verdict":"Fine.","body":"b","next":[{"kind":"due","line":"x","source_id":"made-up"}],"sources":[]}"#;
-        assert!(parse(in_next, &known()).unwrap_err().contains("made-up"));
+        assert!(
+            parse(in_next, &known(), &Grounds::default())
+                .unwrap_err()
+                .contains("made-up")
+        );
     }
 
     #[test]
     fn an_unknown_kind_an_empty_line_or_a_second_sentence_in_the_verdict_is_refused() {
         let kind =
             r#"{"verdict":"Fine.","body":"b","next":[{"kind":"todo","line":"x"}],"sources":[]}"#;
-        assert!(parse(kind, &known()).unwrap_err().contains("kind"));
+        assert!(
+            parse(kind, &known(), &Grounds::default())
+                .unwrap_err()
+                .contains("kind")
+        );
         let line =
             r#"{"verdict":"Fine.","body":"b","next":[{"kind":"win","line":"  "}],"sources":[]}"#;
-        assert!(parse(line, &known()).is_err());
+        assert!(parse(line, &known(), &Grounds::default()).is_err());
         let two = r#"{"verdict":"A good day. You rested too.","body":"b","next":[],"sources":[]}"#;
-        assert!(parse(two, &known()).unwrap_err().contains("one sentence"));
+        assert!(
+            parse(two, &known(), &Grounds::default())
+                .unwrap_err()
+                .contains("one sentence")
+        );
         let ok = r#"{"verdict":"A good day, 3.5 hours of focus, nothing else!","body":"b","next":[],"sources":[]}"#;
         assert!(
-            parse(ok, &known()).is_ok(),
+            parse(ok, &known(), &Grounds::default()).is_ok(),
             "a number's full stop is not a sentence end"
         );
     }
@@ -253,7 +285,13 @@ mod tests {
             r#"{{"verdict":"Fine.","body":"b","next":[{}],"sources":[]}}"#,
             items.join(",")
         );
-        assert_eq!(parse(&reply, &known()).unwrap().next.len(), NEXT_ITEMS);
+        assert_eq!(
+            parse(&reply, &known(), &Grounds::default())
+                .unwrap()
+                .next
+                .len(),
+            NEXT_ITEMS
+        );
     }
 
     #[test]
@@ -263,10 +301,36 @@ mod tests {
                 r#"{{"verdict":"Fine.","body":"b","next":[{{"kind":"win","line":"x","source_id":"{word}"}}],"sources":[]}}"#
             );
             assert_eq!(
-                parse(&reply, &known()).unwrap().next[0].source_id,
+                parse(&reply, &known(), &Grounds::default()).unwrap().next[0].source_id,
                 None,
                 "{word:?}"
             );
         }
+    }
+
+    #[test]
+    fn a_proposal_is_kept_on_its_item_and_a_bad_one_is_dropped_without_failing_the_reply() {
+        let reply = r#"{"verdict":"Fine.","body":"b","sources":[],"next":[
+            {"kind":"slipping","line":"Parcel","source_id":"t1","proposal":{"kind":"done","task_id":"t1"}},
+            {"kind":"due","line":"Rent","source_id":"t1","proposal":{"kind":"done","task_id":"made-up"}},
+            {"kind":"win","line":"Walking","proposal":{"kind":"change_task","task_id":"t1","change":"reschedule","date":"2026-02-31"}},
+            {"kind":"thread","line":"Dentist","proposal":[{"kind":"journal_prompt","text":"What holds you back?"},{"kind":"done","task_id":"t1"}]}
+        ]}"#;
+        let next = parse(reply, &known(), &Grounds::default()).unwrap().next;
+        assert_eq!(
+            next[0].proposal,
+            Some(crate::types::Proposal::Done {
+                task_id: "t1".into()
+            })
+        );
+        assert_eq!(next[1].proposal, None, "an id from nowhere");
+        assert_eq!(next[2].proposal, None, "a date that is not a day");
+        assert!(
+            matches!(
+                next[3].proposal,
+                Some(crate::types::Proposal::JournalPrompt { .. })
+            ),
+            "one Proposal per item: the first of a list"
+        );
     }
 }

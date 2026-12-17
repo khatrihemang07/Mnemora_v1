@@ -10,6 +10,7 @@ mod error;
 mod keys;
 mod markdown;
 mod migrations;
+mod origin;
 mod prompt;
 mod provider;
 mod provider_store;
@@ -24,6 +25,7 @@ mod reflections_parse;
 mod reflections_period;
 mod reflections_plan;
 mod reflections_prompt;
+mod reflections_proposal;
 mod reflections_runtime;
 mod reflections_store;
 mod reflections_tool;
@@ -45,9 +47,10 @@ use mnemora_core::activity::Describer;
 use mnemora_core::db::Connection;
 use mnemora_core::error::AppResult;
 use mnemora_core::module::Module;
-use mnemora_core::settings::SettingsRegistry;
+use mnemora_core::settings::{SettingsRegistry, validate};
 use mnemora_core::syncable::{Applied, RemoteChange, SyncEntity};
 use rusqlite_migration::Migrations;
+use serde_json::json;
 
 pub use conversations::{
     PAGE_MAX, delete as delete_conversation, list as list_conversations,
@@ -57,15 +60,19 @@ pub use conversations::{
 pub use error::AiError;
 pub use keys::KeyStore;
 pub use mnemora_providers::WrapperProvider;
+pub use origin::Origin;
 pub use prompt::{INTENT_PARAGRAPH, NUDGE, PERIOD_PARAGRAPH};
 pub use provider::{
     ConnectionTest, KeyState, ModelList, ModelUsage, ModelUse, NewProvider, ProviderKind,
     ProviderRecord, ProviderUpdate, ProviderView, build,
 };
 pub use reflections::{
-    dismiss as dismiss_next, get as get_reflection, is_dismissed as is_next_dismissed,
-    latest_day_before as latest_day_reflection_before, latest_next as latest_reflection_next,
-    next_key, next_open, reflection_id, undismiss as undismiss_next, upsert as upsert_reflection,
+    dismiss as dismiss_next, get_handled as get_reflection, handle as handle_next,
+    handled_keys as handled_next_keys, handled_of as handled_next,
+    is_dismissed as is_next_dismissed, latest_day_before as latest_day_reflection_before,
+    latest_next as latest_reflection_next, next_key, next_open, reflection_id,
+    undismiss as undismiss_next, upsert as upsert_reflection,
+    with_handled as reflection_with_handled,
 };
 pub use reflections_backlog::{
     add as backlog_add, clear as backlog_clear, list as backlog_list, mark as backlog_mark,
@@ -82,10 +89,12 @@ pub use reflections_make::{
 };
 pub use reflections_period::{Period, WeekStart, last_finished_day, next_finish};
 pub use reflections_prompt::RULES as REFLECTION_RULES;
+pub use reflections_proposal::sound as proposal_is_sound;
 pub use reflections_runtime::{
     BacklogStatus, Retry, Trouble, backlog_status, cut_over_wait, run_total, sleep_for, trouble,
     unreachable as provider_unreachable,
 };
+pub use reflections_store::Did as HandledDid;
 pub use reflections_store::{any as any_reflections, last_made as reflections_last_made};
 pub use reflections_tool::{NAME as REFLECTIONS_TOOL, ReflectionsTool};
 pub use run::{Ask, Choice, Handles, Toolset, begin, execute, failure_message};
@@ -100,16 +109,29 @@ pub use service::{
 };
 pub use steering::{QueuedNote, Steering};
 pub use title::{TITLE_CHARS, title_of, validate_local, validate_question};
-pub use tools::{UNSEEN_CITATION, cited_ids};
+pub use tools::{LIMIT_REACHED, UNSEEN_CITATION, WRITE_CAP, cited_ids};
 pub use types::{
-    Backlog, BacklogItem, BacklogState, CallRecord, ConversationPage, ConversationSummary,
-    ConversationView, EntryKind, EntryPayload, EntryView, LocalContext, NewReflection, NextItem,
-    NextKind, PeriodRef, Reflection, ReflectionDates, ReflectionKind, ReflectionNext, RunEvent,
-    RunOutcome, SavedQuestion, Source,
+    Backlog, BacklogItem, BacklogState, CallRecord, ChangeMade, ConversationPage,
+    ConversationSummary, ConversationView, EntryKind, EntryPayload, EntryView, Handled,
+    HandledAction, HandledTarget, LocalContext, NewReflection, NextItem, NextKind, PeriodRef,
+    Proposal, ProposedTask, Reflection, ReflectionDates, ReflectionKind, ReflectionNext, RunEvent,
+    RunOutcome, SavedQuestion, Source, TargetKind, TaskChange,
 };
 
 /// Module id: the migration namespace.
 pub const MODULE_ID: &str = "ai";
+
+/// The key of the Preference "Let the AI change Journal and Tasks" (`ai.allow_changes`).
+pub const ALLOW_CHANGES_KEY: &str = "allow_changes";
+
+/// Whether the person lets the AI change Entries and Tasks: the Preference, on until turned off.
+pub fn may_change(conn: &Connection) -> AppResult<bool> {
+    Ok(
+        mnemora_core::settings::stored(conn, MODULE_ID, ALLOW_CHANGES_KEY)?
+            .and_then(|value| value.as_bool())
+            .unwrap_or(true),
+    )
+}
 
 /// The AI Module. Off until the person turns it on (`default_enabled`).
 pub struct AiModule;
@@ -127,7 +149,16 @@ impl Module for AiModule {
         migrations::all()
     }
 
-    fn register_settings(&self, _reg: &mut SettingsRegistry) {}
+    fn register_settings(&self, reg: &mut SettingsRegistry) {
+        // "Let the AI change Journal and Tasks": a synced Preference (ADR 0005), on by default. Off
+        // means a Run is not offered the Tools that create, update or delete (ADR 0028).
+        reg.register(
+            MODULE_ID,
+            ALLOW_CHANGES_KEY,
+            json!(true),
+            validate::boolean(),
+        );
+    }
 
     /// Conversations, their entries, Saved questions, Reflections and Next dismissals (ADR 0019). Providers, keys, usage and the
     /// visible Branch are never listed: they stay on the device.

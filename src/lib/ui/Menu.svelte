@@ -138,10 +138,10 @@
       {onCloseAutoFocus}
       {onkeydown}
       onInteractOutside={(e) => !settled && e.preventDefault()}
-      class="z-50 min-w-48 rounded-md bg-pop p-1.25 text-sm leading-normal shadow-pop outline-none"
+      class="z-50 min-w-48 max-w-[calc(100vw-1rem)] rounded-md bg-pop p-1.25 text-sm leading-normal shadow-pop outline-none"
     >
       {#if heading}
-        <div class="px-2.5 pt-1 pb-1.5 text-xs font-medium text-faint">{heading}</div>
+        <div class="truncate px-2.5 pt-1 pb-1.5 text-xs font-medium text-faint">{heading}</div>
       {/if}
       {#each items as item (item.label)}
         {#if item.separatorBefore}
@@ -156,11 +156,11 @@
             picked = true;
             item.onselect();
           }}
-          class="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-sm px-2.5 py-1.5 select-none data-highlighted:bg-hover data-disabled:cursor-default data-disabled:opacity-50 data-disabled:data-highlighted:bg-transparent
+          class="flex min-h-9 phone:min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2.5 py-1.5 select-none data-highlighted:bg-hover data-disabled:cursor-default data-disabled:opacity-50 data-disabled:data-highlighted:bg-transparent
             desktop:min-h-8 {item.danger ? 'text-danger' : 'text-ink'}"
         >
           {#if item.icon}<item.icon class="size-4 shrink-0 {item.danger ? '' : (item.iconClass ?? 'text-muted')}" />{/if}
-          <span class="flex-1">{item.label}</span>
+          <span class="min-w-0 flex-1 truncate">{item.label}</span>
           {#if item.checked}<Check class="size-4 text-accent" />{/if}
           {#if item.shortcut}<span class="phone:hidden"><Kbd keys={item.shortcut} /></span>{/if}
         </DropdownMenu.Item>

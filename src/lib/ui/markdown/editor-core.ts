@@ -16,6 +16,7 @@ import {
   type TransactionSpec,
 } from '@codemirror/state';
 import { EditorView, keymap, placeholder, type ViewUpdate } from '@codemirror/view';
+import { isSafeHref } from './ast';
 import { autoPair, pairBackspace } from './auto-pair';
 import { checklistBoxes } from './checklist';
 import { markdownDecorations } from './decorations';
@@ -87,7 +88,6 @@ export interface EditorController {
   destroy: () => void;
 }
 
-const SAFE_HREF = /^(https?:|mailto:|tel:)/i;
 const isMacLike = () => /mac|iphone|ipad/i.test(navigator.platform || navigator.userAgent);
 
 /** Attributes on the editable element. CodeMirror turns autocorrect and writing suggestions off by default; the keyboard should decide. */
@@ -303,7 +303,7 @@ export function createEditor(opts: EditorOptions): EditorController {
       if (n.name === 'Link' || n.name === 'Autolink' || n.name === 'URL') {
         const url = n.name === 'URL' ? n : n.getChild('URL');
         const href = url ? view.state.sliceDoc(url.from, url.to) : '';
-        return SAFE_HREF.test(href) ? href : null;
+        return isSafeHref(href) ? href : null;
       }
     }
     return null;

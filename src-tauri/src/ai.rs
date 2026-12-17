@@ -735,9 +735,16 @@ pub(crate) fn offered_tools_in(
     let mut tools: Vec<Box<dyn Tool>> = Vec::new();
     let mut off = Vec::new();
     let mut digesters = Vec::new();
+    // "Let the AI change Journal and Tasks": off means the write Tools are not offered at all.
+    let may_change = mnemora_ai::may_change(conn)?;
     for module in modules {
         if is_enabled(module.as_ref(), &disabled, &opted_in) {
-            tools.extend(module.tools());
+            tools.extend(
+                module
+                    .tools()
+                    .into_iter()
+                    .filter(|tool| may_change || !tool.writes()),
+            );
             digesters.extend(module.digest());
         } else if !module.tools().is_empty() {
             off.push(capitalised(module.id()));

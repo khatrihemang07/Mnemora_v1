@@ -174,7 +174,9 @@ const SEARCH_PARAMS: &[Param] = &[
 
 /// The Tools the Todo Module offers.
 pub(crate) fn all() -> Vec<Box<dyn Tool>> {
-    vec![Box::new(List), Box::new(Read), Box::new(Search)]
+    let mut tools: Vec<Box<dyn Tool>> = vec![Box::new(List), Box::new(Read), Box::new(Search)];
+    tools.extend(crate::write_tools::all());
+    tools
 }
 
 fn unreadable() -> Output {
@@ -182,7 +184,7 @@ fn unreadable() -> Output {
 }
 
 /// Which Tasks a `list` argument picks.
-enum ListPick {
+pub(crate) enum ListPick {
     /// No List was named: every Task.
     Any,
     /// The Inbox: Tasks with no List.
@@ -192,7 +194,7 @@ enum ListPick {
 }
 
 /// The List a `list` argument names. An unknown name is an error.
-fn list_filter(conn: &Connection, name: Option<&str>) -> Result<ListPick, Output> {
+pub(crate) fn list_filter(conn: &Connection, name: Option<&str>) -> Result<ListPick, Output> {
     let Some(name) = name else {
         return Ok(ListPick::Any);
     };
@@ -214,13 +216,15 @@ fn list_filter(conn: &Connection, name: Option<&str>) -> Result<ListPick, Output
 }
 
 /// The List names by id, for the rows.
-fn list_names(conn: &Connection) -> Result<std::collections::HashMap<String, String>, Output> {
+pub(crate) fn list_names(
+    conn: &Connection,
+) -> Result<std::collections::HashMap<String, String>, Output> {
     list_repo::all(conn)
         .map(|lists| lists.into_iter().map(|l| (l.id, l.name)).collect())
         .map_err(|_| unreadable())
 }
 
-fn list_label(names: &std::collections::HashMap<String, String>, task: &Task) -> String {
+pub(crate) fn list_label(names: &std::collections::HashMap<String, String>, task: &Task) -> String {
     match &task.list_id {
         None => "Inbox".to_owned(),
         Some(id) => names.get(id).cloned().unwrap_or_else(|| "Inbox".to_owned()),
@@ -291,7 +295,7 @@ fn closed_bounds(
     Ok((from, to))
 }
 
-fn item(task: &Task) -> Item {
+pub(crate) fn item(task: &Task) -> Item {
     Item {
         id: task.id.clone(),
         module: MODULE_ID,
