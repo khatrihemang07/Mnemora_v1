@@ -1,4 +1,5 @@
 import type {
+  BacklogStatus,
   NextItem,
   Reflection,
   ReflectionKind,
@@ -9,7 +10,7 @@ import type {
 import { absoluteDay } from '../../lib/time/relative';
 import { formatHm } from '../../lib/ui/when-time';
 import { groupNext } from './next-items';
-import { periodLabel, stepPeriod } from './reflection-period';
+import { KIND_LABEL, periodLabel, stepPeriod } from './reflection-period';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 const weekday = (when: number) => WEEKDAYS[new Date(when).getDay()] ?? '';
@@ -64,7 +65,7 @@ export function homeNote(
 const progress = (status: { done: number; total: number }): string =>
   `${Math.min(status.done + 1, status.total)} of ${status.total}`;
 
-/** The line at the top of the Reflections tab while something is happening or stuck. */
+/** The line at the top of the Reflections page while something is happening or stuck. */
 export interface ReflectionsBar {
   kind: 'making' | 'waiting' | 'problem';
   text: string;
@@ -72,7 +73,7 @@ export interface ReflectionsBar {
   provider?: string;
 }
 
-/** What the Reflections tab says is going on: making, waiting for the Provider, or why it is stuck; none when idle or off. */
+/** What the Reflections page says is going on: making, waiting for the Provider, or why it is stuck; none when idle or off. */
 export function reflectionsBar(status: ReflectionStatus | null): ReflectionsBar | null {
   if (!status?.enabled) return null;
   if (status.state === 'making') {
@@ -82,6 +83,8 @@ export function reflectionsBar(status: ReflectionStatus | null): ReflectionsBar 
     };
   }
   if (status.state === 'waiting') {
+    // The Backlog line already says it, with the same Provider.
+    if (backlogLine(status.backlog, status.provider_name)?.waitsForProvider) return null;
     return {
       kind: 'waiting',
       text: `Waiting for ${status.provider_name}`,
@@ -89,17 +92,6 @@ export function reflectionsBar(status: ReflectionStatus | null): ReflectionsBar 
     };
   }
   return status.problem ? { kind: 'problem', text: status.problem } : null;
-}
-
-/** What the empty Reflections tab says: that they are being made, when on; else how to turn them on. */
-export function emptyDescription(status: ReflectionStatus | null): string {
-  if (!status?.enabled) {
-    return 'A Reflection is a short account of a finished Day, Week or Month, with what comes next. Turn them on in AI Settings.';
-  }
-  if (status.state !== 'idle' || status.problem) {
-    return 'Each Day, Week and Month is reflected on once it ends. They are being made now: the line above says how far along.';
-  }
-  return 'Each Day, Week and Month is reflected on once it ends. The first one appears here after the next day ends.';
 }
 
 /** When a Reflection was made as the status line says it: "today 22:55", "yesterday 01:04", "Mon 01:04", else the date. */
@@ -193,4 +185,98 @@ export function olderDayName(date: string, today: string): string {
     return `${WEEKDAY_NAMES[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}’s Reflection`;
   }
   return `the Reflection for ${periodLabel('day', date)}`;
+}
+
+/** A line of the page and what it offers to do. */
+export interface BacklogLine {
+  text: string;
+  /** The same in few words, for a phone: it must fit on one line beside its buttons. */
+  short: string;
+  /** The button beside the text: pause the loop, resume it, or try again after a stop. */
+  action: 'pause' | 'resume' | 'retry';
+  /** Something is being made right now (the line shows a spinner). */
+  busy: boolean;
+  /** The line says the Backlog waits for a Provider out of reach, so the page need not say it too. */
+  waitsForProvider?: boolean;
+}
+
+/**
+ * The Backlog's status line: "Making 4 of 36 · Nov 2026", "Backlog paused · 32 waiting",
+ * "Backlog waiting for <Provider> · 32 waiting" (the Provider is out of reach; it goes on by
+ * itself) or "Made 9 of 36 · stopped: <reason>"; none when the Backlog is empty. `waitingFor` is the
+ * Provider the loop is waiting for, if it is.
+ */
+export function backlogLine(backlog: BacklogStatus, waitingFor: string | null): BacklogLine | null {
+  const { waiting, making, failed, paused, stopped, made, total, current } = backlog;
+  if (stopped !== null) {
+    return {
+      text: `Made ${made} of ${total} · stopped: ${stopped}`,
+      short: `Stopped after ${made} of ${total}`,
+      action: 'retry',
+      busy: false,
+    };
+  }
+  if (failed > 0 && making === 0 && !paused) {
+    const text = `Made ${made} of ${total} · ${failed} failed`;
+    return { text, short: text, action: 'retry', busy: false };
+  }
+  const open = waiting + making;
+  if (open === 0) return null;
+  if (paused) {
+    const text = `Backlog paused · ${open} waiting`;
+    return { text, short: text, action: 'resume', busy: false };
+  }
+  if (waitingFor !== null) {
+    return {
+      text: `Backlog waiting for ${waitingFor} · ${open} waiting`,
+      short: `Waiting for ${waitingFor} · ${open}`,
+      action: 'pause',
+      busy: false,
+      waitsForProvider: true,
+    };
+  }
+  const where = current ? ` · ${periodLabel(current.kind, current.start_date)}` : '';
+  const text = `Making ${Math.min(made + 1, total)} of ${total}${where}`;
+  return { text, short: text, action: 'pause', busy: true };
+}
+
+/**
+ * "Making Day 3 of 7…" while the loop makes the parts of the period asked for (`kind`, `start`);
+ * none for another period, a period that stands alone, or when nothing is being made.
+ */
+export function cascadeProgress(
+  status: ReflectionStatus | null,
+  kind: ReflectionKind,
+  start: string,
+): string | null {
+  if (status?.state !== 'making' || status.of <= 1) return null;
+  if (status.target.kind !== kind || status.target.start_date !== start) return null;
+  return `Making ${KIND_LABEL[status.kind]} ${status.step} of ${status.of}…`;
+}
+
+/** "So far · as of 14:20": when a So far Reflection was read. */
+export function soFarLabel(when: number, timeFormat: '24h' | '12h'): string {
+  const read = new Date(when);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `So far · as of ${formatHm(`${pad(read.getHours())}:${pad(read.getMinutes())}`, timeFormat)}`;
+}
+
+/** What a finished period with nothing in it says. */
+export const quietLine = (kind: ReflectionKind): string =>
+  `Nothing was written or done in this ${KIND_LABEL[kind]}.`;
+
+/** The flag on an old Reflection whose records changed. */
+export const STALE_LINE = 'Records changed since this was made';
+
+/** The small print under a Reflection: what is happening, when it was made, Model and Provider, joined by " · ". */
+export function smallPrint(parts: {
+  /** What is being made right now ("Making Day 2 of 6…"); none when nothing is. */
+  working: string | null;
+  when: string | null;
+  model: string;
+  provider: string;
+}): string {
+  return [parts.working, parts.when, parts.model, parts.provider]
+    .filter((part): part is string => part !== null && part !== '')
+    .join(' · ');
 }

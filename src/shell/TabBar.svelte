@@ -31,6 +31,8 @@
   /** A tab or More item returns to where its Module was last; the active one goes to its root. */
   const target = (e: (typeof entries)[number]) =>
     router.href(e.id === activeId ? e.path : moduleMemory.resume(e));
+  /** Only a Module's own tab has its tap and long-press actions. */
+  const tabActions = (e: (typeof entries)[number]) => (e.primary ? e.manifest.phoneTab : undefined);
   let moreOpen = $state(false);
 
   // A long-press on a tab runs the Module's action; the tap that ends it must not also navigate.
@@ -72,28 +74,28 @@
       href={target(e)}
       aria-current={active ? 'page' : undefined}
       class="{item} {active ? 'font-semibold text-ink' : 'text-muted'} [-webkit-touch-callout:none]"
-      onclick={(ev) => onTabClick(ev, e.manifest.phoneTab, active)}
+      onclick={(ev) => onTabClick(ev, tabActions(e), active)}
       onpointerdown={(ev) => {
         held = false;
-        if (!e.manifest.phoneTab?.onLongPress || !touchLike(ev)) return;
-        pressing = e.manifest.phoneTab;
+        if (!tabActions(e)?.onLongPress || !touchLike(ev)) return;
+        pressing = tabActions(e);
         pressedEl = ev.currentTarget as Element;
         press.start(ev.clientX, ev.clientY);
       }}
       onpointermove={(ev) => press.move(ev.clientX, ev.clientY)}
       onpointerup={() => press.cancel()}
       onpointercancel={() => press.cancel()}
-      oncontextmenu={(ev) => e.manifest.phoneTab?.onLongPress && ev.preventDefault()}
+      oncontextmenu={(ev) => tabActions(e)?.onLongPress && ev.preventDefault()}
       draggable="false"
     >
-      <span class="relative" style:color={active ? `var(${e.manifest.accentVar})` : 'inherit'}>
-        <e.manifest.icon class="size-5" />
-        {#if e.manifest.useBadge && e.manifest.phoneBadge !== false}<ModuleBadge
+      <span class="relative" style:color={active ? `var(${e.accentVar})` : 'inherit'}>
+        <e.icon class="size-5" />
+        {#if e.primary && e.manifest.useBadge && e.manifest.phoneBadge !== false}<ModuleBadge
             manifest={e.manifest}
             placement="corner"
           />{/if}
       </span>
-      {e.manifest.name}
+      {e.name}
     </a>
   {/each}
   <button
@@ -116,8 +118,8 @@
           onclick={() => (moreOpen = false)}
           class="flex h-12 items-center gap-3 rounded-sm px-3 font-content text-ink hover:bg-hover"
         >
-          <span style:color="var({e.manifest.accentVar})"><e.manifest.icon class="size-5" /></span>
-          {e.manifest.name}
+          <span style:color="var({e.accentVar})"><e.icon class="size-5" /></span>
+          {e.name}
         </a>
       </li>
     {/each}

@@ -19,27 +19,6 @@ function setup() {
 }
 
 describe('the Reflections mock', () => {
-  it('lists a kind newest first and pages it', () => {
-    const { mock } = setup();
-    const first = mock.handle('ai_reflection_list', { kind: 'day', offset: 0, limit: 3 }) as {
-      items: Reflection[];
-      more: boolean;
-    };
-    expect(first.items.map((r) => r.start_date)).toEqual([
-      '2026-12-15',
-      '2026-12-14',
-      '2026-12-13',
-    ]);
-    expect(first.more).toBe(true);
-    const rest = mock.handle('ai_reflection_list', {
-      kind: 'day',
-      offset: 3,
-      limit: 3,
-    }) as typeof first;
-    expect(rest.items).toHaveLength(2);
-    expect(rest.more).toBe(false);
-  });
-
   it('gives yesterday’s Next, and hides what was dismissed until it is taken back', () => {
     const { mock } = setup();
     const next = () =>
@@ -153,5 +132,175 @@ describe('the Reflections mock', () => {
         expect(next.items.map((i) => i.line)).toEqual(ask.lines);
       }
     });
+  });
+});
+
+describe('the Reflections page in the mock', () => {
+  type Dates = import('./bindings').ReflectionDates;
+  const dates = (mock: ReturnType<typeof setup>['mock'], from: string, to: string) =>
+    mock.handle('ai_reflection_dates', { from, to, local }) as Dates;
+  const backlog = (mock: ReturnType<typeof setup>['mock']) =>
+    mock.handle('ai_reflection_backlog_list', {}) as import('./bindings').Backlog;
+  const add = (mock: ReturnType<typeof setup>['mock'], starts: string[], kind = 'day') =>
+    mock.handle('ai_reflection_backlog_add', {
+      periods: starts.map((start_date) => ({ kind, start_date })),
+      local,
+    }) as import('./bindings').Backlog;
+
+  it('says which days have records, which Weeks and Months can be made, and what is kept', () => {
+    const { mock } = setup();
+    const got = dates(mock, '2026-12-07', '2026-12-13');
+    // The 8th is a multiple of 4 and not kept: quiet.
+    expect(got.days).toEqual([
+      '2026-12-07',
+      '2026-12-09',
+      '2026-12-10',
+      '2026-12-11',
+      '2026-12-12',
+      '2026-12-13',
+    ]);
+    expect(got.weeks).toEqual(['2026-12-07']);
+    expect(got.months).toEqual(['2026-12-01']);
+    expect(got.kept).toEqual([
+      { kind: 'week', start_date: '2026-12-07' },
+      { kind: 'day', start_date: '2026-12-11' },
+      { kind: 'day', start_date: '2026-12-12' },
+      { kind: 'day', start_date: '2026-12-13' },
+    ]);
+    expect(got.earliest).toBe('2026-10-17');
+  });
+
+  it('makes a Month the picker offers even when it starts more than 60 days back', async () => {
+    const { mock } = setup();
+    expect(dates(mock, '2026-10-01', '2026-10-31').months).toEqual(['2026-10-01']);
+    const made = (await mock.handle('ai_reflection_make', {
+      kind: 'month',
+      startDate: '2026-10-01',
+      local,
+    })) as Reflection;
+    expect(made.start_date).toBe('2026-10-01');
+  });
+
+  it('flags a kept Reflection whose records changed, until it is made again', async () => {
+    const { mock } = setup();
+    expect(dates(mock, '2026-11-30', '2026-12-13').stale).toEqual([
+      { kind: 'week', start_date: '2026-11-30' },
+    ]);
+    const stale = () =>
+      mock.handle('ai_reflection_is_stale', { kind: 'week', startDate: '2026-11-30', local });
+    expect(stale()).toBe(true);
+    await mock.handle('ai_reflection_make', { kind: 'week', startDate: '2026-11-30', local });
+    expect(stale()).toBe(false);
+    expect(
+      mock.handle('ai_reflection_is_stale', { kind: 'day', startDate: '2026-10-20', local }),
+    ).toBe(false);
+  });
+
+  it('makes a Week by making its missing Days with records first, counting the steps', async () => {
+    const { mock, events } = setup();
+    await mock.handle('ai_reflection_make', { kind: 'week', startDate: '2026-11-23', local });
+    const steps = events
+      .filter((e) => e.status.state === 'making')
+      .map((e) =>
+        e.status.state === 'making'
+          ? `${e.status.kind}:${e.status.start_date}:${e.status.step}/${e.status.of}`
+          : '',
+      );
+    // The 24th and 28th are quiet.
+    expect(steps).toEqual([
+      'day:2026-11-23:1/6',
+      'day:2026-11-25:2/6',
+      'day:2026-11-26:3/6',
+      'day:2026-11-27:4/6',
+      'day:2026-11-29:5/6',
+      'week:2026-11-23:6/6',
+    ]);
+    expect(mock.handle('ai_reflection_get', { kind: 'day', startDate: '2026-11-24' })).toBeNull();
+    expect(
+      mock.handle('ai_reflection_get', { kind: 'day', startDate: '2026-11-25' }),
+    ).not.toBeNull();
+  });
+
+  it('reflects on a period under way without keeping it, and has no Next', async () => {
+    const { mock } = setup();
+    const so = (await mock.handle('ai_reflection_so_far', {
+      kind: 'week',
+      startDate: '2026-12-14',
+      local,
+    })) as Reflection;
+    expect(so.next).toEqual([]);
+    expect(so.verdict).toMatch(/^So far/);
+    expect(mock.handle('ai_reflection_get', { kind: 'week', startDate: '2026-12-14' })).toBeNull();
+    await expect(
+      Promise.resolve(
+        mock.handle('ai_reflection_so_far', { kind: 'day', startDate: '2026-12-15', local }),
+      ),
+    ).rejects.toMatchObject({ code: 'validation' });
+    await expect(
+      Promise.resolve(
+        mock.handle('ai_reflection_so_far', { kind: 'week', startDate: '2026-12-21', local }),
+      ),
+    ).rejects.toMatchObject({ code: 'validation' });
+  });
+
+  it('goes back to idle after a So far, the last event saying so', async () => {
+    const { mock, events } = setup();
+    await mock.handle('ai_reflection_so_far', { kind: 'week', startDate: '2026-12-14', local });
+    expect(events.at(-1)?.status.state).toBe('idle');
+  });
+
+  it('makes the Backlog oldest first, removes quiet periods silently and counts the run', async () => {
+    const { mock, events } = setup();
+    add(mock, ['2026-10-22', '2026-10-20', '2026-10-21']);
+    await mock.controls.settle();
+    expect(backlog(mock).items).toEqual([]);
+    expect(mock.handle('ai_reflection_get', { kind: 'day', startDate: '2026-10-20' })).toBeNull();
+    expect(
+      mock.handle('ai_reflection_get', { kind: 'day', startDate: '2026-10-21' }),
+    ).not.toBeNull();
+    const progress = events.map((e) => `${e.status.backlog.made}/${e.status.backlog.total}`);
+    expect(progress).toContain('0/3');
+    expect(progress).toContain('2/3');
+    expect(events.at(-1)?.status.backlog).toMatchObject({ made: 0, total: 0, waiting: 0 });
+    // Already-kept periods are not queued twice.
+    expect(add(mock, ['2026-10-21']).items).toEqual([]);
+  });
+
+  it('stops with the reason when the Provider fails, keeps what was made, and goes on when resumed', async () => {
+    const { mock, events } = setup();
+    mock.controls.failBacklogAfter(1);
+    add(mock, ['2026-10-21', '2026-10-22', '2026-10-23']);
+    await mock.controls.settle();
+    const stopped = backlog(mock);
+    expect(stopped.stopped).toBe('The AI service rejected the key.');
+    expect(stopped.items.map((i) => i.state)).toEqual(['failed', 'waiting']);
+    expect(stopped.items[0]?.reason).toBe('The AI service rejected the key.');
+    expect(events.at(-1)?.status.backlog).toMatchObject({ made: 1, total: 3 });
+    mock.handle('ai_reflection_backlog_resume', {});
+    await mock.controls.settle();
+    expect(backlog(mock)).toMatchObject({ items: [], stopped: null });
+  });
+
+  it('pauses, removes and clears', async () => {
+    const { mock } = setup();
+    mock.handle('ai_reflection_backlog_pause', {});
+    add(mock, ['2026-10-21', '2026-10-22', '2026-10-23']);
+    await mock.controls.settle();
+    expect(backlog(mock)).toMatchObject({ paused: true, waiting: 3 });
+    const left = mock.handle('ai_reflection_backlog_remove', {
+      kind: 'day',
+      startDate: '2026-10-22',
+    }) as import('./bindings').Backlog;
+    expect(left.items.map((i) => i.start_date)).toEqual(['2026-10-21', '2026-10-23']);
+    expect(mock.handle('ai_reflection_backlog_clear', {})).toMatchObject({
+      items: [],
+      paused: true,
+    });
+    mock.handle('ai_reflection_backlog_resume', {});
+    add(mock, ['2026-10-21']);
+    await mock.controls.settle();
+    expect(
+      mock.handle('ai_reflection_get', { kind: 'day', startDate: '2026-10-21' }),
+    ).not.toBeNull();
   });
 });

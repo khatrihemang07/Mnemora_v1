@@ -10,12 +10,14 @@
 
 pub mod tool;
 
+use std::collections::BTreeSet;
+
 use rusqlite::Connection;
 use serde_json::{Map, Value, json};
 
 use crate::activity::Activity;
 use crate::activity::tool::weekday_of;
-use crate::error::AppResult;
+use crate::error::{AppError, AppResult, ErrorCode};
 use crate::local_time;
 use crate::tool::Item;
 
@@ -130,6 +132,95 @@ pub trait Digester: Send + Sync {
     fn is_quiet(&self, _body: &Value) -> bool {
         false
     }
+
+    /// The earliest local day the Module has anything dated, or none. The default knows nothing.
+    fn earliest_day(&self, _conn: &Connection, _zone: &str) -> AppResult<Option<String>> {
+        Ok(None)
+    }
+
+    /// The local days from `from` to `to` (inclusive) on which this Module's section is not
+    /// quiet. The default reads each day's section; a Module overrides it with a cheaper query
+    /// that gives the same answer.
+    fn active_days(
+        &self,
+        conn: &Connection,
+        activity: &Activity,
+        from: &str,
+        to: &str,
+        zone: &str,
+    ) -> AppResult<BTreeSet<String>> {
+        let mut out = BTreeSet::new();
+        for day in days_between(from, to) {
+            let period = Period::new(&day, &day, zone)
+                .map_err(|refused| AppError::new(ErrorCode::Validation, refused))?;
+            let section = self.section(
+                conn,
+                &DigestCx {
+                    period: &period,
+                    activity,
+                    room: usize::MAX / 2,
+                },
+            )?;
+            if !self.is_quiet(&section.body) {
+                out.insert(day);
+            }
+        }
+        Ok(out)
+    }
+}
+
+/// The earliest local day any Module has something dated (an Entry's Page or time, a Task's
+/// creation), or none when nothing is.
+pub fn earliest_day(
+    conn: &Connection,
+    digesters: &[Box<dyn Digester>],
+    zone: &str,
+) -> AppResult<Option<String>> {
+    let mut best: Option<String> = None;
+    for digester in digesters {
+        if let Some(day) = digester.earliest_day(conn, zone)?
+            && best.as_ref().is_none_or(|b| day < *b)
+        {
+            best = Some(day);
+        }
+    }
+    Ok(best)
+}
+
+/// Every local day from `from` to `to`, inclusive (none when reversed or not dates).
+pub fn days_between(from: &str, to: &str) -> Vec<String> {
+    let (Ok(mut day), Ok(last)) = (
+        from.parse::<jiff::civil::Date>(),
+        to.parse::<jiff::civil::Date>(),
+    ) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    while day <= last {
+        out.push(day.to_string());
+        match day.tomorrow() {
+            Ok(next) => day = next,
+            Err(_) => break,
+        }
+    }
+    out
+}
+
+/// The local days from `from` to `to` (inclusive) on which a Digest of that day would not be
+/// quiet, across the Modules given: the days with something to read.
+pub fn active_days(
+    conn: &Connection,
+    digesters: &[Box<dyn Digester>],
+    activity: &Activity,
+    from: &str,
+    to: &str,
+    zone: &str,
+) -> AppResult<BTreeSet<String>> {
+    let mut out = BTreeSet::new();
+    for digester in digesters {
+        out.extend(digester.active_days(conn, activity, from, to, zone)?);
+    }
+    Ok(out)
 }
 
 /// The sections of every Module that is on, for one period.
@@ -253,6 +344,46 @@ mod tests {
                 notes: vec![format!("{} cut", self.module)],
             })
         }
+    }
+
+    /// Says a day is busy when its date ends in an odd digit, by the default per-day reading.
+    struct OddDays;
+
+    impl Digester for OddDays {
+        fn module(&self) -> &'static str {
+            "todo"
+        }
+        fn section(&self, _: &Connection, cx: &DigestCx<'_>) -> AppResult<Section> {
+            Ok(Section {
+                body: json!({ "day": cx.period.from }),
+                items: Vec::new(),
+                notes: Vec::new(),
+            })
+        }
+        fn is_quiet(&self, body: &Value) -> bool {
+            let day = body["day"].as_str().unwrap_or("0");
+            day.as_bytes()[day.len() - 1].is_multiple_of(2)
+        }
+    }
+
+    #[test]
+    fn active_days_are_the_days_a_digest_would_not_call_quiet_and_default_to_reading_each_day() {
+        let conn = db::open_in_memory().unwrap();
+        let digesters: Vec<Box<dyn Digester>> = vec![Box::new(OddDays)];
+        assert_eq!(earliest_day(&conn, &digesters, "UTC").unwrap(), None);
+        let days = active_days(
+            &conn,
+            &digesters,
+            &Activity::new(Vec::new()),
+            "2026-10-29",
+            "2026-11-02",
+            "UTC",
+        )
+        .unwrap();
+        assert_eq!(
+            days.into_iter().collect::<Vec<_>>(),
+            ["2026-10-29", "2026-10-31", "2026-11-01"]
+        );
     }
 
     #[test]

@@ -12,21 +12,22 @@ use mnemora_harness::scripted::{Reply, ScriptedProvider};
 use serde_json::{Value, json};
 
 use crate::AiReflectionsEvent;
+use crate::ai_reflections_tests::kept_starts;
 use crate::ai_tools_tests::{install, provider_id, seed_entry, seed_task};
 use crate::sync_address_tests::group;
 use crate::test_support::{Cluster, TestApp};
 
 /// 2026-12-16 12:00 UTC, a Wednesday: Days 9 to 15 Dec are finished, 16 Dec is not.
-const NOON: i64 = 1_797_422_400_000;
-const HOUR: i64 = 3_600_000;
-const MODEL: &str = "scripted-model";
+pub(crate) const NOON: i64 = 1_797_422_400_000;
+pub(crate) const HOUR: i64 = 3_600_000;
+pub(crate) const MODEL: &str = "scripted-model";
 
-fn local() -> Value {
+pub(crate) fn local() -> Value {
     json!({ "today": "2026-12-16", "weekday": "Wednesday", "time_zone": "Europe/London", "week_start": "mon" })
 }
 
 /// A Reflection as the Model sends it.
-fn reply(verdict: &str, next: Value, sources: &[&str]) -> String {
+pub(crate) fn reply(verdict: &str, next: Value, sources: &[&str]) -> String {
     json!({
         "verdict": verdict,
         "body": "You wrote about it.\n\nYou got on with things.",
@@ -37,24 +38,24 @@ fn reply(verdict: &str, next: Value, sources: &[&str]) -> String {
 }
 
 /// A device whose clock stands still at noon on the 16th.
-fn app() -> TestApp {
+pub(crate) fn app() -> TestApp {
     let app = TestApp::new();
     app.clock().freeze(NOON);
     app.set_pref("core.enabled_optional_modules", json!(["ai"]));
     app
 }
 
-fn scripted(replies: Vec<Reply>) -> Arc<ScriptedProvider> {
+pub(crate) fn scripted(replies: Vec<Reply>) -> Arc<ScriptedProvider> {
     Arc::new(ScriptedProvider::new("Scripted", MODEL, replies))
 }
 
 /// Installs the Provider, turns Reflections on with it, and freezes the clock.
-fn start(app: &TestApp, provider: &Arc<ScriptedProvider>) {
+pub(crate) fn start(app: &TestApp, provider: &Arc<ScriptedProvider>) {
     install(app, provider);
     set(app, true);
 }
 
-fn set(app: &TestApp, enabled: bool) -> Value {
+pub(crate) fn set(app: &TestApp, enabled: bool) -> Value {
     app.invoke(
         "ai_reflections_settings_set",
         json!({ "change": { "enabled": enabled, "provider_id": provider_id(app), "model": MODEL } }),
@@ -62,12 +63,12 @@ fn set(app: &TestApp, enabled: bool) -> Value {
     .unwrap()
 }
 
-fn try_now(app: &TestApp) -> Value {
+pub(crate) fn try_now(app: &TestApp) -> Value {
     app.invoke("ai_reflections_try_now", json!({ "local": local() }))
         .unwrap()
 }
 
-fn get(app: &TestApp, kind: &str, start: &str) -> Value {
+pub(crate) fn get(app: &TestApp, kind: &str, start: &str) -> Value {
     app.invoke(
         "ai_reflection_get",
         json!({ "kind": kind, "startDate": start }),
@@ -75,7 +76,7 @@ fn get(app: &TestApp, kind: &str, start: &str) -> Value {
     .unwrap()
 }
 
-fn events(app: &TestApp) -> Receiver<AiReflectionsEvent> {
+pub(crate) fn events(app: &TestApp) -> Receiver<AiReflectionsEvent> {
     let (sink, events) = std::sync::mpsc::channel();
     tauri_specta::Event::listen(
         &app.handle(),
@@ -87,7 +88,7 @@ fn events(app: &TestApp) -> Receiver<AiReflectionsEvent> {
 }
 
 /// What the Model was sent for Step `at`: the input JSON after its heading.
-fn input_of(provider: &ScriptedProvider, at: usize) -> Value {
+pub(crate) fn input_of(provider: &ScriptedProvider, at: usize) -> Value {
     let request = &provider.requests()[at];
     let mnemora_harness::Message::User(text) = &request.messages[0] else {
         panic!("the first message is the input");
@@ -292,11 +293,14 @@ fn an_unreachable_provider_waits_quietly_and_the_next_try_makes_what_is_due() {
     assert_eq!(waiting["state"], "waiting");
     assert_eq!(waiting["provider_name"], "Scripted");
     assert_eq!(get(&app, "day", "2026-12-15"), Value::Null);
+    // Due work that waits for the Provider is tried again at the usual retry.
+    assert_eq!(app.state().ai.reflections.retry(), mnemora_ai::Retry::Later);
 
     let made = try_now(&app);
     assert_eq!(made["state"], "idle");
     assert_eq!(made["problem"], Value::Null);
     assert_ne!(get(&app, "day", "2026-12-15"), Value::Null);
+    assert_eq!(app.state().ai.reflections.retry(), mnemora_ai::Retry::No);
 }
 
 #[test]
@@ -516,13 +520,7 @@ fn an_older_period_is_made_on_demand_and_a_period_that_is_not_over_or_is_empty_i
     // "Make again": the second making replaces the first, and still counts as one period.
     app.clock().advance(HOUR);
     assert_eq!(make("2026-11-10").unwrap()["verdict"], "A longer walk.");
-    let page: Value = app
-        .invoke(
-            "ai_reflection_list",
-            json!({ "kind": "day", "offset": 0, "limit": 10 }),
-        )
-        .unwrap();
-    assert_eq!(page["items"].as_array().unwrap().len(), 1);
+    assert_eq!(kept_starts(&app, "day").len(), 1);
 
     assert!(
         make("2026-12-16").unwrap_err()["message"]
@@ -548,11 +546,11 @@ fn an_older_period_is_made_on_demand_and_a_period_that_is_not_over_or_is_empty_i
 fn a_month_reads_its_weeks_and_a_few_figures() {
     let app = app();
     let id = seed_entry(&app, "2026-11-10", "A walk by the canal.");
-    let provider = scripted(vec![Reply::text(&[&reply(
-        "A steady month.",
-        json!([]),
-        &[&id],
-    )])]);
+    // The Week is kept, its Day is not: the Day is made first, then the Month.
+    let provider = scripted(vec![
+        Reply::text(&[&reply("A walk.", json!([]), &[&id])]),
+        Reply::text(&[&reply("A steady month.", json!([]), &[&id])]),
+    ]);
     start(&app, &provider);
     set(&app, false);
     app.with_db(|conn| {
@@ -583,7 +581,8 @@ fn a_month_reads_its_weeks_and_a_few_figures() {
         )
         .unwrap();
     assert_eq!(made["verdict"], "A steady month.");
-    let input = input_of(&provider, 0);
+    assert_eq!(input_of(&provider, 0)["date"], "2026-11-10");
+    let input = input_of(&provider, 1);
     assert_eq!(input["weeks"][0]["verdict"], "A calm week.");
     assert_eq!(input["figures"]["journal"]["total"], 1);
     assert!(input["figures"]["todo"]["counts"].is_object());
@@ -779,18 +778,8 @@ fn a_whole_life_fixture_is_reflected_on_day_by_day_and_week_by_week_without_the_
     app.invoke::<Value>("ai_reflections_try_now", json!({ "local": local }))
         .unwrap();
 
-    let days: Value = app
-        .invoke(
-            "ai_reflection_list",
-            json!({ "kind": "day", "offset": 0, "limit": 50 }),
-        )
-        .unwrap();
-    let starts: Vec<&str> = days["items"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|d| d["start_date"].as_str().unwrap())
-        .collect();
+    let days = kept_starts(&app, "day");
+    let starts: Vec<&str> = days.iter().map(String::as_str).collect();
     // The seven finished Days before Sunday, newest first, none for today.
     assert_eq!(
         starts,
@@ -805,18 +794,8 @@ fn a_whole_life_fixture_is_reflected_on_day_by_day_and_week_by_week_without_the_
         ],
         "every one of the last seven days has something written or done"
     );
-    let weeks: Value = app
-        .invoke(
-            "ai_reflection_list",
-            json!({ "kind": "week", "offset": 0, "limit": 50 }),
-        )
-        .unwrap();
-    let week_starts: Vec<&str> = weeks["items"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|d| d["start_date"].as_str().unwrap())
-        .collect();
+    let weeks = kept_starts(&app, "week");
+    let week_starts: Vec<&str> = weeks.iter().map(String::as_str).collect();
     assert!(week_starts.contains(&"2026-10-12"), "{week_starts:?}");
     assert!(
         !week_starts.contains(&"2026-10-19"),
@@ -841,8 +820,14 @@ fn a_whole_life_fixture_is_reflected_on_day_by_day_and_week_by_week_without_the_
             .any(|i| i.contains("\"first_seen\""))
     );
     // Every Reflection cites only what exists.
-    for day in days["items"].as_array().unwrap() {
-        assert!(!day["sources"].as_array().unwrap().is_empty());
+    for start in &days {
+        let day: Value = app
+            .invoke(
+                "ai_reflection_get",
+                json!({ "kind": "day", "startDate": start }),
+            )
+            .unwrap();
+        assert!(!day["sources"].as_array().unwrap().is_empty(), "{start}");
     }
 }
 

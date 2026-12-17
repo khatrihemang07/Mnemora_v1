@@ -10,7 +10,7 @@
   On the desktop the bar under the title (`TodoBar`: the segments and the "Lists ▾" menu) sits above
   the scroller, so it stays put and can take a dragged Task from anywhere in a long view. A
   vertical wheel only scrolls; a horizontal two-finger trackpad swipe anywhere on the page moves one
-  view along Inbox, Today, Upcoming, All, Done (`trackpad-swipe.ts`, `macNeighbour`), once per swipe.
+  view along Inbox, Today, Upcoming, All, Done (`lib/trackpad-swipe.ts`, `macNeighbour`), once per swipe.
   On a phone this is also where the chrome lives: the View bar (`ViewBar`) at the bottom, just above
   the tab bar (hidden while the keyboard is up or search is open), the Lists sheet behind its ☰, the
   teal + button above it, and scrolling to the top when the Todo tab is tapped again. A sideways
@@ -61,7 +61,7 @@
   import TodoBar from './TodoBar.svelte';
   import TodoSearch from './TodoSearch.svelte';
   import UpcomingPage from './UpcomingPage.svelte';
-  import { createTrackpadSwipe } from './trackpad-swipe';
+  import { createTrackpadSwipe } from '../../lib/trackpad-swipe';
   import ViewBar from './ViewBar.svelte';
   import { macNeighbour } from './view-walk';
   import { addPlaceFor, smartView } from './views';

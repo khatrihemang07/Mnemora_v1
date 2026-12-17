@@ -7,7 +7,7 @@ export const openSheets = $state({ count: 0 });
 /** Whether Todo's + button is on screen on a phone: toasts then sit above it instead of over it. */
 export const phoneFab = $state({ shown: false });
 
-/** Whether Todo's View bar is on screen on a phone: toasts then sit above it as well as the tab bar. */
+/** Whether a page's bottom bar (Todo's View bar, the Reflections kind bar) is on screen on a phone: toasts then sit above it as well as the tab bar. */
 export const phoneViewBar = $state({ shown: false });
 
 /**

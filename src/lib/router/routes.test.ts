@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { activeModuleId, moduleWalk } from '../../shell/phone-tabs';
 import type { ModuleManifest } from './manifest';
 import { buildRoutes, navEntries } from './routes';
 
@@ -33,5 +34,54 @@ describe('navEntries', () => {
       ['home', '/'],
       ['settings', '/settings'],
     ]);
+  });
+});
+
+describe('a Module with more than one nav entry', () => {
+  const ai: ModuleManifest = {
+    ...manifest('ai', 40, ['/ai', '/ai/reflections']),
+    resumeParams: ['conversation'],
+    extraNav: [
+      {
+        id: 'ai-reflections',
+        label: 'Reflections',
+        icon: {} as never,
+        path: '/ai/reflections',
+        order: 35,
+        resumeParams: ['kind', 'date'],
+      },
+    ],
+  };
+  const all = [ai, manifest('todo', 30, ['/todo']), manifest('sync', 90, ['/sync'])];
+
+  it('lists each entry as its own stop, sorted by its own order', () => {
+    expect(navEntries(all).map((e) => [e.id, e.path])).toEqual([
+      ['todo', '/todo'],
+      ['ai-reflections', '/ai/reflections'],
+      ['ai', '/ai'],
+      ['sync', '/sync'],
+    ]);
+  });
+  it('gives an extra entry its own label, icon and resume parameters, and the Module as owner', () => {
+    const [, reflections, primary] = navEntries(all);
+    expect(reflections).toMatchObject({
+      name: 'Reflections',
+      resumeParams: ['kind', 'date'],
+      primary: false,
+      manifest: ai,
+    });
+    expect(primary).toMatchObject({ name: 'ai', resumeParams: ['conversation'], primary: true });
+  });
+  it('walks Reflections right before AI', () => {
+    const ids = navEntries(all).map((e) => e.id);
+    expect(moduleWalk([], ids)).toEqual(['todo', 'ai-reflections', 'ai', 'sync']);
+  });
+  it('keeps the two entries from lighting each other', () => {
+    const entries = navEntries(all);
+    expect(activeModuleId('/ai/reflections', entries)).toBe('ai-reflections');
+    expect(activeModuleId('/ai', entries)).toBe('ai');
+  });
+  it('offers no extra entry when the Module is off', () => {
+    expect(navEntries([manifest('todo', 30, ['/todo'])]).map((e) => e.id)).toEqual(['todo']);
   });
 });

@@ -59,12 +59,19 @@ fn get(app: &TestApp, kind: &str, start: &str) -> Value {
     .unwrap()
 }
 
-fn list(app: &TestApp, kind: &str, offset: u32, limit: u32) -> Value {
-    app.invoke(
-        "ai_reflection_list",
-        json!({ "kind": kind, "offset": offset, "limit": limit }),
-    )
-    .unwrap()
+/// The first days of the kept Reflections of a kind, newest first, read from the table.
+pub(crate) fn kept_starts(app: &TestApp, kind: &str) -> Vec<String> {
+    app.with_db(|conn| {
+        let mut stmt = conn
+            .prepare(
+                "SELECT start_date FROM ai_reflections WHERE kind = ?1 ORDER BY start_date DESC",
+            )
+            .unwrap();
+        stmt.query_map([kind], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    })
 }
 
 fn next(app: &TestApp, today: &str) -> Value {
@@ -116,10 +123,7 @@ fn a_period_has_one_reflection_with_an_id_derived_from_its_kind_and_start() {
     assert_eq!(get(&app, "week", "2026-12-15"), Value::Null);
 
     keep(&app, &day("2026-12-15", 200, "Second thoughts."));
-    assert_eq!(
-        list(&app, "day", 0, 10)["items"].as_array().unwrap().len(),
-        1
-    );
+    assert_eq!(kept_starts(&app, "day").len(), 1);
 }
 
 #[test]
@@ -151,7 +155,7 @@ fn the_reflection_made_last_wins_and_a_tie_goes_the_same_way_on_every_device() {
 }
 
 #[test]
-fn reflections_list_newest_first_by_kind_with_paging() {
+fn reflections_are_kept_by_kind_in_period_order() {
     let app = TestApp::new();
     for (n, date) in ["2026-12-13", "2026-12-15", "2026-12-14", "2026-12-16"]
         .iter()
@@ -164,22 +168,12 @@ fn reflections_list_newest_first_by_kind_with_paging() {
     week.end_date = "2026-12-13".into();
     keep(&app, &week);
 
-    let first = list(&app, "day", 0, 3);
-    let starts = |page: &Value| -> Vec<String> {
-        page["items"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|r| r["start_date"].as_str().unwrap().to_owned())
-            .collect()
-    };
-    assert_eq!(starts(&first), ["2026-12-16", "2026-12-15", "2026-12-14"]);
-    assert_eq!(first["more"], true);
-    let second = list(&app, "day", 3, 3);
-    assert_eq!(starts(&second), ["2026-12-13"]);
-    assert_eq!(second["more"], false);
-    assert_eq!(starts(&list(&app, "week", 0, 10)), ["2026-12-07"]);
-    assert_eq!(list(&app, "month", 0, 10)["items"], json!([]));
+    assert_eq!(
+        kept_starts(&app, "day"),
+        ["2026-12-16", "2026-12-15", "2026-12-14", "2026-12-13"]
+    );
+    assert_eq!(kept_starts(&app, "week"), ["2026-12-07"]);
+    assert!(kept_starts(&app, "month").is_empty());
 }
 
 #[test]
@@ -328,10 +322,7 @@ fn the_same_day_made_on_both_devices_ends_equal_with_the_later_one() {
     assert_eq!(mac, phone);
     assert_eq!(mac["verdict"], "From the phone.");
     assert_eq!(mac["body"], "From the phone. Body.");
-    assert_eq!(
-        list(&c[0], "day", 0, 10)["items"].as_array().unwrap().len(),
-        1
-    );
+    assert_eq!(kept_starts(&c[0], "day").len(), 1);
 
     // Made again on the Mac afterwards: it wins on both.
     c[0].clock().advance(10_000);

@@ -3,11 +3,11 @@
 //! its Due date was pushed later, how long it waited. See `triage` for the rule that keeps a bulk
 //! move out of the pushes.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
-use mnemora_core::activity::advance;
 use mnemora_core::activity::text::{day_text, preview};
 use mnemora_core::activity::tool::weekday_of;
+use mnemora_core::activity::{Activity, advance};
 use mnemora_core::changelog::{self, Record, RecordRef};
 use mnemora_core::digest::{DigestCx, Digester, Period, Section};
 use mnemora_core::error::AppResult;
@@ -444,6 +444,64 @@ impl Digester for TodoDigest {
         let count = |key: &str| body["counts"][key].as_u64().unwrap_or(0);
         count("finished") + count("created_still_open") + count("comments") == 0
             && body["triage"].as_array().is_none_or(Vec::is_empty)
+    }
+
+    fn earliest_day(&self, conn: &Connection, zone: &str) -> AppResult<Option<String>> {
+        let first: Option<i64> = conn.query_row(
+            "SELECT MIN(created_at) FROM todo_tasks WHERE deleted_at IS NULL",
+            [],
+            |r| r.get(0),
+        )?;
+        Ok(first.and_then(|ms| local_time::day(ms, zone)))
+    }
+
+    fn active_days(
+        &self,
+        conn: &Connection,
+        _activity: &Activity,
+        from: &str,
+        to: &str,
+        zone: &str,
+    ) -> AppResult<BTreeSet<String>> {
+        let mut days = BTreeSet::new();
+        let (Some(start), Some(end)) = (
+            local_time::day_start(from, zone),
+            local_time::day_end(to, zone),
+        ) else {
+            return Ok(days);
+        };
+        let mut add = |ms: i64| {
+            if (start..end).contains(&ms)
+                && let Some(day) = local_time::day(ms, zone)
+            {
+                days.insert(day);
+            }
+        };
+        // Finished and created-still-open, as the section counts them.
+        let tasks = load_tasks(conn)?;
+        for task in &tasks {
+            if task.is_open() {
+                add(task.created_at);
+            } else if let Some(closed) = task.closed_at {
+                add(closed);
+            }
+        }
+        // Comments on live Tasks.
+        let mut stmt = conn.prepare(
+            "SELECT c.created_at FROM todo_comments c JOIN todo_tasks t ON t.id = c.task_id
+             WHERE c.deleted_at IS NULL AND t.deleted_at IS NULL
+               AND c.created_at >= ?1 AND c.created_at < ?2",
+        )?;
+        for at in stmt.query_map([start, end], |r| r.get::<_, i64>(0))? {
+            add(at?);
+        }
+        // Triage: a bulk change counts on the day it began.
+        let live: HashSet<&str> = tasks.iter().map(|t| t.id.as_str()).collect();
+        let records = changelog::read_when(conn, Some(&[MODULE_ID]), 0, i64::MAX)?;
+        for bulk in bulk_changes(&due_events(&records, &live)) {
+            add(bulk.at);
+        }
+        Ok(days)
     }
 
     fn section(&self, conn: &Connection, cx: &DigestCx<'_>) -> AppResult<Section> {
@@ -1060,6 +1118,57 @@ mod tests {
             .iter()
             .map(|r| r["title"].as_str().unwrap().to_owned())
             .collect()
+    }
+
+    #[test]
+    fn active_days_are_the_days_whose_digest_is_not_quiet() {
+        let mut conn = migrated();
+        // Created (open) on the 20th; finished on the 22nd; commented on the 24th.
+        let open = task(&mut conn, "Open", None);
+        born(&conn, &open, day("2026-10-20") + 9 * HOUR);
+        let done = task(&mut conn, "Done", None);
+        born(&conn, &done, day("2026-10-01"));
+        complete_task(&mut conn, &done, &long_ago()).unwrap();
+        closed(&conn, &done, day("2026-10-22") + 9 * HOUR);
+        let talked = task(&mut conn, "Talked", None);
+        born(&conn, &talked, day("2026-10-01"));
+        add_comment(&mut conn, &talked, "a word").unwrap();
+        conn.execute(
+            "UPDATE todo_comments SET created_at = ?1",
+            [day("2026-10-24") + 9 * HOUR],
+        )
+        .unwrap();
+        // Three Tasks rolled to the next day on the 26th at noon: a triage line.
+        for name in ["a", "b", "c"] {
+            let id = task(&mut conn, name, Some("2026-10-25"));
+            set_when(&mut conn, &id, Some("2026-10-26"), None, None, &long_ago()).unwrap();
+            let noon = day("2026-10-26") + 12 * HOUR;
+            stamp(
+                &conn,
+                &id,
+                &[day("2026-10-01"), day("2026-10-01") + MIN, noon],
+            );
+            born(&conn, &id, day("2026-10-01"));
+        }
+        let activity = Activity::new(Vec::new());
+        let got = TodoDigest
+            .active_days(&conn, &activity, "2026-10-19", "2026-10-28", "UTC")
+            .unwrap();
+        let expected: BTreeSet<String> =
+            mnemora_core::digest::days_between("2026-10-19", "2026-10-28")
+                .into_iter()
+                .filter(|d| !TodoDigest.is_quiet(&section(&conn, d, d).body))
+                .collect();
+        assert_eq!(
+            expected.iter().map(String::as_str).collect::<Vec<_>>(),
+            ["2026-10-20", "2026-10-22", "2026-10-24", "2026-10-26"],
+            "the reading the answer is checked against"
+        );
+        assert_eq!(got, expected);
+        assert_eq!(
+            TodoDigest.earliest_day(&conn, "UTC").unwrap().as_deref(),
+            Some("2026-10-01")
+        );
     }
 
     #[test]

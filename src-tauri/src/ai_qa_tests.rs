@@ -281,6 +281,7 @@ fn a_copy_of_an_older_database_is_migrated_to_the_current_schema() {
         // is back at its sixth migration.
         conn.execute_batch(
             "DROP TABLE ai_reflections; DROP TABLE ai_next_dismissals; DROP TABLE ai_reflection_reads;
+             DROP TABLE ai_reflection_backlog; DROP TABLE ai_reflection_backlog_state;
              UPDATE _module_migrations SET version = 6 WHERE module = 'ai';",
         )
         .unwrap();

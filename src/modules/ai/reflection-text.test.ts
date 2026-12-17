@@ -7,23 +7,37 @@ import type {
 } from '../../lib/ipc/bindings';
 import {
   askAboutText,
-  emptyDescription,
+  backlogLine,
+  cascadeProgress,
   entryDateOf,
   homeNote,
   olderDayName,
+  quietLine,
   reflectionMarkdown,
   reflectionsBar,
   settingsStatus,
+  smallPrint,
+  soFarLabel,
   updatedLabel,
 } from './reflection-text';
 
 const TODAY = '2026-12-16';
 const at = (iso: string) => new Date(iso).getTime();
-type Common = Pick<ReflectionStatus, 'enabled' | 'problem' | 'last_made'>;
+type Common = Pick<ReflectionStatus, 'enabled' | 'problem' | 'last_made' | 'backlog'>;
 const common = (extra: Partial<Common> = {}): Common => ({
   enabled: true,
   problem: null,
   last_made: { day: null, week: null, month: null },
+  backlog: {
+    waiting: 0,
+    making: 0,
+    failed: 0,
+    paused: false,
+    stopped: null,
+    made: 0,
+    total: 0,
+    current: null,
+  },
   ...extra,
 });
 const idle = (extra: Partial<Common> = {}): ReflectionStatus => ({
@@ -53,7 +67,17 @@ describe('the small print on Home', () => {
   it('says it is reflecting while yesterday’s is not there yet', () => {
     expect(
       homeNote(
-        { ...common(), state: 'making', kind: 'day', start_date: '2026-12-15', done: 0, total: 1 },
+        {
+          ...common(),
+          state: 'making',
+          kind: 'day',
+          start_date: '2026-12-15',
+          done: 0,
+          total: 1,
+          step: 1,
+          of: 1,
+          target: { kind: 'day', start_date: '2026-12-15' },
+        },
         next(false),
         TODAY,
       ),
@@ -66,7 +90,17 @@ describe('the small print on Home', () => {
   it('says nothing while a Week is made behind yesterday’s Next', () => {
     expect(
       homeNote(
-        { ...common(), state: 'making', kind: 'week', start_date: '2026-12-07', done: 8, total: 9 },
+        {
+          ...common(),
+          state: 'making',
+          kind: 'week',
+          start_date: '2026-12-07',
+          done: 8,
+          total: 9,
+          step: 1,
+          of: 1,
+          target: { kind: 'week', start_date: '2026-12-07' },
+        },
         next(true),
         TODAY,
       ),
@@ -76,14 +110,34 @@ describe('the small print on Home', () => {
   it('says Reflections are being made, with the count, while an older Day is made and yesterday’s Next is not there', () => {
     expect(
       homeNote(
-        { ...common(), state: 'making', kind: 'day', start_date: '2026-12-10', done: 2, total: 9 },
+        {
+          ...common(),
+          state: 'making',
+          kind: 'day',
+          start_date: '2026-12-10',
+          done: 2,
+          total: 9,
+          step: 1,
+          of: 1,
+          target: { kind: 'day', start_date: '2026-12-10' },
+        },
         next(false),
         TODAY,
       ),
     ).toEqual({ kind: 'making', text: 'Making your Reflections · 3 of 9' });
     expect(
       homeNote(
-        { ...common(), state: 'making', kind: 'day', start_date: '2026-12-10', done: 2, total: 9 },
+        {
+          ...common(),
+          state: 'making',
+          kind: 'day',
+          start_date: '2026-12-10',
+          done: 2,
+          total: 9,
+          step: 1,
+          of: 1,
+          target: { kind: 'day', start_date: '2026-12-10' },
+        },
         null,
         TODAY,
       )?.text,
@@ -147,7 +201,17 @@ describe('the status line in AI Settings', () => {
   it('says what is happening before what was made', () => {
     expect(
       settingsStatus(
-        { ...common(), state: 'making', kind: 'day', start_date: '2026-12-15', done: 0, total: 1 },
+        {
+          ...common(),
+          state: 'making',
+          kind: 'day',
+          start_date: '2026-12-15',
+          done: 0,
+          total: 1,
+          step: 1,
+          of: 1,
+          target: { kind: 'day', start_date: '2026-12-15' },
+        },
         now,
         '24h',
       ),
@@ -253,6 +317,9 @@ describe('the status bar on the Reflections tab', () => {
     start_date: '2026-12-10',
     done: 2,
     total: 9,
+    step: 1,
+    of: 1,
+    target: { kind: 'day', start_date: '2026-12-10' },
   };
 
   it('names the period being made and how far the round has got', () => {
@@ -272,6 +339,23 @@ describe('the status bar on the Reflections tab', () => {
     });
   });
 
+  it('says nothing of the wait when the Backlog line already says it', () => {
+    const waiting = { ...common(), state: 'waiting' as const, provider_name: 'Local AI Wrapper' };
+    const withBacklog = {
+      ...waiting,
+      backlog: { ...waiting.backlog, waiting: 3, total: 3 },
+    };
+    expect(reflectionsBar(withBacklog)).toBeNull();
+    // A paused Backlog does not say it, so the page still does.
+    expect(
+      reflectionsBar({ ...withBacklog, backlog: { ...withBacklog.backlog, paused: true } }),
+    ).toEqual({
+      kind: 'waiting',
+      text: 'Waiting for Local AI Wrapper',
+      provider: 'Local AI Wrapper',
+    });
+  });
+
   it('shows the problem when stuck, and nothing when idle or off', () => {
     expect(reflectionsBar(idle({ problem: 'The key was rejected.' }))).toEqual({
       kind: 'problem',
@@ -283,20 +367,151 @@ describe('the status bar on the Reflections tab', () => {
   });
 });
 
-describe('the empty Reflections tab', () => {
-  it('does not promise a first Reflection after tomorrow while they are being made', () => {
-    const making: ReflectionStatus = {
-      ...common(),
-      state: 'making',
-      kind: 'day',
-      start_date: '2026-12-10',
-      done: 0,
-      total: 3,
-    };
-    expect(emptyDescription(making)).toMatch(/being made/);
-    expect(emptyDescription(idle({ problem: 'x' }))).toMatch(/being made|above/);
-    expect(emptyDescription(idle())).toMatch(/after the next day ends/);
-    expect(emptyDescription(idle({ enabled: false }))).toMatch(/Turn them on/);
-    expect(emptyDescription(null)).toMatch(/Turn them on/);
+describe('the Backlog line', () => {
+  const backlog = (extra: Partial<ReflectionStatus['backlog']> = {}) => ({
+    ...common().backlog,
+    ...extra,
+  });
+
+  it('says nothing when there is nothing queued', () => {
+    expect(backlogLine(backlog(), null)).toBeNull();
+  });
+
+  it('counts the one being made, with its period and Pause', () => {
+    expect(
+      backlogLine(
+        backlog({
+          making: 1,
+          waiting: 31,
+          made: 3,
+          total: 36,
+          current: { kind: 'month', start_date: '2026-11-01' },
+        }),
+        null,
+      ),
+    ).toEqual({
+      text: 'Making 4 of 36 · November 2026',
+      short: 'Making 4 of 36 · November 2026',
+      action: 'pause',
+      busy: true,
+    });
+  });
+
+  it('says it is paused with what waits, and offers Resume', () => {
+    expect(backlogLine(backlog({ paused: true, waiting: 32, made: 4, total: 36 }), null)).toEqual({
+      text: 'Backlog paused · 32 waiting',
+      short: 'Backlog paused · 32 waiting',
+      action: 'resume',
+      busy: false,
+    });
+  });
+
+  it('gives the reason it stopped, and Try again', () => {
+    expect(
+      backlogLine(
+        backlog({
+          stopped: 'The Provider is out of quota.',
+          failed: 1,
+          waiting: 26,
+          made: 9,
+          total: 36,
+        }),
+        null,
+      ),
+    ).toEqual({
+      text: 'Made 9 of 36 · stopped: The Provider is out of quota.',
+      short: 'Stopped after 9 of 36',
+      action: 'retry',
+      busy: false,
+    });
+  });
+
+  it('a pause outranks nothing: paused with nothing waiting shows nothing', () => {
+    expect(backlogLine(backlog({ paused: true }), null)).toBeNull();
+  });
+
+  it('waits for an unreachable Provider: no spinner, it goes on by itself', () => {
+    expect(backlogLine(backlog({ waiting: 1, made: 0, total: 1 }), 'Local AI Wrapper')).toEqual({
+      text: 'Backlog waiting for Local AI Wrapper · 1 waiting',
+      short: 'Waiting for Local AI Wrapper · 1',
+      action: 'pause',
+      busy: false,
+      waitsForProvider: true,
+    });
+  });
+
+  it('a stop for a reason that will not mend itself outranks waiting; a pause too', () => {
+    expect(backlogLine(backlog({ stopped: 'Bad key.', waiting: 1, total: 1 }), 'X')?.action).toBe(
+      'retry',
+    );
+    expect(backlogLine(backlog({ paused: true, waiting: 1, total: 1 }), 'X')?.action).toBe(
+      'resume',
+    );
+  });
+});
+
+describe('the cascade progress', () => {
+  const making = (step: number, of: number, kind: 'day' | 'week' = 'day'): ReflectionStatus => ({
+    ...common(),
+    state: 'making',
+    kind,
+    start_date: '2026-12-10',
+    done: 0,
+    total: of,
+    step,
+    of,
+    target: { kind: 'week', start_date: '2026-12-07' },
+  });
+
+  it('names the step for the period asked for', () => {
+    expect(cascadeProgress(making(3, 7), 'week', '2026-12-07')).toBe('Making Day 3 of 7…');
+    expect(cascadeProgress(making(2, 5, 'week'), 'week', '2026-12-07')).toBe('Making Week 2 of 5…');
+  });
+
+  it('says nothing for another period, for a lone period, or when idle', () => {
+    expect(cascadeProgress(making(3, 7), 'week', '2026-12-14')).toBeNull();
+    expect(cascadeProgress(making(1, 1), 'week', '2026-12-07')).toBeNull();
+    expect(cascadeProgress(idle(), 'week', '2026-12-07')).toBeNull();
+    expect(cascadeProgress(null, 'week', '2026-12-07')).toBeNull();
+  });
+});
+
+describe('the lines of the page', () => {
+  it('So far says when it was read', () => {
+    const when = new Date(2026, 11, 17, 14, 20).getTime();
+    expect(soFarLabel(when, '24h')).toBe('So far · as of 14:20');
+    expect(soFarLabel(when, '12h')).toBe('So far · as of 2:20 PM');
+  });
+
+  it('a quiet period says so by its kind', () => {
+    expect(quietLine('day')).toBe('Nothing was written or done in this Day.');
+    expect(quietLine('month')).toBe('Nothing was written or done in this Month.');
+  });
+});
+
+describe('smallPrint', () => {
+  it('joins what is there with spaces around every dot', () => {
+    expect(
+      smallPrint({
+        working: 'Reflecting again…',
+        when: 'So far · as of 13:54',
+        model: 'claude-haiku',
+        provider: 'Local AI Wrapper',
+      }),
+    ).toBe('Reflecting again… · So far · as of 13:54 · claude-haiku · Local AI Wrapper');
+  });
+
+  it('leaves out what is none', () => {
+    expect(
+      smallPrint({
+        working: null,
+        when: null,
+        model: 'claude-haiku',
+        provider: 'Local AI Wrapper',
+      }),
+    ).toBe('claude-haiku · Local AI Wrapper');
+    expect(smallPrint({ working: null, when: 'Updated Thu', model: 'm', provider: 'p' })).toBe(
+      'Updated Thu · m · p',
+    );
   });
 });

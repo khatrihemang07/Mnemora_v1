@@ -2,6 +2,7 @@
 
 use rusqlite_migration::{M, Migrations};
 
+#[allow(clippy::too_many_lines)] // the append-only list of migrations
 pub fn all() -> Migrations<'static> {
     Migrations::new(vec![
         M::up(
@@ -117,6 +118,27 @@ pub fn all() -> Migrations<'static> {
                  read_seq INTEGER NOT NULL,
                  PRIMARY KEY(kind, start_date)
              ) STRICT;",
+        ),
+        // The Backlog of older Reflections to make (ADR 0027): per device and never synced, like
+        // the marks above, so it has no change-log row and no sync entity. One row per period
+        // queued (done is removal); the single settings row holds whether the person paused it and
+        // why it stopped by itself.
+        M::up(
+            "CREATE TABLE ai_reflection_backlog(
+                 kind TEXT NOT NULL CHECK(kind IN ('day', 'week', 'month')),
+                 start_date TEXT NOT NULL,
+                 end_date TEXT NOT NULL,
+                 state TEXT NOT NULL CHECK(state IN ('waiting', 'making', 'failed')),
+                 reason TEXT,
+                 added_at INTEGER NOT NULL,
+                 PRIMARY KEY(kind, start_date)
+             ) STRICT;
+             CREATE TABLE ai_reflection_backlog_state(
+                 id INTEGER PRIMARY KEY NOT NULL CHECK(id = 1),
+                 paused INTEGER NOT NULL,
+                 stopped TEXT
+             ) STRICT;
+             INSERT INTO ai_reflection_backlog_state(id, paused, stopped) VALUES(1, 0, NULL);",
         ),
     ])
 }

@@ -8,7 +8,7 @@
   import { commands, events } from '../../lib/ipc/bindings';
   import { queryClient } from '../../lib/ipc/query-client';
   import { unwrap } from '../../lib/ipc/unwrap';
-  import { aiKeys } from './queries';
+  import { applyReflectionsEvent } from './reflections-events';
   import { useLocalContext } from './reflections-local.svelte';
 
   const local = useLocalContext();
@@ -25,18 +25,22 @@
   onMount(() => {
     let stop: (() => void) | undefined;
     let disposed = false;
+    // Back in front (the phone resumed the app): wake the loop, so a Backlog left waiting for a
+    // Provider the suspension cut off goes on at once instead of at the next retry.
+    const shown = () => {
+      if (document.visibilityState !== 'visible') return;
+      void unwrap(commands.aiReflectionsStart(local.context())).catch(() => {});
+    };
+    document.addEventListener('visibilitychange', shown);
     void events.aiReflectionsEvent
-      .listen(({ payload }) => {
-        queryClient.setQueryData(aiKeys.reflectionStatus, payload.status);
-        // A made Reflection changes lists, periods and Next; a status change alone only the status.
-        if (payload.made !== null) void queryClient.invalidateQueries({ queryKey: aiKeys.reflections });
-      })
+      .listen(({ payload }) => applyReflectionsEvent(queryClient, payload))
       .then((unlisten) => {
         if (disposed) unlisten();
         else stop = unlisten;
       });
     return () => {
       disposed = true;
+      document.removeEventListener('visibilitychange', shown);
       stop?.();
     };
   });

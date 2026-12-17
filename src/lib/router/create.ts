@@ -44,7 +44,17 @@ export function createAppRouter(manifests: ModuleManifest[]) {
   // router reads it: `<Router>` starts its own navigation to the address it finds on mount, and a
   // `router.navigate` racing it aborts that one and then awaits itself ("Chaining cycle").
   const landed = redirectedPath(`${window.location.pathname}${window.location.search}`);
-  if (landed) window.history.replaceState(window.history.state, '', landed);
+  if (landed) {
+    const state = window.history.state;
+    // The library read its query from the address when it loaded: the old one. A page that mounts
+    // before its first navigation settles would read that, so bring it to the new address too.
+    const target = new URLSearchParams(splitPath(landed).search);
+    for (const key of [...searchParams.keys()]) {
+      if (!target.has(key)) searchParams.delete(key, undefined, { replace: true });
+    }
+    for (const [key, value] of target) searchParams.set(key, value, { replace: true });
+    window.history.replaceState(state, '', landed);
+  }
   return {
     // A path may carry a query (`/todo?task=‹id›`). Landing on the page already open with a query
     // swaps the history entry instead of adding one, so Back does not walk through a no-op.

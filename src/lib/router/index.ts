@@ -5,6 +5,7 @@ export { dynamicActions } from './dynamic-actions.svelte';
 export type {
   BareKey,
   DeviceSwitch,
+  ExtraNavEntry,
   HomeCardLoader,
   HomeCardProps,
   ModuleAction,

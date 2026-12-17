@@ -88,28 +88,6 @@ pub fn get(
     .transpose()
 }
 
-/// Up to `limit` Reflections of a kind, newest period first, after skipping `offset`.
-pub fn list(
-    conn: &Connection,
-    kind: ReflectionKind,
-    offset: usize,
-    limit: usize,
-) -> AppResult<Vec<Reflection>> {
-    let mut stmt = conn.prepare(&format!(
-        "SELECT {COLUMNS} FROM ai_reflections WHERE kind = ?1
-         ORDER BY start_date DESC LIMIT ?2 OFFSET ?3"
-    ))?;
-    let rows = stmt.query_map(
-        rusqlite::params![
-            kind.as_str(),
-            i64::try_from(limit).unwrap_or(i64::MAX),
-            i64::try_from(offset).unwrap_or(i64::MAX)
-        ],
-        raw,
-    )?;
-    rows.map(|row| view(row?)).collect()
-}
-
 /// The Reflections of a kind whose period starts from `from` to `to`, oldest first.
 pub fn between(
     conn: &Connection,

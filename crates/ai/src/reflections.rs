@@ -9,9 +9,7 @@ use mnemora_core::local_time::{is_day, previous_day};
 use crate::error::AiError;
 use crate::reflections_store as store;
 use crate::title::collapse;
-use crate::types::{
-    NewReflection, NextItem, NextKind, Reflection, ReflectionKind, ReflectionNext, ReflectionPage,
-};
+use crate::types::{NewReflection, NextItem, NextKind, Reflection, ReflectionKind, ReflectionNext};
 
 /// Longest verdict, in characters.
 pub const VERDICT_CHARS: usize = 400;
@@ -23,8 +21,6 @@ pub const NEXT_MAX: usize = 30;
 pub const NEXT_LINE_CHARS: usize = 300;
 /// Most Sources a Reflection keeps.
 pub const SOURCES_MAX: usize = 200;
-/// The most Reflections a page holds.
-pub const PAGE_MAX: u32 = 100;
 /// Characters of a line that count when an item with no source is keyed.
 const KEY_LINE_CHARS: usize = 120;
 
@@ -144,20 +140,6 @@ pub fn get(
     start_date: &str,
 ) -> AppResult<Option<Reflection>> {
     store::get(conn, kind, start_date)
-}
-
-/// One page of the Reflections of a kind, newest period first.
-pub fn list(
-    conn: &rusqlite::Connection,
-    kind: ReflectionKind,
-    offset: u32,
-    limit: u32,
-) -> AppResult<ReflectionPage> {
-    let limit = limit.clamp(1, PAGE_MAX) as usize;
-    let mut items = store::list(conn, kind, offset as usize, limit + 1)?;
-    let more = items.len() > limit;
-    items.truncate(limit);
-    Ok(ReflectionPage { items, more })
 }
 
 /// The newest Day Reflection that starts before `date`.

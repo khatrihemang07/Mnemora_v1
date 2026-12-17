@@ -261,6 +261,14 @@ _Avoid_: Citation, reference
 The AI's kept account of one finished Day, Week or Month: how it went, judged mainly from what was written and what was finished, with what slipped and the threads that keep coming back. A Day is finished at 01:00 the next morning. It is made by itself as soon as it can be, and rewritten when something dated in its period changes later. It reads what the Journal and Tasks are now; Activity only tells it how they got there.
 _Avoid_: Summary, recap, report, digest
 
+**So far**:
+The AI's passing account of the Day, Week or Month still under way, made when the person asks. It is not kept or synced and has no Next; asking again makes a fresh one.
+_Avoid_: Draft, preview, live Reflection
+
+**Backlog**:
+Older periods the person asked to have Reflections made for. They are made one at a time, after what is due, and wait on this device until they are made or cleared. When the Provider cannot be reached the Backlog waits for it and goes on by itself; it stops, asking to be tried again, only when something will not mend by waiting.
+_Avoid_: Queue, backfill, catch-up
+
 **Next**:
 The closing part of a Reflection that looks forward: Intentions still open, Slipping Tasks and what is due, and what understanding the period suggests: a thread to move on, a note on how the person is, a question they raised, a win to keep going. An item can be dismissed. The Next of yesterday's Reflection is what the person sees first the following day.
 _Avoid_: Brief, plan, agenda

@@ -15,7 +15,7 @@
 
   const enabled = useEnabledModules();
   const entries = $derived(navEntries(enabled.list));
-  const nameOf = (id: string) => entries.find((e) => e.id === id)?.manifest.name ?? id;
+  const nameOf = (id: string) => entries.find((e) => e.id === id)?.name ?? id;
   const tabs = $derived(
     ((d.get('core.phone_tabs') as string[]) ?? []).filter((id) => entries.some((e) => e.id === id)),
   );
@@ -54,7 +54,7 @@
           {#each unused as e (e.id)}
             <li>
               <Button size="sm" disabled={tabs.length >= MAX_TABS} onclick={() => setTabs(toggleTab(tabs, e.id))}>
-                + {e.manifest.name}
+                + {e.name}
               </Button>
             </li>
           {/each}

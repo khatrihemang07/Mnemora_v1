@@ -13,6 +13,7 @@ import { modules } from '../../shell/registry';
 import { nextLink } from './next-items';
 import { aiKeys, reflectionOptions } from './queries';
 import { entryDateOf } from './reflection-text';
+import { refreshReflections } from './reflections-events';
 
 /**
  * Opens what a Next item is about. An Entry's Page comes from the Sources of the Reflection the item
@@ -41,7 +42,7 @@ export async function openNextItem(
 export async function dismissNextItem(item: NextItem, today: string): Promise<void> {
   const key = item.key;
   if (!key) return;
-  const refresh = () => queryClient.invalidateQueries({ queryKey: aiKeys.reflections });
+  const refresh = () => refreshReflections(queryClient);
   try {
     await unwrap(commands.aiNextDismiss(key, today));
   } catch (failure) {
@@ -63,7 +64,7 @@ export async function tryReflectionsNow(context: LocalContext): Promise<void> {
   try {
     const result = await unwrap(commands.aiReflectionsTryNow(context));
     queryClient.setQueryData(aiKeys.reflectionStatus, result);
-    void queryClient.invalidateQueries({ queryKey: aiKeys.reflections });
+    void refreshReflections(queryClient);
   } catch (failure) {
     notifyError(failure instanceof Error ? failure.message : 'Could not try now.');
   }

@@ -49,6 +49,15 @@ pub struct Period {
     pub end: String,
 }
 
+impl From<&Period> for crate::types::PeriodRef {
+    fn from(period: &Period) -> Self {
+        Self {
+            kind: period.kind,
+            start_date: period.start.clone(),
+        }
+    }
+}
+
 fn date(day: &str) -> Option<Date> {
     day.parse().ok()
 }

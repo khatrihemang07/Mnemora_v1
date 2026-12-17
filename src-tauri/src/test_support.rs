@@ -40,8 +40,9 @@ use crate::{
     ActivityChangedEvent, AiChangedEvent, AiReflectionsEvent, AiRunEvent, JournalChangedEvent,
     JournalEntryDeletedEvent, LinkOpenedEvent, SettingsChangedEvent, SyncConflictsEvent,
     SyncLogEvent, SyncNewConflictsEvent, SyncPairingEvent, SyncPeersEvent, TodoChangedEvent,
-    TodoListsMergedEvent, TodoTaskDeletedEvent, activity, ai, ai_reflections, commands, editing,
-    journal, links, modules, settings_store, sync, sync_conflicts, todo,
+    TodoListsMergedEvent, TodoTaskDeletedEvent, activity, ai, ai_reflections,
+    ai_reflections_manual, ai_reflections_page, commands, editing, journal, links, modules,
+    settings_store, sync, sync_conflicts, todo,
 };
 
 /// The wall clock a [`TestApp`] stamps its change-log records with: the system clock plus a

@@ -8,7 +8,8 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
 use mnemora_ai::{
-    Calendar, Failed, LocalContext, Made, Period, Prepared, Reflection, ReflectionKind, WeekStart,
+    BacklogStatus, Calendar, Failed, LocalContext, Made, Period, PeriodRef, ReflectionKind, Retry,
+    WeekStart,
 };
 use mnemora_core::activity::Activity;
 use mnemora_core::db::physical_now;
@@ -16,7 +17,7 @@ use mnemora_core::digest::Digester;
 use mnemora_core::error::{AppError, ErrorCode};
 use mnemora_core::module::Module;
 use mnemora_core::tool::is_enabled;
-use mnemora_harness::{Failure, Provider};
+use mnemora_harness::Provider;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::{AppHandle, Manager, Runtime, State};
@@ -24,17 +25,6 @@ use tauri_specta::Event;
 
 use crate::AiReflectionsEvent;
 use crate::state::{AppState, lock};
-
-/// How long the loop waits before trying again after a Provider or Model could not be used.
-#[cfg(not(test))]
-const RETRY: Duration = Duration::from_secs(15 * 60);
-/// The longest the loop sleeps: it looks again at least this often, so a changed clock or zone
-/// is noticed.
-#[cfg(not(test))]
-const LONGEST_SLEEP: Duration = Duration::from_secs(6 * 60 * 60);
-/// A moment past the cut-over, so the clock has certainly passed it when the loop wakes.
-#[cfg(not(test))]
-const SLACK: Duration = Duration::from_secs(5);
 
 /// What the loop is doing.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -52,6 +42,13 @@ pub enum ReflectionState {
         done: u32,
         /// Periods of this round: those done plus those still due, this one included.
         total: u32,
+        /// Which of the periods being made for the target this is (a Week asked for makes its
+        /// missing Days first: "Day 3 of 7"). 1 when the period stands alone.
+        step: u32,
+        /// How many periods are being made for the target, the target itself included.
+        of: u32,
+        /// The period that was asked for, which `kind` and `start_date` are a part of (or are).
+        target: PeriodRef,
     },
     /// The Provider could not be reached; the loop tries again in a while.
     Waiting {
@@ -86,6 +83,8 @@ pub struct ReflectionStatus {
     pub problem: Option<String>,
     /// When each kind was last made.
     pub last_made: LastMade,
+    /// The Backlog of older periods.
+    pub backlog: BacklogStatus,
 }
 
 /// The Provider and Model that make Reflections, as they are now.
@@ -137,14 +136,20 @@ pub struct ReflectionRuntime {
     woken: Mutex<bool>,
     wake: Condvar,
     /// Periods a Run is making now, by hand or by the loop.
-    making: Mutex<HashSet<Period>>,
+    pub(crate) making: Mutex<HashSet<Period>>,
+    /// What a Reflection asked for by hand is doing, while the loop is idle.
+    pub(crate) manual: Mutex<Option<ReflectionState>>,
 }
 
 #[derive(Default)]
 struct Memo {
     state: Option<ReflectionState>,
     problem: Option<String>,
-    retry: bool,
+    retry: Retry,
+    /// This round left the Backlog waiting for a Provider that could not be reached.
+    backlog_waiting: bool,
+    /// Backlog periods made in this run.
+    backlog_made: u32,
 }
 
 impl ReflectionRuntime {
@@ -157,6 +162,7 @@ impl ReflectionRuntime {
             woken: Mutex::new(false),
             wake: Condvar::new(),
             making: Mutex::new(HashSet::new()),
+            manual: Mutex::new(None),
         }
     }
 
@@ -168,12 +174,23 @@ impl ReflectionRuntime {
         lock(&self.memo).state = Some(state);
     }
 
+    /// When the loop would try again after the last round.
+    #[cfg(test)]
+    pub(crate) fn retry(&self) -> Retry {
+        lock(&self.memo).retry
+    }
+
+    /// The Backlog was emptied by the person: the next run counts from nothing.
+    pub(crate) fn forget_backlog_run(&self) {
+        lock(&self.memo).backlog_made = 0;
+    }
+
     fn set_problem(&self, problem: Option<String>) {
         lock(&self.memo).problem = problem;
     }
 
     /// Wakes the loop now.
-    fn nudge(&self) {
+    pub(crate) fn nudge(&self) {
         *lock(&self.woken) = true;
         self.wake.notify_all();
     }
@@ -194,15 +211,15 @@ impl ReflectionRuntime {
 }
 
 /// Reflections on this device as they stand: the switch, and the Provider and Model that make them.
-struct Effective {
-    enabled: bool,
+pub(crate) struct Effective {
+    pub(crate) enabled: bool,
     /// The Provider id and Model: the ones chosen, else the ones used last. None when neither.
-    pair: Option<(String, String)>,
+    pub(crate) pair: Option<(String, String)>,
     /// No Provider and Model were chosen, so the ones used last are followed.
-    follows_last_used: bool,
+    pub(crate) follows_last_used: bool,
 }
 
-fn effective(state: &AppState) -> Result<Effective, AppError> {
+pub(crate) fn effective(state: &AppState) -> Result<Effective, AppError> {
     let chosen = state.device.get().reflections;
     let pair = match (chosen.provider_id.clone(), chosen.model.clone()) {
         (Some(provider), Some(model)) => Some((provider, model)),
@@ -234,7 +251,7 @@ pub(crate) fn digesters_of(
 }
 
 /// Whether the AI Module is on for this device: nothing is made while it is off.
-fn ai_is_on(state: &AppState) -> Result<bool, AppError> {
+pub(crate) fn ai_is_on(state: &AppState) -> Result<bool, AppError> {
     let conn = lock(&state.db);
     let disabled = crate::ai::preference_list(&conn, "disabled_modules")?;
     let opted_in = crate::ai::preference_list(&conn, "enabled_optional_modules")?;
@@ -244,7 +261,7 @@ fn ai_is_on(state: &AppState) -> Result<bool, AppError> {
         .any(|m| m.id() == mnemora_ai::MODULE_ID && is_enabled(m.as_ref(), &disabled, &opted_in)))
 }
 
-fn calendar(now: i64, local: &LocalContext) -> Calendar {
+pub(crate) fn calendar(now: i64, local: &LocalContext) -> Calendar {
     Calendar {
         now,
         zone: local.time_zone.clone(),
@@ -256,16 +273,23 @@ fn calendar(now: i64, local: &LocalContext) -> Calendar {
 fn status_of(state: &AppState) -> Result<ReflectionStatus, AppError> {
     let enabled = effective(state)?.enabled;
     let [day, week, month] = mnemora_ai::reflections_last_made(&lock(&state.db))?;
+    let backlog = mnemora_ai::backlog_list(&lock(&state.db))?;
+    let manual = lock(&state.ai.reflections.manual).clone();
     let memo = lock(&state.ai.reflections.memo);
+    let doing = match memo.state.clone() {
+        Some(ReflectionState::Idle) | None => manual.unwrap_or(ReflectionState::Idle),
+        Some(busy) => busy,
+    };
     Ok(ReflectionStatus {
         enabled,
-        state: memo.state.clone().unwrap_or(ReflectionState::Idle),
+        state: doing,
         problem: memo.problem.clone(),
         last_made: LastMade { day, week, month },
+        backlog: mnemora_ai::backlog_status(&backlog, memo.backlog_made),
     })
 }
 
-fn announce<R: Runtime>(app: &AppHandle<R>, made: Option<ReflectionMade>) {
+pub(crate) fn announce<R: Runtime>(app: &AppHandle<R>, made: Option<ReflectionMade>) {
     let state = app.state::<AppState>();
     match status_of(&state) {
         Ok(status) => {
@@ -278,57 +302,32 @@ fn announce<R: Runtime>(app: &AppHandle<R>, made: Option<ReflectionMade>) {
     }
 }
 
-/// How a failed Step reads to the person, and whether the Provider was out of reach.
-fn unreachable(failure: Failure) -> bool {
-    matches!(
-        failure,
-        Failure::Unreachable | Failure::Offline | Failure::Timeout | Failure::NoProvider
-    )
-}
-
-/// What a failed Step means for the rest of the round: the Provider is out of reach, the Model or
-/// key is no good for any period, or only this period failed.
-enum Trouble {
-    Waiting,
-    Everything(&'static str),
-    ThisPeriod(&'static str),
-}
-
-fn trouble(failure: Failure) -> Trouble {
-    if unreachable(failure) {
-        Trouble::Waiting
-    } else if matches!(
-        failure,
-        Failure::KeyRejected
-            | Failure::ModelUnavailable
-            | Failure::ModelCannotUseTools
-            | Failure::RateLimited
-            | Failure::Interrupted
-    ) {
-        Trouble::Everything(mnemora_ai::failure_message(failure))
-    } else {
-        Trouble::ThisPeriod(mnemora_ai::failure_message(failure))
-    }
-}
-
-const BAD_REPLY: &str = "The Model's reply could not be used for a Reflection.";
+pub(crate) const BAD_REPLY: &str = "The Model's reply could not be used for a Reflection.";
 
 /// Keeps a made Reflection and says whether it replaced one.
 fn keep(state: &AppState, new: &mnemora_ai::NewReflection) -> Result<bool, AppError> {
     let conn = lock(&state.db);
     let existed = mnemora_ai::get_reflection(&conn, new.kind, &new.start_date)?.is_some();
     mnemora_ai::upsert_reflection(&conn, new, new.made_at)?;
+    // Made by whatever way: it is no longer waiting in the Backlog.
+    mnemora_ai::backlog_remove(
+        &conn,
+        &PeriodRef {
+            kind: new.kind,
+            start_date: new.start_date.clone(),
+        },
+    )?;
     Ok(existed)
 }
 
 /// Marks `period` as being made, or none when a Run is already making it.
-struct Making<'a> {
+pub(crate) struct Making<'a> {
     set: &'a Mutex<HashSet<Period>>,
     period: Period,
 }
 
 impl<'a> Making<'a> {
-    fn claim(set: &'a Mutex<HashSet<Period>>, period: &Period) -> Option<Self> {
+    pub(crate) fn claim(set: &'a Mutex<HashSet<Period>>, period: &Period) -> Option<Self> {
         lock(set).insert(period.clone()).then(|| Self {
             set,
             period: period.clone(),
@@ -355,30 +354,59 @@ pub(crate) fn tick<R: Runtime>(app: &AppHandle<R>) {
         return;
     };
     runtime.set_problem(None);
+    lock(&runtime.memo).backlog_waiting = false;
     let round = round(app, &state, &local);
+    // Waiting for the Provider with a Backlog behind it, whichever step met the missing Provider
+    // first (due work goes first, so the Backlog step may never have run).
+    let backlog_behind = matches!(round, Err(Some(ReflectionState::Waiting { .. })))
+        && mnemora_ai::backlog_list(&lock(&state.db))
+            .is_ok_and(|b| !b.paused && b.stopped.is_none() && b.waiting > 0);
     {
         let mut memo = lock(&runtime.memo);
+        memo.backlog_waiting |= backlog_behind;
         memo.state = Some(match &round {
             Err(Some(waiting)) => waiting.clone(),
             _ => ReflectionState::Idle,
         });
         // A round that could not use the Provider or the Model is tried again in a while.
-        memo.retry = round.is_err() || memo.problem.is_some();
+        memo.retry = if round.is_err() && memo.backlog_waiting {
+            Retry::BacklogWaiting
+        } else if round.is_err() || memo.problem.is_some() {
+            Retry::Later
+        } else {
+            Retry::No
+        };
     }
     announce(app, None);
 }
 
+/// What a round has to make with: the Provider, the Modules that are on, and the Activity.
+pub(crate) struct Tools {
+    pub(crate) provider: Arc<dyn Provider>,
+    pub(crate) provider_name: String,
+    pub(crate) digesters: Vec<Box<dyn Digester>>,
+    pub(crate) activity: Activity,
+}
+
+/// What one step of a round did.
+enum Step {
+    /// Made, passed over or removed something: look again.
+    Did,
+    /// Nothing left to do of this kind.
+    Nothing,
+}
+
 /// One round. `Err` carries the Waiting state when the Provider was out of reach, or none when
-/// something else (already in the status as the problem) needs a later try.
+/// something else (already in the status as the problem) needs a later try. What is due comes
+/// first, every time round; the Backlog is made while nothing is due.
 fn round<R: Runtime>(
     app: &AppHandle<R>,
     state: &AppState,
     local: &LocalContext,
 ) -> Result<(), Option<ReflectionState>> {
     let runtime = &state.ai.reflections;
-    let problem = |text: &str| runtime.set_problem(Some(text.to_owned()));
     let fail = |text: &str| {
-        problem(text);
+        runtime.set_problem(Some(text.to_owned()));
         Err(None)
     };
     let Ok(Effective { enabled, pair, .. }) = effective(state) else {
@@ -403,64 +431,306 @@ fn round<R: Runtime>(
             Err(_) => return Ok(()),
         }
     };
+    let tools = Tools {
+        provider,
+        provider_name: prepared.choice.provider_name.clone(),
+        digesters,
+        activity,
+    };
+    // A closed app may have left a period "being made".
+    if let Err(error) = mnemora_ai::backlog_recover(&lock(&state.db)) {
+        tracing::warn!(%error, "could not read the Backlog");
+    }
     let mut skip: HashSet<Period> = HashSet::new();
+    let mut tried: HashSet<Period> = HashSet::new();
     loop {
-        let now = physical_now(&lock(&state.db));
-        let cal = calendar(now, local);
-        let due = mnemora_ai::reflections_due(&lock(&state.db), &digesters, &activity, &cal, &skip);
-        let due = due.unwrap_or_default();
-        let due_count = due.len();
-        let Some(period) = due.into_iter().next() else {
-            return Ok(());
-        };
-        let Some(_claim) = Making::claim(&runtime.making, &period) else {
-            skip.insert(period);
-            continue;
-        };
-        let done = u32::try_from(skip.len()).unwrap_or(u32::MAX);
-        runtime.set_state(ReflectionState::Making {
-            kind: period.kind,
-            start_date: period.start.clone(),
-            done,
-            total: done.saturating_add(u32::try_from(due_count).unwrap_or(u32::MAX)),
-        });
-        announce(app, None);
-        match make_one(state, &provider, &digesters, &activity, &period, &cal) {
-            Ok(Some(made)) => {
-                runtime.set_problem(None);
-                // Never twice in a round, whatever the log says about it now.
-                skip.insert(period);
-                announce(app, Some(made));
-            }
-            Ok(None) => {
-                skip.insert(period);
-            }
-            Err(Failed::Provider(failure)) => match trouble(failure) {
-                Trouble::Waiting => {
-                    return Err(Some(ReflectionState::Waiting {
-                        provider_name: prepared.choice.provider_name.clone(),
-                    }));
-                }
-                Trouble::Everything(text) => return fail(text),
-                Trouble::ThisPeriod(text) => {
-                    problem(text);
-                    skip.insert(period);
-                }
-            },
-            Err(Failed::Invalid(_)) => {
-                problem(BAD_REPLY);
-                skip.insert(period);
-            }
-            Err(Failed::Internal(error)) => {
-                tracing::warn!(%error, "a Reflection could not be made");
-                skip.insert(period);
-            }
+        match due_step(app, state, local, &tools, &mut skip)? {
+            Step::Did => continue,
+            Step::Nothing => {}
+        }
+        match backlog_step(app, state, local, &tools, &mut tried)? {
+            Step::Did => {}
+            Step::Nothing => return Ok(()),
         }
     }
 }
 
+/// Makes the oldest Reflection that is due.
+fn due_step<R: Runtime>(
+    app: &AppHandle<R>,
+    state: &AppState,
+    local: &LocalContext,
+    tools: &Tools,
+    skip: &mut HashSet<Period>,
+) -> Result<Step, Option<ReflectionState>> {
+    let runtime = &state.ai.reflections;
+    let problem = |text: &str| runtime.set_problem(Some(text.to_owned()));
+    let now = physical_now(&lock(&state.db));
+    let cal = calendar(now, local);
+    let due = mnemora_ai::reflections_due(
+        &lock(&state.db),
+        &tools.digesters,
+        &tools.activity,
+        &cal,
+        skip,
+    );
+    let due = due.unwrap_or_default();
+    let due_count = due.len();
+    let Some(period) = due.into_iter().next() else {
+        return Ok(Step::Nothing);
+    };
+    let Some(_claim) = Making::claim(&runtime.making, &period) else {
+        skip.insert(period);
+        return Ok(Step::Did);
+    };
+    let done = u32::try_from(skip.len()).unwrap_or(u32::MAX);
+    runtime.set_state(ReflectionState::Making {
+        kind: period.kind,
+        start_date: period.start.clone(),
+        done,
+        total: done.saturating_add(u32::try_from(due_count).unwrap_or(u32::MAX)),
+        step: 1,
+        of: 1,
+        target: PeriodRef::from(&period),
+    });
+    announce(app, None);
+    match make_one(
+        state,
+        &tools.provider,
+        &tools.digesters,
+        &tools.activity,
+        &period,
+        &cal,
+    ) {
+        Ok(Some(made)) => {
+            runtime.set_problem(None);
+            // Never twice in a round, whatever the log says about it now.
+            skip.insert(period);
+            announce(app, Some(made));
+        }
+        Ok(None) => {
+            skip.insert(period);
+        }
+        Err(Failed::Provider(failure)) => match mnemora_ai::trouble(failure) {
+            mnemora_ai::Trouble::Waiting => {
+                return Err(Some(ReflectionState::Waiting {
+                    provider_name: tools.provider_name.clone(),
+                }));
+            }
+            mnemora_ai::Trouble::Everything(text) => {
+                problem(text);
+                return Err(None);
+            }
+            mnemora_ai::Trouble::ThisPeriod(text) => {
+                problem(text);
+                skip.insert(period);
+            }
+        },
+        Err(Failed::Invalid(_)) => {
+            problem(BAD_REPLY);
+            skip.insert(period);
+        }
+        Err(Failed::Internal(error)) => {
+            tracing::warn!(%error, "a Reflection could not be made");
+            skip.insert(period);
+        }
+    }
+    Ok(Step::Did)
+}
+
+/// Makes the oldest period waiting in the Backlog, with its missing parts. A Provider out of reach
+/// leaves it waiting (the round ends Waiting and is tried again); a Provider or Model that is no
+/// good stops the Backlog with the reason (what was made stays); a period that gave nothing to say
+/// is removed quietly.
+fn backlog_step<R: Runtime>(
+    app: &AppHandle<R>,
+    state: &AppState,
+    local: &LocalContext,
+    tools: &Tools,
+    tried: &mut HashSet<Period>,
+) -> Result<Step, Option<ReflectionState>> {
+    let runtime = &state.ai.reflections;
+    let item = {
+        let conn = lock(&state.db);
+        if !mnemora_ai::backlog_may_run(&conn).unwrap_or(false) {
+            return Ok(Step::Nothing);
+        }
+        let next = mnemora_ai::backlog_next(&conn, &|p| tried.contains(p));
+        if let Ok(Some(item)) = next {
+            item
+        } else {
+            if mnemora_ai::backlog_list(&conn).is_ok_and(|b| b.items.is_empty()) {
+                lock(&runtime.memo).backlog_made = 0;
+            }
+            return Ok(Step::Nothing);
+        }
+    };
+    let finish = |item: &Period| {
+        if let Err(error) = mnemora_ai::backlog_remove(&lock(&state.db), &PeriodRef::from(item)) {
+            tracing::warn!(%error, "could not update the Backlog");
+        }
+        lock(&runtime.memo).backlog_made += 1;
+    };
+    let fail = |item: &Period, reason: &str| fail_backlog_period(state, item, reason);
+    let now = physical_now(&lock(&state.db));
+    let cal = calendar(now, local);
+    // Made already, by a Week or Month that made its parts, or by hand.
+    let kept = mnemora_ai::get_reflection(&lock(&state.db), item.kind, &item.start);
+    if kept.is_ok_and(|k| k.is_some()) {
+        finish(&item);
+        return Ok(Step::Did);
+    }
+    let Some(_claim) = Making::claim(&runtime.making, &item) else {
+        tried.insert(item);
+        return Ok(Step::Did);
+    };
+    let _ = mnemora_ai::backlog_mark(
+        &lock(&state.db),
+        &PeriodRef::from(&item),
+        mnemora_ai::BacklogState::Making,
+        None,
+    );
+    let report = |part: &Period, step: u32, of: u32| {
+        let (made, total) = {
+            let conn = lock(&state.db);
+            let left = mnemora_ai::backlog_list(&conn).map_or(0, |b| b.items.len());
+            let made = lock(&runtime.memo).backlog_made;
+            (made, mnemora_ai::run_total(made, left))
+        };
+        runtime.set_state(ReflectionState::Making {
+            kind: part.kind,
+            start_date: part.start.clone(),
+            done: made,
+            total,
+            step,
+            of,
+            target: PeriodRef::from(&item),
+        });
+        announce(app, None);
+    };
+    let result = make_cascade(app, state, tools, &item, &cal, &report);
+    runtime.set_state(ReflectionState::Idle);
+    match result {
+        Ok(_) => finish(&item),
+        Err(Failed::Provider(failure)) if mnemora_ai::provider_unreachable(failure) => {
+            lock(&runtime.memo).backlog_waiting = true;
+            return Err(Some(wait_for_provider(app, state, tools, &item)));
+        }
+        Err(Failed::Provider(failure)) => {
+            let text = mnemora_ai::failure_message(failure);
+            fail(&item, text);
+            if !matches!(
+                mnemora_ai::trouble(failure),
+                mnemora_ai::Trouble::ThisPeriod(_)
+            ) {
+                // The Provider or the Model is no good for any period: stop, keep the rest.
+                if let Err(error) = mnemora_ai::backlog_stop(&lock(&state.db), text) {
+                    tracing::warn!(%error, "could not update the Backlog");
+                }
+            }
+            tried.insert(item);
+        }
+        Err(Failed::Invalid(_)) => {
+            fail(&item, BAD_REPLY);
+            tried.insert(item);
+        }
+        Err(Failed::Internal(error)) => {
+            tracing::warn!(%error, "a Reflection could not be made");
+            fail(&item, "Something went wrong making this Reflection.");
+            tried.insert(item);
+        }
+    }
+    announce(app, None);
+    Ok(Step::Did)
+}
+
+/// Marks a Backlog period failed, with the reason the person will read.
+fn fail_backlog_period(state: &AppState, item: &Period, reason: &str) {
+    let marked = mnemora_ai::backlog_mark(
+        &lock(&state.db),
+        &PeriodRef::from(item),
+        mnemora_ai::BacklogState::Failed,
+        Some(reason),
+    );
+    if let Err(error) = marked {
+        tracing::warn!(%error, "could not update the Backlog");
+    }
+}
+
+/// The Provider could not be reached while making a Backlog period: not a failure. The period
+/// waits as it was, and the round ends Waiting for the Provider.
+fn wait_for_provider<R: Runtime>(
+    app: &AppHandle<R>,
+    state: &AppState,
+    tools: &Tools,
+    item: &Period,
+) -> ReflectionState {
+    let marked = mnemora_ai::backlog_mark(
+        &lock(&state.db),
+        &PeriodRef::from(item),
+        mnemora_ai::BacklogState::Waiting,
+        None,
+    );
+    if let Err(error) = marked {
+        tracing::warn!(%error, "could not update the Backlog");
+    }
+    announce(app, None);
+    ReflectionState::Waiting {
+        provider_name: tools.provider_name.clone(),
+    }
+}
+
+/// Makes `target` with the missing parts it is made from first (a Week's Days, a Month's Weeks and
+/// their Days), oldest first, each kept as a Reflection of its own. `report` hears which period is
+/// being made, and which step of how many. None when nothing happened in the target.
+pub(crate) fn make_cascade<R: Runtime>(
+    app: &AppHandle<R>,
+    state: &AppState,
+    tools: &Tools,
+    target: &Period,
+    cal: &Calendar,
+    report: &dyn Fn(&Period, u32, u32),
+) -> Result<Option<ReflectionMade>, Failed> {
+    let steps = mnemora_ai::cascade_plan(
+        &lock(&state.db),
+        &tools.digesters,
+        &tools.activity,
+        target,
+        cal,
+    )?;
+    let of = u32::try_from(steps.len()).unwrap_or(u32::MAX);
+    let mut out = None;
+    for (at, step) in steps.iter().enumerate() {
+        let is_target = step == target;
+        // A part the loop or another request is making now is left to them.
+        let claim = (!is_target)
+            .then(|| Making::claim(&state.ai.reflections.making, step))
+            .flatten();
+        if !is_target && claim.is_none() {
+            continue;
+        }
+        report(step, u32::try_from(at + 1).unwrap_or(u32::MAX), of);
+        let made = make_one(
+            state,
+            &tools.provider,
+            &tools.digesters,
+            &tools.activity,
+            step,
+            cal,
+        )?;
+        drop(claim);
+        if let Some(made) = made {
+            announce(app, Some(made.clone()));
+            if is_target {
+                out = Some(made);
+            }
+        }
+    }
+    Ok(out)
+}
+
 /// Makes and keeps one Reflection. None when nothing happened in the period.
-fn make_one(
+pub(crate) fn make_one(
     state: &AppState,
     provider: &Arc<dyn Provider>,
     digesters: &[Box<dyn Digester>],
@@ -506,18 +776,12 @@ fn next_sleep(state: &AppState) -> Duration {
     let until_cut_over = runtime.local().and_then(|local| {
         let now = physical_now(&lock(&state.db));
         let next = mnemora_ai::next_finish(now, &local.time_zone)?;
-        u64::try_from(next - now)
-            .ok()
-            .map(|ms| Duration::from_millis(ms) + SLACK)
+        mnemora_ai::cut_over_wait(now, next)
     });
-    let mut wait = until_cut_over.unwrap_or(LONGEST_SLEEP).min(LONGEST_SLEEP);
-    if retry {
-        wait = wait.min(RETRY);
-    }
-    wait
+    mnemora_ai::sleep_for(until_cut_over, retry)
 }
 
-fn remember_local(state: &AppState, local: &LocalContext) -> Result<(), AppError> {
+pub(crate) fn remember_local(state: &AppState, local: &LocalContext) -> Result<(), AppError> {
     mnemora_ai::validate_local(local)?;
     *lock(&state.ai.reflections.local) = Some(local.clone());
     Ok(())
@@ -587,7 +851,7 @@ pub fn ai_reflections_settings_get(
     settings_of(&state)
 }
 
-fn settings_of(state: &AppState) -> Result<ReflectionSettings, AppError> {
+pub(crate) fn settings_of(state: &AppState) -> Result<ReflectionSettings, AppError> {
     let Effective {
         enabled,
         pair,
@@ -651,93 +915,4 @@ pub fn ai_reflections_settings_set<R: Runtime>(
     }
     announce(&app, None);
     settings_of(&state)
-}
-
-/// Makes the Reflection of one period now, or makes it again ("Make again"); also used when the
-/// page opens a period that has none. The period must be over, and something must have been
-/// written or done in it. Returns the Reflection that is kept.
-#[tauri::command]
-#[specta::specta]
-pub async fn ai_reflection_make<R: Runtime>(
-    app: AppHandle<R>,
-    kind: ReflectionKind,
-    start_date: String,
-    local: LocalContext,
-) -> Result<Reflection, AppError> {
-    mnemora_ai::validate_local(&local)?;
-    let worker = app.clone();
-    tauri::async_runtime::spawn_blocking(move || make_by_hand(&worker, kind, &start_date, &local))
-        .await
-        .map_err(|e| {
-            AppError::new(ErrorCode::Internal, "The Reflection stopped.").with_details(e)
-        })?
-}
-
-/// Whether a period is over, by the one rule: a Day is over at 01:00 the next morning, a Week or
-/// Month with its last Day. The page asks this instead of working it out from the date.
-#[tauri::command]
-#[specta::specta]
-pub fn ai_reflection_finished(
-    state: State<'_, AppState>,
-    kind: ReflectionKind,
-    start_date: String,
-    local: LocalContext,
-) -> Result<bool, AppError> {
-    mnemora_ai::validate_local(&local)?;
-    let cal = calendar(physical_now(&lock(&state.db)), &local);
-    let period = Period::starting(kind, &start_date, cal.week_start)
-        .ok_or_else(|| refuse("That is not where a Day, Week or Month starts."))?;
-    Ok(period.is_finished(cal.now, &cal.zone))
-}
-
-fn refuse(message: &str) -> AppError {
-    AppError::new(ErrorCode::Validation, message)
-}
-
-fn make_by_hand<R: Runtime>(
-    app: &AppHandle<R>,
-    kind: ReflectionKind,
-    start_date: &str,
-    local: &LocalContext,
-) -> Result<Reflection, AppError> {
-    let state = app.state::<AppState>();
-    if !ai_is_on(&state)? {
-        return Err(refuse("Turn on the AI Module to make a Reflection."));
-    }
-    let cal = calendar(physical_now(&lock(&state.db)), local);
-    let period = Period::starting(kind, start_date, cal.week_start)
-        .ok_or_else(|| refuse("That is not where a Day, Week or Month starts."))?;
-    if !period.is_finished(cal.now, &cal.zone) {
-        return Err(refuse("That period is not over yet."));
-    }
-    let pair = effective(&state)?.pair;
-    let (provider_id, model) =
-        pair.ok_or_else(|| refuse("Pick a Provider and Model for Reflections first."))?;
-    let prepared: Prepared =
-        mnemora_ai::prepare_run(&lock(&state.db), state.ai.keys(), &provider_id, &model)?;
-    let provider = state.ai.provider_for(&prepared);
-    let digesters = digesters_of(&lock(&state.db), &state.modules)?;
-    if digesters.is_empty() {
-        return Err(refuse("Turn on the Journal or Todo to make a Reflection."));
-    }
-    let activity = crate::activity::engine(&state.modules);
-    let claim = Making::claim(&state.ai.reflections.making, &period)
-        .ok_or_else(|| refuse("This Reflection is being made already."))?;
-    announce(app, None);
-    let made = make_one(&state, &provider, &digesters, &activity, &period, &cal);
-    drop(claim);
-    match made {
-        Ok(Some(made)) => {
-            announce(app, Some(made));
-            mnemora_ai::get_reflection(&lock(&state.db), kind, start_date)?
-                .ok_or_else(|| AppError::new(ErrorCode::Internal, "The Reflection was not kept."))
-        }
-        Ok(None) => Err(refuse("Nothing was written or done in this period.")),
-        Err(Failed::Provider(failure)) => Err(AppError::new(
-            ErrorCode::Internal,
-            mnemora_ai::failure_message(failure),
-        )),
-        Err(Failed::Invalid(_)) => Err(AppError::new(ErrorCode::Internal, BAD_REPLY)),
-        Err(Failed::Internal(error)) => Err(error),
-    }
 }

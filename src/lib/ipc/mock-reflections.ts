@@ -13,13 +13,27 @@
  *   the Reflections tab's "Making the Reflection for … · 2 of 5"). `making(true, 4)` makes the Day 4 days
  *   back instead (Home's "Making your Reflections · 2 of 5"). `making(false)` finishes it.
  * - `enabled(false)`: Reflections off (Home's Next card is hidden).
- * - A period more than 60 days back has nothing in it: making it is refused, as Rust refuses a quiet one.
+ * - A period with no record day in it (all of it more than 60 days back, say) is refused, as Rust refuses a quiet one: the same rule the picker marks by, so a Month that straddles the edge can be made.
+ * - Record days: within the last 60 days a Day has records unless its date is a multiple of 4 (and
+ *   every Day that is kept has). A Week or Month has records when any of its Days has. The earliest
+ *   record day is the first such Day.
+ * - The Week before last is stale ("Records changed since this was made"); `stale(kind, start, on)`
+ *   flags or clears another. Making a period again clears it.
+ * - Making a Week or Month makes its missing finished Days (and Weeks) first, one step each ("Day 3
+ *   of 7"); `soFar` is never kept. The Backlog is made oldest first while it is not paused;
+ *   `failBacklogAfter(n)` makes it stop with a Provider reason after `n` periods; `settle()` waits for
+ *   it (tests).
  */
 import type {
   AiReflectionsEvent,
   AppError,
+  Backlog,
+  BacklogItem,
+  BacklogStatus,
   NextItem,
+  PeriodRef,
   Reflection,
+  ReflectionDates,
   ReflectionKind,
   ReflectionSettings,
   ReflectionStatus,
@@ -115,14 +129,70 @@ export function createReflectionsMock({
   let enabled = true;
   let chosen: { provider_id: string; model: string } | null = null;
   let waiting = false;
-  let making: { kind: ReflectionKind; start_date: string; done: number; total: number } | null =
-    null;
+  let making: {
+    kind: ReflectionKind;
+    start_date: string;
+    done: number;
+    total: number;
+    step: number;
+    of: number;
+    target: PeriodRef;
+  } | null = null;
+  /** Kept Reflections whose records changed after they were made. */
+  const staleIds = new Set<string>();
+  let backlog: BacklogItem[] = [];
+  let backlogPaused = false;
+  let backlogStopped: string | null = null;
+  let backlogMade = 0;
+  let failBacklogAfter: number | null = null;
+  let pumping: Promise<void> | null = null;
   const lastMade: ReflectionStatus['last_made'] = { day: null, week: null, month: null };
 
   const today = () => dayString(new Date(now()));
 
+  const rank = (kind: ReflectionKind) => (kind === 'day' ? 0 : kind === 'week' ? 1 : 2);
+  const sortBacklog = () =>
+    backlog.sort(
+      (a, b) =>
+        a.end_date.localeCompare(b.end_date) ||
+        rank(a.kind) - rank(b.kind) ||
+        a.start_date.localeCompare(b.start_date),
+    );
+
+  function backlogView(): Backlog {
+    const count = (state: BacklogItem['state']) => backlog.filter((i) => i.state === state).length;
+    return {
+      items: backlog.map((i) => ({ ...i })),
+      waiting: count('waiting'),
+      making: count('making'),
+      failed: count('failed'),
+      paused: backlogPaused,
+      stopped: backlogStopped,
+    };
+  }
+
+  function backlogStatus(): BacklogStatus {
+    const view = backlogView();
+    const current = backlog.find((i) => i.state === 'making');
+    return {
+      waiting: view.waiting,
+      making: view.making,
+      failed: view.failed,
+      paused: view.paused,
+      stopped: view.stopped,
+      made: backlogMade,
+      total: backlogMade + backlog.length,
+      current: current ? { kind: current.kind, start_date: current.start_date } : null,
+    };
+  }
+
   function statusView(): ReflectionStatus {
-    const base = { enabled, problem: null, last_made: { ...lastMade } };
+    const base = {
+      enabled,
+      problem: null,
+      last_made: { ...lastMade },
+      backlog: backlogStatus(),
+    };
     if (making) return { ...base, state: 'making', ...making };
     if (waiting) return { ...base, state: 'waiting', provider_name: PROVIDER };
     return { ...base, state: 'idle' };
@@ -239,6 +309,61 @@ export function createReflectionsMock({
     again.first_made_at = again.first_made_at ?? again.made_at;
   }
 
+  // The Week before last has had records change since it was made.
+  staleIds.add(idOf('week', addDays(thisWeek, -14)));
+
+  const monthStartOf = (date: string) => `${date.slice(0, 7)}-01`;
+  const daysBack = (day: string) =>
+    Math.round((parseDay(today()).getTime() - parseDay(day).getTime()) / DAY_MS);
+  /** Whether a Day has something to read (a Day whose digest is not quiet). */
+  const hasRecords = (day: string) => {
+    const back = daysBack(day);
+    if (back < 0 || back > 60) return false;
+    return store.has(idOf('day', day)) || parseDay(day).getDate() % 4 !== 0;
+  };
+  const periodHasRecords = (kind: ReflectionKind, start: string) => {
+    for (let day = start; day <= endOf(kind, start); day = addDays(day, 1)) {
+      if (hasRecords(day)) return true;
+    }
+    return false;
+  };
+  const earliestDay = (): string | null => {
+    for (let back = 60; back >= 0; back--) {
+      const day = addDays(today(), -back);
+      if (hasRecords(day)) return day;
+    }
+    return null;
+  };
+
+  /** The periods making `kind` `start` makes, in order: missing finished parts, then itself. */
+  function plan(kind: ReflectionKind, start: string): { kind: ReflectionKind; start: string }[] {
+    const finished = (k: ReflectionKind, s: string) => finishedAt(k, s) <= now();
+    const missing = (k: ReflectionKind, s: string) => !store.has(idOf(k, s));
+    const daysOf = (weekFirst: string) => {
+      const out: { kind: ReflectionKind; start: string }[] = [];
+      for (let n = 0; n < 7; n++) {
+        const day = addDays(weekFirst, n);
+        if (hasRecords(day) && finished('day', day) && missing('day', day)) {
+          out.push({ kind: 'day', start: day });
+        }
+      }
+      return out;
+    };
+    const out: { kind: ReflectionKind; start: string }[] = [];
+    if (kind === 'week') out.push(...daysOf(start));
+    if (kind === 'month') {
+      const last = endOf('month', start);
+      for (let week = weekStartOf(addDays(start, -6)); week <= last; week = addDays(week, 7)) {
+        const owner = monthStartOf(addDays(week, 3));
+        if (owner !== start || !periodHasRecords('week', week) || !finished('week', week)) continue;
+        out.push(...daysOf(week));
+        if (missing('week', week)) out.push({ kind: 'week', start: week });
+      }
+    }
+    out.push({ kind, start });
+    return out;
+  }
+
   function settingsView(): ReflectionSettings {
     const list = providers();
     const found = chosen ? list.find((p) => p.id === chosen?.provider_id) : list[0];
@@ -268,31 +393,133 @@ export function createReflectionsMock({
     };
   }
 
-  async function makeNow(
-    kind: ReflectionKind,
-    start: string,
-    todayDate: string,
-  ): Promise<Reflection> {
+  const pause = () => new Promise((resolve) => setTimeout(resolve, pauseMs));
+
+  /** Makes each period of `steps` in turn, showing "step of n" for `target`. */
+  async function makeSteps(
+    steps: { kind: ReflectionKind; start: string }[],
+    target: PeriodRef,
+    keepTarget: boolean,
+  ): Promise<Reflection | null> {
+    let last: Reflection | null = null;
+    for (const [n, step] of steps.entries()) {
+      making = {
+        kind: step.kind,
+        start_date: step.start,
+        done: 0,
+        total: 1,
+        step: n + 1,
+        of: steps.length,
+        target,
+      };
+      announce();
+      await pause();
+      const isTarget = n === steps.length - 1;
+      if (isTarget && !keepTarget) {
+        // Nothing is kept for the target: the status goes back to idle, as Rust's final announce does.
+        making = null;
+        announce();
+        break;
+      }
+      const before = store.get(idOf(step.kind, step.start));
+      const at = now();
+      last = make(step.kind, step.start, at, before?.first_made_at);
+      store.set(last.id, last);
+      staleIds.delete(last.id);
+      backlog = backlog.filter((i) => !(i.kind === step.kind && i.start_date === step.start));
+      lastMade[step.kind] = Math.max(lastMade[step.kind] ?? 0, at);
+      making = null;
+      announce({ kind: step.kind, start_date: step.start, updated: before !== undefined });
+    }
+    making = null;
+    return last;
+  }
+
+  async function makeNow(kind: ReflectionKind, start: string): Promise<Reflection> {
     if (finishedAt(kind, start) > now()) {
       throw aiError('validation', 'That period is not over yet.');
     }
-    if (parseDay(todayDate).getTime() - parseDay(start).getTime() > 60 * DAY_MS) {
+    if (!periodHasRecords(kind, start)) {
       throw aiError(
         'validation',
         'Nothing was written or done in that period, so there is nothing to reflect on.',
       );
     }
-    making = { kind, start_date: start, done: 0, total: 1 };
-    announce();
-    await new Promise((resolve) => setTimeout(resolve, pauseMs));
-    const before = store.get(idOf(kind, start));
-    const at = now();
-    const made = make(kind, start, at, before?.first_made_at);
-    store.set(made.id, made);
-    lastMade[kind] = Math.max(lastMade[kind] ?? 0, at);
-    making = null;
-    announce({ kind, start_date: start, updated: before !== undefined });
+    const made = await makeSteps(plan(kind, start), { kind, start_date: start }, true);
+    if (!made) throw aiError('validation', 'Nothing was written or done in this period.');
     return made;
+  }
+
+  /** A period that is not over, as of now: the finished parts are made and kept, the answer is not. */
+  async function soFar(
+    kind: ReflectionKind,
+    start: string,
+    todayDate: string,
+  ): Promise<Reflection> {
+    if (finishedAt(kind, start) <= now()) {
+      throw aiError('validation', 'That period is over; make its Reflection instead.');
+    }
+    if (start > todayDate) throw aiError('validation', 'That period has not started yet.');
+    const steps = plan(kind, start);
+    await makeSteps(steps, { kind, start_date: start }, false);
+    const at = now();
+    return {
+      ...make(kind, start, at),
+      verdict: 'So far, a steady period with one thing still open.',
+      next: [],
+    };
+  }
+
+  /** Makes the Backlog oldest first until it is empty, paused or stopped. */
+  function pump() {
+    if (pumping || !enabled) return;
+    const run = (async () => {
+      try {
+        while (!backlogPaused && backlogStopped === null) {
+          sortBacklog();
+          const item = backlog.find((i) => i.state === 'waiting');
+          if (!item) {
+            if (backlog.length === 0) backlogMade = 0;
+            break;
+          }
+          item.state = 'making';
+          announce();
+          if (failBacklogAfter !== null && backlogMade >= failBacklogAfter) {
+            failBacklogAfter = null;
+            item.state = 'failed';
+            item.reason = 'The AI service rejected the key.';
+            backlogStopped = 'The AI service rejected the key.';
+            announce();
+            break;
+          }
+          const target = { kind: item.kind, start_date: item.start_date };
+          if (
+            !periodHasRecords(item.kind, item.start_date) ||
+            store.has(idOf(item.kind, item.start_date))
+          ) {
+            // Quiet or made already: removed silently.
+            await pause();
+            backlog = backlog.filter((i) => i !== item);
+          } else {
+            await makeSteps(plan(item.kind, item.start_date), target, true);
+            backlog = backlog.filter((i) => i !== item);
+          }
+          backlogMade += 1;
+          announce();
+        }
+      } finally {
+        making = null;
+      }
+    })();
+    pumping = run;
+    void run.then(() => {
+      if (pumping === run) pumping = null;
+      announce();
+      // Something was added to the Backlog while it was finishing.
+      if (!backlogPaused && backlogStopped === null && backlog.some((i) => i.state === 'waiting')) {
+        pump();
+      }
+    });
   }
 
   return {
@@ -303,10 +530,32 @@ export function createReflectionsMock({
         announce();
       },
       making: (on: boolean, daysAgo = 1) => {
+        const start = addDays(today(), -daysAgo);
         making = on
-          ? { kind: 'day' as const, start_date: addDays(today(), -daysAgo), done: 1, total: 5 }
+          ? {
+              kind: 'day' as const,
+              start_date: start,
+              done: 1,
+              total: 5,
+              step: 1,
+              of: 1,
+              target: { kind: 'day' as const, start_date: start },
+            }
           : null;
         announce();
+      },
+      /** Flags (or clears) a kept Reflection as stale. */
+      stale: (kind: ReflectionKind, start: string, on = true) => {
+        if (on) staleIds.add(idOf(kind, start));
+        else staleIds.delete(idOf(kind, start));
+      },
+      /** The Backlog stops with a Provider reason once this many periods were made. */
+      failBacklogAfter: (n: number | null) => {
+        failBacklogAfter = n;
+      },
+      /** Waits until the Backlog has stopped making (for tests). */
+      settle: async () => {
+        while (pumping) await pumping;
       },
       enabled: (on: boolean) => {
         enabled = on;
@@ -315,6 +564,7 @@ export function createReflectionsMock({
       /** For tests: replaces what is kept with Day Reflections that have these Next items. */
       keepOnly: (days: { start: string; next: Omit<NextItem, 'key'>[] }[]) => {
         store.clear();
+        staleIds.clear();
         dismissed.clear();
         for (const [n, day] of days.entries()) {
           store.set(idOf('day', day.start), {
@@ -328,15 +578,6 @@ export function createReflectionsMock({
       cmd.startsWith('ai_reflection') || cmd === 'ai_next_dismiss' || cmd === 'ai_next_undismiss',
     handle(cmd: string, args: Record<string, unknown>): unknown {
       switch (cmd) {
-        case 'ai_reflection_list': {
-          const kind = args.kind as ReflectionKind;
-          const all = [...store.values()]
-            .filter((r) => r.kind === kind)
-            .sort((a, b) => (a.start_date < b.start_date ? 1 : -1));
-          const offset = Number(args.offset ?? 0);
-          const limit = Number(args.limit ?? 20);
-          return { items: all.slice(offset, offset + limit), more: all.length > offset + limit };
-        }
         case 'ai_reflection_get':
           return store.get(idOf(args.kind as ReflectionKind, String(args.startDate))) ?? null;
         case 'ai_reflection_next':
@@ -373,10 +614,93 @@ export function createReflectionsMock({
           announce();
           return settingsView();
         }
-        case 'ai_reflection_make': {
-          const local = args.local as { today: string };
-          return makeNow(args.kind as ReflectionKind, String(args.startDate), local.today);
+        case 'ai_reflection_dates': {
+          const from = String(args.from);
+          const to = String(args.to);
+          const reachFrom = [weekStartOf(from), monthStartOf(from)].sort()[0] ?? from;
+          const reachTo = [endOf('week', weekStartOf(to)), endOf('month', monthStartOf(to))]
+            .sort()
+            .at(-1) as string;
+          const days: string[] = [];
+          const weeks = new Set<string>();
+          const months = new Set<string>();
+          for (let day = reachFrom; day <= reachTo; day = addDays(day, 1)) {
+            if (!hasRecords(day)) continue;
+            if (day >= from && day <= to) days.push(day);
+            const week = weekStartOf(day);
+            if (week <= to && endOf('week', week) >= from) weeks.add(week);
+            const month = monthStartOf(day);
+            if (month <= to && endOf('month', month) >= from) months.add(month);
+          }
+          const kept = [...store.values()]
+            .filter((r) => r.start_date <= to && r.end_date >= from)
+            .sort((a, b) => a.start_date.localeCompare(b.start_date));
+          const refs = (list: Reflection[]) =>
+            list.map((r) => ({ kind: r.kind, start_date: r.start_date }));
+          const dates: ReflectionDates = {
+            earliest: earliestDay(),
+            days,
+            weeks: [...weeks].sort(),
+            months: [...months].sort(),
+            kept: refs(kept),
+            stale: refs(kept.filter((r) => staleIds.has(r.id))),
+          };
+          return dates;
         }
+        case 'ai_reflection_is_stale': {
+          const id = idOf(args.kind as ReflectionKind, String(args.startDate));
+          return store.has(id) && staleIds.has(id);
+        }
+        case 'ai_reflection_so_far': {
+          const local = args.local as { today: string };
+          return soFar(args.kind as ReflectionKind, String(args.startDate), local.today);
+        }
+        case 'ai_reflection_backlog_list':
+          return backlogView();
+        case 'ai_reflection_backlog_add': {
+          for (const p of args.periods as PeriodRef[]) {
+            const listed = backlog.some((i) => i.kind === p.kind && i.start_date === p.start_date);
+            if (listed || store.has(idOf(p.kind, p.start_date))) continue;
+            backlog.push({
+              kind: p.kind,
+              start_date: p.start_date,
+              end_date: endOf(p.kind, p.start_date),
+              state: 'waiting',
+              reason: null,
+            });
+          }
+          sortBacklog();
+          announce();
+          pump();
+          return backlogView();
+        }
+        case 'ai_reflection_backlog_remove':
+          backlog = backlog.filter(
+            (i) => !(i.kind === args.kind && i.start_date === String(args.startDate)),
+          );
+          announce();
+          return backlogView();
+        case 'ai_reflection_backlog_clear':
+          backlog = [];
+          backlogMade = 0;
+          backlogStopped = null;
+          announce();
+          return backlogView();
+        case 'ai_reflection_backlog_pause':
+          backlogPaused = true;
+          announce();
+          return backlogView();
+        case 'ai_reflection_backlog_resume':
+          backlogPaused = false;
+          backlogStopped = null;
+          for (const item of backlog) {
+            if (item.state !== 'waiting') Object.assign(item, { state: 'waiting', reason: null });
+          }
+          announce();
+          pump();
+          return backlogView();
+        case 'ai_reflection_make':
+          return makeNow(args.kind as ReflectionKind, String(args.startDate));
         default:
           return undefined;
       }

@@ -66,7 +66,7 @@
     const id = moduleId;
     const [pathname, search] = [router.pathname, router.search];
     untrack(() =>
-      moduleMemory.record(id, pathname, search, modules.find((m) => m.id === id)?.resumeParams ?? []),
+      moduleMemory.record(id, pathname, search, navEntries(enabled.list).find((e) => e.id === id)?.resumeParams ?? []),
     );
   });
   const scrollStore = {

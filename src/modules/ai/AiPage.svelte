@@ -20,7 +20,6 @@
   import { IpcError, unwrap } from '../../lib/ipc/unwrap';
   import { usePageSlot } from '../../lib/router';
   import { urlParam } from '../../lib/router/url-param';
-  import { reflectionsSettingsPath } from './links';
   import { readCore } from '../../lib/settings/core';
   import { appInfoQuery, settingsQuery } from '../../lib/settings/queries';
   import { viewport } from '../../lib/viewport.svelte';
@@ -34,7 +33,6 @@
   import PageHeader from '../../lib/ui/PageHeader.svelte';
   import Popover from '../../lib/ui/Popover.svelte';
   import Sheet from '../../lib/ui/Sheet.svelte';
-  import Tabs from '../../lib/ui/Tabs.svelte';
   import { notifyError, notifyUndo } from '../../lib/ui/toast';
   import { moduleContext } from '../../shell/module-context';
   import ActionMenu from './ActionMenu.svelte';
@@ -54,10 +52,6 @@
   import { localContext } from './local-context';
   import ProviderSheet from './ProviderSheet.svelte';
   import QueuedNotes from './QueuedNotes.svelte';
-  import ReflectionList from './ReflectionList.svelte';
-  import { paramsToClear } from './leave-params';
-  import { parseReflectionId, reflectionId } from './reflection-period';
-  import ReflectionView from './ReflectionView.svelte';
   import { aiKeys, conversationOptions, providersOptions, savedOptions, usageOptions } from './queries';
   import { recalledText } from './queue-state';
   import { answeringIn, bannerRuns, failedIn, lastQuestionId, type LiveRun } from './run-state';
@@ -80,18 +74,7 @@
       ? `What should we look at, ${info.data.os_first_name}?`
       : 'What should we look at?',
   );
-  /**
-   * The page has two tabs: Conversations and Reflections. The tab is in the URL (`tab=reflections`),
-   * and so is the Reflection open on it (`reflection=‹id›`), so a reload, Back and a link keep them.
-   */
-  const reflectionsTab = $derived(slot.param('tab') === 'reflections');
-  const openReflection = $derived.by(() => {
-    const id = slot.param('reflection');
-    return id ? parseReflectionId(id) : null;
-  });
-  const title = $derived(
-    reflectionsTab ? 'Reflections' : (conversation.data?.title ?? 'New Conversation'),
-  );
+  const title = $derived(conversation.data?.title ?? 'New Conversation');
   /** Text for the box of the Conversation "Ask about this" starts, until the box has taken it. */
   let composerPrefill = $state<{ text: string } | null>(null);
 
@@ -201,18 +184,13 @@
     if (kind === null) return;
     aiRequests.take();
     const text = aiRequests.takePrefill();
-    if (kind === 'new') newConversation(text !== null);
-    else if (reflectionsTab) {
-      // The box and the history belong to the Conversations tab: go there, then do it once it shows.
-      urlParam.delete('tab');
-      void tick().then(() => (kind === 'composer' ? composerRef?.focus() : (historyOpen = true)));
-    } else if (kind === 'composer') composerRef?.focus();
+    if (kind === 'new') newConversation();
+    else if (kind === 'composer') composerRef?.focus();
     else historyOpen = true;
     if (text !== null) composerPrefill = { text };
   });
 
-  // "Ask about this": once the box is there (the Conversations tab mounts it) it takes the text, with
-  // the caret at its end and focus in it.
+  // "Ask about this": once the box is there it takes the text, with the caret at its end and focus in it.
   $effect(() => {
     if (!composerPrefill || !composerRef) return;
     const box = composerRef;
@@ -467,19 +445,9 @@
     };
   }
 
-  /** A new Conversation: "Ask about this" (`askAbout`) also leaves the Reflection it came from. */
-  function newConversation(askAbout = false) {
-    const present = {
-      tab: reflectionsTab,
-      reflection: slot.param('reflection') !== null,
-      conversation: conversationId !== null,
-    };
-    for (const name of paramsToClear(present, askAbout)) urlParam.delete(name);
-  }
-
-  function changeTab(tab: 'conversations' | 'reflections') {
-    if (tab === 'reflections') urlParam.set('tab', 'reflections');
-    else urlParam.delete('tab');
+  /** A new Conversation: leaves the one that was open. */
+  function newConversation() {
+    if (conversationId !== null) urlParam.delete('conversation');
   }
 
   function openAddProvider(event: MouseEvent) {
@@ -570,13 +538,9 @@
   {#if viewport.isPhone}
     <!-- The minimal phone header: the title is small, centred and always clear of the two icons. -->
     <div class="grid shrink-0 grid-cols-[2.25rem_minmax(0,1fr)_2.25rem] items-center gap-2 px-(--pad) pt-(--pad) pb-2">
-      {#if reflectionsTab}
-        <span aria-hidden="true"></span>
-      {:else}
-        <IconButton icon={History} label="Conversations" variant="ghost" bind:ref={historyButton} onclick={() => (historyOpen = true)} />
-      {/if}
+      <IconButton icon={History} label="Conversations" variant="ghost" bind:ref={historyButton} onclick={() => (historyOpen = true)} />
       <h1 class="min-w-0 truncate text-center text-sm font-medium text-ink">{title}</h1>
-      {#if conversationId && !reflectionsTab}
+      {#if conversationId}
         <IconButton icon={Ellipsis} label="Conversation menu" variant="ghost" bind:ref={moreButton} onclick={() => (menuOpen = true)} />
       {:else}
         <span aria-hidden="true"></span>
@@ -587,53 +551,16 @@
     <div class="shrink-0 px-(--pad) pt-(--pad) empty:hidden">
       <PageHeader title={title} icon={Sparkles} hue="--hue-ai">
         {#snippet actions()}
-          {#if !reflectionsTab}
-            <IconButton icon={History} label="Conversations" bind:ref={historyButton} onclick={() => (historyOpen = !historyOpen)} />
-            <IconButton icon={SquarePen} label="New Conversation" shortcut="C" onclick={() => newConversation()} />
-            {#if conversationId}
-              <IconButton icon={Ellipsis} label="Conversation menu" bind:ref={moreButton} onclick={() => (menuOpen = true)} />
-            {/if}
+          <IconButton icon={History} label="Conversations" bind:ref={historyButton} onclick={() => (historyOpen = !historyOpen)} />
+          <IconButton icon={SquarePen} label="New Conversation" shortcut="C" onclick={() => newConversation()} />
+          {#if conversationId}
+            <IconButton icon={Ellipsis} label="Conversation menu" bind:ref={moreButton} onclick={() => (menuOpen = true)} />
           {/if}
         {/snippet}
       </PageHeader>
     </div>
   {/if}
 
-  <div class="shrink-0 px-(--pad) pt-2">
-    <div class="mx-auto w-full max-w-(--page-width)">
-      <Tabs
-        value={reflectionsTab ? 'reflections' : 'conversations'}
-        label="AI pages"
-        hue="--hue-ai"
-        tabs={[
-          { value: 'conversations', label: 'Conversations' },
-          { value: 'reflections', label: 'Reflections' },
-        ]}
-        onchange={changeTab}
-      />
-    </div>
-  </div>
-
-  {#if reflectionsTab}
-    <div class="min-h-0 flex-1 overflow-y-auto px-(--pad) pb-10">
-      {#if openReflection}
-        {#key reflectionId(openReflection.kind, openReflection.start)}
-          <ReflectionView
-            kind={openReflection.kind}
-            start={openReflection.start}
-            onperiod={(start) => urlParam.set('reflection', reflectionId(openReflection.kind, start), true)}
-            onlist={() => urlParam.delete('reflection')}
-            onask={(text) => aiRequests.askAbout(text)}
-          />
-        {/key}
-      {:else}
-        <ReflectionList
-          onopen={(kind, start) => urlParam.set('reflection', reflectionId(kind, start))}
-          onsettings={() => moduleContext.navigate(reflectionsSettingsPath)}
-        />
-      {/if}
-    </div>
-  {:else}
   <div bind:this={scroller} class="min-h-0 flex-1 overflow-y-auto px-(--pad) pt-(--page-top) pb-10">
     {#if conversation.isError && conversationId}
       <ErrorBanner error={conversation.error} onretry={() => void conversation.refetch()} />
@@ -700,7 +627,6 @@
       prefill={composerPrefill}
     />
   </div>
-  {/if}
 </div>
 
 {#if viewport.isPhone}

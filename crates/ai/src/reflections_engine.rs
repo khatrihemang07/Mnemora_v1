@@ -9,10 +9,13 @@ use mnemora_core::digest::Digester;
 use mnemora_core::error::AppResult;
 use rusqlite::{Connection, OptionalExtension};
 
+use crate::error::AiError;
+use crate::reflections_dates as dates;
 use crate::reflections_make::Calendar;
 use crate::reflections_period::{Period, last_finished_day, shift};
-use crate::reflections_plan::{Change, Facts, Kept, REFRESH_DAYS, due};
+use crate::reflections_plan::{Change, Facts, Kept, REFRESH_DAYS, due, is_stale};
 use crate::reflections_store as store;
+use crate::types::{PeriodRef, Reflection, ReflectionDates};
 
 /// The Reflections due now, oldest first: what is missing from the window, and what has gone
 /// stale. `skip` holds periods already tried this round.
@@ -31,7 +34,21 @@ pub fn due_now(
         return Ok(Vec::new());
     };
     let since = shift(&last, -REFRESH_DAYS).unwrap_or_default();
-    let kept: Vec<Kept> = store::ending_from(conn, &since)?
+    let kept = kept_of(conn, store::ending_from(conn, &since)?)?;
+    let changes = changes_since(conn, digesters, activity, &kept)?;
+    Ok(due(&Facts {
+        now: calendar.now,
+        zone: &calendar.zone,
+        week_start: calendar.week_start,
+        kept: &kept,
+        changes: &changes,
+        skip,
+    }))
+}
+
+/// The Reflections as planning reads them, each with how far this device's log had been read.
+fn kept_of(conn: &Connection, reflections: Vec<Reflection>) -> AppResult<Vec<Kept>> {
+    reflections
         .into_iter()
         .map(|r| {
             Ok(Kept {
@@ -46,7 +63,17 @@ pub fn due_now(
                 sources: r.sources.into_iter().map(|s| s.id).collect(),
             })
         })
-        .collect::<AppResult<_>>()?;
+        .collect()
+}
+
+/// The changes that could make any of `kept` stale: since the oldest mark for the ones this device
+/// made, since the oldest time for the ones another device made.
+fn changes_since(
+    conn: &Connection,
+    digesters: &[Box<dyn Digester>],
+    activity: &Activity,
+    kept: &[Kept],
+) -> AppResult<Vec<Change>> {
     let modules: Vec<String> = digesters.iter().map(|d| d.module().to_owned()).collect();
     let mut changes = Vec::new();
     // A Reflection this device made is checked by what reached the log since; one that another
@@ -83,14 +110,78 @@ pub fn due_now(
             )?,
         )?);
     }
-    Ok(due(&Facts {
+    Ok(changes)
+}
+
+/// Which of the kept Reflections have had records change since they were made, whatever their age.
+/// Old ones are only flagged: the loop never makes them again by itself.
+pub fn stale_among(
+    conn: &Connection,
+    digesters: &[Box<dyn Digester>],
+    activity: &Activity,
+    calendar: &Calendar,
+    reflections: Vec<Reflection>,
+) -> AppResult<Vec<Period>> {
+    if digesters.is_empty() || reflections.is_empty() {
+        return Ok(Vec::new());
+    }
+    let kept = kept_of(conn, reflections)?;
+    let changes = changes_since(conn, digesters, activity, &kept)?;
+    let skip = HashSet::new();
+    let facts = Facts {
         now: calendar.now,
         zone: &calendar.zone,
         week_start: calendar.week_start,
         kept: &kept,
         changes: &changes,
-        skip,
-    }))
+        skip: &skip,
+    };
+    Ok(kept
+        .iter()
+        .filter(|k| is_stale(&facts, k))
+        .map(|k| k.period.clone())
+        .collect())
+}
+
+/// What the date picker needs for `from` to `to`: the days, Weeks and Months with something to
+/// read, the periods kept, and which of those are stale.
+pub fn record_dates(
+    conn: &Connection,
+    digesters: &[Box<dyn Digester>],
+    activity: &Activity,
+    calendar: &Calendar,
+    from: &str,
+    to: &str,
+) -> AppResult<ReflectionDates> {
+    let Some((first, last)) = dates::reach(from, to, calendar.week_start) else {
+        return Err(AiError::Validation("That is not a range of days.").into());
+    };
+    let zone = calendar.zone.as_str();
+    let active = mnemora_core::digest::active_days(conn, digesters, activity, &first, &last, zone)?;
+    let marks = dates::marks(&active, from, to, calendar.week_start);
+    let reflections = store::overlapping(conn, None, from, to)?;
+    let kept = reflections
+        .iter()
+        .map(|r| PeriodRef {
+            kind: r.kind,
+            start_date: r.start_date.clone(),
+        })
+        .collect();
+    let stale = stale_among(conn, digesters, activity, calendar, reflections)?
+        .into_iter()
+        .map(|p| PeriodRef {
+            kind: p.kind,
+            start_date: p.start,
+        })
+        .collect();
+    Ok(ReflectionDates {
+        earliest: mnemora_core::digest::earliest_day(conn, digesters, zone)?,
+        days: marks.days,
+        weeks: marks.weeks,
+        months: marks.months,
+        kept,
+        stale,
+    })
 }
 
 /// The rows as changes, each with where its record reached this device's log.

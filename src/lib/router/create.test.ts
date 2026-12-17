@@ -13,8 +13,15 @@ vi.mock('sv-router', () => ({
       route: { pathname: '/' },
     };
   },
-  searchParams: { toString: () => 'task=7' },
+  // The library's query state: read once from the address when it loads (before any rewrite).
+  searchParams: {
+    toString: () => current.toString(),
+    keys: () => current.keys(),
+    set: (name: string, value: string) => current.set(name, value),
+    delete: (name: string) => current.delete(name),
+  },
 }));
+const current = new URLSearchParams('task=7');
 
 const { createAppRouter } = await import('./create');
 const { cachedPage } = await import('./page-cache');
@@ -61,6 +68,25 @@ describe('createAppRouter', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
+  // The page reads its query from the library's state, not the address: if that still held the old
+  // query a page that mounts first would read none and overwrite the landing (Reflections: an old
+  // link landed on the last finished Day instead of the Day it named).
+  it("brings the library's query to the rewritten address, so the page reads the new one", () => {
+    landOn('/ai', '?tab=reflections&reflection=day:2026-12-10');
+    current.set('tab', 'reflections');
+    current.set('reflection', 'day:2026-12-10');
+    const router = createAppRouter(manifests);
+    expect(replaceState).toHaveBeenCalledWith(
+      { _routerIndex: 0 },
+      '',
+      '/ai/reflections?kind=day&date=2026-12-10',
+    );
+    expect(new URLSearchParams(router.search).get('kind')).toBe('day');
+    expect(new URLSearchParams(router.search).get('date')).toBe('2026-12-10');
+    expect(new URLSearchParams(router.search).has('tab')).toBe(false);
+    expect(new URLSearchParams(router.search).has('reflection')).toBe(false);
+  });
+
   it('leaves an address that did not move alone', async () => {
     landOn('/activity', '?x=1');
     createAppRouter(manifests);
@@ -104,6 +130,8 @@ describe('createAppRouter', () => {
 
   it('reads the current query', () => {
     landOn('/', '');
+    for (const key of [...current.keys()]) current.delete(key);
+    current.set('task', '7');
     expect(createAppRouter(manifests).search).toBe('task=7');
   });
 });

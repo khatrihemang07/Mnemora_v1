@@ -7,6 +7,7 @@
   import { createQuery } from '@tanstack/svelte-query';
   import Search from '~icons/lucide/search';
   import { navEntries } from '../lib/router';
+  import { activeModuleId } from './phone-tabs';
   import { shortcutLabel } from '../lib/platform';
   import { appInfoQuery } from '../lib/settings/queries';
   import AppMark from '../lib/ui/AppMark.svelte';
@@ -23,6 +24,8 @@
   const main = $derived(entries.filter((e) => e.manifest.nav.placement !== 'bottom'));
   const bottom = $derived(entries.filter((e) => e.manifest.nav.placement === 'bottom'));
   const rail = $derived(shell.layout.rail);
+  // By entry, so Reflections and AI (one Module, two entries) never light together.
+  const activeId = $derived(activeModuleId(router.pathname, entries));
 </script>
 
 <nav aria-label="Main" class="flex h-full flex-col bg-side">
@@ -48,24 +51,24 @@
     {/if}
     {#each main as e (e.id)}
       <NavItem
-        label={e.manifest.name}
-        icon={e.manifest.icon}
+        label={e.name}
+        icon={e.icon}
         href={router.href(e.path)}
-        active={router.isActive(e.path)}
-        accentVar={e.manifest.accentVar}
-        badgeOf={e.manifest}
+        active={activeId === e.id}
+        accentVar={e.accentVar}
+        badgeOf={e.primary ? e.manifest : undefined}
         {rail}
       />
     {/each}
     <div class="flex-1"></div>
     {#each bottom as e (e.id)}
       <NavItem
-        label={e.manifest.name}
-        icon={e.manifest.icon}
+        label={e.name}
+        icon={e.icon}
         href={router.href(e.path)}
-        active={router.isWithin(e.path)}
-        accentVar={e.manifest.accentVar}
-        badgeOf={e.manifest}
+        active={activeId === e.id}
+        accentVar={e.accentVar}
+        badgeOf={e.primary ? e.manifest : undefined}
         {rail}
       />
     {/each}
