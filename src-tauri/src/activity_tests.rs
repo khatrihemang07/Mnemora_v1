@@ -19,7 +19,7 @@ fn local() -> Value {
 }
 
 /// `at` (`YYYY-MM-DD HH:MM`, UTC) in epoch milliseconds.
-fn ms_of(at: &str) -> i64 {
+pub(crate) fn ms_of(at: &str) -> i64 {
     let (day, time) = at.split_once(' ').unwrap();
     let (h, m) = time.split_once(':').unwrap();
     local_time::day_start(day, "UTC").unwrap()
@@ -94,14 +94,45 @@ fn reopen(app: &TestApp, id: &str, undo: bool) {
 }
 
 /// Runs one step of the fixture on `app`: its clock stands at the step's `at`.
-fn apply(app: &TestApp, step: &Value, tasks: &mut Vec<String>) {
+pub(crate) fn apply(app: &TestApp, step: &Value, tasks: &mut Vec<String>) {
     let at = step["at"].as_str().unwrap();
     app.clock().freeze(ms_of(at));
     let task = |step: &Value, key: &str| {
         tasks[usize::try_from(step[key].as_u64().unwrap()).unwrap()].clone()
     };
     match step["op"].as_str().unwrap() {
-        "task_create" => tasks.push(seed_task(app, step["title"].as_str().unwrap(), None)),
+        "task_create" => tasks.push(seed_task(
+            app,
+            step["title"].as_str().unwrap(),
+            step["due"].as_str(),
+        )),
+        "task_set_due" => {
+            app.invoke::<Value>(
+                "todo_task_set_when",
+                json!({ "id": task(step, "task"), "date": step["date"], "time": null,
+                        "repeat": null, "local": local() }),
+            )
+            .unwrap();
+        }
+        "undo" => {
+            let wanted = step["of"].as_str().unwrap();
+            let all = page(app, &json!({}));
+            // Rows come newest first; `nth` counts from the oldest.
+            let mut matching: Vec<Value> = rows_of(&all)
+                .into_iter()
+                .filter(|r| {
+                    format!(
+                        "{}: {}",
+                        r["title"].as_str().unwrap(),
+                        r["kind"].as_str().unwrap()
+                    ) == wanted
+                })
+                .collect();
+            matching.reverse();
+            let row = &matching[usize::try_from(step["nth"].as_u64().unwrap_or(0)).unwrap()];
+            app.invoke::<Value>("activity_undo", json!({ "record": row["record"] }))
+                .unwrap();
+        }
         "task_done" => complete(app, &task(step, "task")),
         "task_reopen" => reopen(
             app,

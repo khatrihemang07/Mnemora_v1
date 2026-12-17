@@ -177,11 +177,7 @@ pub fn execute(
             activity,
             devices,
             question_id: question_id.to_owned(),
-            origin: Origin::Run {
-                conversation: ask.conversation_id.clone(),
-                run: question_id.to_owned(),
-            }
-            .format(),
+            origin: Origin::run(&ask.conversation_id, question_id).format(),
         },
     );
     for source in &earlier {

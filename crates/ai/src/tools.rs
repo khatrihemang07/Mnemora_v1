@@ -6,11 +6,9 @@ use std::collections::HashMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use mnemora_core::activity::{Activity, Devices};
-use mnemora_core::db::Scope;
 use mnemora_core::changelog::{self, RecordRef, Source as LogSource};
-use mnemora_core::tool::{
-    Args, Calendar, Item, Made, Output, Tool, ToolCx, check, json_schema,
-};
+use mnemora_core::db::Scope;
+use mnemora_core::tool::{Args, Calendar, Item, Made, Output, Tool, ToolCx, check, json_schema};
 use mnemora_harness::{Changed, Cited, MAX_PROMPT_BYTES, Reply, ToolDef, ToolHost};
 use rusqlite::Connection;
 use serde_json::Value;

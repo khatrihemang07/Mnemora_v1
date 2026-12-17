@@ -39,6 +39,14 @@ pub enum Origin {
 }
 
 impl Origin {
+    /// The origin of a Run answering question `run` of `conversation`.
+    pub fn run(conversation: &str, run: &str) -> Self {
+        Self::Run {
+            conversation: conversation.to_owned(),
+            run: run.to_owned(),
+        }
+    }
+
     /// The origin as stored: `run/<conversation>/<run>`, `reflection/<period>/<start>` or
     /// `sofar/<period>/<start>@<HH:MM>`.
     pub fn format(&self) -> String {

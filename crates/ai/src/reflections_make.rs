@@ -18,8 +18,8 @@ use crate::reflections::{get, latest_day_before, next_open};
 use crate::reflections_next::{carry_into_period, dropped, settle, stamp, with_since};
 use crate::reflections_parse::{Draft, parse};
 use crate::reflections_period::{Period, WeekStart};
-use crate::reflections_proposal::Grounds;
 use crate::reflections_prompt::{system, system_so_far};
+use crate::reflections_proposal::Grounds;
 use crate::reflections_store as store;
 use crate::types::{NewReflection, NextItem, Reflection, ReflectionKind, Source};
 

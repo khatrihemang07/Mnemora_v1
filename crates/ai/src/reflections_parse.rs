@@ -229,27 +229,46 @@ mod tests {
     #[test]
     fn a_body_may_be_a_list_of_paragraphs() {
         let reply = r#"{"verdict":"Fine.","body":["One.","Two."],"next":[],"sources":[]}"#;
-        assert_eq!(parse(reply, &known(), &Grounds::default()).unwrap().body, "One.\n\nTwo.");
+        assert_eq!(
+            parse(reply, &known(), &Grounds::default()).unwrap().body,
+            "One.\n\nTwo."
+        );
     }
 
     #[test]
     fn an_id_the_input_did_not_hold_is_refused_whether_in_sources_or_in_the_next() {
         let in_sources = r#"{"verdict":"Fine.","body":"b","next":[],"sources":["nope"]}"#;
-        assert!(parse(in_sources, &known(), &Grounds::default()).unwrap_err().contains("nope"));
+        assert!(
+            parse(in_sources, &known(), &Grounds::default())
+                .unwrap_err()
+                .contains("nope")
+        );
         let in_next = r#"{"verdict":"Fine.","body":"b","next":[{"kind":"due","line":"x","source_id":"made-up"}],"sources":[]}"#;
-        assert!(parse(in_next, &known(), &Grounds::default()).unwrap_err().contains("made-up"));
+        assert!(
+            parse(in_next, &known(), &Grounds::default())
+                .unwrap_err()
+                .contains("made-up")
+        );
     }
 
     #[test]
     fn an_unknown_kind_an_empty_line_or_a_second_sentence_in_the_verdict_is_refused() {
         let kind =
             r#"{"verdict":"Fine.","body":"b","next":[{"kind":"todo","line":"x"}],"sources":[]}"#;
-        assert!(parse(kind, &known(), &Grounds::default()).unwrap_err().contains("kind"));
+        assert!(
+            parse(kind, &known(), &Grounds::default())
+                .unwrap_err()
+                .contains("kind")
+        );
         let line =
             r#"{"verdict":"Fine.","body":"b","next":[{"kind":"win","line":"  "}],"sources":[]}"#;
         assert!(parse(line, &known(), &Grounds::default()).is_err());
         let two = r#"{"verdict":"A good day. You rested too.","body":"b","next":[],"sources":[]}"#;
-        assert!(parse(two, &known(), &Grounds::default()).unwrap_err().contains("one sentence"));
+        assert!(
+            parse(two, &known(), &Grounds::default())
+                .unwrap_err()
+                .contains("one sentence")
+        );
         let ok = r#"{"verdict":"A good day, 3.5 hours of focus, nothing else!","body":"b","next":[],"sources":[]}"#;
         assert!(
             parse(ok, &known(), &Grounds::default()).is_ok(),
@@ -266,7 +285,13 @@ mod tests {
             r#"{{"verdict":"Fine.","body":"b","next":[{}],"sources":[]}}"#,
             items.join(",")
         );
-        assert_eq!(parse(&reply, &known(), &Grounds::default()).unwrap().next.len(), NEXT_ITEMS);
+        assert_eq!(
+            parse(&reply, &known(), &Grounds::default())
+                .unwrap()
+                .next
+                .len(),
+            NEXT_ITEMS
+        );
     }
 
     #[test]

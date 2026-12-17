@@ -133,6 +133,7 @@ fn by_ai_rows(app: &TestApp) -> Vec<Value> {
 }
 
 #[test]
+#[allow(clippy::too_many_lines)] // one Proposal of each kind, then what each did: reads best together
 fn every_kind_of_proposal_is_applied_by_a_tap_and_marked_as_the_ai_with_its_reflection() {
     let app = TestApp::new();
     let work = app
@@ -206,7 +207,7 @@ fn every_kind_of_proposal_is_applied_by_a_tap_and_marked_as_the_ai_with_its_refl
     );
 
     let applied = apply(&app, &key_of(&app, DAY, "Parcel")).unwrap();
-    assert_eq!(target_ids(&applied), [done.clone()]);
+    assert_eq!(target_ids(&applied), std::slice::from_ref(&done));
     assert_eq!(applied["handled"]["action"], "proposal");
     assert_eq!(applied["handled"]["detail"], "Marked done");
     assert_eq!(task(&app, &done)["state"], "done");
@@ -239,10 +240,11 @@ fn every_kind_of_proposal_is_applied_by_a_tap_and_marked_as_the_ai_with_its_refl
         );
     }
     let rows = by_ai_rows(&app);
-    assert_eq!(rows.len(), 5);
     assert!(
-        rows.iter()
-            .all(|r| r["source"] == "ai" && r["origin"] == "reflection/day/2026-10-24")
+        rows.len() == 5
+            && rows
+                .iter()
+                .all(|r| r["origin"] == "reflection/day/2026-10-24")
     );
 }
 
@@ -430,7 +432,10 @@ fn a_so_far_proposal_is_applied_with_the_time_it_was_written_and_checked_again()
     assert!(call(None, json!({ "kind": "done", "task_id": id })).is_err());
     assert!(call(Some("14:20"), Value::Null).is_err());
     // A Task the database does not hold (or that is deleted) is refused whatever the screen says.
-    let gone = call(Some("14:20"), json!({ "kind": "done", "task_id": "no-such-task" }));
+    let gone = call(
+        Some("14:20"),
+        json!({ "kind": "done", "task_id": "no-such-task" }),
+    );
     assert!(gone.is_err());
     let deleted = seed_task(&app, "Deleted already", None);
     app.invoke::<()>("todo_task_delete", json!({ "id": deleted }))
@@ -446,6 +451,7 @@ fn a_so_far_proposal_is_applied_with_the_time_it_was_written_and_checked_again()
 }
 
 #[test]
+#[allow(clippy::too_many_lines)] // one fixed action after another: reads best together
 fn fixed_actions_are_marked_from_next_and_handle_the_item_in_one_go() {
     let app = TestApp::new();
     let (a, b, c) = (
@@ -453,7 +459,15 @@ fn fixed_actions_are_marked_from_next_and_handle_the_item_in_one_go() {
         seed_task(&app, "B", Some("2026-10-26")),
         seed_task(&app, "C", None),
     );
-    let lines = ["Do A", "Do B", "Do C", "Done already", "Make one", "Reply", "Ask"];
+    let lines = [
+        "Do A",
+        "Do B",
+        "Do C",
+        "Done already",
+        "Make one",
+        "Reply",
+        "Ask",
+    ];
     keep(
         &app,
         DAY,
@@ -479,7 +493,12 @@ fn fixed_actions_are_marked_from_next_and_handle_the_item_in_one_go() {
     assert_eq!(task(&app, &b)["due_date"], "2026-10-28");
     assert_eq!(moved["handled"]["detail"], "Rescheduled to Wed");
 
-    act(&app, &key("Do C"), json!({ "kind": "wont_do", "task_id": c })).unwrap();
+    act(
+        &app,
+        &key("Do C"),
+        json!({ "kind": "wont_do", "task_id": c }),
+    )
+    .unwrap();
     assert_eq!(task(&app, &c)["state"], "wont");
     for id in [&a, &b, &c] {
         assert_eq!(
@@ -489,30 +508,70 @@ fn fixed_actions_are_marked_from_next_and_handle_the_item_in_one_go() {
         );
     }
 
-    let already = act(&app, &key("Done already"), json!({ "kind": "already_done" })).unwrap();
+    let already = act(
+        &app,
+        &key("Done already"),
+        json!({ "kind": "already_done" }),
+    )
+    .unwrap();
     assert_eq!(already["handled"]["targets"], json!([]));
 
     // A Task made with Quick add, an Entry saved as a Reply and a Conversation are handled with
     // their ids; the creation records of the first two are kept for Undo.
     let made = seed_task(&app, "Made by Quick add", None);
-    let task_made = act(&app, &key("Make one"), json!({ "kind": "make_task", "task_id": made })).unwrap();
-    assert_eq!(target_ids(&task_made), [made.clone()]);
+    let task_made = act(
+        &app,
+        &key("Make one"),
+        json!({ "kind": "make_task", "task_id": made }),
+    )
+    .unwrap();
+    assert_eq!(target_ids(&task_made), std::slice::from_ref(&made));
     assert_eq!(
-        task_made["handled"]["targets"][0]["records"].as_array().unwrap().len(),
+        task_made["handled"]["targets"][0]["records"]
+            .as_array()
+            .unwrap()
+            .len(),
         1
     );
     let entry = seed_entry(&app, TODAY, "My reply");
-    let reply = act(&app, &key("Reply"), json!({ "kind": "reply", "entry_id": entry })).unwrap();
+    let reply = act(
+        &app,
+        &key("Reply"),
+        json!({ "kind": "reply", "entry_id": entry }),
+    )
+    .unwrap();
     assert_eq!(reply["handled"]["targets"][0]["kind"], "entry");
-    let ask = act(&app, &key("Ask"), json!({ "kind": "ask", "conversation_id": "c-1" })).unwrap();
+    let ask = act(
+        &app,
+        &key("Ask"),
+        json!({ "kind": "ask", "conversation_id": "c-1" }),
+    )
+    .unwrap();
     assert_eq!(ask["handled"]["targets"][0]["kind"], "conversation");
     assert_eq!(ask["handled"]["targets"][0]["records"], json!([]));
 
     // A Task or Entry that is not there cannot be claimed.
-    assert!(act(&app, &key("Make one"), json!({ "kind": "make_task", "task_id": "nope" })).is_err());
-    assert!(act(&app, &key("Reply"), json!({ "kind": "reply", "entry_id": "nope" })).is_err());
+    assert!(
+        act(
+            &app,
+            &key("Make one"),
+            json!({ "kind": "make_task", "task_id": "nope" })
+        )
+        .is_err()
+    );
+    assert!(
+        act(
+            &app,
+            &key("Reply"),
+            json!({ "kind": "reply", "entry_id": "nope" })
+        )
+        .is_err()
+    );
+}
 
-    // A screen still cannot claim to be the AI.
+#[test]
+fn a_screen_cannot_claim_to_be_the_ai() {
+    let app = TestApp::new();
     let d = seed_task(&app, "D", None);
     app.invoke::<Value>(
         "todo_task_complete",
@@ -537,7 +596,12 @@ fn an_action_that_fails_does_not_mark_the_item_handled() {
     let key = key_of(&app, DAY, "Closed");
     assert!(act(&app, &key, json!({ "kind": "wont_do", "task_id": id })).is_err());
     assert!(
-        act(&app, &key, json!({ "kind": "reschedule", "task_id": id, "date": "2020-01-01" })).is_err()
+        act(
+            &app,
+            &key,
+            json!({ "kind": "reschedule", "task_id": id, "date": "2020-01-01" })
+        )
+        .is_err()
     );
     assert!(get(&app, "day", DAY)["next"][0]["handled"].is_null());
 }
@@ -680,7 +744,10 @@ fn a_handling_keeps_its_detail_and_every_target_and_an_old_one_still_reads() {
     let handled = get(&app, "day", DAY)["next"][0]["handled"].clone();
     assert_eq!(handled["targets"], applied["handled"]["targets"]);
     assert_eq!(handled["detail"], "Rescheduled to Fri");
-    assert!(handled.get("target").is_none(), "one field for what it points at");
+    assert!(
+        handled.get("target").is_none(),
+        "one field for what it points at"
+    );
 
     // A row written before targets were listed (one target, no detail) still reads whole.
     let walks = key_of(&app, DAY, "Walks");
@@ -729,7 +796,8 @@ fn undoing_a_split_removes_every_task_it_made_and_shows_the_item_again() {
     undo(&app, &key).unwrap();
     for id in &ids {
         assert!(
-            app.invoke::<Value>("todo_task", json!({ "id": id })).is_err(),
+            app.invoke::<Value>("todo_task", json!({ "id": id }))
+                .is_err(),
             "{id} is gone"
         );
     }
@@ -739,7 +807,10 @@ fn undoing_a_split_removes_every_task_it_made_and_shows_the_item_again() {
         .iter()
         .map(|id| source_of(&app, "todo_task", id).unwrap())
         .collect();
-    assert!(sources.iter().all(|s| s.starts_with("undo:")), "{sources:?}");
+    assert!(
+        sources.iter().all(|s| s.starts_with("undo:")),
+        "{sources:?}"
+    );
 }
 
 #[test]
@@ -768,7 +839,10 @@ fn undoing_a_handling_reverses_what_the_action_made_and_keeps_the_persons_later_
     undo(&app, &key).unwrap();
     let after = task(&app, &id);
     assert_eq!(after["due_date"], "2026-10-27", "the date is back");
-    assert_eq!(after["title"], "Send the big parcel", "the later edit stays");
+    assert_eq!(
+        after["title"], "Send the big parcel",
+        "the later edit stays"
+    );
     assert!(get(&app, "day", DAY)["next"][0]["handled"].is_null());
 }
 
@@ -923,5 +997,127 @@ fn what_was_handled_reaches_the_other_device_and_so_does_taking_it_back() {
             get(&c[d], "day", DAY)["next"][0]["handled"].is_null(),
             "device {d}"
         );
+    }
+}
+
+const RULES: &str = include_str!("../../src/lib/ipc/fixtures/next-rules.json");
+
+/// Replaces `$t<n>` and `$e<n>` in every string of `value` by the n-th Task or Entry id.
+fn fill(value: &Value, tasks: &[String], entries: &[String]) -> Value {
+    match value {
+        Value::String(text) => {
+            let id = |ids: &[String]| -> Option<String> {
+                ids.get(text.get(2..)?.parse::<usize>().ok()?).cloned()
+            };
+            let found = match text.get(..2) {
+                Some("$t") => id(tasks),
+                Some("$e") => id(entries),
+                _ => None,
+            };
+            json!(found.unwrap_or_else(|| text.clone()))
+        }
+        Value::Array(items) => json!(
+            items
+                .iter()
+                .map(|v| fill(v, tasks, entries))
+                .collect::<Vec<_>>()
+        ),
+        Value::Object(map) => Value::Object(
+            map.iter()
+                .map(|(k, v)| (k.clone(), fill(v, tasks, entries)))
+                .collect(),
+        ),
+        other => other.clone(),
+    }
+}
+
+/// The shared Next rules (`next-rules.json`), through the commands. Keep in step with the run in
+/// `mock-reflections.test.ts`.
+#[test]
+fn the_shared_next_rules_hold_through_the_commands() {
+    let rules: Value = serde_json::from_str(RULES).unwrap();
+    for case in rules["cases"].as_array().unwrap() {
+        let name = case["name"].as_str().unwrap();
+        let app = TestApp::new();
+        for list in case["lists"].as_array().unwrap() {
+            app.invoke::<Value>("todo_list_create", json!({ "name": list }))
+                .unwrap();
+        }
+        let tasks: Vec<String> = case["tasks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|t| seed_task(&app, t["title"].as_str().unwrap(), t["due"].as_str()))
+            .collect();
+        let entries: Vec<String> = case["entries"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|t| seed_entry(&app, TODAY, t.as_str().unwrap()))
+            .collect();
+        let next: Vec<NextItem> = case["next"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|n| {
+                let source = n["task"]
+                    .as_u64()
+                    .map(|t| tasks[usize::try_from(t).unwrap()].clone());
+                let proposal = n.get("proposal").map(|p| {
+                    serde_json::from_value::<Proposal>(fill(p, &tasks, &entries)).unwrap()
+                });
+                item(
+                    serde_json::from_value(n["kind"].clone()).unwrap(),
+                    n["line"].as_str().unwrap(),
+                    source.as_deref(),
+                    proposal,
+                )
+            })
+            .collect();
+        let lines: Vec<String> = next.iter().map(|i| i.line.clone()).collect();
+        keep(&app, DAY, 10, next);
+        for step in case["steps"].as_array().unwrap() {
+            let line = &lines[usize::try_from(step["item"].as_u64().unwrap()).unwrap()];
+            let key = key_of(&app, DAY, line);
+            let expect = &step["expect"];
+            let got = if step["undo"] == true {
+                undo(&app, &key).map(|_| Value::Null)
+            } else {
+                act(&app, &key, fill(&step["act"], &tasks, &entries))
+            };
+            if let Some(error) = expect["error"].as_str() {
+                let failed = got.expect_err(name);
+                assert!(
+                    failed["message"].as_str().unwrap().contains(error),
+                    "{name}: {failed}"
+                );
+            } else if expect["ok"] == true {
+                got.expect(name);
+            } else {
+                let acted = got.expect(name);
+                assert_eq!(acted["summary"], expect["summary"], "{name}: summary");
+                assert_eq!(
+                    acted["handled"]["action"], expect["action"],
+                    "{name}: action"
+                );
+                assert_eq!(
+                    acted["handled"]["detail"], expect["detail"],
+                    "{name}: detail"
+                );
+                assert_eq!(
+                    acted["handled"]["targets"].as_array().unwrap().len(),
+                    usize::try_from(expect["targets"].as_u64().unwrap()).unwrap(),
+                    "{name}: targets"
+                );
+            }
+            let shown = get(&app, "day", DAY)["next"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|i| i["line"] == line.as_str())
+                .unwrap()["handled"]["action"]
+                .clone();
+            assert_eq!(shown, expect["shows"], "{name}: shows");
+        }
     }
 }

@@ -131,7 +131,10 @@ fn list_of(conn: &Connection, name: &str) -> AppResult<Option<String>> {
     match mnemora_todo::list_named(conn, name)? {
         Some(id) => Ok(Some(id)),
         None if name.trim().eq_ignore_ascii_case("inbox") => Ok(None),
-        None => Err(refused(&format!("There is no List called {}.", name.trim()))),
+        None => Err(refused(&format!(
+            "There is no List called {}.",
+            name.trim()
+        ))),
     }
 }
 
@@ -237,7 +240,9 @@ fn apply_proposal(
             Ok(applied(summary, phrase, vec![task_id.clone()]))
         }
         // The screen opens a Reply with the question; there is nothing to apply.
-        Proposal::JournalPrompt { .. } => Err(refused("A journal prompt is answered with a Reply.")),
+        Proposal::JournalPrompt { .. } => {
+            Err(refused("A journal prompt is answered with a Reply."))
+        }
     }
 }
 
@@ -298,6 +303,19 @@ fn written(
     })
 }
 
+/// A fixed action on an open Task: `work` changes it, marked as from Next.
+fn task_change<T>(
+    conn: &mut Connection,
+    (origin, mark): (&str, i64),
+    (action, summary, phrase): (HandledAction, &str, Option<String>),
+    task_id: &str,
+    work: impl FnOnce(&mut Connection) -> AppResult<T>,
+) -> AppResult<Done> {
+    open_task(conn, task_id)?;
+    changelog::marked_by(Source::Next, origin, || work(conn))?;
+    written(action, summary, phrase, &[task_id.to_owned()], conn, mark)
+}
+
 fn act_in(
     conn: &mut Connection,
     key: &str,
@@ -308,7 +326,6 @@ fn act_in(
     origin_of(from)?;
     let origin = from.origin.format();
     let mark = changelog::mark(conn)?;
-    let id_of = |id: &String| vec![id.clone()];
     match act {
         NextAct::Proposal => {
             let proposal = proposal_of(conn, key, from)?;
@@ -325,36 +342,31 @@ fn act_in(
                 mark,
             )
         }
-        NextAct::Done { task_id } => {
-            open_task(conn, task_id)?;
-            changelog::marked_by(Source::Next, &origin, || {
-                mnemora_todo::complete_task(conn, task_id, local)
-            })?;
-            written(HandledAction::Done, "Done", None, &id_of(task_id), conn, mark)
-        }
-        NextAct::WontDo { task_id } => {
-            open_task(conn, task_id)?;
-            changelog::marked_by(Source::Next, &origin, || {
-                mnemora_todo::wont_do(conn, task_id, local)
-            })?;
-            let summary = "Marked Won\u{2019}t do";
-            written(HandledAction::WontDo, summary, None, &id_of(task_id), conn, mark)
-        }
-        NextAct::Reschedule { task_id, date } => {
-            open_task(conn, task_id)?;
-            changelog::marked_by(Source::Next, &origin, || {
-                mnemora_todo::reschedule_to(conn, task_id, date, local)
-            })?;
-            let phrase = format!("Rescheduled to {}", day_phrase(date, &local.today));
-            written(
+        NextAct::Done { task_id } => task_change(
+            conn,
+            (&origin, mark),
+            (HandledAction::Done, "Done", None),
+            task_id,
+            |conn| mnemora_todo::complete_task(conn, task_id, local),
+        ),
+        NextAct::WontDo { task_id } => task_change(
+            conn,
+            (&origin, mark),
+            (HandledAction::WontDo, "Marked Won\u{2019}t do", None),
+            task_id,
+            |conn| mnemora_todo::wont_do(conn, task_id, local),
+        ),
+        NextAct::Reschedule { task_id, date } => task_change(
+            conn,
+            (&origin, mark),
+            (
                 HandledAction::Reschedule,
                 "Rescheduled",
-                Some(phrase),
-                &id_of(task_id),
-                conn,
-                mark,
-            )
-        }
+                Some(format!("Rescheduled to {}", day_phrase(date, &local.today))),
+            ),
+            task_id,
+            |conn| mnemora_todo::reschedule_to(conn, task_id, date, local),
+        ),
         NextAct::AlreadyDone => Ok(Done {
             action: HandledAction::AlreadyDone,
             summary: "Marked as already done".to_owned(),
@@ -389,7 +401,10 @@ fn act_in(
                 action: HandledAction::Ask,
                 summary: "Asked".to_owned(),
                 phrase: None,
-                targets: vec![HandledTarget::new(TargetKind::Conversation, conversation_id)],
+                targets: vec![HandledTarget::new(
+                    TargetKind::Conversation,
+                    conversation_id,
+                )],
             })
         }
     }

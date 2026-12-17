@@ -541,3 +541,55 @@ fn a_skipped_row_has_an_undo_that_puts_the_date_back() {
     assert_eq!(task(&app, &id)["due_date"], "2026-10-25");
     assert_eq!(copies_of(&app, &id), 0);
 }
+
+const RULES: &str = include_str!("../../src/lib/ipc/fixtures/undo-rules.json");
+
+/// The shared Undo rules (`undo-rules.json`), through the commands. Keep in step with the run in
+/// `mock-activity.test.ts`.
+#[test]
+fn the_shared_undo_rules_hold_through_the_commands() {
+    use crate::activity_tests::apply;
+
+    let rules: Value = serde_json::from_str(RULES).unwrap();
+    for case in rules["cases"].as_array().unwrap() {
+        let name = case["name"].as_str().unwrap();
+        let app = TestApp::new();
+        let mut tasks = Vec::new();
+        for step in case["steps"].as_array().unwrap() {
+            apply(&app, step, &mut tasks);
+        }
+        app.clock().freeze(1_792_000_000_000 + 400 * 86_400_000);
+        let page: Value = app
+            .invoke(
+                "activity_page",
+                json!({ "query": {}, "cursor": null, "limit": 200, "zone": "UTC" }),
+            )
+            .unwrap();
+        let rows: Vec<Value> = page["days"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|d| d["rows"].as_array().unwrap().clone())
+            .collect();
+        let got: Vec<Value> = rows
+            .iter()
+            .map(|r| {
+                let mut row = json!({
+                    "row": format!("{}: {}", r["title"].as_str().unwrap(), r["kind"].as_str().unwrap()),
+                    "undoable": r["undoable"],
+                });
+                if let Some(source) = r["source"].as_str() {
+                    row["source"] = json!(source);
+                }
+                row
+            })
+            .collect();
+        assert_eq!(json!(got), case["expect"]["rows"], "{name}: rows");
+        if case["expect"]["clashes"].is_array() {
+            assert_eq!(
+                rows[0]["clashes"], case["expect"]["clashes"],
+                "{name}: clashes"
+            );
+        }
+    }
+}

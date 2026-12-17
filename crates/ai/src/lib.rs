@@ -60,16 +60,17 @@ pub use conversations::{
 pub use error::AiError;
 pub use keys::KeyStore;
 pub use mnemora_providers::WrapperProvider;
+pub use origin::Origin;
 pub use prompt::{INTENT_PARAGRAPH, NUDGE, PERIOD_PARAGRAPH};
 pub use provider::{
     ConnectionTest, KeyState, ModelList, ModelUsage, ModelUse, NewProvider, ProviderKind,
     ProviderRecord, ProviderUpdate, ProviderView, build,
 };
 pub use reflections::{
-    dismiss as dismiss_next, get_handled as get_reflection, handle as handle_next, handled_of as handled_next,
-    is_dismissed as is_next_dismissed, latest_day_before as latest_day_reflection_before,
-    latest_next as latest_reflection_next, next_key, next_open, reflection_id,
-    undismiss as undismiss_next, upsert as upsert_reflection,
+    dismiss as dismiss_next, get_handled as get_reflection, handle as handle_next,
+    handled_of as handled_next, is_dismissed as is_next_dismissed,
+    latest_day_before as latest_day_reflection_before, latest_next as latest_reflection_next,
+    next_key, next_open, reflection_id, undismiss as undismiss_next, upsert as upsert_reflection,
     with_handled as reflection_with_handled,
 };
 pub use reflections_backlog::{
@@ -107,7 +108,6 @@ pub use service::{
 };
 pub use steering::{QueuedNote, Steering};
 pub use title::{TITLE_CHARS, title_of, validate_local, validate_question};
-pub use origin::Origin;
 pub use tools::{LIMIT_REACHED, UNSEEN_CITATION, WRITE_CAP, cited_ids};
 pub use types::{
     Backlog, BacklogItem, BacklogState, CallRecord, ChangeMade, ConversationPage,

@@ -386,12 +386,20 @@ fn a_call_that_would_pass_the_limit_is_refused_whole_so_a_run_never_ends_above_t
     assert_eq!(results.len(), 21);
     let update_result = results[19];
     assert_eq!(update_result["is_error"], true);
-    assert!(update_result["result"].as_str().unwrap().contains("Limit reached"));
+    assert!(
+        update_result["result"]
+            .as_str()
+            .unwrap()
+            .contains("Limit reached")
+    );
     // Nothing of the refused call stayed.
     let trip = task_state(&app, &id);
     assert_eq!(trip["title"], "Plan the trip");
     assert_eq!(trip["due_date"], "2026-10-30");
-    assert_eq!(results[20]["is_error"], false, "the one change left is made");
+    assert_eq!(
+        results[20]["is_error"], false,
+        "the one change left is made"
+    );
     assert_eq!(
         saved.last().unwrap()["changes"].as_array().unwrap().len(),
         20

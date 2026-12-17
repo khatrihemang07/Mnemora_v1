@@ -9,7 +9,9 @@ use mnemora_core::local_time::{is_day, previous_day};
 use crate::error::AiError;
 use crate::reflections_store::{self as store, Did};
 use crate::title::collapse;
-use crate::types::{Handled, NewReflection, NextItem, NextKind, Reflection, ReflectionKind, ReflectionNext};
+use crate::types::{
+    Handled, NewReflection, NextItem, NextKind, Reflection, ReflectionKind, ReflectionNext,
+};
 
 /// Longest verdict, in characters.
 pub const VERDICT_CHARS: usize = 400;

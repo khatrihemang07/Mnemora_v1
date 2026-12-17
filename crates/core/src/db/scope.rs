@@ -94,11 +94,7 @@ mod tests {
     fn add(conn: &mut Connection, n: i64, keep: bool) -> rusqlite::Result<()> {
         let scope = Scope::begin(conn)?;
         scope.execute("INSERT INTO t VALUES (?1)", [n])?;
-        if keep {
-            scope.commit()
-        } else {
-            Ok(())
-        }
+        if keep { scope.commit() } else { Ok(()) }
     }
 
     #[test]

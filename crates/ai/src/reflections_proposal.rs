@@ -67,11 +67,7 @@ fn task_id(value: &Value, known: &HashMap<String, Source>) -> Option<String> {
 }
 
 /// The Proposal in `value`, or none when it is not a good one.
-pub fn read(
-    value: &Value,
-    known: &HashMap<String, Source>,
-    grounds: &Grounds,
-) -> Option<Proposal> {
+pub fn read(value: &Value, known: &HashMap<String, Source>, grounds: &Grounds) -> Option<Proposal> {
     // An item has at most one Proposal: a Model that sends a list gets its first.
     let value = value
         .as_array()
@@ -198,7 +194,8 @@ mod tests {
             &json!({"kind":"new_tasks","tasks":[
                 {"title":"Book dentist","due":"2026-12-19","list":"Health"},
                 {"title":"Buy stamps","due":null}]}),
-            &k, &g,
+            &k,
+            &g,
         );
         let Some(Proposal::NewTasks { tasks }) = tasks else {
             panic!("new tasks");
@@ -210,7 +207,8 @@ mod tests {
         assert_eq!(
             read(
                 &json!({"kind":"change_task","task_id":"t1","change":"reschedule","date":"2026-12-21"}),
-                &k, &g
+                &k,
+                &g
             ),
             Some(Proposal::ChangeTask {
                 task_id: "t1".into(),
@@ -222,7 +220,8 @@ mod tests {
         assert!(matches!(
             read(
                 &json!({"kind":"change_task","task_id":"t1","change":"wont_do"}),
-                &k, &g
+                &k,
+                &g
             ),
             Some(Proposal::ChangeTask {
                 change: TaskChange::WontDo,
@@ -232,7 +231,8 @@ mod tests {
         assert!(matches!(
             read(
                 &json!({"kind":"change_task","task_id":"t1","change":"move","list":"Home"}),
-                &k, &g
+                &k,
+                &g
             ),
             Some(Proposal::ChangeTask {
                 change: TaskChange::Move { .. },
@@ -242,7 +242,8 @@ mod tests {
         assert!(matches!(
             read(
                 &json!({"kind":"change_task","task_id":"t1","change":"add_step","text":"Call"}),
-                &k, &g
+                &k,
+                &g
             ),
             Some(Proposal::ChangeTask {
                 change: TaskChange::AddStep { .. },
@@ -258,7 +259,8 @@ mod tests {
         assert_eq!(
             read(
                 &json!({"kind":"journal_prompt","text":"What would make Friday lighter?"}),
-                &k, &g
+                &k,
+                &g
             ),
             Some(Proposal::JournalPrompt {
                 text: "What would make Friday lighter?".into()
@@ -275,7 +277,8 @@ mod tests {
         assert_eq!(
             read(
                 &json!({"kind":"change_task","task_id":"zzz","change":"wont_do"}),
-                &k, &g
+                &k,
+                &g
             ),
             None
         );
@@ -288,21 +291,24 @@ mod tests {
         assert_eq!(
             read(
                 &json!({"kind":"change_task","task_id":"t1","change":"reschedule","date":"2026-02-30"}),
-                &k, &g
+                &k,
+                &g
             ),
             None
         );
         assert_eq!(
             read(
                 &json!({"kind":"change_task","task_id":"t1","change":"reschedule","date":"tomorrow"}),
-                &k, &g
+                &k,
+                &g
             ),
             None
         );
         assert_eq!(
             read(
                 &json!({"kind":"new_tasks","tasks":[{"title":"A","due":"next week"}]}),
-                &k, &g
+                &k,
+                &g
             ),
             None
         );

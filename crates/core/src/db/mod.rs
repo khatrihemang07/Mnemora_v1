@@ -8,9 +8,9 @@ use std::path::Path;
 use std::sync::Arc;
 
 pub use rusqlite::Connection;
-pub use scope::Scope;
 use rusqlite::OpenFlags;
 use rusqlite::functions::FunctionFlags;
+pub use scope::Scope;
 
 use crate::error::AppResult;
 use crate::util::now_ms;
