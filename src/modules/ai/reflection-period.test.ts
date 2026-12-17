@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
+  canStepBack,
   canStepForward,
+  daysOfWeek,
+  isFinished,
+  lastFinishedDay,
   parseReflectionId,
   periodEnd,
   periodLabel,
   periodStartOf,
   reflectionId,
+  resolveView,
   stepPeriod,
+  weekOfLabel,
+  weeksOfMonth,
 } from './reflection-period';
 
 describe('a Reflection id', () => {
@@ -83,5 +90,115 @@ describe('period labels', () => {
 
   it('a Month gives its name and year', () => {
     expect(periodLabel('month', '2026-11-01')).toBe('November 2026');
+  });
+});
+
+describe('switching kind carries the date', () => {
+  it('Day 9 Dec is in the Week of 7 Dec and in December', () => {
+    expect(periodStartOf('week', '2026-12-09', 'mon')).toBe('2026-12-07');
+    expect(periodStartOf('month', '2026-12-09', 'mon')).toBe('2026-12-01');
+  });
+
+  it('a Week or Month goes back to its first day as a Day', () => {
+    expect(periodStartOf('day', '2026-12-07', 'mon')).toBe('2026-12-07');
+    expect(periodStartOf('week', '2026-12-01', 'mon')).toBe('2026-11-30');
+  });
+});
+
+describe('a period is finished at 01:00 after its last day', () => {
+  it('yesterday is finished from 01:00 today, not before', () => {
+    expect(isFinished('day', '2026-12-16', '2026-12-17', 0)).toBe(false);
+    expect(isFinished('day', '2026-12-16', '2026-12-17', 1)).toBe(true);
+  });
+
+  it('today is never finished; two days ago always is', () => {
+    expect(isFinished('day', '2026-12-17', '2026-12-17', 23)).toBe(false);
+    expect(isFinished('day', '2026-12-15', '2026-12-17', 0)).toBe(true);
+  });
+
+  it('a Week ends after its Sunday, a Month after its last day', () => {
+    expect(isFinished('week', '2026-12-07', '2026-12-14', 0)).toBe(false);
+    expect(isFinished('week', '2026-12-07', '2026-12-14', 1)).toBe(true);
+    expect(isFinished('month', '2026-11-01', '2026-12-01', 3)).toBe(true);
+    expect(isFinished('month', '2026-12-01', '2026-12-31', 3)).toBe(false);
+  });
+
+  it('the last finished Day is yesterday, or the day before in the small hours', () => {
+    expect(lastFinishedDay('2026-12-17', 9)).toBe('2026-12-16');
+    expect(lastFinishedDay('2026-12-17', 0)).toBe('2026-12-15');
+  });
+});
+
+describe('the view the URL asks for', () => {
+  const now = { today: '2026-12-17', hour: 9, weekStart: 'mon' as const };
+
+  it('opens on the Day tab at the last finished Day', () => {
+    expect(resolveView(null, null, now)).toEqual({ kind: 'day', start: '2026-12-16' });
+  });
+
+  it('snaps a date to the first day of its period', () => {
+    expect(resolveView('week', '2026-12-09', now)).toEqual({ kind: 'week', start: '2026-12-07' });
+    expect(resolveView('month', '2026-11-20', now)).toEqual({ kind: 'month', start: '2026-11-01' });
+  });
+
+  it('falls back for a kind or date that is not one', () => {
+    expect(resolveView('year', 'x', now)).toEqual({ kind: 'day', start: '2026-12-16' });
+    expect(resolveView('week', '2026-02-31', now)).toEqual({ kind: 'week', start: '2026-12-14' });
+  });
+
+  it('never goes past the current period', () => {
+    expect(resolveView('day', '2027-01-05', now)).toEqual({ kind: 'day', start: '2026-12-17' });
+    expect(resolveView('month', '2027-03-01', now)).toEqual({ kind: 'month', start: '2026-12-01' });
+  });
+});
+
+describe('the back limit is the month of the earliest record', () => {
+  it('a Day may step back to the first of that month, not before', () => {
+    expect(canStepBack('day', '2026-10-02', '2026-10-20')).toBe(true);
+    expect(canStepBack('day', '2026-10-01', '2026-10-20')).toBe(false);
+  });
+
+  it('a Week that reaches into that month may be stepped to', () => {
+    expect(canStepBack('week', '2026-10-05', '2026-10-20')).toBe(true);
+    expect(canStepBack('week', '2026-10-26', '2026-10-20')).toBe(true);
+    expect(canStepBack('week', '2026-10-12', '2026-10-20')).toBe(true);
+    expect(canStepBack('week', '2026-09-28', '2026-10-20')).toBe(false);
+  });
+
+  it('a Month steps back to the earliest month', () => {
+    expect(canStepBack('month', '2026-11-01', '2026-10-20')).toBe(true);
+    expect(canStepBack('month', '2026-10-01', '2026-10-20')).toBe(false);
+  });
+
+  it('with no records at all there is nowhere to go back to', () => {
+    expect(canStepBack('day', '2026-12-01', null)).toBe(false);
+  });
+});
+
+describe('the parts of a period', () => {
+  it('a Week has its seven Days', () => {
+    expect(daysOfWeek('2026-12-14')).toEqual([
+      '2026-12-14',
+      '2026-12-15',
+      '2026-12-16',
+      '2026-12-17',
+      '2026-12-18',
+      '2026-12-19',
+      '2026-12-20',
+    ]);
+  });
+
+  it('a Month owns the Weeks whose fourth day is in it', () => {
+    expect(weeksOfMonth('2026-12-01', 'mon')).toEqual([
+      '2026-11-30',
+      '2026-12-07',
+      '2026-12-14',
+      '2026-12-21',
+      '2026-12-28',
+    ]);
+  });
+
+  it('names the Week a Day is in', () => {
+    expect(weekOfLabel('2026-12-14')).toBe('Week of 14 Dec');
   });
 });

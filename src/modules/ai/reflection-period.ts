@@ -1,13 +1,13 @@
 import type { ReflectionKind } from '../../lib/ipc/bindings';
 
-/** The kinds in the order the Reflections list shows them. */
+/** The kinds in the order the page shows them. */
 export const KIND_ORDER: readonly ReflectionKind[] = ['day', 'week', 'month'];
 
-/** What a kind's group in the list is called. */
-export const KIND_GROUP_LABEL: Record<ReflectionKind, string> = {
-  day: 'Days',
-  week: 'Weeks',
-  month: 'Months',
+/** What a kind is called, capitalised ("Day"). */
+export const KIND_LABEL: Record<ReflectionKind, string> = {
+  day: 'Day',
+  week: 'Week',
+  month: 'Month',
 };
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
@@ -48,7 +48,7 @@ function must(date: string): Date {
   return parse(date) ?? new Date(Number.NaN);
 }
 
-function addDays(date: string, days: number): string {
+export function addDays(date: string, days: number): string {
   const value = must(date);
   value.setUTCDate(value.getUTCDate() + days);
   return format(value);
@@ -120,3 +120,78 @@ export function periodLabel(kind: ReflectionKind, start: string): string {
 
 /** The short weekday of a `YYYY-MM-DD` day ("Mon"). */
 export const weekdayOf = (date: string): string => WEEKDAYS[must(date).getUTCDay()] ?? '';
+
+/** Whether the period of `kind` starting on `start` is over at `today`, `hour` (0-23): it ends at 01:00 after its last day. */
+export function isFinished(
+  kind: ReflectionKind,
+  start: string,
+  today: string,
+  hour: number,
+): boolean {
+  const after = stepPeriod(kind, start, 1);
+  return after < today || (after === today && hour >= 1);
+}
+
+/** The newest Day that is over: yesterday, or the day before it until 01:00. */
+export function lastFinishedDay(today: string, hour: number): string {
+  return addDays(today, hour >= 1 ? -1 : -2);
+}
+
+/** Whether `value` is a real `YYYY-MM-DD` day. */
+export const isDay = (value: string | null): value is string =>
+  value !== null && parse(value) !== null;
+
+/** Where the calendar stands, for reading a view from the URL. */
+export interface ViewNow {
+  today: string;
+  hour: number;
+  weekStart: 'mon' | 'sun';
+}
+
+/**
+ * The view an address asks for. A kind that is not one is a Day, a date that is not one is the last
+ * finished Day, a date is snapped to the first day of its period and nothing goes past the current
+ * period.
+ */
+export function resolveView(
+  kindParam: string | null,
+  dateParam: string | null,
+  now: ViewNow,
+): { kind: ReflectionKind; start: string } {
+  const kind = KIND_ORDER.find((k) => k === kindParam) ?? 'day';
+  const date = isDay(dateParam) ? dateParam : lastFinishedDay(now.today, now.hour);
+  const start = periodStartOf(kind, date, now.weekStart);
+  const current = periodStartOf(kind, now.today, now.weekStart);
+  return { kind, start: start > current ? current : start };
+}
+
+/**
+ * Whether the pager may go back: the period before must reach into the month of the earliest
+ * record. Nothing to read at all (`earliest` null) leaves nowhere to go.
+ */
+export function canStepBack(kind: ReflectionKind, start: string, earliest: string | null): boolean {
+  if (earliest === null) return false;
+  return periodEnd(kind, stepPeriod(kind, start, -1)) >= `${earliest.slice(0, 7)}-01`;
+}
+
+/** The seven days of the Week starting on `start`. */
+export function daysOfWeek(start: string): string[] {
+  return Array.from({ length: 7 }, (_, i) => addDays(start, i));
+}
+
+/** The first days of the Weeks a Month owns: those whose fourth day is in it (as the cascade counts). */
+export function weeksOfMonth(monthStart: string, weekStart: 'mon' | 'sun'): string[] {
+  const month = monthStart.slice(0, 7);
+  const weeks: string[] = [];
+  for (
+    let week = periodStartOf('week', addDays(monthStart, -6), weekStart);
+    week <= periodEnd('month', monthStart);
+    week = addDays(week, 7)
+  ) {
+    if (addDays(week, 3).startsWith(month)) weeks.push(week);
+  }
+  return weeks;
+}
+
+/** The small link on a Day: "Week of 14 Dec". */
+export const weekOfLabel = (weekStart: string): string => `Week of ${short(must(weekStart))}`;
