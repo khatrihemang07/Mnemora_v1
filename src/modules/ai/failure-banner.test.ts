@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Failure } from '../../lib/ipc/bindings';
 import failures from '../../lib/ipc/fixtures/ai-failures.json';
-import { failureBanner } from './failure-banner';
+import { failureBanner, retryConfirmText, retryNeedsConfirm } from './failure-banner';
 
 describe('the failure banners', () => {
   it.each(failures)('gives $kind a banner with actions', ({ kind }) => {
@@ -32,5 +32,18 @@ describe('the failure banners', () => {
       const title = failureBanner(kind as Failure).title.toLowerCase();
       expect(message.toLowerCase().startsWith(title), kind).toBe(false);
     }
+  });
+});
+
+describe('Try again after a Run that made changes', () => {
+  it('asks first only when the Run already changed something', () => {
+    expect(retryNeedsConfirm(0)).toBe(false);
+    expect(retryNeedsConfirm(1)).toBe(true);
+    expect(retryNeedsConfirm(3)).toBe(true);
+  });
+
+  it('says how many changes were made', () => {
+    expect(retryConfirmText(1)).toBe('This Run already made 1 change. Try again anyway?');
+    expect(retryConfirmText(2)).toBe('This Run already made 2 changes. Try again anyway?');
   });
 });

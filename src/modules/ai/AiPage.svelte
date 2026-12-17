@@ -23,6 +23,7 @@
   import { readCore } from '../../lib/settings/core';
   import { appInfoQuery, settingsQuery } from '../../lib/settings/queries';
   import { viewport } from '../../lib/viewport.svelte';
+  import Plus from '~icons/lucide/plus';
   import Button from '../../lib/ui/Button.svelte';
   import Dialog from '../../lib/ui/Dialog.svelte';
   import EmptyState from '../../lib/ui/EmptyState.svelte';
@@ -45,7 +46,7 @@
   import { phoneBottom } from '../../lib/ui/sheet-open.svelte';
   import { announcementFor } from './announce';
   import { copyAsMarkdown } from './copy';
-  import type { BannerAction } from './failure-banner';
+  import { type BannerAction, retryConfirmText, retryNeedsConfirm } from './failure-banner';
   import { returnFocus } from './focus';
   import { aiRequests } from './ai-requests.svelte';
   import { liveRuns } from './live.svelte';
@@ -493,9 +494,21 @@
     return recalledText(taken);
   }
 
+  /** A failed Run that made changes, waiting for the person to say whether to ask it again. */
+  let confirmRetry = $state<LiveRun | null>(null);
+
+  // The question goes when its Run does (a new Run starts, or the Conversation changes).
+  $effect(() => {
+    const pending = confirmRetry;
+    if (pending && !failed.some((run) => run.runId === pending.runId)) confirmRetry = null;
+  });
+
   function handlersFor(run: LiveRun): Partial<Record<BannerAction, () => void>> {
     return {
-      retry: () => void tryAgain(run),
+      retry: () => {
+        if (retryNeedsConfirm(run.changes.length)) confirmRetry = run;
+        else void tryAgain(run);
+      },
       change_model: () => (pickerOpen = true),
       change_provider: () => (pickerOpen = true),
       branch_from_earlier: () => openBranch(null),
@@ -657,6 +670,14 @@
     {/if}
   </div>
   <div bind:this={dock} class="px-(--pad) pb-(--pad)">
+    {#if confirmRetry}
+      {@const pending = confirmRetry}
+      <div role="alert" class="mb-2 flex flex-wrap items-center gap-2 rounded-md bg-surface-2 px-3 py-2 text-sm text-ink">
+        <span class="min-w-0 flex-1">{retryConfirmText(pending.changes.length)}</span>
+        <Button size="sm" variant="primary" onclick={() => { confirmRetry = null; void tryAgain(pending); }}>Try again</Button>
+        <Button size="sm" variant="secondary" onclick={() => (confirmRetry = null)}>Cancel</Button>
+      </div>
+    {/if}
     <QueuedNotes notes={queued} onsendnow={(note) => void sendNow(note)} onremove={(note) => void takeBack(note)} />
     <AiComposer
       {busy}
@@ -694,12 +715,16 @@
     onclose={() => (historyOpen = false)}
     restoreFocus={() => returnFocus(historyButton, composerRef)}
   >
-    <ConversationHistory
-      scroll={false}
-      currentId={conversationId}
-      onpick={openConversation}
-      onnew={() => { historyOpen = false; newConversation(); }}
-    />
+    <ConversationHistory scroll={false} currentId={conversationId} onpick={openConversation} />
+    {#snippet footer()}
+      <!-- The Sheet pins its footer above the navigation bar and the keyboard, so the button is
+           never under the Android navigation buttons. -->
+      <div class="px-3 pt-2 pb-2.5">
+        <Button variant="primary" size="lg" class="w-full" onclick={() => { historyOpen = false; newConversation(); }}>
+          <Plus class="size-4" /> New Conversation
+        </Button>
+      </div>
+    {/snippet}
   </Sheet>
 {:else}
   <Popover

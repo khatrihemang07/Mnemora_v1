@@ -9,6 +9,8 @@ export type TimelineItem =
       key: string;
       date: string;
       count: number;
+      /** More of this day is still to load, so `count` is the rows read so far ("50+"). */
+      more: boolean;
     }
   /** `divided`: another row of the same day is above, so a hairline separates them (ListRow). */
   | { kind: 'row'; key: string; row: ActivityRowView; nested: boolean; divided: boolean }
@@ -39,16 +41,24 @@ export function mergeDays(pages: { days: ActivityDay[] }[]): ActivityDay[] {
 /**
  * The days as the list draws them: a heading per day (the shared DayHeading), then the day's
  * rows with the bursts folded, and the rows of the bursts in `opened` unfolded under their header.
+ * `more` says the list has another page: the last day may continue on it, so its count is a floor.
  */
 export function itemsOf(
   days: ActivityDay[],
   opened: ReadonlySet<string> = new Set(),
   explainer = false,
+  more = false,
 ): TimelineItem[] {
   const items: TimelineItem[] = [];
   if (explainer) items.push({ kind: 'explainer', key: 'explainer' });
-  for (const day of days) {
-    items.push({ kind: 'day', key: `day:${day.date}`, date: day.date, count: day.rows.length });
+  for (const [index, day] of days.entries()) {
+    items.push({
+      kind: 'day',
+      key: `day:${day.date}`,
+      date: day.date,
+      count: day.rows.length,
+      more: more && index === days.length - 1,
+    });
     let divided = false;
     for (const folded of foldBursts(day.rows)) {
       if (folded.kind === 'row') {

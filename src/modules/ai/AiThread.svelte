@@ -147,6 +147,8 @@
   {/each}
   {#each failedRuns as run (run.runId)}
     {#if run.failure}
+      <!-- What the Run changed before it failed stays on a card, so the person can see and undo it. -->
+      <ChangesCard changes={run.changes} />
       <FailureBanner failure={run.failure} handlers={handlersFor(run)} />
     {/if}
   {/each}

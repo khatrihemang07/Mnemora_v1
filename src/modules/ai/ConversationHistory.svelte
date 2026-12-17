@@ -6,7 +6,6 @@
   import { createInfiniteQuery } from '@tanstack/svelte-query';
   import { onMount } from 'svelte';
   import MessageSquare from '~icons/lucide/message-square';
-  import Plus from '~icons/lucide/plus';
   import Button from '../../lib/ui/Button.svelte';
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
   import Input from '../../lib/ui/Input.svelte';
@@ -18,13 +17,11 @@
     currentId: string | null;
     /** Opens a Conversation. */
     onpick: (id: string) => void;
-    /** Starts a new one. Shown on a phone, where the header has no New button of its own. */
-    onnew?: () => void;
     /** The list scrolls on its own (the desktop popover). Off in a phone Sheet, whose own scroll carries it. */
     scroll?: boolean;
   }
 
-  let { currentId, onpick, onnew, scroll = true }: Props = $props();
+  let { currentId, onpick, scroll = true }: Props = $props();
 
   let query = $state('');
   let searchRef = $state<HTMLInputElement | null>(null);
@@ -73,8 +70,4 @@
       </Button>
     {/if}
   </div>
-
-  {#if onnew}
-    <Button variant="primary" onclick={onnew}><Plus class="size-4" /> New Conversation</Button>
-  {/if}
 </div>

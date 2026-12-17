@@ -136,7 +136,7 @@
   let opened = $state<Set<string>>(new Set());
   // The first-open explainer, dismissed for good on this device. It is the list's first line.
   const explainer = $derived(settings.isSuccess && settings.data.values[EXPLAINER_KEY] !== true);
-  const items = $derived(itemsOf(days, opened, explainer));
+  const items = $derived(itemsOf(days, opened, explainer, list.hasNextPage));
   const total = $derived(days.reduce((n, d) => n + d.rows.length, 0));
   const oneModule = $derived(filters.module !== 'all');
   const filtered = $derived(isFiltered(filters));
@@ -335,8 +335,8 @@
   }
 </script>
 
-{#snippet dayHeading(date: string, count: number)}
-  <DayHeading {date} {today} summary={countLabel(count, 'change')} flash={flashDay === date} />
+{#snippet dayHeading(date: string, count: number, more: boolean)}
+  <DayHeading {date} {today} summary={more ? `${count}+ changes` : countLabel(count, 'change')} flash={flashDay === date} />
 {/snippet}
 
 {#snippet explainerCard()}
@@ -471,14 +471,14 @@
           >
             {#snippet pinned(item)}
               {#if item.kind === 'day'}
-                {@render dayHeading(item.date, item.count)}
+                {@render dayHeading(item.date, item.count, item.more)}
               {/if}
             {/snippet}
             {#snippet row(item)}
               {#if item.kind === 'explainer'}
                 {@render explainerCard()}
               {:else if item.kind === 'day'}
-                {@render dayHeading(item.date, item.count)}
+                {@render dayHeading(item.date, item.count, item.more)}
               {:else if item.kind === 'burst'}
                 <BurstRow
                   rows={item.rows}

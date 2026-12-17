@@ -72,6 +72,14 @@ describe('itemsOf', () => {
     expect(items[2]).toMatchObject({ date: '2026-12-02' });
   });
 
+  it('marks only the last day as continuing when another page is still to load', () => {
+    const days = [day('2026-12-03', [row('b', T, 'a')]), day('2026-12-02', [row('a', T - 1, 'b')])];
+    const heads = (more: boolean) =>
+      itemsOf(days, new Set(), false, more).flatMap((i) => (i.kind === 'day' ? [i.more] : []));
+    expect(heads(true)).toEqual([false, true]);
+    expect(heads(false)).toEqual([false, false]);
+  });
+
   it('puts a hairline between rows of one day, never above the first row of a day', () => {
     const items = itemsOf([
       day('2026-12-03', [row('c', T, 'a'), row('b', T - 3 * MIN, 'b')]),

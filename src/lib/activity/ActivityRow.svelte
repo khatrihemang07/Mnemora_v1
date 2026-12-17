@@ -146,7 +146,7 @@
       <span class="font-medium">{row.label}</span>{#if row.detail}<span class="text-faint">{DOT}</span>{row.detail}{/if}
       {#if row.excerpt}<span class="text-faint">{DOT}</span><span class="italic">‘{row.excerpt}’</span>{/if}
     </div>
-    {#if tags.length > 0 || conflict || marked}
+    {#if tags.length > 0 || conflict || marked || row.undone}
       <div class="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-faint" data-activity-tags>
         {#each tags as tag, i (i)}
           {@render tagText(tag, i)}
@@ -155,8 +155,12 @@
           {#if tags.length > 0}<span aria-hidden="true">·</span>{/if}
           <RowMarks {row} />
         {/if}
-        {#if conflict}
+        {#if row.undone}
           {#if tags.length > 0 || marked}<span aria-hidden="true">·</span>{/if}
+          <span data-undone>Undone</span>
+        {/if}
+        {#if conflict}
+          {#if tags.length > 0 || marked || row.undone}<span aria-hidden="true">·</span>{/if}
           <button
             type="button"
             class="cursor-pointer rounded-sm font-semibold text-warning-ink hover:underline"

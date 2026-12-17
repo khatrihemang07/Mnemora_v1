@@ -66,3 +66,13 @@ export function failureBanner(kind: Failure): FailureBanner {
       return { tone: 'danger', title: 'Unexpected error', actions: ['retry'] };
   }
 }
+
+/**
+ * Whether Try again on a failed Run must ask first: the Run already made changes, and asking the
+ * question again would make them a second time. A Run that changed nothing retries at once.
+ */
+export const retryNeedsConfirm = (changeCount: number): boolean => changeCount > 0;
+
+/** The question asked before Try again repeats a Run that already made changes. */
+export const retryConfirmText = (changeCount: number): string =>
+  `This Run already made ${changeCount} ${changeCount === 1 ? 'change' : 'changes'}. Try again anyway?`;
