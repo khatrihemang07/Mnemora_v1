@@ -336,6 +336,69 @@ fn the_twenty_first_change_is_refused_as_a_limit_not_a_crash() {
 }
 
 #[test]
+fn a_call_that_would_pass_the_limit_is_refused_whole_so_a_run_never_ends_above_twenty() {
+    let app = TestApp::new();
+    let id = seed_task(&app, "Plan the trip", Some("2026-10-30"));
+    let create = |tag: &str, n: usize| -> Vec<(String, String)> {
+        (0..n)
+            .map(|i| {
+                (
+                    "todo_create".to_owned(),
+                    format!(r#"{{"title":"{tag} {i}"}}"#),
+                )
+            })
+            .collect()
+    };
+    let calls = |batch: &[(String, String)]| {
+        Reply::calls(
+            &batch
+                .iter()
+                .map(|(n, a)| (n.as_str(), a.as_str()))
+                .collect::<Vec<_>>(),
+        )
+    };
+    let update = vec![(
+        "todo_update".to_owned(),
+        format!(
+            r#"{{"id":"{id}","title":"Plan the long trip","due_date":"2026-11-02","priority":2}}"#
+        ),
+    )];
+    let provider = native(vec![
+        calls(&create("a", 8)),
+        calls(&create("b", 8)),
+        calls(&create("c", 3)),
+        // Nineteen changes made: this one would make several more.
+        calls(&update),
+        // One change is still allowed.
+        calls(&create("d", 1)),
+        Reply::text(&["Done as far as I could."]),
+    ]);
+    install(&app, &provider);
+    let events = app.ai_events();
+    let started = run(&app, "Add tasks and change the trip.");
+    assert_eq!(ended_outcome(&until_end(&events)), RunOutcome::Answered);
+
+    let saved = payloads(&app, started["conversation_id"].as_str().unwrap());
+    let results: Vec<&Value> = saved
+        .iter()
+        .filter(|p| p["kind"] == "tool_result")
+        .collect();
+    assert_eq!(results.len(), 21);
+    let update_result = results[19];
+    assert_eq!(update_result["is_error"], true);
+    assert!(update_result["result"].as_str().unwrap().contains("Limit reached"));
+    // Nothing of the refused call stayed.
+    let trip = task_state(&app, &id);
+    assert_eq!(trip["title"], "Plan the trip");
+    assert_eq!(trip["due_date"], "2026-10-30");
+    assert_eq!(results[20]["is_error"], false, "the one change left is made");
+    assert_eq!(
+        saved.last().unwrap()["changes"].as_array().unwrap().len(),
+        20
+    );
+}
+
+#[test]
 fn write_tools_are_offered_with_their_rules_unless_the_setting_is_off() {
     let app = TestApp::new();
     let provider = native(vec![Reply::text(&["ok"]), Reply::text(&["ok"])]);
@@ -486,7 +549,11 @@ fn a_source_with_an_origin_reads_back_and_one_without_still_does() {
 fn an_ai_origin_syncs_with_the_change_it_marks() {
     let c = crate::sync_address_tests::group(2);
     let id = c[0].with_db_mut(|conn| {
-        let origin = changelog::run_origin("conv-1", "q-1");
+        let origin = mnemora_ai::Origin::Run {
+            conversation: "conv-1".into(),
+            run: "q-1".into(),
+        }
+        .format();
         changelog::marked_by(changelog::Source::Ai, &origin, || {
             mnemora_todo::create_task(conn, "From the AI", None, None, None)
                 .unwrap()

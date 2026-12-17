@@ -8,7 +8,7 @@ use rusqlite::{Connection, OptionalExtension, Row};
 use crate::error::AiError;
 use crate::sync;
 use crate::types::{
-    Handled, HandledAction, HandledTarget, NewReflection, Reflection, ReflectionKind,
+    Handled, HandledAction, HandledTarget, NewReflection, Reflection, ReflectionKind, TargetKind,
 };
 
 /// The columns of a Reflection and, last, when its first making was logged: older than `made_at`
@@ -328,7 +328,9 @@ pub fn standing(conn: &Connection) -> AppResult<std::collections::HashMap<String
             r.get::<_, Option<String>>(3)?,
             r.get::<_, Option<String>>(4)?,
         ) {
-            (Some(kind), Some(id)) => Some(HandledTarget { kind, id }),
+            (Some(kind), Some(id)) => {
+                TargetKind::parse(&kind).map(|kind| HandledTarget::new(kind, &id))
+            }
             _ => None,
         };
         // Every target when they were listed; a handling from before that has the one.
@@ -347,7 +349,6 @@ pub fn standing(conn: &Connection) -> AppResult<std::collections::HashMap<String
             .and_then(HandledAction::parse)
             .map(|action| Handled {
                 action,
-                target: targets.first().cloned(),
                 targets,
                 detail,
                 on: day.clone(),

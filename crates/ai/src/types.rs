@@ -586,13 +586,62 @@ impl HandledAction {
     }
 }
 
+/// What a handling points at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum TargetKind {
+    /// A Task that was made or changed.
+    Task,
+    /// The Journal Entry that replies.
+    Entry,
+    /// The Conversation that was started.
+    Conversation,
+}
+
+impl TargetKind {
+    /// The word it is stored as.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Task => "task",
+            Self::Entry => "entry",
+            Self::Conversation => "conversation",
+        }
+    }
+
+    /// Reads a stored word.
+    pub fn parse(word: &str) -> Option<Self> {
+        Some(match word {
+            "task" => Self::Task,
+            "entry" => Self::Entry,
+            "conversation" => Self::Conversation,
+            _ => return None,
+        })
+    }
+}
+
 /// What a handling points at: the Task that was made, the Entry that replies, the Conversation.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct HandledTarget {
-    /// `task`, `entry` or `conversation`.
-    pub kind: String,
+    /// What it is.
+    pub kind: TargetKind,
     /// Its id.
     pub id: String,
+    /// The change-log records the action made to it, oldest first: exactly what Undo reverses.
+    /// Empty when the action wrote nothing there (a Conversation) or on a handling kept before
+    /// records were noted.
+    #[serde(default)]
+    pub records: Vec<RecordRef>,
+}
+
+impl HandledTarget {
+    /// A target with no records.
+    pub fn new(kind: TargetKind, id: &str) -> Self {
+        Self {
+            kind,
+            id: id.to_owned(),
+            records: Vec::new(),
+        }
+    }
 }
 
 /// A Next item the person acted on. Not part of the Reflection: it is read from the synced
@@ -601,11 +650,8 @@ pub struct HandledTarget {
 pub struct Handled {
     /// What was done.
     pub action: HandledAction,
-    /// What it points at, when it points at something: the first of `targets`.
-    #[serde(default)]
-    pub target: Option<HandledTarget>,
-    /// Everything it made or changed (a split makes up to three Tasks), the first being `target`.
-    /// Empty on a handling written before targets were listed; read `target` then.
+    /// Everything it made or changed (a split makes up to three Tasks), the first being what
+    /// Open follows.
     #[serde(default)]
     pub targets: Vec<HandledTarget>,
     /// A few words about what was done, such as the new Due date of a Reschedule.

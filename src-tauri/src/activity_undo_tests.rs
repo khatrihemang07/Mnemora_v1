@@ -141,7 +141,7 @@ fn a_later_change_to_the_same_field_loses_and_is_reported_while_other_edits_stay
     let again: Value = app
         .invoke(
             "activity_use_instead",
-            json!({ "undo": undo_record, "field": "due_date" }),
+            json!({ "undo": undo_record, "fields": ["due_date"] }),
         )
         .unwrap();
     assert_eq!(task(&app, &id)["due_date"], WED);
@@ -376,7 +376,7 @@ fn an_undo_row_carries_its_clashes_so_use_instead_survives_a_reload() {
     let record: RecordRef = serde_json::from_value(rows[0]["record"].clone()).unwrap();
     app.invoke::<Value>(
         "activity_use_instead",
-        json!({ "undo": record, "field": "due_date" }),
+        json!({ "undo": record, "fields": ["due_date"] }),
     )
     .unwrap();
     assert_eq!(task(&app, &id)["due_date"], WED);

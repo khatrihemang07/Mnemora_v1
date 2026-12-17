@@ -9,7 +9,7 @@ use mnemora_core::local_time::{is_day, previous_day};
 use crate::error::AiError;
 use crate::reflections_store::{self as store, Did};
 use crate::title::collapse;
-use crate::types::{NewReflection, NextItem, NextKind, Reflection, ReflectionKind, ReflectionNext};
+use crate::types::{Handled, NewReflection, NextItem, NextKind, Reflection, ReflectionKind, ReflectionNext};
 
 /// Longest verdict, in characters.
 pub const VERDICT_CHARS: usize = 400;
@@ -194,7 +194,7 @@ pub fn handle(
         || key.chars().count() > NEXT_LINE_CHARS + 40
         || !is_day(today)
         || did.targets.len() > MAX_TARGETS
-        || did.targets.iter().any(|t| !fine(&t.kind) || !fine(&t.id))
+        || did.targets.iter().any(|t| !fine(&t.id))
         || did.detail.is_some_and(|d| d.chars().count() > 80)
     {
         return Err(AiError::Validation("There is nothing to mark as handled.").into());
@@ -204,6 +204,13 @@ pub fn handle(
         ..did
     };
     store::put_handled(conn, &dismissal_id(key), key, today, now, &did)
+}
+
+/// What was done with the item `key` and still stands, when something was.
+pub fn handled_of(conn: &rusqlite::Connection, key: &str) -> AppResult<Option<Handled>> {
+    Ok(store::standing(conn)?
+        .remove(&dismissal_id(key.trim()))
+        .and_then(|s| s.handled))
 }
 
 /// The most Tasks one handling can point at (a split makes three).

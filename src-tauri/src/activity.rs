@@ -172,17 +172,17 @@ pub fn activity_undo(state: State<'_, AppState>, record: RecordRef) -> AppResult
     result
 }
 
-/// "Use ‹replaced› instead": after the Undo `undo` replaced a later change's value of `field`,
-/// sets the field to that value again. An ordinary change of the person's own.
+/// "Use mine instead": after the Undo `undo` replaced later changes' values of `fields`, sets them
+/// to those values again, as one change. An ordinary change of the person's own.
 #[tauri::command]
 #[specta::specta]
 pub fn activity_use_instead(
     state: State<'_, AppState>,
     undo: RecordRef,
-    field: String,
+    fields: Vec<String>,
 ) -> AppResult<UndoResult> {
     let activity = engine(&state.modules);
-    let result = activity.use_instead(&mut lock(&state.db), &undo, &field);
+    let result = activity.use_instead(&mut lock(&state.db), &undo, &fields);
     if result.is_ok() {
         state.widgets.todo_changed();
     }

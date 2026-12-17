@@ -71,13 +71,37 @@ fn key_of(app: &TestApp, start: &str, line: &str) -> String {
         .to_owned()
 }
 
-fn apply(app: &TestApp, key: &str) -> Result<Value, Value> {
+fn local_at(day: &str) -> Value {
+    json!({ "today": day, "now": "12:00", "offset_min": 0 })
+}
+
+fn reflection() -> Value {
+    json!({ "origin": { "type": "reflection", "period": "day", "start": DAY }, "proposal": null })
+}
+
+fn act(app: &TestApp, key: &str, act: Value) -> Result<Value, Value> {
     app.invoke(
-        "ai_next_apply",
-        json!({ "key": key, "reflection": { "kind": "day", "start_date": DAY,
-                                            "so_far_at": null, "proposal": null },
-                "local": clock() }),
+        "ai_next_act",
+        json!({ "key": key, "reflection": reflection(), "act": act, "local": clock() }),
     )
+}
+
+fn apply(app: &TestApp, key: &str) -> Result<Value, Value> {
+    act(app, key, json!({ "kind": "proposal" }))
+}
+
+fn undo(app: &TestApp, key: &str) -> Result<Vec<Value>, Value> {
+    app.invoke("ai_next_undo", json!({ "key": key }))
+}
+
+/// The ids a handling points at.
+fn target_ids(acted: &Value) -> Vec<String> {
+    acted["handled"]["targets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["id"].as_str().unwrap().to_owned())
+        .collect()
 }
 
 fn task(app: &TestApp, id: &str) -> Value {
@@ -182,11 +206,15 @@ fn every_kind_of_proposal_is_applied_by_a_tap_and_marked_as_the_ai_with_its_refl
     );
 
     let applied = apply(&app, &key_of(&app, DAY, "Parcel")).unwrap();
-    assert_eq!(applied["target"], json!({ "kind": "task", "id": done }));
+    assert_eq!(target_ids(&applied), [done.clone()]);
+    assert_eq!(applied["handled"]["action"], "proposal");
+    assert_eq!(applied["handled"]["detail"], "Marked done");
     assert_eq!(task(&app, &done)["state"], "done");
 
-    apply(&app, &key_of(&app, DAY, "Bank")).unwrap();
+    let moved_day = apply(&app, &key_of(&app, DAY, "Bank")).unwrap();
     assert_eq!(task(&app, &later)["due_date"], "2026-11-03");
+    // Eight days on: not a weekday of the coming week, so the line names the date.
+    assert_eq!(moved_day["handled"]["detail"], "Rescheduled to Tue 3 Nov");
 
     apply(&app, &key_of(&app, DAY, "Violin")).unwrap();
     assert_eq!(task(&app, &wont)["state"], "wont");
@@ -219,7 +247,7 @@ fn every_kind_of_proposal_is_applied_by_a_tap_and_marked_as_the_ai_with_its_refl
 }
 
 #[test]
-fn new_tasks_land_in_a_named_list_or_the_inbox_and_a_journal_prompt_writes_nothing() {
+fn new_tasks_land_in_a_named_list_or_the_inbox_and_a_journal_prompt_is_not_applied() {
     let app = TestApp::new();
     let work = app
         .invoke::<Value>("todo_list_create", json!({ "name": "Work" }))
@@ -244,7 +272,7 @@ fn new_tasks_land_in_a_named_list_or_the_inbox_and_a_journal_prompt_writes_nothi
                         ProposedTask {
                             title: "Buy stamps".into(),
                             due_date: Some("2026-01-01".into()),
-                            list: Some("No such list".into()),
+                            list: Some("Inbox".into()),
                         },
                     ],
                 }),
@@ -261,29 +289,20 @@ fn new_tasks_land_in_a_named_list_or_the_inbox_and_a_journal_prompt_writes_nothi
     );
 
     let made = apply(&app, &key_of(&app, DAY, "Dentist?")).unwrap();
-    let ids: Vec<String> = made["task_ids"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|i| i.as_str().unwrap().to_owned())
-        .collect();
+    let ids = target_ids(&made);
     assert_eq!(ids.len(), 2);
-    assert_eq!(made["target"]["id"], ids[0]);
+    assert_eq!(made["summary"], "Made 2 Tasks");
+    assert_eq!(made["handled"]["detail"], "Made 2 Tasks");
     let (first, second) = (task(&app, &ids[0]), task(&app, &ids[1]));
     assert_eq!(first["title"], "Book dentist");
     assert_eq!(first["due_date"], "2026-10-30");
     assert_eq!(first["list_id"], work, "a List by its name");
-    assert_eq!(
-        second["list_id"],
-        Value::Null,
-        "an unknown List is the Inbox"
-    );
+    assert_eq!(second["list_id"], Value::Null, "the Inbox by its name");
     assert_eq!(
         second["due_date"],
         Value::Null,
-        "a past Due date is left off"
+        "a Due date that is past by now is left off"
     );
-
     for id in &ids {
         assert_eq!(
             source_of(&app, "todo_task", id).as_deref(),
@@ -291,12 +310,66 @@ fn new_tasks_land_in_a_named_list_or_the_inbox_and_a_journal_prompt_writes_nothi
             "{id}"
         );
     }
+    // Each made Task's creation is kept with the handling: what Undo reverses.
+    for target in made["handled"]["targets"].as_array().unwrap() {
+        assert_eq!(target["records"].as_array().unwrap().len(), 1);
+    }
 
-    // A journal prompt writes nothing: the screen opens Reply with it.
+    // A journal prompt is not applied (the screen opens Reply), and the item stays unhandled.
     let before = by_ai_rows(&app).len();
-    let prompt = apply(&app, &key_of(&app, DAY, "Rest")).unwrap();
-    assert_eq!(prompt["task_ids"], json!([]));
+    let prompt = apply(&app, &key_of(&app, DAY, "Rest")).unwrap_err();
+    assert!(prompt["message"].as_str().unwrap().contains("Reply"));
     assert_eq!(by_ai_rows(&app).len(), before);
+    assert!(get(&app, "day", DAY)["next"][1]["handled"].is_null());
+}
+
+fn count_task_records(app: &TestApp) -> i64 {
+    app.with_db(|c| {
+        c.query_row(
+            "SELECT COUNT(*) FROM change_log WHERE entity = 'todo_task'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap()
+    })
+}
+
+#[test]
+fn a_list_that_is_not_there_is_refused_and_the_split_makes_nothing() {
+    let app = TestApp::new();
+    keep(
+        &app,
+        DAY,
+        10,
+        vec![item(
+            NextKind::Question,
+            "Garden?",
+            None,
+            Some(Proposal::NewTasks {
+                tasks: vec![
+                    ProposedTask {
+                        title: "Buy seeds".into(),
+                        due_date: None,
+                        list: None,
+                    },
+                    ProposedTask {
+                        title: "Dig the bed".into(),
+                        due_date: None,
+                        list: Some("No such list".into()),
+                    },
+                ],
+            }),
+        )],
+    );
+    let before = count_task_records(&app);
+    let error = apply(&app, &key_of(&app, DAY, "Garden?")).unwrap_err();
+    assert!(
+        error["message"].as_str().unwrap().contains("No such list"),
+        "{error}"
+    );
+    // All or nothing: the first Task is not made, and the item is not handled.
+    assert_eq!(count_task_records(&app), before);
+    assert!(get(&app, "day", DAY)["next"][0]["handled"].is_null());
 }
 
 #[test]
@@ -340,65 +413,106 @@ fn a_proposal_that_cannot_be_applied_is_refused_and_writes_nothing() {
 fn a_so_far_proposal_is_applied_with_the_time_it_was_written_and_checked_again() {
     let app = TestApp::new();
     let id = seed_task(&app, "Send the parcel", None);
-    let call = |so_far_at: &str, proposal: Value| -> Result<Value, Value> {
+    let call = |at: Option<&str>, proposal: Value| -> Result<Value, Value> {
         app.invoke(
-            "ai_next_apply",
+            "ai_next_act",
             json!({ "key": "slipping:x",
-                    "reflection": { "kind": "week", "start_date": "2026-10-19",
-                                    "so_far_at": so_far_at, "proposal": proposal },
+                    "reflection": { "origin": { "type": "so_far", "period": "week",
+                                                "start": "2026-10-19", "at": at },
+                                    "proposal": proposal },
+                    "act": { "kind": "proposal" },
                     "local": clock() }),
         )
     };
-    call("14:20", json!({ "kind": "done", "task_id": id })).unwrap();
+    // What a screen sends is held to the same checks as what the Model sent.
+    assert!(call(Some("14:20"), json!({ "kind": "change_task", "task_id": id, "change": { "kind": "reschedule", "date": "soon" } })).is_err());
+    assert!(call(Some("2pm"), json!({ "kind": "done", "task_id": id })).is_err());
+    assert!(call(None, json!({ "kind": "done", "task_id": id })).is_err());
+    assert!(call(Some("14:20"), Value::Null).is_err());
+    // A Task the database does not hold (or that is deleted) is refused whatever the screen says.
+    let gone = call(Some("14:20"), json!({ "kind": "done", "task_id": "no-such-task" }));
+    assert!(gone.is_err());
+    let deleted = seed_task(&app, "Deleted already", None);
+    app.invoke::<()>("todo_task_delete", json!({ "id": deleted }))
+        .unwrap();
+    assert!(call(Some("14:20"), json!({ "kind": "done", "task_id": deleted })).is_err());
+
+    call(Some("14:20"), json!({ "kind": "done", "task_id": id })).unwrap();
     assert_eq!(task(&app, &id)["state"], "done");
     assert_eq!(
         source_of(&app, "todo_task", &id).as_deref(),
         Some("ai:sofar/week/2026-10-19@14:20")
     );
-    // What a screen sends is held to the same checks as what the Model sent.
-    assert!(call("14:20", json!({ "kind": "change_task", "task_id": id, "change": { "kind": "reschedule", "date": "soon" } })).is_err());
-    assert!(call("2pm", json!({ "kind": "done", "task_id": id })).is_err());
-    assert!(call("14:20", Value::Null).is_err());
 }
 
 #[test]
-fn fixed_actions_are_marked_from_next_and_a_screen_cannot_claim_to_be_the_ai() {
+fn fixed_actions_are_marked_from_next_and_handle_the_item_in_one_go() {
     let app = TestApp::new();
     let (a, b, c) = (
         seed_task(&app, "A", None),
         seed_task(&app, "B", Some("2026-10-26")),
         seed_task(&app, "C", None),
     );
-    app.invoke::<Value>(
-        "todo_task_complete",
-        json!({ "id": a, "local": clock(), "source": "next" }),
+    let lines = ["Do A", "Do B", "Do C", "Done already", "Make one", "Reply", "Ask"];
+    keep(
+        &app,
+        DAY,
+        10,
+        lines
+            .iter()
+            .map(|l| item(NextKind::Slipping, l, None, None))
+            .collect(),
+    );
+    let key = |line: &str| key_of(&app, DAY, line);
+
+    let done = act(&app, &key("Do A"), json!({ "kind": "done", "task_id": a })).unwrap();
+    assert_eq!(done["summary"], "Done");
+    assert_eq!(done["handled"]["action"], "done");
+    assert_eq!(task(&app, &a)["state"], "done");
+
+    let moved = act(
+        &app,
+        &key("Do B"),
+        json!({ "kind": "reschedule", "task_id": b, "date": "2026-10-28" }),
     )
     .unwrap();
-    app.invoke::<Value>(
-        "todo_task_set_when",
-        json!({ "id": b, "date": "2026-11-03", "time": null, "repeat": null,
-                "local": clock(), "source": "next" }),
-    )
-    .unwrap();
-    app.invoke::<Value>(
-        "todo_task_wont_do",
-        json!({ "id": c, "local": clock(), "source": "next" }),
-    )
-    .unwrap();
-    let made: Value = app
-        .invoke(
-            "todo_task_create",
-            json!({ "title": "From Next", "source": "next" }),
-        )
-        .unwrap();
-    for id in [&a, &b, &c, made["id"].as_str().unwrap()] {
+    assert_eq!(task(&app, &b)["due_date"], "2026-10-28");
+    assert_eq!(moved["handled"]["detail"], "Rescheduled to Wed");
+
+    act(&app, &key("Do C"), json!({ "kind": "wont_do", "task_id": c })).unwrap();
+    assert_eq!(task(&app, &c)["state"], "wont");
+    for id in [&a, &b, &c] {
         assert_eq!(
             source_of(&app, "todo_task", id).as_deref(),
-            Some("next"),
+            Some("next:reflection/day/2026-10-24"),
             "{id}"
         );
     }
 
+    let already = act(&app, &key("Done already"), json!({ "kind": "already_done" })).unwrap();
+    assert_eq!(already["handled"]["targets"], json!([]));
+
+    // A Task made with Quick add, an Entry saved as a Reply and a Conversation are handled with
+    // their ids; the creation records of the first two are kept for Undo.
+    let made = seed_task(&app, "Made by Quick add", None);
+    let task_made = act(&app, &key("Make one"), json!({ "kind": "make_task", "task_id": made })).unwrap();
+    assert_eq!(target_ids(&task_made), [made.clone()]);
+    assert_eq!(
+        task_made["handled"]["targets"][0]["records"].as_array().unwrap().len(),
+        1
+    );
+    let entry = seed_entry(&app, TODAY, "My reply");
+    let reply = act(&app, &key("Reply"), json!({ "kind": "reply", "entry_id": entry })).unwrap();
+    assert_eq!(reply["handled"]["targets"][0]["kind"], "entry");
+    let ask = act(&app, &key("Ask"), json!({ "kind": "ask", "conversation_id": "c-1" })).unwrap();
+    assert_eq!(ask["handled"]["targets"][0]["kind"], "conversation");
+    assert_eq!(ask["handled"]["targets"][0]["records"], json!([]));
+
+    // A Task or Entry that is not there cannot be claimed.
+    assert!(act(&app, &key("Make one"), json!({ "kind": "make_task", "task_id": "nope" })).is_err());
+    assert!(act(&app, &key("Reply"), json!({ "kind": "reply", "entry_id": "nope" })).is_err());
+
+    // A screen still cannot claim to be the AI.
     let d = seed_task(&app, "D", None);
     app.invoke::<Value>(
         "todo_task_complete",
@@ -408,18 +522,36 @@ fn fixed_actions_are_marked_from_next_and_a_screen_cannot_claim_to_be_the_ai() {
     assert_eq!(source_of(&app, "todo_task", &d), None, "typed in the app");
 }
 
-fn handle(app: &TestApp, key: &str, action: &str, target: Value) {
-    let targets = if target.is_null() {
-        json!([])
-    } else {
-        json!([target])
+#[test]
+fn an_action_that_fails_does_not_mark_the_item_handled() {
+    let app = TestApp::new();
+    let id = seed_task(&app, "Closed", None);
+    app.invoke::<Value>("todo_task_complete", json!({ "id": id, "local": clock() }))
+        .unwrap();
+    keep(
+        &app,
+        DAY,
+        10,
+        vec![item(NextKind::Slipping, "Closed", Some(&id), None)],
+    );
+    let key = key_of(&app, DAY, "Closed");
+    assert!(act(&app, &key, json!({ "kind": "wont_do", "task_id": id })).is_err());
+    assert!(
+        act(&app, &key, json!({ "kind": "reschedule", "task_id": id, "date": "2020-01-01" })).is_err()
+    );
+    assert!(get(&app, "day", DAY)["next"][0]["handled"].is_null());
+}
+
+/// Handles the item `key` of the Reflection of `DAY` with a fixed action that writes nothing.
+fn handle(app: &TestApp, key: &str, action: &str, id: Option<&str>) -> Value {
+    let act_json = match (action, id) {
+        ("already_done", _) => json!({ "kind": "already_done" }),
+        ("make_task", Some(id)) => json!({ "kind": "make_task", "task_id": id }),
+        ("reply", Some(id)) => json!({ "kind": "reply", "entry_id": id }),
+        ("ask", Some(id)) => json!({ "kind": "ask", "conversation_id": id }),
+        _ => panic!("{action}"),
     };
-    app.invoke::<()>(
-        "ai_next_handle",
-        json!({ "key": key, "today": "2026-10-26", "action": action,
-                "targets": targets, "detail": null }),
-    )
-    .unwrap();
+    act(app, key, act_json).unwrap()
 }
 
 fn next_lines(app: &TestApp, today: &str) -> Value {
@@ -451,34 +583,41 @@ fn a_handled_item_stays_with_what_was_done_and_can_be_handled_on_any_reflection(
         ],
     );
     let key = key_of(&app, DAY, "Call the dentist");
-    handle(
-        &app,
-        &key,
-        "make_task",
-        json!({ "kind": "task", "id": "made-1" }),
-    );
+    let made = seed_task(&app, "Call the dentist", None);
+    handle(&app, &key, "make_task", Some(&made));
 
     let got = get(&app, "day", DAY);
     let handled = &got["next"][0]["handled"];
     assert_eq!(handled["action"], "make_task");
-    assert_eq!(handled["target"], json!({ "kind": "task", "id": "made-1" }));
-    assert_eq!(handled["on"], "2026-10-26");
+    assert_eq!(handled["targets"][0]["id"], made);
+    assert_eq!(handled["on"], TODAY);
     assert!(got["next"][1]["handled"].is_null());
     // Home still lists it, with what was done; the other item is untouched.
     let next = next_lines(&app, "2026-10-25");
     assert_eq!(next["items"].as_array().unwrap().len(), 2);
     assert_eq!(next["items"][0]["handled"]["action"], "make_task");
-    // The kept Reflection of an older day takes it too, and handling again replaces.
+    // The Reflection of an older day takes it too (with the origin it is in), and handling
+    // again replaces.
     let old = key_of(&app, "2026-10-23", "Old intention");
-    handle(&app, &old, "already_done", Value::Null);
+    let on_old = |act: Value| {
+        app.invoke::<Value>(
+            "ai_next_act",
+            json!({ "key": old, "local": clock(), "act": act,
+                    "reflection": { "origin": { "type": "reflection", "period": "day",
+                                                "start": "2026-10-23" }, "proposal": null } }),
+        )
+        .unwrap()
+    };
+    on_old(json!({ "kind": "already_done" }));
     assert_eq!(
         get(&app, "day", "2026-10-23")["next"][0]["handled"]["action"],
         "already_done"
     );
-    handle(&app, &old, "reply", json!({ "kind": "entry", "id": "e-1" }));
+    let entry = seed_entry(&app, TODAY, "Replied");
+    on_old(json!({ "kind": "reply", "entry_id": entry }));
     assert_eq!(
-        get(&app, "day", "2026-10-23")["next"][0]["handled"]["target"]["id"],
-        "e-1"
+        get(&app, "day", "2026-10-23")["next"][0]["handled"]["targets"][0]["id"],
+        entry
     );
 
     // Plain dismissal works as before: the item goes.
@@ -496,21 +635,11 @@ fn a_handled_item_stays_with_what_was_done_and_can_be_handled_on_any_reflection(
         1
     );
 
-    // Undo: the item is as it was.
-    app.invoke::<()>("ai_next_unhandle", json!({ "key": key }))
-        .unwrap();
+    // Undo: the item is as it was (the Task the person made with Quick add is undone with it).
+    undo(&app, &key).unwrap();
     assert!(get(&app, "day", DAY)["next"][0]["handled"].is_null());
-    assert!(
-        app.invoke::<()>("ai_next_unhandle", json!({ "key": key }))
-            .is_err()
-    );
-    assert!(
-        app.invoke::<()>(
-            "ai_next_handle",
-            json!({ "key": " ", "today": "2026-10-26", "action": "done", "targets": [], "detail": null })
-        )
-        .is_err()
-    );
+    assert!(undo(&app, &key).is_err(), "nothing is handled any more");
+    assert!(act(&app, " ", json!({ "kind": "already_done" })).is_err());
     // What was done is never part of the stored Reflection.
     let stored: String = app.with_db(|c| {
         c.query_row(
@@ -526,40 +655,37 @@ fn a_handled_item_stays_with_what_was_done_and_can_be_handled_on_any_reflection(
 #[test]
 fn a_handling_keeps_its_detail_and_every_target_and_an_old_one_still_reads() {
     let app = TestApp::new();
+    let id = seed_task(&app, "Book dentist", Some("2026-10-27"));
     keep(
         &app,
         DAY,
         20,
         vec![
-            item(NextKind::Intention, "Plan the move", Some("t1"), None),
+            item(
+                NextKind::Due,
+                "Book dentist",
+                Some(&id),
+                Some(Proposal::ChangeTask {
+                    task_id: id.clone(),
+                    change: TaskChange::Reschedule {
+                        date: "2026-10-30".into(),
+                    },
+                }),
+            ),
             item(NextKind::Win, "Walks", None, None),
         ],
     );
-    let key = key_of(&app, DAY, "Plan the move");
-    let made = json!([
-        { "kind": "task", "id": "a" },
-        { "kind": "task", "id": "b" },
-        { "kind": "task", "id": "c" },
-    ]);
-    app.invoke::<()>(
-        "ai_next_handle",
-        json!({ "key": key, "today": "2026-10-26", "action": "proposal",
-                "targets": made, "detail": "2026-10-30" }),
-    )
-    .unwrap();
+    let applied = apply(&app, &key_of(&app, DAY, "Book dentist")).unwrap();
+    assert_eq!(applied["summary"], "Rescheduled");
     let handled = get(&app, "day", DAY)["next"][0]["handled"].clone();
-    assert_eq!(handled["targets"], made);
-    assert_eq!(handled["target"], json!({ "kind": "task", "id": "a" }));
-    assert_eq!(handled["detail"], "2026-10-30");
+    assert_eq!(handled["targets"], applied["handled"]["targets"]);
+    assert_eq!(handled["detail"], "Rescheduled to Fri");
+    assert!(handled.get("target").is_none(), "one field for what it points at");
 
     // A row written before targets were listed (one target, no detail) still reads whole.
     let walks = key_of(&app, DAY, "Walks");
-    handle(
-        &app,
-        &walks,
-        "make_task",
-        json!({ "kind": "task", "id": "z" }),
-    );
+    let made = seed_task(&app, "Walk", None);
+    handle(&app, &walks, "make_task", Some(&made));
     app.with_db(|c| {
         c.execute(
             "UPDATE ai_next_dismissals SET targets = NULL, detail = NULL WHERE key = ?1",
@@ -568,33 +694,117 @@ fn a_handling_keeps_its_detail_and_every_target_and_an_old_one_still_reads() {
         .unwrap();
     });
     let old = get(&app, "day", DAY)["next"][1]["handled"].clone();
-    assert_eq!(old["targets"], json!([{ "kind": "task", "id": "z" }]));
+    assert_eq!(
+        old["targets"],
+        json!([{ "kind": "task", "id": made, "records": [] }])
+    );
     assert!(old["detail"].is_null());
 }
 
 #[test]
-fn applying_a_reschedule_reports_the_new_date_for_the_handled_line() {
+fn undoing_a_split_removes_every_task_it_made_and_shows_the_item_again() {
     let app = TestApp::new();
-    let id = seed_task(&app, "Book dentist", Some("2026-10-27"));
+    let task = |title: &str| ProposedTask {
+        title: title.into(),
+        due_date: None,
+        list: None,
+    };
     keep(
         &app,
         DAY,
-        20,
+        10,
         vec![item(
-            NextKind::Due,
-            "Book dentist",
-            Some(&id),
-            Some(Proposal::ChangeTask {
-                task_id: id.clone(),
-                change: TaskChange::Reschedule {
-                    date: "2026-10-30".into(),
-                },
+            NextKind::Intention,
+            "Plan the move",
+            None,
+            Some(Proposal::NewTasks {
+                tasks: vec![task("Boxes"), task("Van"), task("Keys")],
             }),
         )],
     );
-    let applied = apply(&app, &key_of(&app, DAY, "Book dentist")).unwrap();
-    assert_eq!(applied["summary"], "Rescheduled");
-    assert_eq!(applied["detail"], "2026-10-30");
+    let key = key_of(&app, DAY, "Plan the move");
+    let made = apply(&app, &key).unwrap();
+    let ids = target_ids(&made);
+    assert_eq!(ids.len(), 3);
+    undo(&app, &key).unwrap();
+    for id in &ids {
+        assert!(
+            app.invoke::<Value>("todo_task", json!({ "id": id })).is_err(),
+            "{id} is gone"
+        );
+    }
+    assert!(get(&app, "day", DAY)["next"][0]["handled"].is_null());
+    // Each removal is an Undo row of Activity, which can be undone in turn.
+    let sources: Vec<String> = ids
+        .iter()
+        .map(|id| source_of(&app, "todo_task", id).unwrap())
+        .collect();
+    assert!(sources.iter().all(|s| s.starts_with("undo:")), "{sources:?}");
+}
+
+#[test]
+fn undoing_a_handling_reverses_what_the_action_made_and_keeps_the_persons_later_edits() {
+    let app = TestApp::new();
+    let id = seed_task(&app, "Send the parcel", Some("2026-10-27"));
+    keep(
+        &app,
+        DAY,
+        10,
+        vec![item(NextKind::Due, "Parcel", Some(&id), None)],
+    );
+    let key = key_of(&app, DAY, "Parcel");
+    act(
+        &app,
+        &key,
+        json!({ "kind": "reschedule", "task_id": id, "date": "2026-10-30" }),
+    )
+    .unwrap();
+    // The person renames it afterwards: that edit is not the action's to take back.
+    app.invoke::<Value>(
+        "todo_task_update",
+        json!({ "id": id, "title": "Send the big parcel", "notes": "", "sessionId": "edit" }),
+    )
+    .unwrap();
+    undo(&app, &key).unwrap();
+    let after = task(&app, &id);
+    assert_eq!(after["due_date"], "2026-10-27", "the date is back");
+    assert_eq!(after["title"], "Send the big parcel", "the later edit stays");
+    assert!(get(&app, "day", DAY)["next"][0]["handled"].is_null());
+}
+
+#[test]
+fn a_reply_is_undone_through_the_undo_engine_and_what_activity_undid_is_skipped() {
+    let app = TestApp::new();
+    let entry = seed_entry(&app, TODAY, "My answer");
+    let id = seed_task(&app, "Parcel", None);
+    keep(
+        &app,
+        DAY,
+        10,
+        vec![
+            item(NextKind::Question, "Why?", None, None),
+            item(NextKind::Slipping, "Parcel", Some(&id), None),
+        ],
+    );
+    let key = key_of(&app, DAY, "Why?");
+    handle(&app, &key, "reply", Some(&entry));
+    undo(&app, &key).unwrap();
+    // The Entry is gone by an Undo (a record of its own that can be undone), not a delete.
+    let log = app.with_db(|c| changelog::read(c, "journal_entry", &entry).unwrap());
+    let last = log.last().unwrap();
+    assert!(last.source.as_deref().unwrap().starts_with("undo:"));
+    assert!(get(&app, "day", DAY)["next"][0]["handled"].is_null());
+
+    // The person undid the Done in Activity first: the handling still comes off.
+    let parcel = key_of(&app, DAY, "Parcel");
+    let done = act(&app, &parcel, json!({ "kind": "done", "task_id": id })).unwrap();
+    let record = done["handled"]["targets"][0]["records"][0].clone();
+    app.invoke::<Value>("activity_undo", json!({ "record": record }))
+        .unwrap();
+    let results = undo(&app, &parcel).unwrap();
+    assert!(results.is_empty(), "nothing was left to put back");
+    assert_eq!(task(&app, &id)["state"], "open");
+    assert!(get(&app, "day", DAY)["next"][1]["handled"].is_null());
 }
 
 #[test]
@@ -618,9 +828,11 @@ fn a_handled_intention_does_not_carry_over_to_the_next_day() {
     )
     .unwrap();
     let key = key_of(&app, "2026-12-14", "Call the dentist");
-    app.invoke::<()>(
-        "ai_next_handle",
-        json!({ "key": key, "today": "2026-12-15", "action": "already_done", "targets": [], "detail": null }),
+    app.invoke::<Value>(
+        "ai_next_act",
+        json!({ "key": key, "act": { "kind": "already_done" }, "local": local_at("2026-12-15"),
+                "reflection": { "origin": { "type": "reflection", "period": "day",
+                                            "start": "2026-12-14" }, "proposal": null } }),
     )
     .unwrap();
     try_now(&app);
@@ -679,35 +891,32 @@ fn what_was_handled_reaches_the_other_device_and_so_does_taking_it_back() {
     );
     c.sync_all();
     let key = key_of(&c[0], DAY, "Call the dentist");
-    handle(
-        &c[0],
-        &key,
-        "reply",
-        json!({ "kind": "entry", "id": "e-9" }),
-    );
+    let entry = seed_entry(&c[0], TODAY, "Done it");
+    handle(&c[0], &key, "reply", Some(&entry));
     c.sync_all();
     for d in 0..2 {
         let handled = &get(&c[d], "day", DAY)["next"][0]["handled"];
         assert_eq!(handled["action"], "reply", "device {d}");
-        assert_eq!(handled["target"], json!({ "kind": "entry", "id": "e-9" }));
-        assert_eq!(handled["on"], "2026-10-26");
+        assert_eq!(handled["targets"][0]["kind"], "entry");
+        assert_eq!(handled["targets"][0]["id"], entry);
+        // The records travel with it, so the other device can Undo too.
+        assert_eq!(
+            handled["targets"][0]["records"].as_array().unwrap().len(),
+            1,
+            "device {d}"
+        );
+        assert_eq!(handled["on"], TODAY);
     }
     // The latest action wins as a whole: handling again on the other device, then taking back.
     c[1].clock().advance(10_000);
-    handle(
-        &c[1],
-        &key,
-        "ask",
-        json!({ "kind": "conversation", "id": "c-1" }),
-    );
+    handle(&c[1], &key, "ask", Some("c-1"));
     c.sync_all();
     assert_eq!(
-        get(&c[0], "day", DAY)["next"][0]["handled"]["target"]["id"],
+        get(&c[0], "day", DAY)["next"][0]["handled"]["targets"][0]["id"],
         "c-1"
     );
     c[0].clock().advance(10_000);
-    c[0].invoke::<()>("ai_next_unhandle", json!({ "key": key }))
-        .unwrap();
+    undo(&c[0], &key).unwrap();
     c.sync_all();
     for d in 0..2 {
         assert!(

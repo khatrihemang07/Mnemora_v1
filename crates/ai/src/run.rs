@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use mnemora_core::activity::{Activity, Devices};
-use mnemora_core::changelog::{self, RecordRef};
+use mnemora_core::changelog::RecordRef;
 use mnemora_core::db::{Connection, physical_now};
 use mnemora_core::error::AppResult;
 use mnemora_core::tool::{Calendar, Tool};
@@ -14,6 +14,7 @@ use mnemora_harness::agent::{self, Event, Forced, MAX_REQUESTS, Outcome, Prompts
 use mnemora_harness::{Changed, Cited};
 use mnemora_harness::{Control, Failure, Message, Provider, ToolProtocol};
 
+use crate::origin::Origin;
 use crate::prompt;
 use crate::provider_store;
 use crate::steering::Steering;
@@ -176,7 +177,11 @@ pub fn execute(
             activity,
             devices,
             question_id: question_id.to_owned(),
-            origin: changelog::run_origin(&ask.conversation_id, question_id),
+            origin: Origin::Run {
+                conversation: ask.conversation_id.clone(),
+                run: question_id.to_owned(),
+            }
+            .format(),
         },
     );
     for source in &earlier {

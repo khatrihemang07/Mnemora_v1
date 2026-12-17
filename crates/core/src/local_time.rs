@@ -61,6 +61,25 @@ pub fn is_day(day: &str) -> bool {
     day.len() == 10 && day.parse::<Date>().is_ok()
 }
 
+/// A time of day written `HH:MM`, 00:00 to 23:59.
+pub fn is_time(time: &str) -> bool {
+    let b = time.as_bytes();
+    b.len() == 5
+        && b[2] == b':'
+        && b.iter()
+            .enumerate()
+            .all(|(i, c)| i == 2 || c.is_ascii_digit())
+        && time[0..2].parse::<u32>().is_ok_and(|h| h < 24)
+        && time[3..5].parse::<u32>().is_ok_and(|m| m < 60)
+}
+
+/// How many days `day` is after `from` (negative before it), or `None` when either is not a real
+/// date.
+pub fn days_after(from: &str, day: &str) -> Option<i64> {
+    let (from, day) = (from.parse::<Date>().ok()?, day.parse::<Date>().ok()?);
+    Some(i64::from(day.since(from).ok()?.get_days()))
+}
+
 /// The day before `day` (`YYYY-MM-DD`), or `None` when `day` is not a real date.
 pub fn previous_day(day: &str) -> Option<String> {
     Some(day.parse::<Date>().ok()?.yesterday().ok()?.to_string())
@@ -84,6 +103,14 @@ mod tests {
     const KOLKATA_2350: i64 = 1_793_125_200_000;
     /// 2026-10-28 03:50 UTC, which is 23:50 on the 27th in New York (EDT, UTC-4).
     const NEW_YORK_2350: i64 = 1_793_159_400_000;
+
+    #[test]
+    fn days_after_counts_calendar_days() {
+        assert_eq!(days_after("2026-12-16", "2026-12-19"), Some(3));
+        assert_eq!(days_after("2026-12-16", "2026-12-15"), Some(-1));
+        assert_eq!(days_after("2026-12-30", "2027-01-02"), Some(3));
+        assert_eq!(days_after("2026-12-16", "soon"), None);
+    }
 
     #[test]
     fn an_instant_reads_in_the_named_zone_not_in_utc() {

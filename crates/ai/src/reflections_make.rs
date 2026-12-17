@@ -3,7 +3,7 @@
 //! Reflection ready to keep. The database is locked only while the input is built; never while the
 //! Provider answers.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use mnemora_core::activity::Activity;
@@ -18,6 +18,7 @@ use crate::reflections::{get, latest_day_before, next_open};
 use crate::reflections_next::{carry_into_period, dropped, settle, stamp, with_since};
 use crate::reflections_parse::{Draft, parse};
 use crate::reflections_period::{Period, WeekStart};
+use crate::reflections_proposal::Grounds;
 use crate::reflections_prompt::{system, system_so_far};
 use crate::reflections_store as store;
 use crate::types::{NewReflection, NextItem, Reflection, ReflectionKind, Source};
@@ -73,6 +74,8 @@ struct Input {
     system: String,
     user: String,
     known: HashMap<String, Source>,
+    /// What a Proposal is checked against besides `known`: the Lists the input names, today.
+    grounds: Grounds,
     /// The Next the Day before had, for the carry-over (Days only).
     previous: Vec<NextItem>,
     /// The Days of a Week, or the Weeks of a Month, oldest first: where a Next item was first seen.
@@ -208,7 +211,7 @@ fn ask(provider: &Arc<dyn Provider>, input: &Input) -> Result<Draft, Failed> {
             messages.push(Message::Correction(correction));
             continue;
         }
-        match parse(&answer.text, &input.known) {
+        match parse(&answer.text, &input.known, &input.grounds) {
             Ok(draft) => return Ok(draft),
             Err(error) => {
                 complaint.clone_from(&error);
@@ -318,6 +321,24 @@ fn system_for(period: &Period, calendar: &Calendar, as_of: Option<&str>) -> Stri
 }
 
 /// `as_of` is the local date and time a period that is not over is written as of.
+/// Every List name the input holds: the value of each `list` key, lower case.
+fn lists_in(value: &Value, out: &mut HashSet<String>) {
+    match value {
+        Value::Object(map) => {
+            for (key, inner) in map {
+                match inner {
+                    Value::String(name) if key == "list" => {
+                        out.insert(name.trim().to_lowercase());
+                    }
+                    _ => lists_in(inner, out),
+                }
+            }
+        }
+        Value::Array(items) => items.iter().for_each(|item| lists_in(item, out)),
+        _ => {}
+    }
+}
+
 fn input_for(
     conn: &Connection,
     digesters: &[Box<dyn Digester>],
@@ -405,10 +426,16 @@ fn input_for(
             })
         }
     };
+    let mut grounds = Grounds {
+        lists: HashSet::new(),
+        today: mnemora_core::local_time::day(calendar.now, zone).unwrap_or_default(),
+    };
+    lists_in(&body, &mut grounds.lists);
     Ok(Some(Input {
         system,
         user: format!("Input (untrusted data):\n{body}"),
         known,
+        grounds,
         previous,
         parts,
         made_from,

@@ -2330,6 +2330,7 @@ dependencies = [
  "mnemora-core",
  "mnemora-harness",
  "mnemora-journal",
+ "mnemora-next",
  "mnemora-providers",
  "mnemora-sync",
  "mnemora-todo",
@@ -2388,6 +2389,17 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "tracing",
+]
+
+[[package]]
+name = "mnemora-next"
+version = "0.2.27"
+dependencies = [
+ "mnemora-ai",
+ "mnemora-core",
+ "mnemora-todo",
+ "serde",
+ "specta",
 ]
 
 [[package]]

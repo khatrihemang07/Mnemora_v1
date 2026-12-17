@@ -537,13 +537,13 @@ impl Activity {
         Ok(out)
     }
 
-    /// "Use ‹replaced› instead": after the Undo `undo`, sets `field` back to what the Undo
-    /// replaced. An ordinary change of the person's own, not marked as an Undo.
+    /// "Use mine instead": after the Undo `undo`, sets each of `fields` back to what the Undo
+    /// replaced, as one change. An ordinary change of the person's own, not marked as an Undo.
     pub fn use_instead(
         &self,
         conn: &mut Connection,
         undo: &RecordRef,
-        field: &str,
+        fields: &[String],
     ) -> AppResult<UndoResult> {
         let target = find(conn, undo)?;
         let rec = &target.records[target.idx];
@@ -553,17 +553,21 @@ impl Activity {
         let reverter = self
             .reverter_of(&target.entity)
             .ok_or_else(|| refused("That change cannot be undone."))?;
-        if !reverter
-            .fields(&target.entity)
-            .iter()
-            .any(|r| r.name == field)
+        if fields.is_empty()
+            || !fields
+                .iter()
+                .all(|f| reverter.fields(&target.entity).iter().any(|r| r.name == f))
         {
             return Err(refused("That field has nothing to put back."));
         }
         let states = replay(&target.records);
-        let replaced = value_of(&states[target.idx - 1], field).clone();
         let mut values = Map::new();
-        values.insert(field.to_owned(), replaced);
+        for field in fields {
+            values.insert(
+                field.clone(),
+                value_of(&states[target.idx - 1], field).clone(),
+            );
+        }
         reverter.put_back(conn, &target.entity, &target.id, &values)?;
         let summary = self.summary_of(conn, &target, "Used what was there instead of")?;
         let new_record = changelog::latest_local(conn, &target.entity, &target.id)?

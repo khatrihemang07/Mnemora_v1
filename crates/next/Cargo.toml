@@ -1,0 +1,18 @@
+[package]
+name = "mnemora-next"
+description = "Acting on a Reflection's Next item: applying a Proposal or a fixed action and marking the item handled in one transaction, and taking it back."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+mnemora-ai.workspace = true
+mnemora-core.workspace = true
+mnemora-todo.workspace = true
+serde.workspace = true
+specta = { workspace = true, features = ["derive"] }
+
+[lints]
+workspace = true

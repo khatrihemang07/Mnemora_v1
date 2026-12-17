@@ -6,8 +6,11 @@ use std::collections::HashMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use mnemora_core::activity::{Activity, Devices};
+use mnemora_core::db::Scope;
 use mnemora_core::changelog::{self, RecordRef, Source as LogSource};
-use mnemora_core::tool::{Calendar, Item, Made, Output, Tool, ToolCx, check, json_schema};
+use mnemora_core::tool::{
+    Args, Calendar, Item, Made, Output, Tool, ToolCx, check, json_schema,
+};
 use mnemora_harness::{Changed, Cited, MAX_PROMPT_BYTES, Reply, ToolDef, ToolHost};
 use rusqlite::Connection;
 use serde_json::Value;
@@ -32,7 +35,7 @@ pub struct Context {
     /// The question this Run answers: its own row is never returned by the Activity Tool.
     pub question_id: String,
     /// What the change log names the Run by when a write Tool changes something
-    /// (`run/<conversation>/<question>`, see `changelog::run_origin`).
+    /// (`run/<conversation>/<question>`, see `Origin::Run`).
     pub origin: String,
 }
 
@@ -41,6 +44,13 @@ pub const WRITE_CAP: usize = 20;
 
 /// What a write Tool says once the Run has made [`WRITE_CAP`] changes.
 pub const LIMIT_REACHED: &str = "Limit reached: this Run has already made 20 changes. Make no more changes; say in your answer what is left to do.";
+
+/// What a write Tool says when one call would take the Run past [`WRITE_CAP`]: it made nothing.
+fn over_the_limit(wanted: usize, room: usize) -> String {
+    format!(
+        "Limit reached: that would make {wanted} changes and this Run has room for {room} more (at most {WRITE_CAP} in all). Nothing was changed. Make no more changes; say in your answer what is left to do."
+    )
+}
 
 /// The Tools of one Run, over the device's data. Calls run one at a time, each under the database
 /// lock only for its own read.
@@ -94,6 +104,42 @@ impl<'a> Toolbox<'a> {
             .iter()
             .map(|tool| tool.spec().name.to_owned())
             .collect()
+    }
+
+    /// Runs a write Tool in one scope and counts what it changed: a call that would take the Run
+    /// past [`WRITE_CAP`] changes is rolled back and refused, so a Run never ends above it. A
+    /// change is a record of the change log, which is at least what the Tool reports.
+    fn write(
+        &self,
+        conn: &mut Connection,
+        tool: &dyn Tool,
+        args: &Args,
+        cx: &ToolCx<'_>,
+    ) -> (Output, Vec<Changed>, usize) {
+        let refused = |output| (output, Vec::new(), 0);
+        let Ok(mut scope) = Scope::begin(conn) else {
+            return refused(Output::error("Could not start that change."));
+        };
+        let mark = changelog::mark(&scope).unwrap_or(0);
+        let output = changelog::marked_by(LogSource::Ai, &self.context.origin, || {
+            tool.write(&mut scope, args, cx)
+        });
+        let made = changelog::made_since(&scope, mark).map_or(0, |records| records.len());
+        let count = made.max(output.changes().len());
+        let room = WRITE_CAP.saturating_sub(self.written);
+        if count > room {
+            // Dropped without a commit: nothing it did stays.
+            return refused(Output::error(&over_the_limit(count, room)));
+        }
+        let changes = output
+            .changes()
+            .iter()
+            .map(|made| changed(&scope, made))
+            .collect();
+        match scope.commit() {
+            Ok(()) => (output, changes, count),
+            Err(_) => refused(Output::error("Could not save that change.")),
+        }
     }
 }
 
@@ -197,20 +243,13 @@ impl ToolHost for Toolbox<'_> {
             };
             if tool.writes() {
                 // Every change a write Tool makes is marked as the AI's, with this Run as origin.
-                let output = changelog::marked_by(LogSource::Ai, &self.context.origin, || {
-                    tool.write(&mut conn, &args, &cx)
-                });
-                let changes = output
-                    .changes()
-                    .iter()
-                    .map(|made| changed(&conn, made))
-                    .collect();
+                let (output, changes, count) = self.write(&mut conn, tool.as_ref(), &args, &cx);
+                self.written += count;
                 (output, changes)
             } else {
                 (tool.run(&conn, &args, &cx), Vec::new())
             }
         };
-        self.written += changes.len();
         for item in &output.items {
             self.returned.insert(
                 item.id.clone(),

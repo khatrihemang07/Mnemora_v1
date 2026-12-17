@@ -3,12 +3,29 @@
 //! it never fails the Reflection. Everything in it is untrusted text: it is applied only by the
 //! person's tap, through the Modules' own services.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use mnemora_core::local_time::is_day;
 use serde_json::Value;
 
 use crate::types::{Proposal, ProposedTask, Source, TaskChange};
+
+/// What a Proposal is checked against besides the Entries and Tasks of the input.
+#[derive(Debug, Clone, Default)]
+pub struct Grounds {
+    /// The names of the Lists the input mentions, lower case. The Inbox is always there.
+    pub lists: HashSet<String>,
+    /// Today, `YYYY-MM-DD`: a new Task is never given a Due date before it.
+    pub today: String,
+}
+
+impl Grounds {
+    /// Whether a List of this name was in the input (the Inbox always is).
+    fn has_list(&self, name: &str) -> bool {
+        let name = name.trim().to_lowercase();
+        name == "inbox" || self.lists.contains(&name)
+    }
+}
 
 /// The most new Tasks one Proposal carries.
 pub const NEW_TASKS_MAX: usize = 3;
@@ -50,7 +67,11 @@ fn task_id(value: &Value, known: &HashMap<String, Source>) -> Option<String> {
 }
 
 /// The Proposal in `value`, or none when it is not a good one.
-pub fn read(value: &Value, known: &HashMap<String, Source>) -> Option<Proposal> {
+pub fn read(
+    value: &Value,
+    known: &HashMap<String, Source>,
+    grounds: &Grounds,
+) -> Option<Proposal> {
     // An item has at most one Proposal: a Model that sends a list gets its first.
     let value = value
         .as_array()
@@ -59,10 +80,18 @@ pub fn read(value: &Value, known: &HashMap<String, Source>) -> Option<Proposal> 
         "new_tasks" | "new_task" => {
             let mut tasks = Vec::new();
             for task in value.get("tasks")?.as_array()? {
+                let list = text(task, "list");
+                // A List the input never named is not guessed at: the Proposal is dropped.
+                if list.as_deref().is_some_and(|l| !grounds.has_list(l)) {
+                    return None;
+                }
                 tasks.push(ProposedTask {
                     title: text(task, "title")?,
-                    due_date: date(task, &["due", "due_date", "date"]).ok()?,
-                    list: text(task, "list"),
+                    // A Due date already past is left off, so the button never promises it.
+                    due_date: date(task, &["due", "due_date", "date"])
+                        .ok()?
+                        .filter(|d| d.as_str() >= grounds.today.as_str()),
+                    list,
                 });
             }
             tasks.truncate(NEW_TASKS_MAX);
@@ -82,7 +111,7 @@ pub fn read(value: &Value, known: &HashMap<String, Source>) -> Option<Proposal> 
                 },
                 "wont_do" => TaskChange::WontDo,
                 "move" => TaskChange::Move {
-                    list: text(value, "list")?,
+                    list: text(value, "list").filter(|l| grounds.has_list(l))?,
                 },
                 "add_step" => TaskChange::AddStep {
                     text: text(value, "text")?,
@@ -137,6 +166,13 @@ mod tests {
 
     use super::*;
 
+    fn grounds() -> Grounds {
+        Grounds {
+            lists: ["health", "home"].map(str::to_owned).into(),
+            today: "2026-12-16".to_owned(),
+        }
+    }
+
     fn known() -> HashMap<String, Source> {
         [("t1", "todo"), ("e1", "journal")]
             .iter()
@@ -157,11 +193,12 @@ mod tests {
     #[test]
     fn each_kind_is_read() {
         let k = known();
+        let g = grounds();
         let tasks = read(
             &json!({"kind":"new_tasks","tasks":[
                 {"title":"Book dentist","due":"2026-12-19","list":"Health"},
                 {"title":"Buy stamps","due":null}]}),
-            &k,
+            &k, &g,
         );
         let Some(Proposal::NewTasks { tasks }) = tasks else {
             panic!("new tasks");
@@ -173,7 +210,7 @@ mod tests {
         assert_eq!(
             read(
                 &json!({"kind":"change_task","task_id":"t1","change":"reschedule","date":"2026-12-21"}),
-                &k
+                &k, &g
             ),
             Some(Proposal::ChangeTask {
                 task_id: "t1".into(),
@@ -185,7 +222,7 @@ mod tests {
         assert!(matches!(
             read(
                 &json!({"kind":"change_task","task_id":"t1","change":"wont_do"}),
-                &k
+                &k, &g
             ),
             Some(Proposal::ChangeTask {
                 change: TaskChange::WontDo,
@@ -195,7 +232,7 @@ mod tests {
         assert!(matches!(
             read(
                 &json!({"kind":"change_task","task_id":"t1","change":"move","list":"Home"}),
-                &k
+                &k, &g
             ),
             Some(Proposal::ChangeTask {
                 change: TaskChange::Move { .. },
@@ -205,7 +242,7 @@ mod tests {
         assert!(matches!(
             read(
                 &json!({"kind":"change_task","task_id":"t1","change":"add_step","text":"Call"}),
-                &k
+                &k, &g
             ),
             Some(Proposal::ChangeTask {
                 change: TaskChange::AddStep { .. },
@@ -213,7 +250,7 @@ mod tests {
             })
         ));
         assert_eq!(
-            read(&json!({"kind":"done","task_id":"t1"}), &k),
+            read(&json!({"kind":"done","task_id":"t1"}), &k, &g),
             Some(Proposal::Done {
                 task_id: "t1".into()
             })
@@ -221,7 +258,7 @@ mod tests {
         assert_eq!(
             read(
                 &json!({"kind":"journal_prompt","text":"What would make Friday lighter?"}),
-                &k
+                &k, &g
             ),
             Some(Proposal::JournalPrompt {
                 text: "What would make Friday lighter?".into()
@@ -232,12 +269,13 @@ mod tests {
     #[test]
     fn an_id_the_input_did_not_hold_or_that_is_not_a_task_drops_the_proposal() {
         let k = known();
-        assert_eq!(read(&json!({"kind":"done","task_id":"zzz"}), &k), None);
-        assert_eq!(read(&json!({"kind":"done","task_id":"e1"}), &k), None);
+        let g = grounds();
+        assert_eq!(read(&json!({"kind":"done","task_id":"zzz"}), &k, &g), None);
+        assert_eq!(read(&json!({"kind":"done","task_id":"e1"}), &k, &g), None);
         assert_eq!(
             read(
                 &json!({"kind":"change_task","task_id":"zzz","change":"wont_do"}),
-                &k
+                &k, &g
             ),
             None
         );
@@ -246,24 +284,25 @@ mod tests {
     #[test]
     fn a_date_that_is_not_a_day_drops_the_proposal() {
         let k = known();
+        let g = grounds();
         assert_eq!(
             read(
                 &json!({"kind":"change_task","task_id":"t1","change":"reschedule","date":"2026-02-30"}),
-                &k
+                &k, &g
             ),
             None
         );
         assert_eq!(
             read(
                 &json!({"kind":"change_task","task_id":"t1","change":"reschedule","date":"tomorrow"}),
-                &k
+                &k, &g
             ),
             None
         );
         assert_eq!(
             read(
                 &json!({"kind":"new_tasks","tasks":[{"title":"A","due":"next week"}]}),
-                &k
+                &k, &g
             ),
             None
         );
@@ -272,21 +311,70 @@ mod tests {
     #[test]
     fn at_most_three_new_tasks_and_a_title_is_needed() {
         let k = known();
+        let g = grounds();
         let many: Vec<Value> = (0..5)
             .map(|n| json!({"title": format!("Task {n}")}))
             .collect();
         let Some(Proposal::NewTasks { tasks }) =
-            read(&json!({"kind":"new_tasks","tasks":many}), &k)
+            read(&json!({"kind":"new_tasks","tasks":many}), &k, &g)
         else {
             panic!("new tasks");
         };
         assert_eq!(tasks.len(), NEW_TASKS_MAX);
         assert_eq!(
-            read(&json!({"kind":"new_tasks","tasks":[{"title":" "}]}), &k),
+            read(&json!({"kind":"new_tasks","tasks":[{"title":" "}]}), &k, &g),
             None
         );
-        assert_eq!(read(&json!({"kind":"new_tasks","tasks":[]}), &k), None);
-        assert_eq!(read(&json!({"kind":"surprise"}), &k), None);
+        assert_eq!(read(&json!({"kind":"new_tasks","tasks":[]}), &k, &g), None);
+        assert_eq!(read(&json!({"kind":"surprise"}), &k, &g), None);
+    }
+
+    #[test]
+    fn a_list_the_input_never_named_drops_the_proposal() {
+        let k = known();
+        let g = grounds();
+        assert_eq!(
+            read(
+                &json!({"kind":"new_tasks","tasks":[{"title":"A","list":"Garden"}]}),
+                &k,
+                &g
+            ),
+            None
+        );
+        assert_eq!(
+            read(
+                &json!({"kind":"change_task","task_id":"t1","change":"move","list":"Garden"}),
+                &k,
+                &g
+            ),
+            None
+        );
+        // A List of the input, in any case, and the Inbox are fine.
+        assert!(
+            read(
+                &json!({"kind":"new_tasks","tasks":[{"title":"A","list":"HEALTH"},{"title":"B","list":"Inbox"}]}),
+                &k,
+                &g
+            )
+            .is_some()
+        );
+    }
+
+    #[test]
+    fn a_new_task_with_a_past_due_date_is_kept_without_the_date() {
+        let k = known();
+        let g = grounds();
+        let Some(Proposal::NewTasks { tasks }) = read(
+            &json!({"kind":"new_tasks","tasks":[
+                {"title":"Past","due":"2026-12-15"},
+                {"title":"Today","due":"2026-12-16"}]}),
+            &k,
+            &g,
+        ) else {
+            panic!("new tasks");
+        };
+        assert_eq!(tasks[0].due_date, None);
+        assert_eq!(tasks[1].due_date.as_deref(), Some("2026-12-16"));
     }
 
     #[test]

@@ -140,23 +140,6 @@ impl Source {
     }
 }
 
-/// The origin of an AI change made in a Conversation's Run.
-pub fn run_origin(conversation_id: &str, run_id: &str) -> String {
-    format!("run/{conversation_id}/{run_id}")
-}
-
-/// The origin of an AI change made by applying a Proposal of a kept Reflection of `kind`
-/// (`day`, `week`, `month`) that starts on `start`.
-pub fn reflection_origin(kind: &str, start: &str) -> String {
-    format!("reflection/{kind}/{start}")
-}
-
-/// The origin of an AI change made by applying a Proposal of a So far, which is not kept: the
-/// period and the local time (`HH:MM`) it was written as of.
-pub fn so_far_origin(kind: &str, start: &str, at: &str) -> String {
-    format!("sofar/{kind}/{start}@{at}")
-}
-
 /// The origin of an Undo from Activity: the record it put back, `<device>/<sequence>`.
 pub fn undo_origin(record: &RecordRef) -> String {
     format!("{}/{}", record.device, record.seq)
@@ -922,6 +905,51 @@ pub fn latest_local(
             },
         )
         .optional()?)
+}
+
+/// A record this device made, with what it changed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Logged {
+    /// The record.
+    pub record: RecordRef,
+    /// The kind of entity it changed, such as `todo_task`.
+    pub entity: String,
+    /// The entity's id.
+    pub entity_id: String,
+}
+
+/// A place in this device's log: pass it to [`made_since`] after some work to find the records
+/// the work made.
+pub fn mark(conn: &Connection) -> AppResult<i64> {
+    Ok(conn.query_row("SELECT seq FROM device_clock", [], |r| r.get(0))?)
+}
+
+/// The records this device made after `mark` (see [`mark`]), oldest first.
+pub fn made_since(conn: &Connection, mark: i64) -> AppResult<Vec<Logged>> {
+    let mut stmt = conn.prepare(
+        "SELECT origin_device, origin_seq, entity, entity_id FROM change_log
+         WHERE seq > ?1 AND origin_device = (SELECT device_id FROM device_clock)
+         ORDER BY seq",
+    )?;
+    let rows = stmt.query_map([mark], |r| {
+        Ok(Logged {
+            record: RecordRef {
+                device: r.get(0)?,
+                seq: r.get(1)?,
+            },
+            entity: r.get(2)?,
+            entity_id: r.get(3)?,
+        })
+    })?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// The record that created an entity, if the log holds it.
+pub fn created(conn: &Connection, entity: &str, entity_id: &str) -> AppResult<Option<RecordRef>> {
+    Ok(read(conn, entity, entity_id)?
+        .into_iter()
+        .find(|r| r.op == ChangeOp::Create.as_str())
+        .map(|r| r.origin))
 }
 
 /// Every record of one entity, oldest first by clock `(ms, counter, origin device)`: the same

@@ -5,6 +5,8 @@
 use serde::Deserialize;
 use specta::Type;
 
+pub use mnemora_core::local_time::is_time;
+
 use crate::error::TodoError;
 
 /// Milliseconds in a day.
@@ -103,18 +105,6 @@ pub fn add_days(date: &str, days: i64) -> Option<String> {
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
     let y = yoe + era * 400 + i64::from(m <= 2);
     Some(format!("{y:04}-{m:02}-{d:02}"))
-}
-
-/// A time of day written `HH:MM`, 00:00 to 23:59.
-pub fn is_time(time: &str) -> bool {
-    let b = time.as_bytes();
-    b.len() == 5
-        && b[2] == b':'
-        && b.iter()
-            .enumerate()
-            .all(|(i, c)| i == 2 || c.is_ascii_digit())
-        && time[0..2].parse::<u32>().is_ok_and(|h| h < 24)
-        && time[3..5].parse::<u32>().is_ok_and(|m| m < 60)
 }
 
 /// A real calendar date, as given.
