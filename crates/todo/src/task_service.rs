@@ -78,7 +78,7 @@ pub fn update_task(
     if session_id.trim().is_empty() {
         return Err(TodoError::Validation("An editing session needs an id").into());
     }
-    let tx = conn.transaction()?;
+    let tx = mnemora_core::db::Scope::begin(conn)?;
     let mut task = repo::get(&tx, id)?.ok_or(TodoError::TaskNotFound)?;
     if task.title == title && task.notes == notes {
         return Ok(task);
@@ -95,7 +95,7 @@ pub fn update_task(
 /// Sets an open Task's Priority, 1 (highest) to 4 (none). The same Priority changes nothing.
 pub fn set_priority(conn: &mut Connection, id: &str, priority: u32) -> AppResult<Task> {
     let priority = validate_priority(priority)?;
-    let tx = conn.transaction()?;
+    let tx = mnemora_core::db::Scope::begin(conn)?;
     let mut task = repo::get(&tx, id)?.ok_or(TodoError::TaskNotFound)?;
     if task.state != TaskState::Open {
         return Err(TodoError::Validation("That Task is already closed").into());
@@ -122,7 +122,7 @@ pub fn wont_do(conn: &mut Connection, id: &str, local: &LocalNow) -> AppResult<T
     if rule_of(&task)?.is_some() {
         return skip_task(conn, id, local);
     }
-    let tx = conn.transaction()?;
+    let tx = mnemora_core::db::Scope::begin(conn)?;
     let mut task = task;
     let now = now_ms();
     task.state = TaskState::Wont;
@@ -139,7 +139,7 @@ pub fn wont_do(conn: &mut Connection, id: &str, local: &LocalNow) -> AppResult<T
 /// occurrences, is closed and reopened by the ordinary commands, which know what it means for the
 /// next date: this refuses them.
 pub fn set_task_state(conn: &mut Connection, id: &str, state: TaskState) -> AppResult<Task> {
-    let tx = conn.transaction()?;
+    let tx = mnemora_core::db::Scope::begin(conn)?;
     let mut task = repo::get(&tx, id)?.ok_or(TodoError::TaskNotFound)?;
     if task.state == state {
         return Ok(task);
@@ -160,7 +160,7 @@ pub fn set_task_state(conn: &mut Connection, id: &str, state: TaskState) -> AppR
 /// Deletes a Task at once (soft: the row stays for good); `restore_task` is Undo. Only this
 /// row goes: the occurrences of a repeating Task stay in Done, and Comments stay with their Task.
 pub fn delete_task(conn: &mut Connection, id: &str) -> AppResult<()> {
-    let tx = conn.transaction()?;
+    let tx = mnemora_core::db::Scope::begin(conn)?;
     let task = repo::get(&tx, id)?.ok_or(TodoError::TaskNotFound)?;
     let now = now_ms();
     repo::set_deleted(&tx, id, Some(now), now)?;
@@ -172,7 +172,7 @@ pub fn delete_task(conn: &mut Connection, id: &str) -> AppResult<()> {
 /// Brings a deleted Task back in its old place. If its List has been deleted meanwhile it returns
 /// to the Inbox.
 pub fn restore_task(conn: &mut Connection, id: &str) -> AppResult<Task> {
-    let tx = conn.transaction()?;
+    let tx = mnemora_core::db::Scope::begin(conn)?;
     let mut task = repo::get_any(&tx, id)?.ok_or(TodoError::TaskNotFound)?;
     let deleted: Option<i64> = tx.query_row(
         "SELECT deleted_at FROM todo_tasks WHERE id = ?1",

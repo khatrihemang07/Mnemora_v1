@@ -215,7 +215,7 @@ fn move_comments(conn: &Connection, from: &str, to: &str, now: i64) -> AppResult
 /// The change log gets a `tick` marked `skipped` (not an occurrence copy), see `record_skip`.
 pub fn skip_task(conn: &mut Connection, id: &str, local: &LocalNow) -> AppResult<Task> {
     local.check()?;
-    let tx = conn.transaction()?;
+    let tx = mnemora_core::db::Scope::begin(conn)?;
     let mut task = repo::get(&tx, id)?.ok_or(TodoError::TaskNotFound)?;
     if task.state != TaskState::Open {
         return Err(TodoError::Validation("That Task is already closed").into());

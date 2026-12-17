@@ -69,7 +69,7 @@ pub fn create_entry(conn: &mut Connection, new: NewEntry) -> AppResult<Entry> {
     validate_page_date(&new.page_date)?;
     validate_written_zone(&new.written_tz, new.written_offset_min)?;
 
-    let tx = conn.transaction()?;
+    let tx = mnemora_core::db::Scope::begin(conn)?;
     let now = physical_now(&tx);
     let entry = Entry {
         id: new_id(),
@@ -98,7 +98,7 @@ pub fn update_entry(
     session_id: &str,
 ) -> AppResult<Entry> {
     validate_text(&text)?;
-    let tx = conn.transaction()?;
+    let tx = mnemora_core::db::Scope::begin(conn)?;
     let mut entry = repo::get(&tx, id)?.ok_or(JournalError::EntryNotFound)?;
 
     entry.word_count = plain::word_count(&text);
@@ -115,7 +115,7 @@ pub fn update_entry(
 /// Ticks or unticks the checklist item on the 0-based source `line`. Never counts as an edit.
 /// Each tick is its own change-log record: it has no editing session.
 pub fn toggle_task_line(conn: &mut Connection, id: &str, line: usize) -> AppResult<Entry> {
-    let tx = conn.transaction()?;
+    let tx = mnemora_core::db::Scope::begin(conn)?;
     let mut entry = repo::get(&tx, id)?.ok_or(JournalError::EntryNotFound)?;
     entry.body = toggle_task(&entry.body, line)?;
     entry.updated_at = physical_now(&tx);
@@ -129,7 +129,7 @@ pub fn toggle_task_line(conn: &mut Connection, id: &str, line: usize) -> AppResu
 /// instant, text and "edited" mark stay as they were.
 pub fn move_entry(conn: &mut Connection, id: &str, page_date: &str) -> AppResult<Entry> {
     validate_page_date(page_date)?;
-    let tx = conn.transaction()?;
+    let tx = mnemora_core::db::Scope::begin(conn)?;
     let mut entry = repo::get(&tx, id)?.ok_or(JournalError::EntryNotFound)?;
     if entry.page_date == page_date {
         return Ok(entry);
@@ -144,7 +144,7 @@ pub fn move_entry(conn: &mut Connection, id: &str, page_date: &str) -> AppResult
 
 /// Soft-deletes an Entry: it leaves its Page at once and stays as its own tombstone.
 pub fn delete_entry(conn: &mut Connection, id: &str) -> AppResult<()> {
-    let tx = conn.transaction()?;
+    let tx = mnemora_core::db::Scope::begin(conn)?;
     let entry = repo::get(&tx, id)?.ok_or(JournalError::EntryNotFound)?;
     let now = physical_now(&tx);
     repo::set_deleted_at(&tx, id, Some(now), now)?;
@@ -155,7 +155,7 @@ pub fn delete_entry(conn: &mut Connection, id: &str) -> AppResult<()> {
 
 /// Brings a deleted Entry back. Pages order by the written instant, so it returns to its place.
 pub fn restore_entry(conn: &mut Connection, id: &str) -> AppResult<Entry> {
-    let tx = conn.transaction()?;
+    let tx = mnemora_core::db::Scope::begin(conn)?;
     let mut entry = repo::get_deleted(&tx, id)?.ok_or(JournalError::EntryNotFound)?;
     let now = physical_now(&tx);
     repo::set_deleted_at(&tx, id, None, now)?;

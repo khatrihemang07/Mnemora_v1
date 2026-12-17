@@ -65,7 +65,7 @@ pub fn reorder_task(
             validate_priority(*priority)?;
         }
     }
-    let tx = conn.transaction()?;
+    let tx = mnemora_core::db::Scope::begin(conn)?;
     let mut task = repo::get(&tx, id)?.ok_or(TodoError::TaskNotFound)?;
     if task.state != TaskState::Open {
         return Err(TodoError::Validation("That Task is already closed").into());
@@ -145,7 +145,7 @@ pub fn reorder_list(
     before: Option<&str>,
     after: Option<&str>,
 ) -> AppResult<TodoList> {
-    let tx = conn.transaction()?;
+    let tx = mnemora_core::db::Scope::begin(conn)?;
     let mut list = list_repo::get(&tx, id)?.ok_or(TodoError::ListNotFound)?;
     let neighbour = |n: Option<&str>| -> AppResult<Option<String>> {
         match n.filter(|n| *n != id) {

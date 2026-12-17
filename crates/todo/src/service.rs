@@ -150,7 +150,7 @@ pub fn create_task(
         (None, Some(_)) => return Err(TodoError::Validation("A Repeat needs a date").into()),
         (None, None) => (None, None, None),
     };
-    let tx = conn.transaction()?;
+    let tx = mnemora_core::db::Scope::begin(conn)?;
     if let Some(list_id) = list_id {
         list_repo::get(&tx, list_id)?.ok_or(TodoError::ListNotFound)?;
     }
@@ -186,7 +186,7 @@ pub fn create_task(
 /// done copy and the Task moves to its next date (`local` says what today is for that).
 pub fn complete_task(conn: &mut Connection, id: &str, local: &LocalNow) -> AppResult<Completion> {
     local.check()?;
-    let tx = conn.transaction()?;
+    let tx = mnemora_core::db::Scope::begin(conn)?;
     let mut task = repo::get(&tx, id)?.ok_or(TodoError::TaskNotFound)?;
     if task.state != TaskState::Open {
         return Err(TodoError::Validation("That Task is already closed").into());
@@ -212,7 +212,7 @@ pub fn complete_task(conn: &mut Connection, id: &str, local: &LocalNow) -> AppRe
 /// Brings a done (or Won't do) Task back to open, in its old place. Reopening an occurrence of a
 /// repeating Task works only for the latest one and rewinds the Task: the Task is returned.
 pub fn reopen_task(conn: &mut Connection, id: &str) -> AppResult<Task> {
-    let tx = conn.transaction()?;
+    let tx = mnemora_core::db::Scope::begin(conn)?;
     let mut task = repo::get(&tx, id)?.ok_or(TodoError::TaskNotFound)?;
     if task.state == TaskState::Open {
         return Err(TodoError::Validation("That Task is already open").into());
@@ -233,7 +233,7 @@ pub fn reopen_task(conn: &mut Connection, id: &str) -> AppResult<Task> {
 
 /// Puts a Task in a List, or in the Inbox when `list_id` is none. Undo is moving it back.
 pub fn move_task(conn: &mut Connection, id: &str, list_id: Option<&str>) -> AppResult<Task> {
-    let tx = conn.transaction()?;
+    let tx = mnemora_core::db::Scope::begin(conn)?;
     let mut task = repo::get(&tx, id)?.ok_or(TodoError::TaskNotFound)?;
     if let Some(list_id) = list_id {
         list_repo::get(&tx, list_id)?.ok_or(TodoError::ListNotFound)?;

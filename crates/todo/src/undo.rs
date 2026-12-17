@@ -82,7 +82,7 @@ impl Reverter for TodoReverter {
         id: &str,
         values: &Map<String, Value>,
     ) -> AppResult<()> {
-        let tx = conn.transaction()?;
+        let tx = mnemora_core::db::Scope::begin(conn)?;
         repo::get_any(&tx, id)?.ok_or(TodoError::TaskNotFound)?;
         let mut sets: Vec<(&'static str, Sql)> = Vec::new();
         for rule in FIELDS {
