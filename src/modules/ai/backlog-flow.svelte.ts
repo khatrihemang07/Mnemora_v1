@@ -2,24 +2,24 @@ import type { PeriodRef } from '../../lib/ipc/bindings';
 import { needsConfirm } from './reflection-marks';
 
 /**
- * The picker's "Make N missing": queues the periods into the Backlog, asking first when they would
+ * The picker's "Make N missing": adds the periods to the Backlog, asking first when they would
  * take more than 40 requests. `confirming` shows the Dialog (with `estimate` in it); Make confirms,
- * Cancel drops it and queues nothing.
+ * Cancel drops it and adds nothing.
  */
-export class QueueFlow {
+export class BacklogFlow {
   confirming = $state(false);
   estimate = $state(0);
   #pending: PeriodRef[] = [];
   readonly #add: (periods: PeriodRef[]) => Promise<boolean>;
   readonly #done: (added: number) => void;
 
-  /** `add` queues them (false when it failed); `done` hears how many were added. */
+  /** `add` adds them to the Backlog (false when it failed); `done` hears how many were added. */
   constructor(add: (periods: PeriodRef[]) => Promise<boolean>, done: (added: number) => void) {
     this.#add = add;
     this.#done = done;
   }
 
-  /** Queues `periods` at once, or asks first when `estimate` requests is a lot. */
+  /** Adds `periods` to the Backlog at once, or asks first when `estimate` requests is a lot. */
   async ask(periods: PeriodRef[], estimate: number): Promise<void> {
     if (periods.length === 0) return;
     if (needsConfirm(estimate)) {
@@ -28,13 +28,13 @@ export class QueueFlow {
       this.confirming = true;
       return;
     }
-    await this.#queue(periods);
+    await this.#addAll(periods);
   }
 
   async confirm(): Promise<void> {
     const periods = this.#pending;
     this.cancel();
-    if (periods.length > 0) await this.#queue(periods);
+    if (periods.length > 0) await this.#addAll(periods);
   }
 
   cancel(): void {
@@ -42,7 +42,7 @@ export class QueueFlow {
     this.#pending = [];
   }
 
-  async #queue(periods: PeriodRef[]): Promise<void> {
+  async #addAll(periods: PeriodRef[]): Promise<void> {
     if (await this.#add(periods)) this.#done(periods.length);
   }
 }

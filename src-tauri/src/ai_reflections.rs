@@ -97,7 +97,7 @@ pub struct BacklogStatus {
     pub stopped: Option<String>,
     /// Periods made in this run (since the Backlog last was empty).
     pub made: u32,
-    /// Periods of this run: those made plus those still queued.
+    /// Periods of this run: those made plus those still waiting in the Backlog.
     pub total: u32,
     /// The period being made now.
     pub current: Option<PeriodRef>,
@@ -1292,7 +1292,7 @@ pub fn ai_reflection_backlog_list(state: State<'_, AppState>) -> Result<Backlog,
     mnemora_ai::backlog_list(&lock(&state.db))
 }
 
-/// Queues periods for the Backlog (those already queued or kept are left out) and wakes the loop.
+/// Queues periods for the Backlog (those already in it or kept are left out) and wakes the loop.
 #[tauri::command]
 #[specta::specta]
 pub fn ai_reflection_backlog_add<R: Runtime>(

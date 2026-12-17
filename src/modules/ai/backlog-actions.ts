@@ -26,7 +26,7 @@ async function run(
   }
 }
 
-/** Queues periods to be made in the background. */
+/** Adds periods to the Backlog, to be made in the background. */
 export const addToBacklog = (periods: PeriodRef[], local: LocalContext) =>
   run(() => commands.aiReflectionBacklogAdd(periods, local), 'Could not add to the Backlog.');
 

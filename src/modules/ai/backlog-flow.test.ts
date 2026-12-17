@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { PeriodRef } from '../../lib/ipc/bindings';
-import { QueueFlow } from './reflection-queue.svelte';
+import { BacklogFlow } from './backlog-flow.svelte';
 
 const periods: PeriodRef[] = [
   { kind: 'month', start_date: '2026-10-01' },
@@ -10,11 +10,11 @@ const periods: PeriodRef[] = [
 function setup(added = true) {
   const add = vi.fn(async (_: PeriodRef[]) => added);
   const done = vi.fn();
-  return { flow: new QueueFlow(add, done), add, done };
+  return { flow: new BacklogFlow(add, done), add, done };
 }
 
 describe('Make missing in the picker', () => {
-  it('queues at once when it is 40 requests or fewer', async () => {
+  it('adds at once when it is 40 requests or fewer', async () => {
     const { flow, add, done } = setup();
     await flow.ask(periods, 40);
     expect(flow.confirming).toBe(false);
@@ -22,7 +22,7 @@ describe('Make missing in the picker', () => {
     expect(done).toHaveBeenCalledWith(2);
   });
 
-  it('asks first with the count when it is more than 40, and queues nothing yet', async () => {
+  it('asks first with the count when it is more than 40, and adds nothing yet', async () => {
     const { flow, add } = setup();
     await flow.ask(periods, 57);
     expect(flow.confirming).toBe(true);
@@ -30,7 +30,7 @@ describe('Make missing in the picker', () => {
     expect(add).not.toHaveBeenCalled();
   });
 
-  it('queues the periods when confirmed', async () => {
+  it('adds the periods when confirmed', async () => {
     const { flow, add, done } = setup();
     await flow.ask(periods, 57);
     await flow.confirm();
@@ -39,7 +39,7 @@ describe('Make missing in the picker', () => {
     expect(done).toHaveBeenCalledWith(2);
   });
 
-  it('queues nothing when cancelled, and confirming later does nothing either', async () => {
+  it('adds nothing when cancelled, and confirming later does nothing either', async () => {
     const { flow, add, done } = setup();
     await flow.ask(periods, 57);
     flow.cancel();

@@ -14,8 +14,8 @@ use crate::types::{Backlog, BacklogItem, BacklogState, PeriodRef, ReflectionKind
 const ORDER: &str =
     "end_date, CASE kind WHEN 'day' THEN 0 WHEN 'week' THEN 1 ELSE 2 END, start_date";
 
-/// Queues the periods. One that is not a Day, Week or Month (a Week must start on the week-start
-/// day, a Month on the 1st), is refused; one already queued or already kept is left out. Returns
+/// Adds the periods to the Backlog. One that is not a Day, Week or Month (a Week must start on the week-start
+/// day, a Month on the 1st), is refused; one already in the Backlog or already kept is left out. Returns
 /// how many were added.
 pub fn add(
     conn: &Connection,
@@ -93,7 +93,7 @@ pub fn recover(conn: &Connection) -> AppResult<()> {
     Ok(())
 }
 
-/// Sets where a queued period stands, and why when it failed.
+/// Sets where a Backlog period stands, and why when it failed.
 pub fn mark(
     conn: &Connection,
     kind: ReflectionKind,
@@ -216,7 +216,7 @@ mod tests {
         }
     }
 
-    fn queue(conn: &Connection, periods: &[PeriodRef]) -> usize {
+    fn add_all(conn: &Connection, periods: &[PeriodRef]) -> usize {
         add(conn, periods, WeekStart::Monday, 1).unwrap()
     }
 
@@ -229,9 +229,9 @@ mod tests {
     }
 
     #[test]
-    fn periods_queue_oldest_first_days_then_weeks_then_months_and_repeats_are_left_out() {
+    fn periods_join_oldest_first_days_then_weeks_then_months_and_repeats_are_left_out() {
         let conn = migrated();
-        let added = queue(
+        let added = add_all(
             &conn,
             &[
                 refer(ReflectionKind::Month, "2026-11-01"),
@@ -252,11 +252,11 @@ mod tests {
             ]
         );
         // Adding again changes nothing.
-        assert_eq!(queue(&conn, &[refer(ReflectionKind::Day, "2026-11-02")]), 0);
+        assert_eq!(add_all(&conn, &[refer(ReflectionKind::Day, "2026-11-02")]), 0);
     }
 
     #[test]
-    fn a_period_already_kept_is_not_queued_and_one_that_is_not_a_period_is_refused() {
+    fn a_period_already_kept_is_not_added_and_one_that_is_not_a_period_is_refused() {
         let conn = migrated();
         crate::reflections::upsert(
             &conn,
@@ -276,7 +276,7 @@ mod tests {
             5,
         )
         .unwrap();
-        assert_eq!(queue(&conn, &[refer(ReflectionKind::Day, "2026-11-02")]), 0);
+        assert_eq!(add_all(&conn, &[refer(ReflectionKind::Day, "2026-11-02")]), 0);
         // 24 Nov 2026 is a Tuesday: no Week starts there.
         assert!(
             add(
@@ -293,7 +293,7 @@ mod tests {
     #[test]
     fn the_next_period_is_the_oldest_waiting_one_that_is_not_skipped() {
         let conn = migrated();
-        queue(
+        add_all(
             &conn,
             &[
                 refer(ReflectionKind::Day, "2026-11-03"),
@@ -313,9 +313,9 @@ mod tests {
     }
 
     #[test]
-    fn a_stop_keeps_the_queue_and_resume_tries_what_failed_again() {
+    fn a_stop_keeps_the_backlog_and_resume_tries_what_failed_again() {
         let conn = migrated();
-        queue(
+        add_all(
             &conn,
             &[
                 refer(ReflectionKind::Day, "2026-11-02"),
@@ -355,7 +355,7 @@ mod tests {
     #[test]
     fn pause_persists_and_a_period_taken_out_or_cleared_is_gone() {
         let conn = migrated();
-        queue(
+        add_all(
             &conn,
             &[
                 refer(ReflectionKind::Day, "2026-11-02"),
@@ -375,7 +375,7 @@ mod tests {
     #[test]
     fn what_a_closed_app_left_being_made_waits_again() {
         let conn = migrated();
-        queue(&conn, &[refer(ReflectionKind::Day, "2026-11-02")]);
+        add_all(&conn, &[refer(ReflectionKind::Day, "2026-11-02")]);
         mark(
             &conn,
             ReflectionKind::Day,

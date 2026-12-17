@@ -317,7 +317,7 @@ fn the_backlog_is_made_oldest_first_after_what_is_due_and_quiet_periods_are_remo
         day_reply("Old two.", &b),
     ]);
     start(&app, &provider);
-    let queued = backlog_add(
+    let added = backlog_add(
         &app,
         &[
             ("day", "2026-10-06"),
@@ -325,7 +325,7 @@ fn the_backlog_is_made_oldest_first_after_what_is_due_and_quiet_periods_are_remo
             ("day", "2026-10-05"),
         ],
     );
-    assert_eq!(queued["waiting"], 3);
+    assert_eq!(added["waiting"], 3);
     let events = events(&app);
     try_now(&app);
 

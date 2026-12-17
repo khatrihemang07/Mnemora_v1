@@ -515,7 +515,7 @@ export function createReflectionsMock({
     void run.then(() => {
       if (pumping === run) pumping = null;
       announce();
-      // Something was queued while it was finishing.
+      // Something was added to the Backlog while it was finishing.
       if (!backlogPaused && backlogStopped === null && backlog.some((i) => i.state === 'waiting')) {
         pump();
       }
@@ -659,8 +659,8 @@ export function createReflectionsMock({
           return backlogView();
         case 'ai_reflection_backlog_add': {
           for (const p of args.periods as PeriodRef[]) {
-            const queued = backlog.some((i) => i.kind === p.kind && i.start_date === p.start_date);
-            if (queued || store.has(idOf(p.kind, p.start_date))) continue;
+            const listed = backlog.some((i) => i.kind === p.kind && i.start_date === p.start_date);
+            if (listed || store.has(idOf(p.kind, p.start_date))) continue;
             backlog.push({
               kind: p.kind,
               start_date: p.start_date,

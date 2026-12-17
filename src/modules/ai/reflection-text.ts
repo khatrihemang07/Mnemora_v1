@@ -199,7 +199,7 @@ export interface BacklogLine {
 /**
  * The Backlog's status line: "Making 4 of 36 · Nov 2026", "Backlog paused · 32 waiting",
  * "Backlog waiting for <Provider> · 32 waiting" (the Provider is out of reach; it goes on by
- * itself) or "Made 9 of 36 · stopped: <reason>"; none when nothing is queued. `waitingFor` is the
+ * itself) or "Made 9 of 36 · stopped: <reason>"; none when the Backlog is empty. `waitingFor` is the
  * Provider the loop is waiting for, if it is.
  */
 export function backlogLine(backlog: BacklogStatus, waitingFor: string | null): BacklogLine | null {
@@ -216,16 +216,16 @@ export function backlogLine(backlog: BacklogStatus, waitingFor: string | null): 
     const text = `Made ${made} of ${total} · ${failed} failed`;
     return { text, short: text, action: 'retry', busy: false };
   }
-  const queued = waiting + making;
-  if (queued === 0) return null;
+  const open = waiting + making;
+  if (open === 0) return null;
   if (paused) {
-    const text = `Backlog paused · ${queued} waiting`;
+    const text = `Backlog paused · ${open} waiting`;
     return { text, short: text, action: 'resume', busy: false };
   }
   if (waitingFor !== null) {
     return {
-      text: `Backlog waiting for ${waitingFor} · ${queued} waiting`,
-      short: `Waiting for ${waitingFor} · ${queued}`,
+      text: `Backlog waiting for ${waitingFor} · ${open} waiting`,
+      short: `Waiting for ${waitingFor} · ${open}`,
       action: 'pause',
       busy: false,
     };

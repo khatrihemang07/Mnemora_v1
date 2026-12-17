@@ -332,11 +332,11 @@ pub struct ReflectionDates {
     pub stale: Vec<PeriodRef>,
 }
 
-/// Where a queued period stands.
+/// Where a Backlog period stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "snake_case")]
 pub enum BacklogState {
-    /// Queued.
+    /// Waiting its turn.
     Waiting,
     /// Being made now.
     Making,
@@ -365,7 +365,7 @@ impl BacklogState {
     }
 }
 
-/// A period queued in the Backlog.
+/// A period in the Backlog.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct BacklogItem {
     /// The span.
@@ -383,7 +383,7 @@ pub struct BacklogItem {
 /// The Backlog as this device holds it: oldest first (Days, then Weeks, then Months by end date).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct Backlog {
-    /// The queued periods.
+    /// The periods in the Backlog.
     pub items: Vec<BacklogItem>,
     /// How many are waiting.
     pub waiting: u32,

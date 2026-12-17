@@ -1,8 +1,8 @@
 <!--
   ReflectionBacklog: the Backlog's status line under the pager ("Making 4 of 36 · Nov 2026 · Pause ·
-  View") and the list View opens: a Popover on a desktop, a Sheet on a phone, with the queued periods
+  View") and the list View opens: a Popover on a desktop, a Sheet on a phone, with the periods in it
   in order and their state, a remove button on each, Clear, and Pause or Resume (pinned under the
-  list: the Sheet's footer on a phone). The line has no height while nothing is queued, and opens
+  list: the Sheet's footer on a phone). The line has no height while the Backlog is empty, and opens
   smoothly. The Reflections event keeps the status and the list current.
 -->
 <script lang="ts">
@@ -83,7 +83,7 @@
     {#if items.length === 0}
       <p class="px-2 py-3 text-sm text-muted">Nothing is waiting.</p>
     {:else}
-      <ul class="flex min-h-0 flex-col overflow-y-auto" aria-label="Queued Reflections">
+      <ul class="flex min-h-0 flex-col overflow-y-auto" aria-label="Backlog">
         {#each items as item (`${item.kind}:${item.start_date}`)}
           <ListRow as="li" class="flex items-center gap-2 px-2.5 py-1.5">
             <span class="min-w-0 flex-1">

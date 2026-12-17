@@ -4,7 +4,7 @@
   A filled dot marks a kept Reflection, a ring a finished period with records and none yet, nothing
   a quiet or unfinished one (a Week marks its whole row). The ‹ › arrows stop at the month of the
   earliest record and at this month. Periods before the month of the earliest record and after the current one are greyed out. The
-  footer, "Make 3 missing in December 2026", queues the finished periods that can be made into the
+  footer, "Make 3 missing in December 2026", adds the finished periods that can be made to the
   Backlog (asking first when that is more than 40 requests); it is left out when there are none.
   A Popover on a desktop, a Sheet on a phone.
 -->
@@ -35,7 +35,7 @@
     weekRowDays,
   } from './reflection-marks';
   import { KIND_LABEL, periodEnd, periodStartOf } from './reflection-period';
-  import { QueueFlow } from './reflection-queue.svelte';
+  import { BacklogFlow } from './backlog-flow.svelte';
   import { useLocalContext } from './reflections-local.svelte';
 
   interface Props {
@@ -108,7 +108,7 @@
     onpick('month', first);
   }
 
-  const flow = new QueueFlow(
+  const flow = new BacklogFlow(
     (periods) => addToBacklog(periods, local.context()),
     (added) => {
       open = false;
