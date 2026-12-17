@@ -28,8 +28,9 @@
     void events.aiReflectionsEvent
       .listen(({ payload }) => {
         queryClient.setQueryData(aiKeys.reflectionStatus, payload.status);
-        // A made Reflection changes lists, periods and Next; a status change alone only the status.
+        // A made Reflection changes periods, marks and Next; any event may change the Backlog's rows.
         if (payload.made !== null) void queryClient.invalidateQueries({ queryKey: aiKeys.reflections });
+        else void queryClient.invalidateQueries({ queryKey: aiKeys.backlog });
       })
       .then((unlisten) => {
         if (disposed) unlisten();

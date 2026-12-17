@@ -7,13 +7,16 @@ import type {
 } from '../../lib/ipc/bindings';
 import {
   askAboutText,
-  emptyDescription,
+  backlogLine,
+  cascadeProgress,
   entryDateOf,
   homeNote,
   olderDayName,
+  quietLine,
   reflectionMarkdown,
   reflectionsBar,
   settingsStatus,
+  soFarLabel,
   updatedLabel,
 } from './reflection-text';
 
@@ -346,23 +349,94 @@ describe('the status bar on the Reflections tab', () => {
   });
 });
 
-describe('the empty Reflections tab', () => {
-  it('does not promise a first Reflection after tomorrow while they are being made', () => {
-    const making: ReflectionStatus = {
-      ...common(),
-      state: 'making',
-      kind: 'day',
-      start_date: '2026-12-10',
-      done: 0,
-      total: 3,
-      step: 1,
-      of: 1,
-      target: { kind: 'day', start_date: '2026-12-10' },
-    };
-    expect(emptyDescription(making)).toMatch(/being made/);
-    expect(emptyDescription(idle({ problem: 'x' }))).toMatch(/being made|above/);
-    expect(emptyDescription(idle())).toMatch(/after the next day ends/);
-    expect(emptyDescription(idle({ enabled: false }))).toMatch(/Turn them on/);
-    expect(emptyDescription(null)).toMatch(/Turn them on/);
+describe('the Backlog line', () => {
+  const backlog = (extra: Partial<ReflectionStatus['backlog']> = {}) => ({
+    ...common().backlog,
+    ...extra,
+  });
+
+  it('says nothing when there is nothing queued', () => {
+    expect(backlogLine(backlog())).toBeNull();
+  });
+
+  it('counts the one being made, with its period and Pause', () => {
+    expect(
+      backlogLine(
+        backlog({
+          making: 1,
+          waiting: 31,
+          made: 3,
+          total: 36,
+          current: { kind: 'month', start_date: '2026-11-01' },
+        }),
+      ),
+    ).toEqual({ text: 'Making 4 of 36 · November 2026', action: 'pause' });
+  });
+
+  it('says it is paused with what waits, and offers Resume', () => {
+    expect(backlogLine(backlog({ paused: true, waiting: 32, made: 4, total: 36 }))).toEqual({
+      text: 'Backlog paused · 32 waiting',
+      action: 'resume',
+    });
+  });
+
+  it('gives the reason it stopped, and Try again', () => {
+    expect(
+      backlogLine(
+        backlog({
+          stopped: 'The Provider is out of quota.',
+          failed: 1,
+          waiting: 26,
+          made: 9,
+          total: 36,
+        }),
+      ),
+    ).toEqual({
+      text: 'Made 9 of 36 · stopped: The Provider is out of quota.',
+      action: 'retry',
+    });
+  });
+
+  it('a pause outranks nothing: paused with nothing waiting shows nothing', () => {
+    expect(backlogLine(backlog({ paused: true }))).toBeNull();
+  });
+});
+
+describe('the cascade progress', () => {
+  const making = (step: number, of: number, kind: 'day' | 'week' = 'day'): ReflectionStatus => ({
+    ...common(),
+    state: 'making',
+    kind,
+    start_date: '2026-12-10',
+    done: 0,
+    total: of,
+    step,
+    of,
+    target: { kind: 'week', start_date: '2026-12-07' },
+  });
+
+  it('names the step for the period asked for', () => {
+    expect(cascadeProgress(making(3, 7), 'week', '2026-12-07')).toBe('Making Day 3 of 7…');
+    expect(cascadeProgress(making(2, 5, 'week'), 'week', '2026-12-07')).toBe('Making Week 2 of 5…');
+  });
+
+  it('says nothing for another period, for a lone period, or when idle', () => {
+    expect(cascadeProgress(making(3, 7), 'week', '2026-12-14')).toBeNull();
+    expect(cascadeProgress(making(1, 1), 'week', '2026-12-07')).toBeNull();
+    expect(cascadeProgress(idle(), 'week', '2026-12-07')).toBeNull();
+    expect(cascadeProgress(null, 'week', '2026-12-07')).toBeNull();
+  });
+});
+
+describe('the lines of the page', () => {
+  it('So far says when it was read', () => {
+    const when = new Date(2026, 11, 17, 14, 20).getTime();
+    expect(soFarLabel(when, '24h')).toBe('So far · as of 14:20');
+    expect(soFarLabel(when, '12h')).toBe('So far · as of 2:20 PM');
+  });
+
+  it('a quiet period says so by its kind', () => {
+    expect(quietLine('day')).toBe('Nothing was written or done in this Day.');
+    expect(quietLine('month')).toBe('Nothing was written or done in this Month.');
   });
 });
