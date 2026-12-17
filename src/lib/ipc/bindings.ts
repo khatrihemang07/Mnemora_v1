@@ -33,10 +33,10 @@ export const commands = {
 	 */
 	activityUndo: (record: RecordRef) => typedError<UndoResult, AppError>(__TAURI_INVOKE("activity_undo", { record })),
 	/**
-	 *  "Use ‹replaced› instead": after the Undo `undo` replaced a later change's value of `field`,
-	 *  sets the field to that value again. An ordinary change of the person's own.
+	 *  "Use mine instead": after the Undo `undo` replaced later changes' values of `fields`, sets them
+	 *  to those values again, as one change. An ordinary change of the person's own.
 	 */
-	activityUseInstead: (undo: RecordRef, field: string) => typedError<UndoResult, AppError>(__TAURI_INVOKE("activity_use_instead", { undo, field })),
+	activityUseInstead: (undo: RecordRef, fields: string[]) => typedError<UndoResult, AppError>(__TAURI_INVOKE("activity_use_instead", { undo, fields })),
 	/**
 	 *  Which of `records` have been undone, and by which Undo (so Redo can undo that in turn): the
 	 *  Changes card's "Undone" state, true after a restart too because it is read from the change log.
@@ -219,20 +219,18 @@ export const commands = {
 	/**  Takes a dismissal back, so the Next item shows again (Undo). */
 	aiNextUndismiss: (key: string, undo: boolean | null) => typedError<null, AppError>(__TAURI_INVOKE("ai_next_undismiss", { key, undo })),
 	/**
-	 *  Applies the Proposal of a Next item, because the person tapped it. The change is the same
-	 *  one the app makes, logged as made by the AI and naming the Reflection (or So far) that
-	 *  suggested it. A journal prompt is not applied here: the screen opens Reply with it. Does not
-	 *  mark the item handled (`ai_next_handle` does).
+	 *  Acts on a Next item because the person chose to: applies its Proposal (the same change the app
+	 *  makes, logged as made by the AI and naming the Reflection or So far that suggested it) or does
+	 *  a fixed action (logged as from Next), and marks the item handled, all or nothing. A journal
+	 *  prompt is not applied: the screen opens Reply with it.
 	 */
-	aiNextApply: (key: string, reflection: NextRef, local: LocalNow) => typedError<Applied, AppError>(__TAURI_INVOKE("ai_next_apply", { key, reflection, local })),
+	aiNextAct: (key: string, reflection: NextRef, act: NextAct, local: LocalNow) => typedError<Acted, AppError>(__TAURI_INVOKE("ai_next_act", { key, reflection, act, local })),
 	/**
-	 *  Marks a Next item as handled: it dims and says what was done (`detail` is a few words, such as
-	 *  the new Due date; `targets` are everything it made or changed), and counts as dismissed for the
-	 *  carry-over. Works on an item of any Reflection, past ones included.
+	 *  Takes a handling back (Undo): puts back exactly what the action made, through the Undo engine,
+	 *  and shows the item as it was, all or nothing. What each Undo found is returned, with any later
+	 *  value it replaced.
 	 */
-	aiNextHandle: (key: string, today: string, action: HandledAction, targets: HandledTarget[], detail: string | null) => typedError<null, AppError>(__TAURI_INVOKE("ai_next_handle", { key, today, action, targets, detail })),
-	/**  Takes a handling back, so the Next item shows as it was (Undo). */
-	aiNextUnhandle: (key: string) => typedError<null, AppError>(__TAURI_INVOKE("ai_next_unhandle", { key })),
+	aiNextUndo: (key: string) => typedError<UndoResult[], AppError>(__TAURI_INVOKE("ai_next_undo", { key })),
 	/**
 	 *  The window reports the device's calendar. Starts the loop the first time (it makes what is due
 	 *  at once) and wakes it after that; nothing is made while Reflections are off.
@@ -695,6 +693,14 @@ export const events = {
 };
 
 /* Types */
+/**  What acting did. */
+export type Acted = {
+	/**  A line for the toast. */
+	summary: string,
+	/**  How the item stands now: what its handled line shows. */
+	handled: Handled,
+};
+
 /**
  *  Activity gained rows (this device wrote to the change log, or another device's changes were
  *  applied): the Activity page, the Home card and any open History read again. Sent once per
@@ -907,18 +913,6 @@ export type AppInfo = {
 	log_dir: string,
 	/**  First name from the OS account, for the greeting when no display name is set. */
 	os_first_name: string,
-};
-
-/**  What applying a Proposal did. */
-export type Applied = {
-	/**  A line saying what was done, for the toast. */
-	summary: string,
-	/**  What it made or changed, for the handled line (the first Task of several). */
-	target: HandledTarget | null,
-	/**  Every Task it made or changed. */
-	task_ids: string[],
-	/**  A few words for the handled line, such as the new Due date of a Reschedule. */
-	detail: string | null,
 };
 
 /**  What needs attention now. */
@@ -1674,11 +1668,9 @@ bucket: DueBucket } |
 export type Handled = {
 	/**  What was done. */
 	action: HandledAction,
-	/**  What it points at, when it points at something: the first of `targets`. */
-	target?: HandledTarget | null,
 	/**
-	 *  Everything it made or changed (a split makes up to three Tasks), the first being `target`.
-	 *  Empty on a handling written before targets were listed; read `target` then.
+	 *  Everything it made or changed (a split makes up to three Tasks), the first being what
+	 *  Open follows.
 	 */
 	targets?: HandledTarget[],
 	/**  A few words about what was done, such as the new Due date of a Reschedule. */
@@ -1708,10 +1700,16 @@ export type HandledAction =
 
 /**  What a handling points at: the Task that was made, the Entry that replies, the Conversation. */
 export type HandledTarget = {
-	/**  `task`, `entry` or `conversation`. */
-	kind: string,
+	/**  What it is. */
+	kind: TargetKind,
 	/**  Its id. */
 	id: string,
+	/**
+	 *  The change-log records the action made to it, oldest first: exactly what Undo reverses.
+	 *  Empty when the action wrote nothing there (a Conversation) or on a handling kept before
+	 *  records were noted.
+	 */
+	records?: RecordRef[],
 };
 
 /**  One Entry found by a search. */
@@ -2014,6 +2012,39 @@ export type NewWhen = {
 	local: LocalNow,
 };
 
+/**  What the person did with the item. */
+export type NextAct = 
+/**  Apply the item's Proposal. */
+{ kind: "proposal" } | 
+/**  Mark the item's Task done. */
+{ kind: "done"; 
+/**  The Task. */
+task_id: string } | 
+/**  Give the item's Task another Due date. */
+{ kind: "reschedule"; 
+/**  The Task. */
+task_id: string; 
+/**  The new Due date, `YYYY-MM-DD`. */
+date: string } | 
+/**  Mark the item's Task Won't do. */
+{ kind: "wont_do"; 
+/**  The Task. */
+task_id: string } | 
+/**  Say it was already done; nothing is written. */
+{ kind: "already_done" } | 
+/**  A Task was made from it (Quick add); handle the item with that Task. */
+{ kind: "make_task"; 
+/**  The new Task. */
+task_id: string } | 
+/**  An Entry answers it (saved by the Journal); handle the item with that Entry. */
+{ kind: "reply"; 
+/**  The new Entry. */
+entry_id: string } | 
+/**  A Conversation was started from it. */
+{ kind: "ask"; 
+/**  The Conversation. */
+conversation_id: string };
+
 /**
  *  One thing in a Reflection's Next. Its `key` is stable across Reflections, so a dismissal
  *  outlives the Reflection being made again.
@@ -2066,17 +2097,13 @@ export type NextKind =
 /**  A win to keep going. */
 "win";
 
-/**  Which Reflection a Next item is in. */
+/**  Which Reflection (or So far) a Next item is in: what the change is marked with. */
 export type NextRef = {
-	/**  The span. */
-	kind: ReflectionKind,
-	/**  Its first day, `YYYY-MM-DD`. */
-	start_date: string,
-	/**  For a So far (which is not kept): the local time it was written as of, `HH:MM`. */
-	so_far_at: string | null,
+	/**  A kept Reflection, or a So far with the time it was written as of. */
+	origin: Origin,
 	/**
-	 *  For a So far: the item's Proposal, as the screen holds it. A kept Reflection's own
-	 *  Proposal is read from the Reflection and this is ignored.
+	 *  For a So far (which is not kept): the item's Proposal, as the screen holds it. A kept
+	 *  Reflection's own Proposal is read from the Reflection and this is ignored.
 	 */
 	proposal: Proposal | null,
 };
@@ -2089,6 +2116,29 @@ export type Older =
 "them" | 
 /**  Each is older in some Module. */
 "both";
+
+/**  What made a change. */
+export type Origin = 
+/**  A Run answering a question of a Conversation. */
+{ type: "run"; 
+/**  The Conversation. */
+conversation: string; 
+/**  The question the Run answers. */
+run: string } | 
+/**  A kept Reflection. */
+{ type: "reflection"; 
+/**  Its span. */
+period: ReflectionKind; 
+/**  Its first day, `YYYY-MM-DD`. */
+start: string } | 
+/**  A So far, which is not kept: the period and the local time it was written as of. */
+{ type: "so_far"; 
+/**  Its span. */
+period: ReflectionKind; 
+/**  Its first day, `YYYY-MM-DD`. */
+start: string; 
+/**  The local time, `HH:MM`; absent on one written by an older build. */
+at: string | null };
 
 /**  All Entries of one date, oldest first. */
 export type Page = {
@@ -3150,6 +3200,15 @@ export type SyncState = {
 	/**  Other devices this one is paired with. */
 	paired_devices: number,
 };
+
+/**  What a handling points at. */
+export type TargetKind = 
+/**  A Task that was made or changed. */
+"task" | 
+/**  The Journal Entry that replies. */
+"entry" | 
+/**  The Conversation that was started. */
+"conversation";
 
 /**  One thing to do. */
 export type Task = {

@@ -1,13 +1,16 @@
 import type {
-  ActivityRowView,
   Handled,
   HandledAction,
   HandledTarget,
   NextItem,
+  NextRef,
+  Origin,
   Proposal,
   ReflectionKind,
+  Source,
   TaskChange,
 } from '../../lib/ipc/bindings';
+import { formatOrigin, reflectionOrigin, soFarOrigin } from '../../lib/origin';
 import { addDays, periodLabel, reflectionId, weekdayOf } from './reflection-period';
 
 /** Which Reflection (or So far) a Next item is shown in: what its actions are marked with and linked to. */
@@ -19,6 +22,8 @@ export interface NextContext {
   soFarAt: string | null;
   /** Today, `YYYY-MM-DD`. */
   today: string;
+  /** What the Reflection read, when the screen holds it: Ask AI names an item's Source from it. */
+  sources?: readonly Source[];
 }
 
 /** A day as a short word for a button: today, tomorrow, a weekday within the week, else "Fri 18 Dec". */
@@ -90,29 +95,9 @@ const HANDLED_WORDS: Record<HandledAction, string> = {
 /** "Made a Task", "Replied", "Won't do": what the handled line starts with. */
 export const handledWord = (action: HandledAction): string => HANDLED_WORDS[action];
 
-/**
- * A day as it reads on a line kept for later ("Rescheduled to Fri"): the weekday within the coming
- * week (today and tomorrow are not named, they would be wrong tomorrow), else "Fri 18 Dec".
- */
-export function shortDay(date: string, today: string): string {
-  for (let n = 0; n < 7; n++) if (date === addDays(today, n)) return weekdayOf(date);
-  return periodLabel('day', date);
-}
-
-const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
-
-/**
- * What applying a Proposal did, in the words the handled line keeps: the summary Rust gave plus
- * its detail ("Rescheduled" + a date is "Rescheduled to Fri", "Moved" + a List "Moved to Work").
- */
-export function appliedPhrase(summary: string, detail: string | null, today: string): string {
-  if (!detail) return summary;
-  return `${summary} to ${ISO_DAY.test(detail) ? shortDay(detail, today) : detail}`;
-}
-
-/** Everything a handling points at: its list of targets, or the one older handlings have. */
-export const handledTargets = (handled: Pick<Handled, 'target' | 'targets'>): HandledTarget[] =>
-  handled.targets?.length ? handled.targets : handled.target ? [handled.target] : [];
+/** Everything a handling points at (what Open follows is the first). */
+export const handledTargets = (handled: Pick<Handled, 'targets'>): HandledTarget[] =>
+  handled.targets ?? [];
 
 /** What the handled line says: its own phrase ("Rescheduled to Fri", "Made 3 Tasks"), else the action's word. */
 export const handledLine = (handled: Pick<Handled, 'action' | 'detail'>): string =>
@@ -133,21 +118,24 @@ export function handledLink(handled: Handled): string | null {
   return null;
 }
 
-/** The newest change the AI or a Next action made to an item: what Undo puts back; null when later edits are all the person's. */
-export function undoRecordOf(rows: readonly ActivityRowView[]): ActivityRowView['record'] | null {
-  const row = rows.find((r) => r.undoable && (r.source === 'ai' || r.source === 'next'));
-  return row ? row.record : null;
-}
-
-/** The origin a Next action is marked with in the change log. */
-export const nextOrigin = (context: Pick<NextContext, 'kind' | 'start' | 'soFarAt'>): string =>
+/** Where an item is: its Reflection, or the So far with the time it was written as of. */
+export const originOf = (context: Pick<NextContext, 'kind' | 'start' | 'soFarAt'>): Origin =>
   context.soFarAt
-    ? `sofar/${context.kind}/${context.start}@${context.soFarAt}`
-    : `reflection/${context.kind}/${context.start}`;
+    ? soFarOrigin(context.kind, context.start, context.soFarAt)
+    : reflectionOrigin(context.kind, context.start);
+
+/** What `ai_next_act` is sent for an item: where it is and, for a So far (not kept), its Proposal. */
+export const nextRefOf = (
+  item: Pick<NextItem, 'proposal'>,
+  context: Pick<NextContext, 'kind' | 'start' | 'soFarAt'>,
+): NextRef => ({
+  origin: originOf(context),
+  proposal: context.soFarAt === null ? null : (item.proposal ?? null),
+});
 
 /** The `source` a Todo command takes for a fixed action: "next", naming the Reflection. */
 export const nextSource = (context: Pick<NextContext, 'kind' | 'start' | 'soFarAt'>): string =>
-  `next:${nextOrigin(context)}`;
+  `next:${formatOrigin(originOf(context))}`;
 
 /** The link to a Reflection (`mnemora://ai?reflection=...`). */
 export const reflectionLink = (context: Pick<NextContext, 'kind' | 'start'>): string =>
@@ -171,19 +159,26 @@ export const fromNextLabel = (context: Pick<NextContext, 'kind' | 'start'>): str
   `From Next \u00b7 ${periodLabel(context.kind, context.start)}`;
 
 /**
- * The first question of "Ask AI": the item and where it came from, the Source id so the AI can read
- * it, and as its last line a Markdown link `[From Next · Tue 16 Dec](mnemora://ai?reflection=...)`
- * that the Conversation view shows as a chip (see `splitFromNext`).
+ * The first question of "Ask AI": it asks to talk the item over, not to change anything (the AI
+ * suggests and the person says "do it"). It names the item and where it came from, the Source's
+ * title and day when known, and the Source id so the AI can read it. Its last line is a Markdown
+ * link `[From Next · Tue 16 Dec](mnemora://ai?reflection=...)` that the Conversation view shows as
+ * a chip (see `splitFromNext`).
  */
 export function askQuestion(
   item: Pick<NextItem, 'line' | 'source_module' | 'source_id'>,
   context: Pick<NextContext, 'kind' | 'start'>,
+  source?: Pick<Source, 'title' | 'date'> | null,
 ): string {
   const lines = [
-    `Help me with: ${oneLine(item.line)} \u2014 from your Reflection of ${periodLabel(context.kind, context.start)}`,
+    `Tell me more about this and what I could do: ${oneLine(item.line)}`,
+    `It is from your Reflection of ${periodLabel(context.kind, context.start)}.`,
   ];
   if (item.source_id) {
-    lines.push(`Source: ${item.source_module === 'todo' ? 'Task' : 'Entry'} ${item.source_id}`);
+    const what = item.source_module === 'todo' ? 'Task' : 'Entry';
+    const title = source?.title ? ` \u201c${oneLine(source.title)}\u201d` : '';
+    const day = source?.date ? ` (${periodLabel('day', source.date)})` : '';
+    lines.push(`Source: ${what} ${item.source_id}${title}${day}`);
   }
   lines.push('', `[${fromNextLabel(context)}](${reflectionLink(context)})`);
   return lines.join('\n');

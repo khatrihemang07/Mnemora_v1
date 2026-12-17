@@ -1,4 +1,5 @@
-import type { ActivityRowView, RecordRef, UndoResult } from '../ipc/bindings';
+import type { ActivityRowView, Clash, Origin, RecordRef, UndoResult } from '../ipc/bindings';
+import { parseOrigin } from '../origin';
 import { dateParts } from '../time/day-heading';
 
 /** How a snapshot key reads to a person ("due_date" is "Due date"). */
@@ -37,9 +38,16 @@ export const recordKey = (r: RecordRef): string => `${r.device}/${r.seq ?? ''}`;
 /** What the toast after an Undo says, and the one follow-up button it offers. */
 export interface UndoOutcome {
   message: string;
-  /** The button's label and what it does: `redo` undoes the Undo, `useInstead` keeps the later value. */
-  action: { label: string; kind: 'redo' } | { label: string; kind: 'useInstead'; field: string };
+  /** The button's label and what it does: `redo` undoes the Undo, `useInstead` keeps every later value it replaced. */
+  action: { label: string; kind: 'redo' } | { label: string; kind: 'useInstead'; fields: string[] };
 }
+
+/** The label of the one button that keeps what an Undo replaced, in the toast and on the row. */
+export const USE_MINE = 'Use mine instead';
+
+/** The later values an Undo replaced, compactly: "Due date Fri 20 Dec, Title Draft". */
+export const clashesText = (clashes: readonly Clash[]): string =>
+  clashes.map((c) => `${fieldName(c.field)} ${short(c.replaced)}`).join(', ');
 
 /** The part of a clash's text shown in a toast, kept short. */
 const short = (text: string, max = 24): string =>
@@ -47,20 +55,17 @@ const short = (text: string, max = 24): string =>
 
 /**
  * The toast after an Undo. `what` names what was undone: the item's title (`undoSubject`).
- * A clash (a later change's value was replaced) says so and offers "Use ‹value› instead"; an Undo
+ * A clash (later changes' values were replaced) lists them and offers "Use mine instead", which keeps all of them; an Undo
  * of a creation that had later edits says it removed the item; any other is "Undid …" with Redo.
  */
 export function undoOutcome(result: UndoResult, what: string): UndoOutcome {
-  const first = result.clashes[0];
-  if (first) {
-    const fields = [...new Set(result.clashes.map((c) => fieldName(c.field)))].join(', ');
-    const value = result.clashes.length === 1 ? ` ${short(first.replaced)}` : '';
+  if (result.clashes.length > 0) {
     return {
-      message: `Undid · your later ${fields}${value} replaced`,
+      message: `Undid · your later ${clashesText(result.clashes)} replaced`,
       action: {
-        label: `Use ${short(first.replaced)} instead`,
+        label: USE_MINE,
         kind: 'useInstead',
-        field: first.field,
+        fields: result.clashes.map((c) => c.field),
       },
     };
   }
@@ -93,30 +98,18 @@ export interface SourceMark {
   link: OriginLink;
 }
 
-const KINDS = ['day', 'week', 'month'];
-
 /**
- * "So far · Wed 16 Dec · 14:05" from `sofar/<kind>/<start>@<HH:MM>` (what Rust writes); the time
- * may be missing, or follow a slash from an older build. A Week reads "So far · week of 14 Dec", a
- * Month "So far · December".
+ * "So far · Wed 16 Dec · 14:05" from a So far's origin. A Week reads "So far · week of 14 Dec", a
+ * Month "So far · December"; the time may be missing (an older build).
  */
-function soFarText(parts: string[]): string {
-  const [kind, startAt, later] = parts;
-  const [start, at] = (startAt ?? '').split('@');
-  const time = at ?? later;
-  const clock = time && /^\d{1,2}:\d{2}$/.test(time) ? time : '';
-  const valid = !!start && /^\d{4}-\d{2}-\d{2}$/.test(start);
-  let period = '';
-  if (valid && kind === 'day') {
-    const { d, part } = dateParts(start);
-    period = `${part({ weekday: 'short' })} ${d} ${part({ month: 'short' })}`;
-  } else if (valid && kind === 'week') {
-    const { d, part } = dateParts(start);
-    period = `week of ${d} ${part({ month: 'short' })}`;
-  } else if (valid && kind === 'month') {
-    period = dateParts(start).part({ month: 'long' });
-  }
-  return ['So far', period, clock].filter(Boolean).join(' · ');
+function soFarText(origin: Extract<Origin, { type: 'so_far' }>): string {
+  const { period, start, at } = origin;
+  const { d, part } = dateParts(start);
+  let text = '';
+  if (period === 'day') text = `${part({ weekday: 'short' })} ${d} ${part({ month: 'short' })}`;
+  else if (period === 'week') text = `week of ${d} ${part({ month: 'short' })}`;
+  else text = part({ month: 'long' });
+  return ['So far', text, at].filter(Boolean).join(' · ');
 }
 
 /**
@@ -126,20 +119,29 @@ function soFarText(parts: string[]): string {
 export function sourceMark(row: Pick<ActivityRowView, 'source' | 'origin'>): SourceMark | null {
   if (row.source === 'next') return { text: 'from Next', link: { kind: 'text' } };
   if (row.source !== 'ai') return null;
-  const parts = (row.origin ?? '').split('/');
-  const [head, ...rest] = parts;
-  if (head === 'run' && rest[0])
-    return {
-      text: 'by AI',
-      link: { kind: 'conversation', path: `/ai?conversation=${encodeURIComponent(rest[0])}` },
-    };
-  if (head === 'reflection' && rest[0] && rest[1] && KINDS.includes(rest[0]))
-    return {
-      text: 'by AI',
-      link: { kind: 'reflection', path: `/ai/reflections?kind=${rest[0]}&date=${rest[1]}` },
-    };
-  if (head === 'sofar') return { text: `by AI · ${soFarText(rest)}`, link: { kind: 'text' } };
-  return { text: 'by AI', link: { kind: 'text' } };
+  const origin = parseOrigin(row.origin);
+  switch (origin?.type) {
+    case 'run':
+      return {
+        text: 'by AI',
+        link: {
+          kind: 'conversation',
+          path: `/ai?conversation=${encodeURIComponent(origin.conversation)}`,
+        },
+      };
+    case 'reflection':
+      return {
+        text: 'by AI',
+        link: {
+          kind: 'reflection',
+          path: `/ai/reflections?kind=${origin.period}&date=${origin.start}`,
+        },
+      };
+    case 'so_far':
+      return { text: `by AI · ${soFarText(origin)}`, link: { kind: 'text' } };
+    default:
+      return { text: 'by AI', link: { kind: 'text' } };
+  }
 }
 
 /** The records that some Undo row in `rows` put back: those changes have been undone. */

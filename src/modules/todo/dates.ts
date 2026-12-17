@@ -1,25 +1,12 @@
-import type { LocalNow, Task } from '../../lib/ipc/bindings';
+import type { Task } from '../../lib/ipc/bindings';
 import type { TimeFormat } from '../../lib/time/format';
+import { localDate, localNow, localTime } from '../../lib/time/local';
 import { daysBetween, dayText, monthShort, weekdayOf, weekdayShort } from '../../lib/ui/when-grid';
 import { type RepeatRule, repeatLabel } from '../../lib/ui/when-repeat';
 import { formatHm } from '../../lib/ui/when-time';
 import { quotedTitle } from './tasks';
 
-const pad = (n: number) => String(n).padStart(2, '0');
-
-/** `YYYY-MM-DD` of `now` on the device's calendar. */
-export const localDate = (now: Date): string =>
-  `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-
-/** `HH:MM` of `now` on the device's clock. */
-export const localTime = (now: Date): string => `${pad(now.getHours())}:${pad(now.getMinutes())}`;
-
-/** What every date-dependent command is told: the device's today, now and offset from UTC. */
-export const localNow = (now: Date): LocalNow => ({
-  today: localDate(now),
-  now: localTime(now),
-  offset_min: -now.getTimezoneOffset(),
-});
+export { localDate, localNow, localTime };
 
 /**
  * A row's date: Today, Tomorrow, Yesterday, a weekday within the week ahead, then "28 Oct" with the

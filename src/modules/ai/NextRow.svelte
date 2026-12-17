@@ -101,7 +101,7 @@
         separatorBefore: fixedActions(item).length > 0,
         onselect: () => (composing = { mode: 'reply', initial: '' }),
       },
-      { label: 'Ask AI', icon: Sparkles, onselect: () => askAI(item, ctx) },
+      { label: 'Ask AI', icon: Sparkles, onselect: () => void askAI(item, ctx) },
     ];
   });
 
@@ -259,7 +259,7 @@
         <span aria-hidden="true">·</span>
         <TextLink
           class="font-semibold underline underline-offset-2 phone:inline-flex phone:min-h-11 phone:min-w-11 phone:items-center phone:justify-center phone:px-1"
-          onclick={() => void undoHandled(item, context, handled)}>Undo</TextLink
+          onclick={() => void undoHandled(item, context)}>Undo</TextLink
         >
       </p>
     {/if}

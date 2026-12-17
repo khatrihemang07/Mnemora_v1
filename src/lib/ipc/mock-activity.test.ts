@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ActivityQuery, ActivityTimeline, UndoResult } from './bindings';
 import rules from './fixtures/activity-rules.json';
+import undoRules from './fixtures/undo-rules.json';
 import { createActivityRowsMock, dayIn, type Step } from './mock-activity';
 import { pageDateOf, seedSampleItems } from './mock-activity-seed';
 import { createJournalMock } from './mock-journal';
@@ -344,4 +345,32 @@ describe('Undo rows in the mock', () => {
     mock.addNow('Plan', 'created', 'task-3', 'ai', 'reflection/day/2026-12-16');
     expect(mock.rows[0]).toMatchObject({ source: 'ai', origin: 'reflection/day/2026-12-16' });
   });
+});
+
+interface UndoCase {
+  rule: string;
+  name: string;
+  steps: Step[];
+  expect: {
+    rows: { row: string; undoable: boolean; source?: string }[];
+    clashes?: { field: string; replaced: string; put_back: string }[];
+  };
+}
+
+describe('the shared Undo rules, against the browser mock', () => {
+  for (const c of undoRules.cases as unknown as UndoCase[]) {
+    it(`${c.rule}: ${c.name}`, () => {
+      const mock = createActivityRowsMock();
+      for (const step of c.steps) mock.apply(step);
+      const got = mock.page({ query: {}, limit: 200, zone: 'UTC' }).days.flatMap((d) => d.rows);
+      expect(
+        got.map((r) => ({
+          row: `${r.title}: ${r.kind}`,
+          undoable: r.undoable,
+          ...(r.source ? { source: r.source } : {}),
+        })),
+      ).toEqual(c.expect.rows);
+      if (c.expect.clashes) expect(got[0]?.clashes).toEqual(c.expect.clashes);
+    });
+  }
 });

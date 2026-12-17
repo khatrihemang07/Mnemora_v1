@@ -75,14 +75,7 @@
  */
 import { mockIPC } from '@tauri-apps/api/mocks';
 import { FONT_DEFAULT, FONTS, PAGE_WIDTH_DEFAULT, PAGE_WIDTHS } from '../settings/core';
-import type {
-  AppError,
-  Applied,
-  DeviceSettings,
-  ItemRef,
-  JsonValue,
-  SettingsChange,
-} from './bindings';
+import type { AppError, DeviceSettings, ItemRef, JsonValue, SettingsChange } from './bindings';
 import { events } from './bindings';
 import { createActivityRowsMock } from './mock-activity';
 import { seedSampleItems } from './mock-activity-seed';
@@ -262,6 +255,10 @@ export async function installMock() {
     emit: (event) => void events.aiReflectionsEvent.emit(event),
     weekStart: () => (values['core.week_start'] === 'sun' ? 'sun' : 'mon'),
     providers: () => ai.handle('ai_provider_list', {}) as { id: string; name: string }[],
+    // What acting on a Next item writes shows in Activity, as the AI's or from Next, from the
+    // Reflection it was made in.
+    written: ({ task, row, summary, source, origin }) =>
+      timeline.addNow(summary, row, task, source, origin),
   });
   // Console: `__reflectionsMock.waiting(true)`, `.making(true)`, `.enabled(false)` (see mock-reflections.ts).
   (window as unknown as { __reflectionsMock: unknown }).__reflectionsMock = reflections.controls;
@@ -569,25 +566,26 @@ export async function installMock() {
           if (conflicts.handles(cmd)) return conflicts.handle(cmd, a);
           if (sync.handles(cmd)) return sync.handle(cmd, a);
           if (todo.handles(cmd) || todo.handlesEditing(cmd, a)) return todo.handle(cmd, a);
-          if (cmd === 'ai_next_apply') {
-            // Applying a Proposal writes Activity rows "by AI", from the Reflection it was made in.
-            const applied = reflections.handle(cmd, a) as Applied;
-            const r = a.reflection as {
-              kind: string;
-              start_date: string;
-              so_far_at: string | null;
-            };
-            const origin = r.so_far_at
-              ? `sofar/${r.kind}/${r.start_date}@${r.so_far_at}`
-              : `reflection/${r.kind}/${r.start_date}`;
-            const kind = /done/i.test(applied.summary)
-              ? 'done'
-              : /Made/.test(applied.summary)
-                ? 'created'
-                : 'due';
-            for (const id of applied.task_ids)
-              timeline.addNow(applied.summary, kind, id, 'ai', origin);
-            return applied;
+          if (cmd === 'ai_next_undo') {
+            // Takes back exactly what the action made: its records through Undo, then the handling.
+            const done = reflections.handledOf(String(a.key));
+            const results: unknown[] = [];
+            for (const target of done?.targets ?? []) {
+              for (const record of [...(target.records ?? [])].reverse()) {
+                try {
+                  results.push(timeline.handle('activity_undo', { record }));
+                } catch {
+                  // Nothing left to put back: the handling still comes off.
+                }
+              }
+              // The mock's Todo and Journal hold what Quick add and Reply made, with no records.
+              if (done?.action === 'make_task' && target.kind === 'task')
+                todo.handle('todo_task_delete', { id: target.id });
+              if (done?.action === 'reply' && target.kind === 'entry')
+                journal.handle('journal_entry_delete', { id: target.id });
+            }
+            reflections.handle(cmd, a);
+            return results;
           }
           if (reflections.handles(cmd)) return reflections.handle(cmd, a);
           if (ai.handles(cmd)) return ai.handle(cmd, a);

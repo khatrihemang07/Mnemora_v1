@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { ActivityRowView, NextItem } from '../../lib/ipc/bindings';
+import type { NextItem } from '../../lib/ipc/bindings';
 import {
-  appliedPhrase,
   askQuestion,
   dayWord,
   fixedActions,
@@ -9,12 +8,11 @@ import {
   handledLink,
   handledTargets,
   handledWord,
+  nextRefOf,
   nextSource,
   proposalLabel,
   replyEntryText,
-  shortDay,
   splitFromNext,
-  undoRecordOf,
 } from './next-handled';
 
 const TODAY = '2026-12-17'; // a Thursday
@@ -79,20 +77,32 @@ describe('fixed actions and handled words', () => {
   it('says what was done and where Open goes', () => {
     expect(handledWord('make_task')).toBe('Made a Task');
     expect(handledWord('reply')).toBe('Replied');
-    expect(
-      handledLink({ action: 'make_task', target: { kind: 'task', id: 'a b' }, on: TODAY }),
-    ).toBe('mnemora://todo?task=a%20b');
-    expect(
-      handledLink({ action: 'ask', target: { kind: 'conversation', id: 'c' }, on: TODAY }),
-    ).toBe('mnemora://ai?conversation=c');
-    expect(handledLink({ action: 'reply', target: { kind: 'entry', id: 'e' }, on: TODAY })).toBe(
+    const one = (kind: 'task' | 'entry' | 'conversation', id: string) => [{ kind, id }];
+    expect(handledLink({ action: 'make_task', targets: one('task', 'a b'), on: TODAY })).toBe(
+      'mnemora://todo?task=a%20b',
+    );
+    expect(handledLink({ action: 'ask', targets: one('conversation', 'c'), on: TODAY })).toBe(
+      'mnemora://ai?conversation=c',
+    );
+    expect(handledLink({ action: 'reply', targets: one('entry', 'e'), on: TODAY })).toBe(
       'mnemora://journal?date=2026-12-17&entry=e',
     );
-    expect(handledLink({ action: 'already_done', target: null, on: TODAY })).toBeNull();
+    expect(handledLink({ action: 'already_done', targets: [], on: TODAY })).toBeNull();
   });
   it('marks fixed actions with the Reflection as origin', () => {
     expect(nextSource(ctx)).toBe('next:reflection/day/2026-12-16');
     expect(nextSource({ ...ctx, soFarAt: '14:30' })).toBe('next:sofar/day/2026-12-16@14:30');
+  });
+  it('tells Rust where an item is, and sends the Proposal only for a So far', () => {
+    const item = { proposal: { kind: 'done', task_id: 't' } } as const;
+    expect(nextRefOf(item, ctx)).toEqual({
+      origin: { type: 'reflection', period: 'day', start: '2026-12-16' },
+      proposal: null,
+    });
+    expect(nextRefOf(item, { ...ctx, soFarAt: '14:30' })).toEqual({
+      origin: { type: 'so_far', period: 'day', start: '2026-12-16', at: '14:30' },
+      proposal: item.proposal,
+    });
   });
 });
 
@@ -105,15 +115,16 @@ describe('Reply and Ask AI text', () => {
   it('keeps brackets and line breaks of the item from breaking the link', () => {
     expect(replyEntryText('a [b]\nc', ctx, 'x')).toContain('> [a \\[b\\] c \u2014 Next');
   });
-  it('builds the first question with the Source and a chip that splits off again', () => {
+  it('builds the first question: it asks to talk it over, names the Source and has a chip that splits off again', () => {
     const text = askQuestion(
       { line: 'Book the dentist', source_module: 'todo', source_id: 't1' },
       ctx,
+      { title: 'Book the dentist', date: '2026-12-15' },
     );
-    expect(text).toContain(
-      'Help me with: Book the dentist \u2014 from your Reflection of Wed 16 Dec',
-    );
-    expect(text).toContain('Source: Task t1');
+    expect(text).toContain('Tell me more about this and what I could do: Book the dentist');
+    expect(text).toContain('It is from your Reflection of Wed 16 Dec.');
+    expect(text).toContain('Source: Task t1 \u201cBook the dentist\u201d (Tue 15 Dec)');
+    expect(text).not.toMatch(/\bhelp me\b/i);
     const split = splitFromNext(text);
     expect(split.text).not.toContain('From Next');
     expect(split.chip).toEqual({
@@ -126,33 +137,7 @@ describe('Reply and Ask AI text', () => {
   });
 });
 
-describe('what Undo puts back', () => {
-  const row = (source: ActivityRowView['source'], seq: number, undoable = true) =>
-    ({ source, undoable, record: { device: 'd', seq } }) as ActivityRowView;
-  it('picks the newest change made by the AI or a Next action', () => {
-    expect(undoRecordOf([row(null, 3), row('next', 2), row('ai', 1)])).toEqual({
-      device: 'd',
-      seq: 2,
-    });
-  });
-  it('picks nothing when only the person edited it since', () => {
-    expect(undoRecordOf([row(null, 3), row('ai', 1, false)])).toBeNull();
-  });
-});
-
 describe('the handled line', () => {
-  it('names a day by its weekday within the week, else with its date', () => {
-    expect(shortDay('2026-12-18', TODAY)).toBe('Fri');
-    expect(shortDay(TODAY, TODAY)).toBe('Thu');
-    expect(shortDay('2026-12-28', TODAY)).toBe('Mon 28 Dec');
-  });
-
-  it('puts the date or List on what a Proposal did', () => {
-    expect(appliedPhrase('Rescheduled', '2026-12-18', TODAY)).toBe('Rescheduled to Fri');
-    expect(appliedPhrase('Moved', 'Work', TODAY)).toBe('Moved to Work');
-    expect(appliedPhrase('Made 3 Tasks', null, TODAY)).toBe('Made 3 Tasks');
-  });
-
   it('says its own phrase and falls back to the action word', () => {
     const base = { action: 'proposal', detail: null } as const;
     expect(handledLine({ ...base, detail: 'Rescheduled to Fri' })).toBe('Rescheduled to Fri');
@@ -160,15 +145,13 @@ describe('the handled line', () => {
     expect(handledLine({ action: 'reply', detail: undefined })).toBe('Replied');
   });
 
-  it('reads every target, or the one an older handling has', () => {
-    const t = (id: string) => ({ kind: 'task', id });
-    expect(handledTargets({ target: t('a'), targets: [t('a'), t('b'), t('c')] })).toHaveLength(3);
-    expect(handledTargets({ target: t('a') })).toEqual([t('a')]);
-    expect(handledTargets({ target: null, targets: [] })).toEqual([]);
+  it('reads every target', () => {
+    const t = (id: string) => ({ kind: 'task' as const, id });
+    expect(handledTargets({ targets: [t('a'), t('b'), t('c')] })).toHaveLength(3);
+    expect(handledTargets({ targets: [] })).toEqual([]);
     expect(
       handledLink({
         action: 'make_task',
-        target: t('a'),
         targets: [t('a'), t('b')],
         detail: null,
         on: TODAY,

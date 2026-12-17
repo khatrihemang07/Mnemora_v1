@@ -1,11 +1,11 @@
 <!-- UndoControls: Undo for a row (an icon button, shown on hover or focus of its group; on a phone
-     only where `always` is set, as the History sheet's) and, on an Undo row that replaced a later
-     change, "Use ‹value› instead". -->
+     only where `always` is set, as the History sheet's) and, on an Undo row that replaced later
+     changes, one "Use mine instead" that keeps all of them. -->
 <script lang="ts">
   import Undo2 from '~icons/lucide/undo-2';
   import type { ActivityRowView } from '../ipc/bindings';
   import IconButton from '../ui/IconButton.svelte';
-  import { changeText, undoSubject } from './undo';
+  import { changeText, undoSubject, USE_MINE } from './undo';
   import { undoChange, useInstead } from './undo-actions.svelte';
 
   interface Props {
@@ -18,7 +18,7 @@
   /** The toast names the item, not the change. */
   const subject = $derived(undoSubject(row));
   /** What this Undo replaced of a later change, read from the log with the row: it survives a reload. */
-  const clash = $derived(row.undoes ? row.clashes[0] : undefined);
+  const clashes = $derived(row.undoes ? row.clashes : []);
 </script>
 
 {#if row.undoable}
@@ -41,16 +41,20 @@
     />
   </span>
 {/if}
-{#if clash}
+{#if clashes.length > 0}
   <button
     type="button"
     class="cursor-pointer rounded-sm text-xs font-semibold text-accent hover:underline phone:-my-2 phone:min-h-11 phone:min-w-11"
     onclick={(e) => {
       e.stopPropagation();
-      void useInstead(row.record, clash.field, subject);
+      void useInstead(
+        row.record,
+        clashes.map((c) => c.field),
+        subject,
+      );
     }}
     onkeydown={(e) => e.stopPropagation()}
   >
-    Use {clash.replaced} instead
+    {USE_MINE}
   </button>
 {/if}

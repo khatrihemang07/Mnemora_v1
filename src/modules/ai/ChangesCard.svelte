@@ -10,6 +10,7 @@
   import { undoChange } from '../../lib/activity/undo-actions.svelte';
   import { recordKey } from '../../lib/activity/undo';
   import { undoneByKey, undoneQuery } from '../../lib/activity/queries';
+  import { hueOf } from '../../lib/activity/rows';
   import type { ChangeMade } from '../../lib/ipc/bindings';
   import { routeForLink } from '../../shell/deep-links';
   import { moduleContext } from '../../shell/module-context';
@@ -84,7 +85,7 @@
         {@const isUndone = change.record ? undone.has(recordKey(change.record)) : false}
         <li
           class="group flex items-center gap-2 border-b border-line px-3 py-1.5 last:border-b-0 phone:min-h-11"
-          style="--h: var({change.module === 'todo' ? '--hue-todo' : '--hue-journal'})"
+          style="--h: var({hueOf(change.module)})"
         >
           <Icon class="size-3.5 shrink-0 text-(--h)" />
           <button

@@ -34,16 +34,20 @@ describe('undoOutcome', () => {
     });
   });
 
-  it('says what a clash replaced and offers the later value', () => {
+  it('says what a clash replaced and offers to keep it', () => {
     const out = undoOutcome(
       result({ clashes: [{ field: 'due_date', replaced: 'Wed', put_back: 'Mon' }] }),
       'Moved',
     );
     expect(out.message).toBe('Undid · your later Due date Wed replaced');
-    expect(out.action).toEqual({ label: 'Use Wed instead', kind: 'useInstead', field: 'due_date' });
+    expect(out.action).toEqual({
+      label: 'Use mine instead',
+      kind: 'useInstead',
+      fields: ['due_date'],
+    });
   });
 
-  it('names several clashed fields without values', () => {
+  it('lists every clash compactly and keeps all of them with one button', () => {
     const out = undoOutcome(
       result({
         clashes: [
@@ -53,7 +57,12 @@ describe('undoOutcome', () => {
       }),
       'x',
     );
-    expect(out.message).toBe('Undid · your later Due date, Priority replaced');
+    expect(out.message).toBe('Undid · your later Due date Wed, Priority High replaced');
+    expect(out.action).toEqual({
+      label: 'Use mine instead',
+      kind: 'useInstead',
+      fields: ['due_date', 'priority'],
+    });
   });
 
   it('says a created item with later edits was removed, with Undo', () => {

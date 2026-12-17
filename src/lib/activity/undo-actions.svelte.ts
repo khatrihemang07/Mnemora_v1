@@ -20,7 +20,7 @@ export async function undoChange(
       const outcome = undoOutcome(result, what);
       notifyAction(outcome.message, outcome.action.label, () => {
         if (outcome.action.kind === 'redo') void undoChange(result.new_record, what);
-        else void useInstead(result.new_record, outcome.action.field, what);
+        else void useInstead(result.new_record, outcome.action.fields, what);
       });
     }
     return result;
@@ -30,10 +30,14 @@ export async function undoChange(
   }
 }
 
-/** Keeps the later value an Undo replaced: an ordinary change. */
-export async function useInstead(undo: RecordRef, field: string, what: string): Promise<void> {
+/** Keeps the later values an Undo replaced, all of them as one ordinary change. */
+export async function useInstead(
+  undo: RecordRef,
+  fields: readonly string[],
+  what: string,
+): Promise<void> {
   try {
-    await unwrap(commands.activityUseInstead(undo, field));
+    await unwrap(commands.activityUseInstead(undo, [...fields]));
     void refresh();
     notifyAction(`Kept your later change to “${what}”`, 'Undo', () => void undoChange(undo, what));
   } catch (failure) {

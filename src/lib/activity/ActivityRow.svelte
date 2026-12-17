@@ -7,13 +7,18 @@
   `nested` is a row inside an expanded burst; `selected` shades the one row whose History is open (the stronger Active shade, so a hovered row never reads as a second selection).
 -->
 <script lang="ts">
+  import Undo2 from '~icons/lucide/undo-2';
   import type { ActivityRowView } from '../ipc/bindings';
+  import { LongPress } from '../long-press';
+  import { claimGesture } from '../pager-guard';
   import ListRow from '../ui/ListRow.svelte';
+  import Menu, { type MenuAnchor, type MenuItem } from '../ui/Menu.svelte';
   import type { TimeFormat } from '../time/format';
   import { kindIcon } from './kind-icons';
   import RowMarks from './RowMarks.svelte';
-  import { sourceMark } from './undo';
+  import { changeText, sourceMark, undoSubject } from './undo';
   import UndoControls from './UndoControls.svelte';
+  import { undoChange } from './undo-actions.svelte';
   import { DOT, hueOf, isConflict, type Tag, tagsOf, timeText } from './rows';
 
   interface Props {
@@ -46,6 +51,52 @@
   const deleted = $derived(row.status === 'deleted');
   const marked = $derived(sourceMark(row) !== null);
 
+  let rowEl = $state<HTMLElement | null>(null);
+  let menuOpen = $state(false);
+  let menuAnchor = $state.raw<MenuAnchor | null>(null);
+  const actions = $derived.by((): MenuItem[] =>
+    row.undoable
+      ? [
+          {
+            label: `Undo ${changeText(row)}`,
+            icon: Undo2,
+            onselect: () => void undoChange(row.record, undoSubject(row)),
+          },
+        ]
+      : [],
+  );
+
+  function openMenu(anchor: MenuAnchor) {
+    if (actions.length === 0 || menuOpen) return;
+    menuAnchor = anchor;
+    menuOpen = true;
+  }
+
+  /** Right-click on a desktop, and the long-press Android turns into a context menu. */
+  function oncontextmenu(e: MouseEvent) {
+    if (actions.length === 0) return;
+    e.preventDefault();
+    openMenu(e.clientX === 0 && e.clientY === 0 && rowEl ? rowEl : { x: e.clientX, y: e.clientY });
+  }
+
+  // Where the platform has no context menu for touch, a long-press stands in for it.
+  const press = new LongPress({
+    onpress: (x, y) => {
+      claimGesture(rowEl);
+      openMenu({ x, y });
+    },
+  });
+  const touchLike = (e: PointerEvent) => e.pointerType === 'touch' || e.pointerType === 'pen';
+
+  /** The lift after a long-press must not also select the row. */
+  function onrowclick() {
+    if (press.fired) {
+      press.fired = false;
+      return;
+    }
+    onselect?.(row);
+  }
+
   function onkeydown(e: KeyboardEvent) {
     if (e.target !== e.currentTarget) return;
     if (e.key === 'Enter' || e.key === ' ') {
@@ -58,6 +109,7 @@
 <!-- A row is a button for the keyboard and a screen reader; its Resolve link is a real button inside, so the row is a div with a role (and a tab stop only when it can be selected). -->
 {#snippet line()}
 <ListRow
+  bind:ref={rowEl}
   role={onselect ? 'button' : undefined}
   tabindex={onselect ? 0 : undefined}
   data-activity-row={row.key}
@@ -69,8 +121,13 @@
   class="group grid gap-0.5 desktop:grid-cols-[4rem_1fr] desktop:gap-x-3.5 {onselect ? 'cursor-pointer' : ''} {selected ? 'bg-active' : ''}
     {conflict ? 'bg-[color-mix(in_oklch,var(--warning)_14%,transparent)]' : ''}"
   style="--h: var({hueOf(row.item.module)})"
-  onclick={() => onselect?.(row)}
+  onclick={onrowclick}
   {onkeydown}
+  {oncontextmenu}
+  onpointerdown={(e: PointerEvent) => touchLike(e) && actions.length > 0 && press.start(e.clientX, e.clientY)}
+  onpointermove={(e: PointerEvent) => touchLike(e) && press.move(e.clientX, e.clientY)}
+  onpointerup={() => press.cancel()}
+  onpointercancel={() => press.cancel()}
 >
   <time class="text-xs text-faint tabular-nums desktop:pt-[3px]">
     {timeText(row.at, timeFormat)}
@@ -117,6 +174,8 @@
   </div>
 </ListRow>
 {/snippet}
+
+<Menu bind:open={menuOpen} anchor={menuAnchor} items={actions} label="Row actions" returnFocus={rowEl} />
 
 <!-- A nested row (inside an opened burst) is indented as a whole, hairline included. -->
 {#if nested}<div class="ml-6">{@render line()}</div>{:else}{@render line()}{/if}

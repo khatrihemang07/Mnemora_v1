@@ -181,6 +181,8 @@ export interface Step {
     | 'task_reopen'
     | 'task_reorder'
     | 'task_delete'
+    | 'task_set_due'
+    | 'undo'
     | 'entry_write'
     | 'setting_save'
     | 'saved_question_add';
@@ -188,6 +190,11 @@ export interface Step {
   task?: number;
   before_task?: number;
   undo?: boolean;
+  /** For `task_create`: its Due date. */
+  due?: string;
+  /** For `undo`: the row to undo, as `title: kind`, and which of the matching ones (oldest first). */
+  of?: string;
+  nth?: number;
   date?: string;
   text?: string;
   key?: string;
@@ -252,6 +259,9 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
   const created: ItemRef[] = [];
   const titles = new Map<string, string>();
   const onchange: { current: () => void } = { current: () => {} };
+  /** The Due date each Task holds now, and what each Due-date row changed: enough to find a clash. */
+  const dues = new Map<string, string | null>();
+  const dueChanges = new Map<number, { before: string | null; after: string | null }>();
 
   function add(
     at: number,
@@ -318,7 +328,23 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
         const item: ItemRef = { module: 'todo', entity: 'task', id: `mock-task-${++tasks}` };
         created.push(item);
         titles.set(item.id, step.title as string);
+        dues.set(item.id, step.due ?? null);
         add(at, item, 'created', 'Created', { status: 'open', link: linkOf(item) });
+        break;
+      }
+      case 'task_set_due': {
+        const item = taskItem(step.task as number);
+        const before = dues.get(item.id) ?? null;
+        dues.set(item.id, step.date ?? null);
+        const row = add(at, item, 'due', 'Due date', { status: 'open', link: linkOf(item) });
+        dueChanges.set(row.seq, { before, after: step.date ?? null });
+        break;
+      }
+      case 'undo': {
+        const wanted = rows.filter((r) => `${r.title}: ${r.kind}` === step.of);
+        const row = wanted[step.nth ?? 0];
+        if (!row) throw validation(`No row ${step.of}`);
+        undo(row.record, at);
         break;
       }
       case 'task_done':
@@ -517,11 +543,6 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
     return found;
   }
 
-  /**
-   * `activity_undo`, simply: a new row of the same kind, marked `undo` and naming the row it put
-   * back; a creation is deleted and a delete restored. The mock holds no values, so it never
-   * reports a clash (the Rust command does: see activity_undo_tests.rs).
-   */
   /** The Undo row that stands for `record`: the newest naming it that has not been undone itself. */
   function standing(record: RecordRef): Held | undefined {
     return rows
@@ -530,7 +551,13 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
       .find((r) => standing(r.record) === undefined);
   }
 
-  function undo(record: RecordRef): UndoResult {
+  /**
+   * `activity_undo`, simply: a new row of the same kind, marked `undo` and naming the row it put
+   * back; a creation is deleted and a delete restored. The mock holds no values except a Task's
+   * Due date, so a clash is only found there (or armed with `armClash`); the Rust command finds
+   * them in every field (see fixtures/undo-rules.json and activity_undo_tests.rs).
+   */
+  function undo(record: RecordRef, at: number = now()): UndoResult {
     const target = rowOf(record);
     if (!target.undoable) throw validation('That change cannot be undone.');
     if (standing(record)) {
@@ -540,9 +567,22 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
     const laterRows = rows.some((r) => r.item.id === target.item.id && r.seq > target.seq);
     const kindName = turns?.kind ?? target.kind;
     const reversed = turns ? labelOf(target.item.module, kindName) : reverse(target.line);
-    const clash = armed;
+    let clash = armed;
     armed = null;
-    const made = add(now(), target.item, kindName, reversed, {
+    // A Due-date row put back over a later change of the date reports it (newest wins).
+    const change = dueChanges.get(target.seq);
+    if (change) {
+      const current = dues.get(target.item.id) ?? null;
+      if (!clash && current !== change.after) {
+        clash = {
+          field: 'due_date',
+          replaced: current ?? 'none',
+          put_back: change.before ?? 'none',
+        };
+      }
+      dues.set(target.item.id, change.before);
+    }
+    const made = add(at, target.item, kindName, reversed, {
       clashes: clash ? [clash] : [],
       status: turns?.status ?? target.status,
       link: target.link,
@@ -597,6 +637,9 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
           });
         case 'activity_use_instead': {
           // Uses what the Undo replaced: the mock has none, so it reads as a change of its own.
+          if (!Array.isArray(a.fields) || a.fields.length === 0) {
+            throw validation('That field has nothing to put back.');
+          }
           const target = rowOf(a.undo as RecordRef);
           if (target.source !== 'undo') throw validation('That is not an Undo.');
           const made = add(now(), target.item, target.kind, target.line, {
