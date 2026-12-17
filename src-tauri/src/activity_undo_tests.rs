@@ -361,3 +361,77 @@ fn a_change_made_on_another_device_can_be_undone_here_and_the_undo_travels() {
     let theirs = rows_of(&c[0], "todo", "task", &id);
     assert!(theirs.iter().any(|r| r["source"] == "undo"));
 }
+
+fn daily(app: &TestApp, id: &str, date: &str) {
+    app.invoke::<Value>(
+        "todo_task_set_when",
+        json!({ "id": id, "date": date, "time": null, "local": local(),
+                "repeat": { "freq": "day", "every": 1, "days": null, "mode": "fixed" } }),
+    )
+    .unwrap();
+}
+
+/// The occurrence copies the Done view lists for a Task.
+fn copies_of(app: &TestApp, id: &str) -> usize {
+    app.with_db(|conn| {
+        mnemora_todo::done(
+            conn,
+            None,
+            30,
+            &mnemora_todo::LocalNow {
+                today: "2026-10-25".into(),
+                now: "14:05".into(),
+                offset_min: 0,
+            },
+        )
+        .unwrap()
+    })
+    .days
+    .iter()
+    .flat_map(|d| d.tasks.iter())
+    .filter(|t| t.repeat_of.as_deref() == Some(id))
+    .count()
+}
+
+#[test]
+fn undoing_a_done_on_a_repeating_task_takes_the_done_copy_away_too() {
+    let app = TestApp::new();
+    let id = seed_task(&app, "Stretch", None);
+    daily(&app, &id, "2026-10-25");
+    app.invoke::<Value>("todo_task_complete", json!({ "id": id, "local": local() }))
+        .unwrap();
+    assert_eq!(task(&app, &id)["due_date"], "2026-10-26");
+    assert_eq!(copies_of(&app, &id), 1);
+    let done = nth_last(&app, "todo_task", &id, 0);
+
+    undo(&app, &done).unwrap();
+
+    assert_eq!(task(&app, &id)["due_date"], "2026-10-25");
+    assert_eq!(
+        copies_of(&app, &id),
+        0,
+        "the occurrence is not left in Done"
+    );
+    let rows = rows_of(&app, "todo", "task", &id);
+    let row = rows.iter().find(|r| r["kind"] == "done").unwrap();
+    assert_eq!(row["undoable"], true);
+}
+
+#[test]
+fn a_skipped_row_has_an_undo_that_puts_the_date_back() {
+    let app = TestApp::new();
+    let id = seed_task(&app, "Stretch", None);
+    daily(&app, &id, "2026-10-25");
+    app.invoke::<Value>("todo_task_skip", json!({ "id": id, "local": local() }))
+        .unwrap();
+    assert_eq!(task(&app, &id)["due_date"], "2026-10-26");
+    let rows = rows_of(&app, "todo", "task", &id);
+    let skipped = rows.iter().find(|r| r["kind"] == "skipped").unwrap();
+    assert_eq!(skipped["undoable"], true);
+    let skip = nth_last(&app, "todo_task", &id, 0);
+
+    undo(&app, &skip).unwrap();
+
+    assert_eq!(task(&app, &id)["due_date"], "2026-10-25");
+    assert_eq!(copies_of(&app, &id), 0);
+}

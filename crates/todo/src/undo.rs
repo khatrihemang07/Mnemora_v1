@@ -11,7 +11,8 @@ use rusqlite::types::Value as Sql;
 use serde_json::{Map, Value};
 
 use crate::error::TodoError;
-use crate::service::{ENTITY, record_at};
+use crate::repeat::occurrence_id;
+use crate::service::{ENTITY, record_at, reopen_task};
 use crate::task::{TaskState, validate_notes, validate_priority, validate_title};
 use crate::{list_repo, repo, task_service};
 
@@ -32,11 +33,11 @@ const FIELDS: &[FieldRule] = &[
     field("closed_at"),
 ];
 
-/// The kinds of Task row that have an Undo. A Skip is left out: it also leaves a done copy of the
-/// occurrence, which putting the Due date back would not take away.
+/// The kinds of Task row that have an Undo. A Skip leaves no copy, so putting its Due date back
+/// is all it needs; a Done on a repeating Task is undone by `withdraw`, which takes the copy away.
 const KINDS: &[&str] = &[
-    "created", "edited", "done", "wont", "reopened", "moved", "due", "priority", "repeat",
-    "deleted", "restored",
+    "created", "edited", "done", "wont", "skipped", "reopened", "moved", "due", "priority",
+    "repeat", "deleted", "restored",
 ];
 
 /// Todo's Undo seam.
@@ -140,6 +141,35 @@ impl Reverter for TodoReverter {
         record_at(&tx, &task, op, repo::deleted_at(&tx, id)?)?;
         tx.commit()?;
         Ok(())
+    }
+
+    /// A Done on a repeating Task: the same as the toast's Undo, which reopens the occurrence
+    /// (the copy is deleted, the Comments and the Checklist ticks come back, the Task goes back
+    /// to that Due date). Only the latest occurrence can be reopened; otherwise the plain
+    /// put-back of the fields runs and the copy stays.
+    fn withdraw(
+        &self,
+        conn: &mut Connection,
+        _entity: &str,
+        id: &str,
+        before: &Value,
+    ) -> AppResult<bool> {
+        let repeating = !before.get("repeat_freq").is_none_or(Value::is_null);
+        let open = before.get("state").and_then(Value::as_str) == Some("open");
+        let Some(due) = before.get("due_date").and_then(Value::as_str) else {
+            return Ok(false);
+        };
+        if !repeating || !open {
+            return Ok(false);
+        }
+        let copy = occurrence_id(id, due);
+        let live = repo::get(conn, &copy)?
+            .is_some_and(|c| c.state == TaskState::Done && c.repeat_of.as_deref() == Some(id));
+        if !live {
+            return Ok(false);
+        }
+        // Not the latest occurrence any more: the Due date alone is put back.
+        Ok(reopen_task(conn, &copy).is_ok())
     }
 
     fn delete(&self, conn: &mut Connection, _entity: &str, id: &str) -> AppResult<()> {

@@ -63,6 +63,19 @@ pub trait Reverter: Send + Sync {
         values: &Map<String, Value>,
     ) -> AppResult<()>;
 
+    /// Undoes `record` the Module's own way when the plain put-back is not enough (a Done on a
+    /// repeating Task also removes the done copy it left). `before` is the item's state before
+    /// the record. Returns whether it did; if so, `put_back` is not called.
+    fn withdraw(
+        &self,
+        _conn: &mut Connection,
+        _entity: &str,
+        _id: &str,
+        _before: &Value,
+    ) -> AppResult<bool> {
+        Ok(false)
+    }
+
     /// Deletes the item as the Module's delete does (soft).
     fn delete(&self, conn: &mut Connection, entity: &str, id: &str) -> AppResult<()>;
 
@@ -394,6 +407,10 @@ impl Activity {
                         return Err(refused("That change started before the log did."));
                     }
                     let plan = plan_fields(reverter.fields(entity), rec, &states, target.idx);
+                    if reverter.withdraw(conn, entity, id, &states[target.idx - 1])? {
+                        clashes = plan.clashes;
+                        return Ok(());
+                    }
                     if plan.values.is_empty() {
                         return Err(refused("Later changes have already put that back."));
                     }
