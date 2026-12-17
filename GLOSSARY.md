@@ -185,6 +185,10 @@ _Avoid_: Widget (alone), home card, launcher card
 The 1x1 "Add task" icon on the Android home screen that opens Quick add on the Inbox over the home screen. It is added from the launcher's widget list but is a shortcut, not a Todo widget: it shows no Tasks and has no settings.
 _Avoid_: Add task widget, 1x1 widget
 
+**View bar**:
+Todo's row of views: Inbox, Today and Upcoming, then a menu for the rest (All, Done and the Lists). On a phone it sits at the bottom of the page, just above the tab bar, with ☰ as the menu; on the Mac it sits at the top. Swiping along it moves between views.
+_Avoid_: Segments, tab bar, Todo bar
+
 **Todo badge**:
 The count beside Todo in the sidebar and on the phone tab bar: Tasks due today plus Overdue ones, red while anything is Overdue, hidden at zero. The Inbox and Today counts on Todo's own page are separate.
 _Avoid_: Notification count, unread
