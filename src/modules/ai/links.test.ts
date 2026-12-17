@@ -12,6 +12,12 @@ describe('aiLinkPath', () => {
     );
   });
 
+  it('opens the Reflections page for an old link that also names the tab', () => {
+    expect(
+      aiLinkPath(new URL('mnemora://ai?tab=reflections&reflection=reflection:month:2026-11-01')),
+    ).toBe('/ai/reflections?kind=month&date=2026-11-01');
+  });
+
   it('opens a Week or a Month on its own kind', () => {
     expect(aiLinkPath(new URL('mnemora://ai?reflection=reflection:week:2026-12-07'))).toBe(
       '/ai/reflections?kind=week&date=2026-12-07',
