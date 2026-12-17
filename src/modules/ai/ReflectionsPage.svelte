@@ -5,6 +5,11 @@
   Weeks) or the link to a Day's Week, and the Reflection itself. Kind and date live in the URL; every
   move replaces the history entry, so Back leaves the page and does not walk through dates.
   Keys: ←/→ step, D/W/M switch kind, . the current period, / the picker.
+  On the Mac a horizontal two-finger trackpad swipe anywhere on the page steps the period, once per
+  gesture (`lib/trackpad-swipe.ts`; fingers left is the later period, as a drag on the phone strip).
+  On a phone the kind bar sits at the bottom, just above the tab bar (hidden while the keyboard is
+  up), and the pager row at the top is a strip whose swipe steps the period; both are `data-no-pager`,
+  a swipe on the document still changes Module. Toasts keep clear of the kind bar while it shows.
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
@@ -13,11 +18,16 @@
   import Ellipsis from '~icons/lucide/ellipsis';
   import type { ReflectionKind } from '../../lib/ipc/bindings';
   import { isTypingTarget, overlayOpenIn } from '../../lib/bare-key';
+  import { keyboard } from '../../lib/keyboard.svelte';
+  import { scrollsSideways } from '../../lib/pager-guard';
+  import { isMobileOs } from '../../lib/platform';
+  import { createTrackpadSwipe } from '../../lib/trackpad-swipe';
   import { usePageSlot } from '../../lib/router';
   import { clock } from '../../lib/time/clock.svelte';
   import IconButton from '../../lib/ui/IconButton.svelte';
   import type { MenuItem } from '../../lib/ui/Menu.svelte';
   import PageHeader from '../../lib/ui/PageHeader.svelte';
+  import { phoneViewBar } from '../../lib/ui/sheet-open.svelte';
   import TextLink from '../../lib/ui/TextLink.svelte';
   import { viewport } from '../../lib/viewport.svelte';
   import { moduleContext } from '../../shell/module-context';
@@ -119,6 +129,51 @@
   let menuOpen = $state(false);
   let menuButton = $state<HTMLButtonElement | null>(null);
   let items = $state<MenuItem[]>([]);
+  let root = $state<HTMLElement | null>(null);
+
+  /** The phone's kind bar shows at the bottom, except while the keyboard is up (as the tab bar). */
+  const kindBarShown = $derived(viewport.isPhone && !keyboard.open);
+
+  // Toasts keep clear of the kind bar while it shows.
+  $effect(() => {
+    phoneViewBar.shown = slot.active && kindBarShown;
+    return () => {
+      phoneViewBar.shown = false;
+    };
+  });
+
+  // --- Mac trackpad ----------------------------------------------------------------------------
+  const swipe = createTrackpadSwipe();
+
+  // A two-finger sideways swipe steps the period (fingers left: the later one, whatever the
+  // scroll-direction setting). Not passive: a swipe we take must not also scroll or navigate the
+  // WebView. Left alone: over sideways-scrolling content, text fields, anything open, or at an end.
+  $effect(() => {
+    if (!root || isMobileOs) return;
+    const page = root;
+    const onwheel = (e: WheelEvent) => {
+      const dir = swipe.feed({
+        deltaX: e.deltaX,
+        deltaY: e.deltaY,
+        shiftKey: e.shiftKey,
+        natural: (e as WheelEvent & { webkitDirectionInvertedFromDevice?: boolean })
+          .webkitDirectionInvertedFromDevice,
+        t: e.timeStamp,
+      });
+      if (dir === 0 || !slot.active || pickerOpen || menuOpen || overlayOpenIn(document)) return;
+      if (isTypingTarget(e.target) || isTypingTarget(document.activeElement)) return;
+      if (
+        e.target instanceof Element &&
+        (e.target.closest('[data-no-pager]') || scrollsSideways(e.target, page))
+      )
+        return;
+      if (dir === 1 ? !canForward : !canBack) return;
+      e.preventDefault();
+      step(dir);
+    };
+    page.addEventListener('wheel', onwheel, { passive: false });
+    return () => page.removeEventListener('wheel', onwheel);
+  });
 
   function ask(text: string) {
     aiRequests.askAbout(text);
@@ -155,7 +210,7 @@
   {/if}
 {/snippet}
 
-<div class="flex h-full min-h-0 flex-col">
+<div bind:this={root} class="flex h-full min-h-0 flex-col">
   {#if viewport.isPhone}
     <!-- The minimal phone header: a small centred title and the menu. -->
     <div class="grid shrink-0 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-2 px-(--pad) pt-(--pad) pb-2">
@@ -172,7 +227,7 @@
   {/if}
 
   <div class="flex shrink-0 flex-col items-center gap-2 px-(--pad) pt-2 pb-2">
-    <ReflectionKindBar {kind} onchange={switchKind} />
+    {#if !viewport.isPhone}<ReflectionKindBar {kind} onchange={switchKind} />{/if}
     <ReflectionPager
       {label}
       {noun}
@@ -226,6 +281,7 @@
       {/key}
     </div>
   </div>
+  {#if kindBarShown}<ReflectionKindBar {kind} onchange={switchKind} />{/if}
 </div>
 
 <ReflectionPicker bind:open={pickerOpen} {kind} {start} anchor={pagerRef} {earliest} onpick={go} />
