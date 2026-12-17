@@ -347,7 +347,9 @@ describe('the status bar on the Reflections tab', () => {
     };
     expect(reflectionsBar(withBacklog)).toBeNull();
     // A paused Backlog does not say it, so the page still does.
-    expect(reflectionsBar({ ...withBacklog, backlog: { ...withBacklog.backlog, paused: true } })).toEqual({
+    expect(
+      reflectionsBar({ ...withBacklog, backlog: { ...withBacklog.backlog, paused: true } }),
+    ).toEqual({
       kind: 'waiting',
       text: 'Waiting for Local AI Wrapper',
       provider: 'Local AI Wrapper',

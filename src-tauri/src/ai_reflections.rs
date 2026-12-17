@@ -565,18 +565,7 @@ fn backlog_step<R: Runtime>(
         }
         lock(&runtime.memo).backlog_made += 1;
     };
-    let fail = |item: &Period, reason: &str| {
-        let failed = mnemora_ai::BacklogState::Failed;
-        let marked = mnemora_ai::backlog_mark(
-            &lock(&state.db),
-            &PeriodRef::from(item),
-            failed,
-            Some(reason),
-        );
-        if let Err(error) = marked {
-            tracing::warn!(%error, "could not update the Backlog");
-        }
-    };
+    let fail = |item: &Period, reason: &str| fail_backlog_period(state, item, reason);
     let now = physical_now(&lock(&state.db));
     let cal = calendar(now, local);
     // Made already, by a Week or Month that made its parts, or by hand.
@@ -647,6 +636,19 @@ fn backlog_step<R: Runtime>(
     }
     announce(app, None);
     Ok(Step::Did)
+}
+
+/// Marks a Backlog period failed, with the reason the person will read.
+fn fail_backlog_period(state: &AppState, item: &Period, reason: &str) {
+    let marked = mnemora_ai::backlog_mark(
+        &lock(&state.db),
+        &PeriodRef::from(item),
+        mnemora_ai::BacklogState::Failed,
+        Some(reason),
+    );
+    if let Err(error) = marked {
+        tracing::warn!(%error, "could not update the Backlog");
+    }
 }
 
 /// The Provider could not be reached while making a Backlog period: not a failure. The period

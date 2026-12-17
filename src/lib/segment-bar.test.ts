@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { settleIndex, pillBox, tabKeyTarget } from './segment-bar';
+import { pillBox, settleIndex, tabKeyTarget } from './segment-bar';
 
 const boxes = [
   { left: 0, width: 100 },

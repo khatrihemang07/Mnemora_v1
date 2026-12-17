@@ -10,12 +10,12 @@ export class BacklogFlow {
   confirming = $state(false);
   estimate = $state(0);
   #pending: PeriodRef[] = [];
-  readonly #add: (periods: PeriodRef[]) => Promise<boolean>;
+  readonly #request: (periods: PeriodRef[]) => Promise<boolean>;
   readonly #done: (added: number) => void;
 
   /** `add` adds them to the Backlog (false when it failed); `done` hears how many were added. */
   constructor(add: (periods: PeriodRef[]) => Promise<boolean>, done: (added: number) => void) {
-    this.#add = add;
+    this.#request = add;
     this.#done = done;
   }
 
@@ -28,13 +28,13 @@ export class BacklogFlow {
       this.confirming = true;
       return;
     }
-    await this.#addAll(periods);
+    await this.#submit(periods);
   }
 
   async confirm(): Promise<void> {
     const periods = this.#pending;
     this.cancel();
-    if (periods.length > 0) await this.#addAll(periods);
+    if (periods.length > 0) await this.#submit(periods);
   }
 
   cancel(): void {
@@ -42,7 +42,7 @@ export class BacklogFlow {
     this.#pending = [];
   }
 
-  async #addAll(periods: PeriodRef[]): Promise<void> {
-    if (await this.#add(periods)) this.#done(periods.length);
+  async #submit(periods: PeriodRef[]): Promise<void> {
+    if (await this.#request(periods)) this.#done(periods.length);
   }
 }
