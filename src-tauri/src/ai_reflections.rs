@@ -631,20 +631,18 @@ fn backlog_step<R: Runtime>(
         }
     };
     let finish = |item: &Period| {
-        let conn = lock(&state.db);
-        if let Err(error) = mnemora_ai::backlog_remove(&conn, item.kind, &item.start) {
+        if let Err(error) = mnemora_ai::backlog_remove(&lock(&state.db), item.kind, &item.start) {
             tracing::warn!(%error, "could not update the Backlog");
         }
-        drop(conn);
         lock(&runtime.memo).backlog_made += 1;
     };
     let fail = |item: &Period, reason: &str| {
-        let conn = lock(&state.db);
+        let failed = mnemora_ai::BacklogState::Failed;
         let marked = mnemora_ai::backlog_mark(
-            &conn,
+            &lock(&state.db),
             item.kind,
             &item.start,
-            mnemora_ai::BacklogState::Failed,
+            failed,
             Some(reason),
         );
         if let Err(error) = marked {
@@ -693,18 +691,7 @@ fn backlog_step<R: Runtime>(
     match result {
         Ok(_) => finish(&item),
         Err(Failed::Provider(failure)) if unreachable(failure) => {
-            // Not a failure: it waits as it was, and the round ends Waiting for the Provider.
-            let _ = mnemora_ai::backlog_mark(
-                &lock(&state.db),
-                item.kind,
-                &item.start,
-                mnemora_ai::BacklogState::Waiting,
-                None,
-            );
-            announce(app, None);
-            return Err(Some(ReflectionState::Waiting {
-                provider_name: tools.provider_name.clone(),
-            }));
+            return Err(Some(wait_for_provider(app, state, tools, &item)));
         }
         Err(Failed::Provider(failure)) => {
             let text = mnemora_ai::failure_message(failure);
@@ -729,6 +716,30 @@ fn backlog_step<R: Runtime>(
     }
     announce(app, None);
     Ok(Step::Did)
+}
+
+/// The Provider could not be reached while making a Backlog period: not a failure. The period
+/// waits as it was, and the round ends Waiting for the Provider.
+fn wait_for_provider<R: Runtime>(
+    app: &AppHandle<R>,
+    state: &AppState,
+    tools: &Tools,
+    item: &Period,
+) -> ReflectionState {
+    let marked = mnemora_ai::backlog_mark(
+        &lock(&state.db),
+        item.kind,
+        &item.start,
+        mnemora_ai::BacklogState::Waiting,
+        None,
+    );
+    if let Err(error) = marked {
+        tracing::warn!(%error, "could not update the Backlog");
+    }
+    announce(app, None);
+    ReflectionState::Waiting {
+        provider_name: tools.provider_name.clone(),
+    }
 }
 
 /// Makes `target` with the missing parts it is made from first (a Week's Days, a Month's Weeks and
