@@ -434,6 +434,7 @@ describe('the Backlog line', () => {
       short: 'Waiting for Local AI Wrapper · 1',
       action: 'pause',
       busy: false,
+      waitsForProvider: true,
     });
   });
 
