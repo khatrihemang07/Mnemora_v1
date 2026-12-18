@@ -39,7 +39,7 @@
   import NextActions from './NextActions.svelte';
   import NextCompose from './NextCompose.svelte';
   import { handledLine, handledOpens, type NextContext, rowActions } from './next-handled';
-  import { startsGesture } from './next-gesture';
+  import { contextOpensMenu, startsGesture } from './next-gesture';
   import { handledOverlay } from './next-overlay.svelte';
   import NextReschedule from './NextReschedule.svelte';
   import { dismissOnRelease, swipeOffset } from './swipe-dismiss';
@@ -105,6 +105,11 @@
   /** Right-click on desktop, and the long-press Android turns into a context menu. */
   function oncontextmenu(e: MouseEvent) {
     if (!showsActions) return;
+    // Android turns a long-press into this event: on an action button it must stay inert.
+    if (!contextOpensMenu(e.target, viewport.isPhone)) {
+      e.preventDefault();
+      return;
+    }
     // A field or selected text keeps the webview's own menu (Cut, Copy, Paste, spelling).
     if (keepsNativeMenu(e.target, window.getSelection()?.toString() ?? '')) return;
     // Taken here, so the global guard (which only hides the webview's own menu) leaves it.
@@ -239,7 +244,7 @@
     tip="Dismiss"
     size="sm"
     variant="ghost"
-    class="phone:relative phone:before:absolute phone:before:-inset-x-1 phone:before:-inset-y-2 phone:before:content-['']"
+    class="phone:relative phone:w-11 phone:before:absolute phone:before:inset-x-0 phone:before:-inset-y-2 phone:before:content-['']"
     onclick={ondismiss}
   />
 {/snippet}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { startsGesture } from './next-gesture';
+import { contextOpensMenu, startsGesture } from './next-gesture';
 
 /** An element that matches the selectors given. */
 const el = (...matches: string[]) =>
@@ -22,5 +22,15 @@ describe('startsGesture', () => {
   it('does not press over selected text', () => {
     expect(startsGesture(el(), 'press', 'some words')).toBe(false);
     expect(startsGesture(el(), 'swipe', 'some words')).toBe(true);
+  });
+});
+
+describe('contextOpensMenu', () => {
+  it('keeps a phone long-press on an action button inert', () => {
+    expect(contextOpensMenu(el('[data-actions]'), true)).toBe(false);
+  });
+  it('opens from the line on a phone, and from anywhere on a desktop', () => {
+    expect(contextOpensMenu(el(), true)).toBe(true);
+    expect(contextOpensMenu(el('[data-actions]'), false)).toBe(true);
   });
 });

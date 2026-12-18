@@ -29,9 +29,11 @@
 
   /** The actions with a word beside their icon; the kind's own are icons with a tooltip. */
   const WORDS = new Set<NextAction>(['reply', 'ask']);
-  /** A phone's 44px hit area round a 28px button. */
+  /** A phone's hit area: 44px tall round a 28px button, as wide as the button, so none overlap. */
   const HIT =
-    "phone:relative phone:before:absolute phone:before:-inset-x-1 phone:before:-inset-y-2 phone:before:content-['']";
+    "phone:relative phone:before:absolute phone:before:inset-x-0 phone:before:-inset-y-2 phone:before:content-['']";
+  /** A bare icon is 44px wide on a phone (its glyph centred), with no gap to the next. */
+  const ICON = `${HIT} phone:w-11`;
 
   let { item, proposal, today, applying, onproposal, actions, actionItems, dismiss }: Props =
     $props();
@@ -44,7 +46,9 @@
   by 6px and every wrapped line starts its first glyph on the item's text edge; the chip, a
   bordered box, is pushed back in so its edge lines up with the text instead. On a desktop the
   chip shares the line with the actions (`contents` lets them flow beside it); on a phone the chip
-  has its line and the actions one line under it, which a Task's actions fit in 390px.
+  has its line and the actions one line under it (a Task's: Reply about 66px, Ask AI about 68px,
+  four 44px icons, about 310px of the ~350px a 390px phone has). The chip's max width leaves room
+  for the 6px it is pushed in by, so it never passes the column's right edge.
 -->
 <div data-actions class="mt-1 -ml-1.5 flex min-w-0 flex-wrap items-center gap-1">
   {#if proposal}
@@ -54,13 +58,13 @@
       disabled={applying}
       data-action="proposal"
       data-reply-target={proposal.kind === 'journal_prompt' ? '' : undefined}
-      class="ml-1.5 max-w-full text-hue-ai! phone:relative phone:before:absolute phone:before:-inset-x-1 phone:before:-inset-y-1 phone:before:content-['']"
+      class="ml-1.5 max-w-[calc(100%-0.375rem)] text-hue-ai! phone:relative phone:before:absolute phone:before:-inset-x-1 phone:before:-inset-y-1 phone:before:content-['']"
       onclick={onproposal}
     >
       <span class="truncate">{'\u2726 ' + proposalLabel(proposal, today)}</span>
     </Button>
   {/if}
-  <div class="contents phone:flex phone:basis-full phone:items-center phone:gap-1">
+  <div class="contents phone:flex phone:basis-full phone:items-center phone:gap-0">
     {#each actions as action (action)}
       {#if action === 'dismiss'}
         {@render dismiss?.()}
@@ -86,7 +90,7 @@
             tip={entry.label}
             size="sm"
             data-action={action}
-            class={HIT}
+            class={ICON}
             onclick={entry.onselect}
           />
         {/if}

@@ -44,7 +44,8 @@
     <div class="flex flex-col gap-0.5 pb-2">
       {#each items as item (item.label)}
         {#if item.separatorBefore}
-          <div class="my-1 h-px bg-line"></div>
+          <!-- The column's 2px gap plus 2px: 4px each side, as the desktop Menu's separator. -->
+          <div class="my-0.5 h-px bg-line"></div>
         {/if}
         <button
           type="button"

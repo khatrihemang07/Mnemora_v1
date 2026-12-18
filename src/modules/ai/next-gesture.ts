@@ -26,3 +26,14 @@ export function startsGesture(
   }
   return true;
 }
+
+/**
+ * Whether a context menu event (a right-click, or the long-press Android turns into one) opens the
+ * row's menu. A phone's long-press on an action button stays inert, as its own press does; a
+ * right-click on a desktop opens it from anywhere on the row.
+ */
+export function contextOpensMenu(target: EventTarget | null, phone: boolean): boolean {
+  const el = target as Closest;
+  if (!phone || !el || typeof el.closest !== 'function') return true;
+  return !el.closest(ACTIONS_SELECTOR);
+}
