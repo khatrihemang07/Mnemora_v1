@@ -81,6 +81,55 @@ export function fixedActions(
   return hasTask(item) ? ['done', 'reschedule', 'wont_do'] : [];
 }
 
+/** One thing a Next row can do, by id. */
+export type NextAction =
+  | 'open'
+  | 'reply'
+  | 'make_task'
+  | 'already_done'
+  | 'done'
+  | 'reschedule'
+  | 'wont_do'
+  | 'ask'
+  | 'dismiss';
+
+interface ActionRoom {
+  /** The row can be dismissed (a past Reflection's cannot). */
+  canDismiss: boolean;
+  /** The item opens something (its Entry or Task). */
+  hasOpen: boolean;
+}
+
+/**
+ * The always-visible actions under an unhandled item, in order: Reply, the kind's own, Ask AI, then
+ * Dismiss. A "Write about" Proposal already opens Reply pre-filled, so it stands in for Reply.
+ */
+export function rowActions(
+  item: Pick<NextItem, 'kind' | 'source_module' | 'source_id' | 'proposal'>,
+  { canDismiss }: ActionRoom,
+): NextAction[] {
+  return [
+    ...(item.proposal?.kind === 'journal_prompt' ? [] : (['reply'] as const)),
+    ...fixedActions(item),
+    'ask',
+    ...(canDismiss ? (['dismiss'] as const) : []),
+  ];
+}
+
+/** The right-click and long-press menu: Open first (when it opens something), the kind's own, Reply, Ask AI, Dismiss. */
+export function menuActions(
+  item: Pick<NextItem, 'kind' | 'source_module' | 'source_id'>,
+  { canDismiss, hasOpen }: ActionRoom,
+): NextAction[] {
+  return [
+    ...(hasOpen ? (['open'] as const) : []),
+    ...fixedActions(item),
+    'reply',
+    'ask',
+    ...(canDismiss ? (['dismiss'] as const) : []),
+  ];
+}
+
 const HANDLED_WORDS: Record<HandledAction, string> = {
   proposal: 'Applied',
   done: 'Done',

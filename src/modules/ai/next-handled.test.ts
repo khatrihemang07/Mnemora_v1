@@ -8,10 +8,12 @@ import {
   handledLink,
   handledTargets,
   handledWord,
+  menuActions,
   nextRefOf,
   nextSource,
   proposalLabel,
   replyEntryText,
+  rowActions,
   splitFromNext,
 } from './next-handled';
 
@@ -159,5 +161,75 @@ describe('the handled line', () => {
         on: TODAY,
       }),
     ).toBe('mnemora://todo?task=a');
+  });
+});
+
+describe('row and menu actions', () => {
+  const item = (extra: Partial<NextItem>): NextItem => ({
+    key: 'k',
+    kind: 'thread',
+    line: 'l',
+    ...extra,
+  });
+  const task = { kind: 'due', source_module: 'todo', source_id: 't' } as const;
+  const both = { canDismiss: true, hasOpen: true };
+
+  it('lists a Task item as Reply, Done, Reschedule, Won\u2019t do, Ask AI, Dismiss', () => {
+    expect(rowActions(item(task), both)).toEqual([
+      'reply',
+      'done',
+      'reschedule',
+      'wont_do',
+      'ask',
+      'dismiss',
+    ]);
+  });
+  it('lists an intention as Reply, Make it a Task, Already done, Ask AI, Dismiss', () => {
+    expect(rowActions(item({ kind: 'intention' }), both)).toEqual([
+      'reply',
+      'make_task',
+      'already_done',
+      'ask',
+      'dismiss',
+    ]);
+  });
+  it('lists any other item as Reply, Ask AI, Dismiss', () => {
+    expect(rowActions(item({ kind: 'win' }), both)).toEqual(['reply', 'ask', 'dismiss']);
+  });
+  it('drops Dismiss where the row cannot be dismissed', () => {
+    expect(rowActions(item({ kind: 'win' }), { canDismiss: false, hasOpen: false })).toEqual([
+      'reply',
+      'ask',
+    ]);
+  });
+  it('lets a Write about Proposal stand in for Reply', () => {
+    const prompt = item({ kind: 'win', proposal: { kind: 'journal_prompt', text: 'Why?' } });
+    expect(rowActions(prompt, both)).toEqual(['ask', 'dismiss']);
+    // Other Proposals keep Reply.
+    const done = item({ kind: 'win', proposal: { kind: 'done', task_id: 't' } });
+    expect(rowActions(done, both)).toEqual(['reply', 'ask', 'dismiss']);
+  });
+  it('puts Open first in the menu, only when the item opens something', () => {
+    expect(menuActions(item(task), both)).toEqual([
+      'open',
+      'done',
+      'reschedule',
+      'wont_do',
+      'reply',
+      'ask',
+      'dismiss',
+    ]);
+    expect(menuActions(item({ kind: 'win' }), { canDismiss: false, hasOpen: false })).toEqual([
+      'reply',
+      'ask',
+    ]);
+  });
+  it('keeps Reply in the menu even for a Write about Proposal', () => {
+    const prompt = item({ kind: 'win', proposal: { kind: 'journal_prompt', text: 'Why?' } });
+    expect(menuActions(prompt, { canDismiss: true, hasOpen: false })).toEqual([
+      'reply',
+      'ask',
+      'dismiss',
+    ]);
   });
 });

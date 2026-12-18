@@ -1,25 +1,28 @@
 <!--
   A list of actions for this Module: the shared Menu on a desktop, a Sheet of the same rows on a
-  phone. The caller owns `open` and says what it hangs off (`anchor`, desktop only).
+  phone. The caller owns `open` and says what it hangs off: an element, or a point (a right-click or
+  long-press), in which case `returnFocus` is where focus goes back to.
 -->
 <script lang="ts">
-  import type { MenuItem } from '../../lib/ui/Menu.svelte';
+  import type { MenuAnchor, MenuItem } from '../../lib/ui/Menu.svelte';
   import Menu from '../../lib/ui/Menu.svelte';
   import Sheet from '../../lib/ui/Sheet.svelte';
   import { viewport } from '../../lib/viewport.svelte';
-  import { returnFocus } from './focus';
+  import { returnFocus as restore } from './focus';
 
   interface Props {
     open: boolean;
-    anchor: HTMLElement | null;
+    anchor: MenuAnchor | null;
     items: MenuItem[];
     /** Names the menu for screen readers, and titles the Sheet on a phone. */
     label: string;
     /** Where the desktop menu opens relative to its anchor. */
     side?: 'top' | 'bottom';
+    /** Where focus goes on dismissal when the anchor is a point rather than an element. */
+    returnFocus?: HTMLElement | null;
   }
 
-  let { open = $bindable(), anchor, items, label, side = 'bottom' }: Props = $props();
+  let { open = $bindable(), anchor, items, label, side = 'bottom', returnFocus }: Props = $props();
 
   function pick(item: MenuItem) {
     open = false;
@@ -28,7 +31,7 @@
 </script>
 
 {#if viewport.isPhone}
-  <Sheet {open} title={label} onclose={() => (open = false)} restoreFocus={() => returnFocus(anchor)}>
+  <Sheet {open} title={label} onclose={() => (open = false)} restoreFocus={() => restore(anchor instanceof HTMLElement ? anchor : returnFocus)}>
     <div class="flex flex-col gap-0.5 pb-2">
       {#each items as item (item.label)}
         {#if item.separatorBefore}
@@ -47,5 +50,5 @@
     </div>
   </Sheet>
 {:else}
-  <Menu bind:open {anchor} {items} {label} {side} />
+  <Menu bind:open {anchor} {items} {label} {side} {returnFocus} />
 {/if}
