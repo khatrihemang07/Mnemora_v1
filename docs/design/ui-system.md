@@ -334,6 +334,10 @@ On desktop every Task row is a stop for the keyboard, the same idea as the Journ
 
 Search lays its results over the page (which stays mounted underneath, inert) the way the Journal's does: a field with a search icon and a clear ×, "N results", then "Open" and "Done" groups of ordinary Task rows (the matched words of the title tinted, the matching note or Comment line under it with a note or speech-bubble icon) and a "Similar matches" group for typos. On a phone a Cancel button closes it, because the page's own header is covered.
 
+## Right-click
+
+The webview's own menu (Reload, Back, Inspect) never shows. One `contextmenu` listener on the document (`src/shell/context-menu.ts`, installed by `AppShell`) calls `preventDefault()` unless the target is a field (`input`, `textarea`, `contenteditable`, the CodeMirror `.cm-editor`) or there is selected text, where the native Cut, Copy, Paste and spelling menu stays. A row with its own menu (Entry, Task, Activity, Lists, tabs, `PhoneMenu`) calls `preventDefault()` in its own `oncontextmenu`; the global listener skips an event already prevented, so it never gets in the way. `pointer-held.ts` counts only touch and pen pointers and resets on window blur and `contextmenu`, so a press the Mac never reports the end of cannot freeze a `Menu`.
+
 ## Settings patterns
 
 - **Section** (`SettingSection`): a title above a Card containing rows.

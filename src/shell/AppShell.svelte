@@ -3,7 +3,7 @@
   Wires the app-wide effects (appearance, sidebar persistence, shortcuts) from small modules.
 -->
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { createQuery } from '@tanstack/svelte-query';
   import PanelLeft from '~icons/lucide/panel-left';
   import Search from '~icons/lucide/search';
@@ -35,6 +35,7 @@
   import { modules } from './registry';
   import PagePager from './PagePager.svelte';
   import { moduleMemory } from './module-memory.svelte';
+  import { installContextMenuGuard } from './context-menu';
   import { router } from './router';
   import { activeModuleId } from './phone-tabs';
   import Sidebar from './Sidebar.svelte';
@@ -51,6 +52,7 @@
     pageHeader.env = info.data?.environment ?? null;
   });
   useAppearance();
+  onMount(installContextMenuGuard);
   useSidebarPersistence();
   const enabled = useEnabledModules();
   const paletteItems = $derived(paletteItemsFor(enabled.list));
