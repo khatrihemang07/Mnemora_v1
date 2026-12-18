@@ -53,11 +53,14 @@
     onopen?: () => void;
     /** Dismisses the item; none where this item cannot be dismissed (a So far, or a Slipping or Due item in a Reflection that has not ended). */
     ondismiss?: () => void;
+    /** Whether this item can be dismissed here; asked in the row, so no derived lives in the list. */
+    candismiss?: () => boolean;
     /** The Reflection or So far the item is in: without it the row cannot be acted on. */
     context?: NextContext | null;
   }
 
-  let { item, onopen, ondismiss, context = null }: Props = $props();
+  let { item, onopen, ondismiss, candismiss, context = null }: Props = $props();
+  const dismiss = $derived(ondismiss && (candismiss?.() ?? true) ? ondismiss : undefined);
 
   const handled = $derived(handledOverlay.of(item));
   const proposal = $derived(handled || !context ? null : (item.proposal ?? null));
@@ -94,9 +97,9 @@
     taskBox: () => (composing = { mode: 'task', initial: item.line }),
   };
   const items = $derived(context ? actionItems(item, context, hooks) : null);
-  const inRow = $derived(showsActions ? rowActions(item, { canDismiss: !!ondismiss }) : []);
+  const inRow = $derived(showsActions ? rowActions(item, { canDismiss: !!dismiss }) : []);
   const menu = $derived.by((): MenuItem[] =>
-    items && showsActions ? menuItems(item, items, ondismiss, !!onopen) : [],
+    items && showsActions ? menuItems(item, items, dismiss, !!onopen) : [],
   );
 
   function openMenu(at: MenuAnchor) {
@@ -208,7 +211,7 @@
     axis = null;
     if (!touchLike(e)) return;
     const selected = window.getSelection()?.toString() ?? '';
-    if (ondismiss && startsGesture(e.target, 'swipe')) start = { x: e.clientX, y: e.clientY };
+    if (dismiss && startsGesture(e.target, 'swipe')) start = { x: e.clientX, y: e.clientY };
     if (showsActions && startsGesture(e.target, 'press', selected)) press.start(e.clientX, e.clientY);
   }
 
@@ -226,7 +229,7 @@
   }
 
   function up() {
-    if (start && axis === 'x' && dismissOnRelease(offset)) ondismiss?.();
+    if (start && axis === 'x' && dismissOnRelease(offset)) dismiss?.();
     cancel();
   }
 
@@ -248,7 +251,7 @@
     size="sm"
     variant="ghost"
     class="phone:relative phone:w-11 phone:before:absolute phone:before:inset-x-0 phone:before:-inset-y-2 phone:before:content-['']"
-    onclick={ondismiss}
+    onclick={dismiss}
   />
 {/snippet}
 
@@ -257,8 +260,8 @@
     bind:this={row}
     role="presentation"
     data-next-key={item.key}
-    data-no-pager={ondismiss ? '' : undefined}
-    class="flex flex-col rounded-md px-2.5 py-2 phone:py-2.5 {ondismiss ? 'phone:touch-pan-y' : ''}
+    data-no-pager={dismiss ? '' : undefined}
+    class="flex flex-col rounded-md px-2.5 py-2 phone:py-2.5 {dismiss ? 'phone:touch-pan-y' : ''}
       {dragging ? '' : 'transition-transform duration-(--dur) ease-out'}"
     style:transform={offset === 0 ? undefined : `translateX(${offset}px)`}
     style:opacity={offset === 0 ? undefined : String(1 - Math.abs(offset) / 400)}
@@ -293,7 +296,7 @@
         {item.line}
       </p>
     {/if}
-    {#if ondismiss && !showsActions && !handled}
+    {#if dismiss && !showsActions && !handled}
       <span
         class="shrink-0 transition-opacity duration-(--dur) ease-out {viewport.isPhone
           ? 'sr-only'

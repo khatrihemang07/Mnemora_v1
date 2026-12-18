@@ -64,7 +64,8 @@
             {item}
             {context}
             onopen={item.source_id ? () => onopen(item) : undefined}
-            ondismiss={ondismiss && (canDismiss?.(item) ?? true) ? () => dismiss(item) : undefined}
+            ondismiss={ondismiss ? () => dismiss(item) : undefined}
+            candismiss={canDismiss ? () => canDismiss(item) : undefined}
           />
         {/each}
       </div>

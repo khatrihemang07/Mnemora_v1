@@ -132,6 +132,17 @@ describe('the Reflections mock', () => {
         };
         expect(next.items.map((i) => i.line)).toEqual(ask.lines);
       }
+      for (const shown of (scenario as { reflection?: { from: string; lines: string[] }[] })
+        .reflection ?? []) {
+        const reflection = mock.handle('ai_reflection_get', {
+          kind: 'day',
+          startDate: shown.from,
+        }) as Reflection;
+        expect(
+          reflection.next.map((i) => i.line),
+          `Reflection of ${shown.from}`,
+        ).toEqual(shown.lines);
+      }
     });
   });
 });

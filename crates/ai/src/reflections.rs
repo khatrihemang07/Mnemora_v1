@@ -291,16 +291,28 @@ pub fn next_shown(
         .collect())
 }
 
-/// The Reflection of a period with what the person did with its Next items put on them.
+/// The Reflection of a period as the person sees it: its Next items without the dismissed ones,
+/// each with what was done with it when it was handled (the same as [`next_shown`]).
 pub fn with_handled(
     conn: &rusqlite::Connection,
     mut reflection: Reflection,
 ) -> AppResult<Reflection> {
     let standing = store::standing(conn)?;
     let end = reflection.end_date.clone();
-    for item in &mut reflection.next {
-        item.handled = standing_of(item, &standing, &end).and_then(|s| s.handled.clone());
-    }
+    reflection.next = reflection
+        .next
+        .into_iter()
+        .filter_map(|item| match standing_of(&item, &standing, &end) {
+            None => Some(NextItem {
+                handled: None,
+                ..item
+            }),
+            Some(s) => s.handled.clone().map(|handled| NextItem {
+                handled: Some(handled),
+                ..item
+            }),
+        })
+        .collect();
     Ok(reflection)
 }
 
