@@ -584,7 +584,18 @@ fn the_shared_undo_rules_hold_through_the_commands() {
                 row
             })
             .collect();
-        assert_eq!(json!(got), case["expect"]["rows"], "{name}: rows");
+        if case["expect"]["rows"].is_array() {
+            assert_eq!(json!(got), case["expect"]["rows"], "{name}: rows");
+        }
+        if let Some(summary) = case["expect"].get("summary") {
+            let said: Value = app
+                .invoke(
+                    "activity_summary",
+                    json!({ "zone": "UTC", "today": summary["today"] }),
+                )
+                .unwrap();
+            assert_eq!(said["sentence"], summary["sentence"], "{name}: summary");
+        }
         if case["expect"]["clashes"].is_array() {
             assert_eq!(
                 rows[0]["clashes"], case["expect"]["clashes"],

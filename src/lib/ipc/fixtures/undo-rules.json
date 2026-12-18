@@ -1,30 +1,68 @@
 {
-  "about": "Undo rules shared by the Rust commands (src-tauri/src/activity_undo_tests.rs) and the browser mock (src/lib/ipc/mock-activity.test.ts). See ADR 0009 and 0028. Each case runs `steps` in order on a fresh app with a clock frozen at the step's `at` ('YYYY-MM-DD HH:MM' UTC), then reads every row with `activity_page`. steps are those of activity-rules.json plus task_create{title,due?}, task_set_due{task,date} and undo{of,nth?}: `of` is a row as 'title: kind', `nth` counts the rows that match from the oldest (0 when absent), and the step undoes that row with `activity_undo`. expect.rows lists the rows newest first as {row: 'title: kind', undoable, source?} (source only when the row has one); expect.clashes (when given) are the clashes of the newest row. Keep steps at least a minute apart.",
+  "about": "Undo rules shared by the Rust commands (src-tauri/src/activity_undo_tests.rs) and the browser mock (src/lib/ipc/mock-activity.test.ts). See ADR 0009 and 0028. Each case runs `steps` in order on a fresh app with a clock frozen at the step's `at` ('YYYY-MM-DD HH:MM' UTC), then reads every row with `activity_page`. steps are those of activity-rules.json plus task_create{title,due?}, task_set_due{task,date} and undo{of,nth?}: `of` is a row as 'title: kind', `nth` counts the rows that match from the oldest (0 when absent), and the step undoes that row with `activity_undo`. expect.rows lists the rows newest first as {row: 'title: kind', undoable, source?} (source only when the row has one); expect.clashes (when given) are the clashes of the newest row. Keep steps at least a minute apart. expect.summary (when given) is {today, sentence}: the Home card's sentence for that day (`activity_summary`), which leaves out what was undone until it is done again; expect.rows may then be left out.",
   "cases": [
     {
       "rule": "undoable.kinds",
       "name": "a Task's changes and an Entry have an Undo; a saved question does not",
       "steps": [
-        { "at": "2026-10-20 09:00", "op": "task_create", "title": "Book dentist" },
-        { "at": "2026-10-20 09:10", "op": "task_done", "task": 0 },
-        { "at": "2026-10-20 09:20", "op": "task_reopen", "task": 0 },
-        { "at": "2026-10-20 09:30", "op": "task_delete", "task": 0 },
+        {
+          "at": "2026-10-20 09:00",
+          "op": "task_create",
+          "title": "Book dentist"
+        },
+        {
+          "at": "2026-10-20 09:10",
+          "op": "task_done",
+          "task": 0
+        },
+        {
+          "at": "2026-10-20 09:20",
+          "op": "task_reopen",
+          "task": 0
+        },
+        {
+          "at": "2026-10-20 09:30",
+          "op": "task_delete",
+          "task": 0
+        },
         {
           "at": "2026-10-20 09:40",
           "op": "entry_write",
           "date": "2026-10-20",
           "text": "Slept badly"
         },
-        { "at": "2026-10-20 09:50", "op": "saved_question_add", "text": "What is overdue?" }
+        {
+          "at": "2026-10-20 09:50",
+          "op": "saved_question_add",
+          "text": "What is overdue?"
+        }
       ],
       "expect": {
         "rows": [
-          { "row": "What is overdue?: saved_question_added", "undoable": false },
-          { "row": "Slept badly: written", "undoable": true },
-          { "row": "Book dentist: deleted", "undoable": true },
-          { "row": "Book dentist: reopened", "undoable": true },
-          { "row": "Book dentist: done", "undoable": true },
-          { "row": "Book dentist: created", "undoable": true }
+          {
+            "row": "What is overdue?: saved_question_added",
+            "undoable": false
+          },
+          {
+            "row": "Slept badly: written",
+            "undoable": true
+          },
+          {
+            "row": "Book dentist: deleted",
+            "undoable": true
+          },
+          {
+            "row": "Book dentist: reopened",
+            "undoable": true
+          },
+          {
+            "row": "Book dentist: done",
+            "undoable": true
+          },
+          {
+            "row": "Book dentist: created",
+            "undoable": true
+          }
         ]
       }
     },
@@ -32,21 +70,66 @@
       "rule": "undo.verbs",
       "name": "undoing a close reopens, undoing a creation deletes, undoing a delete restores",
       "steps": [
-        { "at": "2026-10-20 09:00", "op": "task_create", "title": "Book dentist" },
-        { "at": "2026-10-20 09:10", "op": "task_done", "task": 0 },
-        { "at": "2026-10-20 09:20", "op": "undo", "of": "Book dentist: done" },
-        { "at": "2026-10-20 09:30", "op": "task_create", "title": "Water plants" },
-        { "at": "2026-10-20 09:40", "op": "undo", "of": "Water plants: created" },
-        { "at": "2026-10-20 09:50", "op": "undo", "of": "Water plants: deleted" }
+        {
+          "at": "2026-10-20 09:00",
+          "op": "task_create",
+          "title": "Book dentist"
+        },
+        {
+          "at": "2026-10-20 09:10",
+          "op": "task_done",
+          "task": 0
+        },
+        {
+          "at": "2026-10-20 09:20",
+          "op": "undo",
+          "of": "Book dentist: done"
+        },
+        {
+          "at": "2026-10-20 09:30",
+          "op": "task_create",
+          "title": "Water plants"
+        },
+        {
+          "at": "2026-10-20 09:40",
+          "op": "undo",
+          "of": "Water plants: created"
+        },
+        {
+          "at": "2026-10-20 09:50",
+          "op": "undo",
+          "of": "Water plants: deleted"
+        }
       ],
       "expect": {
         "rows": [
-          { "row": "Water plants: restored", "undoable": true, "source": "undo" },
-          { "row": "Water plants: deleted", "undoable": true, "source": "undo" },
-          { "row": "Water plants: created", "undoable": true },
-          { "row": "Book dentist: reopened", "undoable": true, "source": "undo" },
-          { "row": "Book dentist: done", "undoable": true },
-          { "row": "Book dentist: created", "undoable": true }
+          {
+            "row": "Water plants: restored",
+            "undoable": true,
+            "source": "undo"
+          },
+          {
+            "row": "Water plants: deleted",
+            "undoable": true,
+            "source": "undo"
+          },
+          {
+            "row": "Water plants: created",
+            "undoable": true
+          },
+          {
+            "row": "Book dentist: reopened",
+            "undoable": true,
+            "source": "undo"
+          },
+          {
+            "row": "Book dentist: done",
+            "undoable": true
+          },
+          {
+            "row": "Book dentist: created",
+            "undoable": true
+          }
         ]
       }
     },
@@ -60,18 +143,52 @@
           "title": "Book dentist",
           "due": "2026-10-27"
         },
-        { "at": "2026-10-20 09:10", "op": "task_set_due", "task": 0, "date": "2026-10-29" },
-        { "at": "2026-10-20 09:20", "op": "task_set_due", "task": 0, "date": "2026-10-30" },
-        { "at": "2026-10-20 09:30", "op": "undo", "of": "Book dentist: due", "nth": 0 }
+        {
+          "at": "2026-10-20 09:10",
+          "op": "task_set_due",
+          "task": 0,
+          "date": "2026-10-29"
+        },
+        {
+          "at": "2026-10-20 09:20",
+          "op": "task_set_due",
+          "task": 0,
+          "date": "2026-10-30"
+        },
+        {
+          "at": "2026-10-20 09:30",
+          "op": "undo",
+          "of": "Book dentist: due",
+          "nth": 0
+        }
       ],
       "expect": {
         "rows": [
-          { "row": "Book dentist: due", "undoable": true, "source": "undo" },
-          { "row": "Book dentist: due", "undoable": true },
-          { "row": "Book dentist: due", "undoable": true },
-          { "row": "Book dentist: created", "undoable": true }
+          {
+            "row": "Book dentist: due",
+            "undoable": true,
+            "source": "undo"
+          },
+          {
+            "row": "Book dentist: due",
+            "undoable": true
+          },
+          {
+            "row": "Book dentist: due",
+            "undoable": true
+          },
+          {
+            "row": "Book dentist: created",
+            "undoable": true
+          }
         ],
-        "clashes": [{ "field": "due_date", "replaced": "2026-10-30", "put_back": "2026-10-27" }]
+        "clashes": [
+          {
+            "field": "due_date",
+            "replaced": "2026-10-30",
+            "put_back": "2026-10-27"
+          }
+        ]
       }
     },
     {
@@ -84,16 +201,131 @@
           "title": "Book dentist",
           "due": "2026-10-27"
         },
-        { "at": "2026-10-20 09:10", "op": "task_set_due", "task": 0, "date": "2026-10-29" },
-        { "at": "2026-10-20 09:20", "op": "undo", "of": "Book dentist: due" }
+        {
+          "at": "2026-10-20 09:10",
+          "op": "task_set_due",
+          "task": 0,
+          "date": "2026-10-29"
+        },
+        {
+          "at": "2026-10-20 09:20",
+          "op": "undo",
+          "of": "Book dentist: due"
+        }
       ],
       "expect": {
         "rows": [
-          { "row": "Book dentist: due", "undoable": true, "source": "undo" },
-          { "row": "Book dentist: due", "undoable": true },
-          { "row": "Book dentist: created", "undoable": true }
+          {
+            "row": "Book dentist: due",
+            "undoable": true,
+            "source": "undo"
+          },
+          {
+            "row": "Book dentist: due",
+            "undoable": true
+          },
+          {
+            "row": "Book dentist: created",
+            "undoable": true
+          }
         ],
         "clashes": []
+      }
+    },
+    {
+      "rule": "summary.undone",
+      "name": "the Activity summary leaves out what was undone",
+      "steps": [
+        {
+          "at": "2026-10-20 09:00",
+          "op": "entry_write",
+          "date": "2026-10-20",
+          "text": "Slept badly"
+        },
+        {
+          "at": "2026-10-20 09:10",
+          "op": "task_create",
+          "title": "A"
+        },
+        {
+          "at": "2026-10-20 09:20",
+          "op": "task_create",
+          "title": "B"
+        },
+        {
+          "at": "2026-10-20 09:30",
+          "op": "task_done",
+          "task": 0
+        },
+        {
+          "at": "2026-10-20 09:40",
+          "op": "task_done",
+          "task": 1
+        },
+        {
+          "at": "2026-10-20 09:50",
+          "op": "undo",
+          "of": "A: done"
+        },
+        {
+          "at": "2026-10-20 10:00",
+          "op": "undo",
+          "of": "Slept badly: written"
+        }
+      ],
+      "expect": {
+        "summary": {
+          "today": "2026-10-20",
+          "sentence": "Today so far: 1 Task done, 2 added."
+        }
+      }
+    },
+    {
+      "rule": "summary.undone",
+      "name": "the Activity summary counts it again once the Undo is undone",
+      "steps": [
+        {
+          "at": "2026-10-20 09:00",
+          "op": "entry_write",
+          "date": "2026-10-20",
+          "text": "Slept badly"
+        },
+        {
+          "at": "2026-10-20 09:10",
+          "op": "task_create",
+          "title": "A"
+        },
+        {
+          "at": "2026-10-20 09:20",
+          "op": "task_create",
+          "title": "B"
+        },
+        {
+          "at": "2026-10-20 09:30",
+          "op": "task_done",
+          "task": 0
+        },
+        {
+          "at": "2026-10-20 09:40",
+          "op": "task_done",
+          "task": 1
+        },
+        {
+          "at": "2026-10-20 09:50",
+          "op": "undo",
+          "of": "A: done"
+        },
+        {
+          "at": "2026-10-20 10:00",
+          "op": "undo",
+          "of": "A: reopened"
+        }
+      ],
+      "expect": {
+        "summary": {
+          "today": "2026-10-20",
+          "sentence": "Today so far: 1 Entry written, 2 Tasks done, 2 added."
+        }
       }
     }
   ]

@@ -369,7 +369,8 @@ interface UndoCase {
   name: string;
   steps: Step[];
   expect: {
-    rows: { row: string; undoable: boolean; source?: string }[];
+    rows?: { row: string; undoable: boolean; source?: string }[];
+    summary?: { today: string; sentence: string };
     clashes?: { field: string; replaced: string; put_back: string }[];
   };
 }
@@ -380,13 +381,21 @@ describe('the shared Undo rules, against the browser mock', () => {
       const mock = createActivityRowsMock();
       for (const step of c.steps) mock.apply(step);
       const got = mock.page({ query: {}, limit: 200, zone: 'UTC' }).days.flatMap((d) => d.rows);
-      expect(
-        got.map((r) => ({
-          row: `${r.title}: ${r.kind}`,
-          undoable: r.undoable,
-          ...(r.source ? { source: r.source } : {}),
-        })),
-      ).toEqual(c.expect.rows);
+      if (c.expect.rows)
+        expect(
+          got.map((r) => ({
+            row: `${r.title}: ${r.kind}`,
+            undoable: r.undoable,
+            ...(r.source ? { source: r.source } : {}),
+          })),
+        ).toEqual(c.expect.rows);
+      if (c.expect.summary) {
+        const said = mock.handle('activity_summary', {
+          zone: 'UTC',
+          today: c.expect.summary.today,
+        }) as { sentence: string };
+        expect(said.sentence).toBe(c.expect.summary.sentence);
+      }
       if (c.expect.clashes) expect(got[0]?.clashes).toEqual(c.expect.clashes);
     });
   }
