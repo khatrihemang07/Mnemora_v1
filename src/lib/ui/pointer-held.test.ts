@@ -3,9 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 type Module = typeof import('./pointer-held');
 
 /** A window that is only an event target, as the tests run without a DOM. */
-function fire(win: EventTarget, type: string, pointerType?: string) {
+function fire(win: EventTarget, type: string, pointerType?: string, target?: unknown) {
   const event = new Event(type);
   if (pointerType) Object.assign(event, { pointerType });
+  // A capture listener on the window also sees events aimed at elements inside it.
+  if (target) Object.defineProperty(event, 'target', { value: target });
   win.dispatchEvent(event);
 }
 
@@ -44,6 +46,24 @@ describe('pointer-held', () => {
     fire(win, 'pointerdown', 'touch');
     fire(win, 'blur');
     expect(held.pointerHeld()).toBe(false);
+  });
+
+  it('ignores the blur of an element, which the capture phase also sees', () => {
+    fire(win, 'pointerdown', 'touch');
+    fire(win, 'blur', undefined, {});
+    expect(held.pointerHeld()).toBe(true);
+  });
+
+  it('keeps a pending afterRelease waiting through an element blur', () => {
+    const fn = vi.fn();
+    fire(win, 'pointerdown', 'touch');
+    held.afterRelease(fn, 120);
+    fire(win, 'blur', undefined, {});
+    vi.advanceTimersByTime(500);
+    expect(fn).not.toHaveBeenCalled();
+    fire(win, 'pointerup', 'touch');
+    vi.advanceTimersByTime(120);
+    expect(fn).toHaveBeenCalledOnce();
   });
 
   it('keeps a held finger when a context menu opens, as an Android long-press does', () => {

@@ -10,7 +10,8 @@ const ENDS = ['pointerup', 'pointercancel', 'blur'] as const;
 /**
  * How many fingers or pens are down right now, from capture-phase listeners. A mouse is not counted:
  * it cannot rest on the screen the way a long-press finger does, and a Mac right-click gives no
- * pointerup, which would leave the count stuck. A window `blur` zeroes it, as a press can end while
+ * pointerup, which would leave the count stuck. A blur of the window itself (not of an element: capture
+ * also sees those, and a menu taking focus is one) zeroes it, as a press can end while
  * the window is not looking. `contextmenu` is deliberately not a reset: a long-press on Android
  * fires it while the finger is still down.
  */
@@ -30,8 +31,8 @@ if (typeof window !== 'undefined') {
   };
   add('pointerup', up);
   add('pointercancel', up);
-  add('blur', () => {
-    down = 0;
+  add('blur', (e) => {
+    if (e.target === window) down = 0;
   });
 }
 
