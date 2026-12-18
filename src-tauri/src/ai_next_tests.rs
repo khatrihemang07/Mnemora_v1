@@ -1170,3 +1170,30 @@ fn a_reply_entry_is_marked_as_from_next_and_a_claim_to_be_the_ai_is_not_believed
     let claim = entry("Not the AI", "ai:run/c/q");
     assert_eq!(source_of(&app, "journal_entry", &claim), None);
 }
+
+#[test]
+fn a_sourceless_line_cut_at_a_space_keeps_a_key_without_a_trailing_space_and_reads_back_as_replied()
+{
+    let app = TestApp::new();
+    // 119 letters, a space, then more: the 120-character cut ends on the space.
+    let line = format!("{} and then some more words", "a".repeat(119));
+    keep(
+        &app,
+        DAY,
+        10,
+        vec![item(NextKind::Wellbeing, &line, None, None)],
+    );
+    let key = key_of(&app, DAY, &line);
+    assert_eq!(key, key.trim(), "the key must not end in a space");
+
+    // The real command, with the key as the screen has it, stores the handling under that key.
+    let entry = seed_entry(&app, TODAY, "My reply");
+    let acted = act(&app, &key, json!({ "kind": "reply", "entry_id": entry })).unwrap();
+    assert_eq!(acted["handled"]["action"], "reply");
+    // Both reads put it on the item: the Reflection and the Next list.
+    let handled = &get(&app, "day", DAY)["next"][0]["handled"];
+    assert_eq!(handled["action"], "reply");
+    assert_eq!(handled["targets"][0]["id"], entry);
+    let shown = next_lines(&app, "2026-10-25");
+    assert_eq!(shown["items"][0]["handled"]["action"], "reply");
+}

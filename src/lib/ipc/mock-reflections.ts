@@ -122,7 +122,8 @@ const keyOf = (item: NextItem) => {
     .toLowerCase()
     .split(/[^\p{L}\p{N}]+/u)
     .filter((word) => word !== '');
-  return `${item.kind}:~${Array.from(words.join(' ')).slice(0, KEY_LINE_CHARS).join('')}`;
+  // The cut can end on a space; Rust trims it, as `act` and `undo` trim the key they get.
+  return `${item.kind}:~${Array.from(words.join(' ')).slice(0, KEY_LINE_CHARS).join('').trimEnd()}`;
 };
 
 /**

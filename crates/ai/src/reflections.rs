@@ -31,6 +31,12 @@ pub fn reflection_id(kind: ReflectionKind, start_date: &str) -> String {
     format!("reflection:{}:{start_date}", kind.as_str())
 }
 
+/// A key as it is stored and looked up: without the spaces a caller may have around it. `next_key`
+/// makes keys that already are, so every command that takes one meets the same row.
+pub fn normalise_key(key: &str) -> &str {
+    key.trim()
+}
+
 /// What a dismissal of a Next item is keyed by. An item about an Entry or Task is its kind and that
 /// id; any other is its kind and its line in lower case with only letters and digits, so a Reflection
 /// made again that words it the same way meets the same dismissal.
@@ -49,7 +55,8 @@ pub fn next_key(item: &NextItem) -> String {
         .chars()
         .take(KEY_LINE_CHARS)
         .collect();
-    format!("{kind}:~{line}")
+    // The cut can end on a space; `act` and `undo` trim the key they get, so it never has one.
+    format!("{kind}:~{}", line.trim_end())
 }
 
 /// The id a dismissal of `key` has in the change log: derived, so two devices that dismiss the same
@@ -164,7 +171,7 @@ pub fn latest_day_before(conn: &rusqlite::Connection, date: &str) -> AppResult<O
 
 /// Dismisses a Next item by its key, on the day `today`. Dismissing again moves the day.
 pub fn dismiss(conn: &rusqlite::Connection, key: &str, today: &str, now: i64) -> AppResult<()> {
-    let key = key.trim();
+    let key = normalise_key(key);
     if key.is_empty() || key.chars().count() > NEXT_LINE_CHARS + 40 || !is_day(today) {
         return Err(AiError::Validation("There is nothing to dismiss.").into());
     }
@@ -174,7 +181,7 @@ pub fn dismiss(conn: &rusqlite::Connection, key: &str, today: &str, now: i64) ->
 /// Takes a dismissal or a handling back, so the item shows again. A key never dismissed or
 /// handled is not found.
 pub fn undismiss(conn: &rusqlite::Connection, key: &str, now: i64) -> AppResult<()> {
-    let id = dismissal_id(key.trim());
+    let id = dismissal_id(normalise_key(key));
     match store::dismissal(conn, &id)? {
         Some(d) if !d.taken_back => store::take_back(conn, &id, now),
         _ => Err(AiError::NotFound.into()),
@@ -190,7 +197,7 @@ pub fn handle(
     did: Did<'_>,
     now: i64,
 ) -> AppResult<()> {
-    let key = key.trim();
+    let key = normalise_key(key);
     let fine = |t: &str| !t.trim().is_empty() && t.chars().count() <= 200;
     if key.is_empty()
         || key.chars().count() > NEXT_LINE_CHARS + 40
@@ -211,7 +218,7 @@ pub fn handle(
 /// What was done with the item `key` and still stands, when something was.
 pub fn handled_of(conn: &rusqlite::Connection, key: &str) -> AppResult<Option<Handled>> {
     Ok(store::standing(conn)?
-        .remove(&dismissal_id(key.trim()))
+        .remove(&dismissal_id(normalise_key(key)))
         .and_then(|s| s.handled))
 }
 
@@ -311,4 +318,48 @@ pub fn latest_next(conn: &rusqlite::Connection, today: &str) -> AppResult<Option
         date: day.start_date,
         reflection_id: day.id,
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn item(line: &str) -> NextItem {
+        NextItem {
+            key: String::new(),
+            kind: NextKind::Wellbeing,
+            line: line.to_owned(),
+            source_id: None,
+            source_module: None,
+            since: None,
+            proposal: None,
+            handled: None,
+        }
+    }
+
+    #[test]
+    fn a_line_cut_at_a_space_gives_a_key_that_is_already_normalised() {
+        let line = format!(
+            "{} and then some more words",
+            "a".repeat(KEY_LINE_CHARS - 1)
+        );
+        let key = next_key(&item(&line));
+        assert!(!key.ends_with(' '));
+        assert_eq!(normalise_key(&key), key);
+        assert_eq!(
+            key,
+            format!("wellbeing:~{}", "a".repeat(KEY_LINE_CHARS - 1))
+        );
+    }
+
+    #[test]
+    fn normalising_drops_the_spaces_around_a_key() {
+        assert_eq!(
+            normalise_key(
+                "  due:~a b 
+"
+            ),
+            "due:~a b"
+        );
+    }
 }

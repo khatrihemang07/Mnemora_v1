@@ -16,6 +16,13 @@
       "key": "question:~what would make the mornings easier"
     },
     {
+      "name": "a cut at a space never leaves a trailing space (the key is what act stores, trimmed)",
+      "kind": "wellbeing",
+      "line": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa and then some more words",
+      "source_id": null,
+      "key": "wellbeing:~aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
       "name": "punctuation and case do not change it",
       "kind": "question",
       "line": "what would make the mornings easier",
