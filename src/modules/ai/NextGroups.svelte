@@ -21,7 +21,7 @@
 <div class="flex flex-col gap-3">
   {#each groups as group (group.kind)}
     <section aria-label={group.label}>
-      <h3 class="mb-0.5 text-2xs font-semibold tracking-[0.08em] text-faint uppercase">{group.label}</h3>
+      <h3 tabindex="-1" class="mb-0.5 outline-none text-2xs font-semibold tracking-[0.08em] text-faint uppercase">{group.label}</h3>
       <div class="flex flex-col">
         {#each group.items as item (item.key ?? item.line)}
           <NextRow

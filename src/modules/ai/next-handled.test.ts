@@ -175,22 +175,22 @@ describe('row and menu actions', () => {
   const canDismiss = { canDismiss: true };
   const both = { canDismiss: true, hasOpen: true };
 
-  it('lists a Task item as Reply, Done, Reschedule, Won\u2019t do, Ask AI, Dismiss', () => {
+  it('lists a Task item as Reply, Ask AI, Done, Reschedule, Won\u2019t do, Dismiss', () => {
     expect(rowActions(item(task), canDismiss)).toEqual([
       'reply',
+      'ask',
       'done',
       'reschedule',
       'wont_do',
-      'ask',
       'dismiss',
     ]);
   });
-  it('lists an intention as Reply, Make it a Task, Already done, Ask AI, Dismiss', () => {
+  it('lists an intention as Reply, Ask AI, Make it a Task, Already done, Dismiss', () => {
     expect(rowActions(item({ kind: 'intention' }), canDismiss)).toEqual([
       'reply',
+      'ask',
       'make_task',
       'already_done',
-      'ask',
       'dismiss',
     ]);
   });

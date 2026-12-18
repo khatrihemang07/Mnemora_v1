@@ -81,6 +81,23 @@
     return found?.isConnected ? found : null;
   }
 
+  /**
+   * Dismissing removes the row, and the button that was used with it: move focus to the next row's
+   * first action (else the one before, else the group's heading) first, so it never falls to the page.
+   */
+  function dismiss() {
+    const active = document.activeElement;
+    if (row && (!active || active === document.body || row.contains(active))) {
+      const box = row.parentElement;
+      const near = box?.nextElementSibling ?? box?.previousElementSibling;
+      const target =
+        near?.querySelector<HTMLElement>('[data-action], [data-line]') ??
+        row.closest('section')?.querySelector<HTMLElement>('h3');
+      target?.focus();
+    }
+    ondismiss?.();
+  }
+
   const hooks = {
     open: () => onopen?.(),
     reply: () => (composing = { mode: 'reply', initial: '' }),
@@ -93,7 +110,7 @@
   const items = $derived(context ? actionItems(item, context, hooks) : null);
   const inRow = $derived(showsActions ? rowActions(item, { canDismiss: !!ondismiss }) : []);
   const menu = $derived.by((): MenuItem[] =>
-    items && showsActions ? menuItems(item, items, ondismiss, !!onopen) : [],
+    items && showsActions ? menuItems(item, items, ondismiss ? dismiss : undefined, !!onopen) : [],
   );
 
   function openMenu(at: MenuAnchor) {
@@ -151,7 +168,9 @@
     if (before === null || before === now) return; // first draw, or nothing changed
     void tick().then(() => {
       const active = document.activeElement;
-      if (active && active !== document.body && active.isConnected) return; // focus is somewhere live
+      // A field that is about to close (the Reply box, or its Sheet on a phone) is not a place to stay.
+      const closing = active?.closest('[data-compose], [role="dialog"]');
+      if (active && active !== document.body && active.isConnected && !closing) return;
       (now ? (buttonOf('[data-undo]') ?? buttonOf('[data-open]')) : replyButton())?.focus();
     });
   });
@@ -204,7 +223,7 @@
   }
 
   function up() {
-    if (start && axis === 'x' && dismissOnRelease(offset)) ondismiss?.();
+    if (start && axis === 'x' && dismissOnRelease(offset)) dismiss();
     cancel();
   }
 
@@ -224,9 +243,9 @@
     label="Dismiss: {item.line}"
     tip="Dismiss"
     size="sm"
-    variant="quiet"
-    class="phone:size-11"
-    onclick={ondismiss}
+    variant="ghost"
+    class="phone:relative phone:before:absolute phone:before:-inset-x-1 phone:before:-inset-y-2 phone:before:content-['']"
+    onclick={dismiss}
   />
 {/snippet}
 
@@ -270,7 +289,7 @@
         {item.line}
       </p>
     {/if}
-    {#if ondismiss && !showsActions}
+    {#if ondismiss && !showsActions && !handled}
       <span
         class="shrink-0 transition-opacity duration-(--dur) ease-out {viewport.isPhone
           ? 'sr-only'

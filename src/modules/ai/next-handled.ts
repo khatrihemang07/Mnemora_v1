@@ -94,8 +94,8 @@ export type NextAction =
   | 'dismiss';
 
 /**
- * The always-visible actions under an unhandled item, in order: Reply, the kind's own, Ask AI, then
- * Dismiss. A "Write about" Proposal already opens Reply pre-filled, so it stands in for Reply.
+ * The always-visible actions under an unhandled item, in order: Reply, Ask AI (the two with words),
+ * then the kind's own (icons only) and Dismiss. A "Write about" Proposal already opens Reply pre-filled, so it stands in for Reply.
  */
 export function rowActions(
   item: Pick<NextItem, 'kind' | 'source_module' | 'source_id' | 'proposal'>,
@@ -103,8 +103,8 @@ export function rowActions(
 ): NextAction[] {
   return [
     ...(item.proposal?.kind === 'journal_prompt' ? [] : (['reply'] as const)),
-    ...fixedActions(item),
     'ask',
+    ...fixedActions(item),
     ...(canDismiss ? (['dismiss'] as const) : []),
   ];
 }
