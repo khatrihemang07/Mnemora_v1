@@ -155,7 +155,7 @@
       const active = document.activeElement;
       const closing = active?.closest('[data-compose], [role="dialog"]');
       if (active && active !== document.body && active.isConnected && !closing) return;
-      (buttonOf('[data-undo]') ?? buttonOf('[data-open]') ?? replyButton())?.focus();
+      (buttonOf('[data-undo]') ?? buttonOf('[data-open]') ?? replyButton())?.focus({ preventScroll: true });
     };
     void tick().then(go);
     setTimeout(go, 60);
@@ -334,7 +334,6 @@
           onsave={save}
           oncancel={() => {
             composing = null;
-            returnFocus(replyButton());
             landFocus();
           }}
         />

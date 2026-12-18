@@ -87,12 +87,19 @@ describe('where a Next item opens', () => {
 });
 
 describe('focusAfterDismiss', () => {
-  it('tries the row after, then the one before', () => {
-    expect(focusAfterDismiss(['a', 'b', 'c'], 'b')).toEqual(['c', 'a']);
-    expect(focusAfterDismiss(['a', 'b', 'c'], 'a')).toEqual(['b']);
+  // Keys in display order across groups: a, b | c | d, e
+  const all = ['a', 'b', 'c', 'd', 'e'];
+  it('tries the row after, then the one before, for a middle item', () => {
+    expect(focusAfterDismiss(all, 'd')).toEqual(['e', 'c']);
   });
-  it('has only the one before for the last row, and none when alone or unknown', () => {
-    expect(focusAfterDismiss(['a', 'b'], 'b')).toEqual(['a']);
+  it('crosses into the next group for the last item of a group', () => {
+    expect(focusAfterDismiss(all, 'b')).toEqual(['c', 'a']);
+    expect(focusAfterDismiss(all, 'c')).toEqual(['d', 'b']);
+  });
+  it('has only the one before for the last item overall', () => {
+    expect(focusAfterDismiss(all, 'e')).toEqual(['d']);
+  });
+  it('has none when alone or unknown', () => {
     expect(focusAfterDismiss(['a'], 'a')).toEqual([]);
     expect(focusAfterDismiss(['a'], 'z')).toEqual([]);
   });
