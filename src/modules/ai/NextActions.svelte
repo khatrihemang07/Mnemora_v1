@@ -38,11 +38,13 @@
 </script>
 
 <!--
-  Every item is 28px tall and sits 1 (4px) apart; a phone makes the hit area 44px tall (and a
-  little wider) with a pseudo-element, so the row stays as tight as on a desktop. Each ghost item
-  insets its glyph 6px (px-1.5; an icon-only one is 28px wide round a 16px icon), so the line is
-  pulled left by 6px and every wrapped line starts its first glyph on the item's text edge; the
-  chip, a bordered box, is pushed back in so its edge lines up with the text instead.
+  Every item is 28px tall and 4px apart; a phone makes the hit area 44px tall (and a little wider)
+  with a pseudo-element, so the row stays as tight as on a desktop. Each ghost item insets its
+  glyph 6px (px-1.5; an icon-only one is 28px wide round a 16px icon), so the line is pulled left
+  by 6px and every wrapped line starts its first glyph on the item's text edge; the chip, a
+  bordered box, is pushed back in so its edge lines up with the text instead. On a desktop the
+  chip shares the line with the actions (`contents` lets them flow beside it); on a phone the chip
+  has its line and the actions one line under it, which a Task's actions fit in 390px.
 -->
 <div data-actions class="mt-1 -ml-1.5 flex min-w-0 flex-wrap items-center gap-1">
   {#if proposal}
@@ -52,41 +54,43 @@
       disabled={applying}
       data-action="proposal"
       data-reply-target={proposal.kind === 'journal_prompt' ? '' : undefined}
-      class="ml-1.5 max-w-full text-hue-ai! {HIT}"
+      class="ml-1.5 max-w-full text-hue-ai! phone:relative phone:before:absolute phone:before:-inset-x-1 phone:before:-inset-y-1 phone:before:content-['']"
       onclick={onproposal}
     >
       <span class="truncate">{'\u2726 ' + proposalLabel(proposal, today)}</span>
     </Button>
   {/if}
-  {#each actions as action (action)}
-    {#if action === 'dismiss'}
-      {@render dismiss?.()}
-    {:else}
-      {@const entry = actionItems[action]}
-      {#if WORDS.has(action)}
-        <Button
-          size="sm"
-          variant="ghost"
-          data-action={action}
-          data-reply-target={action === 'reply' ? '' : undefined}
-          aria-label="{entry.label}: {item.line}"
-          class="px-1.5 text-muted! font-medium hover:text-ink! {HIT}"
-          onclick={entry.onselect}
-        >
-          {#if entry.icon}<entry.icon class="size-4 shrink-0" />{/if}
-          <span>{entry.label}</span>
-        </Button>
-      {:else if entry.icon}
-        <IconButton
-          icon={entry.icon}
-          label="{entry.label}: {item.line}"
-          tip={entry.label}
-          size="sm"
-          data-action={action}
-          class={HIT}
-          onclick={entry.onselect}
-        />
+  <div class="contents phone:flex phone:basis-full phone:items-center phone:gap-1">
+    {#each actions as action (action)}
+      {#if action === 'dismiss'}
+        {@render dismiss?.()}
+      {:else}
+        {@const entry = actionItems[action]}
+        {#if WORDS.has(action)}
+          <Button
+            size="sm"
+            variant="ghost"
+            data-action={action}
+            data-reply-target={action === 'reply' ? '' : undefined}
+            aria-label="{entry.label}: {item.line}"
+            class="px-1.5! text-muted! font-medium hover:text-ink! {HIT}"
+            onclick={entry.onselect}
+          >
+            {#if entry.icon}<entry.icon class="size-4 shrink-0" />{/if}
+            <span>{entry.label}</span>
+          </Button>
+        {:else if entry.icon}
+          <IconButton
+            icon={entry.icon}
+            label="{entry.label}: {item.line}"
+            tip={entry.label}
+            size="sm"
+            data-action={action}
+            class={HIT}
+            onclick={entry.onselect}
+          />
+        {/if}
       {/if}
-    {/if}
-  {/each}
+    {/each}
+  </div>
 </div>

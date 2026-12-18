@@ -65,3 +65,10 @@ export function nextLink(item: NextItem, entryDate: string | null): string | nul
   }
   return null;
 }
+
+/** The keys to try for focus once the item `key` is dismissed: the row after it, then the one before. */
+export function focusAfterDismiss(keys: readonly string[], key: string): string[] {
+  const at = keys.indexOf(key);
+  if (at < 0) return [];
+  return [keys[at + 1], keys[at - 1]].filter((k): k is string => !!k);
+}

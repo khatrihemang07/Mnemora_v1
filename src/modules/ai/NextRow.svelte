@@ -81,23 +81,6 @@
     return found?.isConnected ? found : null;
   }
 
-  /**
-   * Dismissing removes the row, and the button that was used with it: move focus to the next row's
-   * first action (else the one before, else the group's heading) first, so it never falls to the page.
-   */
-  function dismiss() {
-    const active = document.activeElement;
-    if (row && (!active || active === document.body || row.contains(active))) {
-      const box = row.parentElement;
-      const near = box?.nextElementSibling ?? box?.previousElementSibling;
-      const target =
-        near?.querySelector<HTMLElement>('[data-action], [data-line]') ??
-        row.closest('section')?.querySelector<HTMLElement>('h3');
-      target?.focus();
-    }
-    ondismiss?.();
-  }
-
   const hooks = {
     open: () => onopen?.(),
     reply: () => (composing = { mode: 'reply', initial: '' }),
@@ -110,7 +93,7 @@
   const items = $derived(context ? actionItems(item, context, hooks) : null);
   const inRow = $derived(showsActions ? rowActions(item, { canDismiss: !!ondismiss }) : []);
   const menu = $derived.by((): MenuItem[] =>
-    items && showsActions ? menuItems(item, items, ondismiss ? dismiss : undefined, !!onopen) : [],
+    items && showsActions ? menuItems(item, items, ondismiss, !!onopen) : [],
   );
 
   function openMenu(at: MenuAnchor) {
@@ -154,25 +137,37 @@
       composing.mode === 'reply'
         ? await saveReply(item, context, text)
         : await makeTaskFromTitle(item, context, text.replace(/\s+/g, ' ').trim());
-    if (done) composing = null;
+    if (done) {
+      composing = null;
+      landFocus();
+    }
     return done;
   }
 
-  // Handling an item removes the button that was pressed: focus follows to what replaced it (the
-  // handled line's Undo, or the Reply button again after an Undo), never falls to the page.
+  /**
+   * Handling an item removes the button that was pressed, and a closing Reply box (a Sheet on a
+   * phone, which holds focus until it has gone) takes the field's focus with it: land focus on the
+   * handled line's Undo (or Open), or the Reply button again after an Undo. Tried again as the
+   * Sheet lets go, and only while focus has nowhere live to be.
+   */
+  function landFocus() {
+    const go = () => {
+      const active = document.activeElement;
+      const closing = active?.closest('[data-compose], [role="dialog"]');
+      if (active && active !== document.body && active.isConnected && !closing) return;
+      (buttonOf('[data-undo]') ?? buttonOf('[data-open]') ?? replyButton())?.focus();
+    };
+    void tick().then(go);
+    setTimeout(go, 60);
+    setTimeout(go, 400);
+  }
+
   let wasHandled: boolean | null = null;
   $effect(() => {
     const now = !!handled;
     const before = wasHandled;
     wasHandled = now;
-    if (before === null || before === now) return; // first draw, or nothing changed
-    void tick().then(() => {
-      const active = document.activeElement;
-      // A field that is about to close (the Reply box, or its Sheet on a phone) is not a place to stay.
-      const closing = active?.closest('[data-compose], [role="dialog"]');
-      if (active && active !== document.body && active.isConnected && !closing) return;
-      (now ? (buttonOf('[data-undo]') ?? buttonOf('[data-open]')) : replyButton())?.focus();
-    });
+    if (before !== null && before !== now) landFocus();
   });
 
   /** The row's sideways offset while a finger drags it, and the finger's start. */
@@ -223,7 +218,7 @@
   }
 
   function up() {
-    if (start && axis === 'x' && dismissOnRelease(offset)) dismiss();
+    if (start && axis === 'x' && dismissOnRelease(offset)) ondismiss?.();
     cancel();
   }
 
@@ -245,7 +240,7 @@
     size="sm"
     variant="ghost"
     class="phone:relative phone:before:absolute phone:before:-inset-x-1 phone:before:-inset-y-2 phone:before:content-['']"
-    onclick={dismiss}
+    onclick={ondismiss}
   />
 {/snippet}
 
@@ -253,6 +248,7 @@
   <div
     bind:this={row}
     role="presentation"
+    data-next-key={item.key}
     data-no-pager={ondismiss ? '' : undefined}
     class="flex flex-col rounded-md px-2.5 py-2 phone:py-2.5 {ondismiss ? 'phone:touch-pan-y' : ''}
       {dragging ? '' : 'transition-transform duration-(--dur) ease-out'}"
@@ -312,20 +308,20 @@
       />
     {/if}
     {#if handled && context}
-      <p class="relative mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-muted" role="status">
+      <p class="relative mt-1 flex min-h-7 flex-wrap items-center gap-x-1.5 text-xs text-muted" role="status">
         <span>✓ {handledLine(handled)}</span>
         {#if handledOpens(handled)}
           <span aria-hidden="true">·</span>
           <TextLink
             data-open
-            class="font-semibold underline underline-offset-2 phone:inline-flex phone:min-h-11 phone:min-w-11 phone:items-center phone:justify-center phone:px-1"
+            class="font-semibold underline underline-offset-2 phone:relative phone:before:absolute phone:before:-inset-2 phone:before:content-['']"
             onclick={() => openHandled(handled)}>Open</TextLink
           >
         {/if}
         <span aria-hidden="true">·</span>
         <TextLink
           data-undo
-          class="font-semibold underline underline-offset-2 phone:inline-flex phone:min-h-11 phone:min-w-11 phone:items-center phone:justify-center phone:px-1"
+          class="font-semibold underline underline-offset-2 phone:relative phone:before:absolute phone:before:-inset-2 phone:before:content-['']"
           onclick={() => void undoHandled(item, context)}>Undo</TextLink
         >
       </p>
@@ -339,6 +335,7 @@
           oncancel={() => {
             composing = null;
             returnFocus(replyButton());
+            landFocus();
           }}
         />
       </div>
