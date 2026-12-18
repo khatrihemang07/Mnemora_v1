@@ -7,54 +7,40 @@
   action is visible, never behind hover: one wrapping line under the item with its Proposal chip
   first (a small accent button), then quiet muted icon-and-word buttons (Reply, the kind's own,
   Ask AI; `rowActions` orders them) and a quiet × to dismiss last. A right-click (desktop) or a
-  long-press (phone) opens the same actions as a menu, with Open first. A handled item is faint
+  long-press (phone) opens the same actions as a menu, with Open first (neither starts inside the
+  Reply box or over selected text). A handled item is faint
   and says what was done, with Open and Undo, and shows no actions. Reply opens a small box under
   the row; Make it a Task opens the Quick add box (a small box here when Todo has none).
 -->
 <script lang="ts">
-  import Check from '~icons/lucide/check';
-  import CalendarClock from '~icons/lucide/calendar-clock';
-  import CircleSlash from '~icons/lucide/circle-slash';
-  import ArrowUpRight from '~icons/lucide/arrow-up-right';
-  import ListPlus from '~icons/lucide/list-plus';
-  import Reply from '~icons/lucide/reply';
-  import Sparkles from '~icons/lucide/sparkles';
+  import { tick } from 'svelte';
   import X from '~icons/lucide/x';
   import type { NextItem } from '../../lib/ipc/bindings';
-  import Button from '../../lib/ui/Button.svelte';
-  import type { MenuAnchor, MenuItem } from '../../lib/ui/Menu.svelte';
   import { LongPress } from '../../lib/long-press';
   import { claimGesture } from '../../lib/pager-guard';
   import { lockAxis } from '../../lib/swipe';
   import IconButton from '../../lib/ui/IconButton.svelte';
   import ListRow from '../../lib/ui/ListRow.svelte';
+  import type { MenuAnchor, MenuItem } from '../../lib/ui/Menu.svelte';
   import TextLink from '../../lib/ui/TextLink.svelte';
   import { viewport } from '../../lib/viewport.svelte';
+  import { keepsNativeMenu } from '../../shell/context-menu';
   import ActionMenu from './ActionMenu.svelte';
   import { returnFocus } from './focus';
+  import { actionItems, menuItems } from './next-action-items';
   import {
-    alreadyDone,
     applyProposal,
-    askAI,
     changeTask,
-    makeTask,
     makeTaskFromTitle,
     openHandled,
     saveReply,
     undoHandled,
   } from './next-actions';
-  import {
-    fixedActions,
-    handledLine,
-    handledOpens,
-    menuActions,
-    type NextAction,
-    type NextContext,
-    proposalLabel,
-    rowActions,
-  } from './next-handled';
-  import { handledOverlay } from './next-overlay.svelte';
+  import NextActions from './NextActions.svelte';
   import NextCompose from './NextCompose.svelte';
+  import { handledLine, handledOpens, type NextContext, rowActions } from './next-handled';
+  import { startsGesture } from './next-gesture';
+  import { handledOverlay } from './next-overlay.svelte';
   import NextReschedule from './NextReschedule.svelte';
   import { dismissOnRelease, swipeOffset } from './swipe-dismiss';
 
@@ -72,8 +58,10 @@
 
   const handled = $derived(handledOverlay.of(item));
   const proposal = $derived(handled || !context ? null : (item.proposal ?? null));
-  const actionable = $derived(context !== null && !!item.key);
+  /** Whether the action line (and the menu) is there: an unhandled item in a Reflection or So far. */
+  const showsActions = $derived(context !== null && !!item.key && !handled);
 
+  let row = $state<HTMLElement | null>(null);
   let menuOpen = $state(false);
   let menuAnchor = $state.raw<MenuAnchor | null>(null);
   let pickerOpen = $state(false);
@@ -81,67 +69,44 @@
   let composing = $state<{ mode: 'reply' | 'task'; initial: string } | null>(null);
   let applying = $state(false);
 
-  const canDismiss = $derived(!!ondismiss);
-  const room = $derived({ canDismiss, hasOpen: !!onopen });
-  const quiet = $derived(actionable && !handled && !!context);
-  const inRow = $derived(quiet ? rowActions(item, room) : []);
+  const buttonOf = (selector: string): HTMLElement | null =>
+    row?.querySelector<HTMLElement>(selector) ?? null;
 
-  /** An action's button in the row, if it has one: where focus and the picker go back to or hang off. */
-  const buttonOf = (action: NextAction | 'proposal'): HTMLElement | null =>
-    row?.querySelector<HTMLElement>(`[data-action="${action}"]`) ?? null;
+  /**
+   * Where focus returns after the Reply box or the menu closes: the Reply button (the chip when a
+   * "Write about" Proposal stands in for it), else the line. Looked up when asked, never kept.
+   */
+  function replyButton(): HTMLElement | null {
+    const found = buttonOf('[data-reply-target]') ?? buttonOf('[data-line]');
+    return found?.isConnected ? found : null;
+  }
 
-  const reply = () => (composing = { mode: 'reply', initial: '' });
-  const reschedule = () => {
-    pickerAnchor = buttonOf('reschedule') ?? row;
-    pickerOpen = true;
+  const hooks = {
+    open: () => onopen?.(),
+    reply: () => (composing = { mode: 'reply', initial: '' }),
+    reschedule: () => {
+      pickerAnchor = buttonOf('[data-action="reschedule"]') ?? row;
+      pickerOpen = true;
+    },
+    taskBox: () => (composing = { mode: 'task', initial: item.line }),
   };
-
-  /** What each action reads as and does, shared by the row's buttons and the menu. */
-  const own = $derived.by((): Record<Exclude<NextAction, 'dismiss'>, MenuItem> | null => {
-    if (!context) return null;
-    const ctx = context;
-    return {
-      open: { label: 'Open', icon: ArrowUpRight, onselect: () => onopen?.() },
-      reply: { label: 'Reply', icon: Reply, onselect: reply },
-      make_task: {
-        label: 'Make it a Task',
-        icon: ListPlus,
-        // The real Quick add box; the small one here is only for when Todo has none.
-        onselect: () => {
-          if (!makeTask(item, ctx)) composing = { mode: 'task', initial: item.line };
-        },
-      },
-      already_done: { label: 'Already done', icon: Check, onselect: () => void alreadyDone(item, ctx) },
-      done: { label: 'Done', icon: Check, onselect: () => void changeTask(item, ctx, { kind: 'done' }) },
-      reschedule: { label: 'Reschedule', icon: CalendarClock, onselect: reschedule },
-      wont_do: {
-        label: 'Won\u2019t do',
-        icon: CircleSlash,
-        onselect: () => void changeTask(item, ctx, { kind: 'wont_do' }),
-      },
-      ask: { label: 'Ask AI', icon: Sparkles, onselect: () => void askAI(item, ctx) },
-    };
-  });
-
-  const menu = $derived.by((): MenuItem[] => {
-    const defs = own;
-    if (!defs || !quiet) return [];
-    return menuActions(item, room).flatMap((action): MenuItem[] => {
-      if (action === 'dismiss')
-        return ondismiss ? [{ label: 'Dismiss', icon: X, separatorBefore: true, onselect: ondismiss }] : [];
-      return [defs[action]];
-    });
-  });
+  const items = $derived(context ? actionItems(item, context, hooks) : null);
+  const inRow = $derived(showsActions ? rowActions(item, { canDismiss: !!ondismiss }) : []);
+  const menu = $derived.by((): MenuItem[] =>
+    items && showsActions ? menuItems(item, items, ondismiss, !!onopen) : [],
+  );
 
   function openMenu(at: MenuAnchor) {
-    if (menuOpen || !quiet) return;
+    if (menuOpen || !showsActions) return;
     menuAnchor = at;
     menuOpen = true;
   }
 
   /** Right-click on desktop, and the long-press Android turns into a context menu. */
   function oncontextmenu(e: MouseEvent) {
-    if (!quiet) return;
+    if (!showsActions) return;
+    // A field or selected text keeps the webview's own menu (Cut, Copy, Paste, spelling).
+    if (keepsNativeMenu(e.target, window.getSelection()?.toString() ?? '')) return;
     // Taken here, so the global guard (which only hides the webview's own menu) leaves it.
     e.preventDefault();
     openMenu(e.clientX === 0 && e.clientY === 0 && row ? row : { x: e.clientX, y: e.clientY });
@@ -176,7 +141,21 @@
     return done;
   }
 
-  let row = $state<HTMLElement | null>(null);
+  // Handling an item removes the button that was pressed: focus follows to what replaced it (the
+  // handled line's Undo, or the Reply button again after an Undo), never falls to the page.
+  let wasHandled: boolean | null = null;
+  $effect(() => {
+    const now = !!handled;
+    const before = wasHandled;
+    wasHandled = now;
+    if (before === null || before === now) return; // first draw, or nothing changed
+    void tick().then(() => {
+      const active = document.activeElement;
+      if (active && active !== document.body && active.isConnected) return; // focus is somewhere live
+      (now ? (buttonOf('[data-undo]') ?? buttonOf('[data-open]')) : replyButton())?.focus();
+    });
+  });
+
   /** The row's sideways offset while a finger drags it, and the finger's start. */
   let offset = $state(0);
   let dragging = $state(false);
@@ -184,20 +163,31 @@
   let axis: 'x' | 'y' | null = null;
   /** A swipe was made: the click that follows the lift is not a tap. */
   let swiped = false;
+  let settleTimer: ReturnType<typeof setTimeout> | undefined;
 
   const touchLike = (e: PointerEvent) => e.pointerType === 'touch' || e.pointerType === 'pen';
 
-  function down(e: PointerEvent) {
-    if (!ondismiss || !touchLike(e)) return;
-    start = { x: e.clientX, y: e.clientY };
-    axis = null;
+  /** Forgets that a swipe or long-press just ended, so no later tap is taken for its lift. */
+  function forgetGesture() {
+    clearTimeout(settleTimer);
     swiped = false;
+    press.consume();
   }
 
-  function pressDown(e: PointerEvent) {
-    // The action buttons keep their own tap; the line and the row's blank space are held.
-    if (!quiet || !touchLike(e) || (e.target as Element).closest('[data-actions]')) return;
-    press.start(e.clientX, e.clientY);
+  /** The click that ends a gesture comes at once or not at all; whatever is left is dropped. */
+  const settle = () => {
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(forgetGesture, 400);
+  };
+
+  function down(e: PointerEvent) {
+    forgetGesture(); // every touch, whatever it lands on, starts clean
+    start = null;
+    axis = null;
+    if (!touchLike(e)) return;
+    const selected = window.getSelection()?.toString() ?? '';
+    if (ondismiss && startsGesture(e.target, 'swipe')) start = { x: e.clientX, y: e.clientY };
+    if (showsActions && startsGesture(e.target, 'press', selected)) press.start(e.clientX, e.clientY);
   }
 
   function move(e: PointerEvent) {
@@ -214,7 +204,6 @@
   }
 
   function up() {
-    press.cancel();
     if (start && axis === 'x' && dismissOnRelease(offset)) ondismiss?.();
     cancel();
   }
@@ -225,8 +214,21 @@
     axis = null;
     dragging = false;
     offset = 0;
+    if (swiped || press.fired) settle();
   }
 </script>
+
+{#snippet dismissButton()}
+  <IconButton
+    icon={X}
+    label="Dismiss: {item.line}"
+    tip="Dismiss"
+    size="sm"
+    variant="quiet"
+    class="phone:size-11"
+    onclick={ondismiss}
+  />
+{/snippet}
 
 <ListRow padded={false} interactive={false} class="group overflow-x-clip">
   <div
@@ -238,18 +240,14 @@
     style:transform={offset === 0 ? undefined : `translateX(${offset}px)`}
     style:opacity={offset === 0 ? undefined : String(1 - Math.abs(offset) / 400)}
     {oncontextmenu}
-    onpointerdown={(e) => {
-      down(e);
-      pressDown(e);
-    }}
+    onpointerdown={down}
     onpointermove={move}
     onpointerup={up}
     onpointercancel={cancel}
     onclickcapture={(e) => {
       // The lift after a long-press or a swipe is not a tap.
-      if (!swiped && !press.fired) return;
-      swiped = false;
-      press.fired = false;
+      if (!swiped && !press.consume()) return;
+      forgetGesture();
       e.stopPropagation();
       e.preventDefault();
     }}
@@ -258,7 +256,8 @@
     {#if onopen}
       <TextLink
         data-user-text
-        class="min-w-0 flex-1 font-content leading-[1.45] [overflow-wrap:anywhere] phone:relative phone:before:absolute phone:before:inset-x-0 phone:before:-inset-y-3 phone:before:content-[''] {handled ? 'opacity-60' : ''}"
+        data-line
+        class="min-w-0 flex-1 phone:select-none phone:[-webkit-touch-callout:none] font-content leading-[1.45] [overflow-wrap:anywhere] phone:relative phone:before:absolute phone:before:inset-x-0 phone:before:-inset-y-3 phone:before:content-[''] {handled ? 'opacity-60' : ''}"
         onclick={onopen}
       >
         {item.line}
@@ -266,67 +265,32 @@
     {:else}
       <p
         data-user-text
-        class="min-w-0 flex-1 font-content leading-[1.45] [overflow-wrap:anywhere] {handled ? 'text-faint' : 'text-ink'}"
+        class="min-w-0 flex-1 phone:select-none phone:[-webkit-touch-callout:none] font-content leading-[1.45] [overflow-wrap:anywhere] {handled ? 'text-faint' : 'text-ink'}"
       >
         {item.line}
       </p>
     {/if}
-    {#if ondismiss && !quiet}
+    {#if ondismiss && !showsActions}
       <span
         class="shrink-0 transition-opacity duration-(--dur) ease-out {viewport.isPhone
           ? 'sr-only'
           : 'opacity-0 group-focus-within:opacity-100 desktop:group-hover:opacity-100'}"
       >
-        <IconButton icon={X} label="Dismiss: {item.line}" tip="Dismiss" size="sm" variant="quiet" class="phone:size-11" onclick={ondismiss} />
+        {@render dismissButton()}
       </span>
     {/if}
     </div>
-    {#if quiet && own}
-      <div
-        data-actions
-        class="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1 {proposal ? '' : '-ml-2'}"
-      >
-        {#if proposal}
-          <Button
-            size="sm"
-            variant="secondary"
-            disabled={applying}
-            data-action={proposal.kind === 'journal_prompt' ? 'reply' : 'proposal'}
-            class="mr-0.5 max-w-full text-hue-ai! phone:h-11 phone:px-3.5"
-            onclick={() => void tapProposal()}
-          >
-            <span class="truncate">{'\u2726 ' + proposalLabel(proposal, context?.today ?? '')}</span>
-          </Button>
-        {/if}
-        {#each inRow as action (action)}
-          {#if action === 'dismiss'}
-            <span class="ml-auto">
-              <IconButton
-                icon={X}
-                label="Dismiss: {item.line}"
-                tip="Dismiss"
-                size="sm"
-                variant="quiet"
-                class="phone:size-11"
-                onclick={ondismiss}
-              />
-            </span>
-          {:else}
-            {@const def = own[action]}
-            <Button
-              size="sm"
-              variant="ghost"
-              data-action={action}
-              aria-label="{def.label}: {item.line}"
-              class="text-muted! font-medium hover:text-ink! px-2 phone:h-11 phone:px-3"
-              onclick={def.onselect}
-            >
-              {#if def.icon}<def.icon class="size-3.5 shrink-0 phone:size-4" />{/if}
-              <span>{def.label}</span>
-            </Button>
-          {/if}
-        {/each}
-      </div>
+    {#if showsActions && items && context}
+      <NextActions
+        {item}
+        {proposal}
+        today={context.today}
+        {applying}
+        onproposal={() => void tapProposal()}
+        actions={inRow}
+        actionItems={items}
+        dismiss={dismissButton}
+      />
     {/if}
     {#if handled && context}
       <p class="relative mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-muted" role="status">
@@ -334,27 +298,31 @@
         {#if handledOpens(handled)}
           <span aria-hidden="true">·</span>
           <TextLink
+            data-open
             class="font-semibold underline underline-offset-2 phone:inline-flex phone:min-h-11 phone:min-w-11 phone:items-center phone:justify-center phone:px-1"
             onclick={() => openHandled(handled)}>Open</TextLink
           >
         {/if}
         <span aria-hidden="true">·</span>
         <TextLink
+          data-undo
           class="font-semibold underline underline-offset-2 phone:inline-flex phone:min-h-11 phone:min-w-11 phone:items-center phone:justify-center phone:px-1"
           onclick={() => void undoHandled(item, context)}>Undo</TextLink
         >
       </p>
     {/if}
     {#if composing}
-      <NextCompose
-        mode={composing.mode}
-        initial={composing.initial}
-        onsave={save}
-        oncancel={() => {
-          composing = null;
-          returnFocus(buttonOf('reply') ?? buttonOf('proposal'));
-        }}
-      />
+      <div data-compose>
+        <NextCompose
+          mode={composing.mode}
+          initial={composing.initial}
+          onsave={save}
+          oncancel={() => {
+            composing = null;
+            returnFocus(replyButton());
+          }}
+        />
+      </div>
     {/if}
   </div>
   {#if context}
@@ -363,7 +331,7 @@
       anchor={menuAnchor}
       items={menu}
       label="Actions"
-      returnFocus={buttonOf('reply') ?? buttonOf('proposal') ?? row}
+      fallbackFocus={replyButton}
     />
     {#if pickerOpen}
       <NextReschedule

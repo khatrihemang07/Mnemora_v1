@@ -93,20 +93,13 @@ export type NextAction =
   | 'ask'
   | 'dismiss';
 
-interface ActionRoom {
-  /** The row can be dismissed (a past Reflection's cannot). */
-  canDismiss: boolean;
-  /** The item opens something (its Entry or Task). */
-  hasOpen: boolean;
-}
-
 /**
  * The always-visible actions under an unhandled item, in order: Reply, the kind's own, Ask AI, then
  * Dismiss. A "Write about" Proposal already opens Reply pre-filled, so it stands in for Reply.
  */
 export function rowActions(
   item: Pick<NextItem, 'kind' | 'source_module' | 'source_id' | 'proposal'>,
-  { canDismiss }: ActionRoom,
+  { canDismiss }: { canDismiss: boolean },
 ): NextAction[] {
   return [
     ...(item.proposal?.kind === 'journal_prompt' ? [] : (['reply'] as const)),
@@ -119,7 +112,7 @@ export function rowActions(
 /** The right-click and long-press menu: Open first (when it opens something), the kind's own, Reply, Ask AI, Dismiss. */
 export function menuActions(
   item: Pick<NextItem, 'kind' | 'source_module' | 'source_id'>,
-  { canDismiss, hasOpen }: ActionRoom,
+  { canDismiss, hasOpen }: { canDismiss: boolean; hasOpen: boolean },
 ): NextAction[] {
   return [
     ...(hasOpen ? (['open'] as const) : []),

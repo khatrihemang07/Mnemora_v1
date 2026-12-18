@@ -33,6 +33,13 @@ export class LongPress {
     };
   }
 
+  /** Reads and clears `fired`: true once after a long-press, so its lift's click is swallowed once. */
+  consume(): boolean {
+    const was = this.fired;
+    this.fired = false;
+    return was;
+  }
+
   start(x: number, y: number): void {
     this.cancel();
     this.fired = false;

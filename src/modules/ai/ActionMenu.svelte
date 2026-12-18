@@ -8,7 +8,7 @@
   import Menu from '../../lib/ui/Menu.svelte';
   import Sheet from '../../lib/ui/Sheet.svelte';
   import { viewport } from '../../lib/viewport.svelte';
-  import { returnFocus as restore } from './focus';
+  import { returnFocus } from './focus';
 
   interface Props {
     open: boolean;
@@ -18,11 +18,20 @@
     label: string;
     /** Where the desktop menu opens relative to its anchor. */
     side?: 'top' | 'bottom';
-    /** Where focus goes on dismissal when the anchor is a point rather than an element. */
-    returnFocus?: HTMLElement | null;
+    /**
+     * Where focus goes on dismissal when the anchor is a point rather than an element. A getter, so
+     * it is looked up when the menu closes, not when the row was drawn.
+     */
+    fallbackFocus?: () => HTMLElement | null;
   }
 
-  let { open = $bindable(), anchor, items, label, side = 'bottom', returnFocus }: Props = $props();
+  let { open = $bindable(), anchor, items, label, side = 'bottom', fallbackFocus }: Props = $props();
+
+  // The desktop Menu takes an element: look it up as it opens, the latest the row can say before it closes.
+  let fallback = $state<HTMLElement | null>(null);
+  $effect(() => {
+    if (open) fallback = fallbackFocus?.() ?? null;
+  });
 
   function pick(item: MenuItem) {
     open = false;
@@ -31,7 +40,7 @@
 </script>
 
 {#if viewport.isPhone}
-  <Sheet {open} title={label} onclose={() => (open = false)} restoreFocus={() => restore(anchor instanceof HTMLElement ? anchor : returnFocus)}>
+  <Sheet {open} title={label} onclose={() => (open = false)} restoreFocus={() => returnFocus(anchor instanceof HTMLElement ? anchor : fallbackFocus?.())}>
     <div class="flex flex-col gap-0.5 pb-2">
       {#each items as item (item.label)}
         {#if item.separatorBefore}
@@ -50,5 +59,5 @@
     </div>
   </Sheet>
 {:else}
-  <Menu bind:open {anchor} {items} {label} {side} {returnFocus} />
+  <Menu bind:open {anchor} {items} {label} {side} returnFocus={fallback} />
 {/if}

@@ -59,4 +59,13 @@ describe('LongPress', () => {
     lp.start(0, 0);
     expect(lp.fired).toBe(false);
   });
+
+  it('consume reads fired once and clears it', () => {
+    const { lp, fire } = setup();
+    lp.start(1, 1);
+    fire();
+    expect(lp.consume()).toBe(true);
+    expect(lp.fired).toBe(false);
+    expect(lp.consume()).toBe(false);
+  });
 });
