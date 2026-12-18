@@ -1,14 +1,18 @@
-/** Events after which no pointer is held, though the browser may not have said so with a pointerup. */
-const RESET = ['blur', 'contextmenu'] as const;
-/** The options form: it also removes cleanly in test runtimes that mishandle a bare `true`. */
+/**
+ * Capture-phase listener options, so a handler that stops propagation cannot hide a press from us.
+ * The object form, because Node's `EventTarget` (the test runtime) does not remove a listener that
+ * was added with a bare `true`; browsers treat both alike.
+ */
 const CAPTURE = { capture: true };
-const ENDS = ['pointerup', 'pointercancel', ...RESET] as const;
+/** The events that end a wait in `afterRelease`: the release, its cancel, or losing the window. */
+const ENDS = ['pointerup', 'pointercancel', 'blur'] as const;
 
 /**
  * How many fingers or pens are down right now, from capture-phase listeners. A mouse is not counted:
- * it cannot rest on the screen the way a long-press finger does, and a right-click gives no pointerup
- * on a Mac, which would leave the count stuck. The count is also zeroed when the window loses focus
- * or a context menu opens, for the same reason.
+ * it cannot rest on the screen the way a long-press finger does, and a Mac right-click gives no
+ * pointerup, which would leave the count stuck. A window `blur` zeroes it, as a press can end while
+ * the window is not looking. `contextmenu` is deliberately not a reset: a long-press on Android
+ * fires it while the finger is still down.
  */
 let down = 0;
 
@@ -26,7 +30,9 @@ if (typeof window !== 'undefined') {
   };
   add('pointerup', up);
   add('pointercancel', up);
-  for (const type of RESET) add(type, () => (down = 0));
+  add('blur', () => {
+    down = 0;
+  });
 }
 
 /** Whether a pointer is held down at this moment. */

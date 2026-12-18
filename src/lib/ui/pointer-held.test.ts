@@ -46,8 +46,14 @@ describe('pointer-held', () => {
     expect(held.pointerHeld()).toBe(false);
   });
 
-  it('forgets a press when a context menu opens', () => {
+  it('keeps a held finger when a context menu opens, as an Android long-press does', () => {
     fire(win, 'pointerdown', 'touch');
+    fire(win, 'contextmenu');
+    expect(held.pointerHeld()).toBe(true);
+  });
+
+  it('never counts a mouse right-click, which has no release on a Mac', () => {
+    fire(win, 'pointerdown', 'mouse');
     fire(win, 'contextmenu');
     expect(held.pointerHeld()).toBe(false);
   });

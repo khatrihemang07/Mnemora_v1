@@ -1,12 +1,13 @@
+/** What a person can type into: a right-click there keeps Cut, Copy, Paste and spelling. */
+export const EDITABLE_SELECTOR =
+  'input, textarea, [contenteditable]:not([contenteditable="false"]), .cm-editor';
+
 /** Whether a right-click on `target` keeps the webview's own menu (Cut, Copy, Paste, spelling). */
 export function keepsNativeMenu(target: EventTarget | null, selectedText: string): boolean {
   if (selectedText.trim() !== '') return true;
   const el = target as Element | null;
   if (!el || typeof el.closest !== 'function') return false;
-  return (
-    el.closest('input, textarea, [contenteditable]:not([contenteditable="false"]), .cm-editor') !==
-    null
-  );
+  return el.closest(EDITABLE_SELECTOR) !== null;
 }
 
 /**
