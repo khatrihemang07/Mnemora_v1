@@ -16,3 +16,17 @@ export function returnFocus(
   if (opener?.isConnected) opener.focus();
   else fallback?.focus();
 }
+
+/** Whether focus has nowhere useful to be: the page itself, or a toast that is about to go. */
+export const focusIsAdrift = (active: Pick<Element, 'closest'> | null, body: unknown): boolean =>
+  !active || active === body || active.closest('.mnemora-toast') !== null;
+
+/**
+ * Focuses the first action of the Next row with this key, once it is on screen again (after an
+ * Undo of its Dismiss): only when focus is adrift, and never scrolling.
+ */
+export function focusNextRow(key: string): void {
+  if (!focusIsAdrift(document.activeElement, document.body)) return;
+  const row = document.querySelector(`[data-next-key="${CSS.escape(key)}"]`);
+  row?.querySelector<HTMLElement>('[data-action], [data-line]')?.focus({ preventScroll: true });
+}

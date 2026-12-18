@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { returnFocus } from './focus';
+import { focusIsAdrift, returnFocus } from './focus';
 
 /** A stand-in element that counts the times it was focused. */
 function element(isConnected: boolean) {
@@ -33,5 +33,21 @@ describe('returnFocus', () => {
   it('does nothing when there is no opener and no fallback', () => {
     expect(() => returnFocus(null, null)).not.toThrow();
     expect(() => returnFocus(undefined)).not.toThrow();
+  });
+});
+
+describe('focus adrift', () => {
+  const inToast = { closest: (s: string) => (s === '.mnemora-toast' ? {} : null) };
+  const inPage = { closest: () => null };
+  const body = { closest: () => null };
+
+  it('is adrift on nothing, the page itself, or a toast about to go', () => {
+    expect(focusIsAdrift(null, body)).toBe(true);
+    expect(focusIsAdrift(body, body)).toBe(true);
+    expect(focusIsAdrift(inToast, body)).toBe(true);
+  });
+
+  it('is not adrift on anything else the person is using', () => {
+    expect(focusIsAdrift(inPage, body)).toBe(false);
   });
 });
