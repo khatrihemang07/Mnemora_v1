@@ -1,4 +1,12 @@
 <!-- NextGroups: Next items under their kind's plain-language label, in the order Next gives them. -->
+<script lang="ts" module>
+  /**
+   * The key of the item last dismissed from a list, kept outside the component: a Reflection page
+   * unmounts its list when the last item goes, and an Undo remounts it.
+   */
+  let lastDismissed: string | null = null;
+</script>
+
 <script lang="ts">
   import { tick } from 'svelte';
   import type { NextItem } from '../../lib/ipc/bindings';
@@ -29,6 +37,7 @@
     // The neighbours are named now, from the list as it is, not from the one after the change.
     const all = groups.flatMap((g) => g.items.map((i) => i.key ?? ''));
     pending = key ? { key, near: focusAfterDismiss(all, key) } : null;
+    lastDismissed = key ?? null;
     ondismiss?.(item);
   }
 
@@ -38,7 +47,21 @@
   $effect(() => {
     const now = groups;
     const wait = pending;
-    if (!wait || !box) return;
+    if (!box) return;
+    // The item came back (the toast's Undo): its first action gets focus, if focus has fallen.
+    const back = lastDismissed;
+    if (back && !wait && now.some((g) => g.items.some((i) => i.key === back))) {
+      lastDismissed = null;
+      const host = box;
+      void tick().then(() => {
+        const active = document.activeElement;
+        if (active && active !== document.body) return;
+        const row = host.querySelector(`[data-next-key="${CSS.escape(back)}"]`);
+        row?.querySelector<HTMLElement>('[data-action], [data-line]')?.focus({ preventScroll: true });
+      });
+      return;
+    }
+    if (!wait) return;
     if (now.some((g) => g.items.some((i) => i.key === wait.key))) return;
     pending = null;
     const host = box;
