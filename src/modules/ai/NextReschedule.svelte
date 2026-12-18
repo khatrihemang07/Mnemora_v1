@@ -40,6 +40,7 @@
   showTime={false}
   showRepeat={false}
   allowClear={false}
+  quickApplies
   onchange={() => {}}
   ondone={(next) => {
     if (next.date) onpick(next.date);

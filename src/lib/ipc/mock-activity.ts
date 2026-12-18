@@ -494,8 +494,13 @@ export function createActivityRowsMock(options: { sample?: boolean; now?: () => 
   }
 
   function summary(zone: string, today: string): ActivitySummary {
+    // As in Rust: what was undone (and not done again) and the Undo rows themselves are left out.
     const todays = rows.filter(
-      (r) => dayIn(r.at, zone) === today && !HIDDEN.has(`${r.item.module}:${r.kind}`),
+      (r) =>
+        dayIn(r.at, zone) === today &&
+        !HIDDEN.has(`${r.item.module}:${r.kind}`) &&
+        r.source !== 'undo' &&
+        !(r.undoable && standsUndone(rows, r.record)),
     );
     const parts: string[] = [];
     for (const [module, name, one, many] of PHRASES) {

@@ -70,6 +70,13 @@ export function phoneQuickRows(a: {
   return rows;
 }
 
+/**
+ * Whether tapping a quick row applies it at once (and closes the sheet) rather than waiting for Save.
+ * Only where the caller opted in (`quickApplies`); the calendar grid always waits for Save.
+ */
+export const appliesAtOnce = (quickApplies: boolean, row: Pick<PhoneQuickRow, 'date'>): boolean =>
+  quickApplies && row.date !== null;
+
 /** The field's text: the pick, or "No date" once that was chosen on purpose; empty shows the hint. */
 export function fieldText(
   v: WhenValue,

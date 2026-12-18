@@ -134,6 +134,23 @@ const HANDLED_WORDS: Record<HandledAction, string> = {
   ask: 'Asked',
 };
 
+/** Which glyph leads a handled line: the same icon as the action's button. */
+export type HandledGlyph = 'check' | 'circle_slash' | 'calendar_clock';
+
+const HANDLED_GLYPHS: Record<HandledAction, HandledGlyph> = {
+  proposal: 'check',
+  done: 'check',
+  reschedule: 'calendar_clock',
+  wont_do: 'circle_slash',
+  make_task: 'check',
+  already_done: 'check',
+  reply: 'check',
+  ask: 'check',
+};
+
+/** The glyph before a handled line: Check, but CircleSlash for Won't do and CalendarClock for Rescheduled. */
+export const handledGlyph = (action: HandledAction): HandledGlyph => HANDLED_GLYPHS[action];
+
 /** "Made a Task", "Replied", "Won't do": what the handled line starts with. */
 export const handledWord = (action: HandledAction): string => HANDLED_WORDS[action];
 
@@ -244,6 +261,17 @@ export function splitFromNext(text: string): {
     chip: { label: match[1] ?? '', link: match[2] ?? '' },
   };
 }
+
+/**
+ * Whether dismissing `item` today hides it in the Reflection that ends on `end` (Rust's `hides`): a
+ * Slipping or Due item is only put aside for the Next of a later day, so in a Reflection that has
+ * not ended before today a dismissal would change nothing there and is not offered.
+ */
+export const dismissHidesHere = (
+  item: Pick<NextItem, 'kind'>,
+  end: string,
+  today: string,
+): boolean => (item.kind === 'slipping' || item.kind === 'due' ? today > end : true);
 
 /** The Proposal button of an item: only while it is not handled. */
 export const proposalOf = (item: NextItem): Proposal | null =>

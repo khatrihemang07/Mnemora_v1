@@ -12,11 +12,13 @@
     onopen: (item: NextItem) => void;
     /** Dismisses an item; leave out where Next cannot be dismissed. */
     ondismiss?: (item: NextItem) => void;
+    /** Which items can be dismissed here (all, when left out). */
+    canDismiss?: (item: NextItem) => boolean;
     /** The Reflection or So far the items are in; without it they cannot be acted on. */
     context?: NextContext | null;
   }
 
-  let { groups, onopen, ondismiss, context = null }: Props = $props();
+  let { groups, onopen, ondismiss, canDismiss, context = null }: Props = $props();
 
   let box = $state<HTMLElement | null>(null);
   /** A dismissed item's key and the neighbours' keys to try for focus once it is gone. */
@@ -62,7 +64,7 @@
             {item}
             {context}
             onopen={item.source_id ? () => onopen(item) : undefined}
-            ondismiss={ondismiss ? () => dismiss(item) : undefined}
+            ondismiss={ondismiss && (canDismiss?.(item) ?? true) ? () => dismiss(item) : undefined}
           />
         {/each}
       </div>

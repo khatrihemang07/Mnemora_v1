@@ -14,6 +14,9 @@
 -->
 <script lang="ts">
   import { tick } from 'svelte';
+  import CalendarClock from '~icons/lucide/calendar-clock';
+  import Check from '~icons/lucide/check';
+  import CircleSlash from '~icons/lucide/circle-slash';
   import X from '~icons/lucide/x';
   import type { NextItem } from '../../lib/ipc/bindings';
   import { LongPress } from '../../lib/long-press';
@@ -38,7 +41,7 @@
   } from './next-actions';
   import NextActions from './NextActions.svelte';
   import NextCompose from './NextCompose.svelte';
-  import { handledLine, handledOpens, type NextContext, rowActions } from './next-handled';
+  import { handledGlyph, handledLine, handledOpens, type NextContext, rowActions } from './next-handled';
   import { contextOpensMenu, startsGesture } from './next-gesture';
   import { handledOverlay } from './next-overlay.svelte';
   import NextReschedule from './NextReschedule.svelte';
@@ -48,7 +51,7 @@
     item: NextItem;
     /** Opens what the item is about; none when it is about nothing in particular. */
     onopen?: () => void;
-    /** Dismisses the item; none where Next cannot be dismissed (a past Reflection). */
+    /** Dismisses the item; none where this item cannot be dismissed (a So far, or a Slipping or Due item in a Reflection that has not ended). */
     ondismiss?: () => void;
     /** The Reflection or So far the item is in: without it the row cannot be acted on. */
     context?: NextContext | null;
@@ -314,7 +317,16 @@
     {/if}
     {#if handled && context}
       <p class="relative mt-1 flex min-h-7 flex-wrap items-center gap-x-1.5 text-xs text-muted" role="status">
-        <span>✓ {handledLine(handled)}</span>
+        <span class="inline-flex items-center gap-1.5">
+          {#if handledGlyph(handled.action) === 'circle_slash'}
+            <CircleSlash class="size-4 shrink-0" />
+          {:else if handledGlyph(handled.action) === 'calendar_clock'}
+            <CalendarClock class="size-4 shrink-0" />
+          {:else}
+            <Check class="size-4 shrink-0" />
+          {/if}
+          {handledLine(handled)}
+        </span>
         {#if handledOpens(handled)}
           <span aria-hidden="true">·</span>
           <TextLink

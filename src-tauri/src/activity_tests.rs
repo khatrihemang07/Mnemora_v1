@@ -503,3 +503,53 @@ fn the_summary_is_one_sentence_of_the_day_the_client_names() {
     );
     assert_eq!(bad.unwrap_err()["code"], "validation");
 }
+
+#[test]
+fn the_summary_leaves_out_what_was_undone_until_it_is_done_again() {
+    let app = TestApp::new();
+    app.clock().freeze(ms_of("2026-10-21 09:00"));
+    let sentence = || -> String {
+        app.invoke::<Value>(
+            "activity_summary",
+            json!({ "zone": "UTC", "today": "2026-10-21" }),
+        )
+        .unwrap()["sentence"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    let entry = seed_entry(&app, "2026-10-21", "Slept badly");
+    app.clock().advance(60_000);
+    let a = seed_task(&app, "A", None);
+    app.clock().advance(60_000);
+    let b = seed_task(&app, "B", None);
+    complete(&app, &a);
+    complete(&app, &b);
+    assert_eq!(
+        sentence(),
+        "Today so far: 1 Entry written, 2 Tasks done, 2 added."
+    );
+    let origin = |entity: &str, id: &str, last: bool| {
+        app.with_db(|conn| {
+            let log = mnemora_core::changelog::read(conn, entity, id).unwrap();
+            let record = if last { log.last() } else { log.first() };
+            record.unwrap().origin.clone()
+        })
+    };
+    // Undo A's completion and the Entry's creation: both rows stay in Activity, not in the sentence.
+    let done = origin("todo_task", &a, true);
+    let written = origin("journal_entry", &entry, false);
+    let undo = |record: &mnemora_core::changelog::RecordRef| -> Value {
+        app.clock().advance(60_000);
+        app.invoke("activity_undo", json!({ "record": record }))
+            .unwrap()
+    };
+    let undone_done = undo(&done);
+    undo(&written);
+    assert_eq!(sentence(), "Today so far: 1 Task done, 2 added.");
+    // Undoing the Undo does the first change again, and it counts again.
+    let redo: mnemora_core::changelog::RecordRef =
+        serde_json::from_value(undone_done["new_record"].clone()).unwrap();
+    undo(&redo);
+    assert_eq!(sentence(), "Today so far: 2 Tasks done, 2 added.");
+}

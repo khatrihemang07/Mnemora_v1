@@ -3,7 +3,9 @@ import type { NextItem } from '../../lib/ipc/bindings';
 import {
   askQuestion,
   dayWord,
+  dismissHidesHere,
   fixedActions,
+  handledGlyph,
   handledLine,
   handledLink,
   handledTargets,
@@ -232,5 +234,29 @@ describe('row and menu actions', () => {
       'ask',
       'dismiss',
     ]);
+  });
+});
+
+describe('handled glyph', () => {
+  it('matches the action button\u2019s icon', () => {
+    expect(handledGlyph('done')).toBe('check');
+    expect(handledGlyph('reply')).toBe('check');
+    expect(handledGlyph('make_task')).toBe('check');
+    expect(handledGlyph('already_done')).toBe('check');
+    expect(handledGlyph('proposal')).toBe('check');
+    expect(handledGlyph('ask')).toBe('check');
+    expect(handledGlyph('wont_do')).toBe('circle_slash');
+    expect(handledGlyph('reschedule')).toBe('calendar_clock');
+  });
+});
+
+describe('dismissHidesHere', () => {
+  it('hides a Slipping or Due item only in a Reflection that ended before today', () => {
+    expect(dismissHidesHere({ kind: 'slipping' }, '2026-12-15', '2026-12-17')).toBe(true);
+    expect(dismissHidesHere({ kind: 'due' }, '2026-12-17', '2026-12-17')).toBe(false);
+  });
+  it('hides every other kind wherever it is', () => {
+    expect(dismissHidesHere({ kind: 'win' }, '2026-12-17', '2026-12-17')).toBe(true);
+    expect(dismissHidesHere({ kind: 'intention' }, '2026-12-20', '2026-12-17')).toBe(true);
   });
 });

@@ -1,11 +1,12 @@
 //! The one sentence of what was done, for the Home card.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use rusqlite::Connection;
 
 use super::Activity;
 use super::view::ActivityQuery;
+use crate::changelog::Source;
 use crate::error::AppResult;
 
 /// What a Module and kind of row reads as in the sentence: a singular and a plural phrase with
@@ -55,7 +56,25 @@ pub fn today_sentence(
     }
     .to_query(zone)?;
     let rows = activity.rows(conn, &q)?;
-    Ok(sentence(&Activity::counts(&rows)))
+    // What was done and then undone (and not done again) is not part of what was done: the page
+    // still lists both rows, the sentence leaves the undone one out.
+    let offered: Vec<_> = rows
+        .iter()
+        .filter(|row| activity.undoable(row))
+        .map(|row| row.record.clone())
+        .collect();
+    let undone: HashSet<_> = activity
+        .undone(conn, &offered)?
+        .into_iter()
+        .map(|u| u.record)
+        .collect();
+    let standing: Vec<_> = rows
+        .into_iter()
+        // An Undo is not something the person did again: it only takes a change back (or, undone
+        // in turn, lets the first stand again).
+        .filter(|row| !undone.contains(&row.record) && row.source != Some(Source::Undo))
+        .collect();
+    Ok(sentence(&Activity::counts(&standing)))
 }
 
 #[cfg(test)]
