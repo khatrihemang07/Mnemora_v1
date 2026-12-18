@@ -8,7 +8,7 @@
 use mnemora_ai::{
     Handled, HandledAction, HandledDid, HandledTarget, Origin, Proposal, ReflectionKind,
     TargetKind, TaskChange, get_reflection, handle_next, handled_next, handled_next_keys,
-    proposal_is_sound, undismiss_next,
+    normalise_next_key, proposal_is_sound, undismiss_next,
 };
 use mnemora_core::activity::{Activity, UndoResult};
 use mnemora_core::changelog::{self, Logged, Source};
@@ -428,7 +428,7 @@ pub fn act(
     local: &LocalNow,
 ) -> AppResult<Acted> {
     local.check().map_err(|e| refused(&e.to_string()))?;
-    let key = key.trim();
+    let key = normalise_next_key(key);
     let mut scope = Scope::begin(conn)?;
     let done = act_in(&mut scope, key, from, act, local)?;
     let now = physical_now(&scope);
@@ -460,7 +460,7 @@ pub fn act(
 /// (newest first, those the person already undid skipped), and shows the item as it was again, in
 /// one transaction. A handling kept before its records were noted only shows the item again.
 pub fn undo(conn: &mut Connection, activity: &Activity, key: &str) -> AppResult<Vec<UndoResult>> {
-    let key = key.trim();
+    let key = normalise_next_key(key);
     let mut scope = Scope::begin(conn)?;
     let handled = handled_next(&scope, key)?
         .ok_or_else(|| AppError::new(ErrorCode::NotFound, "That item was not handled."))?;

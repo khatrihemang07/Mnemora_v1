@@ -1184,10 +1184,16 @@ fn a_sourceless_line_cut_at_a_space_keeps_a_key_without_a_trailing_space_and_rea
         vec![item(NextKind::Wellbeing, &line, None, None)],
     );
     let key = key_of(&app, DAY, &line);
-    assert_eq!(key, key.trim_end(), "the key must not end in a space");
+    assert_eq!(key, key.trim(), "the key must not end in a space");
 
+    // The real command, with the key as the screen has it, stores the handling under that key.
     let entry = seed_entry(&app, TODAY, "My reply");
-    handle(&app, &key, "reply", Some(&entry));
+    let acted = act(&app, &key, json!({ "kind": "reply", "entry_id": entry })).unwrap();
+    assert_eq!(acted["handled"]["action"], "reply");
+    // Both reads put it on the item: the Reflection and the Next list.
     let handled = &get(&app, "day", DAY)["next"][0]["handled"];
     assert_eq!(handled["action"], "reply");
+    assert_eq!(handled["targets"][0]["id"], entry);
+    let shown = next_lines(&app, "2026-10-25");
+    assert_eq!(shown["items"][0]["handled"]["action"], "reply");
 }
