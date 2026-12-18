@@ -508,7 +508,14 @@ export function createReflectionsMock({
   /** The Reflection of a period with what was done with its Next items on them. */
   function getReflection(kind: ReflectionKind, start: string): Reflection | null {
     const kept = store.get(idOf(kind, start));
-    return kept ? { ...kept, next: decorate(kept.next, kept.end_date) } : null;
+    if (!kept) return null;
+    // Dismissed items go, handled ones stay with what was done (Rust's `with_handled`).
+    const open = kept.next.filter((item) => {
+      const key = item.key ?? keyOf(item);
+      const on = dismissed.get(key);
+      return on === undefined || !hides(item, on, kept.end_date);
+    });
+    return { ...kept, next: decorate(open, kept.end_date) };
   }
 
   const time = /^([01]\d|2[0-3]):[0-5]\d$/;

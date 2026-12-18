@@ -75,6 +75,8 @@
      * Repeat pick only calls `onchange`, so a caller that moves many Tasks can wait for this.
      */
     ondone?: (next: WhenValue) => void;
+    /** On a phone a quick day applies and closes at once, as on a desktop (Next's Reschedule). */
+    quickApplies?: boolean;
     hue?: string;
     restoreFocus?: () => void;
     /** More chips for the bar, after Time. */
@@ -98,6 +100,7 @@
     allowClear = true,
     alwaysClear = false,
     ondone,
+    quickApplies = false,
     hue = '--hue-todo',
     restoreFocus,
     bar,
@@ -511,6 +514,7 @@
     {showRepeat}
     {allowClear}
     {alwaysClear}
+    {quickApplies}
     {restoreFocus}
   />
 {:else}

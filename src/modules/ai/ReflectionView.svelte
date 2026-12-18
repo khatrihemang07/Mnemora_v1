@@ -23,7 +23,8 @@
   import TextLink from '../../lib/ui/TextLink.svelte';
   import { notify } from '../../lib/ui/toast';
   import { withoutCitations } from './activity';
-  import { openNextItem } from './next-actions';
+  import { dismissNextItem, openNextItem } from './next-actions';
+  import { dismissHidesHere } from './next-handled';
   import { groupNext } from './next-items';
   import NextGroups from './NextGroups.svelte';
   import {
@@ -33,7 +34,7 @@
     reflectionStatusOptions,
     staleOptions,
   } from './queries';
-  import { KIND_LABEL, periodLabel } from './reflection-period';
+  import { KIND_LABEL, periodEnd, periodLabel } from './reflection-period';
   import { soFarStore } from './reflection-so-far.svelte';
   import {
     askAboutText,
@@ -199,6 +200,9 @@
         <NextGroups
           {groups}
           onopen={open}
+          ondismiss={(item) => void dismissNextItem(item, local.today)}
+          canDismiss={(item) =>
+            !isSoFar && dismissHidesHere(item, periodEnd(kind, start), local.today)}
           context={{
             kind,
             start,

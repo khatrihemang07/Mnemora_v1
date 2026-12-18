@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  appliesAtOnce,
   countsRange,
   dateOpenHeight,
   endlessMonths,
@@ -297,5 +298,15 @@ describe('Reschedule opening and saving', () => {
     expect(savesPick(none, true, true)).toBe(true);
     expect(savesPick({ ...none, date: TODAY }, true, false)).toBe(true);
     expect(savesPick(none, false, false)).toBe(true);
+  });
+});
+
+describe('appliesAtOnce', () => {
+  it('applies a quick day at once only where asked', () => {
+    expect(appliesAtOnce(true, { date: '2026-12-19' })).toBe(true);
+    expect(appliesAtOnce(false, { date: '2026-12-19' })).toBe(false);
+  });
+  it('leaves No date to Save', () => {
+    expect(appliesAtOnce(true, { date: null })).toBe(false);
   });
 });

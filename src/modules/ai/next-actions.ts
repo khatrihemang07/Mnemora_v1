@@ -1,3 +1,4 @@
+import { tick } from 'svelte';
 import { useInstead } from '../../lib/activity/undo-actions.svelte';
 import {
   type Acted,
@@ -18,6 +19,7 @@ import { routeForLink } from '../../shell/deep-links';
 import { moduleContext } from '../../shell/module-context';
 import { modules } from '../../shell/registry';
 import { aiRequests } from './ai-requests.svelte';
+import { focusNextRow } from './focus';
 import {
   askQuestion,
   handledLink,
@@ -70,7 +72,11 @@ export async function dismissNextItem(item: NextItem, today: string): Promise<vo
   notifyUndo(
     'Dismissed from Next',
     () => {
-      void unwrap(commands.aiNextUndismiss(key, true)).then(refresh);
+      // The row comes back where it was; focus goes to it rather than staying on the closing toast.
+      void unwrap(commands.aiNextUndismiss(key, true))
+        .then(refresh)
+        .then(tick)
+        .then(() => focusNextRow(key));
     },
     { group: 'next-dismiss', many: (n) => `${n} dismissed from Next` },
   );

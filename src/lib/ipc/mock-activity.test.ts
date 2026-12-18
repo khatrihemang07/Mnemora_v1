@@ -232,6 +232,23 @@ describe('the mock beyond the fixtures', () => {
     expect(elsewhere.sentence).toBe('Today so far: nothing yet.');
   });
 
+  it('leaves what was undone out of the sentence until it is done again', () => {
+    const mock = createActivityRowsMock();
+    const today = dayIn(Date.now(), 'UTC') as string;
+    const sentence = () =>
+      (mock.handle('activity_summary', { zone: 'UTC', today }) as { sentence: string }).sentence;
+    mock.addNow('A', 'done');
+    mock.addNow('B', 'done');
+    const record = mock.rows.find((r) => r.kind === 'done')?.record;
+    const undone = mock.handle('activity_undo', { record }) as { new_record: unknown };
+    expect(sentence()).toBe('Today so far: 1 Task done.');
+    // The page still lists both rows.
+    const listed = mock.page({ query: {}, limit: 50, zone: 'UTC' }).days.flatMap((d) => d.rows);
+    expect(listed.filter((r) => r.kind === 'done').length).toBe(2);
+    mock.handle('activity_undo', { record: undone.new_record });
+    expect(sentence()).toBe('Today so far: 2 Tasks done.');
+  });
+
   it("counts the days that have rows under the page's own filters", () => {
     const mock = createActivityRowsMock();
     mock.apply({ at: '2026-12-01 10:00', op: 'task_create', title: 'A' });
@@ -352,7 +369,8 @@ interface UndoCase {
   name: string;
   steps: Step[];
   expect: {
-    rows: { row: string; undoable: boolean; source?: string }[];
+    rows?: { row: string; undoable: boolean; source?: string }[];
+    summary?: { today: string; sentence: string };
     clashes?: { field: string; replaced: string; put_back: string }[];
   };
 }
@@ -363,13 +381,21 @@ describe('the shared Undo rules, against the browser mock', () => {
       const mock = createActivityRowsMock();
       for (const step of c.steps) mock.apply(step);
       const got = mock.page({ query: {}, limit: 200, zone: 'UTC' }).days.flatMap((d) => d.rows);
-      expect(
-        got.map((r) => ({
-          row: `${r.title}: ${r.kind}`,
-          undoable: r.undoable,
-          ...(r.source ? { source: r.source } : {}),
-        })),
-      ).toEqual(c.expect.rows);
+      if (c.expect.rows)
+        expect(
+          got.map((r) => ({
+            row: `${r.title}: ${r.kind}`,
+            undoable: r.undoable,
+            ...(r.source ? { source: r.source } : {}),
+          })),
+        ).toEqual(c.expect.rows);
+      if (c.expect.summary) {
+        const said = mock.handle('activity_summary', {
+          zone: 'UTC',
+          today: c.expect.summary.today,
+        }) as { sentence: string };
+        expect(said.sentence).toBe(c.expect.summary.sentence);
+      }
       if (c.expect.clashes) expect(got[0]?.clashes).toEqual(c.expect.clashes);
     });
   }

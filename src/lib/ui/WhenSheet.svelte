@@ -37,6 +37,7 @@
     countsRange,
     dateOpenHeight,
     endlessMonths,
+    appliesAtOnce,
     FIRST_MONTHS,
     infoLine,
     openWeekIndex,
@@ -65,6 +66,8 @@
     allowClear?: boolean;
     /** Offer "No date" even when none is set: Reschedule clears many Tasks at once. */
     alwaysClear?: boolean;
+    /** A quick day (Today, Tomorrow…) applies and closes at once; the calendar still waits for Save. */
+    quickApplies?: boolean;
     restoreFocus?: () => void;
   }
   let {
@@ -83,6 +86,7 @@
     showRepeat = true,
     allowClear = true,
     alwaysClear = false,
+    quickApplies = false,
     restoreFocus,
   }: Props = $props();
 
@@ -368,7 +372,10 @@
         {@const Icon = QUICK_ICONS[q.key]}
         <button
           type="button"
-          onclick={() => pickDay(q.date)}
+          onclick={() => {
+            pickDay(q.date);
+            if (appliesAtOnce(quickApplies, q)) void save();
+          }}
           aria-pressed={q.key === 'none' ? cleared : undefined}
           class="{card} font-semibold {q.key === 'none' && cleared ? 'bg-active' : 'bg-surface-2'}"
         >

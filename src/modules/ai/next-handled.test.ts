@@ -3,15 +3,19 @@ import type { NextItem } from '../../lib/ipc/bindings';
 import {
   askQuestion,
   dayWord,
+  dismissHidesHere,
   fixedActions,
+  handledGlyph,
   handledLine,
   handledLink,
   handledTargets,
   handledWord,
+  menuActions,
   nextRefOf,
   nextSource,
   proposalLabel,
   replyEntryText,
+  rowActions,
   splitFromNext,
 } from './next-handled';
 
@@ -159,5 +163,100 @@ describe('the handled line', () => {
         on: TODAY,
       }),
     ).toBe('mnemora://todo?task=a');
+  });
+});
+
+describe('row and menu actions', () => {
+  const item = (extra: Partial<NextItem>): NextItem => ({
+    key: 'k',
+    kind: 'thread',
+    line: 'l',
+    ...extra,
+  });
+  const task = { kind: 'due', source_module: 'todo', source_id: 't' } as const;
+  const canDismiss = { canDismiss: true };
+  const both = { canDismiss: true, hasOpen: true };
+
+  it('lists a Task item as Reply, Ask AI, Done, Reschedule, Won\u2019t do, Dismiss', () => {
+    expect(rowActions(item(task), canDismiss)).toEqual([
+      'reply',
+      'ask',
+      'done',
+      'reschedule',
+      'wont_do',
+      'dismiss',
+    ]);
+  });
+  it('lists an intention as Reply, Ask AI, Make it a Task, Already done, Dismiss', () => {
+    expect(rowActions(item({ kind: 'intention' }), canDismiss)).toEqual([
+      'reply',
+      'ask',
+      'make_task',
+      'already_done',
+      'dismiss',
+    ]);
+  });
+  it('lists any other item as Reply, Ask AI, Dismiss', () => {
+    expect(rowActions(item({ kind: 'win' }), canDismiss)).toEqual(['reply', 'ask', 'dismiss']);
+  });
+  it('drops Dismiss where the row cannot be dismissed', () => {
+    expect(rowActions(item({ kind: 'win' }), { canDismiss: false })).toEqual(['reply', 'ask']);
+  });
+  it('lets a Write about Proposal stand in for Reply', () => {
+    const prompt = item({ kind: 'win', proposal: { kind: 'journal_prompt', text: 'Why?' } });
+    expect(rowActions(prompt, canDismiss)).toEqual(['ask', 'dismiss']);
+    // Other Proposals keep Reply.
+    const done = item({ kind: 'win', proposal: { kind: 'done', task_id: 't' } });
+    expect(rowActions(done, canDismiss)).toEqual(['reply', 'ask', 'dismiss']);
+  });
+  it('puts Open first in the menu, only when the item opens something', () => {
+    expect(menuActions(item(task), both)).toEqual([
+      'open',
+      'done',
+      'reschedule',
+      'wont_do',
+      'reply',
+      'ask',
+      'dismiss',
+    ]);
+    expect(menuActions(item({ kind: 'win' }), { canDismiss: false, hasOpen: false })).toEqual([
+      'reply',
+      'ask',
+    ]);
+  });
+  it('offers Open with no kind actions: Open, Reply, Ask AI, Dismiss', () => {
+    expect(menuActions(item({ kind: 'win' }), both)).toEqual(['open', 'reply', 'ask', 'dismiss']);
+  });
+  it('keeps Reply in the menu even for a Write about Proposal', () => {
+    const prompt = item({ kind: 'win', proposal: { kind: 'journal_prompt', text: 'Why?' } });
+    expect(menuActions(prompt, { canDismiss: true, hasOpen: false })).toEqual([
+      'reply',
+      'ask',
+      'dismiss',
+    ]);
+  });
+});
+
+describe('handled glyph', () => {
+  it('matches the action button\u2019s icon', () => {
+    expect(handledGlyph('done')).toBe('check');
+    expect(handledGlyph('reply')).toBe('check');
+    expect(handledGlyph('make_task')).toBe('check');
+    expect(handledGlyph('already_done')).toBe('check');
+    expect(handledGlyph('proposal')).toBe('check');
+    expect(handledGlyph('ask')).toBe('check');
+    expect(handledGlyph('wont_do')).toBe('circle_slash');
+    expect(handledGlyph('reschedule')).toBe('calendar_clock');
+  });
+});
+
+describe('dismissHidesHere', () => {
+  it('hides a Slipping or Due item only in a Reflection that ended before today', () => {
+    expect(dismissHidesHere({ kind: 'slipping' }, '2026-12-15', '2026-12-17')).toBe(true);
+    expect(dismissHidesHere({ kind: 'due' }, '2026-12-17', '2026-12-17')).toBe(false);
+  });
+  it('hides every other kind wherever it is', () => {
+    expect(dismissHidesHere({ kind: 'win' }, '2026-12-17', '2026-12-17')).toBe(true);
+    expect(dismissHidesHere({ kind: 'intention' }, '2026-12-20', '2026-12-17')).toBe(true);
   });
 });

@@ -634,5 +634,16 @@ fn dismissals_hide_by_the_shared_scenarios() {
             let got = lines(&next(&app, ask["today"].as_str().unwrap()));
             assert_eq!(got, want, "{name} on {}", ask["today"]);
         }
+        for shown in scenario["reflection"].as_array().into_iter().flatten() {
+            let want: Vec<String> = serde_json::from_value(shown["lines"].clone()).unwrap();
+            let reflection = get(&app, "day", shown["from"].as_str().unwrap());
+            let got: Vec<String> = reflection["next"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|i| i["line"].as_str().unwrap().to_owned())
+                .collect();
+            assert_eq!(got, want, "{name}: Reflection of {}", shown["from"]);
+        }
     }
 }

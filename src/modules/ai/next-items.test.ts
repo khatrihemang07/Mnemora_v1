@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { NextItem } from '../../lib/ipc/bindings';
-import { groupNext, NEXT_LABEL, nextLink } from './next-items';
+import { focusAfterDismiss, groupNext, NEXT_LABEL, nextLink } from './next-items';
 
 const item = (kind: NextItem['kind'], line: string, extra: Partial<NextItem> = {}): NextItem => ({
   key: `${kind}:${line}`,
@@ -83,5 +83,24 @@ describe('where a Next item opens', () => {
     expect(
       nextLink(item('question', 'x', { source_id: 'a', source_module: 'other' }), null),
     ).toBeNull();
+  });
+});
+
+describe('focusAfterDismiss', () => {
+  // Keys in display order across groups: a, b | c | d, e
+  const all = ['a', 'b', 'c', 'd', 'e'];
+  it('tries the row after, then the one before, for a middle item', () => {
+    expect(focusAfterDismiss(all, 'd')).toEqual(['e', 'c']);
+  });
+  it('crosses into the next group for the last item of a group', () => {
+    expect(focusAfterDismiss(all, 'b')).toEqual(['c', 'a']);
+    expect(focusAfterDismiss(all, 'c')).toEqual(['d', 'b']);
+  });
+  it('has only the one before for the last item overall', () => {
+    expect(focusAfterDismiss(all, 'e')).toEqual(['d']);
+  });
+  it('has none when alone or unknown', () => {
+    expect(focusAfterDismiss(['a'], 'a')).toEqual([]);
+    expect(focusAfterDismiss(['a'], 'z')).toEqual([]);
   });
 });
