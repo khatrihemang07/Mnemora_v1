@@ -49,7 +49,8 @@ pub fn next_key(item: &NextItem) -> String {
         .chars()
         .take(KEY_LINE_CHARS)
         .collect();
-    format!("{kind}:~{line}")
+    // The cut can end on a space; `act` and `undo` trim the key they get, so it never has one.
+    format!("{kind}:~{}", line.trim_end())
 }
 
 /// The id a dismissal of `key` has in the change log: derived, so two devices that dismiss the same
