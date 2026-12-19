@@ -27,6 +27,17 @@ describe('the simulated other device in the Journal mock', () => {
     expect(body()).toBe('from elsewhere');
   });
 
+  it('writes a new Entry on a Page, and ignores blank text', () => {
+    const { mock } = setup();
+    const id = mock.simulateRemoteEntry('new from elsewhere', '2026-10-20');
+    const pages = mock.handle('journal_pages', { cursor: null, limit: 5, direction: 'older' }) as {
+      entries: Entry[];
+    }[];
+    expect(pages[0]?.entries.map((e) => e.id)).toContain(id);
+    expect(pages[0]?.entries.find((e) => e.id === id)?.body).toBe('new from elsewhere');
+    expect(mock.simulateRemoteEntry('  ')).toBeNull();
+  });
+
   it('waits for an Entry that is held and applies it when the editor lets go', () => {
     const { mock, id, body } = setup();
     const changed = vi.fn();

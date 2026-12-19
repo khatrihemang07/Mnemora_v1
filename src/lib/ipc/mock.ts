@@ -202,6 +202,17 @@ export async function installMock() {
     if (journal.simulateRemoteEdit(text, id)) void events.journalChangedEvent.emit();
   };
 
+  // Console: `__journalRemoteEntryMock('text')` acts out another device writing a new Entry on Today
+  // (a second argument, `YYYY-MM-DD`, picks another Page). Browser only.
+  (window as unknown as { __journalRemoteEntryMock: unknown }).__journalRemoteEntryMock = (
+    text: string,
+    pageDate?: string,
+  ) => {
+    const id = journal.simulateRemoteEntry(text, pageDate);
+    if (id) void events.journalChangedEvent.emit();
+    return id;
+  };
+
   const todo = createTodoMock((key) => values[key]);
   // The Activity page's rows: a sample week, made once, about Tasks and Entries the two mocks hold.
   seedSampleItems(todo, journal, Date.now());

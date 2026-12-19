@@ -96,7 +96,7 @@ export type Away = 'past' | 'future' | null;
 
 /** A floating jump pill: where it goes and which edge of the feed it sits at (the edge it points to). */
 export interface JumpPill {
-  target: 'today' | 'upcoming';
+  target: 'today' | 'upcoming' | 'new';
   edge: 'top' | 'bottom';
 }
 
@@ -107,7 +107,9 @@ export interface JumpPill {
  * than a screen past the END of Today "↑ Today" sits at the top (inside a tall Today there is
  * nothing to go back to); otherwise "↓ Upcoming (n)" sits at the bottom while the first future
  * Page is still below the visible bottom. `away` is a window opened on a far date, where Today is
- * not loaded: the Today pill shows at once, pointing the way back.
+ * not loaded: the Today pill shows at once, pointing the way back. While `unseen` Entries from
+ * another device wait below, "↓ New entries" takes the bottom spot from "↓ Today" and "↓ Upcoming"
+ * (a way back from a far window or from the future still wins).
  */
 export function jumpPill(
   scrollTop: number,
@@ -116,10 +118,12 @@ export function jumpPill(
   todayEnd: number,
   upcomingTop: number | null,
   away: Away = null,
+  unseen = 0,
 ): JumpPill | null {
   if (away) return { target: 'today', edge: away === 'past' ? 'bottom' : 'top' };
-  if (todayTop - scrollTop > viewportHeight) return { target: 'today', edge: 'bottom' };
   if (scrollTop - todayEnd > viewportHeight) return { target: 'today', edge: 'top' };
+  if (unseen > 0) return { target: 'new', edge: 'bottom' };
+  if (todayTop - scrollTop > viewportHeight) return { target: 'today', edge: 'bottom' };
   if (upcomingTop !== null && upcomingTop >= scrollTop + viewportHeight) {
     return { target: 'upcoming', edge: 'bottom' };
   }

@@ -186,3 +186,21 @@ describe('entryAddedMessage', () => {
     expect(entryAddedMessage('2026-10-15', today)).toBe('Entry added to Thu 15 Oct');
   });
 });
+
+describe('jumpPill: New entries', () => {
+  const fresh = { target: 'new', edge: 'bottom' };
+  it('replaces "↓ Today" and "↓ Upcoming" while Entries from another device are unseen', () => {
+    expect(jumpPill(0, 800, 2000, 2400, null, null, 2)).toEqual(fresh);
+    expect(jumpPill(600, 800, 600, 1000, 2000, null, 1)).toEqual(fresh);
+  });
+  it('shows on Today with nothing else to show', () => {
+    expect(jumpPill(600, 800, 600, 1500, null, null, 3)).toEqual(fresh);
+  });
+  it('never hides the way back from a far window or from the future', () => {
+    expect(jumpPill(0, 800, 0, 0, null, 'past', 2)).toEqual({ target: 'today', edge: 'bottom' });
+    expect(jumpPill(3201, 800, 600, 2400, 2400, null, 2)).toEqual({ target: 'today', edge: 'top' });
+  });
+  it('is absent with none unseen', () => {
+    expect(jumpPill(600, 800, 600, 1500, null, null, 0)).toBeNull();
+  });
+});
