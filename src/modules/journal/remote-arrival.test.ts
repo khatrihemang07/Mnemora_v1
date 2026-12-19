@@ -4,6 +4,7 @@ import {
   arrivedIds,
   isAtEnd,
   pageSignature,
+  pagesSignature,
   RemoteWatch,
   unseenAfterScroll,
 } from './remote-arrival';
@@ -20,12 +21,13 @@ const entry = (id: string, updated_at = 1): Entry => ({
   created_at: 0,
   updated_at,
 });
-const page = (...entries: Entry[]): Page => ({
-  date: '2026-10-20',
+const dayPage = (date: string, ...entries: Entry[]): Page => ({
+  date,
   entry_count: entries.length,
   word_count: entries.length,
   entries,
 });
+const page = (...entries: Entry[]): Page => dayPage('2026-10-20', ...entries);
 
 describe('isAtEnd', () => {
   // The list is 3000 px tall including 100 px of room kept after the last row; the view is 800 px.
@@ -78,56 +80,104 @@ describe('unseenAfterScroll', () => {
   });
 });
 
+describe('pagesSignature', () => {
+  it('changes when any loaded Page changes, not with a re-read', () => {
+    const a = dayPage('2026-10-19', entry('a', 1));
+    const b = dayPage('2026-10-20', entry('b'));
+    const before = pagesSignature([a, b]);
+    expect(pagesSignature([a, b])).toBe(before);
+    expect(pagesSignature([dayPage('2026-10-19', entry('a', 2)), b])).not.toBe(before);
+    expect(pagesSignature([a, b, dayPage('2026-10-21')])).not.toBe(before);
+  });
+});
+
 describe('RemoteWatch', () => {
-  const today = (...ids: string[]) => page(...ids.map((id) => entry(id)));
+  const TODAY = '2026-10-20';
+  const feedOf = (todayIds: string[], earlier: Entry[] = []) => [
+    dayPage('2026-10-19', ...earlier),
+    dayPage(TODAY, ...todayIds.map((id) => entry(id))),
+  ];
 
   it('says nothing when no change was announced (this device wrote it)', () => {
     const w = new RemoteWatch();
-    expect(w.land(today('a'), [], 0)).toBeNull();
+    expect(w.land(feedOf(['a']), TODAY, [], 0)).toBeNull();
   });
 
   it('reports arrivals and whether the view was at the end when the change was announced', () => {
     const w = new RemoteWatch();
-    w.announce(today('a'), true, 1000);
-    expect(w.land(today('a', 'b', 'c'), [], 1500)).toEqual({ arrived: ['b', 'c'], follow: true });
+    w.announce(feedOf(['a']), TODAY, true, 1000);
+    expect(w.land(feedOf(['a', 'b', 'c']), TODAY, [], 1500)).toEqual({
+      arrived: ['b', 'c'],
+      follow: true,
+    });
   });
 
   it('keeps the first at-end value while more announcements stack up', () => {
     const w = new RemoteWatch();
-    w.announce(today('a'), true, 1000);
-    w.announce(today('a'), false, 1100);
-    expect(w.land(today('a', 'b'), [], 1200)).toEqual({ arrived: ['b'], follow: true });
+    w.announce(feedOf(['a']), TODAY, true, 1000);
+    w.announce(feedOf(['a']), TODAY, false, 1100);
+    expect(w.land(feedOf(['a', 'b']), TODAY, [], 1200)).toEqual({ arrived: ['b'], follow: true });
   });
 
   it('reports an edit as a follow with no arrivals', () => {
     const w = new RemoteWatch();
-    w.announce(page(entry('a', 1)), true, 0);
-    expect(w.land(page(entry('a', 2)), [], 10)).toEqual({ arrived: [], follow: true });
+    w.announce([dayPage(TODAY, entry('a', 1))], TODAY, true, 0);
+    expect(w.land([dayPage(TODAY, entry('a', 2))], TODAY, [], 10)).toEqual({
+      arrived: [],
+      follow: true,
+    });
   });
 
-  it('stays quiet when Today did not change (another Page changed)', () => {
+  it('at the end, follows a change on an earlier day without counting arrivals', () => {
     const w = new RemoteWatch();
-    w.announce(today('a'), true, 0);
-    expect(w.land(today('a'), [], 10)).toBeNull();
-    expect(w.land(today('a', 'b'), [], 20)).toBeNull(); // consumed: a later local write is not remote
+    w.announce(feedOf(['a']), TODAY, true, 0);
+    expect(w.land(feedOf(['a'], [entry('y')]), TODAY, [], 10)).toEqual({
+      arrived: [],
+      follow: true,
+    });
+  });
+
+  it('not at the end, ignores a change on an earlier day (no pill, no scroll)', () => {
+    const w = new RemoteWatch();
+    w.announce(feedOf(['a']), TODAY, false, 0);
+    expect(w.land(feedOf(['a'], [entry('y')]), TODAY, [], 10)).toBeNull();
+    expect(w.land(feedOf(['a', 'b']), TODAY, [], 20)).toBeNull(); // consumed
+  });
+
+  it('stays quiet when nothing loaded changed', () => {
+    const w = new RemoteWatch();
+    w.announce(feedOf(['a']), TODAY, true, 0);
+    expect(w.land(feedOf(['a']), TODAY, [], 10)).toBeNull();
+  });
+
+  it('counts only Today when both Today and an earlier day gained Entries', () => {
+    const w = new RemoteWatch();
+    w.announce(feedOf(['a']), TODAY, false, 0);
+    expect(w.land(feedOf(['a', 'b'], [entry('y')]), TODAY, [], 10)).toEqual({
+      arrived: ['b'],
+      follow: false,
+    });
   });
 
   it('does not count the Entry this device is writing', () => {
     const w = new RemoteWatch();
-    w.announce(today('a'), false, 0);
-    expect(w.land(today('a', 'b', 'c'), ['c'], 10)).toEqual({ arrived: ['b'], follow: false });
+    w.announce(feedOf(['a']), TODAY, false, 0);
+    expect(w.land(feedOf(['a', 'b', 'c']), TODAY, ['c'], 10)).toEqual({
+      arrived: ['b'],
+      follow: false,
+    });
   });
 
   it('forgets an announcement no refetch answered', () => {
     const w = new RemoteWatch();
-    w.announce(today('a'), true, 0);
-    expect(w.land(today('a', 'b'), [], 60_000)).toBeNull();
+    w.announce(feedOf(['a']), TODAY, true, 0);
+    expect(w.land(feedOf(['a', 'b']), TODAY, [], 60_000)).toBeNull();
   });
 
   it('can wait for a refetch that is still running', () => {
     const w = new RemoteWatch();
-    w.announce(today('a'), true, 0);
-    expect(w.land(today('a'), [], 10, true)).toBeNull();
-    expect(w.land(today('a', 'b'), [], 20)).toEqual({ arrived: ['b'], follow: true });
+    w.announce(feedOf(['a']), TODAY, true, 0);
+    expect(w.land(feedOf(['a']), TODAY, [], 10, true)).toBeNull();
+    expect(w.land(feedOf(['a', 'b']), TODAY, [], 20)).toEqual({ arrived: ['b'], follow: true });
   });
 });

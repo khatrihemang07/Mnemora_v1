@@ -4,9 +4,11 @@
   with Today's header at the top of the view; older Pages load when you scroll up (the view stays
   put), newer ones when you scroll down. Each jump pill sits at the edge it points to: "↓ Today"
   at the bottom when you are far in the past, "↑ Today" at the top when far in the future, and
-  "↓ Upcoming (n)" at the bottom while on Today with future Pages. Entries that arrive on Today
-  from another device (sync) keep the view at the end when it was there; when it was scrolled up the
-  view stays put and "↓ New entries (n)" takes the bottom spot from "↓ Today" until they are seen
+  "↓ Upcoming (n)" at the bottom while on Today with future Pages. When the view is at the end, any
+  change from another device (sync) to a loaded Page keeps it at the end. When it was scrolled up
+  the view stays put (a change on another day does nothing) and new Entries on Today show
+  "↓ New entries (n)", which takes the bottom spot from "↓ Today" until they are seen; clicking it
+  puts the first of them at the top of the view, under the pinned header, so as many as fit show
   (`RemoteWatch`; this device's own writes never count). Every floating pill ("Back to
   results" too, the lowest, with a jump pill stacked above it) sits in the right corner: in the
   gutter beside the text column when the window is wide enough, else inside the column's right
@@ -193,10 +195,9 @@
   /** Which way a far window lies from Today (the Today pill points back that way). */
   const awayDirection = $derived<Away>(away ? ((anchor ?? today) < today ? 'past' : 'future') : null);
 
-  // Entries that arrive on Today from another device (sync). The Rust event announces the change and
-  // the refetch lands after it; `RemoteWatch` compares Today before and after, so this device's own
-  // writes (which send no such event) never follow or count.
-  const todayPage = $derived(loaded.find((p) => p.date === today));
+  // Changes that arrive from another device (sync). The Rust event announces the change and the
+  // refetch lands after it; `RemoteWatch` compares the loaded Pages before and after, so this
+  // device's own writes (which send no such event) never follow or count.
   const remote = new RemoteWatch();
   /** Whether the view was at the end at the last scroll: read from before the data changes. */
   let atEnd = true;
@@ -233,7 +234,7 @@
     let stop: (() => void) | undefined;
     let gone = false;
     void events.journalChangedEvent
-      .listen(() => remote.announce(untrack(() => todayPage), atEnd, Date.now()))
+      .listen(() => remote.announce(untrack(() => loaded), today, atEnd, Date.now()))
       .then((off) => (gone ? off() : (stop = off)));
     return () => {
       gone = true;
@@ -245,7 +246,7 @@
   $effect(() => {
     void pages.dataUpdatedAt;
     untrack(() => {
-      const landing = remote.land(todayPage, [nav.composingId, editing.arrived], Date.now(), pages.isFetching);
+      const landing = remote.land(loaded, today, [nav.composingId, editing.arrived], Date.now(), pages.isFetching);
       if (!landing) return;
       if (landing.follow) void followEnd();
       else if (landing.arrived.length > 0) unseen = [...unseen, ...landing.arrived];
@@ -265,11 +266,11 @@
     }
   }
 
-  /** The "New entries" pill: the first of them into view; they count as seen. */
+  /** The "New entries" pill: the first of them at the top of the view (the rest follow); they count as seen. */
   function showNew() {
     const first = unseenIds[0];
     unseen = [];
-    if (first) void revealEntry(first);
+    if (first) void revealEntry(first, 'start');
   }
 
   const estimate = (item: FeedItem) =>
@@ -418,13 +419,15 @@
 
   /**
    * Gives the Entry's row the keyboard focus and scrolls it into view (clear of the pinned header
-   * and the composer fade, through the row's scroll margins).
+   * and the composer fade, through the row's scroll margins). `align` 'start' puts the row at the top
+   * of the view, just below the pinned header (`scroll-mt` on the row), so the Entries after it show
+   * too; near the end the scroll clamps there. Default 'nearest' moves only as far as needed.
    */
-  async function revealEntry(id: string) {
+  async function revealEntry(id: string, align: 'nearest' | 'start' = 'nearest') {
     const row = await rowOf(id);
     if (!row) return;
     row.focus({ preventScroll: true });
-    row.scrollIntoView({ block: 'nearest' });
+    row.scrollIntoView({ block: align });
   }
 
   function hasEntry(id: string) {
