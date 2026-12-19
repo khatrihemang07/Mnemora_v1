@@ -4,7 +4,12 @@
   with Today's header at the top of the view; older Pages load when you scroll up (the view stays
   put), newer ones when you scroll down. Each jump pill sits at the edge it points to: "↓ Today"
   at the bottom when you are far in the past, "↑ Today" at the top when far in the future, and
-  "↓ Upcoming (n)" at the bottom while on Today with future Pages. Every floating pill ("Back to
+  "↓ Upcoming (n)" at the bottom while on Today with future Pages. When the view is at the end, any
+  change from another device (sync) to a loaded Page keeps it at the end. When it was scrolled up
+  the view stays put (a change on another day does nothing) and new Entries on Today show
+  "↓ New entries (n)", which takes the bottom spot from "↓ Today" until they are seen; clicking it
+  puts the first of them at the top of the view, under the pinned header, so as many as fit show
+  (`RemoteWatch`; this device's own writes never count). Every floating pill ("Back to
   results" too, the lowest, with a jump pill stacked above it) sits in the right corner: in the
   gutter beside the text column when the window is wide enough, else inside the column's right
   edge (`PageRail`). A hop to Today from over 2 screens away jumps to one screen short of it
@@ -22,7 +27,7 @@
 -->
 <script lang="ts">
   import { createInfiniteQuery, createQuery } from '@tanstack/svelte-query';
-  import { onDestroy, tick, untrack } from 'svelte';
+  import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { ACTIVITY_PATH, requestActivityItem } from '../../lib/activity/focus.svelte';
   import ItemHistoryPanel from '../../lib/activity/ItemHistoryPanel.svelte';
   import ArrowDown from '~icons/lucide/arrow-down';
@@ -31,7 +36,7 @@
   import CalendarDays from '~icons/lucide/calendar-days';
   import NotebookPen from '~icons/lucide/notebook-pen';
   import Search from '~icons/lucide/search';
-  import type { Hit } from '../../lib/ipc/bindings';
+  import { events, type Hit } from '../../lib/ipc/bindings';
   import { hasMod, shortcutLabel } from '../../lib/platform';
   import { readCore } from '../../lib/settings/core';
   import { interceptBack, usePageSlot } from '../../lib/router';
@@ -75,6 +80,7 @@
   import PageHeading from './PageHeading.svelte';
   import PageSection from './PageSection.svelte';
   import { pagesQuery } from './queries';
+  import { isAtEnd, RemoteWatch, unseenAfterScroll } from './remote-arrival';
   import { JournalSearch, searchLauncher } from './search.svelte';
   import { readJournal } from './settings';
   import SearchView from './SearchView.svelte';
@@ -188,9 +194,97 @@
   });
   /** Which way a far window lies from Today (the Today pill points back that way). */
   const awayDirection = $derived<Away>(away ? ((anchor ?? today) < today ? 'past' : 'future') : null);
+
+  // Changes that arrive from another device (sync). The Rust event announces the change and the
+  // refetch lands after it; `RemoteWatch` compares the loaded Pages before and after, so this
+  // device's own writes (which send no such event) never follow or count.
+  const remote = new RemoteWatch();
+  /** Whether the view was at the end at the last scroll: read from before the data changes. */
+  let atEnd = true;
+  /** New Entries from another device not yet seen, oldest first. */
+  let unseen = $state.raw<string[]>([]);
+  const unseenIds = $derived(unseen.filter(hasEntry));
+  let feedBox = $state<HTMLElement | null>(null);
   const pill = $derived(
-    landed ? jumpPill(scrolled.top, scrolled.height, todayTop, todayEnd, upcomingTop, awayDirection) : null,
+    landed
+      ? jumpPill(scrolled.top, scrolled.height, todayTop, todayEnd, upcomingTop, awayDirection, unseenIds.length)
+      : null,
   );
+
+  function onviewport(top: number, height: number) {
+    scrolled = { top, height };
+    atEnd = !list || isAtEnd(top, height, list.totalSize(), feedEnd);
+    if (unseen.length > 0) markSeen();
+  }
+
+  /** The rendered row of an Entry, or null when it is not on screen. */
+  function entryRow(id: string): HTMLElement | null {
+    return document.querySelector<HTMLElement>(`[data-entry-id="${CSS.escape(id)}"]`);
+  }
+
+  /** Drops the unseen Entries that are now in view (or the whole lot when at the end). */
+  function markSeen() {
+    const box = feedBox?.getBoundingClientRect();
+    const inView = (id: string) => {
+      if (atEnd) return true;
+      const r = entryRow(id)?.getBoundingClientRect();
+      return !!box && !!r && r.top < box.bottom - feedEnd && r.bottom > box.top;
+    };
+    const left = unseenAfterScroll(unseen, inView, hasEntry);
+    if (left.length !== unseen.length) unseen = left;
+  }
+
+  onMount(() => {
+    let stop: (() => void) | undefined;
+    let gone = false;
+    void events.journalChangedEvent
+      .listen(() => remote.announce(untrack(() => loaded), today, atEnd, Date.now()))
+      .then((off) => (gone ? off() : (stop = off)));
+    return () => {
+      gone = true;
+      stop?.();
+    };
+  });
+
+  // The refetch after an announcement: follow the end, or count what is waiting below.
+  $effect(() => {
+    void pages.dataUpdatedAt;
+    untrack(() => {
+      const landing = remote.land(loaded, today, [nav.composingId, editing.arrived], Date.now(), pages.isFetching);
+      if (!landing) return;
+      if (landing.follow) void followEnd();
+      else if (landing.arrived.length > 0) {
+        unseen = [...unseen, ...landing.arrived];
+        void clearVisibleUnseen();
+      }
+    });
+  });
+
+  /** Entries that arrive already in view never need the pill: check once their rows are rendered and measured. */
+  async function clearVisibleUnseen() {
+    await nextFrames(2);
+    if (unseen.length > 0) markSeen();
+  }
+
+  /** Scrolls back to the end once the grown row is measured (a few frames, like the opening scroll). */
+  async function followEnd() {
+    let before = Number.NaN;
+    for (let i = 0; i < OPEN_SETTLE_FRAMES; i++) {
+      await nextFrames(1);
+      if (!list) return;
+      const total = list.totalSize();
+      list.scrollToOffset(Math.max(0, total - scrolled.height));
+      if (total === before) return;
+      before = total;
+    }
+  }
+
+  /** The "New entries" pill: the first of them at the top of the view (the rest follow); they count as seen. */
+  function showNew() {
+    const first = unseenIds[0];
+    unseen = [];
+    if (first) void revealEntry(first, 'start');
+  }
 
   const estimate = (item: FeedItem) =>
     item.kind === 'month'
@@ -322,8 +416,7 @@
 
   /** The Entry's row, jumping to its Page first when that is not rendered; null when it is not loaded. */
   async function rowOf(id: string): Promise<HTMLElement | null> {
-    const rowFor = () => document.querySelector<HTMLElement>(`[data-entry-id="${CSS.escape(id)}"]`);
-    let row = rowFor();
+    let row = entryRow(id);
     if (row) return row;
     const date = feedEntries(loaded).find((e) => e.id === id)?.date;
     const index = date ? pageIndex(feed, date) : -1;
@@ -331,23 +424,27 @@
     list.scrollToIndex(index);
     for (let i = 0; i < 30 && !row; i++) {
       await nextFrames(1);
-      row = rowFor();
+      row = entryRow(id);
     }
     return row;
   }
 
   /**
    * Gives the Entry's row the keyboard focus and scrolls it into view (clear of the pinned header
-   * and the composer fade, through the row's scroll margins).
+   * and the composer fade, through the row's scroll margins). `align` 'start' puts the row at the top
+   * of the view, just below the pinned header (`scroll-mt` on the row), so the Entries after it show
+   * too; near the end the scroll clamps there. Default 'nearest' moves only as far as needed.
    */
-  async function revealEntry(id: string) {
+  async function revealEntry(id: string, align: 'nearest' | 'start' = 'nearest') {
     const row = await rowOf(id);
     if (!row) return;
     row.focus({ preventScroll: true });
-    row.scrollIntoView({ block: 'nearest' });
+    row.scrollIntoView({ block: align });
   }
 
-  const hasEntry = (id: string) => feedEntries(loaded).some((e) => e.id === id);
+  function hasEntry(id: string) {
+    return feedEntries(loaded).some((e) => e.id === id);
+  }
 
   /**
    * Shows the Entry the composer just finished, moving the feed only as far as needed (not at all
@@ -475,7 +572,7 @@
     // The Entry's row renders once the jump lands; bring it to mid-screen, clear of the pinned header.
     for (let i = 0; i < 30; i++) {
       await nextFrames(1);
-      const row = document.querySelector(`[data-entry-id="${CSS.escape(entryId)}"]`);
+      const row = entryRow(entryId);
       if (row) {
         row.scrollIntoView({ block: 'center' });
         break;
@@ -537,7 +634,7 @@
       class="pointer-events-none invisible absolute h-[calc(var(--feed-fade)+var(--pad))] w-0"
       bind:clientHeight={feedEnd}
     ></div>
-    <div class="h-full" inert={search.active}>
+    <div class="h-full" inert={search.active} bind:this={feedBox}>
     {#if pages.isPending}
       <div class="page-column flex flex-col gap-3 px-(--pad) py-4">
         <Skeleton class="h-6 w-48" />
@@ -572,7 +669,7 @@
         estimateSize={estimate}
         onnearstart={loadOlder}
         onnearend={loadNewer}
-        onviewport={(top, height) => (scrolled = { top, height })}
+        {onviewport}
         isSticky={(item) => item.kind === 'page'}
         class="h-full px-(--pad)"
         columnClass="page-column"
@@ -627,6 +724,16 @@
                   onclick={() => list?.scrollToIndex(upcomingIndex(feed, today), true)}
                 >
                   Upcoming ({upcoming})
+                </Pill>
+              {:else if pill?.edge === 'bottom' && pill.target === 'new'}
+                <Pill
+                  class="pointer-events-auto"
+                  tone="tinted"
+                  hue="--hue-journal"
+                  icon={ArrowDown}
+                  onclick={showNew}
+                >
+                  New entries ({unseenIds.length})
                 </Pill>
               {:else if pill?.edge === 'bottom'}
                 <Pill class="pointer-events-auto" icon={ArrowDown} onclick={() => void goToToday(true)}>

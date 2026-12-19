@@ -7,7 +7,7 @@
   header is drawn as an overlay instead: rows where `isSticky` holds get `pinned` rendered at the
   top while they are being read, pushed up by the next one. When rows are added or removed above
   the ones being read, the scroll position follows the rows, so the view stays put. `scrollToIndex`,
-  `scrollToOffset`, `offsetOf` and `indexAt` let a parent jump to, and measure, rows.
+  `scrollToOffset`, `offsetOf`, `indexAt` and `totalSize` let a parent jump to, and measure, rows.
 -->
 <script lang="ts" generics="T">
   import { createVirtualizer, type SvelteVirtualizer, type VirtualItem } from '@tanstack/svelte-virtual';
@@ -233,6 +233,11 @@
    */
   export function offsetOf(index: number): number {
     return instance?.measurementsCache[index]?.start ?? 0;
+  }
+
+  /** The list's full height in px, the room kept after the last row (`paddingEnd`) included. */
+  export function totalSize(): number {
+    return total;
   }
 
   /** The row at `offset` px from the top of the list (the nearest rendered one when between). */

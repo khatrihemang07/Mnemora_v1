@@ -127,6 +127,33 @@ export function createJournalMock(seed = false, flags: JournalMockFlags = { fail
       return true;
     },
 
+    /**
+     * Another device writing a new Entry on `pageDate` (`YYYY-MM-DD`; default: today here). Returns
+     * its id, or null for blank text; the caller refreshes the Journal's views.
+     */
+    simulateRemoteEntry(text: string, pageDate?: string): string | null {
+      if (!text.trim()) return null;
+      const now = new Date();
+      const entry: Entry = {
+        id: mockId(),
+        page_date:
+          pageDate ??
+          `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`,
+        body: '',
+        written_at: now.getTime(),
+        written_offset_min: -now.getTimezoneOffset(),
+        written_tz: 'UTC',
+        edited_at: null,
+        word_count: 0,
+        created_at: now.getTime(),
+        updated_at: now.getTime(),
+      };
+      all.push(entry);
+      edit(entry, text);
+      entry.edited_at = null;
+      return entry.id;
+    },
+
     /** Sync's view of the Entries (mock-sync-merge.ts), deleted ones too. A browser-only seam. */
     exportDocs(): Doc[] {
       return all.map((e) => ({
