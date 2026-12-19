@@ -217,13 +217,17 @@
     if (unseen.length > 0) markSeen();
   }
 
+  /** The rendered row of an Entry, or null when it is not on screen. */
+  function entryRow(id: string): HTMLElement | null {
+    return document.querySelector<HTMLElement>(`[data-entry-id="${CSS.escape(id)}"]`);
+  }
+
   /** Drops the unseen Entries that are now in view (or the whole lot when at the end). */
   function markSeen() {
     const box = feedBox?.getBoundingClientRect();
     const inView = (id: string) => {
       if (atEnd) return true;
-      const row = document.querySelector(`[data-entry-id="${CSS.escape(id)}"]`);
-      const r = row?.getBoundingClientRect();
+      const r = entryRow(id)?.getBoundingClientRect();
       return !!box && !!r && r.top < box.bottom - feedEnd && r.bottom > box.top;
     };
     const left = unseenAfterScroll(unseen, inView, hasEntry);
@@ -249,9 +253,18 @@
       const landing = remote.land(loaded, today, [nav.composingId, editing.arrived], Date.now(), pages.isFetching);
       if (!landing) return;
       if (landing.follow) void followEnd();
-      else if (landing.arrived.length > 0) unseen = [...unseen, ...landing.arrived];
+      else if (landing.arrived.length > 0) {
+        unseen = [...unseen, ...landing.arrived];
+        void clearVisibleUnseen();
+      }
     });
   });
+
+  /** Entries that arrive already in view never need the pill: check once their rows are rendered and measured. */
+  async function clearVisibleUnseen() {
+    await nextFrames(2);
+    if (unseen.length > 0) markSeen();
+  }
 
   /** Scrolls back to the end once the grown row is measured (a few frames, like the opening scroll). */
   async function followEnd() {
@@ -403,8 +416,7 @@
 
   /** The Entry's row, jumping to its Page first when that is not rendered; null when it is not loaded. */
   async function rowOf(id: string): Promise<HTMLElement | null> {
-    const rowFor = () => document.querySelector<HTMLElement>(`[data-entry-id="${CSS.escape(id)}"]`);
-    let row = rowFor();
+    let row = entryRow(id);
     if (row) return row;
     const date = feedEntries(loaded).find((e) => e.id === id)?.date;
     const index = date ? pageIndex(feed, date) : -1;
@@ -412,7 +424,7 @@
     list.scrollToIndex(index);
     for (let i = 0; i < 30 && !row; i++) {
       await nextFrames(1);
-      row = rowFor();
+      row = entryRow(id);
     }
     return row;
   }
@@ -560,7 +572,7 @@
     // The Entry's row renders once the jump lands; bring it to mid-screen, clear of the pinned header.
     for (let i = 0; i < 30; i++) {
       await nextFrames(1);
-      const row = document.querySelector(`[data-entry-id="${CSS.escape(entryId)}"]`);
+      const row = entryRow(entryId);
       if (row) {
         row.scrollIntoView({ block: 'center' });
         break;
