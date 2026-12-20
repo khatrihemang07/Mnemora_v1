@@ -1,14 +1,14 @@
 <!--
   CommentsSection: a Task's Comments in the sheet, oldest first, with a composer under them.
   Comments take inline Markdown marks (bold, italic, code, links). Hover (always on a phone) shows
-  edit and delete; Enter posts or saves and Shift+Enter adds a line break; Esc cancels an edit, an edited comment says "edited".
+  edit and delete; Enter posts or saves and Shift+Enter adds a line break; Esc cancels an edit; clicking away or closing the Task saves it, files included, an edited comment says "edited".
   Deleting is at once with Undo. Comments belong to the current occurrence of a repeating Task.
   The list reloads from Rust after every change. `hideHeading` leaves out the "Comments N" heading (the phone
   Task sheet draws its own); `focusComposer()` puts the cursor in the composer.
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
-  import { tick } from 'svelte';
+  import { onDestroy, tick } from 'svelte';
   import MessageSquare from '~icons/lucide/message-square';
   import Copy from '~icons/lucide/copy';
   import Pencil from '~icons/lucide/pencil';
@@ -50,7 +50,6 @@
   const editPending = new PendingState();
   /** Files of the Comment being edited that were taken off (nothing is removed until it is saved). */
   let removed = $state<ReadonlySet<string>>(new Set());
-  const fileEdits = $derived(removed.size > 0 || editPending.items.length > 0);
 
   async function post() {
     const body = draft.trim();
@@ -78,9 +77,19 @@
     removed = new Set();
   }
 
+  let saving = false;
   async function saveEdit() {
     const id = editingId;
-    if (id === null) return;
+    if (id === null || saving) return;
+    saving = true;
+    try {
+      await save(id);
+    } finally {
+      saving = false;
+    }
+  }
+
+  async function save(id: string) {
     const body = editText.trim();
     await editPending.settled();
     const add = editPending.ready;
@@ -97,6 +106,11 @@
     }
     if (await saveCommentEdit(id, body, add, gone)) endEdit();
   }
+
+  // Closing the Task with an edit open saves it, as clicking away does: nothing is dropped silently.
+  onDestroy(() => {
+    if (editingId !== null) void saveEdit();
+  });
 
   const takeOff = (file: Attachment) => (removed = new Set([...removed, file.id]));
   const keepFocus = (e: Event) => e.preventDefault();
@@ -141,8 +155,8 @@
                 }
               }}
               onblur={() => {
-                // With files taken off or added, only Enter saves: a click on a chip must not.
-                if (!fileEdits) void saveEdit();
+                // The window losing focus (a file dialog opening) is not clicking away.
+                if (document.hasFocus()) void saveEdit();
               }}
             />
             <span onmousedown={keepFocus} role="presentation"><AttachButton pending={editPending} size="sm" /></span>

@@ -220,6 +220,11 @@ export async function installMock() {
   seedSampleItems(todo, journal, Date.now());
   const attachments = createAttachmentsMock({ todo, journal });
   seedAttachments(attachments, todo);
+  // A file arriving reloads the screens, as Rust's change events do after a sync.
+  attachments.onArrive = () => {
+    void events.todoChangedEvent.emit();
+    void events.journalChangedEvent.emit();
+  };
   (window as unknown as { __attachmentsMock: unknown }).__attachmentsMock = attachments;
   const timeline = createActivityRowsMock({ sample: true });
   timeline.onchange.current = () => void events.activityChangedEvent.emit();

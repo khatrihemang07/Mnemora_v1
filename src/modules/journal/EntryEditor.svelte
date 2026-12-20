@@ -6,7 +6,7 @@
   on a phone; on desktop the keyboard ways (Esc, Enter, ⌘/Ctrl+Enter, Done)
   leave the Entry focused so ↑ ↓ carry on from it. The bottom bar holds a date chip (the Entry's Page; it
   opens the DatePicker to move the Entry, which stays open) and Done. Finishing with all text
-  cleared keeps the previous text and says so. The Entry's files show above the text with a ✕ each, and the
+  cleared keeps the previous text and says so. The Entry's files show under the text, as in the row, with a ✕ each, and the
   paperclip, a paste or a drop adds more; files added or taken off apply when the edit is finished (Done),
   in one save with the text.
 -->
@@ -173,8 +173,6 @@
 </script>
 
 <div bind:this={card} use:takesFiles={() => pending} class="min-w-0 data-dropping:outline-2 data-dropping:outline-accent">
-  <AttachmentStrip ownerKind="entry" ownerId={entry.id} hidden={removed} onremove={takeOff} class="mb-2" />
-  <PendingFiles {pending} class="mb-2" />
   <MarkdownEditor
     bind:this={editor}
     value={text}
@@ -195,6 +193,8 @@
     slashValues={editing.slashValues}
     bare
   />
+  <AttachmentStrip ownerKind="entry" ownerId={entry.id} hidden={removed} onremove={takeOff} class="mt-2" />
+  <PendingFiles {pending} class="mt-2" />
   {#if error !== null}
     <!-- A failed save must be seen, even when the Entry runs below the composer. -->
     <div class="mt-3" {@attach (el) => el.scrollIntoView({ block: 'nearest' })}>

@@ -1,6 +1,8 @@
+import { untrack } from 'svelte';
 import { type AppError, commands, type StagedFile } from '../ipc/bindings';
 import { attachmentImportBytes } from '../ipc/import-bytes';
 import { IpcError, unwrap } from '../ipc/unwrap';
+import { notify } from '../ui/toast';
 import { type FileSource, type PickKind, pickFiles } from './adapter';
 import { isImage, MAX_FILE_BYTES } from './format';
 import { type CopiedFile, stagedOf } from './payload';
@@ -64,6 +66,15 @@ export class PendingFiles {
   readonly #deps: PendingDeps;
   #inflight = new Set<Promise<void>>();
 
+  /**
+   * The chips as they stand, read without subscribing. Every mutator below reads before it writes;
+   * called from an `$effect` (reset on open) a tracked read would make the effect depend on what it
+   * writes and loop (`effect_update_depth_exceeded`).
+   */
+  #now(): PendingItem[] {
+    return untrack(() => this.items);
+  }
+
   constructor(deps: PendingDeps = realDeps) {
     this.#deps = deps;
   }
@@ -121,10 +132,10 @@ export class PendingFiles {
               preview: null,
             };
       if (item.size !== null && item.size > MAX_FILE_BYTES) {
-        this.items = [...this.items, { ...item, state: 'error', error: OVER_LIMIT }];
+        this.items = [...this.#now(), { ...item, state: 'error', error: OVER_LIMIT }];
         continue;
       }
-      this.items = [...this.items, item];
+      this.items = [...this.#now(), item];
       const job = this.#run(item, source);
       this.#inflight.add(job);
       void job.finally(() => this.#inflight.delete(job));
@@ -134,9 +145,12 @@ export class PendingFiles {
   /** Files of another Comment or Entry, copied with it: the same stored files, no upload. */
   addCopied(files: CopiedFile[]): void {
     for (const f of files) {
-      if (this.items.some((i) => i.staged?.sha256 === f.sha256)) continue;
+      if (this.#now().some((i) => i.staged?.sha256 === f.sha256)) {
+        notify('Already attached');
+        continue;
+      }
       this.items = [
-        ...this.items,
+        ...this.#now(),
         {
           key: nextKey(),
           name: f.name,
@@ -152,14 +166,14 @@ export class PendingFiles {
   }
 
   remove(key: string): void {
-    const gone = this.items.find((i) => i.key === key);
+    const gone = this.#now().find((i) => i.key === key);
     if (gone?.preview) this.#deps.freePreview(gone.preview);
-    this.items = this.items.filter((i) => i.key !== key);
+    this.items = this.#now().filter((i) => i.key !== key);
   }
 
   /** Forgets every chip (sent, or the composer was cleared). */
   clear(): void {
-    for (const i of this.items) if (i.preview) this.#deps.freePreview(i.preview);
+    for (const i of this.#now()) if (i.preview) this.#deps.freePreview(i.preview);
     this.items = [];
   }
 
@@ -169,11 +183,13 @@ export class PendingFiles {
         source.kind === 'file'
           ? await this.#deps.importFile(source.file)
           : await this.#deps.importPath(source.path);
-      this.#update(item.key, (i) =>
-        this.items.some((o) => o.key !== i.key && o.staged?.sha256 === staged.sha256)
-          ? null
-          : { ...i, state: 'ready', staged, size: staged.size, name: i.name || staged.name },
-      );
+      this.#update(item.key, (i) => {
+        if (this.#now().some((o) => o.key !== i.key && o.staged?.sha256 === staged.sha256)) {
+          notify('Already attached');
+          return null;
+        }
+        return { ...i, state: 'ready', staged, size: staged.size, name: i.name || staged.name };
+      });
     } catch (e) {
       this.#update(item.key, (i) => ({ ...i, state: 'error', error: importErrorText(e) }));
     }
@@ -181,14 +197,14 @@ export class PendingFiles {
 
   /** Changes one item if it is still there; `null` drops it (a duplicate of a file already listed). */
   #update(key: string, change: (i: PendingItem) => PendingItem | null): void {
-    const at = this.items.findIndex((i) => i.key === key);
+    const at = this.#now().findIndex((i) => i.key === key);
     if (at < 0) return;
-    const next = change(this.items[at] as PendingItem);
+    const next = change(this.#now()[at] as PendingItem);
     if (next === null) {
       this.remove(key);
       return;
     }
-    this.items = this.items.map((i, n) => (n === at ? next : i));
+    this.items = this.#now().map((i, n) => (n === at ? next : i));
   }
 }
 

@@ -141,6 +141,15 @@
 
   const takeOff = (file: Attachment) => (removed = new Set([...removed, file.id]));
 
+  /** Closing with an edit open saves it (the edit is not dropped silently); a failed save keeps the sheet. */
+  async function close() {
+    if (editingId !== null) {
+      await send();
+      if (editingId !== null) return;
+    }
+    onclose();
+  }
+
   const keepFocus = (e: Event) => e.preventDefault();
   const menuRow =
     'flex min-h-14 w-full cursor-pointer items-center gap-4 px-5 text-left text-md text-ink active:bg-active';
@@ -197,13 +206,13 @@
   </div>
 {/snippet}
 
-<Sheet {open} title="Comments" bare openHeight={0.8} {footer} {onclose}>
+<Sheet {open} title="Comments" bare openHeight={0.8} {footer} onclose={() => void close()}>
   <div class="pt-5">
     <div class="sticky z-[3] bg-pop px-4 pb-2" style="top: env(safe-area-inset-top)">
       <SheetHeading class="px-0 pt-1.5">Comments</SheetHeading>
       <button
         type="button"
-        onclick={onclose}
+        onclick={() => void close()}
         aria-label="Back to the Task: {taskTitle}"
         class="flex min-h-9 w-full cursor-pointer items-center justify-between gap-2 text-sm text-muted"
       >

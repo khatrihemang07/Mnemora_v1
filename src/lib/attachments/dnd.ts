@@ -69,6 +69,9 @@ export function takesFiles(el: HTMLElement, pending: () => PendingFiles) {
     if (!e.dataTransfer || !dragHasFiles(e.dataTransfer)) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = 'copy';
+    // Some engines send no dragenter for the element itself: being over it is enough.
+    if (depth === 0) depth = 1;
+    mark(true);
   };
   const onLeave = () => {
     depth = Math.max(0, depth - 1);

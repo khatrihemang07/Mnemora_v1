@@ -81,12 +81,6 @@ const MIME_BY_EXT: Record<string, string> = {
   zip: 'application/zip',
 };
 
-/** A picture for a seed: a soft gradient with a caption, as an SVG data URL. */
-export function seedPicture(label: string, hue: number): string {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="lch(72% 45 ${hue})"/><stop offset="1" stop-color="lch(48% 50 ${(hue + 50) % 360})"/></linearGradient></defs><rect width="640" height="480" fill="url(#g)"/><text x="320" y="260" font-family="sans-serif" font-size="44" text-anchor="middle" fill="white">${label}</text></svg>`;
-  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
-}
-
 export function createAttachmentsMock(owners: OwnersOfFiles) {
   const files = new Map<string, StoredFile>();
   const rows: Row[] = [];
@@ -231,6 +225,8 @@ export function createAttachmentsMock(owners: OwnersOfFiles) {
   const ids = (v: unknown) => (v as string[] | undefined) ?? [];
 
   return {
+    /** Set by the IPC mock: a file arrived, so the screens reload their files (Rust: the Todo and Journal change events). */
+    onArrive: undefined as (() => void) | undefined,
     handles: (cmd: string) => cmd.startsWith('attachment_') || WITH_FILES.has(cmd),
 
     /** Puts a file into the store without bytes: a seed, or a file that has not arrived yet. */
@@ -257,9 +253,10 @@ export function createAttachmentsMock(owners: OwnersOfFiles) {
       return stagedOf(sha);
     },
     attach,
-    arrive: (sha: string) => {
+    arrive(sha: string) {
       const f = files.get(sha);
       if (f) f.present = true;
+      this.onArrive?.();
     },
 
     handle(cmd: string, a: Record<string, unknown>): unknown {

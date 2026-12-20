@@ -9,7 +9,15 @@
  *    seeded here so the card shows).
  */
 import type { createAttachmentsMock } from './mock-attachments';
-import { seedPicture } from './mock-attachments';
+import { gradientPng } from './mock-png';
+
+/** A small real PNG (so Copy works in the browser): `n` picks its colours. */
+const pic = (_label: string, n: number) =>
+  gradientPng(
+    [60 + ((n * 7) % 150), 90 + ((n * 3) % 120), 200 - ((n * 5) % 140)],
+    [220 - ((n * 2) % 100), 110 + ((n * 9) % 100), 80 + ((n * 4) % 120)],
+    10 + (n % 5) * 6,
+  );
 
 type Mock = ReturnType<typeof createAttachmentsMock>;
 
@@ -19,17 +27,17 @@ export function seedAttachments(
 ): void {
   const meter = att.seedFile(
     'meter',
-    'meter-reading.jpg',
-    'image/jpeg',
+    'meter-reading.png',
+    'image/png',
     412_000,
-    seedPicture('Meter 4821', 200),
+    pic('Meter 4821', 200),
   );
   const kitchen = att.seedFile(
     'kitchen',
     'kitchen-damp.png',
     'image/png',
     1_240_000,
-    seedPicture('Kitchen wall', 20),
+    pic('Kitchen wall', 20),
   );
   const lease = att.seedFile(
     'lease',
@@ -46,28 +54,22 @@ export function seedAttachments(
 
   const dinner = att.seedFile(
     'dinner',
-    'dinner-with-ravi.jpg',
-    'image/jpeg',
+    'dinner-with-ravi.png',
+    'image/png',
     905_000,
-    seedPicture('Dinner', 330),
+    pic('Dinner', 330),
   );
   const menu = att.seedFile(
     'menu',
-    'menu-from-phone.jpg',
-    'image/jpeg',
+    'menu-from-phone.png',
+    'image/png',
     2_100_000,
-    seedPicture('Menu', 140),
+    pic('Menu', 140),
     false,
   );
   att.attach('entry', 'e-wed2', [dinner, menu]);
 
-  const trail = att.seedFile(
-    'trail',
-    'trail-map.png',
-    'image/png',
-    330_000,
-    seedPicture('Trail map', 110),
-  );
+  const trail = att.seedFile('trail', 'trail-map.png', 'image/png', 330_000, pic('Trail map', 110));
   const permit = att.seedFile(
     'permit',
     'park-permit.pdf',

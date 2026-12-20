@@ -120,6 +120,13 @@ textarea,
   background: color-mix(in oklch, var(--accent) 25%, transparent);
 }
 
+/* A composer while files are dragged over it (set by `takesFiles`, and by the shell for a drag from Finder). */
+[data-dropping] {
+  outline: 2px dashed var(--accent);
+  outline-offset: 2px;
+  background-color: color-mix(in oklch, var(--accent) 8%, transparent);
+}
+
 /* N1-B: soft halo, keyboard focus only. */
 :focus {
   outline: none;

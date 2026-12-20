@@ -84,11 +84,14 @@ describe('Attachments mock', () => {
     expect(list('task_notes', 't1')).toEqual([]);
   });
 
-  it('lets a missing file arrive', () => {
+  it('lets a missing file arrive, and tells the screens', () => {
     const { mock, gone, list } = setup();
+    let told = 0;
+    mock.onArrive = () => told++;
     mock.handle('todo_task_change_notes_files', { taskId: 't1', add: [gone], remove: [] });
     expect(list('task_notes', 't1')[0]?.file_present).toBe(false);
     mock.arrive(gone.sha256);
+    expect(told).toBe(1);
     expect(list('task_notes', 't1')[0]?.file_present).toBe(true);
   });
 });

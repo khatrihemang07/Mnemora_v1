@@ -105,6 +105,7 @@
   <Popover.Portal>
     <Popover.Overlay
       data-phone-menu
+      data-editor-popup
       class="fixed inset-0 z-[60] touch-none"
       {onpointerdown}
       {onpointerup}

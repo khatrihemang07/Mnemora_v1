@@ -1,4 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
+
+const toast = vi.hoisted(() => ({ notify: vi.fn() }));
+vi.mock('../ui/toast', () => toast);
+
 import type { StagedFile } from '../ipc/bindings';
 import { IpcError } from '../ipc/unwrap';
 import { MAX_FILE_BYTES } from './format';
@@ -135,5 +139,36 @@ describe('importErrorText', () => {
       importErrorText(new IpcError({ code: 'validation', message: 'x', details: 'too_large' })),
     ).toBe(OVER_LIMIT);
     expect(importErrorText(new Error('boom'))).toBe("Couldn't add this file");
+  });
+});
+
+describe('the same bytes twice', () => {
+  it('says "Already attached" and keeps one chip', async () => {
+    toast.notify.mockClear();
+    const { pending } = setup({ importFile: vi.fn(async () => staged('a.png', 'f'.repeat(64))) });
+    pending.add([file('a.png')]);
+    await pending.settled();
+    pending.add([file('copy-of-a.png')]);
+    await pending.settled();
+    expect(pending.items).toHaveLength(1);
+    expect(toast.notify).toHaveBeenCalledWith('Already attached');
+  });
+
+  it('says it for a copied Comment’s file that is already listed', () => {
+    toast.notify.mockClear();
+    const { pending } = setup();
+    const copied = {
+      sha256: 'ab'.repeat(32),
+      name: 'x.png',
+      mime: 'image/png',
+      size: 9,
+      width: null,
+      height: null,
+      thumb: true,
+    };
+    pending.addCopied([copied]);
+    pending.addCopied([copied]);
+    expect(pending.items).toHaveLength(1);
+    expect(toast.notify).toHaveBeenCalledWith('Already attached');
   });
 });
