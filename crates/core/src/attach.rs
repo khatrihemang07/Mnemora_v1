@@ -31,6 +31,16 @@ pub fn is_owner_kind(kind: &str) -> bool {
     matches!(kind, COMMENT | ENTRY | TASK_NOTES)
 }
 
+/// The Module and change-log entity of the item an owner's Attachments are shown under in
+/// Activity: a Comment's and a Task's notes' Attachments are on the Task, an Entry's on the Entry.
+pub fn item_of_kind(kind: &str) -> Option<(&'static str, &'static str)> {
+    match kind {
+        COMMENT | TASK_NOTES => Some(("todo", "todo_task")),
+        ENTRY => Some(("journal", "journal_entry")),
+        _ => None,
+    }
+}
+
 /// A file the person picked or pasted that is on disk in the store but not yet attached to
 /// anything: what an import returns and what create and attach take back. Nothing in it is
 /// trusted blindly: attaching checks the file is in the store and reads its size from there.
@@ -65,13 +75,16 @@ pub struct AttachedName {
 /// connection it is given (a transaction of the owner's), and records its changes in the change
 /// log like any other write.
 pub trait AttachmentHooks: Send + Sync {
-    /// Attaches `files` to an owner, after the Attachments already there. Fails when a file is
-    /// not in the store, so a Comment is never made pointing at nothing.
+    /// Attaches `files` to an owner, after the Attachments already there. `item_id` is the Task
+    /// or Entry the owner is on (the owner's own id, except for a Comment, which is on its Task):
+    /// Activity shows the Attachments there. Fails when a file is not in the store, so a Comment
+    /// is never made pointing at nothing.
     fn attach(
         &self,
         conn: &Connection,
         kind: &str,
         owner_id: &str,
+        item_id: &str,
         files: &[StagedFile],
     ) -> AppResult<()>;
 
@@ -137,11 +150,17 @@ pub fn hooks() -> Option<&'static dyn AttachmentHooks> {
 
 /// Attaches `files` to an owner, or does nothing for an empty list. Fails when there are files
 /// and no Attachments Module.
-pub fn attach(conn: &Connection, kind: &str, owner_id: &str, files: &[StagedFile]) -> AppResult<()> {
+pub fn attach(
+    conn: &Connection,
+    kind: &str,
+    owner_id: &str,
+    item_id: &str,
+    files: &[StagedFile],
+) -> AppResult<()> {
     if files.is_empty() {
         return Ok(());
     }
-    required()?.attach(conn, kind, owner_id, files)
+    required()?.attach(conn, kind, owner_id, item_id, files)
 }
 
 /// Removes some of an owner's Attachments, or does nothing for an empty list.

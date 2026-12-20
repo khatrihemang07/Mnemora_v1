@@ -1,0 +1,91 @@
+//! Freeing files nothing refers to (ADR 0030): a file goes when no live Attachment row has
+//! referred to it for 30 days. A file no row has ever named (one staged and never attached)
+//! goes when it has sat unused for 30 days. Run once at startup; nothing polls.
+
+use std::collections::HashMap;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use mnemora_core::error::AppResult;
+use mnemora_core::paths::staging_dir;
+use rusqlite::Connection;
+
+use crate::store::Store;
+
+/// How long a file is kept after nothing live refers to it: 30 days.
+pub const GRACE_MS: i64 = 30 * 24 * 60 * 60 * 1000;
+/// How long a half-written import is kept: a day.
+const PARTIAL_MS: i64 = 24 * 60 * 60 * 1000;
+
+/// What a clean-up did.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Collected {
+    /// Files removed (each with its thumbnail).
+    pub files: usize,
+    /// Half-written imports removed.
+    pub partial: usize,
+}
+
+/// Removes the files nothing refers to any more. `now_ms` is the clock, injected for tests.
+pub fn collect(conn: &Connection, store: &Store, now_ms: i64) -> AppResult<Collected> {
+    // Per file: is any live row on it, and when did the last row that named it go.
+    let mut refs: HashMap<String, (bool, i64)> = HashMap::new();
+    let mut stmt = conn.prepare(
+        "SELECT sha256, MAX(deleted_at IS NULL), COALESCE(MAX(deleted_at), 0)
+         FROM attachments GROUP BY sha256",
+    )?;
+    for found in stmt.query_map([], |r| {
+        Ok((r.get::<_, String>(0)?, r.get::<_, bool>(1)?, r.get::<_, i64>(2)?))
+    })? {
+        let (sha, live, newest) = found?;
+        refs.insert(sha, (live, newest));
+    }
+
+    let mut done = Collected::default();
+    for sha in store.present() {
+        let unused_since = match refs.get(&sha) {
+            Some((true, _)) => continue,
+            Some((false, newest)) => *newest,
+            None => modified_ms(store, &sha).unwrap_or(now_ms),
+        };
+        if now_ms - unused_since > GRACE_MS {
+            store.remove(&sha)?;
+            done.files += 1;
+        }
+    }
+    done.partial = clear_partial(store, now_ms);
+    if done.files + done.partial > 0 {
+        tracing::info!(files = done.files, partial = done.partial, "freed unused attachment files");
+    }
+    Ok(done)
+}
+
+/// When a file was last written or wanted, in UTC milliseconds.
+fn modified_ms(store: &Store, sha: &str) -> Option<i64> {
+    let modified = std::fs::metadata(store.blob_path(sha)?).ok()?.modified().ok()?;
+    millis(modified)
+}
+
+fn millis(time: SystemTime) -> Option<i64> {
+    let since = time.duration_since(UNIX_EPOCH).unwrap_or(Duration::ZERO);
+    i64::try_from(since.as_millis()).ok()
+}
+
+/// Removes imports a crash left half written.
+fn clear_partial(store: &Store, now_ms: i64) -> usize {
+    let Ok(entries) = std::fs::read_dir(staging_dir(store.dir())) else {
+        return 0;
+    };
+    let mut removed = 0;
+    for entry in entries.filter_map(Result::ok) {
+        let old = entry
+            .metadata()
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(millis)
+            .is_some_and(|at| now_ms - at > PARTIAL_MS);
+        if old && std::fs::remove_file(entry.path()).is_ok() {
+            removed += 1;
+        }
+    }
+    removed
+}

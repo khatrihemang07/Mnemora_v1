@@ -46,6 +46,12 @@ pub trait Reverter: Send + Sync {
     /// The change-log entities whose records can be undone (a Task, not its Comments).
     fn entities(&self) -> &'static [&'static str];
 
+    /// The Modules whose items this Reverter's rows are shown on, besides its own (Attachments'
+    /// rows sit on Tasks and Entries). None by default.
+    fn lends_to(&self) -> &'static [&'static str] {
+        &[]
+    }
+
     /// Whether a row of `item` that reads as `kind` is a content change with an Undo.
     fn undoable(&self, item: &ItemRef, kind: &str) -> bool;
 
@@ -356,7 +362,10 @@ impl Activity {
             && self
                 .reverters
                 .iter()
-                .any(|r| r.module() == row.item.module && r.undoable(&row.item, row.kind))
+                .any(|r| {
+                    (r.module() == row.item.module || r.lends_to().contains(&row.item.module.as_str()))
+                        && r.undoable(&row.item, row.kind)
+                })
     }
 
     /// What the record's rows read as, in one line.
