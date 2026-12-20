@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use rusqlite::Connection;
 
 use crate::error::AppResult;
-use crate::paths::{attachments_dir_beside, staging_dir};
+use crate::paths::staging_dir;
 use crate::util::{compact_utc, now_ms};
 
 /// How many backups are kept.
@@ -47,7 +47,7 @@ fn write_backup(conn: &Connection, dir: &Path, name: &str) -> AppResult<PathBuf>
     // The files are what the database's Attachment rows refer to. They never change once stored
     // (a name is a hash), so a hard link is a whole copy for the price of a directory entry; a
     // failure is not the database backup's (it is safe by now) and is only noted.
-    if let Some(files) = conn.path().and_then(|p| attachments_dir_beside(Path::new(p)))
+    if let Some(files) = super::attachments_dir(conn)
         && files.is_dir()
         && let Err(e) = mirror(&files, &attachments_of(&dest))
     {

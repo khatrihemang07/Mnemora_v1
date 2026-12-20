@@ -46,7 +46,7 @@ impl Reverter for AttachmentReverter {
     }
 
     fn delete(&self, conn: &mut Connection, _entity: &str, id: &str) -> AppResult<()> {
-        service::remove(conn, id, &|_, _, _| Ok(())).map(|_| ())
+        service::remove(conn, id, &|_, _, _, _| Ok(())).map(|_| ())
     }
 
     fn restore(&self, conn: &mut Connection, _entity: &str, id: &str) -> AppResult<()> {

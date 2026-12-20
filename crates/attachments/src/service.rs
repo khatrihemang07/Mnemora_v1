@@ -179,20 +179,20 @@ fn delete_row(conn: &Connection, mut stored: Stored, stamp: i64) -> AppResult<St
     Ok(stored)
 }
 
-/// Removes one Attachment; `restore` is Undo. `guard` is told how many live files the owner is
-/// left with, and may refuse (a Comment with no text needs a file): the removal is then undone.
-pub fn remove(
-    conn: &mut Connection,
-    id: &str,
-    guard: &dyn Fn(&str, &str, u32) -> AppResult<()>,
-) -> AppResult<Attachment> {
+/// Tells whether an owner may be left with `left` files: given the transaction, the owner's kind
+/// and id, and how many live files it has after the removal.
+pub type Guard<'a> = &'a dyn Fn(&Connection, &str, &str, u32) -> AppResult<()>;
+
+/// Removes one Attachment; `restore` is Undo. `guard` may refuse a removal that would leave an
+/// owner invalid (a Comment with no text needs a file): the removal is then undone.
+pub fn remove(conn: &mut Connection, id: &str, guard: Guard<'_>) -> AppResult<Attachment> {
     let tx = Scope::begin(conn)?;
     let stored = row::get_any(&tx, id)?
         .filter(|s| s.deleted_at.is_none())
         .ok_or(AttachmentError::NotFound)?;
     let removed = delete_row(&tx, stored, physical_now(&tx))?;
     let left = row::live_count(&tx, &removed.owner_kind, &removed.owner_id)?;
-    guard(&removed.owner_kind, &removed.owner_id, left)?;
+    guard(&tx, &removed.owner_kind, &removed.owner_id, left)?;
     let out = view(Store::beside(&tx).as_ref(), &removed);
     tx.commit()?;
     Ok(out)

@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use mnemora_core::attach::{MAX_FILE_BYTES, StagedFile};
-use mnemora_core::paths::{self, attachments_dir_beside};
+use mnemora_core::paths;
 use mnemora_core::util::new_id;
 use ring::digest::{Context, SHA256};
 use rusqlite::Connection;
@@ -37,11 +37,10 @@ impl Store {
         Self { dir: dir.into() }
     }
 
-    /// The store that sits beside the database `conn` is open on; `None` for an in-memory one.
+    /// The store that belongs to the database `conn` is open on; `None` for an in-memory one that
+    /// was told nothing.
     pub fn beside(conn: &Connection) -> Option<Self> {
-        conn.path()
-            .and_then(|p| attachments_dir_beside(Path::new(p)))
-            .map(Self::new)
+        mnemora_core::db::attachments_dir(conn).map(Self::new)
     }
 
     /// The folder everything is under.
@@ -89,6 +88,29 @@ impl Store {
                 let file_name = file_name.to_string_lossy();
                 if paths::is_sha256_hex(&file_name) && file_name.starts_with(&*name) {
                     found.push(file_name.into_owned());
+                }
+            }
+        }
+        found.sort();
+        found
+    }
+
+    /// Every thumbnail held, by the hash of the file it is of.
+    pub fn present_thumbs(&self) -> Vec<String> {
+        let mut found: Vec<String> = Vec::new();
+        let Ok(top) = std::fs::read_dir(&self.dir) else {
+            return found;
+        };
+        for shard in top.filter_map(Result::ok).filter(|d| d.path().is_dir()) {
+            let Ok(files) = std::fs::read_dir(shard.path()) else {
+                continue;
+            };
+            for file in files.filter_map(Result::ok) {
+                let name = file.file_name().to_string_lossy().into_owned();
+                if let Some(sha) = name.strip_suffix(".thumb.jpg")
+                    && paths::is_sha256_hex(sha)
+                {
+                    found.push(sha.to_owned());
                 }
             }
         }
@@ -241,6 +263,30 @@ impl Store {
             return Err(AttachmentError::Validation("That file did not arrive intact"));
         }
         self.import_bytes("", None, bytes).map(|_| ())
+    }
+
+    /// Takes a thumbnail that arrived from another device: it must be a small JPEG that decodes.
+    /// Its hash is the file's, which the thumbnail cannot prove, so only its shape is checked.
+    pub fn adopt_thumb(&self, sha: &str, bytes: &[u8]) -> Result<(), AttachmentError> {
+        const MAX_THUMB_BYTES: usize = 1024 * 1024;
+        let path = self
+            .thumb_path(sha)
+            .ok_or(AttachmentError::Validation("Not a file"))?;
+        let valid = bytes.len() <= MAX_THUMB_BYTES
+            && bytes.starts_with(&[0xFF, 0xD8, 0xFF])
+            && image::load_from_memory_with_format(bytes, image::ImageFormat::Jpeg).is_ok();
+        if !valid {
+            return Err(AttachmentError::Validation("That thumbnail did not arrive intact"));
+        }
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        let partial = path.with_extension("partial");
+        std::fs::write(&partial, bytes)?;
+        std::fs::rename(&partial, &path).inspect_err(|_| {
+            let _ = std::fs::remove_file(&partial);
+        })?;
+        Ok(())
     }
 
     /// Removes a file and its thumbnail. Missing files are fine.
@@ -427,6 +473,21 @@ mod tests {
         assert!(!store.has(HELLO_SHA));
         store.adopt(HELLO_SHA, b"hello").unwrap();
         assert!(store.has(HELLO_SHA));
+    }
+
+    #[test]
+    fn a_thumbnail_from_another_device_is_adopted_only_if_it_is_a_real_small_jpeg() {
+        let (store, _dir) = store();
+        let sha = "ab".repeat(32);
+        let jpeg = image_bytes(30, 20, ImageFormat::Jpeg);
+        assert!(store.adopt_thumb(&sha, b"not a jpeg").is_err());
+        assert!(store.adopt_thumb(&sha, &jpeg[..20]).is_err());
+        assert!(store.adopt_thumb("../x", &jpeg).is_err());
+        assert!(!store.has_thumb(&sha));
+        store.adopt_thumb(&sha, &jpeg).unwrap();
+        assert!(store.has_thumb(&sha) && !store.has(&sha));
+        assert_eq!(store.present_thumbs(), [sha]);
+        assert!(store.present().is_empty(), "a thumbnail is not a file");
     }
 
     #[test]

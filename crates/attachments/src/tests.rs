@@ -90,9 +90,9 @@ fn removing_and_restoring_is_logged_and_keeps_the_place() {
     let mut f = fixture();
     let files: Vec<_> = ["a", "b", "c"].iter().map(|n| f.file(n, n.as_bytes())).collect();
     let made = f.attach("c1", &files);
-    service::remove(&mut f.conn, &made[1].id, &|_, _, _| Ok(())).unwrap();
+    service::remove(&mut f.conn, &made[1].id, &|_, _, _, _| Ok(())).unwrap();
     assert_eq!(f.names("c1"), ["a", "c"]);
-    assert!(service::remove(&mut f.conn, &made[1].id, &|_, _, _| Ok(())).is_err(), "already removed");
+    assert!(service::remove(&mut f.conn, &made[1].id, &|_, _, _, _| Ok(())).is_err(), "already removed");
     service::restore(&mut f.conn, &made[1].id).unwrap();
     assert_eq!(f.names("c1"), ["a", "b", "c"]);
     assert_eq!(f.log(&made[1].id), ["create", "delete", "restore"]);
@@ -103,7 +103,7 @@ fn removing_and_restoring_is_logged_and_keeps_the_place() {
 fn a_guard_that_refuses_undoes_the_removal() {
     let mut f = fixture();
     let made = f.attach("c1", &[f.file("a", b"a")]);
-    let refuse = |_: &str, _: &str, left: u32| {
+    let refuse = |_: &Connection, _: &str, _: &str, left: u32| {
         assert_eq!(left, 0);
         Err(mnemora_core::error::AppError::new(mnemora_core::error::ErrorCode::Validation, "needs a file"))
     };
@@ -144,7 +144,7 @@ fn an_owners_delete_takes_its_files_and_its_undo_brings_back_only_those() {
     let mut f = fixture();
     let files: Vec<_> = ["a", "b", "c"].iter().map(|n| f.file(n, n.as_bytes())).collect();
     let m = f.attach("c1", &files);
-    service::remove(&mut f.conn, &m[0].id, &|_, _, _| Ok(())).unwrap();
+    service::remove(&mut f.conn, &m[0].id, &|_, _, _, _| Ok(())).unwrap();
     let owners = vec!["c1".to_owned()];
     attach::delete_owned(&f.conn, attach::COMMENT, &owners, 5_000).unwrap();
     assert!(f.names("c1").is_empty());
@@ -168,8 +168,8 @@ fn file_names_are_searchable_and_hits_name_their_owner_once() {
     assert_eq!(hits, [("c1".to_owned(), "Quarterly Report.pdf".to_owned())]);
     assert!(service::owners_matching(&f.conn, attach::ENTRY, "\"report\"*").unwrap().is_empty());
     let m = service::list(&f.conn, attach::COMMENT, &["c1".to_owned()]).unwrap();
-    service::remove(&mut f.conn, &m[0].id, &|_, _, _| Ok(())).unwrap();
-    service::remove(&mut f.conn, &m[1].id, &|_, _, _| Ok(())).unwrap();
+    service::remove(&mut f.conn, &m[0].id, &|_, _, _, _| Ok(())).unwrap();
+    service::remove(&mut f.conn, &m[1].id, &|_, _, _, _| Ok(())).unwrap();
     assert!(service::owners_matching(&f.conn, attach::COMMENT, "\"report\"*").unwrap().is_empty());
 }
 
@@ -191,8 +191,8 @@ fn files_are_freed_after_thirty_days_without_a_live_reference_and_not_before() {
     let (kept, dropped, shared) = (f.file("k", b"kept"), f.file("d", b"dropped"), f.file("s", b"shared"));
     let m = f.attach("c1", &[kept.clone(), dropped.clone(), shared.clone()]);
     let n = f.attach("c2", &[shared.clone()]);
-    service::remove(&mut f.conn, &m[1].id, &|_, _, _| Ok(())).unwrap();
-    service::remove(&mut f.conn, &m[2].id, &|_, _, _| Ok(())).unwrap();
+    service::remove(&mut f.conn, &m[1].id, &|_, _, _, _| Ok(())).unwrap();
+    service::remove(&mut f.conn, &m[2].id, &|_, _, _, _| Ok(())).unwrap();
     let removed_at = row::get_any(&f.conn, &m[1].id).unwrap().unwrap().deleted_at.unwrap();
 
     // Inside the grace nothing goes; the stored time is the row's own.
@@ -204,13 +204,13 @@ fn files_are_freed_after_thirty_days_without_a_live_reference_and_not_before() {
     assert!(f.store.has(&kept.sha256) && f.store.has(&shared.sha256));
     assert!(!f.store.has(&dropped.sha256));
     // Once the last row goes, the shared file follows after its own 30 days.
-    service::remove(&mut f.conn, &n[0].id, &|_, _, _| Ok(())).unwrap();
+    service::remove(&mut f.conn, &n[0].id, &|_, _, _, _| Ok(())).unwrap();
     let last = row::get_any(&f.conn, &n[0].id).unwrap().unwrap().deleted_at.unwrap();
     assert_eq!(gc::collect(&f.conn, &f.store, last + GRACE_MS - 1).unwrap().files, 0);
     // A restored row protects its file again.
     service::restore(&mut f.conn, &n[0].id).unwrap();
     assert_eq!(gc::collect(&f.conn, &f.store, last + 10 * GRACE_MS).unwrap().files, 0);
-    service::remove(&mut f.conn, &n[0].id, &|_, _, _| Ok(())).unwrap();
+    service::remove(&mut f.conn, &n[0].id, &|_, _, _, _| Ok(())).unwrap();
     let again = row::get_any(&f.conn, &n[0].id).unwrap().unwrap().deleted_at.unwrap();
     assert_eq!(gc::collect(&f.conn, &f.store, again + GRACE_MS + 1).unwrap().files, 1);
 }
@@ -329,4 +329,30 @@ fn rows_already_in_the_table_are_brought_into_the_log_once() {
     assert_eq!(f.log(&made[0].id), ["create"]);
     module.backfill_log(&f.conn, &SettingsRegistry::new()).unwrap();
     assert_eq!(f.log(&made[0].id), ["create"], "idempotent");
+}
+
+#[test]
+fn a_device_knows_which_files_it_has_and_which_its_rows_still_want() {
+    let mut f = fixture();
+    let png = crate::thumb::fixtures::image_bytes(40, 40, image::ImageFormat::Png);
+    let here = f.file("here.png", &png);
+    let kept = f.file("t.txt", b"text");
+    f.attach("c1", &[here.clone(), kept.clone()]);
+    // A row from another device names a file (and an image) that has not arrived.
+    let far_sha = "cd".repeat(32);
+    receive(&f.conn, "far", ChangeOp::Create, &whole(&far_sha));
+    assert_eq!(crate::have(&f.store), {
+        let mut v = vec![here.sha256.clone(), kept.sha256.clone()];
+        v.sort();
+        v
+    });
+    assert_eq!(crate::wanted(&f.conn, &f.store).unwrap(), [far_sha.clone()]);
+    assert_eq!(crate::thumbs_wanted(&f.conn, &f.store).unwrap(), [far_sha.clone()]);
+    // Its thumbnail arrives first, then the file.
+    f.store.adopt_thumb(&far_sha, &crate::thumb::fixtures::image_bytes(8, 8, image::ImageFormat::Jpeg)).unwrap();
+    assert!(crate::thumbs_wanted(&f.conn, &f.store).unwrap().is_empty());
+    assert_eq!(crate::wanted(&f.conn, &f.store).unwrap(), [far_sha]);
+    // A removed row no longer wants anything.
+    service::remove(&mut f.conn, "far", &|_, _, _, _| Ok(())).unwrap();
+    assert!(crate::wanted(&f.conn, &f.store).unwrap().is_empty());
 }

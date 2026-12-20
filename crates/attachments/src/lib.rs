@@ -10,11 +10,13 @@
 #![forbid(unsafe_code)]
 
 mod activity;
+mod availability;
 mod error;
 pub mod gc;
 mod hooks;
 mod migrations;
 mod mime;
+pub mod protocol;
 mod row;
 mod service;
 mod store;
@@ -35,9 +37,10 @@ use mnemora_core::util::now_ms;
 use rusqlite::Connection;
 use rusqlite_migration::Migrations;
 
+pub use availability::{have, thumbs_wanted, wanted};
 pub use error::AttachmentError;
 pub use row::Attachment;
-pub use service::{attach_files, get, list, remove, reorder, restore};
+pub use service::{Guard, attach_files, get, list, remove, reorder, restore};
 pub use store::{Store, clean_name};
 
 /// Module id: also the migration namespace and the change-log module name.
