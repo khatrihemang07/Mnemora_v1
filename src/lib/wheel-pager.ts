@@ -24,6 +24,8 @@ export interface WheelPagerOptions {
   onstep: (step: -1 | 1) => unknown;
   /** Leave this event alone (true)? Asked once per gesture, at its first event. Defaults to `defaultWheelBlocked`. */
   blocked?: (e: WheelEvent, node: HTMLElement) => boolean;
+  /** With the default `blocked`: a `data-no-pager` region inside the element is this pager's own. */
+  ownNoPager?: boolean;
   /**
    * When a step remounts the page (a route change), the new instance has the same `id` here and
    * plays the slide-in instead of the one that left.
@@ -31,12 +33,21 @@ export interface WheelPagerOptions {
   id?: string;
 }
 
-/** Text fields, anything open, `data-no-pager` regions and content that scrolls sideways keep the wheel. */
-export function defaultWheelBlocked(e: WheelEvent, node: HTMLElement): boolean {
+/**
+ * Text fields, anything open, `data-no-pager` regions and content that scrolls sideways keep the
+ * wheel. With `ownNoPager`, a `data-no-pager` region inside `node` is the pager's own bar, not a rival.
+ */
+export function defaultWheelBlocked(
+  e: WheelEvent,
+  node: HTMLElement,
+  options: { ownNoPager?: boolean } = {},
+): boolean {
   if (modalOpen()) return true;
   if (startsOnEditable(e.target) || startsOnEditable(document.activeElement)) return true;
   if (!(e.target instanceof Element)) return false;
-  return e.target.closest(NO_PAGER) !== null || scrollsSideways(e.target, node);
+  const optedOut = e.target.closest(NO_PAGER);
+  if (optedOut && !(options.ownNoPager && node.contains(optedOut))) return true;
+  return scrollsSideways(e.target, node);
 }
 
 const root = () => document.documentElement;
@@ -213,7 +224,9 @@ export function wheelPager(o: WheelPagerOptions): Attachment<HTMLElement> {
       const fresh = e.timeStamp - lastT > WHEEL_QUIET_MS;
       lastT = e.timeStamp;
       if (fresh) {
-        ignored = o.blocked ? o.blocked(e, node) : defaultWheelBlocked(e, node);
+        ignored = o.blocked
+          ? o.blocked(e, node)
+          : defaultWheelBlocked(e, node, { ownNoPager: o.ownNoPager });
         if (!ignored && !measure()) ignored = true;
       }
       if (ignored) return;

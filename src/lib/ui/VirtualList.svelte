@@ -10,6 +10,7 @@
   `scrollToOffset`, `reveal`, `offsetOf`, `indexAt` and `totalSize` let a parent jump to, and measure, rows.
 -->
 <script lang="ts" generics="T">
+  import { rowIndexAt } from './row-at';
   import { createVirtualizer, type SvelteVirtualizer, type VirtualItem } from '@tanstack/svelte-virtual';
   import { get } from 'svelte/store';
   import type { Snippet } from 'svelte';
@@ -264,8 +265,7 @@
 
   /** The row at `offset` px from the top of the list (the nearest rendered one when between). */
   export function indexAt(offset: number): number {
-    const row = rows.find((r) => r.start <= offset && offset < r.start + r.size) ?? rows[0];
-    return row?.index ?? 0;
+    return rowIndexAt(rows, offset);
   }
 </script>
 

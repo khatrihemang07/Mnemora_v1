@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { enterListKey, nothingFocused, walkStep } from './list-focus';
+import { enterListKey, nothingFocused, strandedInChrome, walkStep } from './list-focus';
 
 const press = (key: string, extra: Record<string, unknown> = {}) => ({
   key,
@@ -60,5 +60,28 @@ describe('walkStep', () => {
 
   it('has nowhere to go in an empty list', () => {
     expect(walkStep(0, -1, 'down')).toBeNull();
+  });
+});
+
+describe('nothingFocused with a main region', () => {
+  it('counts the focused main region as nothing', () => {
+    const main = {};
+    expect(nothingFocused(main, {}, main)).toBe(true);
+    expect(nothingFocused({}, {}, main)).toBe(false);
+  });
+});
+
+describe('strandedInChrome', () => {
+  const body = {};
+  const inside = { isConnected: true };
+  const main = { contains: (n: unknown) => n === inside };
+  it('is false with nothing focused or inside main', () => {
+    expect(strandedInChrome(null, body, main)).toBe(false);
+    expect(strandedInChrome(body as never, body, main)).toBe(false);
+    expect(strandedInChrome(inside, body, main)).toBe(false);
+  });
+  it('is true on the sidebar or a removed element', () => {
+    expect(strandedInChrome({ isConnected: true }, body, main)).toBe(true);
+    expect(strandedInChrome({ isConnected: false }, body, main)).toBe(true);
   });
 });

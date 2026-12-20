@@ -6,9 +6,28 @@ import { isPlainArrow, type RowKeyEvent } from './row-keys';
  * list and says which item the key lands on; only the decisions live here, pure.
  */
 
-/** Whether focus has nowhere in particular to be: no element, or the page's body. */
-export const nothingFocused = (active: unknown, body: unknown): boolean =>
-  active === null || active === undefined || active === body;
+/** Whether focus has nowhere in particular to be: no element, the page's body, or the main region itself. */
+export const nothingFocused = (active: unknown, body: unknown, main?: unknown): boolean =>
+  active === null || active === undefined || active === body || (main != null && active === main);
+
+/** The bits of an element `strandedInChrome` asks about. */
+interface Focusable {
+  isConnected: boolean;
+}
+
+/**
+ * Whether focus was left behind by a navigation: on an element that is gone, or in the shell's
+ * chrome (the sidebar, the title bar) outside the `main` region. It should move to the page.
+ */
+export function strandedInChrome(
+  active: Focusable | null | undefined,
+  body: unknown,
+  main: { contains(node: never): boolean } | null | undefined,
+): boolean {
+  if (active === null || active === undefined || active === body) return false;
+  if (!active.isConnected) return true;
+  return !!main && !main.contains(active as never);
+}
 
 /** What is on screen when a key goes down. */
 export interface EnterScene {

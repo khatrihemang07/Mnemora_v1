@@ -139,8 +139,12 @@
   // left: the later one, whatever the scroll-direction setting); over the Day/Week/Month bar it
   // switches the kind instead. Left alone: over sideways-scrolling content, text fields, anything
   // open, or at an end (`wheelPager`, `lib/wheel-pager.ts`).
-  const idle = (e: WheelEvent, page: HTMLElement) =>
-    !slot.active || pickerOpen || menuOpen || overlayOpenIn(document) || defaultWheelBlocked(e, page);
+  const idle = (e: WheelEvent, page: HTMLElement, own = false) =>
+    !slot.active ||
+    pickerOpen ||
+    menuOpen ||
+    overlayOpenIn(document) ||
+    defaultWheelBlocked(e, page, { ownNoPager: own });
   const onBar = (e: WheelEvent) => e.target instanceof Element && e.target.closest('[data-kind-swipe]') !== null;
   const kindAt = () => KIND_ORDER.indexOf(kind);
   const periodWheel = wheelPager({
@@ -158,7 +162,8 @@
       const to = KIND_ORDER[kindAt() + dir];
       if (to) switchKind(to);
     },
-    blocked: idle,
+    // The bar sits in a `data-no-pager` region of its own: that is no reason to stay out.
+    blocked: (e, bar) => idle(e, bar, true),
   });
 
   // --- Phone swipe -----------------------------------------------------------------------------

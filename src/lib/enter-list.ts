@@ -12,7 +12,11 @@ export const enteringList = (e: KeyboardEvent): 'up' | 'down' | null =>
   e.key !== 'ArrowUp' && e.key !== 'ArrowDown'
     ? null
     : enterListKey(e, {
-        nothingFocused: nothingFocused(document.activeElement, document.body),
+        nothingFocused: nothingFocused(
+          document.activeElement,
+          document.body,
+          document.querySelector('main'),
+        ),
         overlayOpen: overlayOpenIn(document),
         phone: viewport.isPhone,
       });

@@ -329,7 +329,23 @@
     landsFirst = true; // a window re-opened by `goToToday` always lands
     void settle()
       .then(() => (land ? landOnToday() : undefined))
-      .then(() => (landed = true));
+      .then(() => {
+        landed = true;
+        syncView();
+      });
+  });
+
+  /** Reads the view as it is now into `scrolled`: a feed that fits makes no scroll event to do it. */
+  function syncView() {
+    if (!list) return;
+    const { top, height } = list.viewport();
+    if (top !== scrolled.top || height !== scrolled.height) onviewport(top, height);
+  }
+  // Rows arriving or resizing move Today without a scroll event: the pills read the live view.
+  $effect(() => {
+    void feed;
+    void feedEnd;
+    if (landed) untrack(() => void settle().then(syncView));
   });
 
   /**

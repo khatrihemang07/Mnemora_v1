@@ -3,7 +3,8 @@
   Wires the app-wide effects (appearance, sidebar persistence, shortcuts) from small modules.
 -->
 <script lang="ts">
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
+  import { strandedInChrome } from '../lib/list-focus';
   import { createQuery } from '@tanstack/svelte-query';
   import PanelLeft from '~icons/lucide/panel-left';
   import Search from '~icons/lucide/search';
@@ -91,10 +92,23 @@
       const to = step === 1 ? below : above;
       if (!to) return false;
       await router.navigate(moduleMemory.resume(to), { instant: true });
+      void releaseChromeFocus();
       return activeModuleId(router.pathname, navEntries(enabled.list)) === to.id;
     },
     blocked: () => modalOpen(),
   });
+  /**
+   * After a ⌥ jump or walk, focus left on the sidebar link (or on an element the old page took with
+   * it) moves to the page, so ↑ and ↓ can enter its list. Focus already inside the page stays.
+   */
+  async function releaseChromeFocus() {
+    await tick();
+    await new Promise<void>((done) => requestAnimationFrame(() => done()));
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && strandedInChrome(active, document.body, document.querySelector('main'))) {
+      active.blur();
+    }
+  }
   const scrollStore = {
     get: (id: string, key: string) => moduleMemory.scrollFor(id, key),
     set: (id: string, key: string, top: number) => moduleMemory.saveScroll(id, key, top),
@@ -133,7 +147,10 @@
     const moduleKey = moduleKeyFor(enabled.list, e, moduleContext, isMac);
     if (moduleKey) {
       e.preventDefault();
-      if (!overlayOpenIn(document)) moduleKey.run(moduleContext);
+      if (!overlayOpenIn(document)) {
+        moduleKey.run(moduleContext);
+        void releaseChromeFocus();
+      }
       return;
     }
     // A bare letter (Q) is a shortcut only when nothing is being typed into and nothing is open.
