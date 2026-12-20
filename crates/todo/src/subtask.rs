@@ -158,12 +158,7 @@ pub(crate) fn delete_below(conn: &Connection, id: &str, now: i64) -> AppResult<(
 
 /// Brings back the Sub-tasks that were deleted together with a Task (its delete's stamp), in the
 /// List the Task is in now.
-pub(crate) fn restore_below(
-    conn: &Connection,
-    root: &Task,
-    stamp: i64,
-    now: i64,
-) -> AppResult<()> {
+pub(crate) fn restore_below(conn: &Connection, root: &Task, stamp: i64, now: i64) -> AppResult<()> {
     for id in repo::deleted_together(conn, &root.id, stamp)? {
         let Some(mut task) = repo::get_any(conn, &id)? else {
             continue;
@@ -197,7 +192,11 @@ pub(crate) fn roll_below(
     let mut copy_of = std::collections::HashMap::from([(parent.id.clone(), occurrence.id.clone())]);
     for mut task in repo::descendants(conn, &parent.id)? {
         let id = occurrence_id(&task.id, due);
-        let copy_parent = task.parent_id.as_ref().and_then(|p| copy_of.get(p)).cloned();
+        let copy_parent = task
+            .parent_id
+            .as_ref()
+            .and_then(|p| copy_of.get(p))
+            .cloned();
         let copy = Task {
             id: id.clone(),
             repeat_freq: None,
@@ -256,7 +255,13 @@ pub(crate) fn reset_below(conn: &Connection, id: &str, now: i64) -> AppResult<()
 /// itself closed (the copy has the occurrence's close time) goes back to open.
 pub(crate) fn unroll_below(conn: &Connection, occurrence: &Task, now: i64) -> AppResult<()> {
     for copy in repo::descendants(conn, &occurrence.id)? {
-        if let Some(mut task) = copy.repeat_of.as_deref().map(|id| repo::get(conn, id)).transpose()?.flatten() {
+        if let Some(mut task) = copy
+            .repeat_of
+            .as_deref()
+            .map(|id| repo::get(conn, id))
+            .transpose()?
+            .flatten()
+        {
             let closed_by_roll = copy.closed_at == occurrence.closed_at;
             let (state, closed_at) = if closed_by_roll {
                 (TaskState::Open, None)
@@ -313,7 +318,9 @@ pub fn reparent_task(
     };
     if let Some(parent) = &parent
         && (parent.id == task.id
-            || repo::descendants(&tx, id)?.iter().any(|d| d.id == parent.id))
+            || repo::descendants(&tx, id)?
+                .iter()
+                .any(|d| d.id == parent.id))
     {
         return Err(TodoError::Validation(
             "A Task can't go under itself or one of its own Sub-tasks",
@@ -324,7 +331,9 @@ pub fn reparent_task(
         match n.filter(|n| *n != id) {
             None => Ok(None),
             Some(n) => Ok(Some(
-                repo::get_any(&tx, n)?.ok_or(TodoError::TaskNotFound)?.sort_key,
+                repo::get_any(&tx, n)?
+                    .ok_or(TodoError::TaskNotFound)?
+                    .sort_key,
             )),
         }
     };
@@ -343,9 +352,7 @@ pub fn reparent_task(
     let new_parent = parent.as_ref().map(|p| p.id.clone());
     let parent_changed = task.parent_id != new_parent;
     task.parent_id = new_parent;
-    let list_changed = parent
-        .as_ref()
-        .is_some_and(|p| p.list_id != task.list_id);
+    let list_changed = parent.as_ref().is_some_and(|p| p.list_id != task.list_id);
     if let Some(parent) = &parent {
         task.list_id.clone_from(&parent.list_id);
     }

@@ -376,11 +376,8 @@ fn a_tree_whose_parent_was_deleted_by_a_peer_reads_as_top_level() {
     let p = top(&mut conn, "P", None);
     let a = sub(&mut conn, "A", &p);
     // Another device deleted the parent only.
-    conn.execute(
-        "UPDATE todo_tasks SET deleted_at = 1 WHERE id = ?1",
-        [&p],
-    )
-    .unwrap();
+    conn.execute("UPDATE todo_tasks SET deleted_at = 1 WHERE id = ?1", [&p])
+        .unwrap();
     let view = inbox(&conn, &local()).unwrap();
     let rows = &view.groups[0].tasks;
     assert_eq!(titles(rows), [t("A", 0)]);
@@ -396,15 +393,7 @@ fn daily(conn: &mut Connection, title: &str) -> String {
         days: None,
         mode: "fixed".into(),
     };
-    set_when(
-        conn,
-        &id,
-        Some("2026-10-20"),
-        None,
-        Some(&rule),
-        &local(),
-    )
-    .unwrap();
+    set_when(conn, &id, Some("2026-10-20"), None, Some(&rule), &local()).unwrap();
     id
 }
 
@@ -455,7 +444,11 @@ fn reopening_a_repeating_parents_occurrence_puts_its_sub_tasks_back() {
     let copy = done.occurrence.unwrap().id;
     reopen_task(&mut conn, &copy).unwrap();
     assert_eq!(state(&conn, &a), TaskState::Done, "ticked then");
-    assert_eq!(state(&conn, &b), TaskState::Open, "not ticked: closed by the roll, not before");
+    assert_eq!(
+        state(&conn, &b),
+        TaskState::Open,
+        "not ticked: closed by the roll, not before"
+    );
     assert!(repo::descendants(&conn, &copy).unwrap().is_empty());
     // Completing again finds the same copies.
     complete_task(&mut conn, &p, &local()).unwrap();

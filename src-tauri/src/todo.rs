@@ -6,7 +6,7 @@ use mnemora_todo::{
     AllView, Comment, Completion, DayCount, DeleteChoice, DoneView, DueChange, GroupBy, GroupKey,
     InboxView, ListDeletion, ListView, LocalNow, NewTaskDetails, NewWhen, ParseRequest, Parsed,
     QuickEdit, RepeatRule, Reschedule, Rescheduled, SidebarView, Task, TaskSearchResults, TaskSort,
-    TodayView, TodoCounts, TodoList, UpcomingView,
+    TodayView, TodoCounts, TodoList, TreeCounts, UpcomingView,
 };
 use tauri::State;
 
@@ -298,6 +298,71 @@ pub fn todo_task_reopen(
     write(&state, |db| {
         changelog::undoing(undo, || mnemora_todo::reopen_task(db, &id))
     })
+}
+
+/// Undoes a cascade (the Undo toast after ticking or Won't do on a parent): reopens the Task and
+/// the Sub-tasks that were closed together with it, not the ones closed before. `todo_task_reopen`
+/// alone leaves a parent's Sub-tasks closed.
+#[tauri::command]
+#[specta::specta]
+pub fn todo_task_reopen_cascade(
+    state: State<'_, AppState>,
+    id: String,
+    undo: Option<bool>,
+) -> Result<Task, AppError> {
+    write(&state, |db| {
+        changelog::undoing(undo, || mnemora_todo::reopen_cascade(db, &id))
+    })
+}
+
+/// How many Sub-tasks a Task has below it (any depth) and how many are open: what the delete
+/// confirm and the cascade toast name.
+#[tauri::command]
+#[specta::specta]
+pub fn todo_task_tree_counts(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<TreeCounts, AppError> {
+    mnemora_todo::tree_counts(&lock(&state.db), &id)
+}
+
+/// Puts a Task under a parent (none is top level) and between two neighbours of the manual order
+/// (`before` directly above its new place, `after` directly below, either may be none), in one
+/// change: drag-indent. The Task keeps its Sub-tasks, and it and they take the new parent's List.
+/// A cycle is refused. Undo is the same command with the old parent and neighbours. Records one
+/// change: `move` when the List changed, `update` otherwise.
+#[tauri::command]
+#[specta::specta]
+pub fn todo_task_reparent(
+    state: State<'_, AppState>,
+    id: String,
+    parent_id: Option<String>,
+    before: Option<String>,
+    after: Option<String>,
+    undo: Option<bool>,
+) -> Result<Task, AppError> {
+    write(&state, |db| {
+        changelog::undoing(undo, || {
+            mnemora_todo::reparent_task(
+                db,
+                &id,
+                parent_id.as_deref(),
+                before.as_deref(),
+                after.as_deref(),
+            )
+        })
+    })
+}
+
+/// Folds a Task's Sub-tasks away or shows them (synced between devices).
+#[tauri::command]
+#[specta::specta]
+pub fn todo_task_set_collapsed(
+    state: State<'_, AppState>,
+    id: String,
+    collapsed: bool,
+) -> Result<Task, AppError> {
+    write(&state, |db| mnemora_todo::set_collapsed(db, &id, collapsed))
 }
 
 /// Puts a Task in a List, or in the Inbox when `list_id` is none. Undo moves it back. Records

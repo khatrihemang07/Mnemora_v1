@@ -46,6 +46,8 @@ const KINDS: &[KindSpec] = &[
     kind("commented", "Commented"),
     kind("comment_edited", "Comment edited"),
     kind("comment_deleted", "Comment deleted"),
+    kind("subtask_added", "Sub-task added"),
+    kind("subtask_moved", "Sub-task moved"),
     kind("deleted", "Deleted"),
     kind("restored", "Restored"),
     KindSpec {
@@ -64,6 +66,8 @@ const KINDS: &[KindSpec] = &[
 fn kind_of(history_kind: &str) -> Option<&'static str> {
     Some(match history_kind {
         "create" => "created",
+        "subtask" => "subtask_added",
+        "parent" => "subtask_moved",
         "done" => "done",
         "wont" => "wont",
         "skip" => "skipped",
@@ -163,7 +167,15 @@ fn task_rows(conn: &Connection, item: &ItemRef) -> AppResult<Vec<Row>> {
         if is_occurrence_copy(record) {
             continue;
         }
-        rows.extend(record_rows(&standing, record, step));
+        let mut made = record_rows(&standing, record, step);
+        // A Sub-task closed by its parent's tick is part of the parent's row ("Done with 3
+        // sub-tasks"), not a row of its own.
+        if made.iter().any(|r| matches!(r.kind, "done" | "wont"))
+            && history::closed_with_parent(conn, &step.state)
+        {
+            made.retain(|r| !matches!(r.kind, "done" | "wont"));
+        }
+        rows.extend(made);
     }
     let due = latest
         .and_then(|s| text_of(s, "due_date"))
@@ -308,7 +320,7 @@ mod tests {
     use crate::arrange::GroupKey;
     use crate::list::DeleteChoice;
     use crate::recurrence::RepeatRule;
-    use crate::task::NewTaskDetails;
+    use crate::task::{NewTaskDetails, TaskState};
     use crate::when::{LocalNow, NewWhen};
     use crate::{
         add_comment, complete_task, create_list, create_task, delete_comment, delete_list,
@@ -460,6 +472,96 @@ mod tests {
         assert_eq!(rows[1].status, Status::Open);
         let copy = done.occurrence.expect("an occurrence copy").id;
         assert!(task_rows_of(&conn, &copy).is_empty());
+    }
+
+    fn new_sub(conn: &mut Connection, title: &str, parent: &str) -> String {
+        let details = NewTaskDetails {
+            parent_id: Some(parent.to_owned()),
+            ..NewTaskDetails::default()
+        };
+        create_task(conn, title, None, None, Some(&details))
+            .unwrap()
+            .id
+    }
+
+    #[test]
+    fn a_sub_task_reads_added_to_its_parent_and_moves_read_under_and_out_of() {
+        let mut conn = migrated();
+        let parent = new_task(&mut conn, "Trip");
+        let other = new_task(&mut conn, "Chores");
+        let id = new_sub(&mut conn, "Book hotel", &parent);
+        crate::reparent_task(&mut conn, &id, Some(&other), None, None).unwrap();
+        crate::reparent_task(&mut conn, &id, None, None, None).unwrap();
+        let rows = task_rows_of(&conn, &id);
+        assert_eq!(
+            brief(&rows),
+            [
+                ("subtask_added", "Added sub-task to Trip"),
+                ("subtask_moved", "Moved under Chores"),
+                ("subtask_moved", "Moved out of Chores"),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_cascade_is_one_row_on_the_parent_and_none_on_the_children() {
+        let mut conn = migrated();
+        let parent = new_task(&mut conn, "Trip");
+        let a = new_sub(&mut conn, "Hotel", &parent);
+        let b = new_sub(&mut conn, "Flights", &a);
+        complete_task(&mut conn, &parent, &today()).unwrap();
+        assert_eq!(
+            brief(&task_rows_of(&conn, &parent)),
+            [("created", "Created"), ("done", "Done with 2 sub-tasks")]
+        );
+        for child in [&a, &b] {
+            let rows = task_rows_of(&conn, child);
+            assert!(rows.iter().all(|r| r.kind != "done"), "{:?}", brief(&rows));
+        }
+        // A child ticked on its own still reads Done.
+        let c = new_sub(&mut conn, "Pack", &parent);
+        complete_task(&mut conn, &c, &today()).unwrap();
+        assert_eq!(task_rows_of(&conn, &c).last().unwrap().kind, "done");
+    }
+
+    #[test]
+    fn undoing_a_cascade_row_reopens_the_parent_and_what_it_took_along() {
+        let mut conn = migrated();
+        let parent = new_task(&mut conn, "Trip");
+        let a = new_sub(&mut conn, "Hotel", &parent);
+        let early = new_sub(&mut conn, "Visa", &parent);
+        complete_task(&mut conn, &early, &today()).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(3));
+        complete_task(&mut conn, &parent, &today()).unwrap();
+        let activity = mnemora_core::activity::Activity::new(vec![Box::new(TodoActivity)])
+            .with_reverters(vec![Box::new(crate::undo::TodoReverter)]);
+        let row = task_rows_of(&conn, &parent)
+            .into_iter()
+            .find(|r| r.kind == "done")
+            .unwrap();
+        assert!(activity.undoable(&row));
+        activity.undo(&mut conn, &row.record).unwrap();
+        let state = |id: &str| crate::repo::get(&conn, id).unwrap().unwrap().state;
+        assert_eq!(state(&parent), TaskState::Open);
+        assert_eq!(state(&a), TaskState::Open);
+        assert_eq!(state(&early), TaskState::Done, "closed before the cascade");
+    }
+
+    #[test]
+    fn undoing_an_added_sub_task_deletes_it_and_undoing_a_move_puts_the_parent_back() {
+        let mut conn = migrated();
+        let parent = new_task(&mut conn, "Trip");
+        let other = new_task(&mut conn, "Chores");
+        let id = new_sub(&mut conn, "Hotel", &parent);
+        crate::reparent_task(&mut conn, &id, Some(&other), None, None).unwrap();
+        let activity = mnemora_core::activity::Activity::new(vec![Box::new(TodoActivity)])
+            .with_reverters(vec![Box::new(crate::undo::TodoReverter)]);
+        let rows = task_rows_of(&conn, &id);
+        activity.undo(&mut conn, &rows[1].record).unwrap();
+        let back = crate::repo::get(&conn, &id).unwrap().unwrap();
+        assert_eq!(back.parent_id.as_deref(), Some(parent.as_str()));
+        activity.undo(&mut conn, &rows[0].record).unwrap();
+        assert!(crate::repo::get(&conn, &id).unwrap().is_none());
     }
 
     #[test]

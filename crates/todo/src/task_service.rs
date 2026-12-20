@@ -10,10 +10,10 @@ use rusqlite::Connection;
 use crate::error::TodoError;
 use crate::list_repo;
 use crate::repeat::{rule_of, skip_task};
-use crate::{repo, subtask};
 use crate::service::{record, record_at, record_session};
 use crate::task::{Task, TaskState, validate_notes, validate_priority, validate_title};
 use crate::when::LocalNow;
+use crate::{repo, subtask};
 
 /// One Task, in any state.
 pub fn task(conn: &Connection, id: &str) -> AppResult<Task> {

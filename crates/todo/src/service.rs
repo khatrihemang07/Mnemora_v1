@@ -267,10 +267,9 @@ pub(crate) fn reopen_in(conn: &Connection, mut task: Task) -> AppResult<Task> {
     }
     if let (Some(parent), TaskState::Done) = (task.repeat_of.clone(), task.state) {
         if task.parent_id.is_some() {
-            return Err(TodoError::Validation(
-                "Reopen the occurrence of the parent Task instead",
-            )
-            .into());
+            return Err(
+                TodoError::Validation("Reopen the occurrence of the parent Task instead").into(),
+            );
         }
         return repeat::rewind(conn, task, &parent);
     }

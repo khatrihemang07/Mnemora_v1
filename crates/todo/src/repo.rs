@@ -681,8 +681,9 @@ pub fn ancestors(conn: &Connection, id: &str) -> AppResult<Vec<Task>> {
         let Some(task) = get(conn, &parent)? else {
             break;
         };
-        at = task.parent_id.clone();
+        let next = task.parent_id.clone();
         out.push(task);
+        at = next;
     }
     Ok(out)
 }

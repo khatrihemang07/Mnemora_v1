@@ -233,7 +233,7 @@ pub(crate) fn list_label(names: &std::collections::HashMap<String, String>, task
 
 /// A Task's row. Each timestamp is epoch milliseconds, with a `_local` reading in the device's zone.
 fn row_json(task: &Task, list: &str, zone: &str) -> Value {
-    json!({
+    let mut row = json!({
         "id": task.id,
         "title": task.title,
         "list": list,
@@ -242,7 +242,12 @@ fn row_json(task: &Task, list: &str, zone: &str) -> Value {
         "priority": task.priority,
         "closed_at": task.closed_at,
         "closed_at_local": task.closed_at.and_then(|ms| local_time::minute(ms, zone)),
-    })
+    });
+    // A Sub-task names its parent (ADR 0029).
+    if let Some(parent) = &task.parent_title {
+        row["parent"] = json!(parent);
+    }
+    row
 }
 
 /// The rows of `tasks` for a list or search, each with its Comment hints (see `with_comment_hints`).

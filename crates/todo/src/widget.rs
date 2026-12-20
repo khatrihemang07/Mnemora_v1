@@ -130,6 +130,14 @@ pub struct WidgetRow {
     pub comments: u32,
     /// Its List, in a view that is not that List.
     pub list: Option<WidgetRowList>,
+    /// The Task it is a Sub-task of, when the view shows it under that Task (ADR 0029).
+    pub parent_id: Option<String>,
+    /// How deep it sits in the view's tree: 0 for a top-level row.
+    pub depth: u32,
+    /// How many of its direct Sub-tasks are closed.
+    pub child_done: u32,
+    /// How many direct Sub-tasks it has: the `⤷ done/total` count.
+    pub child_total: u32,
 }
 
 /// A run of rows under one heading.
@@ -199,6 +207,10 @@ impl Context<'_> {
             has_notes: !task.notes.trim().is_empty(),
             comments: task.comment_count,
             list: show_list.then(|| self.row_list(task)).flatten(),
+            parent_id: task.parent_id.clone(),
+            depth: task.depth,
+            child_done: task.child_done,
+            child_total: task.child_total,
         }
     }
 

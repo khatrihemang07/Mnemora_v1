@@ -761,6 +761,12 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
             created_at: now,
             updated_at: now,
             comment_count: 0,
+            parent_id: null,
+            collapsed: false,
+            depth: 0,
+            child_done: 0,
+            child_total: 0,
+            parent_title: null,
           };
           assignWhen(task, dueDate, dueTime, rule, false);
           all.push(task);
@@ -801,13 +807,17 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
             task.due_date = next;
             task.updated_at = now;
             record(task, 'tick');
-            const done: Completion = { task: wire(task), occurrence: wire(occurrence) };
+            const done: Completion = {
+              task: wire(task),
+              occurrence: wire(occurrence),
+              cascaded: 0,
+            };
             return copy(done);
           }
           task.state = 'done';
           task.closed_at = task.updated_at = Date.now();
           record(task, 'tick');
-          const done: Completion = { task: wire(task), occurrence: null };
+          const done: Completion = { task: wire(task), occurrence: null, cascaded: 0 };
           return copy(done);
         }
         case 'todo_task_skip':

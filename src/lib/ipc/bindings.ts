@@ -353,6 +353,11 @@ export const commands = {
 	repeat: RepeatRule | null,
 	/**  What the parser recognised, as JSON `[{word, kind, value}]`. */
 	understood: string | null,
+	/**
+	 *  Make the new Task a Sub-task of this one: it then takes the parent's List, whatever List
+	 *  was named.
+	 */
+	parent_id?: string | null,
 } | null, source: string | null) => typedError<Task, AppError>(__TAURI_INVOKE("todo_task_create", { title, listId, when, details, source })),
 	/**
 	 *  Reads typed text as the capture box does: dates, times, Repeats, `#List` and `p1`-`p4`, with
@@ -380,6 +385,27 @@ export const commands = {
 	 *  rewinds that Task to its date and returns it; older ones are refused.
 	 */
 	todoTaskReopen: (id: string, undo: boolean | null) => typedError<Task, AppError>(__TAURI_INVOKE("todo_task_reopen", { id, undo })),
+	/**
+	 *  Undoes a cascade (the Undo toast after ticking or Won't do on a parent): reopens the Task and
+	 *  the Sub-tasks that were closed together with it, not the ones closed before. `todo_task_reopen`
+	 *  alone leaves a parent's Sub-tasks closed.
+	 */
+	todoTaskReopenCascade: (id: string, undo: boolean | null) => typedError<Task, AppError>(__TAURI_INVOKE("todo_task_reopen_cascade", { id, undo })),
+	/**
+	 *  How many Sub-tasks a Task has below it (any depth) and how many are open: what the delete
+	 *  confirm and the cascade toast name.
+	 */
+	todoTaskTreeCounts: (id: string) => typedError<TreeCounts, AppError>(__TAURI_INVOKE("todo_task_tree_counts", { id })),
+	/**
+	 *  Puts a Task under a parent (none is top level) and between two neighbours of the manual order
+	 *  (`before` directly above its new place, `after` directly below, either may be none), in one
+	 *  change: drag-indent. The Task keeps its Sub-tasks, and it and they take the new parent's List.
+	 *  A cycle is refused. Undo is the same command with the old parent and neighbours. Records one
+	 *  change: `move` when the List changed, `update` otherwise.
+	 */
+	todoTaskReparent: (id: string, parentId: string | null, before: string | null, after: string | null, undo: boolean | null) => typedError<Task, AppError>(__TAURI_INVOKE("todo_task_reparent", { id, parentId, before, after, undo })),
+	/**  Folds a Task's Sub-tasks away or shows them (synced between devices). */
+	todoTaskSetCollapsed: (id: string, collapsed: boolean) => typedError<Task, AppError>(__TAURI_INVOKE("todo_task_set_collapsed", { id, collapsed })),
 	/**
 	 *  Moves a repeating Task to its next date without recording anything done. Undo is
 	 *  `todo_tasks_restore_when`. Records a `tick` change (marked skipped).
@@ -1151,6 +1177,8 @@ export type Completion = {
 	 *  latest occurrence) is the Undo.
 	 */
 	occurrence: Task | null,
+	/**  How many open Sub-tasks were ticked along with it (ADR 0029). */
+	cascaded: number,
 };
 
 /**  How the person settles a Conflict. */
@@ -2006,6 +2034,11 @@ export type NewTaskDetails = {
 	repeat: RepeatRule | null,
 	/**  What the parser recognised, as JSON `[{word, kind, value}]`. */
 	understood: string | null,
+	/**
+	 *  Make the new Task a Sub-task of this one: it then takes the parent's List, whatever List
+	 *  was named.
+	 */
+	parent_id?: string | null,
 };
 
 /**  A date and time to give a new Task, with the clock it was picked against. */
@@ -3259,6 +3292,25 @@ export type Task = {
 	 *  change-log snapshot).
 	 */
 	comment_count: number,
+	/**
+	 *  The Task this is a Sub-task of (ADR 0029); none for a top-level Task. A Sub-task always
+	 *  lives in its parent's List. In a view's rows this is the parent shown above the row (none
+	 *  when the row is treated as top level, see `tree::nest`).
+	 */
+	parent_id: string | null,
+	/**  Whether its Sub-tasks are folded away in List views. Synced. */
+	collapsed: boolean,
+	/**
+	 *  How deep the row sits in its view: 0 for a top-level Task. Set when a view is built,
+	 *  never stored (and left out of the change-log snapshot).
+	 */
+	depth: number,
+	/**  How many of its direct Sub-tasks are closed (done or Won't do): counted when read. */
+	child_done: number,
+	/**  How many direct Sub-tasks it has (live, any state): counted when read. */
+	child_total: number,
+	/**  The title of its live parent, for the "↳ Parent" line: looked up when read. */
+	parent_title: string | null,
 };
 
 /**  What a Proposal does to one existing Task. */
@@ -3491,6 +3543,17 @@ export type TodoTaskDeletedEvent = {
 	title: string,
 	/**  The device that deleted it, when it is a paired one. */
 	device: string | null,
+};
+
+/**
+ *  What a Task's Sub-tasks come to: what the delete confirm names, and whether closing takes
+ *  others along.
+ */
+export type TreeCounts = {
+	/**  Every live Sub-task below it, at any depth. */
+	descendants: number,
+	/**  How many of those are open. */
+	open: number,
 };
 
 /**  What an Undo did. */

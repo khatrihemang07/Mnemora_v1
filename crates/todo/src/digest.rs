@@ -91,11 +91,21 @@ impl Caps {
 /// Todo's Digester.
 pub(crate) struct TodoDigest;
 
+/// A Sub-task's row names its parent (ADR 0029).
+fn named_parent(mut row: Value, t: &TaskRow) -> Value {
+    if let Some(parent) = &t.parent {
+        row["parent"] = json!(preview(parent, TITLE_CHARS));
+    }
+    row
+}
+
 /// A Task, as the Digest weighs it.
 struct TaskRow {
     id: String,
     title: String,
     list: String,
+    /// The title of the Task this is a Sub-task of.
+    parent: Option<String>,
     due: Option<String>,
     state: String,
     created_at: i64,
@@ -369,7 +379,9 @@ fn load_tasks(conn: &Connection) -> AppResult<Vec<TaskRow>> {
     let mut stmt = conn.prepare(
         "SELECT t.id, t.title, COALESCE(l.name, 'Inbox'), t.due_date, t.state, t.created_at,
                 CASE WHEN t.state = 'open' THEN NULL ELSE COALESCE(t.closed_at, t.updated_at) END,
-                t.repeat_freq, t.repeat_every, t.repeat_days, t.repeat_mode
+                t.repeat_freq, t.repeat_every, t.repeat_days, t.repeat_mode,
+                (SELECT p.title FROM todo_tasks p
+                  WHERE p.id = t.parent_id AND p.deleted_at IS NULL)
          FROM todo_tasks t LEFT JOIN todo_lists l ON l.id = t.list_id
          WHERE t.deleted_at IS NULL",
     )?;
@@ -379,6 +391,7 @@ fn load_tasks(conn: &Connection) -> AppResult<Vec<TaskRow>> {
                 id: r.get(0)?,
                 title: r.get(1)?,
                 list: r.get(2)?,
+                parent: r.get(11)?,
                 due: r.get(3)?,
                 state: r.get(4)?,
                 created_at: r.get(5)?,
@@ -687,7 +700,7 @@ impl Facts<'_> {
                 if let Some(late) = t.due.as_deref().and_then(|d| days_overdue(d, &period.to)).filter(|d| *d > 0) {
                     row["overdue_days"] = json!(late);
                 }
-                row
+                named_parent(row, t)
             })
             .collect();
 
@@ -705,7 +718,10 @@ impl Facts<'_> {
             .iter()
             .map(|t| {
                 items.push(t.item());
-                json!({ "id": t.id, "title": preview(&t.title, SHORT_TITLE_CHARS) })
+                named_parent(
+                    json!({ "id": t.id, "title": preview(&t.title, SHORT_TITLE_CHARS) }),
+                    t,
+                )
             })
             .collect();
 
@@ -737,7 +753,10 @@ impl Facts<'_> {
             .iter()
             .map(|t| {
                 items.push(t.item());
-                json!({ "id": t.id, "title": preview(&t.title, SHORT_TITLE_CHARS) })
+                named_parent(
+                    json!({ "id": t.id, "title": preview(&t.title, SHORT_TITLE_CHARS) }),
+                    t,
+                )
             })
             .collect();
 
@@ -823,12 +842,16 @@ impl Facts<'_> {
     }
 
     fn task_json(t: &TaskRow) -> Value {
-        json!({
+        let mut row = json!({
             "id": t.id,
             "title": preview(&t.title, TITLE_CHARS),
             "list": t.list,
             "due": t.due,
-        })
+        });
+        if let Some(parent) = &t.parent {
+            row["parent"] = json!(preview(parent, TITLE_CHARS));
+        }
+        row
     }
 
     fn finished_json(&self, t: &TaskRow, quick: bool) -> Value {
@@ -843,6 +866,9 @@ impl Facts<'_> {
             "created": self.local_day(t.created_at),
             "days_waited": self.days_waited(t),
         });
+        if let Some(parent) = &t.parent {
+            row["parent"] = json!(preview(parent, TITLE_CHARS));
+        }
         let pushed = self.pushes_of(&t.id);
         if pushed > 0 {
             row["pushed_later"] = json!(pushed);
@@ -867,7 +893,7 @@ mod tests {
 
     use super::*;
     use crate::TodoModule;
-    use crate::when::LocalNow;
+    use crate::when::{LocalNow, NewWhen};
     use crate::{
         add_comment, complete_task, create_list, create_task, move_task, set_when, skip_task,
     };
@@ -1461,6 +1487,38 @@ mod tests {
         closed(&conn, &id, day("2026-10-26") + 10 * HOUR);
         let s = section(&conn, "2026-10-26", "2026-10-26");
         assert_eq!(list(&s, "finished")[0]["status"], "wont");
+    }
+
+    #[test]
+    fn a_sub_task_names_its_parent_in_the_digest() {
+        let mut conn = migrated();
+        let parent = task(&mut conn, "Plan trip", None);
+        let details = crate::NewTaskDetails {
+            parent_id: Some(parent),
+            ..crate::NewTaskDetails::default()
+        };
+        let child = create_task(&mut conn, "Book hotel", None, None, Some(&details))
+            .unwrap()
+            .id;
+        let when = NewWhen {
+            date: Some("2026-10-27".into()),
+            time: None,
+            local: long_ago(),
+        };
+        set_when(
+            &mut conn,
+            &child,
+            when.date.as_deref(),
+            None,
+            None,
+            &long_ago(),
+        )
+        .unwrap();
+        born(&conn, &child, day("2026-10-20"));
+        let s = section(&conn, "2026-10-26", "2026-10-26");
+        let row = &list(&s, "due_next")[0];
+        assert_eq!(row["title"], "Book hotel");
+        assert_eq!(row["parent"], "Plan trip");
     }
 
     #[test]

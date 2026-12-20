@@ -100,6 +100,10 @@ macro_rules! specta_builder_for {
                 todo::todo_task_quick_edit_undo,
                 todo::todo_task_complete,
                 todo::todo_task_reopen,
+                todo::todo_task_reopen_cascade,
+                todo::todo_task_tree_counts,
+                todo::todo_task_reparent,
+                todo::todo_task_set_collapsed,
                 todo::todo_task_skip,
                 todo::todo_done,
                 todo::todo_task_move,
@@ -842,6 +846,7 @@ mod tests {
     use super::*;
 
     #[test]
+    #[allow(clippy::too_many_lines)] // the list of command names grows with the app
     fn bindings_expose_every_command_and_event() {
         let dir = tempfile::tempdir().unwrap();
         let out = dir.path().join("bindings.ts");
@@ -878,6 +883,10 @@ mod tests {
             "todoTaskQuickEditUndo",
             "todoTaskComplete",
             "todoTaskReopen",
+            "todoTaskReopenCascade",
+            "todoTaskTreeCounts",
+            "todoTaskReparent",
+            "todoTaskSetCollapsed",
             "todoTaskSkip",
             "todoDone",
             "todoTaskMove",

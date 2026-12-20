@@ -150,7 +150,10 @@ mod tests {
     #[test]
     fn a_missing_parent_makes_a_top_level_row() {
         // The parent is deleted, filtered out, or never arrived: it is not in the set.
-        let got = shape(vec![task("a", Some("gone"), None), task("b", Some("a"), None)]);
+        let got = shape(vec![
+            task("a", Some("gone"), None),
+            task("b", Some("a"), None),
+        ]);
         assert_eq!(got, vec![row("a", 0, None), row("b", 1, Some("a"))]);
     }
 
