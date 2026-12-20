@@ -11,6 +11,10 @@ const refresh = () => {
     queryKey: ['ai', 'reflections'],
     predicate: (query) => query.queryKey[2] !== 'status',
   });
+  // The Undo wrote to Todo or Journal data: their views read again (only those on screen fetch).
+  // No event does this: `activity_undo` only signals the widgets, so the shell's own key needs it.
+  void queryClient.invalidateQueries({ queryKey: ['todo'] });
+  void queryClient.invalidateQueries({ queryKey: ['journal'] });
   return queryClient.invalidateQueries({ queryKey: ['activity'] });
 };
 

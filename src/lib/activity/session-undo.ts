@@ -1,6 +1,6 @@
 import { type BareKeyEvent, type BareKeyScene, isTypingTarget } from '../bare-key';
 import type { ActivityRowView, RecordRef } from '../ipc/bindings';
-import { changeText, recordKey } from './undo';
+import { recordKey, undoSubject } from './undo';
 
 /**
  * ⌘Z / ⌘⇧Z: undo and redo of the person's own changes on this device since the app opened. The
@@ -56,12 +56,9 @@ export function redoStillValid(newest: RecordRef | null, last: RecordRef | null)
   return newest !== null && last !== null && recordKey(newest) === recordKey(last);
 }
 
-/** What a toast calls a change: its words and the item, "Moved to Mon “Buy milk”". */
-export function undoneWhat(row: Pick<ActivityRowView, 'label' | 'detail' | 'title'>): string {
-  const text = changeText(row);
-  const title = row.title.trim();
-  return title ? `${text} “${title.length > 40 ? `${title.slice(0, 39)}…` : title}”` : text;
-}
+/** What a toast calls a change: the item's title, as the Activity Undo toast does (`undoSubject`). */
+export const undoneWhat = (row: Pick<ActivityRowView, 'label' | 'detail' | 'title'>): string =>
+  undoSubject(row);
 
 type KeyLike = Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'> &
   Pick<BareKeyEvent, 'repeat' | 'isComposing' | 'defaultPrevented'>;

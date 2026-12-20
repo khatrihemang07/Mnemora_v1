@@ -9,6 +9,7 @@ import {
   sessionKeyAction,
   undoneWhat,
 } from './session-undo';
+import { redidText, undidText } from './undo';
 
 const SINCE = 1000;
 let seq = 0;
@@ -69,8 +70,12 @@ describe('redoStillValid', () => {
 });
 
 describe('undoneWhat', () => {
-  it('names the change and the item', () => {
-    expect(undoneWhat(row())).toBe('Moved to Mon “Buy milk”');
+  it('names the item as the Activity Undo toast does, without its own quotes', () => {
+    expect(undoneWhat(row())).toBe('Buy milk');
+    expect(undidText(undoneWhat(row({ label: 'Done', detail: '' })))).toBe('Undid “Buy milk”');
+    expect(redidText(undoneWhat(row()))).toBe('Redid “Buy milk”');
+  });
+  it('falls back to the change words when the item has no title', () => {
     expect(undoneWhat(row({ title: ' ' }))).toBe('Moved to Mon');
   });
 });
