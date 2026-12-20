@@ -24,8 +24,16 @@ class SheetRepliesTest {
                   "items":[{"task":{"checked":false,"line":0},"c":[{"t":"p","c":[{"t":"text","s":"send"}]}]}]}]},
          "comments":{"count":1,"show_all":false,"list":[{"id":"c1","raw":"see","spans":[{"t":"text","s":"see"}],
                      "stamp":"Today, 5:26 PM","fold_stamp":"Today 5:26 PM"}]},
+         "parent":{"id":"p1","title":"Trip"},
+         "subtasks":{"done":1,"total":2,"rows":[
+           {"id":"s1","plain":"Book flights","spans":[{"t":"text","s":"Book flights"}],
+            "checkbox":{"checked":false,"wont":false,"tone":"plain"},"state":"open",
+            "date":{"label":"Tomorrow","tone":"tomorrow"}},
+           {"id":"s2","plain":"Pack","spans":[{"t":"text","s":"Pack"}],
+            "checkbox":{"checked":true,"wont":false,"tone":"plain"},"state":"done","date":null}]},
          "menu":{"created":"Created 11 Dec, 12:31","done":null,"repeating":false,"skip":null,"wont_do":true,
-                 "link":"mnemora://todo?task=t1","link_copied":"Link copied"},
+                 "link":"mnemora://todo?task=t1","link_copied":"Link copied","can_move":false,
+                 "delete_confirm":{"title":"Delete “Pay rent” and 2 sub-tasks?","message":"Its sub-tasks are deleted with it."}},
          "history":[{"line":"Created","at":"Today 09:12","kind":"create","device":null}]}
     """
 
@@ -53,6 +61,51 @@ class SheetRepliesTest {
         assertEquals("Created", data.history[0].line)
         assertNull(reply.toast)
         assertNull(reply.ask)
+    }
+
+    @Test
+    fun aSubtasksSheetCarriesItsParentItsRowsAndAMenuThatCannotMove() {
+        val data = ok("""{"ok":{"sheet":$sheet,"toast":null,"ask":null,"stale":false,"close":false,"message":null}}""").sheet!!
+        assertEquals(SheetParent("p1", "Trip"), data.parent)
+        assertEquals(1, data.subtasks.done)
+        assertEquals(2, data.subtasks.total)
+        assertEquals(SubtaskDate("Tomorrow", "tomorrow"), data.subtasks.rows[0].date)
+        assertTrue(data.subtasks.rows[0].isOpen)
+        assertFalse(data.subtasks.rows[1].isOpen)
+        assertTrue(data.subtasks.rows[1].checkbox.checked)
+        assertNull(data.subtasks.rows[1].date)
+        assertFalse(data.menu.canMove)
+        assertEquals("Delete “Pay rent” and 2 sub-tasks?", data.menu.deleteConfirm!!.title)
+    }
+
+    @Test
+    fun aTaskWithoutSubtasksOrAParentReadsAsBefore() {
+        val plain = sheet.replace(Regex(""""parent":\{[^}]*\},"""), "")
+        val data = ok("""{"ok":{"sheet":$plain,"toast":null,"ask":null,"stale":false,"close":false,"message":null}}""").sheet!!
+        assertNull(data.parent)
+    }
+
+    @Test
+    fun aToastThatOnlySaysWhatHappenedHasNoUndo() {
+        val reply = ok(
+            """{"ok":{"sheet":$sheet,"toast":{"message":"Reopened “Trip” too","undo":null},
+                "ask":null,"stale":false,"close":false,"message":null}}""",
+        )
+        assertEquals("Reopened “Trip” too", reply.toast!!.message)
+        assertNull(reply.toast!!.undo)
+    }
+
+    @Test
+    fun aSubtaskRowsTickAndReopenAreSentOnTheParentsSheet() {
+        val tick = SheetRequests.action(SheetAction.ChildComplete("s1", null))
+        assertEquals("child_complete", tick.getString("type"))
+        assertEquals("s1", tick.getString("child_id"))
+        assertTrue(tick.isNull("tick_steps"))
+        val answered = SheetRequests.action(SheetAction.ChildComplete("s1", true))
+        assertTrue(answered.getBoolean("tick_steps"))
+        val reopen = SheetRequests.action(SheetAction.ChildReopen("s2"))
+        assertEquals("child_reopen", reopen.getString("type"))
+        assertEquals("s2", reopen.getString("child_id"))
     }
 
     @Test

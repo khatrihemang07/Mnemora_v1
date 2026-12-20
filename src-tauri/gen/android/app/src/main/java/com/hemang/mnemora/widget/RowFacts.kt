@@ -13,7 +13,11 @@ sealed interface ListGlyph {
 object RowFacts {
     /** A row with nothing to say under its title centres the title instead. */
     fun hasSecondLine(row: TaskRow): Boolean =
-        row.date != null || row.repeats || row.hasNotes || row.comments > 0 || row.list != null
+        row.date != null || row.repeats || row.hasNotes || row.comments > 0 || row.list != null ||
+            row.childTotal > 0 || row.parentTitle != null
+
+    /** The `⤷ done/total` count of a parent, or null for a Task without Sub-tasks. */
+    fun childCount(row: TaskRow): String? = if (row.childTotal > 0) "${row.childDone}/${row.childTotal}" else null
 
     fun glyph(list: RowList): ListGlyph = when {
         !list.emoji.isNullOrEmpty() -> ListGlyph.Emoji(list.emoji)

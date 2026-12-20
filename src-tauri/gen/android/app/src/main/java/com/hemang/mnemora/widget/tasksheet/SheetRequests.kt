@@ -26,6 +26,11 @@ sealed interface SheetAction {
 
     data object Reopen : SheetAction
 
+    /** The checkbox of a Sub-task row: [tickSteps] answers its open steps. */
+    data class ChildComplete(val childId: String, val tickSteps: Boolean?) : SheetAction
+
+    data class ChildReopen(val childId: String) : SheetAction
+
     data class ReadEdit(val fields: EditFields) : SheetAction
 
     /** [sessionId] is one per opening of the sheet. */
@@ -85,6 +90,10 @@ object SheetRequests {
             SheetAction.Read -> of("read")
             is SheetAction.Complete -> of("complete").put("tick_steps", a.tickSteps ?: JSONObject.NULL)
             SheetAction.Reopen -> of("reopen")
+            is SheetAction.ChildComplete -> of("child_complete")
+                .put("child_id", a.childId)
+                .put("tick_steps", a.tickSteps ?: JSONObject.NULL)
+            is SheetAction.ChildReopen -> of("child_reopen").put("child_id", a.childId)
             is SheetAction.ReadEdit -> fields("read_edit", a.fields)
             is SheetAction.Save -> fields("save", a.fields).put("session_id", a.sessionId)
             is SheetAction.TickStep -> of("tick_step")

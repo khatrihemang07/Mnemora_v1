@@ -52,6 +52,8 @@
     <string name="widget_preset_transparent_white_hint">Light theme, dark text, 0% opacity</string>
     <string name="widget_view_today">Today</string>
     <string name="widget_complete_task">Complete %1$s</string>
+    <string name="widget_reopen_task">Reopen %1$s</string>
+    <string name="widget_subtasks_done">%1$d of %2$d sub-tasks done</string>
     <string name="widget_steps_one">1 step is still open</string>
     <string name="widget_steps_many">%1$d steps are still open</string>
     <string name="widget_steps_line">\u201C%1$s\u201D has unticked Checklist items.</string>
@@ -128,5 +130,13 @@
     <string name="widget_sheet_move_to">Move to…</string>
     <string name="widget_sheet_undo">Undo</string>
     <string name="widget_sheet_failed">Couldn\'t save your changes. Try again.</string>
+    <string name="widget_sheet_subtasks">Sub-tasks</string>
+    <string name="widget_sheet_add_subtask">Add sub-task</string>
+    <string name="widget_sheet_fold_subtasks">Fold sub-tasks</string>
+    <string name="widget_sheet_open_subtask">Open %1$s</string>
+    <string name="widget_sheet_parent_crumb">Parent task: %1$s. Open it</string>
+    <string name="widget_sheet_delete_confirm">Delete</string>
+    <string name="widget_sheet_cancel">Cancel</string>
+    <string name="widget_quick_add_subtask_of">Sub-task of \u201C%1$s\u201D</string>
     <string name="widget_sheet_no_link">Couldn\'t open the link</string>
 </resources>

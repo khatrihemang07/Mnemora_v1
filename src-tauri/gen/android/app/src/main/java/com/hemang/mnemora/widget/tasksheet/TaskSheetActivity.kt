@@ -21,10 +21,12 @@ import com.hemang.mnemora.widget.Palette
 import com.hemang.mnemora.widget.WidgetConfigStore
 import com.hemang.mnemora.widget.WidgetRenderer
 import com.hemang.mnemora.widget.WidgetTheme
+import com.hemang.mnemora.widget.quickadd.QuickAddActivity
 import com.hemang.mnemora.widget.quickadd.ScreenEdges
 import com.hemang.mnemora.widget.quickadd.Ui
 import com.hemang.mnemora.widget.quickadd.WindowInsetsFollower
 import com.hemang.mnemora.widget.quickadd.datesheet.DateSheet
+import com.hemang.mnemora.widget.startQuietly
 import android.widget.Toast as SystemToast
 
 /**
@@ -63,6 +65,12 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions {
     private var stopped = false
     private val ticks = TickQueue()
 
+    /** The Task whose sheet opened this one (a Sub-task's row, or the parent's crumb): Back goes there. */
+    private var from: String? = null
+
+    /** The Sub-task whose checkbox asked about its open steps; the answer completes it. */
+    private var pendingChild: String? = null
+
     private inner class Screen(val ui: Ui, val light: Boolean) {
         val layers = SheetLayers(ui)
         val main = MainSheet(ui, this@TaskSheetActivity)
@@ -93,6 +101,7 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions {
             return
         }
         widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+        from = intent.getStringExtra(EXTRA_FROM)
         session = SheetSession(applicationContext, taskId)
         setFinishOnTouchOutside(false)
         DialogWindow.edgeToEdgeForTyping(window)
@@ -206,12 +215,14 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions {
                 reply.sheet?.let { render(it) }
                 reply.ask?.let { askSteps(it) }
                 val toast = reply.toast
+                val undo = toast?.undo
                 if (reply.close) {
-                    if (toast != null) undoOverHome = toast else reply.message?.let { say(it) }
+                    // Over home only a toast with an Undo stays up; one that just says what happened is said.
+                    if (toast != null && undo != null) undoOverHome = toast else (toast?.message ?: reply.message)?.let { say(it) }
                     dismiss()
                 } else if (toast != null) {
-                    offered = toast
-                    screen?.toast?.show(toast.message) { write(SheetAction.Undo(toast.undo)) }
+                    if (undo != null) offered = toast
+                    screen?.toast?.show(toast.message, undo?.let { { write(SheetAction.Undo(it)) } })
                 }
             }
             is SheetResult.NotFound -> {
@@ -267,19 +278,57 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions {
     private fun complete(action: SheetAction) {
         if (busy) return
         busy = true
+        // Only a Sub-task's own tick can ask about steps on its behalf.
+        pendingChild = (action as? SheetAction.ChildComplete)?.childId
         write(action) { busy = false }
     }
 
     private fun askSteps(ask: Ask) {
+        // The question may be a Sub-task row's: its answer completes that Sub-task.
+        val child = pendingChild
+        pendingChild = null
+        fun answer(tickSteps: Boolean) = if (child != null) SheetAction.ChildComplete(child, tickSteps) else SheetAction.Complete(tickSteps)
         screen?.dialog?.show(
             ask.title,
             ask.message,
             listOf(
                 Choice(getString(R.string.widget_steps_cancel)) {},
-                Choice(getString(R.string.widget_steps_tick_all)) { complete(SheetAction.Complete(true)) },
-                Choice(getString(R.string.widget_steps_complete), primary = true) { complete(SheetAction.Complete(false)) },
+                Choice(getString(R.string.widget_steps_tick_all)) { complete(answer(true)) },
+                Choice(getString(R.string.widget_steps_complete), primary = true) { complete(answer(false)) },
             ),
         )
+    }
+
+    // --- Sub-tasks -----------------------------------------------------------------------------------
+
+    /** A Sub-task's checkbox: ticks or reopens it, through the parent's sheet. */
+    override fun tickSubtask(row: Subtask) {
+        complete(if (row.isOpen) SheetAction.ChildComplete(row.id, null) else SheetAction.ChildReopen(row.id))
+    }
+
+    /** A Sub-task's row: its own sheet opens over this one, and Back comes back here. */
+    override fun openSubtask(id: String) = openSheet(id)
+
+    /** The parent's crumb: its sheet, or Back when it is the sheet this one was opened from. */
+    override fun openParent() {
+        val parent = data?.parent ?: return
+        openSheet(parent.id)
+    }
+
+    private fun openSheet(id: String) {
+        if (closing) return
+        if (id == from) return dismiss()
+        // Like leaving by Home: what is unsaved here stays for when Back returns.
+        keepDraft()
+        startQuietly(stacked(this, id, widgetId, session.taskId))
+    }
+
+    /** "Add sub-task": Quick add opens over the sheet set to this Task, and the sheet lists what was added once it is back. */
+    override fun addSubtask() {
+        val now = data ?: return
+        if (closing) return
+        keepDraft()
+        startQuietly(QuickAddActivity.subtaskIntent(this, now.id, now.title.plain, widgetId))
     }
 
     /** The List name: the sheet closes and the app opens on that List (the Inbox for a loose Task). */
@@ -401,7 +450,20 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions {
 
     override fun wontDo() = write(SheetAction.WontDo)
 
-    override fun delete() = write(SheetAction.Delete)
+    /** A Task with Sub-tasks asks first, naming how many go with it; Undo brings them all back. */
+    override fun delete() {
+        val confirm = data?.menu?.deleteConfirm
+        val shown = screen
+        if (confirm == null || shown == null) return write(SheetAction.Delete)
+        shown.dialog.show(
+            confirm.title,
+            confirm.message,
+            listOf(
+                Choice(getString(R.string.widget_sheet_cancel)) {},
+                Choice(getString(R.string.widget_sheet_delete_confirm), primary = true) { write(SheetAction.Delete) },
+            ),
+        )
+    }
 
     override fun copyLink() {
         val menu = data?.menu ?: return
@@ -423,11 +485,23 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions {
 
     companion object {
         private const val EXTRA_TASK_ID = "task_id"
+        private const val EXTRA_FROM = "from"
         private const val DATE = "date"
         private const val MATCH = android.view.ViewGroup.LayoutParams.MATCH_PARENT
 
         /** The share of its height the sheet starts at, fading in, as the reference recordings. */
         private const val ENTER_FROM = 0.7f
+
+        /**
+         * The sheet of [taskId] over the sheet of [from] (a Sub-task over its parent, or back): it joins
+         * the task of the sheet that opens it, so Back returns there.
+         */
+        fun stacked(context: Context, taskId: String, widgetId: Int, from: String): Intent =
+            Intent(context, TaskSheetActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra(EXTRA_TASK_ID, taskId)
+                .putExtra(EXTRA_FROM, from)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
 
         /** The sheet of [taskId], in the theme of the widget [widgetId]. A fresh task each time. */
         fun intent(context: Context, taskId: String, widgetId: Int): Intent =

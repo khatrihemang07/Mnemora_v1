@@ -12,7 +12,13 @@ import {
   stampLabel,
 } from './dates';
 import { movedMessage } from './lists';
-import { cascadeMessage, completedMessage, deletedMessage, reopenedTooMessage, wontMessage } from './tasks';
+import {
+  cascadeMessage,
+  completedMessage,
+  deletedMessage,
+  reopenedTooMessage,
+  wontMessage,
+} from './tasks';
 
 process.env.TZ = fixture.zone;
 

@@ -10,7 +10,7 @@ object SheetReplies {
     fun sheet(json: String?): SheetResult<SheetReply> = read(json) { ok ->
         SheetReply(
             sheet = ok.optJSONObject("sheet")?.let { data(it) },
-            toast = ok.optJSONObject("toast")?.let { Toast(it.getString("message"), it.getJSONObject("undo").toString()) },
+            toast = ok.optJSONObject("toast")?.let { Toast(it.getString("message"), it.optJSONObject("undo")?.toString()) },
             ask = ok.optJSONObject("ask")?.let { Ask(it.getString("title"), it.getString("message"), it.getInt("count")) },
             stale = ok.optBoolean("stale"),
             close = ok.optBoolean("close"),
@@ -112,12 +112,32 @@ object SheetReplies {
                 menu.getBoolean("wont_do"),
                 menu.getString("link"),
                 menu.getString("link_copied"),
+                canMove = menu.optBoolean("can_move", true),
+                deleteConfirm = menu.optJSONObject("delete_confirm")?.let { Confirm(it.getString("title"), it.getString("message")) },
             ),
             history = list(o.getJSONArray("history")) {
                 HistoryLine(it.getString("line"), it.getString("at"), it.getString("kind"), text(it, "device"))
             },
+            parent = o.optJSONObject("parent")?.let { SheetParent(it.getString("id"), it.getString("title")) },
+            subtasks = o.optJSONObject("subtasks")?.let { subtasks(it) } ?: Subtasks(0, 0, emptyList()),
         )
     }
+
+    private fun subtasks(o: JSONObject) = Subtasks(
+        done = o.getInt("done"),
+        total = o.getInt("total"),
+        rows = list(o.getJSONArray("rows")) {
+            val box = it.getJSONObject("checkbox")
+            Subtask(
+                id = it.getString("id"),
+                plain = it.getString("plain"),
+                spans = inlines(it.getJSONArray("spans")),
+                checkbox = Checkbox(box.getBoolean("checked"), box.getBoolean("wont"), box.getString("tone")),
+                state = it.getString("state"),
+                date = it.optJSONObject("date")?.let { d -> SubtaskDate(d.getString("label"), d.getString("tone")) },
+            )
+        },
+    )
 
     private fun blocks(array: JSONArray): List<Block> = list(array) { b ->
         when (b.getString("t")) {

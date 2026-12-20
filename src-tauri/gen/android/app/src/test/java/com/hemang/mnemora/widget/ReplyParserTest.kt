@@ -43,6 +43,27 @@ class ReplyParserTest {
     }
 
     @Test
+    fun aParentCarriesItsCountAndAFlatSubtaskItsParent() {
+        val rows = """
+            {"ok":{"view":"today","app_theme":"","title":"Today","empty":null,"groups":[
+              {"heading":null,"tone":"normal","rows":[
+                {"id":"p","title":"Trip","ring":"none","overdue":false,"date":null,"repeats":false,"has_notes":false,
+                 "comments":0,"list":null,"parent_id":null,"depth":0,"child_done":1,"child_total":3,"parent_title":null},
+                {"id":"c","title":"Pack","ring":"none","overdue":false,"date":null,"repeats":false,"has_notes":false,
+                 "comments":0,"list":null,"parent_id":"p","depth":0,"child_done":0,"child_total":0,"parent_title":"Trip"}]}]}}
+        """.trimIndent()
+        val read = (ReplyParser.parse(rows) as Reply.Ok).snapshot.groups[0].rows
+        assertEquals(1, read[0].childDone)
+        assertEquals(3, read[0].childTotal)
+        assertNull(read[0].parentTitle)
+        assertEquals("Trip", read[1].parentTitle)
+        assertEquals(0, read[1].childTotal)
+        // A reply from before Sub-tasks reads as no counts.
+        assertEquals(0, snapshot.groups[0].rows[0].childTotal)
+        assertNull(snapshot.groups[0].rows[0].parentTitle)
+    }
+
+    @Test
     fun aDateSaysWhetherItIsATimeAlone() {
         val timed = ok.replace(""""text":"Mon","tone":"overdue","time_only":false""", """"text":"09:30","tone":"overdue","time_only":true""")
         val snapshot = (ReplyParser.parse(timed) as Reply.Ok).snapshot
