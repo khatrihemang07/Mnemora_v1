@@ -273,7 +273,11 @@ pub fn delete_list(
             )
         }
     };
-    let now = now_ms();
+    let mut now = now_ms();
+    if matches!(choice, DeleteChoice::DeleteTasks) {
+        let ids: Vec<String> = repo::in_list(&tx, id)?.into_iter().map(|t| t.id).collect();
+        now = attachments::free_stamp(&tx, &ids, now)?;
+    }
     let mut deletion = ListDeletion {
         list_id: list.id.clone(),
         deleted_task_ids: Vec::new(),

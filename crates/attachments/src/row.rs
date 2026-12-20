@@ -138,7 +138,12 @@ pub(crate) fn set_deleted(
     Ok(())
 }
 
-pub(crate) fn set_sort_key(conn: &Connection, id: &str, key: &str, updated_at: i64) -> AppResult<()> {
+pub(crate) fn set_sort_key(
+    conn: &Connection,
+    id: &str,
+    key: &str,
+    updated_at: i64,
+) -> AppResult<()> {
     conn.execute(
         "UPDATE attachments SET sort_key = ?2, updated_at = ?3 WHERE id = ?1",
         params![id, key, updated_at],
@@ -223,7 +228,10 @@ pub(crate) fn update_columns(
     let mut args: Vec<&dyn rusqlite::ToSql> = vec![&id];
     args.extend(sets.iter().map(|(_, v)| *v));
     conn.execute(
-        &format!("UPDATE attachments SET {} WHERE id = ?1", assignments.join(", ")),
+        &format!(
+            "UPDATE attachments SET {} WHERE id = ?1",
+            assignments.join(", ")
+        ),
         rusqlite::params_from_iter(args),
     )?;
     Ok(())

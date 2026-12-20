@@ -41,8 +41,8 @@ use crate::{
     JournalEntryDeletedEvent, LinkOpenedEvent, SettingsChangedEvent, SyncConflictsEvent,
     SyncLogEvent, SyncNewConflictsEvent, SyncPairingEvent, SyncPeersEvent, TodoChangedEvent,
     TodoListsMergedEvent, TodoTaskDeletedEvent, activity, ai, ai_next, ai_reflections,
-    ai_reflections_manual, ai_reflections_page, commands, editing, journal, links, modules,
-    settings_store, sync, sync_conflicts, todo,
+    ai_reflections_manual, ai_reflections_page, attachments, commands, editing, journal, links,
+    modules, settings_store, sync, sync_conflicts, todo,
 };
 
 /// The wall clock a [`TestApp`] stamps its change-log records with: the system clock plus a
@@ -133,6 +133,8 @@ impl TestApp {
         let modules: Modules = Arc::new(modules());
         let module_refs: Vec<&dyn Module> = modules.iter().map(AsRef::as_ref).collect();
         let mut conn = db::open_in_memory().unwrap();
+        // The files sit in the app's data folder, as they do beside the real database.
+        db::set_attachments_dir(&conn, paths.attachments_dir.clone()).unwrap();
         let clock = Arc::new(TestClock::default());
         let source = Arc::clone(&clock);
         db::set_time_source(&conn, Arc::new(move || source.now())).unwrap();

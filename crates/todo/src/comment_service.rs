@@ -120,7 +120,13 @@ pub fn edit_comment_with(
 pub fn delete_comment(conn: &mut Connection, id: &str) -> AppResult<()> {
     let tx = mnemora_core::db::Scope::begin(conn)?;
     let mut comment = comment_repo::get(&tx, id)?.ok_or(TodoError::CommentNotFound)?;
-    let now = now_ms().max(comment.updated_at + 1);
+    // Not a time one of its files was removed at, which Undo would take for "with the Comment".
+    let now = attach::free_stamp(
+        &tx,
+        attach::COMMENT,
+        &[id.to_owned()],
+        now_ms().max(comment.updated_at + 1),
+    )?;
     comment_repo::set_deleted(&tx, id, Some(now), now)?;
     comment.updated_at = now;
     record(&tx, &comment, ChangeOp::Delete, Some(now))?;
@@ -145,4 +151,11 @@ pub fn restore_comment(conn: &mut Connection, id: &str) -> AppResult<Comment> {
     attach::restore_owned(&tx, attach::COMMENT, &[id.to_owned()], deleted_at, now)?;
     tx.commit()?;
     Ok(comment)
+}
+
+/// Whether a live Comment has no text (it is only files): the Attachments Module asks before it
+/// lets the last file of such a Comment go.
+pub fn comment_is_blank(conn: &Connection, id: &str) -> AppResult<bool> {
+    let comment = comment_repo::get(conn, id)?.ok_or(TodoError::CommentNotFound)?;
+    Ok(comment.body.trim().is_empty())
 }

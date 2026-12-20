@@ -85,7 +85,12 @@ impl Lender for AttachmentRows {
 }
 
 /// The rows of one Attachment's whole log.
-fn file_rows(conn: &Connection, item: &ItemRef, id: &str, item_entity: &str) -> AppResult<Vec<Row>> {
+fn file_rows(
+    conn: &Connection,
+    item: &ItemRef,
+    id: &str,
+    item_entity: &str,
+) -> AppResult<Vec<Row>> {
     let records = changelog::read(conn, ENTITY, id)?;
     let mut rows = Vec::new();
     // Whether the latest delete came with its owner's (so its return with the owner is no row).
@@ -118,7 +123,11 @@ fn file_rows(conn: &Connection, item: &ItemRef, id: &str, item_entity: &str) -> 
 /// Whether the file's delete was stamped with the same time as a delete of the item it is on (a
 /// Task's, an Entry's), or of the Comment it is on: an owner's delete takes its files with it.
 fn went_with_item(conn: &Connection, item_entity: &str, item_id: &str, record: &Record) -> bool {
-    let Some(stamp) = record.snapshot.get("deleted_at").and_then(serde_json::Value::as_i64) else {
+    let Some(stamp) = record
+        .snapshot
+        .get("deleted_at")
+        .and_then(serde_json::Value::as_i64)
+    else {
         return false;
     };
     let owner_entity = match text_of(&record.snapshot, "owner_kind") {
@@ -129,7 +138,10 @@ fn went_with_item(conn: &Connection, item_entity: &str, item_id: &str, record: &
         changelog::read(conn, entity, id).is_ok_and(|log| {
             log.iter().any(|r| {
                 r.op == "delete"
-                    && r.snapshot.get("deleted_at").and_then(serde_json::Value::as_i64) == Some(stamp)
+                    && r.snapshot
+                        .get("deleted_at")
+                        .and_then(serde_json::Value::as_i64)
+                        == Some(stamp)
             })
         })
     };

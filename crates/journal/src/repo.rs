@@ -296,19 +296,16 @@ pub fn search(
         args.push(&named);
     }
     let mut stmt = conn.prepare(&sql)?;
-    let rows = stmt.query_map(
-        rusqlite::params_from_iter(args),
-        |r| {
-            Ok(SearchRow {
-                id: r.get(0)?,
-                page_date: r.get(1)?,
-                body: r.get(2)?,
-                written_at: r.get(3)?,
-                written_offset_min: r.get(4)?,
-                written_tz: r.get(5)?,
-            })
-        },
-    )?;
+    let rows = stmt.query_map(rusqlite::params_from_iter(args), |r| {
+        Ok(SearchRow {
+            id: r.get(0)?,
+            page_date: r.get(1)?,
+            body: r.get(2)?,
+            written_at: r.get(3)?,
+            written_offset_min: r.get(4)?,
+            written_tz: r.get(5)?,
+        })
+    })?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
 

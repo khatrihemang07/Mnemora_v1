@@ -36,6 +36,16 @@ impl AttachmentHooks for Hooks {
         crate::row::live_count(conn, kind, owner_id)
     }
 
+    fn free_stamp(
+        &self,
+        conn: &Connection,
+        kind: &str,
+        owner_ids: &[String],
+        stamp: i64,
+    ) -> AppResult<i64> {
+        service::free_stamp(conn, kind, owner_ids, stamp)
+    }
+
     fn delete_owned(
         &self,
         conn: &Connection,

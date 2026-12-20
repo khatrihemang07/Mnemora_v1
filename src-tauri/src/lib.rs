@@ -32,7 +32,18 @@ macro_rules! specta_builder_for {
                 commands::open_log_dir::<$runtime>,
                 editing::editing_hold,
                 editing::editing_release,
+                attachments::attachment_import_path,
+                attachments::attachment_import_bytes,
+                attachments::attachment_list,
+                attachments::attachment_remove,
+                attachments::attachment_restore,
+                attachments::attachment_reorder,
+                attachments::attachment_open::<$runtime>,
+                attachments::attachment_reveal::<$runtime>,
+                attachments::attachment_path,
                 journal::journal_entry_create,
+                journal::journal_entry_create_with_files,
+                journal::journal_entry_update_with_files,
                 journal::journal_entry_update,
                 journal::journal_entry_toggle_task,
                 ai::ai_run_start::<$runtime>,
@@ -118,6 +129,9 @@ macro_rules! specta_builder_for {
                 todo::todo_comments,
                 todo::todo_comment_add,
                 todo::todo_comment_edit,
+                todo::todo_comment_add_with_files,
+                todo::todo_comment_edit_with_files,
+                todo::todo_task_change_notes_files,
                 todo::todo_comment_delete,
                 todo::todo_comment_restore,
                 todo::todo_task_set_when,
@@ -232,6 +246,9 @@ mod ai_provider_tests;
 mod ai_reflections;
 mod ai_reflections_manual;
 mod ai_reflections_page;
+mod attachments;
+#[cfg(test)]
+mod attachments_tests;
 #[cfg(test)]
 mod changelog_marks_tests;
 // The headless QA harness: real Runs over a copy of the Sandbox, for `examples/ai_qa.rs`.
@@ -340,6 +357,7 @@ use std::error::Error;
 use std::sync::{Arc, Mutex};
 
 use mnemora_ai::AiModule;
+use mnemora_attachments::AttachmentsModule;
 use mnemora_core::db;
 use mnemora_core::device::{DeviceSettings, DeviceStore};
 use mnemora_core::env::Environment;
@@ -497,6 +515,7 @@ fn modules() -> Vec<Box<dyn Module>> {
         Box::new(CoreModule),
         Box::new(JournalModule),
         Box::new(TodoModule),
+        Box::new(AttachmentsModule::new()),
         Box::new(AiModule),
         Box::new(SyncModule),
     ]
@@ -821,6 +840,9 @@ pub fn run() {
     // Managed here, not in `setup`: a link can arrive before setup has finished.
     let result = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .register_uri_scheme_protocol(attachments::SCHEME, |ctx, request| {
+            attachments::respond(ctx.app_handle(), &request)
+        })
         .manage(links::PendingLinks::default())
         .invoke_handler(invoke_handler)
         .setup(move |app| setup(app, &builder))
@@ -867,6 +889,20 @@ mod tests {
             "backupNow",
             "openLogDir",
             "journalEntryCreate",
+            "journalEntryCreateWithFiles",
+            "journalEntryUpdateWithFiles",
+            "attachmentImportPath",
+            "attachmentImportBytes",
+            "attachmentList",
+            "attachmentRemove",
+            "attachmentRestore",
+            "attachmentReorder",
+            "attachmentOpen",
+            "attachmentReveal",
+            "attachmentPath",
+            "todoCommentAddWithFiles",
+            "todoCommentEditWithFiles",
+            "todoTaskChangeNotesFiles",
             "journalEntryUpdate",
             "journalEntryToggleTask",
             "journalEntryDelete",

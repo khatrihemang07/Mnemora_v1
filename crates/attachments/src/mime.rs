@@ -71,7 +71,7 @@ fn sniff(head: &[u8]) -> Option<String> {
     Some(found.to_owned())
 }
 
-/// `ftyp` boxes: HEIC/HEIF photos, MP4 and QuickTime video, M4A audio.
+/// `ftyp` boxes: `HEIC`/`HEIF` photos, `MP4` and `QuickTime` video, `M4A` audio.
 fn heif_or_media(head: &[u8]) -> Option<String> {
     let brand = head.get(8..12)?;
     let found = match brand {

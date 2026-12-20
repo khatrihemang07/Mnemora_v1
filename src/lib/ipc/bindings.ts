@@ -78,11 +78,68 @@ export const commands = {
 	 */
 	editingRelease: (entity: string, entityId: string, scope: string) => typedError<null, AppError>(__TAURI_INVOKE("editing_release", { entity, entityId, scope })),
 	/**
+	 *  Brings a file from disk into the store and returns what the screen needs to show it as a
+	 *  pending chip. Nothing is attached yet: pass it to a create or edit command. A file over 25 MB
+	 *  is refused (`validation`, details `too_large`). The same bytes are stored once.
+	 */
+	attachmentImportPath: (path: string) => typedError<StagedFile, AppError>(__TAURI_INVOKE("attachment_import_path", { path })),
+	/**
+	 *  Brings pasted or dropped bytes into the store, as `attachment_import_path` does a file.
+	 *  `mime` is the clipboard's own type, used only when the bytes say nothing.
+	 * 
+	 *  The bytes travel as a JSON array. Tauri can take a raw binary body instead
+	 *  (`tauri::ipc::Request`), but tauri-specta cannot type such a command, so it would sit outside
+	 *  the generated bindings; pasted images are a few MB, where the array is fast enough. A file the
+	 *  person picks has a path and goes through `attachment_import_path`, never through here.
+	 */
+	attachmentImportBytes: (name: string, mime: string | null, bytes: number[]) => typedError<StagedFile, AppError>(__TAURI_INVOKE("attachment_import_bytes", { name, mime, bytes })),
+	/**
+	 *  The live Attachments of many owners of one kind (`comment`, `entry` or `task_notes`) in one
+	 *  query, grouped by owner in each owner's order. `file_present` is false while a file has not
+	 *  arrived by sync yet.
+	 */
+	attachmentList: (ownerKind: string, ownerIds: string[]) => typedError<Attachment[], AppError>(__TAURI_INVOKE("attachment_list", { ownerKind, ownerIds })),
+	/**
+	 *  Removes one file from its owner (the row stays; `attachment_restore` is Undo). Refused when
+	 *  it is the last file of a Comment or Entry that has no text.
+	 */
+	attachmentRemove: (id: string) => typedError<Attachment, AppError>(__TAURI_INVOKE("attachment_remove", { id })),
+	/**  Undoes `attachment_remove`. */
+	attachmentRestore: (id: string, undo: boolean | null) => typedError<Attachment, AppError>(__TAURI_INVOKE("attachment_restore", { id, undo })),
+	/**
+	 *  Moves a file to sit right after another file of the same owner (`after`), or first when
+	 *  `after` is none.
+	 */
+	attachmentReorder: (id: string, after: string | null) => typedError<Attachment, AppError>(__TAURI_INVOKE("attachment_reorder", { id, after })),
+	/**
+	 *  Opens a file in the system's app for it. The file is shown under its own name, so the system
+	 *  finds the right app by its extension. Fails with `not_found` while the file has not arrived.
+	 */
+	attachmentOpen: (sha: string) => typedError<null, AppError>(__TAURI_INVOKE("attachment_open", { sha })),
+	/**  Shows a file in the system file manager ("Show in Finder"), selected, under its own name. */
+	attachmentReveal: (sha: string) => typedError<null, AppError>(__TAURI_INVOKE("attachment_reveal", { sha })),
+	/**
+	 *  The absolute path of a file's stored copy, to hand to a native share or save dialog. `None`
+	 *  while the file has not arrived. Read it, never write it: files are named by their content.
+	 */
+	attachmentPath: (sha: string) => typedError<string | null, AppError>(__TAURI_INVOKE("attachment_path", { sha })),
+	/**
 	 *  Writes a new Entry on a Page. Rejects blank text and invalid dates or zones. `source` says
 	 *  where the screen got it from when that is a Reply to a Reflection's Next item (`next:...`);
 	 *  any other source is ignored (see `from_screen`).
 	 */
 	journalEntryCreate: (entry: NewEntry, source: string | null) => typedError<Entry, AppError>(__TAURI_INVOKE("journal_entry_create", { entry, source })),
+	/**
+	 *  Writes a new Entry with files already imported (`attachment_import_*`), in one transaction.
+	 *  The text may be blank when there is at least one file; with none it follows the rules of
+	 *  `journal_entry_create`.
+	 */
+	journalEntryCreateWithFiles: (entry: NewEntry, files: StagedFile[], source: string | null) => typedError<Entry, AppError>(__TAURI_INVOKE("journal_entry_create_with_files", { entry, files, source })),
+	/**
+	 *  Replaces an Entry's text and adds (`add`, staged files) and removes (`remove`, Attachment ids)
+	 *  files, in one transaction. The text may end up blank only if the Entry keeps a file.
+	 */
+	journalEntryUpdateWithFiles: (id: string, text: string, sessionId: string, add: StagedFile[], remove: string[]) => typedError<Entry, AppError>(__TAURI_INVOKE("journal_entry_update_with_files", { id, text, sessionId, add, remove })),
 	/**  Replaces an Entry's text. `session_id` groups a composer session's saves in the change log. */
 	journalEntryUpdate: (id: string, text: string, sessionId: string) => typedError<Entry, AppError>(__TAURI_INVOKE("journal_entry_update", { id, text, sessionId })),
 	/**  Ticks or unticks the checklist item on the 0-based source `line`. Never marks the Entry edited. */
@@ -463,6 +520,19 @@ export const commands = {
 	todoCommentAdd: (taskId: string, body: string) => typedError<Comment, AppError>(__TAURI_INVOKE("todo_comment_add", { taskId, body })),
 	/**  Replaces a Comment's text; it then shows "edited". */
 	todoCommentEdit: (id: string, body: string) => typedError<Comment, AppError>(__TAURI_INVOKE("todo_comment_edit", { id, body })),
+	/**
+	 *  Adds a Comment with files already imported (`attachment_import_*`), in one transaction. The
+	 *  text may be blank when there is at least one file.
+	 */
+	todoCommentAddWithFiles: (taskId: string, body: string, files: StagedFile[]) => typedError<Comment, AppError>(__TAURI_INVOKE("todo_comment_add_with_files", { taskId, body, files })),
+	/**
+	 *  Edits a Comment: its text, and files added (`add`, staged) and removed (`remove`, Attachment
+	 *  ids), in one transaction. The text may end up blank only if the Comment keeps a file; only a
+	 *  change of text marks it "edited".
+	 */
+	todoCommentEditWithFiles: (id: string, body: string, add: StagedFile[], remove: string[]) => typedError<Comment, AppError>(__TAURI_INVOKE("todo_comment_edit_with_files", { id, body, add, remove })),
+	/**  Adds and removes the files of a Task's notes, in one transaction. */
+	todoTaskChangeNotesFiles: (taskId: string, add: StagedFile[], remove: string[]) => typedError<null, AppError>(__TAURI_INVOKE("todo_task_change_notes_files", { taskId, add, remove })),
 	/**  Deletes a Comment (the row stays for good); `todo_comment_restore` is Undo. */
 	todoCommentDelete: (id: string) => typedError<null, AppError>(__TAURI_INVOKE("todo_comment_delete", { id })),
 	/**  Undoes `todo_comment_delete`. */
@@ -947,6 +1017,41 @@ export type AppInfo = {
 	log_dir: string,
 	/**  First name from the OS account, for the greeting when no display name is set. */
 	os_first_name: string,
+};
+
+/**  An Attachment as the screens read it. */
+export type Attachment = {
+	/**  `UUIDv7`. */
+	id: string,
+	/**  What it is on: `comment`, `entry` or `task_notes`. */
+	owner_kind: string,
+	/**  The Comment's, Entry's or Task's id. */
+	owner_id: string,
+	/**  SHA-256 of the file, lowercase hex: what the file is stored under. */
+	sha256: string,
+	/**  The file's name. */
+	name: string,
+	/**  Its MIME type. */
+	mime: string,
+	/**  Size in bytes. */
+	size: number,
+	/**  Pixel width of an image. */
+	width: number | null,
+	/**  Pixel height of an image. */
+	height: number | null,
+	/**  Fractional-index key of its place among the owner's files. */
+	sort_key: string,
+	/**  When it was attached: UTC milliseconds. */
+	created_at: number,
+	/**  When it last changed: UTC milliseconds. */
+	updated_at: number,
+	/**
+	 *  Whether the file is on this device. False while it has not arrived by sync yet (the
+	 *  screens show a cloud badge).
+	 */
+	file_present: boolean,
+	/**  Whether the thumbnail is on this device. */
+	thumb_present: boolean,
 };
 
 /**  What needs attention now. */
@@ -3069,7 +3174,9 @@ export type SnippetSource =
 /**  A line of the Task's notes. */
 "notes" | 
 /**  A Comment. */
-"comment";
+"comment" | 
+/**  The name of a file attached to the notes or a Comment. */
+"attachment";
 
 /**
  *  An Entry or Task an answer cites, with what the person needs to find it again. Kept in the
@@ -3092,6 +3199,28 @@ export type Span = {
 	text: string,
 	/**  Whether it matched the search. */
 	matched: boolean,
+};
+
+/**
+ *  A file the person picked or pasted that is on disk in the store but not yet attached to
+ *  anything: what an import returns and what create and attach take back. Nothing in it is
+ *  trusted blindly: attaching checks the file is in the store and reads its size from there.
+ */
+export type StagedFile = {
+	/**  SHA-256 of the file, lowercase hex. */
+	sha256: string,
+	/**  The file's name as the person knows it. */
+	name: string,
+	/**  MIME type, found from the file's first bytes and its extension. */
+	mime: string,
+	/**  Size in bytes. */
+	size: number,
+	/**  Pixel width of an image (as it displays, after its orientation), else none. */
+	width: number | null,
+	/**  Pixel height of an image, else none. */
+	height: number | null,
+	/**  Whether the store holds a thumbnail for it. */
+	thumb: boolean,
 };
 
 /**  Where an item stands now. */

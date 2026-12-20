@@ -160,7 +160,7 @@ impl Store {
         let staging = paths::staging_dir(&self.dir);
         std::fs::create_dir_all(&staging)?;
         let part = staging.join(format!("{}.part", new_id()));
-        let outcome = self.stream_to(&mut reader, &part);
+        let outcome = Self::stream_to(&mut reader, &part);
         let (sha, size, head) = match outcome {
             Ok(done) => done,
             Err(e) => {
@@ -200,7 +200,6 @@ impl Store {
 
     /// Copies `reader` to `part`, returning the hex hash, the size and the first bytes.
     fn stream_to(
-        &self,
         reader: &mut impl Read,
         part: &Path,
     ) -> Result<(String, u64, Vec<u8>), AttachmentError> {
@@ -247,11 +246,7 @@ impl Store {
             thumb::make(blob, &thumb_path)
         };
         let has_thumb = thumb_path.is_file();
-        (
-            looked.map(|l| l.width),
-            looked.map(|l| l.height),
-            has_thumb,
-        )
+        (looked.map(|l| l.width), looked.map(|l| l.height), has_thumb)
     }
 
     /// Takes a file that arrived from another device into the store, after checking it is what
@@ -260,7 +255,9 @@ impl Store {
     pub fn adopt(&self, sha: &str, bytes: &[u8]) -> Result<(), AttachmentError> {
         let actual = hex(ring::digest::digest(&SHA256, bytes).as_ref());
         if actual != sha || bytes.is_empty() || bytes.len() as u64 > MAX_FILE_BYTES {
-            return Err(AttachmentError::Validation("That file did not arrive intact"));
+            return Err(AttachmentError::Validation(
+                "That file did not arrive intact",
+            ));
         }
         self.import_bytes("", None, bytes).map(|_| ())
     }
@@ -276,7 +273,9 @@ impl Store {
             && bytes.starts_with(&[0xFF, 0xD8, 0xFF])
             && image::load_from_memory_with_format(bytes, image::ImageFormat::Jpeg).is_ok();
         if !valid {
-            return Err(AttachmentError::Validation("That thumbnail did not arrive intact"));
+            return Err(AttachmentError::Validation(
+                "That thumbnail did not arrive intact",
+            ));
         }
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
@@ -289,9 +288,29 @@ impl Store {
         Ok(())
     }
 
+    /// Puts the file where a system app can open it under its own name (an extension is how the
+    /// system picks the app, and a hash has none): a link or copy at `dir/<sha prefix>/<name>`.
+    /// Returns that path. The file is never changed.
+    pub fn expose(&self, sha: &str, name: &str, dir: &Path) -> Result<PathBuf, AttachmentError> {
+        let blob = self
+            .blob_path(sha)
+            .filter(|p| p.is_file())
+            .ok_or(AttachmentError::NotFound)?;
+        let folder = dir.join(&sha[..16]);
+        std::fs::create_dir_all(&folder)?;
+        let target = folder.join(clean_name(name));
+        if !target.exists() && std::fs::hard_link(&blob, &target).is_err() {
+            std::fs::copy(&blob, &target)?;
+        }
+        Ok(target)
+    }
+
     /// Removes a file and its thumbnail. Missing files are fine.
     pub fn remove(&self, sha: &str) -> Result<(), AttachmentError> {
-        for path in [self.blob_path(sha), self.thumb_path(sha)].into_iter().flatten() {
+        for path in [self.blob_path(sha), self.thumb_path(sha)]
+            .into_iter()
+            .flatten()
+        {
             match std::fs::remove_file(path) {
                 Ok(()) => {}
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
@@ -347,7 +366,10 @@ mod tests {
         let (store, _dir) = store();
         let staged = store.import_bytes("hello.txt", None, b"hello").unwrap();
         assert_eq!(staged.sha256, HELLO_SHA);
-        assert_eq!((staged.name.as_str(), staged.mime.as_str()), ("hello.txt", "text/plain"));
+        assert_eq!(
+            (staged.name.as_str(), staged.mime.as_str()),
+            ("hello.txt", "text/plain")
+        );
         assert_eq!((staged.size, staged.width, staged.thumb), (5, None, false));
         let path = store.blob_path(HELLO_SHA).unwrap();
         assert!(path.ends_with(format!("2c/{HELLO_SHA}")));
@@ -367,7 +389,9 @@ mod tests {
         assert_eq!(first.name, "note.txt");
         assert_eq!(again.name, "other-name.md");
         assert_eq!(store.present().len(), 1);
-        let staging: Vec<_> = std::fs::read_dir(paths::staging_dir(store.dir())).unwrap().collect();
+        let staging: Vec<_> = std::fs::read_dir(paths::staging_dir(store.dir()))
+            .unwrap()
+            .collect();
         assert!(staging.is_empty(), "no temporary file is left behind");
     }
 
@@ -377,7 +401,12 @@ mod tests {
         store.import_bytes("a", None, b"hello").unwrap();
         let path = store.blob_path(HELLO_SHA).unwrap();
         let old = SystemTime::now() - std::time::Duration::from_secs(40 * 86_400);
-        std::fs::File::options().write(true).open(&path).unwrap().set_modified(old).unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_modified(old)
+            .unwrap();
         let inode = std::fs::metadata(&path).unwrap();
         store.import_bytes("b", None, b"hello").unwrap();
         let after = std::fs::metadata(&path).unwrap();
@@ -401,10 +430,14 @@ mod tests {
         let err = store.import_path(&src).unwrap_err();
         assert!(matches!(err, AttachmentError::TooLarge { size } if size == big.len() as u64));
         // A stream whose length was not known up front stops at the limit too.
-        let err = store.import_reader(std::io::repeat(1).take(30 * 1024 * 1024), "x", None).unwrap_err();
+        let err = store
+            .import_reader(std::io::repeat(1).take(30 * 1024 * 1024), "x", None)
+            .unwrap_err();
         assert!(matches!(err, AttachmentError::TooLarge { .. }));
         assert!(store.present().is_empty());
-        let staging: Vec<_> = std::fs::read_dir(paths::staging_dir(store.dir())).unwrap().collect();
+        let staging: Vec<_> = std::fs::read_dir(paths::staging_dir(store.dir()))
+            .unwrap()
+            .collect();
         assert!(staging.is_empty());
         // Exactly 25 MB is fine.
         let max = vec![9_u8; 25 * 1024 * 1024];
@@ -414,8 +447,14 @@ mod tests {
     #[test]
     fn an_empty_file_or_a_folder_is_refused() {
         let (store, dir) = store();
-        assert!(matches!(store.import_bytes("x", None, b""), Err(AttachmentError::Empty)));
-        assert!(matches!(store.import_path(dir.path()), Err(AttachmentError::Validation(_))));
+        assert!(matches!(
+            store.import_bytes("x", None, b""),
+            Err(AttachmentError::Empty)
+        ));
+        assert!(matches!(
+            store.import_path(dir.path()),
+            Err(AttachmentError::Validation(_))
+        ));
         assert!(store.import_path(&dir.path().join("missing")).is_err());
     }
 
@@ -423,16 +462,27 @@ mod tests {
     fn an_image_gets_its_size_and_a_thumbnail_and_the_original_is_byte_identical() {
         let (store, _dir) = store();
         let original = image_bytes(1600, 900, ImageFormat::Jpeg);
-        let staged = store.import_bytes("Screenshot.PNG", Some("image/png"), &original).unwrap();
+        let staged = store
+            .import_bytes("Screenshot.PNG", Some("image/png"), &original)
+            .unwrap();
         // Magic bytes win over the name and the hint.
         assert_eq!(staged.mime, "image/jpeg");
-        assert_eq!((staged.width, staged.height, staged.thumb), (Some(1600), Some(900), true));
-        assert_eq!(std::fs::read(store.blob_path(&staged.sha256).unwrap()).unwrap(), original);
+        assert_eq!(
+            (staged.width, staged.height, staged.thumb),
+            (Some(1600), Some(900), true)
+        );
+        assert_eq!(
+            std::fs::read(store.blob_path(&staged.sha256).unwrap()).unwrap(),
+            original
+        );
         let thumb = image::open(store.thumb_path(&staged.sha256).unwrap()).unwrap();
         assert_eq!((thumb.width(), thumb.height()), (512, 288));
         // Importing it again keeps its size and thumbnail in the answer.
         let again = store.import_bytes("again.jpg", None, &original).unwrap();
-        assert_eq!((again.width, again.height, again.thumb), (Some(1600), Some(900), true));
+        assert_eq!(
+            (again.width, again.height, again.thumb),
+            (Some(1600), Some(900), true)
+        );
     }
 
     #[test]
@@ -491,9 +541,30 @@ mod tests {
     }
 
     #[test]
+    fn a_file_is_exposed_under_its_own_name_and_one_that_is_not_here_is_not_found() {
+        let (store, dir) = store();
+        let staged = store
+            .import_bytes("Plan.pdf", None, b"%PDF-1.4 plan")
+            .unwrap();
+        let open = dir.path().join("open");
+        let path = store.expose(&staged.sha256, "../Plan.pdf", &open).unwrap();
+        assert!(path.starts_with(&open) && path.ends_with("Plan.pdf"));
+        assert_eq!(std::fs::read(&path).unwrap(), b"%PDF-1.4 plan");
+        assert_eq!(
+            store.expose(&staged.sha256, "Plan.pdf", &open).unwrap(),
+            path
+        );
+        let missing = store.expose(&"ab".repeat(32), "x", &open);
+        assert!(matches!(missing, Err(AttachmentError::NotFound)));
+        assert!(store.expose("nope", "x", &open).is_err());
+    }
+
+    #[test]
     fn remove_takes_the_file_and_its_thumbnail_and_a_bad_hash_names_no_path() {
         let (store, _dir) = store();
-        let staged = store.import_bytes("p.png", None, &image_bytes(20, 20, ImageFormat::Png)).unwrap();
+        let staged = store
+            .import_bytes("p.png", None, &image_bytes(20, 20, ImageFormat::Png))
+            .unwrap();
         assert!(store.has_thumb(&staged.sha256));
         store.remove(&staged.sha256).unwrap();
         assert!(!store.has(&staged.sha256) && !store.has_thumb(&staged.sha256));

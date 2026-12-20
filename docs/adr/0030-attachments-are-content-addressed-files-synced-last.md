@@ -22,3 +22,11 @@ A file is removed from disk when no live Attachment row has referred to it for 3
 - A new `Channel` in the sync frame layer, and a have/want step after the record stream.
 - A Comment or Entry is valid with text or at least one Attachment.
 - New pinned dependencies for the file picker and the clipboard.
+
+## Implementation notes (v0.2.33)
+
+- **A crate of its own.** Attachments live in `crates/attachments`, not in core: two Modules own text that carries files (Todo's Comments and Task notes, the Journal's Entries), and Modules never import each other. Core holds only the contract, `mnemora_core::attach` (owner kinds, `StagedFile`, `AttachmentHooks`), which the Attachments Module registers when it is built. Owners attach, remove, count, search and cascade through it, inside their own transaction.
+- **Staging.** An import writes the file into the store at once and returns a `StagedFile`; no row exists until a create or edit command takes the staged file back. Files nothing ever attached are freed by the same 30-day rule as removed ones.
+- **A Comment or Entry made of files alone** is valid and syncs: a received blank text is accepted, because the files arrive as their own records.
+- **Owner delete.** An owner's soft delete stamps its files' rows with its own `deleted_at`; Undo restores exactly the rows with that stamp, so a file removed on its own earlier stays removed. A stamp is moved on a millisecond if a file of the owner was removed at it.
+- **Where the files are.** `attachments/<sha[0..2]>/<sha>` and `<sha>.thumb.jpg` beside the database (or told to the connection, for an in-memory test database). A backup mirrors the folder as hard links beside the backup file (`<backup>.db.attachments`) and rotates with it.

@@ -5,7 +5,7 @@
 //! inside the caller's transaction (an owner's create or delete); the ones taking
 //! `&mut Connection` open their own.
 
-use std::collections::HashMap;
+use std::collections::HashSet;
 
 use mnemora_core::attach::{self, StagedFile};
 use mnemora_core::changelog::{self, Change, ChangeOp};
@@ -46,7 +46,9 @@ fn is_owner_kind(kind: &str) -> Result<(), AttachmentError> {
     if attach::is_owner_kind(kind) {
         Ok(())
     } else {
-        Err(AttachmentError::Validation("Not something files can be attached to"))
+        Err(AttachmentError::Validation(
+            "Not something files can be attached to",
+        ))
     }
 }
 
@@ -103,9 +105,12 @@ pub(crate) fn attach_in(
         // database with no folder beside it (a unit test's) has nothing to check.
         let size = match &store {
             Some(st) => {
-                let path = st.blob_path(&file.sha256).ok_or(AttachmentError::NotFound)?;
-                let meta = std::fs::metadata(&path)
-                    .map_err(|_| AttachmentError::Validation("That file isn't available any more"))?;
+                let path = st
+                    .blob_path(&file.sha256)
+                    .ok_or(AttachmentError::NotFound)?;
+                let meta = std::fs::metadata(&path).map_err(|_| {
+                    AttachmentError::Validation("That file isn't available any more")
+                })?;
                 meta.len()
             }
             None => u64::from(file.size),
@@ -236,7 +241,10 @@ pub fn reorder(conn: &mut Connection, id: &str, after: Option<&str>) -> AppResul
                 + 1
         }
     };
-    let lo = at.checked_sub(1).and_then(|i| siblings.get(i)).map(|s| s.sort_key.as_str());
+    let lo = at
+        .checked_sub(1)
+        .and_then(|i| siblings.get(i))
+        .map(|s| s.sort_key.as_str());
     let hi = siblings.get(at).map(|s| s.sort_key.as_str());
     let key = order::key_between(lo, hi)
         .map_err(|_| AttachmentError::Validation("Those two places cannot be told apart"))?;
@@ -265,6 +273,25 @@ pub fn list(conn: &Connection, kind: &str, owner_ids: &[String]) -> AppResult<Ve
 /// One Attachment by id, live or not (what an Activity row or a viewer opens).
 pub fn get(conn: &Connection, id: &str) -> AppResult<Option<Attachment>> {
     Ok(row::get_any(conn, id)?.map(|s| view(Store::beside(conn).as_ref(), &s)))
+}
+
+/// `stamp`, or the first later millisecond no file of `owner_ids` was removed at.
+pub(crate) fn free_stamp(
+    conn: &Connection,
+    kind: &str,
+    owner_ids: &[String],
+    mut stamp: i64,
+) -> AppResult<i64> {
+    let ids = serde_json::to_string(owner_ids).unwrap_or_else(|_| "[]".to_owned());
+    let mut taken = conn.prepare(
+        "SELECT 1 FROM attachments
+         WHERE owner_kind = ?1 AND owner_id IN (SELECT value FROM json_each(?2))
+           AND deleted_at = ?3 LIMIT 1",
+    )?;
+    while taken.exists(rusqlite::params![kind, ids, stamp])? {
+        stamp += 1;
+    }
+    Ok(stamp)
 }
 
 /// Soft-deletes every live Attachment of `owner_ids` with an owner's own delete, all stamped
@@ -313,12 +340,14 @@ pub(crate) fn owners_matching(
          ORDER BY sort_key, id",
     )?;
     let found = stmt
-        .query_map([kind, matching], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?
+        .query_map([kind, matching], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+        })?
         .collect::<Result<Vec<_>, _>>()?;
-    let mut seen: HashMap<String, ()> = HashMap::new();
+    let mut seen: HashSet<String> = HashSet::new();
     Ok(found
         .into_iter()
-        .filter(|(owner, _)| seen.insert(owner.clone(), ()).is_none())
+        .filter(|(owner, _)| seen.insert(owner.clone()))
         .collect())
 }
 

@@ -213,16 +213,28 @@ mod tests {
         let (dir, conn, files) = data_dir_with_files();
         let backup = create_backup(&conn, &dir.path().join("backups"), 1, 2, 0).unwrap();
         let held = attachments_of(&backup);
-        assert_eq!(std::fs::read(held.join("ab").join("ab12")).unwrap(), b"photo");
-        assert!(!held.join("tmp").exists(), "half-written imports are not backed up");
+        assert_eq!(
+            std::fs::read(held.join("ab").join("ab12")).unwrap(),
+            b"photo"
+        );
+        assert!(
+            !held.join("tmp").exists(),
+            "half-written imports are not backed up"
+        );
 
         // The files are lost; the backup brings them back, and a second restore changes nothing.
         std::fs::remove_dir_all(&files).unwrap();
         assert_eq!(restore_attachments(&backup, &files).unwrap(), 1);
-        assert_eq!(std::fs::read(files.join("ab").join("ab12")).unwrap(), b"photo");
+        assert_eq!(
+            std::fs::read(files.join("ab").join("ab12")).unwrap(),
+            b"photo"
+        );
         assert_eq!(restore_attachments(&backup, &files).unwrap(), 0);
         // A backup without a files folder restores nothing.
-        assert_eq!(restore_attachments(&dir.path().join("none.db"), &files).unwrap(), 0);
+        assert_eq!(
+            restore_attachments(&dir.path().join("none.db"), &files).unwrap(),
+            0
+        );
     }
 
     #[test]
@@ -242,9 +254,16 @@ mod tests {
             create_backup(&conn, &backups, i, i + 1, i64::try_from(i).unwrap() * 1000).unwrap();
         }
         let left = names(&backups);
-        assert_eq!(left.iter().filter(|n| n.ends_with(".db")).count(), KEEP_BACKUPS);
         assert_eq!(
-            left.iter().filter(|n| n.ends_with(".db.attachments")).count(),
+            left.iter()
+                .filter(|n| n.contains("-to-") && !n.ends_with(ATTACHMENTS_SUFFIX))
+                .count(),
+            KEEP_BACKUPS
+        );
+        assert_eq!(
+            left.iter()
+                .filter(|n| n.ends_with(".db.attachments"))
+                .count(),
             KEEP_BACKUPS
         );
         // The live files are untouched by removing old links.

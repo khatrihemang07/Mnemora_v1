@@ -49,9 +49,15 @@ fn displayed(decoder: &mut impl ImageDecoder) -> Looked {
             | Orientation::Rotate270FlipH
     );
     if turned {
-        Looked { width: h, height: w }
+        Looked {
+            width: h,
+            height: w,
+        }
     } else {
-        Looked { width: w, height: h }
+        Looked {
+            width: w,
+            height: h,
+        }
     }
 }
 
@@ -62,9 +68,7 @@ fn displayed(decoder: &mut impl ImageDecoder) -> Looked {
 pub fn make(src: &Path, dest: &Path) -> Option<Looked> {
     let mut decoder = reader(src)?.into_decoder().ok()?;
     let looked = displayed(&mut decoder);
-    let orientation = decoder
-        .orientation()
-        .unwrap_or(Orientation::NoTransforms);
+    let orientation = decoder.orientation().unwrap_or(Orientation::NoTransforms);
     let mut image = DynamicImage::from_decoder(decoder).ok()?;
     image.apply_orientation(orientation);
     let small = if image.width().max(image.height()) > THUMB_SIDE {
@@ -90,7 +94,8 @@ fn flatten(image: &DynamicImage) -> RgbImage {
     let mut out = RgbImage::new(rgba.width(), rgba.height());
     for (x, y, px) in rgba.enumerate_pixels() {
         let a = u32::from(px[3]);
-        let over = |c: u8| ((u32::from(c) * a + 255 * (255 - a)) / 255) as u8;
+        let over =
+            |c: u8| u8::try_from((u32::from(c) * a + 255 * (255 - a)) / 255).unwrap_or(u8::MAX);
         out.put_pixel(x, y, image::Rgb([over(px[0]), over(px[1]), over(px[2])]));
     }
     out
@@ -179,6 +184,12 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let src = dir.path().join("src");
         std::fs::write(&src, image_bytes(30, 20, ImageFormat::Png)).unwrap();
-        assert_eq!(dimensions(&src), Some(Looked { width: 30, height: 20 }));
+        assert_eq!(
+            dimensions(&src),
+            Some(Looked {
+                width: 30,
+                height: 20
+            })
+        );
     }
 }

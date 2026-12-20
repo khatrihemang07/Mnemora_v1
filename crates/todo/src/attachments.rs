@@ -8,9 +8,27 @@ use rusqlite::Connection;
 use crate::error::TodoError;
 use crate::repo;
 
+/// `stamp`, or the next free millisecond: not one any file of these Tasks (notes or Comments)
+/// was removed at, so Undo of the delete cannot bring such a file back.
+pub(crate) fn free_stamp(conn: &Connection, task_ids: &[String], mut stamp: i64) -> AppResult<i64> {
+    let comments = comment_ids(conn, task_ids)?;
+    loop {
+        let next = attach::free_stamp(conn, attach::TASK_NOTES, task_ids, stamp)?;
+        let next = attach::free_stamp(conn, attach::COMMENT, &comments, next)?;
+        if next == stamp {
+            return Ok(stamp);
+        }
+        stamp = next;
+    }
+}
+
 /// Soft-deletes the files of Tasks being deleted together (their notes' and their Comments'),
 /// stamped as the Tasks are. A no-op with no Attachments Module or no files.
-pub(crate) fn delete_with_tasks(conn: &Connection, task_ids: &[String], stamp: i64) -> AppResult<()> {
+pub(crate) fn delete_with_tasks(
+    conn: &Connection,
+    task_ids: &[String],
+    stamp: i64,
+) -> AppResult<()> {
     attach::delete_owned(conn, attach::TASK_NOTES, task_ids, stamp)?;
     attach::delete_owned(conn, attach::COMMENT, &comment_ids(conn, task_ids)?, stamp)
 }
@@ -23,7 +41,13 @@ pub(crate) fn restore_with_tasks(
     now: i64,
 ) -> AppResult<()> {
     attach::restore_owned(conn, attach::TASK_NOTES, task_ids, stamp, now)?;
-    attach::restore_owned(conn, attach::COMMENT, &comment_ids(conn, task_ids)?, stamp, now)
+    attach::restore_owned(
+        conn,
+        attach::COMMENT,
+        &comment_ids(conn, task_ids)?,
+        stamp,
+        now,
+    )
 }
 
 /// Every Comment of the Tasks, deleted ones too (a Comment deleted earlier has its files at

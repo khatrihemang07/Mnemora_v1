@@ -1,5 +1,6 @@
 //! Todo commands. Thin: the rules live in `mnemora-todo`.
 
+use mnemora_core::attach::StagedFile;
 use mnemora_core::changelog::{self, Mark, Source};
 use mnemora_core::error::AppError;
 use mnemora_todo::{
@@ -498,6 +499,52 @@ pub fn todo_comment_add(
     body: String,
 ) -> Result<Comment, AppError> {
     write(&state, |db| mnemora_todo::add_comment(db, &task_id, &body))
+}
+
+/// Adds a Comment with files already imported (`attachment_import_*`), in one transaction. The
+/// text may be blank when there is at least one file.
+#[tauri::command]
+#[specta::specta]
+pub fn todo_comment_add_with_files(
+    state: State<'_, AppState>,
+    task_id: String,
+    body: String,
+    files: Vec<StagedFile>,
+) -> Result<Comment, AppError> {
+    write(&state, |db| {
+        mnemora_todo::add_comment_with(db, &task_id, &body, &files)
+    })
+}
+
+/// Edits a Comment: its text, and files added (`add`, staged) and removed (`remove`, Attachment
+/// ids), in one transaction. The text may end up blank only if the Comment keeps a file; only a
+/// change of text marks it "edited".
+#[tauri::command]
+#[specta::specta]
+pub fn todo_comment_edit_with_files(
+    state: State<'_, AppState>,
+    id: String,
+    body: String,
+    add: Vec<StagedFile>,
+    remove: Vec<String>,
+) -> Result<Comment, AppError> {
+    write(&state, |db| {
+        mnemora_todo::edit_comment_with(db, &id, &body, &add, &remove)
+    })
+}
+
+/// Adds and removes the files of a Task's notes, in one transaction.
+#[tauri::command]
+#[specta::specta]
+pub fn todo_task_change_notes_files(
+    state: State<'_, AppState>,
+    task_id: String,
+    add: Vec<StagedFile>,
+    remove: Vec<String>,
+) -> Result<(), AppError> {
+    write(&state, |db| {
+        mnemora_todo::change_notes_files(db, &task_id, &add, &remove)
+    })
 }
 
 /// Replaces a Comment's text; it then shows "edited".

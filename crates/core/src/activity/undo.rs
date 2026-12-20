@@ -359,13 +359,10 @@ impl Activity {
         row.source != Some(Source::Automatic)
             && !row.existed
             && !row.backfilled
-            && self
-                .reverters
-                .iter()
-                .any(|r| {
-                    (r.module() == row.item.module || r.lends_to().contains(&row.item.module.as_str()))
-                        && r.undoable(&row.item, row.kind)
-                })
+            && self.reverters.iter().any(|r| {
+                (r.module() == row.item.module || r.lends_to().contains(&row.item.module.as_str()))
+                    && r.undoable(&row.item, row.kind)
+            })
     }
 
     /// What the record's rows read as, in one line.

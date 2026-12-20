@@ -1,5 +1,6 @@
 //! Journal commands. Thin: the rules live in `mnemora-journal`.
 
+use mnemora_core::attach::StagedFile;
 use mnemora_core::error::AppError;
 use mnemora_journal::{Entry, NewEntry, Page, PageDirection, SearchResults, TodaySummary};
 use tauri::State;
@@ -19,6 +20,37 @@ pub fn journal_entry_create(
     crate::todo::from_screen(source.as_deref(), || {
         mnemora_journal::create_entry(&mut lock(&state.db), entry)
     })
+}
+
+/// Writes a new Entry with files already imported (`attachment_import_*`), in one transaction.
+/// The text may be blank when there is at least one file; with none it follows the rules of
+/// `journal_entry_create`.
+#[tauri::command]
+#[specta::specta]
+pub fn journal_entry_create_with_files(
+    state: State<'_, AppState>,
+    entry: NewEntry,
+    files: Vec<StagedFile>,
+    source: Option<String>,
+) -> Result<Entry, AppError> {
+    crate::todo::from_screen(source.as_deref(), || {
+        mnemora_journal::create_entry_with(&mut lock(&state.db), entry, &files)
+    })
+}
+
+/// Replaces an Entry's text and adds (`add`, staged files) and removes (`remove`, Attachment ids)
+/// files, in one transaction. The text may end up blank only if the Entry keeps a file.
+#[tauri::command]
+#[specta::specta]
+pub fn journal_entry_update_with_files(
+    state: State<'_, AppState>,
+    id: String,
+    text: String,
+    session_id: String,
+    add: Vec<StagedFile>,
+    remove: Vec<String>,
+) -> Result<Entry, AppError> {
+    mnemora_journal::update_entry_with(&mut lock(&state.db), &id, text, &session_id, &add, &remove)
 }
 
 /// Replaces an Entry's text. `session_id` groups a composer session's saves in the change log.

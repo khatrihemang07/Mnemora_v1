@@ -51,7 +51,10 @@ pub fn serve(store: &Store, path: &str) -> Served {
         "image/jpeg".to_owned()
     } else {
         let found = mime::detect(&body[..body.len().min(SNIFF_BYTES)], "", None);
-        if matches!(found.as_str(), "image/jpeg" | "image/png" | "image/gif" | "image/webp") {
+        if matches!(
+            found.as_str(),
+            "image/jpeg" | "image/png" | "image/gif" | "image/webp"
+        ) {
             found
         } else {
             "application/octet-stream".to_owned()
@@ -83,11 +86,17 @@ mod tests {
         let png = image_bytes(900, 600, ImageFormat::Png);
         let staged = store.import_bytes("a.png", None, &png).unwrap();
         let full = serve(&store, &format!("/{}", staged.sha256));
-        assert_eq!((full.status, full.content_type.as_str()), (200, "image/png"));
+        assert_eq!(
+            (full.status, full.content_type.as_str()),
+            (200, "image/png")
+        );
         assert_eq!(full.body, png);
         assert!(full.immutable);
         let small = serve(&store, &format!("/{}.thumb", staged.sha256));
-        assert_eq!((small.status, small.content_type.as_str()), (200, "image/jpeg"));
+        assert_eq!(
+            (small.status, small.content_type.as_str()),
+            (200, "image/jpeg")
+        );
         assert!(small.body.len() < png.len() || small.body.starts_with(&[0xFF, 0xD8]));
     }
 

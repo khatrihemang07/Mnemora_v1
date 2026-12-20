@@ -11,8 +11,8 @@ use crate::entry::validate_page_date;
 use crate::error::JournalError;
 use crate::repo::{self, SearchRow};
 use crate::snippet::snippet;
-use mnemora_core::search::query::{self, Term};
 use mnemora_core::search::plain::plain_text;
+use mnemora_core::search::query::{self, Term};
 use mnemora_core::search::{Matcher, Span, near_terms, tolerance, window};
 
 /// Most exact Hits one search returns (newest first); more sets `truncated`.

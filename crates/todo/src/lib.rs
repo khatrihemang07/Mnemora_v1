@@ -71,12 +71,12 @@ use serde_json::json;
 pub use arrange::{
     DoneInLists, DueBucket, GroupBy, GroupKey, ListSort, TaskGroup, TaskSort, ViewPrefs,
 };
+pub use attachments::change_notes_files;
 pub use capture::{QuickEdit, parse_text, quick_edit};
 pub use comment::{Comment, MAX_COMMENT_CHARS};
-pub use attachments::change_notes_files;
 pub use comment_service::{
-    add_comment, add_comment_with, comments, delete_comment, edit_comment, edit_comment_with,
-    restore_comment,
+    add_comment, add_comment_with, comment_is_blank, comments, delete_comment, edit_comment,
+    edit_comment_with, restore_comment,
 };
 pub use error::TodoError;
 pub use list::{

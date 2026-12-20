@@ -165,7 +165,18 @@ pub fn set_task_state(conn: &mut Connection, id: &str, state: TaskState) -> AppR
 pub fn delete_task(conn: &mut Connection, id: &str) -> AppResult<()> {
     let tx = mnemora_core::db::Scope::begin(conn)?;
     let task = repo::get(&tx, id)?.ok_or(TodoError::TaskNotFound)?;
-    let now = subtask::delete_stamp(&tx, id, now_ms())?;
+    // A stamp that no Task of the tree and no file of theirs was deleted at: Undo finds what
+    // went together by it.
+    let mut ids = vec![id.to_owned()];
+    ids.extend(repo::descendants(&tx, id)?.into_iter().map(|t| t.id));
+    let mut now = now_ms();
+    loop {
+        let stamp = attachments::free_stamp(&tx, &ids, subtask::delete_stamp(&tx, id, now)?)?;
+        if stamp == now {
+            break;
+        }
+        now = stamp;
+    }
     repo::set_deleted(&tx, id, Some(now), now)?;
     record_at(&tx, &task, ChangeOp::Delete, Some(now))?;
     // The whole tree goes, all with this stamp: restore finds them by it.

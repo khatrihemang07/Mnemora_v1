@@ -482,7 +482,8 @@ impl Tool for Read {
                             "created_at_local": local_time::minute(c.created_at, zone),
                         });
                         // The AI is told a file is attached (its name and type), never its contents.
-                        if let Ok(Some(line)) = attach::attached_line(conn, attach::COMMENT, &c.id) {
+                        if let Ok(Some(line)) = attach::attached_line(conn, attach::COMMENT, &c.id)
+                        {
                             row["attached"] = json!(line);
                         }
                         row

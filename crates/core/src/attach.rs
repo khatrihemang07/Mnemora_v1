@@ -101,6 +101,17 @@ pub trait AttachmentHooks: Send + Sync {
     /// How many live Attachments an owner has: what lets a Comment or Entry be valid with no text.
     fn live_count(&self, conn: &Connection, kind: &str, owner_id: &str) -> AppResult<u32>;
 
+    /// A time to stamp an owner's delete with: `stamp`, moved on a millisecond at a time while any file of these owners was already
+    /// removed at that very time. Undo finds what an owner's delete took by its stamp, so a file
+    /// removed on its own must never share it.
+    fn free_stamp(
+        &self,
+        conn: &Connection,
+        kind: &str,
+        owner_ids: &[String],
+        stamp: i64,
+    ) -> AppResult<i64>;
+
     /// Soft-deletes every live Attachment of the owners `owner_ids`, stamped `stamp`: what an
     /// owner's own delete takes along. Undo finds them again by the stamp.
     fn delete_owned(
@@ -176,8 +187,27 @@ pub fn live_count(conn: &Connection, kind: &str, owner_id: &str) -> AppResult<u3
     hooks().map_or(Ok(0), |h| h.live_count(conn, kind, owner_id))
 }
 
+/// A time to stamp an owner's delete with: `stamp`, or the next free millisecond (see
+/// [`AttachmentHooks::free_stamp`]).
+pub fn free_stamp(
+    conn: &Connection,
+    kind: &str,
+    owner_ids: &[String],
+    stamp: i64,
+) -> AppResult<i64> {
+    match hooks() {
+        Some(h) if !owner_ids.is_empty() => h.free_stamp(conn, kind, owner_ids, stamp),
+        _ => Ok(stamp),
+    }
+}
+
 /// Soft-deletes the Attachments of `owner_ids` with an owner's delete, stamped `stamp`.
-pub fn delete_owned(conn: &Connection, kind: &str, owner_ids: &[String], stamp: i64) -> AppResult<()> {
+pub fn delete_owned(
+    conn: &Connection,
+    kind: &str,
+    owner_ids: &[String],
+    stamp: i64,
+) -> AppResult<()> {
     match hooks() {
         Some(h) if !owner_ids.is_empty() => h.delete_owned(conn, kind, owner_ids, stamp),
         _ => Ok(()),
@@ -199,7 +229,11 @@ pub fn restore_owned(
 }
 
 /// Owners found through their file names (none with no Attachments Module).
-pub fn owners_matching(conn: &Connection, kind: &str, matching: &str) -> AppResult<Vec<(String, String)>> {
+pub fn owners_matching(
+    conn: &Connection,
+    kind: &str,
+    matching: &str,
+) -> AppResult<Vec<(String, String)>> {
     hooks().map_or(Ok(Vec::new()), |h| h.owners_matching(conn, kind, matching))
 }
 

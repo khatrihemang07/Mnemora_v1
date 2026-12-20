@@ -173,7 +173,8 @@ pub fn move_entry(conn: &mut Connection, id: &str, page_date: &str) -> AppResult
 pub fn delete_entry(conn: &mut Connection, id: &str) -> AppResult<()> {
     let tx = mnemora_core::db::Scope::begin(conn)?;
     let entry = repo::get(&tx, id)?.ok_or(JournalError::EntryNotFound)?;
-    let now = physical_now(&tx);
+    // Not a time one of its files was removed at, which Undo would take for "with the Entry".
+    let now = attach::free_stamp(&tx, attach::ENTRY, &[id.to_owned()], physical_now(&tx))?;
     repo::set_deleted_at(&tx, id, Some(now), now)?;
     record(&tx, &entry, Some(now), ChangeOp::Delete, None)?;
     // Its files go with it, stamped alike so Undo brings back only these.
@@ -241,4 +242,11 @@ pub fn list_pages(
             entries,
         })
         .collect())
+}
+
+/// Whether a live Entry has no text (it is only files): the Attachments Module asks before it
+/// lets the last file of such an Entry go.
+pub fn entry_is_blank(conn: &Connection, id: &str) -> AppResult<bool> {
+    let entry = repo::get(conn, id)?.ok_or(JournalError::EntryNotFound)?;
+    Ok(entry.body.trim().is_empty())
 }

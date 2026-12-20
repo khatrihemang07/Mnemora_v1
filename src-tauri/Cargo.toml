@@ -23,6 +23,7 @@ tauri-build.workspace = true
 
 [dependencies]
 mnemora-core.workspace = true
+mnemora-attachments.workspace = true
 mnemora-journal.workspace = true
 mnemora-todo.workspace = true
 mnemora-sync.workspace = true

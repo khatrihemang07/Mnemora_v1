@@ -72,6 +72,9 @@ pub(crate) fn backfill(conn: &Connection) -> AppResult<()> {
 /// A received `deleted_at`: when, or none for "not deleted".
 struct Deleted(Option<i64>);
 
+/// A received image width or height: a size, or none for "not an image".
+struct Dimension(Option<i64>);
+
 /// What a set of received fields would write, every unit already checked. A bad value (a bug
 /// or a hostile peer) is left out.
 #[derive(Default)]
@@ -83,8 +86,8 @@ struct Patch {
     name: Option<String>,
     mime: Option<String>,
     size: Option<i64>,
-    width: Option<Option<i64>>,
-    height: Option<Option<i64>>,
+    width: Option<Dimension>,
+    height: Option<Dimension>,
     sort_key: Option<String>,
     created_at: Option<i64>,
     deleted_at: Option<Deleted>,
@@ -100,8 +103,8 @@ impl Patch {
                 .map(str::to_owned)
         };
         let dimension = |k: &str| match fields.get(k) {
-            Some(Value::Null) => Some(None),
-            Some(v) => v.as_i64().filter(|n| *n > 0).map(Some),
+            Some(Value::Null) => Some(Dimension(None)),
+            Some(v) => v.as_i64().filter(|n| *n > 0).map(|n| Dimension(Some(n))),
             None => None,
         };
         Self {
@@ -111,10 +114,9 @@ impl Patch {
             sha256: text("sha256").filter(|s| is_sha256_hex(s)),
             name: text("name").filter(|n| !n.trim().is_empty()),
             mime: text("mime"),
-            size: fields
-                .get("size")
-                .and_then(Value::as_i64)
-                .filter(|n| (1..=i64::try_from(attach::MAX_FILE_BYTES).unwrap_or(i64::MAX)).contains(n)),
+            size: fields.get("size").and_then(Value::as_i64).filter(|n| {
+                (1..=i64::try_from(attach::MAX_FILE_BYTES).unwrap_or(i64::MAX)).contains(n)
+            }),
             width: dimension("width"),
             height: dimension("height"),
             sort_key: text("sort_key"),
@@ -177,8 +179,8 @@ pub(crate) fn apply(conn: &Connection, change: &RemoteChange<'_>) -> AppResult<A
                 name: name.clone(),
                 mime: mime.clone(),
                 size,
-                width: patch.width.flatten(),
-                height: patch.height.flatten(),
+                width: patch.width.as_ref().and_then(|d| d.0),
+                height: patch.height.as_ref().and_then(|d| d.0),
                 sort_key: sort_key.clone(),
                 created_at,
                 updated_at: physical_now(conn),
@@ -237,10 +239,10 @@ fn write(conn: &Connection, id: &str, patch: &Patch) -> AppResult<()> {
         sets.push(("size", size));
     }
     if let Some(width) = &patch.width {
-        sets.push(("width", width));
+        sets.push(("width", &width.0));
     }
     if let Some(height) = &patch.height {
-        sets.push(("height", height));
+        sets.push(("height", &height.0));
     }
     if let Some(created_at) = &patch.created_at {
         sets.push(("created_at", created_at));

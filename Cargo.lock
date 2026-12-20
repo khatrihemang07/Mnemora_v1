@@ -2377,6 +2377,7 @@ version = "0.2.32"
 dependencies = [
  "jni",
  "mnemora-ai",
+ "mnemora-attachments",
  "mnemora-core",
  "mnemora-harness",
  "mnemora-journal",

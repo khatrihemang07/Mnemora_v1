@@ -50,9 +50,9 @@ pub fn set_attachments_dir(conn: &Connection, dir: std::path::PathBuf) -> AppRes
 /// Where the attachment files of the database `conn` is open on are: the folder it was told of,
 /// else the one beside its file. `None` for an in-memory database that was told nothing.
 pub fn attachments_dir(conn: &Connection) -> Option<std::path::PathBuf> {
-    if let Ok(told) =
-        conn.query_row(&format!("SELECT {ATTACHMENTS_FUNCTION}()"), [], |r| r.get::<_, String>(0))
-    {
+    if let Ok(told) = conn.query_row(&format!("SELECT {ATTACHMENTS_FUNCTION}()"), [], |r| {
+        r.get::<_, String>(0)
+    }) {
         return Some(told.into());
     }
     conn.path()

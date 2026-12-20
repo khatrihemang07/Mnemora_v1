@@ -34,7 +34,11 @@ pub fn collect(conn: &Connection, store: &Store, now_ms: i64) -> AppResult<Colle
          FROM attachments GROUP BY sha256",
     )?;
     for found in stmt.query_map([], |r| {
-        Ok((r.get::<_, String>(0)?, r.get::<_, bool>(1)?, r.get::<_, i64>(2)?))
+        Ok((
+            r.get::<_, String>(0)?,
+            r.get::<_, bool>(1)?,
+            r.get::<_, i64>(2)?,
+        ))
     })? {
         let (sha, live, newest) = found?;
         refs.insert(sha, (live, newest));
@@ -54,14 +58,21 @@ pub fn collect(conn: &Connection, store: &Store, now_ms: i64) -> AppResult<Colle
     }
     done.partial = clear_partial(store, now_ms);
     if done.files + done.partial > 0 {
-        tracing::info!(files = done.files, partial = done.partial, "freed unused attachment files");
+        tracing::info!(
+            files = done.files,
+            partial = done.partial,
+            "freed unused attachment files"
+        );
     }
     Ok(done)
 }
 
 /// When a file was last written or wanted, in UTC milliseconds.
 fn modified_ms(store: &Store, sha: &str) -> Option<i64> {
-    let modified = std::fs::metadata(store.blob_path(sha)?).ok()?.modified().ok()?;
+    let modified = std::fs::metadata(store.blob_path(sha)?)
+        .ok()?
+        .modified()
+        .ok()?;
     millis(modified)
 }
 

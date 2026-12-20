@@ -82,7 +82,9 @@ impl Module for AttachmentsModule {
     fn apply_remote(&self, conn: &Connection, change: &RemoteChange<'_>) -> AppResult<Applied> {
         match change.entity {
             service::ENTITY => sync::apply(conn, change),
-            _ => Err(AttachmentError::Validation("Attachments does not sync that kind of record").into()),
+            _ => Err(
+                AttachmentError::Validation("Attachments does not sync that kind of record").into(),
+            ),
         }
     }
 
