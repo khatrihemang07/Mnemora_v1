@@ -84,16 +84,6 @@ export const commands = {
 	 */
 	attachmentImportPath: (path: string) => typedError<StagedFile, AppError>(__TAURI_INVOKE("attachment_import_path", { path })),
 	/**
-	 *  Brings pasted or dropped bytes into the store, as `attachment_import_path` does a file.
-	 *  `mime` is the clipboard's own type, used only when the bytes say nothing.
-	 * 
-	 *  The bytes travel as a JSON array. Tauri can take a raw binary body instead
-	 *  (`tauri::ipc::Request`), but tauri-specta cannot type such a command, so it would sit outside
-	 *  the generated bindings; pasted images are a few MB, where the array is fast enough. A file the
-	 *  person picks has a path and goes through `attachment_import_path`, never through here.
-	 */
-	attachmentImportBytes: (name: string, mime: string | null, bytes: number[]) => typedError<StagedFile, AppError>(__TAURI_INVOKE("attachment_import_bytes", { name, mime, bytes })),
-	/**
 	 *  The live Attachments of many owners of one kind (`comment`, `entry` or `task_notes`) in one
 	 *  query, grouped by owner in each owner's order. `file_present` is false while a file has not
 	 *  arrived by sync yet.
@@ -122,7 +112,7 @@ export const commands = {
 	 *  The absolute path of a file's stored copy, to hand to a native share or save dialog. `None`
 	 *  while the file has not arrived. Read it, never write it: files are named by their content.
 	 */
-	attachmentPath: (sha: string) => typedError<string | null, AppError>(__TAURI_INVOKE("attachment_path", { sha })),
+	attachmentPath: (sha: string) => __TAURI_INVOKE<string | null>("attachment_path", { sha }),
 	/**
 	 *  Writes a new Entry on a Page. Rejects blank text and invalid dates or zones. `source` says
 	 *  where the screen got it from when that is a Reply to a Reflection's Next item (`next:...`);

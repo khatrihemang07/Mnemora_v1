@@ -11,10 +11,6 @@ use crate::ai_tools_tests::{seed_entry, seed_task, tool_results};
 use crate::test_support::{Cluster, TestApp, history_rows};
 use mnemora_harness::scripted::Reply;
 
-fn bytes(text: &str) -> Value {
-    json!(text.as_bytes())
-}
-
 /// A real 1x1 PNG, as a pasted screenshot would be.
 fn png() -> Vec<u8> {
     vec![
@@ -27,11 +23,8 @@ fn png() -> Vec<u8> {
 }
 
 fn import(app: &TestApp, name: &str, text: &str) -> Value {
-    app.invoke(
-        "attachment_import_bytes",
-        json!({ "name": name, "mime": null, "bytes": bytes(text) }),
-    )
-    .unwrap()
+    app.import_bytes(name, None, text.as_bytes().to_vec())
+        .unwrap()
 }
 
 fn comment_with(app: &TestApp, task: &str, body: &str, files: &[Value]) -> Result<Value, Value> {
@@ -90,10 +83,7 @@ fn an_import_returns_a_staged_file_stores_it_once_and_refuses_what_is_too_big() 
     );
 
     let image: Value = app
-        .invoke(
-            "attachment_import_bytes",
-            json!({ "name": "shot.png", "mime": "image/png", "bytes": png() }),
-        )
+        .import_bytes("shot.png", Some("image/png"), png())
         .unwrap();
     assert_eq!(
         (
@@ -539,14 +529,44 @@ fn a_backup_holds_the_files_and_restoring_it_brings_them_back() {
 }
 
 #[test]
-fn the_attachment_scheme_serves_only_stored_files_by_hash() {
+fn pasted_bytes_travel_as_the_raw_body_with_a_percent_encoded_name_and_type() {
     let app = TestApp::new();
-    let image: Value = app
-        .invoke(
+    let staged: Value = app
+        .invoke_raw(
             "attachment_import_bytes",
-            json!({ "name": "s.png", "mime": null, "bytes": png() }),
+            b"raw body".to_vec(),
+            &[("x-name", "caf%C3%A9%20%E2%82%AC.txt"), ("x-mime", "")],
         )
         .unwrap();
+    assert_eq!(staged["name"], "café €.txt");
+    assert_eq!(staged["size"], 8);
+    // A big paste is one body, not a number array.
+    let big = vec![7_u8; 3 * 1024 * 1024];
+    let staged: Value = app.import_bytes("big.bin", None, big.clone()).unwrap();
+    assert_eq!(staged["size"], big.len());
+    // The clipboard's own type is used when the bytes say nothing.
+    let hinted: Value = app
+        .import_bytes("blob", Some("image/webp"), vec![1, 2, 3])
+        .unwrap();
+    assert_eq!(hinted["mime"], "image/webp");
+}
+
+#[test]
+fn pasted_bytes_sent_as_json_are_refused() {
+    let app = TestApp::new();
+    let err = app
+        .invoke::<Value>(
+            "attachment_import_bytes",
+            json!({ "name": "a.txt", "mime": null, "bytes": [1, 2, 3] }),
+        )
+        .unwrap_err();
+    assert_eq!(err["code"], "validation");
+}
+
+#[test]
+fn the_attachment_scheme_serves_only_stored_files_by_hash() {
+    let app = TestApp::new();
+    let image: Value = app.import_bytes("s.png", None, png()).unwrap();
     let ask = |path: &str| {
         let request = tauri::http::Request::builder()
             .uri(format!("attachment://localhost{path}"))
@@ -688,12 +708,7 @@ fn an_image_arrives_as_a_thumbnail_and_then_the_file_and_the_screens_are_told() 
     let cluster = Cluster::new(2);
     let (a, b) = (&cluster[0], &cluster[1]);
     let task = seed_task(a, "Shared", None);
-    let staged: Value = a
-        .invoke(
-            "attachment_import_bytes",
-            json!({ "name": "shot.png", "mime": null, "bytes": json!(png()) }),
-        )
-        .unwrap();
+    let staged: Value = a.import_bytes("shot.png", None, png()).unwrap();
     let made = comment_with(a, &task, "", &[staged]).unwrap();
     cluster.blob_chunk(16);
     cluster.sync_all();

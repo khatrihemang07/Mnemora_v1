@@ -31,22 +31,57 @@ pub fn attachment_import_path(
     Ok(store(&state).import_path(std::path::Path::new(&path))?)
 }
 
+/// The command name the screen calls for pasted or dropped bytes. It has no generated binding
+/// (see `attachment_import_bytes`); `src/lib/ipc/import-bytes.ts` is its typed wrapper.
+pub(crate) const IMPORT_BYTES: &str = "attachment_import_bytes";
+
+/// Reads a header the screen percent-encoded (names carry any character; header values do not).
+fn header_text(headers: &tauri::http::HeaderMap, key: &str) -> Option<String> {
+    let raw = headers.get(key)?.as_bytes();
+    let mut out = Vec::with_capacity(raw.len());
+    let mut i = 0;
+    while i < raw.len() {
+        let hex = raw
+            .get(i + 1..i + 3)
+            .and_then(|h| std::str::from_utf8(h).ok())
+            .and_then(|h| u8::from_str_radix(h, 16).ok());
+        match (raw[i], hex) {
+            (b'%', Some(byte)) => {
+                out.push(byte);
+                i += 3;
+            }
+            (byte, _) => {
+                out.push(byte);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8(out).ok()
+}
+
 /// Brings pasted or dropped bytes into the store, as `attachment_import_path` does a file.
-/// `mime` is the clipboard's own type, used only when the bytes say nothing.
 ///
-/// The bytes travel as a JSON array. Tauri can take a raw binary body instead
-/// (`tauri::ipc::Request`), but tauri-specta cannot type such a command, so it would sit outside
-/// the generated bindings; pasted images are a few MB, where the array is fast enough. A file the
-/// person picks has a path and goes through `attachment_import_path`, never through here.
+/// The bytes are the raw request body, not an argument: a `Vec<u8>` argument travels as a JSON
+/// number array, so a 25 MB paste would be about 100 MB of JSON. The name and the clipboard's own
+/// type (used only when the bytes say nothing) ride in the `x-name` and `x-mime` headers,
+/// percent-encoded. tauri-specta cannot type a raw-body command, so this one sits outside the
+/// generated bindings and outside `collect_commands!`: `invoke_handler_for!` routes it, and
+/// `src/lib/ipc/import-bytes.ts` is its small typed wrapper. A file the person picks has a path
+/// and goes through `attachment_import_path`, never through here.
 #[tauri::command]
-#[specta::specta]
 pub fn attachment_import_bytes(
     state: State<'_, AppState>,
-    name: String,
-    mime: Option<String>,
-    bytes: Vec<u8>,
+    request: tauri::ipc::Request<'_>,
 ) -> Result<StagedFile, AppError> {
-    Ok(store(&state).import_bytes(&name, mime.as_deref(), &bytes)?)
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err(AppError::new(
+            ErrorCode::Validation,
+            "The file's bytes must be sent as the raw request body",
+        ));
+    };
+    let name = header_text(request.headers(), "x-name").unwrap_or_else(|| "file".to_owned());
+    let mime = header_text(request.headers(), "x-mime").filter(|m| !m.is_empty());
+    Ok(store(&state).import_bytes(&name, mime.as_deref(), bytes)?)
 }
 
 /// The live Attachments of many owners of one kind (`comment`, `entry` or `task_notes`) in one

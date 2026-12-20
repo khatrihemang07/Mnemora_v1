@@ -4,6 +4,29 @@
 #![cfg_attr(mobile, allow(unsafe_code))]
 
 // Defined before the modules so the test harness can reuse it.
+/// The handler for every command: the typed ones, plus the raw-body ones tauri-specta cannot
+/// type (`attachments::IMPORT_BYTES`), which it routes by name.
+macro_rules! invoke_handler_for {
+    ($runtime:ty) => {{
+        let typed = specta_builder_for!($runtime).invoke_handler();
+        let raw = $crate::typed_handler::<$runtime, _>(tauri::generate_handler![
+            attachments::attachment_import_bytes
+        ]);
+        move |invoke: tauri::ipc::Invoke<$runtime>| {
+            if invoke.message.command() == attachments::IMPORT_BYTES {
+                raw(invoke)
+            } else {
+                typed(invoke)
+            }
+        }
+    }};
+}
+
+/// Pins a handler's runtime so `generate_handler!` can be inferred inside `invoke_handler_for!`.
+pub(crate) fn typed_handler<R: tauri::Runtime, F: Fn(tauri::ipc::Invoke<R>) -> bool>(f: F) -> F {
+    f
+}
+
 /// Every command and event for one concrete runtime: `Wry` in the app, the mock in tests.
 /// A macro because `#[specta::specta]` cannot see a generic runtime parameter of an outer fn.
 macro_rules! specta_builder_for {
@@ -33,7 +56,6 @@ macro_rules! specta_builder_for {
                 editing::editing_hold,
                 editing::editing_release,
                 attachments::attachment_import_path,
-                attachments::attachment_import_bytes,
                 attachments::attachment_list,
                 attachments::attachment_remove,
                 attachments::attachment_restore,
@@ -847,7 +869,7 @@ pub fn run() {
         eprintln!("could not export TypeScript bindings: {e}");
     }
 
-    let invoke_handler = builder.invoke_handler();
+    let invoke_handler = invoke_handler_for!(tauri::Wry);
     // Managed here, not in `setup`: a link can arrive before setup has finished.
     let result = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
@@ -903,7 +925,6 @@ mod tests {
             "journalEntryCreateWithFiles",
             "journalEntryUpdateWithFiles",
             "attachmentImportPath",
-            "attachmentImportBytes",
             "attachmentList",
             "attachmentRemove",
             "attachmentRestore",

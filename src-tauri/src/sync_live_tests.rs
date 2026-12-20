@@ -617,13 +617,7 @@ async fn a_file_attached_on_one_device_follows_the_records_over_the_live_connect
     let big: Vec<u8> = (0..2_500_000_u32)
         .map(|i| u8::try_from(i % 251).unwrap())
         .collect();
-    let staged: Value = mac
-        .app
-        .invoke(
-            "attachment_import_bytes",
-            json!({ "name": "big.bin", "mime": null, "bytes": big }),
-        )
-        .unwrap();
+    let staged: Value = mac.app.import_bytes("big.bin", None, big.clone()).unwrap();
     let sha = staged["sha256"].as_str().unwrap().to_owned();
     let task = create(&mac, "With a file");
     let comment: Value = mac

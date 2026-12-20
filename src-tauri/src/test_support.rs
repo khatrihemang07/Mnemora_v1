@@ -170,7 +170,7 @@ impl TestApp {
         state.sync.reconcile(state.device.get().sync.enabled);
 
         let app = mock_builder()
-            .invoke_handler(specta_builder_for!(MockRuntime).invoke_handler())
+            .invoke_handler(invoke_handler_for!(MockRuntime))
             .manage(state)
             .manage(crate::links::PendingLinks::default())
             .build(mock_context(noop_assets()))
@@ -219,6 +219,47 @@ impl TestApp {
             invoke_key: INVOKE_KEY.to_string(),
         };
         get_ipc_response(&self.window, request).map(|body| body.deserialize().unwrap())
+    }
+
+    /// Calls a raw-body command as the screen does: `bytes` is the body, `headers` are pairs.
+    #[allow(clippy::unwrap_used)]
+    pub fn invoke_raw<T: DeserializeOwned>(
+        &self,
+        command: &str,
+        bytes: Vec<u8>,
+        headers: &[(&str, &str)],
+    ) -> Result<T, Value> {
+        let mut map = HeaderMap::default();
+        for (key, value) in headers {
+            map.insert(
+                tauri::http::header::HeaderName::from_bytes(key.as_bytes()).unwrap(),
+                value.parse().unwrap(),
+            );
+        }
+        let request = InvokeRequest {
+            cmd: command.into(),
+            callback: CallbackFn(0),
+            error: CallbackFn(1),
+            url: "tauri://localhost".parse().unwrap(),
+            body: InvokeBody::Raw(bytes),
+            headers: map,
+            invoke_key: INVOKE_KEY.to_string(),
+        };
+        get_ipc_response(&self.window, request).map(|body| body.deserialize().unwrap())
+    }
+
+    /// Imports pasted bytes the way the screen does (`attachment_import_bytes`).
+    pub fn import_bytes(
+        &self,
+        name: &str,
+        mime: Option<&str>,
+        bytes: Vec<u8>,
+    ) -> Result<Value, Value> {
+        self.invoke_raw(
+            "attachment_import_bytes",
+            bytes,
+            &[("x-name", name), ("x-mime", mime.unwrap_or(""))],
+        )
     }
 
     /// Saves one Setting, as the Settings screen would: `key` is the full `module.key`.
