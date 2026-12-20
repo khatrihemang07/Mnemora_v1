@@ -44,6 +44,36 @@ pub fn children(conn: &Connection, id: &str) -> AppResult<Vec<Task>> {
     repo::children(conn, id)
 }
 
+/// The time a cascade stamps its closings with: `now`, moved on a millisecond at a time while any
+/// Sub-task below `id` already closed at that very time. Undo of a cascade, and the Activity row
+/// that folds the children into their parent, tell the Sub-tasks that closed with a Task by this
+/// time, so a Sub-task ticked on its own must never share it.
+pub fn cascade_stamp(conn: &Connection, id: &str, now: i64) -> AppResult<i64> {
+    free_stamp(conn, id, now, "closed_at")
+}
+
+/// The same for a delete: Undo restores what was deleted with the Task by its `deleted_at`, so a
+/// Sub-task deleted earlier on its own (deleted rows included) must not share it.
+pub(crate) fn delete_stamp(conn: &Connection, id: &str, now: i64) -> AppResult<i64> {
+    free_stamp(conn, id, now, "deleted_at")
+}
+
+fn free_stamp(conn: &Connection, id: &str, mut stamp: i64, column: &str) -> AppResult<i64> {
+    // `column` is one of two fixed names above, never user input.
+    let mut stmt = conn.prepare(&format!(
+        "WITH RECURSIVE d(id) AS (
+             SELECT id FROM todo_tasks WHERE parent_id = ?1
+             UNION
+             SELECT t.id FROM todo_tasks t JOIN d ON t.parent_id = d.id
+         )
+         SELECT 1 FROM todo_tasks WHERE id IN (SELECT id FROM d) AND {column} = ?2 LIMIT 1"
+    ))?;
+    while stmt.exists(rusqlite::params![id, stamp])? {
+        stamp += 1;
+    }
+    Ok(stamp)
+}
+
 /// Closes every open Sub-task below a Task as `state` (done or Won't do), all stamped `now`: what
 /// ticking or Won't-do on a parent takes along. Returns how many it closed. A Sub-task that
 /// repeats is closed plainly too: the parent's tick is the decision.

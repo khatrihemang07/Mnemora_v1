@@ -118,7 +118,7 @@ pub(crate) fn complete(
 ) -> AppResult<Completion> {
     let due = task.due_date.clone().unwrap_or_else(|| local.today.clone());
     let next = rule.next_due(&due, &local.today)?;
-    let now = now_ms();
+    let now = subtask::cascade_stamp(conn, &task.id, now_ms())?;
     // Ticking the parent ticks its open Sub-tasks first, so the done copy records them ticked.
     let cascaded = subtask::close_open_descendants(conn, &task.id, TaskState::Done, now)?;
     let occurrence = Task {

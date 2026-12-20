@@ -3,6 +3,7 @@ import {
   autoScrollSpeed,
   insertIndex,
   isSamePlace,
+  labelPosition,
   neighboursAt,
   pointInBox,
   type RowBox,
@@ -86,5 +87,22 @@ describe('pointInBox', () => {
     expect(pointInBox(300, 20, box)).toBe(false);
     expect(pointInBox(50, 200, box)).toBe(false);
     expect(pointInBox(300, 460, box)).toBe(false);
+  });
+});
+
+describe('labelPosition', () => {
+  const vp = { width: 390, height: 700 };
+  const label = { width: 200, height: 40 };
+  it('sits down and right of the pointer when it fits', () => {
+    expect(labelPosition({ x: 50, y: 100 }, label, vp)).toEqual({ x: 64, y: 110 });
+  });
+  it('goes to the left of the pointer near the right edge', () => {
+    expect(labelPosition({ x: 360, y: 100 }, label, vp)).toEqual({ x: 146, y: 110 });
+  });
+  it('never leaves the viewport', () => {
+    const p = labelPosition({ x: 5, y: 690 }, { width: 300, height: 40 }, vp);
+    expect(p.x).toBeGreaterThanOrEqual(8);
+    expect(p.x + 300).toBeLessThanOrEqual(390 - 8);
+    expect(p.y + 40).toBeLessThanOrEqual(700 - 8);
   });
 });

@@ -2,12 +2,14 @@
   SubtasksSection: a Task's Sub-tasks in its sheet (ADR 0029). A heading "Sub-tasks 1/3" with a + and a
   chevron that folds the list, then the direct Sub-tasks as rows (a checkbox, the title, its date):
   ticking one is the same as on a list, and tapping the title opens that Sub-task's own sheet. With
-  none, the section is one "+ Add sub-task" row. The + and the row open the Quick add set to this Task
-  (`quickAdd.openSubtask`), which stays open for the next one. On a phone the section is a card of
+  none, the section is one "+ Add sub-task" row. The + and the row add: on a desktop the capture box opens
+  in the flow under the rows (so the ones just added stay in view), on a phone the Quick add card opens
+  set to this Task (`quickAdd.openSubtask`). Either stays open for the next one; Esc or Back closes it. On a phone the section is a card of
   the sheet's stack; on a desktop it sits between the notes and the comments.
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
+  import { tick } from 'svelte';
   import ChevronDown from '~icons/lucide/chevron-down';
   import ChevronUp from '~icons/lucide/chevron-up';
   import Plus from '~icons/lucide/plus';
@@ -16,6 +18,7 @@
   import MarkdownInline from '../../lib/ui/MarkdownInline.svelte';
   import TaskCheckbox from '../../lib/ui/TaskCheckbox.svelte';
   import { viewport } from '../../lib/viewport.svelte';
+  import CaptureBox from './CaptureBox.svelte';
   import { todoClock } from './clock.svelte';
   import { WHEN_TONE_TEXT, whenLook } from './dates';
   import { plainTitle } from './notes';
@@ -32,8 +35,18 @@
   const done = $derived(rows.filter((t) => t.state !== 'open').length);
   let folded = $state(false);
 
-  const add = () => quickAdd.openSubtask({ id: parent.id, title: parent.title });
   const phone = $derived(viewport.isPhone);
+  /** The desktop's capture box, open in the section. */
+  let adding = $state(false);
+  const add = () => {
+    if (phone) quickAdd.openSubtask({ id: parent.id, title: parent.title });
+    else {
+      folded = false;
+      adding = true;
+    }
+  };
+  /** Esc closes the box and nothing else; focus is not handed to a button, whose tooltip would take the next Esc. */
+  const closeBox = () => void tick().then(() => (adding = false));
   const toneOf = (t: Task) =>
     t.state === 'open' && t.priority < 4
       ? priorityTone(t.priority)
@@ -42,7 +55,7 @@
         : 'plain';
 </script>
 
-{#if rows.length === 0}
+{#if rows.length === 0 && !adding}
   {#if !kids.isPending}
     <button
       type="button"
@@ -66,7 +79,7 @@
         class="flex min-h-8 flex-1 cursor-pointer items-center gap-2 text-left font-medium text-ink {phone ? 'text-md' : 'text-sm'}"
       >
         <span class="font-content">Sub-tasks</span>
-        <span class="font-normal text-muted tabular-nums">{done}/{rows.length}</span>
+        {#if rows.length > 0}<span class="font-normal text-muted tabular-nums">{done}/{rows.length}</span>{/if}
         <span class="flex-1"></span>
         {#if folded}<ChevronDown class="mr-1 size-4 text-muted" />{:else}<ChevronUp class="mr-1 size-4 text-muted" />{/if}
       </button>
@@ -107,6 +120,14 @@
           </li>
         {/each}
       </ul>
+    {/if}
+    {#if adding}
+      <CaptureBox
+        class="-mx-0.5 my-1"
+        placeholder="Sub-task of “{plainTitle(parent.title)}”"
+        parentId={parent.id}
+        onclose={closeBox}
+      />
     {/if}
   </section>
 {/if}

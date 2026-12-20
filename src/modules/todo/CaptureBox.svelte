@@ -116,7 +116,7 @@
     listId?: string | null;
     /** The day a Task added here is due. */
     date?: string | null;
-    /** A Task added here is a Sub-task of this Task (and so goes in its List). */
+    /** A Task added here is a Sub-task of this Task (and so goes in its List, which hides the List chip). */
     parentId?: string | null;
     /** A Task added here is marked as quick-added (the floating Quick add box). */
     quickAdded?: boolean;
@@ -832,6 +832,8 @@
     {/if}
 
     {#snippet propertyChips(c: string)}
+      <!-- A Sub-task always lives in its parent's List: nothing to choose. -->
+      {#if !parentId}
       <Chip
         class={c}
         square={docked}
@@ -858,6 +860,7 @@
           Inbox
         {/if}
       </Chip>
+      {/if}
       <Chip
         class={c}
         square={docked}

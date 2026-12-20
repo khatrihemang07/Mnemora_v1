@@ -105,7 +105,10 @@ describe('Sub-task toasts', () => {
   it('names the parents an untick reopened', () => {
     expect(reopenedTooMessage(['Plan trip'])).toBe('Reopened “Plan trip” too');
     expect(reopenedTooMessage(['Plan trip', 'Holiday', 'Year'])).toBe(
-      'Reopened “Plan trip” and 2 more too',
+      'Reopened “Plan trip” and 2 above it',
+    );
+    expect(reopenedTooMessage(['Plan trip', 'Holiday'])).toBe(
+      'Reopened “Plan trip” and 1 above it',
     );
     expect(reopenedTooMessage([])).toBe('');
   });

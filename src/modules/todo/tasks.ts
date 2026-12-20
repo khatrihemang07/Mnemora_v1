@@ -54,13 +54,16 @@ export const cascadeMessage = (verb: 'Completed' | 'Won’t do', title: string, 
 
 /**
  * The toast after unticking a Sub-task whose parents were closed: they are reopened with it.
- * `titles` are the closed ancestors, nearest first: `Reopened “Trip” too`.
+ * `titles` are the closed ancestors, nearest first: `Reopened “Parent” too`, or with more than one,
+ * `Reopened “Parent” and 1 above it`.
  */
 export function reopenedTooMessage(titles: readonly string[]): string {
   const [nearest] = titles;
   if (nearest === undefined) return '';
-  const more = titles.length - 1;
-  return `Reopened ${quotedTitle(nearest)}${more > 0 ? ` and ${more} more` : ''} too`;
+  const above = titles.length - 1;
+  return above > 0
+    ? `Reopened ${quotedTitle(nearest)} and ${above} above it`
+    : `Reopened ${quotedTitle(nearest)} too`;
 }
 
 /** The Undo toast after deleting a Task, and its Sub-tasks when it had any. */

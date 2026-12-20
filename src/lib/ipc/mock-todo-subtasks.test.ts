@@ -55,14 +55,13 @@ describe('Sub-tasks in the mock', () => {
     expect(() => h('todo_task_move', { id: a.id, listId: list.id })).toThrow();
   });
 
-  it('ticking a parent closes its open descendants and counts them; Undo reopens only those', async () => {
+  it('ticking a parent closes its open descendants and counts them; Undo reopens only those', () => {
     const { h, top, sub, state } = setup();
     const p = top('P');
     const a = sub('A', p.id);
     const b = sub('B', a.id);
     const early = sub('Early', p.id);
     h('todo_task_complete', { id: early.id, local });
-    await new Promise((r) => setTimeout(r, 3));
     const done = h<Completion>('todo_task_complete', { id: p.id, local });
     expect(done.cascaded).toBe(2);
     expect([p.id, a.id, b.id].map(state)).toEqual(['done', 'done', 'done']);
@@ -117,14 +116,13 @@ describe('Sub-tasks in the mock', () => {
     expect(h<Task>('todo_task_set_collapsed', { id: p.id, collapsed: true }).collapsed).toBe(true);
   });
 
-  it('deleting a parent deletes the tree and restore brings all of it back', async () => {
+  it('deleting a parent deletes the tree and restore brings all of it back', () => {
     const { h, top, sub, inbox } = setup();
     const p = top('P');
     const a = sub('A', p.id);
     sub('B', a.id);
     const gone = sub('Gone before', p.id);
     h('todo_task_delete', { id: gone.id });
-    await new Promise((r) => setTimeout(r, 3));
     h('todo_task_delete', { id: p.id });
     expect(inbox()).toEqual([]);
     h('todo_task_restore', { id: p.id });
@@ -216,5 +214,42 @@ describe('Sub-tasks in the mock', () => {
     sub('A', p.id);
     const all = h<AllView>('todo_all', { local });
     expect(all.groups.flatMap((g) => g.tasks.map((t) => t.depth))).toEqual([0, 1]);
+  });
+
+  it('shows a Sub-task’s adds, moves and cascades in the Task’s History', () => {
+    const { h, top, sub } = setup();
+    const p = top('Trip');
+    const q = top('Chores');
+    const a = sub('Hotel', p.id);
+    sub('Flights', p.id);
+    h('todo_task_reparent', { id: a.id, parentId: q.id, before: null, after: null });
+    h('todo_task_reparent', { id: a.id, parentId: null, before: null, after: null });
+    h('todo_task_complete', { id: p.id, local });
+    const lines = (id: string) =>
+      h<{ days: { rows: { kind: string; line: string }[] }[] }>('activity_item', {
+        item: { module: 'todo', entity: 'task', id },
+        cursor: null,
+        limit: 50,
+      })
+        .days.flatMap((d) => d.rows)
+        .map((r) => [r.kind, r.line])
+        .reverse();
+    expect(lines(a.id)).toEqual([
+      ['subtask_added', 'Added sub-task to Trip'],
+      ['subtask_moved', 'Moved under Chores'],
+      ['subtask_moved', 'Moved out of Chores'],
+    ]);
+    expect(lines(p.id).at(-1)).toEqual(['done', 'Done with 1 sub-task']);
+  });
+
+  it('a Sub-task ticked a moment before its parent is not taken back by the parent’s Undo', () => {
+    const { h, top, sub, state } = setup();
+    const p = top('P');
+    const mine = sub('Mine', p.id);
+    sub('Open', p.id);
+    h('todo_task_complete', { id: mine.id, local });
+    h('todo_task_complete', { id: p.id, local });
+    h('todo_task_reopen_cascade', { id: p.id });
+    expect(state(mine.id)).toBe('done');
   });
 });

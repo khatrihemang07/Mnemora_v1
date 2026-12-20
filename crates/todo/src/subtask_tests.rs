@@ -104,7 +104,6 @@ fn completing_a_parent_completes_every_open_descendant_and_counts_them() {
     let b = sub(&mut conn, "B", &a);
     let c = sub(&mut conn, "C", &p);
     complete_task(&mut conn, &c, &local()).unwrap();
-    std::thread::sleep(std::time::Duration::from_millis(3));
     let done = complete_task(&mut conn, &p, &local()).unwrap();
     assert_eq!(done.cascaded, 2, "A and B; C was done already");
     for id in [&p, &a, &b, &c] {
@@ -145,7 +144,6 @@ fn reopening_the_whole_cascade_is_the_toast_undo() {
     let a = sub(&mut conn, "A", &p);
     let b = sub(&mut conn, "B", &p);
     complete_task(&mut conn, &b, &local()).unwrap();
-    std::thread::sleep(std::time::Duration::from_millis(3));
     complete_task(&mut conn, &p, &local()).unwrap();
     subtask::reopen_cascade(&mut conn, &p).unwrap();
     assert_eq!(state(&conn, &p), TaskState::Open);
@@ -189,7 +187,6 @@ fn deleting_a_parent_deletes_the_tree_and_restore_brings_it_all_back() {
     let b = sub(&mut conn, "B", &a);
     let gone_before = sub(&mut conn, "Gone before", &p);
     delete_task(&mut conn, &gone_before).unwrap();
-    std::thread::sleep(std::time::Duration::from_millis(3));
     delete_task(&mut conn, &p).unwrap();
     for id in [&p, &a, &b] {
         assert!(!live(&conn, id), "{id}");
@@ -544,4 +541,41 @@ fn a_tasks_children_are_its_direct_sub_tasks_in_order_done_ones_too() {
     );
     assert_eq!((kids[0].child_total, kids[0].state), (1, TaskState::Done));
     assert!(subtask::children(&conn, "nope").is_err());
+}
+
+#[test]
+fn a_cascade_never_shares_its_close_time_with_a_sub_task_ticked_before_it() {
+    // Undo of a cascade reopens what closed "with" the parent; a Sub-task the person ticked
+    // themselves must never look like part of it, even in the same millisecond.
+    let mut conn = migrated();
+    let p = top(&mut conn, "P", None);
+    let mine = sub(&mut conn, "Mine", &p);
+    let _open = sub(&mut conn, "Open", &p);
+    complete_task(&mut conn, &mine, &local()).unwrap();
+    let ticked = repo::get(&conn, &mine).unwrap().unwrap().closed_at.unwrap();
+    assert_eq!(
+        subtask::cascade_stamp(&conn, &p, ticked).unwrap(),
+        ticked + 1
+    );
+    assert_eq!(
+        subtask::cascade_stamp(&conn, &p, ticked + 5).unwrap(),
+        ticked + 5
+    );
+    let gone = sub(&mut conn, "Gone", &p);
+    delete_task(&mut conn, &gone).unwrap();
+    let deleted_at: i64 = conn
+        .query_row(
+            "SELECT deleted_at FROM todo_tasks WHERE id = ?1",
+            [&gone],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(
+        subtask::delete_stamp(&conn, &p, deleted_at).unwrap(),
+        deleted_at + 1
+    );
+    // And through the commands, with no pause between the two ticks.
+    complete_task(&mut conn, &p, &local()).unwrap();
+    crate::reopen_cascade(&mut conn, &p).unwrap();
+    assert_eq!(state(&conn, &mine), TaskState::Done);
 }

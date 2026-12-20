@@ -78,11 +78,15 @@ function recordLines(
   base: { title: string | null; notes: string | null },
   rec: LogRecord,
   listLabel: (id: string | null) => string,
+  titleOf: (id: string) => string,
 ): Line[] {
   const cur = rec.snapshot;
   if (prev === null) {
     if (rec.op !== 'create') return [];
-    if (str(cur, 'repeat_of') === null) return [['create', 'Created']];
+    if (str(cur, 'repeat_of') === null) {
+      const parent = str(cur, 'parent_id');
+      return [parent ? ['subtask', `Added sub-task to ${titleOf(parent)}`] : ['create', 'Created']];
+    }
     const due = str(cur, 'due_date');
     return [['done', due ? `Done (occurrence of ${shortDay(due)})` : 'Done']];
   }
@@ -111,12 +115,24 @@ function recordLines(
     );
   } else if (str(prev, 'state') !== str(cur, 'state')) {
     const state = str(cur, 'state');
+    // A cascade is the parent's own line: "Done with 3 sub-tasks".
+    const n = num(cur, 'cascaded') ?? 0;
+    const taken = n > 0 ? ` with ${n} sub-task${n === 1 ? '' : 's'}` : '';
     out.push(
       state === 'done'
-        ? ['done', 'Done']
+        ? ['done', `Done${taken}`]
         : state === 'wont'
-          ? ['wont', 'Won’t do']
+          ? ['wont', `Won’t do${taken}`]
           : ['reopen', 'Reopened'],
+    );
+  }
+  if (str(prev, 'parent_id') !== str(cur, 'parent_id')) {
+    const was = str(prev, 'parent_id');
+    const now = str(cur, 'parent_id');
+    out.push(
+      now !== null
+        ? ['parent', `Moved under ${titleOf(now)}`]
+        : ['parent', `Moved out of ${titleOf(was ?? '')}`],
     );
   }
 
@@ -167,6 +183,7 @@ function recordLines(
 function historyOf(
   records: LogRecord[],
   listLabel: (id: string | null) => string,
+  titleOf: (id: string) => string,
 ): { line: HistoryLine; seq: number; due: string | null }[] {
   const ordered = [...records].sort((a, b) => a.at - b.at || a.seq - b.seq);
   const batches: { line: HistoryLine; seq: number; due: string | null }[][] = [];
@@ -175,7 +192,7 @@ function historyOf(
   for (const rec of ordered) {
     const text = { title: str(rec.snapshot, 'title'), notes: str(rec.snapshot, 'notes') };
     batches.push(
-      recordLines(prev, base ?? text, rec, listLabel).map(([kind, line]) => ({
+      recordLines(prev, base ?? text, rec, listLabel, titleOf).map(([kind, line]) => ({
         line: { at: rec.at, kind, text: line },
         seq: rec.seq,
         due: str(rec.snapshot, 'due_date'),
@@ -206,6 +223,8 @@ const KIND_OF: Record<string, string> = {
   delete: 'deleted',
   restore: 'restored',
   repeat: 'repeat',
+  subtask: 'subtask_added',
+  parent: 'subtask_moved',
 };
 
 /** What happened to one Comment of the Task, in the order it happened. */
@@ -256,6 +275,7 @@ export function taskTimeline(
   records: LogRecord[],
   comments: CommentEvent[],
   listLabel: (id: string | null) => string,
+  titleOf: (id: string) => string,
   standing: TaskStanding,
   cursor: string | null,
   limit: number,
@@ -295,7 +315,7 @@ export function taskTimeline(
   });
   // One batch per record, newest first; a record's lines keep their reading order.
   const batches: { at: number; seq: number; rows: Omit<ActivityRowView, 'key'>[] }[] = [];
-  const lines = historyOf(records, listLabel);
+  const lines = historyOf(records, listLabel, titleOf);
   for (const entry of lines) {
     const kind = KIND_OF[entry.line.kind];
     if (!kind) continue;

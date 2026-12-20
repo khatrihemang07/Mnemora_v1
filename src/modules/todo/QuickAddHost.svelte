@@ -13,6 +13,7 @@
   import { quickAddRequests } from '../../lib/quick-add-request.svelte';
   import type { ModuleContext } from '../../lib/router';
   import { viewport } from '../../lib/viewport.svelte';
+  import ModalLayer from '../../lib/ui/ModalLayer.svelte';
   import Sheet from '../../lib/ui/Sheet.svelte';
   import { notify } from '../../lib/ui/toast';
   import CaptureBox from './CaptureBox.svelte';
@@ -99,16 +100,27 @@
   />
 {/snippet}
 
+{#snippet card()}
+  <QuickAddCard
+    bind:this={cardRef}
+    onclose={() => quickAdd.close()}
+    canClose={() => boxRef?.requestLeave() ?? true}
+    pickerOpen={() => boxRef?.isPickerOpen() ?? false}
+  >
+    {#snippet children(maxHeight)}{@render box(maxHeight, true)}{/snippet}
+  </QuickAddCard>
+{/snippet}
+
 {#if quickAdd.floating}
   {#if viewport.isPhone}
-    <QuickAddCard
-      bind:this={cardRef}
-      onclose={() => quickAdd.close()}
-      canClose={() => boxRef?.requestLeave() ?? true}
-      pickerOpen={() => boxRef?.isPickerOpen() ?? false}
-    >
-      {#snippet children(maxHeight)}{@render box(maxHeight, true)}{/snippet}
-    </QuickAddCard>
+    <!-- Adding Sub-tasks happens over the Task sheet, whose modal lock would leave the card dead: the card gets a layer of its own. -->
+    {#if quickAdd.parent}
+      <ModalLayer label="Add sub-task" onescape={() => void cardRef?.close()}>
+        {@render card()}
+      </ModalLayer>
+    {:else}
+      {@render card()}
+    {/if}
   {:else}
     <Sheet
       open

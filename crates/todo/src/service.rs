@@ -232,7 +232,7 @@ pub fn complete_task(conn: &mut Connection, id: &str, local: &LocalNow) -> AppRe
         tx.commit()?;
         return Ok(completion);
     }
-    let now = now_ms();
+    let now = subtask::cascade_stamp(&tx, id, now_ms())?;
     task.state = TaskState::Done;
     task.closed_at = Some(now);
     task.updated_at = now;

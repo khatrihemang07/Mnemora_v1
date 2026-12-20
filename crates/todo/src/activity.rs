@@ -531,7 +531,6 @@ mod tests {
         let a = new_sub(&mut conn, "Hotel", &parent);
         let early = new_sub(&mut conn, "Visa", &parent);
         complete_task(&mut conn, &early, &today()).unwrap();
-        std::thread::sleep(std::time::Duration::from_millis(3));
         complete_task(&mut conn, &parent, &today()).unwrap();
         let activity = mnemora_core::activity::Activity::new(vec![Box::new(TodoActivity)])
             .with_reverters(vec![Box::new(crate::undo::TodoReverter)]);

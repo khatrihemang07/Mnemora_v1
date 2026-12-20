@@ -492,6 +492,22 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
     for (const g of groups) g.tasks = nestTasks(g.tasks);
     return groups;
   };
+  /**
+   * Mirrors `cascade_stamp` / `delete_stamp`: `now`, moved on while a Sub-task below already has
+   * that very time in `field`, so Undo can tell what went with the Task by its time.
+   */
+  const freeStamp = (root: Stored, now: number, field: 'closed_at' | 'deleted_at'): number => {
+    const sub = below(root.id, field === 'deleted_at' ? all : live());
+    let stamp = now;
+    while (sub.some((t) => t[field] === stamp)) stamp += 1;
+    return stamp;
+  };
+  /** Marks the Task's newest log record with how many Sub-tasks its tick took along (History says so). */
+  const noteCascade = (task: Stored, n: number) => {
+    const recs = logs.get(task.id);
+    const last = recs?.[recs.length - 1];
+    if (last && n > 0) last.snapshot.cascaded = n;
+  };
   /** Mirrors `close_open_descendants`: returns how many it closed. */
   const closeBelow = (root: Stored, state: 'done' | 'wont', now: number): number => {
     let closed = 0;
@@ -988,7 +1004,7 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
             const due = task.due_date ?? local.today;
             const next = nextDue(rule, due, local.today);
             if (next === null) throw fail('validation', 'That repeat runs past the year 9999');
-            const now = Date.now();
+            const now = freeStamp(task, Date.now(), 'closed_at');
             // The parent's tick is the decision for its Sub-tasks: all close, then roll.
             const cascaded = closeBelow(task, 'done', now);
             const occurrence: Stored = {
@@ -1021,11 +1037,12 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
             };
             return copy(done);
           }
-          const now = Date.now();
+          const now = freeStamp(task, Date.now(), 'closed_at');
           task.state = 'done';
           task.closed_at = task.updated_at = now;
           record(task, 'tick');
           const cascaded = closeBelow(task, 'done', now);
+          noteCascade(task, cascaded);
           const done: Completion = { task: wire(task), occurrence: null, cascaded };
           return copy(done);
         }
@@ -1770,17 +1787,17 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
           if (!task) throw missing();
           if (task.state !== 'open') throw fail('validation', 'That Task is already closed');
           if (ruleOf(task)) return skip(task.id, a.local as LocalNow);
-          const now = Date.now();
+          const now = freeStamp(task, Date.now(), 'closed_at');
           task.state = 'wont';
           task.closed_at = task.updated_at = now;
           record(task, 'tick');
-          closeBelow(task, 'wont', now);
+          noteCascade(task, closeBelow(task, 'wont', now));
           return copy(wire(task));
         }
         case 'todo_task_delete': {
           const task = find(a.id);
           if (!task) throw missing();
-          const now = Date.now();
+          const now = freeStamp(task, Date.now(), 'deleted_at');
           // The whole tree goes with it, all stamped alike: Undo brings back exactly these.
           for (const t of [task, ...below(task.id)]) {
             t.deleted = true;
@@ -1822,6 +1839,7 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
             logs.get(task.id) ?? [],
             commentLog.filter((e) => e.taskId === task.id),
             listLabel,
+            (id) => all.find((t) => t.id === id)?.title ?? 'a deleted Task',
             {
               item: { module: 'todo', entity: 'task', id: task.id },
               title: task.title,

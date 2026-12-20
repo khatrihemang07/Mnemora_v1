@@ -124,7 +124,7 @@ pub fn wont_do(conn: &mut Connection, id: &str, local: &LocalNow) -> AppResult<T
     }
     let tx = mnemora_core::db::Scope::begin(conn)?;
     let mut task = task;
-    let now = now_ms();
+    let now = subtask::cascade_stamp(&tx, id, now_ms())?;
     task.state = TaskState::Wont;
     task.closed_at = Some(now);
     task.updated_at = now;
@@ -164,7 +164,7 @@ pub fn set_task_state(conn: &mut Connection, id: &str, state: TaskState) -> AppR
 pub fn delete_task(conn: &mut Connection, id: &str) -> AppResult<()> {
     let tx = mnemora_core::db::Scope::begin(conn)?;
     let task = repo::get(&tx, id)?.ok_or(TodoError::TaskNotFound)?;
-    let now = now_ms();
+    let now = subtask::delete_stamp(&tx, id, now_ms())?;
     repo::set_deleted(&tx, id, Some(now), now)?;
     record_at(&tx, &task, ChangeOp::Delete, Some(now))?;
     // The whole tree goes, all with this stamp: restore finds them by it.
