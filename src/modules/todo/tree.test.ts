@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { moveRing } from './task-keymap';
 import { hasChildren, showsParentLine, subtreeIds, visibleRows } from './tree';
 
 const row = (id: string, depth: number, collapsed = false) => ({ id, depth, collapsed });
@@ -48,5 +49,14 @@ describe('subtreeIds', () => {
   });
   it('is empty for an unknown id', () => {
     expect(subtreeIds(rows, 'zz')).toEqual([]);
+  });
+});
+
+describe('the focus ring over folded rows', () => {
+  it('walks only the rows that are drawn', () => {
+    const rows = [row('a', 0, true), row('b', 1), row('c', 2), row('d', 0)];
+    const ids = visibleRows(rows).map((r) => r.id);
+    expect(moveRing(ids, 'a', 'down')).toBe('d');
+    expect(moveRing(ids, 'd', 'up')).toBe('a');
   });
 });

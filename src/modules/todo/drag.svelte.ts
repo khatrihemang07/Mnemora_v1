@@ -1,4 +1,5 @@
 import type { GroupKey, Task, TodoList } from '../../lib/ipc/bindings';
+import { cssPx } from '../../lib/ui/css-px';
 import { adoptSummary } from './arrange';
 import {
   autoScrollSpeed,
@@ -8,10 +9,19 @@ import {
   neighboursAt,
   pointInBox,
   type RowBox,
-  stepNeighbours,
 } from './drag-math';
+import {
+  type IndentPlace,
+  placeAt,
+  samePlace,
+  stepAmongSiblings,
+  type TreeRow,
+  targetDepth,
+} from './indent-math';
 import { placeList } from './list-actions';
-import { dropTaskOnTarget, placeTask } from './task-actions';
+import { dropTaskOnTarget, placeTask, reparentTo } from './task-actions';
+import { taskRows } from './task-keys.svelte';
+import { subtreeIds } from './tree';
 
 /** How far the pointer travels before a press becomes a drag. */
 const DRAG_SLOP_PX = 5;
@@ -23,9 +33,20 @@ const NO_DRAG = 'button, a, input, textarea, select, [contenteditable="true"], [
 /** What is being dragged. */
 type Item = { kind: 'task'; task: Task } | { kind: 'list'; list: TodoList };
 
+/** A row of a view on screen: where it is and how deep it sits. */
+interface TreeBox extends RowBox, TreeRow {}
+
 /** Where it would land if released now. */
 type Drop =
-  | { kind: 'place'; groupEl: HTMLElement; place: Neighbours; adopt: GroupKey[]; same: boolean }
+  | {
+      kind: 'place';
+      groupEl: HTMLElement;
+      place: IndentPlace;
+      /** The parent it has now, as the rows show it. */
+      parent: string | null;
+      adopt: GroupKey[];
+      same: boolean;
+    }
   | { kind: 'target'; target: string }
   | { kind: 'list-place'; place: Neighbours; same: boolean };
 
@@ -45,8 +66,14 @@ export interface DropLine {
  * markers its markup carries:
  *
  * - `data-task-group` + `data-adopt` (JSON `GroupKey[]`) on a group's container; `data-drag="off"`
- *   while the group is sorted; `data-task-row="‹id›"` on its rows; `data-group-end` where its
- *   "+ New task" row sits.
+ *   while the group is sorted; `data-indent="off"` where Sub-tasks are listed flat (Today, Upcoming);
+ *   `data-task-row="‹id›"` + `data-task-depth` on its rows; `data-group-end` where its "+ New task" row sits.
+ *
+ * Sub-tasks (ADR 0029): the pointer's sideways travel since the press picks the level of the drop,
+ * one `--indent-step` per level (`indent-math.ts`): right is a Sub-task of the row above, left goes up
+ * a level, and the line is drawn at that level. The Task's own Sub-tasks come along and are not
+ * drop places. Dropping under another parent is `todo_task_reparent`, else a plain reorder among
+ * siblings.
  * - `data-drop-nav` (`inbox`, `today` or `list:‹id›`) on a bar segment or a Lists menu row that takes Tasks.
  * - `data-drag-hover` (any name) on something that reacts to a held Task resting on it (the
  *   "Lists ▾" button opens its menu); `hover` carries that name while the pointer is over it.
@@ -63,6 +90,8 @@ class DragController {
   hover = $state<string | null>(null);
   /** What a drop here would change about the Task, in words. */
   summary = $state<string | null>(null);
+  /** The ids lifted with the Task: itself and its Sub-tasks, dimmed while it is held. */
+  carried = $state.raw<ReadonlySet<string>>(new Set());
 
   /** What the labels need: today and the Lists by id. Set by the page that shows the rows. */
   context: { today: string; lists: ReadonlyMap<string, TodoList> } = {
@@ -71,6 +100,8 @@ class DragController {
   };
 
   #origin: { x: number; y: number } | null = null;
+  /** One level of indent in px, read when the drag starts. */
+  #step = 20;
   /** Set while a held finger (not a mouse) owns the press: what a lift without moving does. */
   #tap: (() => void) | null = null;
   #canDrag = true;
@@ -86,6 +117,11 @@ class DragController {
   /** The id of what is being dragged, for the row to dim itself. */
   get draggedId(): string | null {
     return this.item?.kind === 'task' ? this.item.task.id : (this.item?.list.id ?? null);
+  }
+
+  /** Whether a row is lifted with the dragged Task: the Task itself or one of its Sub-tasks. */
+  isDragged(id: string): boolean {
+    return this.carried.has(id);
   }
 
   /** A press on a Task's row: starts a drag once the pointer has moved. */
@@ -157,6 +193,8 @@ class DragController {
 
   #start(): void {
     this.item = this.#pending;
+    this.#step = indentStep();
+    this.carried = carriedBy(this.item);
     document.body.dataset.dragging = '';
     window.getSelection()?.removeAllRanges();
     // The click that ends a drag must not open the Task under it.
@@ -230,25 +268,30 @@ class DragController {
     if (!best) return;
     const groupEl = best.el;
     const all = rowBoxes(groupEl);
-    const rows = all.filter((r) => r.id !== task.id);
+    // The Task's own Sub-tasks come along: they are neither places to drop nor rows to measure.
+    const own = new Set(subtreeIds(all, task.id));
+    const rows = all.filter((r) => !own.has(r.id));
     const index = insertIndex(rows, this.y);
-    const place = neighboursAt(
-      rows.map((r) => r.id),
-      index,
-    );
     const adopt = JSON.parse(groupEl.dataset.adopt ?? '[]') as GroupKey[];
-    const sameGroup = all.some((r) => r.id === task.id);
+    const at = all.findIndex((r) => r.id === task.id);
+    const sameGroup = at >= 0;
+    // Sideways travel picks the level, where Sub-tasks nest; elsewhere the level stays as it is.
+    const indents = groupEl.dataset.indent !== 'off';
+    const dx = indents && this.#origin ? this.x - this.#origin.x : 0;
+    const ownDepth = indents ? task.depth : 0;
+    const depth = targetDepth(rows, index, ownDepth, dx, this.#step);
+    const place = placeAt(rows, index, depth);
+    const was = sameGroup ? placeAt(rows, at, ownDepth) : null;
     const same =
-      sameGroup &&
-      isSamePlace(
-        all.map((r) => r.id),
-        task.id,
-        place,
-      ) &&
+      was !== null &&
+      samePlace(place, was) &&
       adopt.every((k) => adoptSummary([k], task, this.context) === null);
-    this.#drop = { kind: 'place', groupEl, place, adopt, same };
-    this.line = lineAt(groupEl, rows, index);
-    this.summary = adoptSummary(adopt, task, this.context);
+    const parent = was?.parent ?? (indents ? task.parent_id : null);
+    this.#drop = { kind: 'place', groupEl, place, parent, adopt, same };
+    this.line = lineAt(groupEl, rows, index, depth, this.#step);
+    const moved = !same && place.parent !== parent ? parentWords(place.parent) : null;
+    this.summary =
+      [adoptSummary(adopt, task, this.context), moved].filter(Boolean).join(' · ') || null;
   }
 
   #resolveList(list: TodoList): void {
@@ -303,7 +346,16 @@ class DragController {
     if (item.kind === 'list' && drop.kind === 'list-place' && !drop.same) {
       void placeList(item.list.id, drop.place.before, drop.place.after);
     } else if (item.kind === 'task' && drop.kind === 'place' && !drop.same) {
-      void placeTask(item.task, { ...drop.place, adopt: drop.adopt });
+      const { parent, before, after } = drop.place;
+      // Under another parent: one change moves it (and its Sub-tasks); dropped in a group that
+      // adopts something, the group's day, Priority or List follows as a plain reorder.
+      if (parent !== drop.parent) {
+        void reparentTo(item.task, { parent, before, after }).then(() =>
+          drop.adopt.length > 0
+            ? placeTask(item.task, { before, after, adopt: drop.adopt })
+            : undefined,
+        );
+      } else void placeTask(item.task, { before, after, adopt: drop.adopt });
     } else if (item.kind === 'task' && drop.kind === 'target') {
       const target = drop.target;
       if (target === 'inbox') void dropTaskOnTarget(item.task, { kind: 'inbox' });
@@ -341,6 +393,7 @@ class DragController {
     this.nav = null;
     this.hover = null;
     this.summary = null;
+    this.carried = new Set();
     this.#drop = null;
     this.#pending = null;
     this.#origin = null;
@@ -354,8 +407,8 @@ class DragController {
     const row = document.querySelector<HTMLElement>(`[data-task-row="${CSS.escape(task.id)}"]`);
     const group = row?.closest<HTMLElement>('[data-task-group]');
     if (!group || group.dataset.drag === 'off') return false;
-    const ids = rowBoxes(group).map((r) => r.id);
-    const to = stepNeighbours(ids, task.id, dir);
+    // Among its siblings: a Sub-task stays under its parent, and a parent steps over a whole tree.
+    const to = stepAmongSiblings(rowBoxes(group), task.id, dir);
     if (!to) return false;
     const adopt: GroupKey[] = [];
     void placeTask(task, { ...to, adopt }).then(() => {
@@ -375,21 +428,59 @@ const swallow = (e: Event): void => {
   e.preventDefault();
 };
 
-function boxOf(el: HTMLElement): RowBox {
+function boxOf(el: HTMLElement): TreeBox {
   const r = el.getBoundingClientRect();
-  return { id: el.dataset.taskRow ?? el.dataset.listRow ?? '', top: r.top, bottom: r.bottom };
+  return {
+    id: el.dataset.taskRow ?? el.dataset.listRow ?? '',
+    top: r.top,
+    bottom: r.bottom,
+    depth: Number(el.dataset.taskDepth ?? 0),
+  };
 }
 
 /** A group's rows, top to bottom. */
-function rowBoxes(groupEl: HTMLElement): RowBox[] {
+function rowBoxes(groupEl: HTMLElement): TreeBox[] {
   return [...groupEl.querySelectorAll<HTMLElement>('[data-task-row]')].map(boxOf);
 }
 
-/** The line for a drop at `index` among `rows` in a group: above that row, or after the last. */
-function lineAt(groupEl: HTMLElement, rows: RowBox[], index: number): DropLine {
+/** One level of indent in px (`--indent-step`). */
+function indentStep(): number {
+  return cssPx('var(--indent-step)') || 20;
+}
+
+/** What is lifted with the item: a Task and its Sub-tasks on screen. */
+function carriedBy(item: Item | null): ReadonlySet<string> {
+  if (item?.kind !== 'task') return new Set();
+  const group = document
+    .querySelector<HTMLElement>(`[data-task-row="${CSS.escape(item.task.id)}"]`)
+    ?.closest<HTMLElement>('[data-task-group]');
+  return new Set(group ? subtreeIds(rowBoxes(group), item.task.id) : [item.task.id]);
+}
+
+/** What the drop summary says about a parent: its title, or top level. */
+function parentWords(parent: string | null): string {
+  if (parent === null) return 'Top level';
+  const title = taskRows.get(parent)?.title;
+  return title ? `Sub-task of ${title}` : 'Sub-task';
+}
+
+/**
+ * The line for a drop at `index` among `rows` in a group, on level `depth`: above that row, or
+ * after the last, starting one indent step further in for each level.
+ */
+function lineAt(
+  groupEl: HTMLElement,
+  rows: RowBox[],
+  index: number,
+  depth: number,
+  step: number,
+): DropLine {
   const rowEls = [...groupEl.querySelectorAll<HTMLElement>('[data-task-row]')];
   const g = groupEl.getBoundingClientRect();
-  const first = rowEls[0]?.getBoundingClientRect() ?? g;
+  const firstEl = rowEls[0];
+  const first = firstEl?.getBoundingClientRect() ?? g;
+  // The first row may itself be indented: the column's edge is its left minus its own steps.
+  const edge = first.left - Number(firstEl?.dataset.taskDepth ?? 0) * step;
   const visible = rows.map((r) => r.id);
   const el = rowEls.filter((r) => visible.includes(r.dataset.taskRow ?? ''));
   const at = el[index]?.getBoundingClientRect();
@@ -397,7 +488,11 @@ function lineAt(groupEl: HTMLElement, rows: RowBox[], index: number): DropLine {
   const end = groupEl.querySelector('[data-group-end]')?.getBoundingClientRect();
   const top = at ? at.top : last ? last.bottom : (end?.top ?? g.bottom);
   // Rows reach 10px past the column (ListRow); the line keeps its inset inside the column.
-  return { left: first.left + 16, top, width: first.width - 32 };
+  return {
+    left: edge + 16 + depth * step,
+    top,
+    width: first.width + (first.left - edge) - 32 - depth * step,
+  };
 }
 
 /** The nearest ancestor that scrolls vertically. */

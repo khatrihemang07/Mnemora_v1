@@ -7,28 +7,40 @@ import type { RepeatRule } from '../../lib/ui/when-repeat';
 import { viewport } from '../../lib/viewport.svelte';
 import { todoClock } from './clock.svelte';
 import { completedRepeatMessage, rescheduledMessage, skippedMessage, taskRepeat } from './dates';
+import { deletePrompt } from './delete-prompt.svelte';
 import type { Neighbours } from './drag-math';
 import { movedMessage } from './lists';
 import { openSteps, tickAllSteps } from './notes';
 import {
   completeTask,
   deleteTask,
+  fetchTask,
   invalidateTodo,
   moveOverdue,
   moveTask,
   removeCachedTask,
+  reopenCascade,
   reopenTask,
   reorderTask,
+  reparentTask,
   restoreTask,
   restoreWhen,
+  setCollapsed,
   setPriority,
   setWhen,
   skipTask,
+  treeCounts,
   updateTask,
   wontDo,
 } from './queries';
 import { stepsPrompt } from './steps-prompt.svelte';
-import { completedMessage, deletedMessage, wontMessage } from './tasks';
+import {
+  cascadeMessage,
+  completedMessage,
+  deletedMessage,
+  reopenedTooMessage,
+  wontMessage,
+} from './tasks';
 
 /**
  * Ticks a Task. One with unticked Checklist items asks first, every time (the Dialog offers
@@ -80,13 +92,20 @@ export async function completeNow(task: Task, undoNotes?: string): Promise<Task 
   }
   void invalidateTodo();
   const next = done.occurrence && done.task.due_date;
+  // A parent takes its open Sub-tasks with it: the toast says how many, and Undo brings them back.
+  const cascaded = done.occurrence ? 0 : done.cascaded;
   const message = next
     ? completedRepeatMessage(task.title, next, todoClock.today)
-    : completedMessage(task.title);
+    : cascaded > 0
+      ? cascadeMessage('Completed', task.title, cascaded)
+      : completedMessage(task.title);
   notifyUndo(
     message,
     () => {
-      reopenTask(done.occurrence?.id ?? task.id, true)
+      (cascaded > 0
+        ? reopenCascade(task.id, true)
+        : reopenTask(done.occurrence?.id ?? task.id, true)
+      )
         .then((reopened) =>
           // A repeating Task's rewind has put its notes back; a plain one needs them restored.
           undoNotes !== undefined && !done.occurrence && reopened.notes !== undoNotes
@@ -98,7 +117,7 @@ export async function completeNow(task: Task, undoNotes?: string): Promise<Task 
         .catch(() => notifyError("Couldn't reopen the Task"))
         .finally(() => void invalidateTodo());
     },
-    tasksGroup('complete', (n) => `${n} Tasks completed`),
+    cascaded > 0 ? {} : tasksGroup('complete', (n) => `${n} Tasks completed`),
   );
   return done.task;
 }
@@ -138,13 +157,36 @@ export async function moveTaskTo(task: Task, to: TodoList | null): Promise<void>
  * repeating Task rewinds the Task, if it is the latest; an older one says why it cannot.
  */
 export async function untickTask(task: Task): Promise<void> {
+  // Bringing a Sub-task back brings its closed parents back: read them before the call, so the
+  // toast can name them.
+  const closed = await closedAncestors(task);
   try {
     await reopenTask(task.id);
   } catch (e) {
     notifyError(e instanceof IpcError ? e.message : "Couldn't reopen the Task");
+    return;
   } finally {
     void invalidateTodo();
   }
+  if (closed.length > 0) notify(reopenedTooMessage(closed));
+}
+
+/** The titles of the closed Tasks above a Sub-task, nearest first (those unticking it reopens). */
+async function closedAncestors(task: Task): Promise<string[]> {
+  if (task.parent_id === null || task.repeat_of !== null) return [];
+  const titles: string[] = [];
+  const seen = new Set([task.id]);
+  try {
+    for (let id: string | null = task.parent_id; id !== null && !seen.has(id); ) {
+      seen.add(id);
+      const parent = await fetchTask(id);
+      if (parent.state !== 'open') titles.push(parent.title);
+      id = parent.parent_id;
+    }
+  } catch {
+    // A parent that is gone is no parent: say nothing about it.
+  }
+  return titles;
 }
 
 /** Puts dates back as they were: Undo for a date change. */
@@ -271,6 +313,8 @@ export async function wontDoTask(task: Task): Promise<void> {
     await skipRepeating(task, wontDo);
     return;
   }
+  // A parent takes its open Sub-tasks with it; the count is read first, as Won't do returns the Task.
+  const taken = task.child_total > 0 ? await openBelow(task.id) : 0;
   removeCachedTask(task.id);
   try {
     await wontDo(task.id);
@@ -281,18 +325,37 @@ export async function wontDoTask(task: Task): Promise<void> {
   }
   void invalidateTodo();
   notifyUndo(
-    wontMessage(task.title),
+    taken > 0 ? cascadeMessage('Won’t do', task.title, taken) : wontMessage(task.title),
     () => {
-      reopenTask(task.id, true)
+      (taken > 0 ? reopenCascade(task.id, true) : reopenTask(task.id, true))
         .catch(() => notifyError("Couldn't reopen the Task"))
         .finally(() => void invalidateTodo());
     },
-    tasksGroup('wont', (n) => `${n} Tasks marked Won’t do`),
+    taken > 0 ? {} : tasksGroup('wont', (n) => `${n} Tasks marked Won’t do`),
   );
+}
+
+/** How many open Sub-tasks a Task has below it; none when that cannot be read. */
+async function openBelow(id: string): Promise<number> {
+  try {
+    return (await treeCounts(id)).open;
+  } catch {
+    return 0;
+  }
 }
 
 /** Deletes a Task at once; the toast names it and Undo brings it back. Resolves true on success. */
 export async function deleteTaskWithUndo(task: Task): Promise<boolean> {
+  // Its Sub-tasks go with it: ask first, naming how many.
+  let subtasks = 0;
+  if (task.child_total > 0) {
+    try {
+      subtasks = (await treeCounts(task.id)).descendants;
+    } catch {
+      subtasks = task.child_total;
+    }
+    if (subtasks > 0 && !(await deletePrompt.ask(task, subtasks))) return false;
+  }
   removeCachedTask(task.id);
   try {
     await deleteTask(task.id);
@@ -303,13 +366,13 @@ export async function deleteTaskWithUndo(task: Task): Promise<boolean> {
   }
   void invalidateTodo();
   notifyUndo(
-    deletedMessage(task.title),
+    deletedMessage(task.title, subtasks),
     () => {
       restoreTask(task.id, true)
         .catch((e) => notifyError(e instanceof IpcError ? e.message : "Couldn't restore the Task"))
         .finally(() => void invalidateTodo());
     },
-    tasksGroup('delete', (n) => `${n} Tasks deleted`),
+    subtasks > 0 ? {} : tasksGroup('delete', (n) => `${n} Tasks deleted`),
   );
   return true;
 }
@@ -327,6 +390,36 @@ export interface Placement extends Neighbours {
 export async function placeTask(task: Task, to: Placement): Promise<void> {
   try {
     await reorderTask(task.id, to.before, to.after, to.adopt);
+  } catch (e) {
+    notifyError(e instanceof IpcError ? e.message : "Couldn't move the Task");
+  } finally {
+    void invalidateTodo();
+  }
+}
+
+/** Folds a Task's Sub-tasks away, or shows them again (synced). */
+export async function toggleCollapsed(task: Task): Promise<void> {
+  try {
+    await setCollapsed(task.id, !task.collapsed);
+  } catch {
+    notifyError("Couldn't fold the Sub-tasks");
+  } finally {
+    void invalidateTodo();
+  }
+}
+
+/** Where a dragged Task lands as a Sub-task: under a parent (none is top level) between two siblings. */
+export interface Reparenting extends Neighbours {
+  parent: string | null;
+}
+
+/**
+ * Drag-indent: puts a Task (and its Sub-tasks with it) under a parent, between two siblings, in one
+ * change. Says nothing on success; a refused move (a cycle) says why.
+ */
+export async function reparentTo(task: Task, to: Reparenting): Promise<void> {
+  try {
+    await reparentTask(task.id, to.parent, to.before, to.after);
   } catch (e) {
     notifyError(e instanceof IpcError ? e.message : "Couldn't move the Task");
   } finally {

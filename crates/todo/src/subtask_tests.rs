@@ -4,6 +4,7 @@ use mnemora_core::db::{self, migrate};
 use mnemora_core::module::CoreModule;
 use rusqlite::Connection;
 
+use crate::DueChange;
 use crate::recurrence::RepeatRule;
 use crate::task::{NewTaskDetails, TaskState};
 use crate::when::{LocalNow, NewWhen};
@@ -11,7 +12,6 @@ use crate::{
     TodoModule, complete_task, create_list, create_task, delete_task, inbox, list_view, move_task,
     reopen_task, restore_task, set_when, skip_task, wont_do,
 };
-use crate::DueChange;
 use crate::{reorder_task, repo, subtask};
 
 fn migrated() -> Connection {
@@ -104,6 +104,7 @@ fn completing_a_parent_completes_every_open_descendant_and_counts_them() {
     let b = sub(&mut conn, "B", &a);
     let c = sub(&mut conn, "C", &p);
     complete_task(&mut conn, &c, &local()).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(3));
     let done = complete_task(&mut conn, &p, &local()).unwrap();
     assert_eq!(done.cascaded, 2, "A and B; C was done already");
     for id in [&p, &a, &b, &c] {

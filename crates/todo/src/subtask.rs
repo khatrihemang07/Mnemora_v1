@@ -295,11 +295,17 @@ pub(crate) fn unroll_below(conn: &Connection, occurrence: &Task, now: i64) -> Ap
 pub(crate) fn unreset_below(conn: &Connection, task: &Task, now: i64) -> AppResult<()> {
     let log = changelog::read(conn, ENTITY, &task.id)?;
     let Some(skip) = log.last().filter(|r| {
-        r.snapshot.get("skipped").and_then(serde_json::Value::as_bool) == Some(true)
+        r.snapshot
+            .get("skipped")
+            .and_then(serde_json::Value::as_bool)
+            == Some(true)
     }) else {
         return Ok(());
     };
-    let stamp = skip.snapshot.get("updated_at").and_then(serde_json::Value::as_i64);
+    let stamp = skip
+        .snapshot
+        .get("updated_at")
+        .and_then(serde_json::Value::as_i64);
     for mut sub in repo::descendants(conn, &task.id)? {
         if sub.state != TaskState::Open {
             continue;
@@ -309,7 +315,11 @@ pub(crate) fn unreset_below(conn: &Connection, task: &Task, now: i64) -> AppResu
             continue;
         };
         if last.op != ChangeOp::Tick.as_str()
-            || last.snapshot.get("updated_at").and_then(serde_json::Value::as_i64) != stamp
+            || last
+                .snapshot
+                .get("updated_at")
+                .and_then(serde_json::Value::as_i64)
+                != stamp
         {
             continue;
         }

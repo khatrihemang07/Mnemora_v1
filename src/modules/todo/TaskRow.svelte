@@ -20,7 +20,10 @@
   import Calendar from '~icons/lucide/calendar';
   import Check from '~icons/lucide/check';
   import CircleX from '~icons/lucide/circle-x';
+  import ChevronDown from '~icons/lucide/chevron-down';
+  import ChevronRight from '~icons/lucide/chevron-right';
   import Clock from '~icons/lucide/clock';
+  import CornerDownRight from '~icons/lucide/corner-down-right';
   import Ellipsis from '~icons/lucide/ellipsis';
   import Flag from '~icons/lucide/flag';
   import FolderInput from '~icons/lucide/folder-input';
@@ -48,12 +51,14 @@
   import ListGlyph from './ListGlyph.svelte';
   import ListPicker from './ListPicker.svelte';
   import { drag } from './drag.svelte';
+  import { hasChildren, showsParentLine } from './tree';
   import { checklistProgress, notePreview, plainTitle } from './notes';
   import PriorityMenu from './PriorityMenu.svelte';
   import { todoPrefs } from './prefs.svelte';
   import {
     dateTaskToday,
     deleteTaskWithUndo,
+    toggleCollapsed,
     moveTaskTo,
     setTaskPriority,
     setTaskWhen,
@@ -120,6 +125,12 @@
   const isOpen = $derived(task.state === 'open');
   const quickEditOpen = $derived(quickEditing.id === task.id && task.state === 'open');
   const wont = $derived(task.state === 'wont');
+  /** Its Sub-tasks: the "⤷ 1/3" count that also folds them. */
+  const parentOfRows = $derived(hasChildren(task));
+  /** A Sub-task shown without its parent above it: Today, Upcoming, another group. */
+  const parentLine = $derived(showsParentLine(task));
+  /** A Sub-task cannot change List on its own: it follows its parent. */
+  const followsParent = $derived(task.parent_title !== null);
   const preview = $derived(notePreview(task.notes));
   const steps = $derived(checklistProgress(task.notes));
   const overdue = $derived(isOverdue(task, todoClock.today));
@@ -178,13 +189,17 @@
           },
         ]
       : []),
-    {
-      label: 'Move to list…',
-      icon: FolderInput,
-      shortcut: 'M',
-      separatorBefore: !isOpen,
-      onselect: afterMenu(() => (pickerOpen = true)),
-    },
+    ...(followsParent
+      ? []
+      : [
+          {
+            label: 'Move to list…',
+            icon: FolderInput,
+            shortcut: 'M',
+            separatorBefore: !isOpen,
+            onselect: afterMenu(() => (pickerOpen = true)),
+          },
+        ]),
     ...(skipTo
       ? [
           {
@@ -281,7 +296,9 @@
   onpointercancel={() => touch.cancel()}
   class="group grid grid-cols-[26px_1fr_auto] items-start gap-x-2 rounded-md px-2.5 py-2 transition-[background-color] duration-(--dur) ease-out
     phone:grid-cols-[30px_1fr_auto] phone:py-2.5 phone:touch-pan-y phone:select-none phone:[-webkit-touch-callout:none]
-    {touch.lifted ? 'bg-hover shadow-card' : ''} {drag.draggedId === task.id ? 'opacity-40' : ''}"
+    {touch.lifted ? 'bg-hover shadow-card' : ''} {drag.isDragged(task.id) ? 'opacity-40' : ''}"
+  style:margin-left={task.depth > 0 ? `calc(var(--indent-step) * ${task.depth})` : undefined}
+  data-task-depth={task.depth}
 >
   <TaskCheckbox
     checked={!isOpen}
@@ -298,8 +315,14 @@
     role="button"
     tabindex="0"
     aria-label="Open {plainTitle(task.title)}"
-    onclick={(e) => !window.getSelection()?.toString() && !(e.target as Element).closest('a') && openSheet()}
+    onclick={(e) => !window.getSelection()?.toString() && !(e.target as Element).closest('a, button') && openSheet()}
   >
+    {#if parentLine}
+      <div class="mb-px flex items-center gap-1 truncate text-xs leading-[1.4] text-faint" title="Sub-task of {plainTitle(task.parent_title ?? '')}">
+        <CornerDownRight class="size-3 shrink-0" />
+        <span class="truncate">{plainTitle(task.parent_title ?? '')}</span>
+      </div>
+    {/if}
     <span
       class="line-clamp-4 font-content leading-[1.45] [overflow-wrap:anywhere] {isOpen ? '' : wont ? 'text-faint line-through' : 'text-muted line-through'}"
     >
@@ -315,7 +338,7 @@
     {:else if preview}
       <div class="mt-px truncate text-[0.78rem] leading-[1.4] text-faint">{preview}</div>
     {/if}
-    {#if showDate || showTime || closed || repeat || occurrence || steps || task.comment_count > 0}
+    {#if showDate || showTime || closed || repeat || occurrence || steps || parentOfRows || task.comment_count > 0}
       <div class="mt-px flex flex-wrap items-center gap-x-2.5 text-xs text-faint">
         {#if showDate && task.due_date}
           {@const look = whenLook(task.due_date, todoClock.today)}
@@ -339,6 +362,22 @@
         {/if}
         {#if occurrence}
           <span class="inline-flex items-center gap-1"><Repeat class="size-3" />occurrence</span>
+        {/if}
+        {#if parentOfRows}
+          <button
+            type="button"
+            aria-expanded={!task.collapsed}
+            aria-label="{task.collapsed ? 'Show' : 'Hide'} sub-tasks of {plainTitle(task.title)}, {task.child_done} of {task.child_total} done"
+            title={task.collapsed ? 'Show sub-tasks' : 'Hide sub-tasks'}
+            onclick={(e) => {
+              e.stopPropagation();
+              void toggleCollapsed(task);
+            }}
+            class="-my-0.5 inline-flex cursor-pointer items-center gap-0.5 rounded-sm py-0.5 pr-1 tabular-nums transition-colors duration-(--dur) ease-out hover:text-ink"
+          >
+            {#if task.collapsed}<ChevronRight class="size-3.5" />{:else}<ChevronDown class="size-3.5" />{/if}
+            <CornerDownRight class="size-3" />{task.child_done}/{task.child_total}
+          </button>
         {/if}
         {#if steps}
           <span class="inline-flex items-center gap-1 tabular-nums" title="Checklist">

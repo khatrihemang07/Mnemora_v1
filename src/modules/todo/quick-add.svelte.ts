@@ -19,6 +19,8 @@ class QuickAdd {
   text = $state('');
   /** The source a Task added from such a request is marked with. */
   source = $state<string | null>(null);
+  /** The Task the box adds Sub-tasks to ("+ Add sub-task" in the Task sheet); the box then stays open after each add. */
+  parent = $state.raw<{ id: string; title: string } | null>(null);
   /** Told which Task was added; its presence means the box was opened by such a request. */
   onadded = $state<((task: { id: string; title: string }) => void) | null>(null);
 
@@ -51,6 +53,12 @@ class QuickAdd {
     this.floating = true;
   }
 
+  /** Opens the floating box to add Sub-tasks to `parent`: it stays open for the next one until Esc or Back. */
+  openSubtask(parent: { id: string; title: string }): void {
+    this.openFloating(null, null, false);
+    this.parent = parent;
+  }
+
   /** Opens the floating box for another Module: pre-filled, the Task marked with its source. */
   openWith(request: QuickAddRequest): void {
     this.openFloating(null, null, false);
@@ -63,6 +71,7 @@ class QuickAdd {
     this.text = '';
     this.source = null;
     this.onadded = null;
+    this.parent = null;
     this.floating = false;
     this.date = null;
     this.listId = null;

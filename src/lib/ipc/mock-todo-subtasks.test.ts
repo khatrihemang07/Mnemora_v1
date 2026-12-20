@@ -22,21 +22,25 @@ function setup() {
   const sub = (title: string, parent: string) =>
     h<Task>('todo_task_create', { title, listId: null, details: { parent_id: parent } });
   const inbox = () =>
-    h<InboxView>('todo_inbox', { local }).groups.flatMap((g) => g.tasks.map((t) => [t.title, t.depth]));
+    h<InboxView>('todo_inbox', { local }).groups.flatMap((g) =>
+      g.tasks.map((t) => [t.title, t.depth]),
+    );
   const state = (id: string) => h<Task>('todo_task', { id }).state;
   return { m, h, top, sub, inbox, state };
 }
 
 describe('Sub-tasks in the mock', () => {
   it('a Sub-task takes its parent’s List and lists under it, with counts', () => {
-    const { h, top, sub, inbox } = setup();
+    const { h, top, sub } = setup();
     const list = h<{ id: string }>('todo_list_create', { name: 'Home' });
     const p = top('Parent', list.id);
     const a = sub('A', p.id);
     sub('Deep', a.id);
     expect(a.list_id).toBe(list.id);
     const view = h<ListView>('todo_list', { id: list.id, local });
-    expect(view.groups[0]?.tasks.map((t) => [t.title, t.depth, t.child_total, t.child_done])).toEqual([
+    expect(
+      view.groups[0]?.tasks.map((t) => [t.title, t.depth, t.child_total, t.child_done]),
+    ).toEqual([
       ['Parent', 0, 1, 0],
       ['A', 1, 1, 0],
       ['Deep', 2, 0, 0],
@@ -105,7 +109,10 @@ describe('Sub-tasks in the mock', () => {
     const a = sub('A', p.id);
     sub('B', a.id);
     h('todo_task_complete', { id: a.id, local });
-    expect(h<TreeCounts>('todo_task_tree_counts', { id: p.id })).toEqual({ descendants: 2, open: 0 });
+    expect(h<TreeCounts>('todo_task_tree_counts', { id: p.id })).toEqual({
+      descendants: 2,
+      open: 0,
+    });
     expect(h<Task[]>('todo_task_children', { id: p.id }).map((t) => t.title)).toEqual(['A']);
     expect(h<Task>('todo_task_set_collapsed', { id: p.id, collapsed: true }).collapsed).toBe(true);
   });

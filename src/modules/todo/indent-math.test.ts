@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { depthRange, placeAt, samePlace, stepAmongSiblings, targetDepth, type TreeRow } from './indent-math';
+import {
+  depthRange,
+  placeAt,
+  samePlace,
+  stepAmongSiblings,
+  type TreeRow,
+  targetDepth,
+} from './indent-math';
 
 const r = (id: string, depth: number): TreeRow => ({ id, depth });
 
@@ -64,9 +71,24 @@ describe('placeAt', () => {
     expect(placeAt(rows, 4, 2)).toEqual({ depth: 2, parent: 'D', before: null, after: null });
   });
   it('after the last row, as a sibling or a child', () => {
-    expect(placeAt(rows, rows.length, 0)).toEqual({ depth: 0, parent: null, before: 'F', after: null });
-    expect(placeAt(rows, rows.length, 1)).toEqual({ depth: 1, parent: 'F', before: 'G', after: null });
-    expect(placeAt(rows, rows.length, 2)).toEqual({ depth: 2, parent: 'G', before: null, after: null });
+    expect(placeAt(rows, rows.length, 0)).toEqual({
+      depth: 0,
+      parent: null,
+      before: 'F',
+      after: null,
+    });
+    expect(placeAt(rows, rows.length, 1)).toEqual({
+      depth: 1,
+      parent: 'F',
+      before: 'G',
+      after: null,
+    });
+    expect(placeAt(rows, rows.length, 2)).toEqual({
+      depth: 2,
+      parent: 'G',
+      before: null,
+      after: null,
+    });
   });
 });
 

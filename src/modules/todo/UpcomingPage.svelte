@@ -245,6 +245,7 @@
     {/if}
 
     <TaskGroups
+      nested={false}
       {groups}
       today={todoClock.today}
       lists={sidebar.lists}

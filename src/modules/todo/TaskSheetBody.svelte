@@ -64,6 +64,7 @@
   import CaptureBox from './CaptureBox.svelte';
   import CommentsSection from './CommentsSection.svelte';
   import CommentsSheet from './CommentsSheet.svelte';
+  import SubtasksSection from './SubtasksSection.svelte';
   import TaskCommentsFold from './TaskCommentsFold.svelte';
   import TaskNotesCard from './TaskNotesCard.svelte';
   import { createdStamp, isOverdue, stampLabel, taskRepeat, WHEN_TONE_TEXT, whenChipLabel, whenLook } from './dates';
@@ -272,6 +273,17 @@
     if (await requestLeave()) taskSheet.close();
   }
 
+  /** A Sub-task's header names its parent: the crumb after the List opens the parent's own sheet. */
+  const parentCrumb = $derived(
+    stored?.parent_id && stored.parent_title !== null
+      ? { id: stored.parent_id, title: plainTitle(stored.parent_title) }
+      : null,
+  );
+  async function openParent() {
+    if (!parentCrumb || !(await requestLeave())) return;
+    taskSheet.open(parentCrumb.id);
+  }
+
   /** The List chip: closes the sheet and shows that List (the Inbox for a loose Task), with ← back. */
   async function openList() {
     if (!(await requestLeave())) return;
@@ -452,12 +464,16 @@
   let menuOpen = $state(false);
 
   const items = $derived<MenuItem[]>([
-    {
-      label: 'Move to…',
-      icon: FolderInput,
-      // The menu is closing as this runs; open the picker once it has let go of focus.
-      onselect: () => queueMicrotask(() => (listOpen = true)),
-    },
+    ...(parentCrumb
+      ? []
+      : [
+          {
+            label: 'Move to…',
+            icon: FolderInput,
+            // The menu is closing as this runs; open the picker once it has let go of focus.
+            onselect: () => queueMicrotask(() => (listOpen = true)),
+          },
+        ]),
     ...(skipTo
       ? [
           {
@@ -768,6 +784,7 @@
 {:else if viewport.isPhone}
   <div bind:this={sheetRoot} data-task-sheet class="flex min-h-[64dvh] flex-col gap-0.5 bg-pop px-2 pt-5 pb-2">
     <div class="flex min-h-13 items-center justify-between pr-0.5 pl-1">
+      <div class="flex min-w-0 items-center">
       <button
         bind:this={listChip}
         type="button"
@@ -779,6 +796,18 @@
         <span class="truncate font-content">{list?.name ?? 'Inbox'}</span>
         <ChevronRight class="size-4 shrink-0 text-muted" />
       </button>
+      {#if parentCrumb}
+        <button
+          type="button"
+          aria-label="Parent task: {parentCrumb.title}. Open it"
+          onclick={() => void openParent()}
+          class="-ml-1.5 flex min-h-11 min-w-0 cursor-pointer items-center gap-3.5 rounded-md px-2.5 text-md font-medium text-ink transition-colors duration-(--dur) ease-out active:bg-active"
+        >
+          <span class="truncate font-content">{parentCrumb.title}</span>
+          <ChevronRight class="size-4 shrink-0 text-muted" />
+        </button>
+      {/if}
+      </div>
       <IconButton
         icon={Ellipsis}
         label="Task actions"
@@ -882,10 +911,33 @@
       />
     {/if}
 
+    <SubtasksSection parent={stored} />
+
     <TaskCommentsFold taskId={id} bind:mode={commentsMode} onopen={openComments} />
   </div>
 {:else}
   <div bind:this={sheetRoot} data-task-sheet class="flex flex-col gap-3 px-4 pt-3 pb-3.5">
+    {#if parentCrumb}
+      <nav aria-label="Breadcrumb" class="-mb-1.5 flex min-w-0 items-center gap-0.5 text-xs text-muted">
+        <button
+          type="button"
+          onclick={() => void openList()}
+          class="max-w-40 cursor-pointer truncate rounded-sm px-1 hover:text-ink"
+        >
+          {list?.name ?? 'Inbox'}
+        </button>
+        <ChevronRight class="size-3 shrink-0" />
+        <button
+          type="button"
+          aria-label="Parent task: {parentCrumb.title}. Open it"
+          onclick={() => void openParent()}
+          class="min-w-0 cursor-pointer truncate rounded-sm px-1 hover:text-ink"
+        >
+          {parentCrumb.title}
+        </button>
+        <ChevronRight class="size-3 shrink-0" />
+      </nav>
+    {/if}
     <div class="flex items-start gap-2.5">
       <TaskCheckbox
         checked={!isOpen}
@@ -963,6 +1015,7 @@
     {/if}
 
     <div class="flex flex-col gap-3.5 border-t border-line pt-2.5">
+      <SubtasksSection parent={stored} />
       <CommentsSection taskId={id} />
       <HistorySection taskId={id} />
     </div>
@@ -1002,6 +1055,7 @@
       onclose={() => (phoneMenuOpen = false)}
       onedit={() => void openEdit('title')}
       onmove={() => queueMicrotask(() => (listOpen = true))}
+      subtask={parentCrumb !== null}
       oncompleteone={() => void toggleDone()}
       onskip={() => void skipRepeating(current)}
       onstop={() => void setTaskWhen(current, stored.due_date, stored.due_time, null)}

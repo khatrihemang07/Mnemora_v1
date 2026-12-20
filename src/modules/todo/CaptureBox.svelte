@@ -116,6 +116,8 @@
     listId?: string | null;
     /** The day a Task added here is due. */
     date?: string | null;
+    /** A Task added here is a Sub-task of this Task (and so goes in its List). */
+    parentId?: string | null;
     /** A Task added here is marked as quick-added (the floating Quick add box). */
     quickAdded?: boolean;
     /** The source a Task added here is marked with, over `quickAdded` (another Module's request). */
@@ -159,6 +161,7 @@
     task = null,
     listId = null,
     date = null,
+    parentId = null,
     quickAdded = false,
     source = null,
     initialText = '',
@@ -411,6 +414,7 @@
         priority: f.priority,
         notes: typedNotes,
         source: source ?? (quickAdded ? 'quick_add' : null),
+        parentId,
       });
       // The next Task starts clean; what was typed meanwhile is kept.
       if (text === typed) {

@@ -5,9 +5,7 @@
 import type { Task } from '../../lib/ipc/bindings';
 
 /** The rows to draw: those of a collapsed Task's subtree (every following row deeper than it) are left out. */
-export function visibleRows<T extends Pick<Task, 'depth' | 'collapsed'>>(
-  rows: readonly T[],
-): T[] {
+export function visibleRows<T extends Pick<Task, 'depth' | 'collapsed'>>(rows: readonly T[]): T[] {
   const out: T[] = [];
   let hideBelow: number | null = null;
   for (const row of rows) {

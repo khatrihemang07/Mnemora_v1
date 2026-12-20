@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest';
 import type { Task, TaskGroup } from '../../lib/ipc/bindings';
 import {
   addedToMessage,
-  completedMessage,
   cascadeMessage,
+  completedMessage,
   deletedMessage,
-  reopenedTooMessage,
-  subtaskCount,
   priorityMessage,
   priorityTone,
   quoted,
+  reopenedTooMessage,
+  subtaskCount,
   withoutTaskInGroups,
   wontMessage,
 } from './tasks';
@@ -96,7 +96,9 @@ describe('Sub-task toasts', () => {
   });
 
   it('says how many a tick or Won’t do took along', () => {
-    expect(cascadeMessage('Completed', 'Plan trip', 3)).toBe('Completed “Plan trip” and 3 sub-tasks');
+    expect(cascadeMessage('Completed', 'Plan trip', 3)).toBe(
+      'Completed “Plan trip” and 3 sub-tasks',
+    );
     expect(cascadeMessage('Won’t do', 'Plan trip', 1)).toBe('Won’t do “Plan trip” and 1 sub-task');
   });
 

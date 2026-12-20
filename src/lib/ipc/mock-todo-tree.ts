@@ -45,7 +45,11 @@ export function nestTasks(tasks: readonly Task[]): Task[] {
   for (let top = stack.pop(); top; top = stack.pop()) {
     const [i, depth] = top;
     const task = tasks[i] as Task;
-    out.push({ ...task, depth, parent_id: parent[i] === null ? null : (tasks[parent[i] as number] as Task).id });
+    out.push({
+      ...task,
+      depth,
+      parent_id: parent[i] === null ? null : (tasks[parent[i] as number] as Task).id,
+    });
     for (const c of [...(children[i] ?? [])].reverse()) stack.push([c, depth + 1]);
   }
   return out;

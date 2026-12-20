@@ -38,6 +38,7 @@
   import ListPage from './ListPage.svelte';
   import ListsSheet from './ListsSheet.svelte';
   import { todoNav } from './nav.svelte';
+  import DeleteTreeDialog from './DeleteTreeDialog.svelte';
   import OpenStepsDialog from './OpenStepsDialog.svelte';
   import { followCoreSettings } from './prefs.svelte';
   import { listsQuery } from './queries';
@@ -375,4 +376,5 @@
   <TaskSheet id={taskSheet.id} />
 {/if}
 <OpenStepsDialog />
+<DeleteTreeDialog />
 <DragLayer kind="task" />
