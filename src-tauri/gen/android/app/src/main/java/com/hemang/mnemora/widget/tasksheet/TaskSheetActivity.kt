@@ -595,6 +595,9 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions, Compose
          */
         fun stacked(context: Context, taskId: String, widgetId: Int, from: String): Intent =
             Intent(context, TaskSheetActivity::class.java)
+                // A different data URI makes this intent unequal to the task's root intent (extras do not
+                // count), so Android pushes a new sheet on that task instead of just bringing it to front.
+                .setData(android.net.Uri.parse("mnemora-sheet://task/$taskId"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 .putExtra(EXTRA_TASK_ID, taskId)
                 .putExtra(EXTRA_FROM, from)

@@ -374,7 +374,7 @@
               e.stopPropagation();
               void toggleCollapsed(task);
             }}
-            class="relative -my-0.5 inline-flex cursor-pointer items-center gap-0.5 rounded-sm py-0.5 pr-1 tabular-nums transition-colors duration-(--dur) ease-out hover:text-ink before:absolute before:-inset-x-1 before:-inset-y-3.5 before:content-['']"
+            class="relative -my-0.5 inline-flex cursor-pointer items-center gap-0.5 rounded-sm py-0.5 pr-1 tabular-nums transition-colors duration-(--dur) ease-out hover:text-ink before:absolute before:-inset-x-1 before:top-0 before:-bottom-2.5 before:content-['']"
           >
             {#if task.collapsed}<ChevronRight class="size-3.5" />{:else}<ChevronDown class="size-3.5" />{/if}
             <CornerDownRight class="size-3" />{task.child_done}/{task.child_total}

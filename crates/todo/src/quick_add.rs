@@ -496,11 +496,19 @@ pub fn add_quick(conn: &mut Connection, req: &QuickRequest) -> AppResult<Added> 
         (None, Some(id)) => list_repo::get(conn, id)?.map(|l| l.name),
         (None, None) => None,
     };
-    let place = landed_in(
-        task.due_date.as_deref(),
-        list_name.as_deref(),
-        &req.local.today,
-    );
+    // A Sub-task landed under its parent: the bar says "Added to “Parent”".
+    let parent = match req.parent_id.as_deref() {
+        Some(id) => crate::repo::get(conn, id)?,
+        None => None,
+    };
+    let place = match parent {
+        Some(parent) => crate::widget_text::plain_title(&parent.title),
+        None => landed_in(
+            task.due_date.as_deref(),
+            list_name.as_deref(),
+            &req.local.today,
+        ),
+    };
     Ok(Added {
         message: quick_added_message(&task.title, &place),
         place,

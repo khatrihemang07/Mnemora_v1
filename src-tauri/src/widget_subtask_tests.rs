@@ -136,3 +136,16 @@ fn ticking_a_parent_on_the_widget_closes_its_sub_tasks_and_says_how_many() {
     let pack = mnemora_todo::task(&conn, &pack).unwrap();
     assert_eq!(pack.state, mnemora_todo::TaskState::Done);
 }
+
+#[test]
+fn adding_a_sub_task_says_it_landed_under_its_parent() {
+    let (phone, mut conn) = Phone::migrated();
+    let trip = add(&mut conn, "**Big** trip", None, None, None, None).id;
+    let reply = call(
+        &phone.bridge(),
+        &json!({ "method": "add", "view": "inbox", "text": "Pack", "parent_id": trip,
+                 "local": { "today": TODAY, "now": "14:05", "offset_min": 0 } }),
+    );
+    assert_eq!(reply["ok"]["place"], "Big trip", "{reply}");
+    assert_eq!(reply["ok"]["task"]["parent_id"], trip);
+}

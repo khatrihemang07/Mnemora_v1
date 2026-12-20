@@ -809,3 +809,65 @@ fn a_file_that_is_not_what_its_hash_says_is_refused_and_arrives_whole_once_the_s
 
     assert_eq!(files_of(b, "comment", &made["id"])[0]["file_present"], true);
 }
+
+#[test]
+fn undo_of_a_tree_delete_restores_a_parent_with_a_comment_file_a_date_and_a_close_reopen_history() {
+    let app = TestApp::new();
+    let parent = seed_task(&app, "QA Trip", None);
+    let local = json!({ "today": "2026-10-22", "now": "09:00", "offset_min": 0 });
+    let child = |title: &str, parent: &Value| -> Value {
+        let c: Value = app
+            .invoke(
+                "todo_task_create",
+                json!({ "title": title, "list_id": null, "when": null, "details": null }),
+            )
+            .unwrap();
+        app.invoke::<Value>(
+            "todo_task_reparent",
+            json!({ "id": c["id"], "parentId": parent, "before": null, "after": null, "undo": null }),
+        )
+        .unwrap();
+        c
+    };
+    let flights = child("Flights", &json!(parent));
+    let hotel = child("Hotel", &flights["id"]);
+    let packing = child("Packing", &json!(parent));
+    app.invoke::<Value>(
+        "todo_task_complete",
+        json!({ "id": packing["id"], "local": local }),
+    )
+    .unwrap();
+    app.invoke::<Value>(
+        "todo_task_set_when",
+        json!({ "id": parent, "date": "2026-10-23", "time": null, "repeat": null, "local": local }),
+    )
+    .unwrap();
+    // Closed with its Sub-tasks, then reopened by unticking one of them.
+    app.invoke::<Value>(
+        "todo_task_complete",
+        json!({ "id": parent, "local": local }),
+    )
+    .unwrap();
+    app.invoke::<Value>(
+        "todo_task_reopen",
+        json!({ "id": hotel["id"], "undo": false }),
+    )
+    .unwrap();
+    let file = import(&app, "visa.txt", "v");
+    let c = comment_with(&app, &parent, "docs", &[file]).unwrap();
+
+    app.invoke::<()>("todo_task_delete", json!({ "id": parent }))
+        .unwrap();
+    app.invoke::<Value>("todo_task_restore", json!({ "id": parent, "undo": true }))
+        .unwrap();
+    for id in [
+        json!(parent),
+        flights["id"].clone(),
+        hotel["id"].clone(),
+        packing["id"].clone(),
+    ] {
+        let t: Value = app.invoke("todo_task", json!({ "id": id })).unwrap();
+        assert_eq!(t["id"], id);
+    }
+    assert_eq!(names_of(&app, "comment", &c["id"]), ["visa.txt"]);
+}
