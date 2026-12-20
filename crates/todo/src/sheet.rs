@@ -155,11 +155,14 @@ pub struct SheetFile {
     /// The file is on this phone. False shows the cloud badge.
     pub file_present: bool,
     /// What a tap says while the file has not arrived.
-    pub arrives: &'static str,
+    pub arrives: String,
 }
 
-/// What a tap on a file that has not arrived says.
-pub const ARRIVES: &str = "Arrives when your other device syncs";
+/// What a tap on a file that has not arrived says: the paired device's name when exactly one is
+/// paired, as the app does, else "your other device".
+pub fn arrives_text(peer: Option<&str>) -> String {
+    format!("Arrives when {} syncs", peer.unwrap_or("your other device"))
+}
 
 /// `1.4 MB`, `820 KB`, `12 B`: decimal units, as the app's `formatSize`.
 pub fn file_size_text(bytes: u32) -> String {
@@ -641,7 +644,13 @@ pub fn sheet(conn: &Connection, id: &str, cx: &SheetContext<'_>) -> AppResult<Op
 
 #[cfg(test)]
 mod file_tests {
-    use super::file_size_text;
+    use super::{arrives_text, file_size_text};
+
+    #[test]
+    fn a_file_on_its_way_names_the_one_paired_device() {
+        assert_eq!(arrives_text(None), "Arrives when your other device syncs");
+        assert_eq!(arrives_text(Some("Pixel")), "Arrives when Pixel syncs");
+    }
 
     /// The same cases as the app's `formatSize` (`src/lib/attachments/format.test.ts`).
     #[test]

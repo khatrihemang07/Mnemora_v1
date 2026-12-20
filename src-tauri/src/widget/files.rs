@@ -9,7 +9,7 @@ use mnemora_attachments::{Attachment, Store};
 use mnemora_core::attach::{self, MAX_FILE_BYTES};
 use mnemora_core::db::Connection;
 use mnemora_core::error::{AppError, ErrorCode};
-use mnemora_todo::{ARRIVES, Sheet, SheetFile, file_size_text};
+use mnemora_todo::{Sheet, SheetFile, arrives_text, file_size_text};
 use serde_json::json;
 
 use super::{Outcome, Source, encode};
@@ -17,7 +17,7 @@ use super::{Outcome, Source, encode};
 /// What a chip says of a file over the limit, as the app does.
 pub(super) const OVER_LIMIT: &str = "Over 25 MB: not sent";
 
-fn sheet_file(store: Option<&Store>, file: &Attachment) -> SheetFile {
+fn sheet_file(store: Option<&Store>, file: &Attachment, arrives: &str) -> SheetFile {
     let path = |thumb: bool| {
         let store = store?;
         let found = if thumb {
@@ -38,27 +38,33 @@ fn sheet_file(store: Option<&Store>, file: &Attachment) -> SheetFile {
         path: file.file_present.then(|| path(false)).flatten(),
         thumb_path: file.thumb_present.then(|| path(true)).flatten(),
         file_present: file.file_present,
-        arrives: ARRIVES,
+        arrives: arrives.to_owned(),
     }
 }
 
 /// Puts each Comment's files and the notes' files into the sheet, in their order.
 pub(super) fn fill(conn: &Connection, sheet: &mut Sheet) -> Result<(), AppError> {
     let store = Store::beside(conn);
+    // As the app: the device's name when exactly one is paired.
+    let peers = mnemora_sync::list_peers(conn)?;
+    let arrives = arrives_text(match peers.as_slice() {
+        [only] => Some(only.name.as_str()),
+        _ => None,
+    });
     let comment_ids: Vec<String> = sheet.comments.list.iter().map(|c| c.id.clone()).collect();
     let on_comments = mnemora_attachments::list(conn, attach::COMMENT, &comment_ids)?;
     for comment in &mut sheet.comments.list {
         comment.files = on_comments
             .iter()
             .filter(|f| f.owner_id == comment.id)
-            .map(|f| sheet_file(store.as_ref(), f))
+            .map(|f| sheet_file(store.as_ref(), f, &arrives))
             .collect();
     }
     let on_notes =
         mnemora_attachments::list(conn, attach::TASK_NOTES, std::slice::from_ref(&sheet.id))?;
     sheet.notes.files = on_notes
         .iter()
-        .map(|f| sheet_file(store.as_ref(), f))
+        .map(|f| sheet_file(store.as_ref(), f, &arrives))
         .collect();
     Ok(())
 }

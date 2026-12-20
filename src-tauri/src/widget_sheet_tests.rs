@@ -1092,3 +1092,16 @@ fn deleting_a_comment_takes_its_files_and_undo_returns_them() {
         "beach.png"
     );
 }
+
+#[test]
+fn files_added_to_the_notes_attach_at_once_like_the_apps_paperclip() {
+    let mut s = Sheet::new();
+    let id = s.task("Trip");
+    let photo = s.staged("map.png", &PNG);
+    let added = s.act(&id, json!({ "type": "notes_files", "add": [photo] }));
+    let files = added["sheet"]["notes"]["files"].as_array().unwrap();
+    assert_eq!(files.len(), 1);
+    assert_eq!(files[0]["name"], "map.png");
+    // The notes' words are untouched.
+    assert_eq!(added["sheet"]["notes"]["raw"], "");
+}

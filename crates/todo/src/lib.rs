@@ -102,7 +102,7 @@ pub use schedule::{
 };
 pub use search::{SnippetSource, TaskHit, TaskSearchResults, search};
 pub use service::{complete_task, create_task, inbox, move_task, reopen_task};
-pub use sheet::{ARRIVES, Sheet, SheetContext, SheetFile, file_size_text, sheet};
+pub use sheet::{Sheet, SheetContext, SheetFile, arrives_text, file_size_text, sheet};
 pub use sheet_actions::{
     HoldScope, Outcome as SheetOutcome, SheetWrite, complete_steps, sheet_write,
 };

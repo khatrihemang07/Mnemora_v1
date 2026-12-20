@@ -70,6 +70,13 @@ class SheetFilesTest {
     }
 
     @Test
+    fun theNotesPaperclipSendsTheStagedFilesAtOnce() {
+        val action = SheetRequests.action(SheetAction.NotesFiles(listOf("""{"sha256":"ab"}""")))
+        assertEquals("notes_files", action.getString("type"))
+        assertEquals("ab", action.getJSONArray("add").getJSONObject(0).getString("sha256"))
+    }
+
+    @Test
     fun theImportRequestNamesThePickedCopy() {
         val request = JSONObject(SheetRequests.importFile("/cache/a.jpg"))
         assertEquals("import_file", request.getString("method"))

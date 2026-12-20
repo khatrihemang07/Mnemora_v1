@@ -189,6 +189,11 @@ pub enum SheetWrite {
         #[serde(default)]
         remove: Vec<String>,
     },
+    /// The notes' paperclip: files already imported, attached at once.
+    NotesFiles {
+        /// The staged files.
+        add: Vec<StagedFile>,
+    },
     /// One file's long-press Remove, on a Comment or on the notes: with Undo.
     FileRemove {
         /// Whose file it is: a Comment or the Task's notes.
@@ -602,6 +607,7 @@ pub fn sheet_write(
         } => {
             edit_comment_with(conn, &comment_id, &body, &add, &remove)?;
         }
+        SheetWrite::NotesFiles { add } => change_notes_files(conn, id, &add, &[])?,
         SheetWrite::FileRemove {
             owner,
             comment_id,

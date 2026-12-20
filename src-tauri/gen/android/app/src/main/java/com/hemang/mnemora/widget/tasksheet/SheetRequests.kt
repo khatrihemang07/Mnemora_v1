@@ -65,6 +65,9 @@ sealed interface SheetAction {
         val remove: List<String> = emptyList(),
     ) : SheetAction
 
+    /** The notes' paperclip: staged files (`import_file`'s `staged`, as JSON), attached at once. */
+    data class NotesFiles(val files: List<String>) : SheetAction
+
     /** One file's long-press Remove, with Undo. */
     data class FileRemove(val owner: FileOwner, val attachmentId: String, val name: String) : SheetAction
 
@@ -130,6 +133,7 @@ object SheetRequests {
                 .put("body", a.body)
                 .put("add", staged(a.add))
                 .put("remove", JSONArray(a.remove))
+            is SheetAction.NotesFiles -> of("notes_files").put("add", staged(a.files))
             is SheetAction.FileRemove -> of("file_remove")
                 .put("owner", if (a.owner is FileOwner.Notes) "notes" else "comment")
                 .put("comment_id", (a.owner as? FileOwner.OnComment)?.id ?: JSONObject.NULL)

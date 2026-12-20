@@ -40,6 +40,8 @@ class EditTaskView(
     private val left: () -> Unit,
     /** Stores the fields; `done(true)` once stored. */
     private val store: (EditFields, done: (Boolean) -> Unit) -> Unit,
+    /** The notes' paperclip: Photos · Camera · File, attached to the notes at once (no Save needed). */
+    private val attachToNotes: () -> Unit,
 ) {
     private val ui = layers.ui
     private val palette = ui.palette
@@ -193,6 +195,8 @@ class EditTaskView(
             setPadding(ui.dp(16), ui.dp(14), ui.dp(16), ui.dp(12))
             addView(SheetKit.icon(ui, R.drawable.qa_note, palette.muted), SheetKit.sized(ui, 20))
             addView(o.notes, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
+            val clip = SheetKit.iconButton(ui, R.drawable.qa_paperclip, palette.muted, ui.context.getString(R.string.widget_sheet_attach)) { attachToNotes() }
+            addView(clip, SheetKit.sized(ui, 44).apply { gravity = Gravity.BOTTOM })
             setOnClickListener { ui.showKeyboard(o.notes) }
         }
         o.view.addView(

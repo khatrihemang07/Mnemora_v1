@@ -95,6 +95,7 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions, Compose
                 main.sheet.toOpeningHeight()
             },
             store = ::store,
+            attachToNotes = ::attachToNotes,
         )
     }
 
@@ -504,6 +505,34 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions, Compose
             content.addView(row(R.drawable.qa_image, R.string.widget_sheet_photos, "photos"))
             content.addView(row(R.drawable.qa_camera, R.string.widget_sheet_camera, "camera"))
             content.addView(row(R.drawable.qa_file, R.string.widget_sheet_file, "any"))
+        }
+    }
+
+    /** The notes' paperclip: each picked file is stored, then all attach at once; a refusal is said. */
+    private fun attachToNotes() {
+        chooseFiles { picked ->
+            val staged = ArrayList<String>()
+            var waiting = 0
+            var asked = false
+            fun finish() {
+                if (asked && waiting == 0 && staged.isNotEmpty()) write(SheetAction.NotesFiles(staged))
+            }
+            picked.forEach { file ->
+                if (file.tooBig) return@forEach said(getString(R.string.widget_sheet_file_over_limit))
+                if (file.path.isEmpty()) return@forEach said(getString(R.string.widget_sheet_file_failed))
+                waiting++
+                importFile(file.path) { result ->
+                    waiting--
+                    when (result) {
+                        is SheetResult.Ok -> staged.add(result.value.staged)
+                        is SheetResult.Failed -> said(result.message ?: getString(R.string.widget_sheet_file_failed))
+                        else -> said(getString(R.string.widget_sheet_file_failed))
+                    }
+                    finish()
+                }
+            }
+            asked = true
+            finish()
         }
     }
 
