@@ -149,6 +149,10 @@ export function quickDays(today: string, weekStart: WeekStart): QuickDay[] {
   ];
 }
 
+/** The quick days without the one already picked, as the phone's quick rows do. */
+export const withoutPicked = (days: QuickDay[], picked: string | null): QuickDay[] =>
+  days.filter((q) => q.date !== picked);
+
 /** "Fri 23 Oct", with the year when it is not `today`'s year: a date named in a sentence or chip. */
 export function dayText(date: string, today: string): string {
   const [y, m, d] = parseYmd(date);

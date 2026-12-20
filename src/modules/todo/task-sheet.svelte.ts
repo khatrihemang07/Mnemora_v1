@@ -16,6 +16,8 @@ class TaskSheetState {
   readonly id = $derived(urlParam.get(PARAM));
   /** The open Task as the sheet last loaded it. */
   task = $state.raw<Task | null>(null);
+  /** Set by 💬 and C: the sheet puts the cursor in its Comment box once the Task has loaded, then clears it. */
+  wantsComment = $state(false);
   /** Whether opening pushed the entry that closing should step back over. */
   #pushed = false;
   /** When the last close began: Esc and the editor can both ask for one, and only the first counts. */
@@ -26,6 +28,12 @@ class TaskSheetState {
     if (this.id === id) return;
     if (this.id === null) this.#pushed = true;
     urlParam.set(PARAM, id, this.id !== null);
+  }
+
+  /** Opens a Task with the cursor going to its Comment box. */
+  openToComment(id: string): void {
+    this.wantsComment = true;
+    this.open(id);
   }
 
   /** Switches to another Task without adding a history entry. */
@@ -41,6 +49,7 @@ class TaskSheetState {
   close(): void {
     if (this.id === null || this.#justClosed()) return;
     this.#closedAt = Date.now();
+    this.wantsComment = false;
     if (this.#pushed) {
       this.#pushed = false;
       history.back();

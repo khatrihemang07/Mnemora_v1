@@ -45,7 +45,7 @@
   import { quickEditing } from './quick-edit.svelte';
   import { todoSearch } from './search.svelte';
   import {
-    dateTaskToday,
+    dateTaskSmart,
     deleteTaskWithUndo,
     setTaskPriority,
     tickTask,
@@ -266,8 +266,11 @@
       case 'when':
         taskRows.pickers(task.id)?.when();
         break;
-      case 'today':
-        void dateTaskToday(task).then(settle);
+      case 'day':
+        void dateTaskSmart(task).then(settle);
+        break;
+      case 'comment':
+        taskSheet.openToComment(task.id);
         break;
       case 'move-list':
         taskRows.pickers(task.id)?.moveToList();

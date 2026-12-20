@@ -443,6 +443,16 @@
   /** The phone's Comments sheet, and whether it opens with the cursor in the composer. */
   let commentsOpen = $state(false);
   let commentsFocus = $state(false);
+  let commentsSection = $state<ReturnType<typeof CommentsSection> | null>(null);
+
+  // 💬 / C: once the Task has loaded, the cursor goes to the Comment box (the phone's Comments sheet there).
+  $effect(() => {
+    if (!taskSheet.wantsComment || !stored) return;
+    taskSheet.wantsComment = false;
+    if (viewport.isPhone) openComments(true);
+    // A frame later, so the Dialog's own opening focus does not take it back.
+    else void tick().then(() => requestAnimationFrame(() => commentsSection?.focusComposer()));
+  });
   /** The title card has scrolled off the top: the compact bar shows. */
   let titleGone = $state(false);
   let titleSentinel = $state<HTMLElement | null>(null);
@@ -963,7 +973,7 @@
     {/if}
 
     <div class="flex flex-col gap-3.5 border-t border-line pt-2.5">
-      <CommentsSection taskId={id} />
+      <CommentsSection bind:this={commentsSection} taskId={id} />
       <HistorySection taskId={id} />
     </div>
 

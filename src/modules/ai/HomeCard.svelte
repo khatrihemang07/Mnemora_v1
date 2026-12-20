@@ -1,6 +1,6 @@
 <!--
   HomeCard: "Next" on Home, right after the greeting. Yesterday's Next as up to five items grouped by
-  kind; each opens its Entry or Task, × (desktop) or a swipe (phone) dismisses it with Undo, and
+  kind; each opens its Entry or Task, × dismisses it with Undo, and
   "Read yesterday's Reflection" opens the Reflection. Everything else is quiet small print under it:
   "Reflecting on yesterday…" while that Day is made (the previous Next stays), "Making your Reflections
   · 3 of 9" while any other is made and yesterday's Next is not there, or "Waiting for ‹Provider›

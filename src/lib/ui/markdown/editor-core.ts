@@ -25,6 +25,7 @@ import { enterAction } from './enter-keys';
 import { linkTemplate, makeLink, toggleBlock, toggleInline } from './format';
 import { listEnter, listIndent, markerBackspace } from './list-keys';
 import { htmlToMarkdown, isRichHtml } from './paste-html';
+import { caretMargins, type EdgeCover } from './scroll-margins';
 import { type EditorCommand, isPlainPasteShortcut, resolveEditorShortcut } from './shortcuts';
 import {
   applySlash,
@@ -70,6 +71,8 @@ export interface EditorOptions {
   slashValues: () => SlashValues;
   /** ⌘/Ctrl-click on a link. */
   onopenlink: (href: string) => void;
+  /** Chrome over the scroller's edges; read at scroll time. Present: the caret keeps about three lines of room. */
+  edgeCover?: () => EdgeCover;
 }
 
 export interface EditorController {
@@ -79,6 +82,8 @@ export interface EditorController {
   blur: () => void;
   /** Scrolls the boxes around the editor just far enough to show the caret. */
   revealCaret: () => void;
+  /** Whether the caret is on the document's last line. */
+  caretOnLastLine: () => boolean;
   run: (command: EditorCommand) => boolean;
   pickSlash: (id: string) => void;
   /** Turns spellcheck on or off in the open editor. */
@@ -374,6 +379,13 @@ export function createEditor(opts: EditorOptions): EditorController {
     markdownDecorations,
     ...(opts.checklist ? [checklistBoxes] : []),
     EditorView.lineWrapping,
+    ...(opts.edgeCover
+      ? [
+          EditorView.scrollMargins.of((v) =>
+            caretMargins(opts.edgeCover?.() ?? {}, v.defaultLineHeight),
+          ),
+        ]
+      : []),
     EditorView.contentAttributes.of(contentAttrs(opts)),
     placeholder(opts.placeholder),
     editorTheme,
@@ -415,6 +427,10 @@ export function createEditor(opts: EditorOptions): EditorController {
     blur: () => view.contentDOM.blur(),
     revealCaret: () =>
       view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.head) }),
+    caretOnLastLine: () => {
+      const { doc: d, selection } = view.state;
+      return d.lineAt(selection.main.head).number === d.lines;
+    },
     run: (command) => {
       view.focus();
       return run(view, command, true);

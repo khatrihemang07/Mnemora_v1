@@ -32,6 +32,7 @@
   import SkipForward from '~icons/lucide/skip-forward';
   import SquarePen from '~icons/lucide/square-pen';
   import Sun from '~icons/lucide/sun';
+  import Sunrise from '~icons/lucide/sunrise';
   import Trash2 from '~icons/lucide/trash-2';
   import type { SnippetSource, Span, Task, TodoList } from '../../lib/ipc/bindings';
   import IconButton from '../../lib/ui/IconButton.svelte';
@@ -44,6 +45,7 @@
   import CaptureBox from './CaptureBox.svelte';
   import { claimGesture } from '../../lib/pager-guard';
   import { todoClock } from './clock.svelte';
+  import { smartDay } from './smart-day';
   import { closedTime, isOverdue, nextText, taskRepeat, timePassed, WHEN_TONE_TEXT, whenLook } from './dates';
   import ListGlyph from './ListGlyph.svelte';
   import ListPicker from './ListPicker.svelte';
@@ -52,7 +54,7 @@
   import PriorityMenu from './PriorityMenu.svelte';
   import { todoPrefs } from './prefs.svelte';
   import {
-    dateTaskToday,
+    dateTaskSmart,
     deleteTaskWithUndo,
     moveTaskTo,
     setTaskPriority,
@@ -123,6 +125,7 @@
   const preview = $derived(notePreview(task.notes));
   const steps = $derived(checklistProgress(task.notes));
   const overdue = $derived(isOverdue(task, todoClock.today));
+  const smart = $derived(smartDay(task.due_date, todoClock.today));
   const late = $derived(timePassed(task, todoClock.today, todoClock.hm));
   const tone = $derived(
     isOpen && task.priority < 4 ? priorityTone(task.priority) : overdue ? 'overdue' : 'plain',
@@ -362,11 +365,19 @@
     {/if}
     {#if isOpen}
       <IconButton
-        icon={Sun}
-        label="Today"
+        icon={MessageSquare}
+        label="Comment"
+        shortcut="C"
+        size="sm"
+        onclick={() => taskSheet.openToComment(task.id)}
+        class={hover}
+      />
+      <IconButton
+        icon={smart.label === 'Today' ? Sun : Sunrise}
+        label={smart.label}
         shortcut="T"
         size="sm"
-        onclick={() => void dateTaskToday(task)}
+        onclick={() => void dateTaskSmart(task)}
         class={hover}
       />
       <IconButton

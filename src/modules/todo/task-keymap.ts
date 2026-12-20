@@ -40,7 +40,10 @@ export type KeyAction =
   | { type: 'open' }
   | { type: 'quick-edit' }
   | { type: 'when' }
-  | { type: 'today' }
+  /** T: the Task's smart day (Today, or Tomorrow when it is due today). */
+  | { type: 'day' }
+  /** C: opens the Task sheet with the cursor in the Comment box. */
+  | { type: 'comment' }
   | { type: 'move-list' }
   | { type: 'priority'; value: number }
   | { type: 'reorder'; dir: -1 | 1 }
@@ -175,7 +178,9 @@ export function reduceKey(
     case 'd':
       return taskKey(scene, { type: 'when' }, true);
     case 't':
-      return taskKey(scene, { type: 'today' }, true);
+      return taskKey(scene, { type: 'day' }, true);
+    case 'c':
+      return taskKey(scene, { type: 'comment' });
     case 'm':
       return taskKey(scene, { type: 'move-list' });
     default:

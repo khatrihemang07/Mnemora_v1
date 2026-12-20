@@ -40,7 +40,8 @@ describe('keys on a focused Task', () => {
     ['e', { type: 'quick-edit' }],
     ['E', { type: 'quick-edit' }],
     ['d', { type: 'when' }],
-    ['t', { type: 'today' }],
+    ['t', { type: 'day' }],
+    ['c', { type: 'comment' }],
     ['m', { type: 'move-list' }],
     ['1', { type: 'priority', value: 1 }],
     ['2', { type: 'priority', value: 2 }],
@@ -191,10 +192,10 @@ describe('G chords', () => {
 
   it('times out, and any other key ends it', () => {
     const g = press('g', IDLE_KEYS, 0);
-    expect(press('t', g.state, CHORD_MS + 1).action).toEqual({ type: 'today' });
+    expect(press('t', g.state, CHORD_MS + 1).action).toEqual({ type: 'day' });
     const other = press('x', g.state, 10);
     expect(other.state).toEqual(IDLE_KEYS);
-    expect(press('t', other.state, 20).action).toEqual({ type: 'today' });
+    expect(press('t', other.state, 20).action).toEqual({ type: 'day' });
   });
 
   it('G then Y is the shell’s chord for Activity: Todo lets the Y through, unhandled', () => {

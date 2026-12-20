@@ -241,6 +241,7 @@
     {spellcheck}
     {slashValues}
     maxHeight="12rem"
+    edgeCover={{}}
     bare
     class="min-h-8 flex-1 px-1 py-1"
   />
