@@ -142,6 +142,18 @@ textarea,
   box-shadow: none;
 }
 
+/* A touch screen has no Tab key: a text field keeps no halo there, since the browser matches
+   :focus-visible on every focused text field, even after a tap or a programmatic .focus(). The
+   field's frame (or its own border) shows focus instead. */
+@media (pointer: coarse) {
+  input:focus-visible,
+  textarea:focus-visible,
+  [contenteditable="true"]:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+}
+
 /* N11-A: thin scrollbars that appear on hover. */
 * {
   scrollbar-width: thin;

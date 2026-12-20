@@ -180,6 +180,7 @@
           maxlength={5000}
           multiline
           enterBreaks
+          data-bare
           maxHeight={MAX_COMPOSER_PX}
           onfocus={() => (focused = true)}
           onblur={() => (focused = false)}

@@ -20,7 +20,7 @@ The recorded UI decisions, so the whole app stays consistent. Visual reference: 
 
 | Detail | Pick | Value |
 |---|---|---|
-| N1 Focus | B | Soft glow halo: 1.5px accent outline + 4px `--ring`, keyboard focus only |
+| N1 Focus | B | Soft glow halo: 1.5px accent outline + 4px `--ring`, keyboard focus only. Browsers match `:focus-visible` on every focused text field, even after a tap or a programmatic `.focus()`, so on a touch screen (`@media (pointer: coarse)`) `input`, `textarea` and `contenteditable` draw no halo at all. A field inside a frame that shows focus itself (the Comment composer: `focus-within` ring on the rounded box) is `data-bare`, so desktop never shows a square ring inside a rounded frame either |
 | N2 Hover | A | Neutral tint (`--hover`) |
 | N3 Press | A | `scale(0.96)` |
 | N4 Cards | A | 1px hairline border (`--line`) |
