@@ -7,6 +7,8 @@
 /** The parts of a key event the rule reads. */
 export interface ModuleKeyEvent {
   code: string;
+  /** Read only when `code` is empty, as Android's WebView leaves it for some keyboards. */
+  key?: string;
   metaKey: boolean;
   ctrlKey: boolean;
   altKey: boolean;
@@ -30,7 +32,9 @@ export const codeFor = (key: string): string => CODES[key] ?? `Key${key.toUpperC
 
 /** Whether `e` is exactly this claim's chord: its key with its modifier alone, not held down, not IME. */
 export function moduleKeyMatches(e: ModuleKeyEvent, claim: ModuleKeyClaim, mac: boolean): boolean {
-  if (e.repeat || e.isComposing || e.code !== codeFor(claim.key) || e.shiftKey) return false;
+  // No `code` (Android WebView): the character is safe to use there, as Alt does not change it.
+  const same = e.code ? e.code === codeFor(claim.key) : e.key?.toLowerCase() === claim.key;
+  if (e.repeat || e.isComposing || !same || e.shiftKey) return false;
   if (claim.mod === 'primary') {
     return (mac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey) && !e.altKey;
   }

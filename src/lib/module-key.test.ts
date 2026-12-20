@@ -30,6 +30,12 @@ describe('moduleKeyMatches, an Alt claim', () => {
       false,
     );
   });
+  it('falls back to the character when the platform leaves `code` empty (Android WebView)', () => {
+    expect(moduleKeyMatches(ev('', { key: 'h', altKey: true }), claim, false)).toBe(true);
+    expect(moduleKeyMatches(ev('', { key: 'H', altKey: true }), claim, false)).toBe(true);
+    expect(moduleKeyMatches(ev('', { key: 'j', altKey: true }), claim, false)).toBe(false);
+    expect(moduleKeyMatches(ev('', { altKey: true }), claim, false)).toBe(false);
+  });
 });
 
 describe('moduleKeyMatches, a primary-modifier claim', () => {
