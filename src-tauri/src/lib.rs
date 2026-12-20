@@ -523,6 +523,17 @@ fn modules() -> Vec<Box<dyn Module>> {
 
 /// Tells the screens of the Module whose data another device changed that what they show is stale.
 fn announce_remote_change<R: tauri::Runtime>(handle: &tauri::AppHandle<R>, module: &str) {
+    // A file arrived on its own (ADR 0030): no record changed, but every Comment, Entry and Task
+    // note that shows it re-reads its Attachments, so its cloud badge clears.
+    if module == mnemora_attachments::MODULE_ID {
+        if let Err(e) = TodoChangedEvent
+            .emit(handle)
+            .and_then(|()| JournalChangedEvent.emit(handle))
+        {
+            tracing::warn!(target: "sync", error = %e, "could not emit the change event");
+        }
+        return;
+    }
     // Whatever the Module, the change log gained rows from another device.
     if let Err(e) = ActivityChangedEvent.emit(handle) {
         tracing::warn!(error = %e, "could not emit the Activity event");

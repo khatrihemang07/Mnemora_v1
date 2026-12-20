@@ -22,6 +22,8 @@ use crate::thumb;
 
 /// Longest file name kept, in characters.
 const MAX_NAME_CHARS: usize = 200;
+/// The folder (under the attachments folder) holding files that are part way here.
+pub const INCOMING: &str = "incoming";
 /// What an import reads at a time.
 const CHUNK: usize = 64 * 1024;
 
@@ -260,6 +262,68 @@ impl Store {
             ));
         }
         self.import_bytes("", None, bytes).map(|_| ())
+    }
+
+    /// Takes a file that arrived from another device in pieces and was kept at `part`: its
+    /// bytes are hashed from disk (never held whole), and only a file that is what `sha` says is
+    /// moved into place, with its thumbnail made. On any failure `part` is removed, so the next
+    /// session fetches the file again.
+    pub fn adopt_part(&self, sha: &str, part: &Path) -> Result<(), AttachmentError> {
+        let result = self.adopt_part_inner(sha, part);
+        if result.is_err() {
+            let _ = std::fs::remove_file(part);
+        }
+        result
+    }
+
+    fn adopt_part_inner(&self, sha: &str, part: &Path) -> Result<(), AttachmentError> {
+        const BAD: AttachmentError = AttachmentError::Validation("That file did not arrive intact");
+        let dest = self
+            .blob_path(sha)
+            .ok_or(AttachmentError::Validation("Not a file"))?;
+        let mut file = std::fs::File::open(part)?;
+        let mut hash = Context::new(&SHA256);
+        let mut buf = vec![0_u8; CHUNK];
+        let mut head = Vec::with_capacity(SNIFF_BYTES);
+        let mut size = 0_u64;
+        loop {
+            let n = file.read(&mut buf)?;
+            if n == 0 {
+                break;
+            }
+            size += n as u64;
+            if size > MAX_FILE_BYTES {
+                return Err(BAD);
+            }
+            if head.len() < SNIFF_BYTES {
+                head.extend_from_slice(&buf[..(SNIFF_BYTES - head.len()).min(n)]);
+            }
+            hash.update(&buf[..n]);
+        }
+        if size == 0 || hex(hash.finish().as_ref()) != sha {
+            return Err(BAD);
+        }
+        if dest.is_file() {
+            let _ = std::fs::remove_file(part);
+            touch(&dest);
+        } else {
+            if let Some(parent) = dest.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            std::fs::rename(part, &dest)?;
+        }
+        let mime = mime::detect(&head, "", None);
+        self.look(sha, &dest, &mime);
+        Ok(())
+    }
+
+    /// Where a file or thumbnail that is arriving in pieces is kept until it is whole.
+    pub fn incoming_path(&self, sha: &str, thumb: bool) -> Option<PathBuf> {
+        paths::is_sha256_hex(sha).then(|| {
+            self.dir
+                .join(INCOMING)
+                .join(format!("{sha}.{}", if thumb { "thumb" } else { "file" }))
+        })
     }
 
     /// Takes a thumbnail that arrived from another device: it must be a small JPEG that decodes.

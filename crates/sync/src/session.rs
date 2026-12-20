@@ -18,6 +18,7 @@ use mnemora_core::syncable::SyncEvent;
 use rusqlite::Connection;
 
 use crate::apply::apply_batch;
+use crate::blobs::Blobs;
 use crate::error::SyncError;
 use crate::peers;
 use crate::registry::Registry;
@@ -44,6 +45,13 @@ pub struct SessionStats {
     pub logged: bool,
 }
 
+/// Whether each device can move files after the records.
+#[derive(Debug, Default)]
+struct FileCapability {
+    here: bool,
+    there: bool,
+}
+
 #[derive(Debug, PartialEq, Eq)]
 enum Outbound {
     /// Waiting for the other device's Hello.
@@ -61,6 +69,8 @@ pub struct Session {
     registry: Registry,
     bus: EventBus,
     peer: Option<(String, Vector)>,
+    /// This device keeps files it can move (told in its Hello), and the peer said it can too.
+    blobs: FileCapability,
     cursor: Cursor,
     outbound: Outbound,
     inbound_done: bool,
@@ -88,6 +98,7 @@ impl Session {
             registry,
             bus,
             peer: None,
+            blobs: FileCapability::default(),
             cursor: Cursor::default(),
             outbound: Outbound::Idle,
             inbound_done: false,
@@ -112,11 +123,24 @@ impl Session {
     }
 
     /// The message that opens the exchange.
-    pub fn hello(&self, conn: &Connection) -> Result<Message, SyncError> {
+    pub fn hello(&mut self, conn: &Connection) -> Result<Message, SyncError> {
+        self.blobs.here = self.registry.blobs(conn).is_some();
         Ok(Message::Hello {
             device: self.me.clone(),
             vector: vector::all(conn, &self.registry, &self.me)?,
+            blobs: self.blobs.here,
         })
+    }
+
+    /// Both devices can move files after the records (ADR 0030). Known once the peer has said
+    /// Hello.
+    pub fn blobs_negotiated(&self) -> bool {
+        self.blobs.here && self.blobs.there
+    }
+
+    /// The file exchange that follows this session's records.
+    pub fn blobs(&self) -> Blobs {
+        Blobs::new(self.registry.clone(), self.bus.clone())
     }
 
     /// The device id of the other side, once it has said Hello.
@@ -205,7 +229,11 @@ impl Session {
 
     fn step(&mut self, conn: &Connection, message: Message) -> Result<Vec<Message>, SyncError> {
         match message {
-            Message::Hello { device, vector } => {
+            Message::Hello {
+                device,
+                vector,
+                blobs,
+            } => {
                 if self.peer.is_some() || self.outbound != Outbound::Idle {
                     return Err(SyncError::Protocol("a second Hello".into()));
                 }
@@ -216,6 +244,7 @@ impl Session {
                 }
                 self.out_total = pending(conn, &self.registry, &self.me, &vector)?;
                 self.peer = Some((device, vector));
+                self.blobs.there = blobs;
                 Ok(vec![self.next_outbound(conn)?])
             }
             Message::Batch {
@@ -256,6 +285,12 @@ impl Session {
                 self.inbound_done = last;
                 Ok(vec![Message::Ack])
             }
+            Message::BlobWant { .. }
+            | Message::BlobData { .. }
+            | Message::BlobAck { .. }
+            | Message::BlobDone => Err(SyncError::Protocol(
+                "a file message reached the record session".into(),
+            )),
             Message::Ack => match self.outbound {
                 Outbound::AwaitingAck { last: true } => {
                     self.acked += self.in_flight;
@@ -398,9 +433,11 @@ impl Session {
     }
 }
 
-/// A [`Session`] joined to a [`Transport`]: poll it until it is done.
+/// A [`Session`] joined to a [`Transport`]: poll it until it is done. When the records are done
+/// both ways, the file exchange of ADR 0030 follows on the same line.
 pub struct Endpoint<T: Transport> {
     session: Session,
+    blobs: Blobs,
     transport: T,
     opened: bool,
 }
@@ -408,11 +445,20 @@ pub struct Endpoint<T: Transport> {
 impl<T: Transport> Endpoint<T> {
     /// Joins `session` to `transport`.
     pub fn new(session: Session, transport: T) -> Self {
+        let blobs = session.blobs();
         Self {
             session,
+            blobs,
             transport,
             opened: false,
         }
+    }
+
+    /// Sends files in chunks of `bytes` (tests make them small).
+    #[must_use]
+    pub fn with_blob_chunk(mut self, bytes: usize) -> Self {
+        self.blobs = self.blobs.with_chunk(bytes);
+        self
     }
 
     /// Does whatever can be done now: opens the exchange, or takes one received message and
@@ -420,6 +466,7 @@ impl<T: Transport> Endpoint<T> {
     pub fn poll(&mut self, conn: &Connection) -> Result<bool, SyncError> {
         if !self.opened {
             self.opened = true;
+            self.blobs.round_started();
             let hello = self.session.hello(conn)?;
             self.transport.send(hello)?;
             return Ok(true);
@@ -427,20 +474,43 @@ impl<T: Transport> Endpoint<T> {
         let Some(message) = self.transport.try_recv()? else {
             return Ok(false);
         };
+        if message.is_blob() {
+            for reply in self.blobs.handle(conn, message)? {
+                self.transport.send(reply)?;
+            }
+            return Ok(true);
+        }
+        let was_done = self.session.is_done();
         for reply in self.session.handle(conn, message)? {
             self.transport.send(reply)?;
+        }
+        if !was_done && self.session.is_done() {
+            let enabled = self.session.blobs_negotiated();
+            for reply in self.blobs.round_finished(conn, enabled)? {
+                self.transport.send(reply)?;
+            }
         }
         Ok(true)
     }
 
-    /// The session finished.
+    /// The records were all sent, acknowledged and received.
     pub fn is_done(&self) -> bool {
         self.session.is_done()
+    }
+
+    /// The records and the files are all moved.
+    pub fn is_complete(&self) -> bool {
+        self.session.is_done() && self.blobs.is_done()
     }
 
     /// The session, for its stats.
     pub fn session(&self) -> &Session {
         &self.session
+    }
+
+    /// What the file exchange moved.
+    pub fn blob_stats(&self) -> &crate::blobs::BlobStats {
+        self.blobs.stats()
     }
 }
 
@@ -452,7 +522,7 @@ pub fn pump<A: Transport, B: Transport>(
 ) -> Result<(), SyncError> {
     let (ea, ca) = a;
     let (eb, cb) = b;
-    while !(ea.is_done() && eb.is_done()) {
+    while !(ea.is_complete() && eb.is_complete()) {
         let moved_a = ea.poll(ca)?;
         let moved_b = eb.poll(cb)?;
         if !moved_a && !moved_b {

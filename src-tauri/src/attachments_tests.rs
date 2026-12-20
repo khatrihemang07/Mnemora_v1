@@ -2,6 +2,9 @@
 //! attached to Comments, Entries and Task notes in one transaction, deleted and brought back with
 //! their owners, read by search, the AI and Activity, backed up, and synced.
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
+
 use serde_json::{Value, json};
 
 use crate::ai_tools_tests::{seed_entry, seed_task, tool_results};
@@ -573,7 +576,7 @@ fn a_comment_with_files_reaches_the_other_device_as_records_and_its_file_is_want
     let task = seed_task(a, "Shared", None);
     let made = comment_with(a, &task, "", &[import(a, "plan.txt", "the plan")]).unwrap();
     cluster.sync_all();
-    // Rows and the Comment (with no text) arrived; the file did not.
+    // The rows and the Comment (with no text) arrived, and the file after them.
     let comments: Vec<Value> = b
         .invoke("todo_comments", json!({ "taskId": task }))
         .unwrap();
@@ -585,20 +588,32 @@ fn a_comment_with_files_reaches_the_other_device_as_records_and_its_file_is_want
             theirs[0]["name"].as_str(),
             theirs[0]["file_present"].as_bool()
         ),
-        (Some("plan.txt"), Some(false))
+        (Some("plan.txt"), Some(true))
     );
-    let wanted = b.with_db(|c| {
-        let store = mnemora_attachments::Store::beside(c).unwrap();
-        mnemora_attachments::wanted(c, &store).unwrap()
-    });
-    assert_eq!(wanted, [theirs[0]["sha256"].as_str().unwrap()]);
-    // The file arrives (what the file channel will do) and the cloud badge goes.
-    b.with_db(|c| {
-        mnemora_attachments::Store::beside(c)
+    let sha = theirs[0]["sha256"].as_str().unwrap().to_owned();
+    let store_of =
+        |c: &mnemora_core::db::Connection| mnemora_attachments::Store::beside(c).unwrap();
+    assert_eq!(
+        b.with_db(|c| std::fs::read(store_of(c).blob_path(&sha).unwrap()).unwrap()),
+        b"the plan"
+    );
+    assert!(b.with_db(|c| {
+        mnemora_attachments::wanted(c, &store_of(c))
             .unwrap()
-            .adopt(theirs[0]["sha256"].as_str().unwrap(), b"the plan")
-            .unwrap();
-    });
+            .is_empty()
+    }));
+
+    // A file that goes missing is wanted again, and the next sync brings it (the cloud badge).
+    b.with_db(|c| store_of(c).remove(&sha).unwrap());
+    assert_eq!(
+        files_of(b, "comment", &made["id"])[0]["file_present"],
+        false
+    );
+    assert_eq!(
+        b.with_db(|c| mnemora_attachments::wanted(c, &store_of(c)).unwrap()),
+        [sha.as_str()]
+    );
+    cluster.sync_all();
     assert_eq!(files_of(b, "comment", &made["id"])[0]["file_present"], true);
 
     // A removal and a delete on one device reach the other.
@@ -658,4 +673,124 @@ fn files_removed_on_one_device_and_reordered_on_another_agree_on_both_and_an_own
     for d in [a, b] {
         assert_eq!(names_of(d, "comment", &made["id"]), ["three", "two"]);
     }
+}
+
+fn incoming_len(app: &TestApp, sha: &str) -> Option<u64> {
+    app.with_db(|c| {
+        let store = mnemora_attachments::Store::beside(c).unwrap();
+        let part = store.incoming_path(sha, false).unwrap();
+        std::fs::metadata(part).ok().map(|m| m.len())
+    })
+}
+
+#[test]
+fn an_image_arrives_as_a_thumbnail_and_then_the_file_and_the_screens_are_told() {
+    let cluster = Cluster::new(2);
+    let (a, b) = (&cluster[0], &cluster[1]);
+    let task = seed_task(a, "Shared", None);
+    let staged: Value = a
+        .invoke(
+            "attachment_import_bytes",
+            json!({ "name": "shot.png", "mime": null, "bytes": json!(png()) }),
+        )
+        .unwrap();
+    let made = comment_with(a, &task, "", &[staged]).unwrap();
+    cluster.blob_chunk(16);
+    cluster.sync_all();
+    let theirs = files_of(b, "comment", &made["id"]);
+    assert_eq!(theirs[0]["thumb_present"], true);
+    assert_eq!(theirs[0]["file_present"], true);
+
+    // Lose both on B: only files move now (the records are in step), and the screens are told.
+    let sha = theirs[0]["sha256"].as_str().unwrap().to_owned();
+    b.with_db(|c| {
+        mnemora_attachments::Store::beside(c)
+            .unwrap()
+            .remove(&sha)
+            .unwrap();
+    });
+    let told = Arc::new(AtomicU32::new(0));
+    let counter = Arc::clone(&told);
+    tauri_specta::Event::listen(
+        &b.handle(),
+        move |_: tauri_specta::TypedEvent<crate::TodoChangedEvent>| {
+            counter.fetch_add(1, Ordering::SeqCst);
+        },
+    );
+    cluster.sync_all();
+    let theirs = files_of(b, "comment", &made["id"]);
+    assert_eq!(
+        (
+            theirs[0]["thumb_present"].as_bool(),
+            theirs[0]["file_present"].as_bool()
+        ),
+        (Some(true), Some(true))
+    );
+    assert!(
+        told.load(Ordering::SeqCst) > 0,
+        "the Todo screens re-read, so the cloud badge clears"
+    );
+}
+
+#[test]
+fn a_transfer_cut_part_way_continues_next_session_and_finishes_with_no_part_left() {
+    let text = "0123456789".repeat(10);
+    // Find a cut that leaves part of the file behind: it depends on the messages before it.
+    for cut in 6..80 {
+        let cluster = Cluster::new(2);
+        cluster.blob_chunk(10);
+        let (a, b) = (&cluster[0], &cluster[1]);
+        let task = seed_task(a, "Shared", None);
+        let staged = import(a, "long.txt", &text);
+        let sha = staged["sha256"].as_str().unwrap().to_owned();
+        comment_with(a, &task, "", &[staged]).unwrap();
+        if cluster.try_sync(0, 1, Some(cut)).is_ok() {
+            continue;
+        }
+        let Some(kept) = incoming_len(b, &sha).filter(|n| *n > 0) else {
+            continue;
+        };
+        assert!(kept < 100, "only part of it is kept: {kept}");
+
+        cluster.sync_all();
+
+        let store_has = |app: &TestApp| {
+            app.with_db(|c| mnemora_attachments::Store::beside(c).unwrap().has(&sha))
+        };
+        assert!(store_has(b), "the next session finished the file");
+        assert_eq!(incoming_len(b, &sha), None, "and the part is gone");
+        return;
+    }
+    panic!("no cut left a part behind");
+}
+
+#[test]
+fn a_file_that_is_not_what_its_hash_says_is_refused_and_arrives_whole_once_the_sender_is_right() {
+    let cluster = Cluster::new(2);
+    let (a, b) = (&cluster[0], &cluster[1]);
+    let task = seed_task(a, "Shared", None);
+    let staged = import(a, "plan.txt", "the plan");
+    let sha = staged["sha256"].as_str().unwrap().to_owned();
+    let made = comment_with(a, &task, "", &[staged]).unwrap();
+    // A's copy rots on disk: same length, other bytes.
+    let path = a.with_db(|c| {
+        mnemora_attachments::Store::beside(c)
+            .unwrap()
+            .blob_path(&sha)
+            .unwrap()
+    });
+    std::fs::write(&path, b"the plaN").unwrap();
+
+    cluster.sync_all();
+
+    assert_eq!(
+        files_of(b, "comment", &made["id"])[0]["file_present"],
+        false
+    );
+    assert_eq!(incoming_len(b, &sha), None, "nothing wrong is kept");
+    std::fs::write(&path, b"the plan").unwrap();
+
+    cluster.sync_all();
+
+    assert_eq!(files_of(b, "comment", &made["id"])[0]["file_present"], true);
 }

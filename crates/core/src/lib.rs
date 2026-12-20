@@ -7,6 +7,7 @@
 pub mod activity;
 pub mod attach;
 pub mod batch;
+pub mod blobs;
 pub mod changelog;
 pub mod db;
 pub mod device;

@@ -336,6 +336,8 @@ impl TestApp {
 /// the same millisecond are ordered by the clock's counter, then by device id.
 pub struct Cluster {
     devices: Vec<TestApp>,
+    /// Bytes of a file in one chunk, when a test wants them small.
+    blob_chunk: std::cell::Cell<Option<usize>>,
 }
 
 impl Cluster {
@@ -348,7 +350,10 @@ impl Cluster {
         for d in &devices {
             d.clock().freeze(Self::START);
         }
-        Self { devices }
+        Self {
+            devices,
+            blob_chunk: std::cell::Cell::default(),
+        }
     }
 
     /// A cluster of devices built by the caller (some with Sync off, for instance). Their clocks
@@ -357,7 +362,10 @@ impl Cluster {
         for d in &devices {
             d.clock().freeze(Self::START);
         }
-        Self { devices }
+        Self {
+            devices,
+            blob_chunk: std::cell::Cell::default(),
+        }
     }
 
     /// Runs one exchange between devices `a` and `b`, each end over its own database. The line
@@ -393,8 +401,17 @@ impl Cluster {
             link.cut_after(n);
         }
         let (mut ea, mut eb) = (Endpoint::new(session_a, ta), Endpoint::new(session_b, tb));
+        if let Some(bytes) = self.blob_chunk.get() {
+            ea = ea.with_blob_chunk(bytes);
+            eb = eb.with_blob_chunk(bytes);
+        }
         let done = pump((&mut ea, &db_a), (&mut eb, &db_b));
         done.map(|()| (ea.session().stats().clone(), eb.session().stats().clone()))
+    }
+
+    /// Makes files travel in chunks of `bytes` (so a small test file takes several).
+    pub fn blob_chunk(&self, bytes: usize) {
+        self.blob_chunk.set(Some(bytes));
     }
 
     /// Runs one exchange between `a` and `b`; panics if it fails.

@@ -9,12 +9,14 @@ use mnemora_core::error::AppResult;
 use mnemora_core::paths::staging_dir;
 use rusqlite::Connection;
 
-use crate::store::Store;
+use crate::store::{INCOMING, Store};
 
 /// How long a file is kept after nothing live refers to it: 30 days.
 pub const GRACE_MS: i64 = 30 * 24 * 60 * 60 * 1000;
 /// How long a half-written import is kept: a day.
 const PARTIAL_MS: i64 = 24 * 60 * 60 * 1000;
+/// How long a file that arrived only in part is kept for the next session to finish: a week.
+const INCOMING_MS: i64 = 7 * PARTIAL_MS;
 
 /// What a clean-up did.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -83,19 +85,25 @@ fn millis(time: SystemTime) -> Option<i64> {
 
 /// Removes imports a crash left half written.
 fn clear_partial(store: &Store, now_ms: i64) -> usize {
-    let Ok(entries) = std::fs::read_dir(staging_dir(store.dir())) else {
-        return 0;
-    };
     let mut removed = 0;
-    for entry in entries.filter_map(Result::ok) {
-        let old = entry
-            .metadata()
-            .and_then(|m| m.modified())
-            .ok()
-            .and_then(millis)
-            .is_some_and(|at| now_ms - at > PARTIAL_MS);
-        if old && std::fs::remove_file(entry.path()).is_ok() {
-            removed += 1;
+    // A file part way here waits for the next session, which may be days away.
+    for (folder, keep_ms) in [
+        (staging_dir(store.dir()), PARTIAL_MS),
+        (store.dir().join(INCOMING), INCOMING_MS),
+    ] {
+        let Ok(entries) = std::fs::read_dir(folder) else {
+            continue;
+        };
+        for entry in entries.filter_map(Result::ok) {
+            let old = entry
+                .metadata()
+                .and_then(|m| m.modified())
+                .ok()
+                .and_then(millis)
+                .is_some_and(|at| now_ms - at > keep_ms);
+            if old && std::fs::remove_file(entry.path()).is_ok() {
+                removed += 1;
+            }
         }
     }
     removed

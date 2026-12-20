@@ -11,6 +11,7 @@
 
 mod activity;
 mod availability;
+mod blobs;
 mod error;
 pub mod gc;
 mod hooks;
@@ -27,6 +28,7 @@ mod thumb;
 mod undo;
 
 use mnemora_core::activity::{Lender, Reverter};
+use mnemora_core::blobs::BlobStore;
 use mnemora_core::db::migrate::MigrationReport;
 use mnemora_core::device::DeviceStore;
 use mnemora_core::error::AppResult;
@@ -86,6 +88,10 @@ impl Module for AttachmentsModule {
                 AttachmentError::Validation("Attachments does not sync that kind of record").into(),
             ),
         }
+    }
+
+    fn blobs(&self, conn: &Connection) -> Option<Box<dyn BlobStore>> {
+        Store::beside(conn).map(|store| Box::new(blobs::FileBlobs(store)) as Box<dyn BlobStore>)
     }
 
     fn activity_lender(&self) -> Option<Box<dyn Lender>> {

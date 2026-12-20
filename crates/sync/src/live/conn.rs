@@ -15,6 +15,7 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 use super::shared::Shared;
 use super::status::Progress;
 use super::{Host, blocking};
+use crate::blobs::Blobs;
 use crate::error::SyncError;
 use crate::net::NetTransport;
 use crate::peer_state;
@@ -65,6 +66,8 @@ pub(super) struct Conn {
     pub keep_open: bool,
     /// This connection already took the first-merge backup (or none was due).
     pub backed_up: bool,
+    /// The file exchange that follows each round of records; made when the connection runs.
+    pub blobs: Option<Blobs>,
 }
 
 impl Conn {
@@ -78,7 +81,39 @@ impl Conn {
         Session::new(self.shared.me.clone(), host.registry(), host.bus()).named(&host.device_name())
     }
 
+    /// Runs `f` on the file exchange, on a blocking thread (it reads and writes files), and sends
+    /// what it answers.
+    async fn blobs_do(
+        &mut self,
+        f: impl FnOnce(&mut Blobs, &rusqlite::Connection) -> Result<Vec<Message>, SyncError>
+        + Send
+        + 'static,
+    ) -> Result<(), SyncError> {
+        let Some(mut blobs) = self.blobs.take() else {
+            return Ok(());
+        };
+        let (blobs, replies) = blocking(self.host(), move |conn| {
+            let replies = f(&mut blobs, conn)?;
+            Ok((blobs, replies))
+        })
+        .await?;
+        self.blobs = Some(blobs);
+        for reply in replies {
+            self.transport.send(reply)?;
+        }
+        Ok(())
+    }
+
+    /// No file exchange is under way: nothing to move, or it is finished.
+    fn blobs_idle(&self) -> bool {
+        self.blobs.as_ref().is_none_or(Blobs::is_done)
+    }
+
     async fn start_round(&mut self) -> Result<Session, SyncError> {
+        // Records first: no file chunk is sent while a round runs.
+        if let Some(blobs) = self.blobs.as_mut() {
+            blobs.round_started();
+        }
         // A device forgotten while this connection was open gets nothing more from it.
         let peer = self.peer.clone();
         let paired = blocking(self.host(), move |conn| {
@@ -90,6 +125,7 @@ impl Conn {
         }
         let session = self.new_session();
         let (session, hello) = blocking(self.host(), move |conn| {
+            let mut session = session;
             let hello = session.hello(conn)?;
             Ok((session, hello))
         })
@@ -144,7 +180,11 @@ impl Conn {
             self.transport.send(reply)?;
         }
         if session.is_done() {
+            let negotiated = session.blobs_negotiated();
             self.finish(session.stats().clone()).await?;
+            // The records are all here and gone: now, and only now, the files.
+            self.blobs_do(move |blobs, conn| blobs.round_finished(conn, negotiated))
+                .await?;
             return Ok(None);
         }
         let (done, total) = session.progress();
@@ -180,6 +220,7 @@ impl Conn {
 /// Runs the connection until it ends. `Ok` means it was closed on purpose; an error means the
 /// line was lost or the other device sent something unusable.
 pub(super) async fn run(mut conn: Conn) -> Result<(), SyncError> {
+    conn.blobs = Some(Blobs::new(conn.host().registry(), conn.host().bus()));
     let mut round = Some(conn.start_round().await?);
     let mut again = false;
     // A farewell asked for: waiting for the next session to start, and the session it started.
@@ -189,15 +230,22 @@ pub(super) async fn run(mut conn: Conn) -> Result<(), SyncError> {
         tokio::select! {
             message = conn.transport.recv() => {
                 let message = message?;
-                let session = match round.take() {
-                    Some(session) => session,
-                    // Idle and spoken to: answer with our own Hello, then deal with theirs.
-                    None if matches!(message, Message::Hello { .. }) => conn.start_round().await?,
-                    None => {
-                        return Err(SyncError::Protocol("a message out of turn".into()));
-                    }
-                };
-                round = conn.feed(session, message).await?;
+                if message.is_blob() {
+                    // The file exchange has its own state; a record round does not see it.
+                    conn.blobs_do(move |blobs, c| blobs.handle(c, message)).await?;
+                } else {
+                    let session = match round.take() {
+                        Some(session) => session,
+                        // Idle and spoken to: answer with our own Hello, then deal with theirs.
+                        None if matches!(message, Message::Hello { .. }) => {
+                            conn.start_round().await?
+                        }
+                        None => {
+                            return Err(SyncError::Protocol("a message out of turn".into()));
+                        }
+                    };
+                    round = conn.feed(session, message).await?;
+                }
             }
             cmd = conn.cmds.recv() => match cmd {
                 Some(ConnCmd::Round) => again = true,
@@ -210,12 +258,19 @@ pub(super) async fn run(mut conn: Conn) -> Result<(), SyncError> {
             () = tokio::time::sleep(SILENCE), if round.is_some() => {
                 return Err(SyncError::Disconnected);
             }
+            // The other device went quiet in the middle of the files: give them up for now (what
+            // arrived is kept); the connection itself is judged by the records.
+            () = tokio::time::sleep(SILENCE), if round.is_none() && !conn.blobs_idle() => {
+                if let Some(blobs) = conn.blobs.as_mut() {
+                    blobs.abandon();
+                }
+            }
         }
         if round.is_none() {
             if let Some(tx) = farewell_round.take() {
                 let _ = tx.send(());
             }
-            if !conn.keep_open && farewell.is_none() {
+            if !conn.keep_open && farewell.is_none() && conn.blobs_idle() {
                 return Ok(());
             }
             if again {
