@@ -23,9 +23,6 @@ use crate::session::{Session, SessionStats};
 use crate::transport::Transport;
 use crate::wire::Message;
 
-/// A session that hears nothing for this long is given up on (the connection is closed).
-const SILENCE: Duration = Duration::from_secs(60);
-
 /// What the supervisor can ask of a connection.
 #[derive(Debug)]
 pub(super) enum ConnCmd {
@@ -68,6 +65,9 @@ pub(super) struct Conn {
     pub backed_up: bool,
     /// The file exchange that follows each round of records; made when the connection runs.
     pub blobs: Option<Blobs>,
+    /// A session or file exchange that hears nothing for this long is given up on and the
+    /// connection is closed.
+    pub silence: Duration,
 }
 
 impl Conn {
@@ -255,15 +255,19 @@ pub(super) async fn run(mut conn: Conn) -> Result<(), SyncError> {
                 }
                 Some(ConnCmd::Close) | None => return Ok(()),
             },
-            () = tokio::time::sleep(SILENCE), if round.is_some() => {
+            () = tokio::time::sleep(conn.silence), if round.is_some() => {
                 return Err(SyncError::Disconnected);
             }
-            // The other device went quiet in the middle of the files: give them up for now (what
-            // arrived is kept); the connection itself is judged by the records.
-            () = tokio::time::sleep(SILENCE), if round.is_none() && !conn.blobs_idle() => {
+            // The other device went quiet in the middle of the files: the line is as good as dead.
+            // Closing it (what arrived of files is kept and resumes) frees this device to take
+            // the other's next connection; a half-dead one with a chunk unanswered would
+            // otherwise be held until the kernel gives up on it, minutes later, because TCP
+            // keepalive does not probe a line that has unacknowledged data.
+            () = tokio::time::sleep(conn.silence), if round.is_none() && !conn.blobs_idle() => {
                 if let Some(blobs) = conn.blobs.as_mut() {
                     blobs.abandon();
                 }
+                return Err(SyncError::Disconnected);
             }
         }
         if round.is_none() {

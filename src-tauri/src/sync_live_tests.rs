@@ -19,6 +19,7 @@ pub(crate) fn quick() -> Pace {
             steps: vec![Duration::from_millis(200)],
             steady: Duration::from_millis(200),
         },
+        ..Pace::default()
     }
 }
 

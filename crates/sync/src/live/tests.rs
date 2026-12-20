@@ -6,12 +6,16 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
+use mnemora_core::blobs::{BlobKind, BlobStore};
 use mnemora_core::db::{self, migrate};
 use mnemora_core::env::Environment;
+use mnemora_core::error::AppResult;
 use mnemora_core::events::EventBus;
 use mnemora_core::hlc;
-use mnemora_core::module::CoreModule;
+use mnemora_core::module::{CoreModule, Module};
+use mnemora_core::settings::SettingsRegistry;
 use rusqlite::Connection;
+use rusqlite_migration::{M, Migrations};
 use tokio::sync::Notify;
 
 use super::{Host, Live, Pace, Schedule};
@@ -22,6 +26,7 @@ use crate::net::{
     dial,
 };
 use crate::pair::{Paired, PairingHost, PairingView, Stored};
+use crate::session::{Endpoint, Session};
 use crate::{Registry, SyncError, SyncModule, Who};
 
 const LOCALHOST: IpAddr = IpAddr::V4(Ipv4Addr::LOCALHOST);
@@ -33,6 +38,50 @@ struct TestHost {
     fault: Arc<AtomicBool>,
     /// How often the Devices tab was told to read again.
     announced: Arc<AtomicUsize>,
+    /// This device keeps files (it says so in its Hello), and has none it lacks.
+    files: bool,
+}
+
+/// A Module that keeps files and refers to none: enough to take part in the file exchange.
+struct Files;
+
+impl Module for Files {
+    fn id(&self) -> &'static str {
+        "files"
+    }
+    fn migrations(&self) -> Migrations<'static> {
+        Migrations::new(vec![M::up(
+            "CREATE TABLE files_nothing(id TEXT PRIMARY KEY) STRICT",
+        )])
+    }
+    fn register_settings(&self, _: &mut SettingsRegistry) {}
+    fn blobs(&self, _: &Connection) -> Option<Box<dyn BlobStore>> {
+        Some(Box::new(NoFiles))
+    }
+}
+
+struct NoFiles;
+
+impl BlobStore for NoFiles {
+    fn wanted(&self, _: &Connection, _: BlobKind) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
+    fn held_len(&self, _: BlobKind, _: &str) -> Option<u64> {
+        None
+    }
+    fn read(&self, _: BlobKind, _: &str, _: u64, _: usize) -> AppResult<Vec<u8>> {
+        Ok(Vec::new())
+    }
+    fn received_len(&self, _: BlobKind, _: &str) -> u64 {
+        0
+    }
+    fn receive(&self, _: BlobKind, _: &str, _: u64, _: &[u8]) -> AppResult<()> {
+        Ok(())
+    }
+    fn finish(&self, _: BlobKind, _: &str) -> AppResult<()> {
+        Ok(())
+    }
+    fn discard(&self, _: BlobKind, _: &str) {}
 }
 
 impl PairingHost for TestHost {
@@ -70,7 +119,12 @@ impl Host for TestHost {
 
     fn registry(&self) -> Registry {
         assert!(!self.fault.swap(false, Ordering::SeqCst), "test fault");
-        Registry::new(Arc::new(Vec::new()))
+        let modules: Vec<Box<dyn Module>> = if self.files {
+            vec![Box::new(Files)]
+        } else {
+            Vec::new()
+        };
+        Registry::new(Arc::new(modules))
     }
 
     fn bus(&self) -> EventBus {
@@ -113,6 +167,26 @@ impl Device {
         dial_each: Duration,
         local_network: Arc<LocalNetwork>,
     ) -> Self {
+        Self::build_with(id, dial_each, local_network, None).await
+    }
+
+    /// A device that moves files, and gives up a connection silent for `silence`.
+    async fn with_files(id: &'static str, silence: Duration) -> Self {
+        Self::build_with(
+            id,
+            Duration::from_secs(3),
+            LocalNetwork::off(),
+            Some(silence),
+        )
+        .await
+    }
+
+    async fn build_with(
+        id: &'static str,
+        dial_each: Duration,
+        local_network: Arc<LocalNetwork>,
+        files: Option<Duration>,
+    ) -> Self {
         let mut conn = db::open_in_memory().unwrap();
         let dir = tempfile::tempdir().unwrap();
         migrate::run(&mut conn, &[&CoreModule, &SyncModule], dir.path()).unwrap();
@@ -124,6 +198,7 @@ impl Device {
             conn: Mutex::new(conn),
             fault: Arc::clone(&fault),
             announced: Arc::clone(&announced),
+            files: files.is_some(),
         });
         let local = LocalHandshake::new({
             let host = Arc::clone(&host);
@@ -142,6 +217,7 @@ impl Device {
                 steps: vec![Duration::from_secs(600)],
                 steady: Duration::from_secs(600),
             },
+            silence: files.unwrap_or(Pace::default().silence),
             ..Pace::default()
         };
         let live = Live::start(
@@ -533,4 +609,53 @@ async fn reachable_over(two_routes: bool) {
         a_up && b_up,
         "after the race: a sees b reachable = {a_up}, b sees a reachable = {b_up}"
     );
+}
+
+/// The other device dies in the middle of the file exchange without closing its end (a phone
+/// force-stopped, a Wi-Fi that dropped): the line is half-dead. This device must not hold it for
+/// good, or it refuses that device's next connection ("keeping the connection dialled by the
+/// lower id") and neither side ever syncs again.
+#[tokio::test]
+async fn a_connection_that_goes_silent_in_the_file_exchange_is_let_go() {
+    let (a, mut b) = (
+        Device::with_files("dev-a", Duration::from_millis(300)).await,
+        Device::with_files("dev-b", Duration::from_secs(60)).await,
+    );
+    a.pair_with(&b);
+    b.pair_with(&a);
+    let a_to_b = dial(&a.config, b.addr()).await.unwrap();
+    let Some(Incoming::Peer(at_b)) = b.listener.accept().await else {
+        panic!("b did not get a's connection");
+    };
+    a.live.adopt(a_to_b);
+
+    // b speaks the records by hand, then stops answering with its end of the line left open.
+    let session = Session::new(
+        "dev-b".to_owned(),
+        b.live.host().registry(),
+        b.live.host().bus(),
+    );
+    let mut end = Endpoint::new(session, at_b.transport);
+    for _ in 0..300 {
+        let polled = b.live.host().with_db(&mut |conn| {
+            end.poll(conn)?;
+            Ok(())
+        });
+        polled.unwrap();
+        if end.is_done() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert!(end.is_done(), "the records did not finish");
+    until("a to hold the connection", || {
+        a.live.dialled_by_me("dev-b") == Some(true)
+    })
+    .await;
+
+    until("the silent connection to be let go", || {
+        a.live.dialled_by_me("dev-b").is_none()
+    })
+    .await;
+    drop(end);
 }
