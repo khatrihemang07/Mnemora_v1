@@ -183,6 +183,37 @@ fn task_rows(conn: &Connection, item: &ItemRef) -> AppResult<Vec<Row>> {
     for id in comment_repo::ids_for_task_any(conn, &item.id)? {
         rows.extend(comment_rows(conn, &standing, &id, due.as_deref())?);
     }
+    rows.extend(subtask_rows(conn, &standing, due.as_deref())?);
+    Ok(rows)
+}
+
+/// A parent's History says when each Sub-task was added to it ("Added sub-task Book hotel"): the
+/// row of the Sub-task's own creation, seen from the parent. It shares the record (and so the Undo)
+/// of the Sub-task's own "Added sub-task to ‹parent›" row.
+fn subtask_rows(conn: &Connection, standing: &Standing, due: Option<&str>) -> AppResult<Vec<Row>> {
+    let mut stmt = conn.prepare(
+        "SELECT entity_id FROM change_log
+         WHERE entity = ?1 AND op = 'create'
+           AND json_extract(snapshot, '$.parent_id') = ?2
+           AND json_extract(snapshot, '$.repeat_of') IS NULL",
+    )?;
+    let ids: Vec<String> = stmt
+        .query_map(rusqlite::params![TASK, standing.item.id], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    let mut rows = Vec::new();
+    for id in ids {
+        let records = changelog::read(conn, TASK, &id)?;
+        let Some(made) = records.iter().find(|r| r.op == "create") else {
+            continue;
+        };
+        rows.push(standing.row(
+            made,
+            "subtask_added",
+            format!("Added sub-task {}", history::title_of(conn, &id)),
+            None,
+            due.map(str::to_owned),
+        ));
+    }
     Ok(rows)
 }
 
@@ -485,6 +516,29 @@ mod tests {
     }
 
     #[test]
+    fn a_parents_history_says_which_sub_tasks_were_added_to_it() {
+        let mut conn = migrated();
+        let parent = new_task(&mut conn, "Trip");
+        let other = new_task(&mut conn, "Chores");
+        let a = new_sub(&mut conn, "Hotel", &parent);
+        new_sub(&mut conn, "Flights", &parent);
+        crate::reparent_task(&mut conn, &a, Some(&other), None, None).unwrap();
+        let rows = task_rows_of(&conn, &parent);
+        // Both were added to it, even though one moved on since; a deeper one is not its own.
+        assert_eq!(
+            brief(&rows),
+            [
+                ("created", "Created"),
+                ("subtask_added", "Added sub-task Hotel"),
+                ("subtask_added", "Added sub-task Flights"),
+            ]
+        );
+        // The row is the Sub-task's creation: the same record as its own "Added sub-task to" row.
+        let own = task_rows_of(&conn, &a);
+        assert_eq!(rows[1].record, own[0].record);
+    }
+
+    #[test]
     fn a_sub_task_reads_added_to_its_parent_and_moves_read_under_and_out_of() {
         let mut conn = migrated();
         let parent = new_task(&mut conn, "Trip");
@@ -512,7 +566,11 @@ mod tests {
         complete_task(&mut conn, &parent, &today()).unwrap();
         assert_eq!(
             brief(&task_rows_of(&conn, &parent)),
-            [("created", "Created"), ("done", "Done with 2 sub-tasks")]
+            [
+                ("created", "Created"),
+                ("subtask_added", "Added sub-task Hotel"),
+                ("done", "Done with 2 sub-tasks")
+            ]
         );
         for child in [&a, &b] {
             let rows = task_rows_of(&conn, child);

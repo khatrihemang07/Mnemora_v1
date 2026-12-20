@@ -1855,6 +1855,13 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
             (a.cursor as string | null) ?? null,
             Math.min(Math.max(Number(a.limit ?? 50), 1), 200),
             { id: 'mock-me', name: 'Alex’s MacBook Pro' },
+            // Mirrors `subtask_rows`: each Sub-task's creation, seen from its parent.
+            all.flatMap((t) => {
+              const made = (logs.get(t.id) ?? []).find((r) => r.op === 'create');
+              return made && made.snapshot.parent_id === task.id && t.repeat_of === null
+                ? [{ at: made.at, seq: made.seq, title: t.title }]
+                : [];
+            }),
           );
         }
         case 'todo_comments': {

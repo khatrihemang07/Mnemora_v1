@@ -152,7 +152,7 @@ fn is_deleted(s: &Snap) -> bool {
 
 /// A Task's title as the log last stored it, or words for one that is gone: Sub-task lines name
 /// the parent.
-fn title_of(conn: &Connection, id: &str) -> String {
+pub(crate) fn title_of(conn: &Connection, id: &str) -> String {
     conn.query_row("SELECT title FROM todo_tasks WHERE id = ?1", [id], |r| {
         r.get(0)
     })

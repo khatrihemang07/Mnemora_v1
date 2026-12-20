@@ -26,7 +26,7 @@
       interactOutsideBehavior="ignore"
       onOpenAutoFocus={(e) => e.preventDefault()}
       onCloseAutoFocus={(e) => e.preventDefault()}
-      class="fixed inset-0 z-55 outline-none"
+      class="fixed inset-0 z-50 outline-none"
     >
       <Dialog.Title class="sr-only">{label}</Dialog.Title>
       {@render children()}

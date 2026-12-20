@@ -239,7 +239,12 @@ describe('Sub-tasks in the mock', () => {
       ['subtask_moved', 'Moved under Chores'],
       ['subtask_moved', 'Moved out of Chores'],
     ]);
-    expect(lines(p.id).at(-1)).toEqual(['done', 'Done with 1 sub-task']);
+    expect(lines(p.id)).toEqual([
+      ['created', 'Created'],
+      ['subtask_added', 'Added sub-task Hotel'],
+      ['subtask_added', 'Added sub-task Flights'],
+      ['done', 'Done with 1 sub-task'],
+    ]);
   });
 
   it('a Sub-task ticked a moment before its parent is not taken back by the parent’s Undo', () => {

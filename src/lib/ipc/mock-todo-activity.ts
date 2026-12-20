@@ -280,6 +280,8 @@ export function taskTimeline(
   cursor: string | null,
   limit: number,
   device: { id: string; name: string },
+  /** The Sub-tasks added to this Task (the creation of each): "Added sub-task Y" on the parent. */
+  subtaskAdds: { at: number; seq: number; title: string }[] = [],
 ): ActivityTimeline {
   const row = (
     at: number,
@@ -323,6 +325,13 @@ export function taskTimeline(
     const made = row(entry.line.at, kind, entry.line.text, null, entry.due);
     if (last && last.seq === entry.seq) last.rows.push(made);
     else batches.push({ at: entry.line.at, seq: entry.seq, rows: [made] });
+  }
+  for (const e of subtaskAdds) {
+    batches.push({
+      at: e.at,
+      seq: e.seq,
+      rows: [row(e.at, 'subtask_added', `Added sub-task ${e.title}`, null, standing.due)],
+    });
   }
   for (const e of comments) {
     batches.push({

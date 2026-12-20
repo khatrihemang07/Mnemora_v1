@@ -186,7 +186,7 @@
   }
 </script>
 
-<div data-editor-popup class="fixed inset-0 z-55 pointer-events-auto">
+<div data-editor-popup class="fixed inset-0 z-50">
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div
     class="absolute inset-0 bg-scrim transition-opacity ease-out {shown && scrimShown ? 'opacity-100' : 'opacity-0'}"
