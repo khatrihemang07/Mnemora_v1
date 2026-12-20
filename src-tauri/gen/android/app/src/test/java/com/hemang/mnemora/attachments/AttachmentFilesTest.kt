@@ -28,12 +28,6 @@ class AttachmentFilesTest {
     }
 
     @Test
-    fun aFileOverTheLimitIsMarkedTooBigAndOneAtItIsNot() {
-        assertTrue(AttachmentFiles.Picked("", "a", AttachmentFiles.MAX_BYTES + 1).tooBig)
-        assertFalse(AttachmentFiles.Picked("/x", "a", AttachmentFiles.MAX_BYTES).tooBig)
-    }
-
-    @Test
     fun onlyAFileInsideTheRootCounts() {
         val root = File(System.getProperty("java.io.tmpdir"), "attach-root-test").apply { mkdirs() }
         assertTrue(AttachmentFiles.isUnder(root, File(root, "a/b.txt")))

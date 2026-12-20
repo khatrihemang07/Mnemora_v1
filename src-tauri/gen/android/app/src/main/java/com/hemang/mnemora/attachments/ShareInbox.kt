@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.util.Log
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -22,7 +23,18 @@ object ShareInbox {
             .toString()
     }
 
-    @Volatile private var waiting: Shared? = null
+    /** Most files one share may bring in; the rest are skipped, and the person is told. */
+    const val MAX_FILES = 20
+
+    /** Most bytes one share may copy into the cache. */
+    const val MAX_TOTAL_BYTES = 200L * 1024 * 1024
+
+    private const val TAG = "Attachments"
+
+    private val queue = ShareQueue<Shared>()
+
+    /** What [accept] did: whether something now waits for the page, and how many files were left out. */
+    data class Accepted(val delivered: Boolean, val skipped: Int)
 
     /** Whether [intent] is a share we take. */
     fun isShare(intent: Intent?): Boolean =
@@ -63,22 +75,83 @@ object ShareInbox {
         }
     }
 
+    /** Call before [accept] starts on its thread, so a page that asks meanwhile is told when it is ready. */
+    fun expect() = queue.begin()
+
     /**
-     * Copies what [intent] carries (call off the UI thread) and holds it for the page. A share with
-     * neither text nor a readable file is ignored.
+     * Copies what [intent] carries (call off the UI thread) and queues it for the page: at most
+     * [MAX_FILES] files and [MAX_TOTAL_BYTES] bytes, the rest counted as skipped. A share with neither
+     * text nor a readable file is ignored. Always pair it with [expect].
      */
-    fun accept(context: Context, intent: Intent): Boolean {
-        val files = uris(intent).mapNotNull { AttachmentFiles.copyIn(context, it) }
-        val shared = Shared(text(intent), files)
-        if (shared.text.isEmpty() && files.isEmpty()) return false
-        waiting = shared
-        return true
+    fun accept(context: Context, intent: Intent): Accepted {
+        var shared: Shared? = null
+        var skipped = 0
+        try {
+            val all = uris(intent)
+            skipped = (all.size - MAX_FILES).coerceAtLeast(0)
+            var budget = MAX_TOTAL_BYTES
+            val files = ArrayList<AttachmentFiles.Picked>()
+            for (uri in all.take(MAX_FILES)) {
+                val picked = AttachmentFiles.copyIn(context, uri, budget)
+                if (picked == null || picked.tooBig) {
+                    skipped++
+                    continue
+                }
+                budget -= picked.size
+                files.add(picked)
+            }
+            val text = text(intent)
+            if (text.isNotEmpty() || files.isNotEmpty()) shared = Shared(text, files)
+        } catch (e: Exception) {
+            Log.w(TAG, "could not read a share", e)
+        }
+        return Accepted(queue.finish(shared), skipped)
     }
 
-    /** What is waiting, as JSON, once; an empty string when nothing is. */
-    fun take(): String {
-        val shared = waiting ?: return ""
-        waiting = null
-        return shared.toJson()
+    /**
+     * The next share, as JSON, once; an empty string when none is ready. A file over [limit] (Rust's)
+     * loses its copy and is reported as too big. When a share is still being copied the page is marked
+     * as waiting, and it is told when that share is ready.
+     */
+    fun take(context: Context, limit: Long): String {
+        val shared = queue.take() ?: return ""
+        val files = shared.files.map {
+            if (it.path.isNotEmpty() && it.size > limit) {
+                AttachmentFiles.discard(context, it.path)
+                AttachmentFiles.Picked("", it.name, it.size, tooBig = true)
+            } else {
+                it
+            }
+        }
+        return shared.copy(files = files).toJson()
+    }
+}
+
+/** Shares waiting for the page, in order, and whether the page asked while one was still being copied. */
+class ShareQueue<T> {
+    private val items = ArrayDeque<T>()
+    private var pending = 0
+
+    /** The page asked and found nothing yet, with a copy in flight: it is owed an answer. */
+    var waiting = false
+        private set
+
+    @Synchronized fun begin() {
+        pending++
+    }
+
+    /** A copy ended with [item] (null: nothing to share). True when the page should be told now. */
+    @Synchronized fun finish(item: T?): Boolean {
+        pending = (pending - 1).coerceAtLeast(0)
+        if (item != null) items.addLast(item)
+        waiting = false
+        return item != null
+    }
+
+    /** The next share, or null; with a copy in flight the page is marked as waiting. */
+    @Synchronized fun take(): T? {
+        val next = items.removeFirstOrNull()
+        if (next == null && pending > 0) waiting = true
+        return next
     }
 }

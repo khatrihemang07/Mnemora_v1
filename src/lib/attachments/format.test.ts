@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { fileKind, formatSize, isImage, MAX_FILE_BYTES } from './format';
+import { ATTACHMENT_MAX_BYTES } from '../ipc/bindings';
+import { fileKind, formatSize, isImage } from './format';
 
 describe('formatSize', () => {
   it('reads in decimal units', () => {
@@ -8,7 +9,7 @@ describe('formatSize', () => {
     expect(formatSize(1500)).toBe('1.5 KB');
     expect(formatSize(284_000)).toBe('284 KB');
     expect(formatSize(2_000_000)).toBe('2 MB');
-    expect(formatSize(MAX_FILE_BYTES)).toBe('26.2 MB'); // the 25 MiB limit, as a file manager counts
+    expect(formatSize(ATTACHMENT_MAX_BYTES)).toBe('26.2 MB'); // the 25 MiB limit, as a file manager counts
   });
 });
 

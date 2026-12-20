@@ -3,9 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 const toast = vi.hoisted(() => ({ notify: vi.fn() }));
 vi.mock('../ui/toast', () => toast);
 
-import type { StagedFile } from '../ipc/bindings';
+import { ATTACHMENT_MAX_BYTES, type StagedFile } from '../ipc/bindings';
 import { IpcError } from '../ipc/unwrap';
-import { MAX_FILE_BYTES } from './format';
 import { importErrorText, OVER_LIMIT, type PendingDeps, PendingFiles } from './pending.svelte';
 
 const staged = (name: string, sha = name.padEnd(64, '0')): StagedFile => ({
@@ -54,7 +53,9 @@ describe('PendingFiles', () => {
 
   it('refuses a file over 25 MB at once, shows why, and does not send it', async () => {
     const { pending, deps } = setup();
-    pending.add([{ kind: 'path', path: '/big.bin', name: 'big.bin', size: MAX_FILE_BYTES + 1 }]);
+    pending.add([
+      { kind: 'path', path: '/big.bin', name: 'big.bin', size: ATTACHMENT_MAX_BYTES + 1 },
+    ]);
     expect(pending.items[0]).toMatchObject({ state: 'error', error: OVER_LIMIT });
     expect(deps.importPath).not.toHaveBeenCalled();
     expect(pending.ready).toEqual([]);
@@ -64,7 +65,7 @@ describe('PendingFiles', () => {
 
   it('allows exactly 25 MB', async () => {
     const { pending, deps } = setup();
-    pending.add([{ kind: 'path', path: '/ok.bin', name: 'ok.bin', size: MAX_FILE_BYTES }]);
+    pending.add([{ kind: 'path', path: '/ok.bin', name: 'ok.bin', size: ATTACHMENT_MAX_BYTES }]);
     await pending.settled();
     expect(deps.importPath).toHaveBeenCalledWith('/ok.bin');
     expect(pending.ready).toHaveLength(1);

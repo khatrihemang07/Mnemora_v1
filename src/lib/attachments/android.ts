@@ -4,20 +4,21 @@
  * `AttachmentWebBridge.kt`), the same way the app already reaches the system bars. A call that
  * needs a screen answers later through `window.__mnemoraAttachResult`. Chosen files come back as
  * copies in the app cache (`FileSource` paths) that Rust imports; `discardPicked` deletes the copy
- * once that is done.
+ * once that is done. A stored file is named to Kotlin by its hash only: Kotlin finds it in the
+ * attachments folder itself, so the page can never ask it to hand out any other file.
  */
-import { commands } from '../ipc/bindings';
+import { ATTACHMENT_MAX_BYTES } from '../ipc/bindings';
 import type { Adapter, FileSource } from './adapter';
 
 /** The Kotlin side, as `addJavascriptInterface` shows it. */
 export interface AttachmentsBridge {
-  pick(id: number, kind: string): void;
-  readClipboard(id: number): void;
-  open(id: number, path: string, name: string, mime: string): void;
-  copy(id: number, path: string, name: string, mime: string): void;
-  share(id: number, path: string, name: string, mime: string): void;
-  save(id: number, path: string, name: string, mime: string): void;
-  takeShare(): string;
+  pick(id: number, kind: string, limit: number): void;
+  readClipboard(id: number, limit: number): void;
+  open(id: number, sha: string, name: string, mime: string): void;
+  copy(id: number, sha: string, name: string, mime: string): void;
+  share(id: number, sha: string, name: string, mime: string): void;
+  save(id: number, sha: string, name: string, mime: string): void;
+  takeShare(limit: number): string;
   discard(path: string): void;
 }
 
@@ -100,23 +101,17 @@ export interface StoredRef {
 }
 
 /**
- * The Android adapter over `bridge`. `pathOf` finds where a stored file is on disk (the
- * `attachment_path` command); Kotlin makes the named copy the other apps are given.
+ * The Android adapter over `bridge`. Kotlin finds the stored file by its hash and makes the named
+ * copy the other apps are given; it answers an error when the file is not on the phone.
  */
-export function createAndroidAdapter(
-  web: Adapter,
-  bridge: AttachmentsBridge,
-  pathOf: (sha: string) => Promise<string | null> = async (sha) => commands.attachmentPath(sha),
-): Adapter {
+export function createAndroidAdapter(web: Adapter, bridge: AttachmentsBridge): Adapter {
   installReceiver();
   const run = async (
     file: StoredRef,
-    call: (id: number, path: string) => void,
+    call: (id: number, sha: string) => void,
     failure: string,
   ): Promise<boolean> => {
-    const path = await pathOf(file.sha256);
-    if (!path) throw new Error('The file has not arrived yet');
-    const answer = await ask((id) => call(id, path));
+    const answer = await ask((id) => call(id, file.sha256));
     if (answer.ok) return true;
     if (answer.data === CANCELLED) return false;
     throw new Error(answer.data || failure);
@@ -124,24 +119,24 @@ export function createAndroidAdapter(
   return {
     ...web,
     async pickFiles(kind) {
-      const answer = await ask((id) => bridge.pick(id, kind));
+      const answer = await ask((id) => bridge.pick(id, kind, ATTACHMENT_MAX_BYTES));
       return answer.ok ? sourcesOf(answer.data) : [];
     },
     async readClipboardFiles() {
-      const answer = await ask((id) => bridge.readClipboard(id));
+      const answer = await ask((id) => bridge.readClipboard(id, ATTACHMENT_MAX_BYTES));
       return answer.ok ? sourcesOf(answer.data) : [];
     },
     async copyAttachment(file) {
-      await run(file, (id, path) => bridge.copy(id, path, file.name, file.mime), "Couldn't copy");
+      await run(file, (id, sha) => bridge.copy(id, sha, file.name, file.mime), "Couldn't copy");
     },
     async openAttachment(file) {
-      await run(file, (id, path) => bridge.open(id, path, file.name, file.mime), "Couldn't open");
+      await run(file, (id, sha) => bridge.open(id, sha, file.name, file.mime), "Couldn't open");
     },
     async saveAttachment(file) {
-      await run(file, (id, path) => bridge.save(id, path, file.name, file.mime), "Couldn't save");
+      await run(file, (id, sha) => bridge.save(id, sha, file.name, file.mime), "Couldn't save");
     },
     async shareAttachment(file) {
-      await run(file, (id, path) => bridge.share(id, path, file.name, file.mime), "Couldn't share");
+      await run(file, (id, sha) => bridge.share(id, sha, file.name, file.mime), "Couldn't share");
     },
     discardPicked(path) {
       if (path) bridge.discard(path);

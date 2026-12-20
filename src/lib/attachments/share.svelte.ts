@@ -4,6 +4,8 @@
  * page asks once when it starts (a cold start) and whenever Kotlin says a share arrived (the app
  * was running). A share always lands in the Journal composer, unsaved.
  */
+
+import { ATTACHMENT_MAX_BYTES } from '../ipc/bindings';
 import type { FileSource } from './adapter';
 import { androidBridge, sourcesOf } from './android';
 
@@ -72,7 +74,13 @@ export function collectShare(deps: ShareDeps): boolean {
 export function startShareBridge(open: () => void): () => void {
   const bridge = androidBridge();
   if (!bridge) return () => {};
-  const look = () => collectShare({ take: () => bridge.takeShare(), open, inbox: shareInbox });
+  const deps = { take: () => bridge.takeShare(ATTACHMENT_MAX_BYTES), open, inbox: shareInbox };
+  // Kotlin holds shares in a queue: take every one that is waiting.
+  const look = () => {
+    while (collectShare(deps)) {
+      // each pass hands one share to the Journal
+    }
+  };
   // Listening first, then asking: a share that lands in between is seen by one of the two.
   window.addEventListener('mnemora-share', look);
   look();

@@ -26,56 +26,56 @@ class AttachmentWebBridge(
         if (error == null) answer(id, true, "") else answer(id, false, error)
     }
 
-    private fun stored(path: String, name: String, mime: String) = AttachmentFiles.Stored(path, name, mime)
-
-    /** Only a file inside the app's own data is handed to other apps: the page names stored files by path. */
-    private fun ours(path: String) = AttachmentFiles.isUnder(activity.dataDir, java.io.File(path))
-
-    private fun withStored(id: Int, path: String, name: String, mime: String, act: (AttachmentFiles.Stored) -> String?) {
-        activity.runOnUiThread {
-            answerWith(id, if (ours(path)) act(stored(path, name, mime)) else "The file is not on this phone yet")
-        }
+    private fun withStored(id: Int, file: AttachmentFiles.Stored, act: (AttachmentFiles.Stored) -> String?) {
+        activity.runOnUiThread { answerWith(id, act(file)) }
     }
 
-    /** `kind` is `photos`, `camera` or `any`. Answers a JSON list of `{path,name,size}`. */
+    /**
+     * `kind` is `photos`, `camera` or `any`; `limit` is Rust's file limit in bytes (a bigger file is
+     * reported, never copied). Answers a JSON list of `{path,name,size}`.
+     */
     @JavascriptInterface
-    fun pick(id: Int, kind: String) {
-        activity.runOnUiThread { actions.pick(kind) { answer(id, true, AttachmentFiles.toJson(it)) } }
+    fun pick(id: Int, kind: String, limit: Long) {
+        val which = AttachmentFiles.PickKind.parse(kind)
+        activity.runOnUiThread { actions.pick(which, limit) { answer(id, true, AttachmentFiles.toJson(it)) } }
     }
 
     /** The files on the clipboard, as [pick] answers them. */
     @JavascriptInterface
-    fun readClipboard(id: Int) {
-        activity.runOnUiThread { actions.readClipboard { answer(id, true, AttachmentFiles.toJson(it)) } }
+    fun readClipboard(id: Int, limit: Long) {
+        activity.runOnUiThread { actions.readClipboard(limit) { answer(id, true, AttachmentFiles.toJson(it)) } }
+    }
+
+    // A stored file is named by its hash only; Kotlin finds it in the attachments store and refuses
+    // anything else, so the page cannot ask for the database or the app's settings.
+    @JavascriptInterface
+    fun open(id: Int, sha: String, name: String, mime: String) {
+        withStored(id, AttachmentFiles.Stored(sha, name, mime), actions::open)
     }
 
     @JavascriptInterface
-    fun open(id: Int, path: String, name: String, mime: String) {
-        withStored(id, path, name, mime, actions::open)
+    fun copy(id: Int, sha: String, name: String, mime: String) {
+        withStored(id, AttachmentFiles.Stored(sha, name, mime), actions::copy)
     }
 
     @JavascriptInterface
-    fun copy(id: Int, path: String, name: String, mime: String) {
-        withStored(id, path, name, mime, actions::copy)
-    }
-
-    @JavascriptInterface
-    fun share(id: Int, path: String, name: String, mime: String) {
-        withStored(id, path, name, mime, actions::share)
+    fun share(id: Int, sha: String, name: String, mime: String) {
+        withStored(id, AttachmentFiles.Stored(sha, name, mime), actions::share)
     }
 
     /** Answers `ok` when saved, and `error: cancelled` when the person closed the screen. */
     @JavascriptInterface
-    fun save(id: Int, path: String, name: String, mime: String) {
-        activity.runOnUiThread {
-            if (ours(path)) actions.save(stored(path, name, mime)) { answerWith(id, it) }
-            else answerWith(id, "The file is not on this phone yet")
-        }
+    fun save(id: Int, sha: String, name: String, mime: String) {
+        val file = AttachmentFiles.Stored(sha, name, mime)
+        activity.runOnUiThread { actions.save(file) { answerWith(id, it) } }
     }
 
-    /** What a share sent to the app left waiting (JSON), once; empty when nothing did. */
+    /**
+     * The next share left waiting (JSON), once; empty when nothing is. A file over [limit] (Rust's) is
+     * reported without its copy. While a share is still being copied, the page is told when it is ready.
+     */
     @JavascriptInterface
-    fun takeShare(): String = ShareInbox.take()
+    fun takeShare(limit: Long): String = ShareInbox.take(activity.applicationContext, limit)
 
     /** Deletes the copy of a picked file once Rust has imported it. Only the app's own copies. */
     @JavascriptInterface

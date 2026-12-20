@@ -84,9 +84,9 @@ class SheetFilesTest {
     }
 
     @Test
-    fun aFileOver25MbKeepsAChipWithTheReasonAndIsNeverSent() {
+    fun aFileOverTheLimitKeepsAChipWithTheReasonAndIsNeverSent() {
         val pending = PendingFiles()
-        val big = pending.add("movie.mov", 30L * 1024 * 1024)
+        val big = pending.add("movie.mov", "Over 25 MB: not sent")
         assertEquals(PendingFile.State.ERROR, pending.items.single { it.key == big }.state)
         assertEquals("Over 25 MB: not sent", pending.items.single().error)
         assertFalse(pending.hasFiles)
@@ -98,7 +98,7 @@ class SheetFilesTest {
         val pending = PendingFiles()
         assertFalse(canSendComment("", pending, editing = false))
         assertTrue(canSendComment("hi", pending, editing = false))
-        val key = pending.add("a.txt", 5)
+        val key = pending.add("a.txt")
         assertTrue(pending.busy)
         assertFalse(canSendComment("hi", pending, editing = false))
         pending.stored(key, """{"sha256":"ab"}""", "ab", "5 B", null)
@@ -110,8 +110,8 @@ class SheetFilesTest {
     @Test
     fun theSameFileAddedTwiceIsKeptOnce() {
         val pending = PendingFiles()
-        val first = pending.add("a.png", 70)
-        val second = pending.add("copy.png", 70)
+        val first = pending.add("a.png")
+        val second = pending.add("copy.png")
         assertTrue(pending.stored(first, "{}", "ab", "70 B", null))
         assertFalse(pending.stored(second, "{}", "ab", "70 B", null))
         assertEquals(1, pending.items.size)
@@ -120,7 +120,7 @@ class SheetFilesTest {
     @Test
     fun aFileThatCouldNotBeReadKeepsItsChipUntilItIsTakenOff() {
         val pending = PendingFiles()
-        val key = pending.add("a.txt", 5)
+        val key = pending.add("a.txt")
         pending.failed(key, "Couldn't add this file")
         assertFalse(pending.busy)
         assertEquals("Couldn't add this file", pending.items.single().error)

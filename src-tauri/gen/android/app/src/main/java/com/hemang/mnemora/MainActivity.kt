@@ -12,6 +12,7 @@ import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
+import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
@@ -60,11 +61,16 @@ class MainActivity : TauriActivity() {
     val shared = Intent(intent)
     setIntent(Intent(this, MainActivity::class.java).setAction(Intent.ACTION_MAIN))
     val context = applicationContext
+    ShareInbox.expect()
     Thread {
-      if (ShareInbox.accept(context, shared)) {
-        runOnUiThread { page?.evaluateJavascript("window.dispatchEvent(new Event('mnemora-share'))", null) }
+      val result = ShareInbox.accept(context, shared)
+      runOnUiThread {
+        if (result.skipped > 0) {
+          Toast.makeText(this, getString(R.string.share_skipped, result.skipped), Toast.LENGTH_LONG).show()
+        }
+        if (result.delivered) page?.evaluateJavascript("window.dispatchEvent(new Event('mnemora-share'))", null)
       }
-    }.start()
+    }.apply { isDaemon = true }.start()
   }
 
   override fun onResume() {
@@ -86,6 +92,7 @@ class MainActivity : TauriActivity() {
     wantMulticast = false
     applyMulticastLock(false)
     SyncBridge.unwatch(this)
+    attachments.close()
     super.onDestroy()
   }
 

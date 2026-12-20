@@ -353,7 +353,7 @@ impl Store {
     }
 
     /// Puts the file where a system app can open it under its own name (an extension is how the
-    /// system picks the app, and a hash has none): a link or copy at `dir/<sha prefix>/<name>`.
+    /// system picks the app, and a hash has none): a copy at `dir/<sha prefix>/<name>`.
     /// Returns that path. The file is never changed.
     pub fn expose(&self, sha: &str, name: &str, dir: &Path) -> Result<PathBuf, AttachmentError> {
         let blob = self
@@ -363,7 +363,9 @@ impl Store {
         let folder = dir.join(&sha[..16]);
         std::fs::create_dir_all(&folder)?;
         let target = folder.join(clean_name(name));
-        if !target.exists() && std::fs::hard_link(&blob, &target).is_err() {
+        // A copy, never a hard link: an app that saves in place (Preview) would otherwise change
+        // the stored file without its hash changing. `std::fs::copy` clones on APFS.
+        if !target.exists() {
             std::fs::copy(&blob, &target)?;
         }
         Ok(target)
@@ -621,6 +623,18 @@ mod tests {
         let missing = store.expose(&"ab".repeat(32), "x", &open);
         assert!(matches!(missing, Err(AttachmentError::NotFound)));
         assert!(store.expose("nope", "x", &open).is_err());
+    }
+
+    #[test]
+    fn writing_to_an_exposed_file_leaves_the_stored_one_intact() {
+        let (store, dir) = store();
+        let staged = store.import_bytes("Plan.txt", None, b"original").unwrap();
+        let path = store
+            .expose(&staged.sha256, "Plan.txt", &dir.path().join("open"))
+            .unwrap();
+        std::fs::write(&path, b"edited in place").unwrap();
+        let blob = store.blob_path(&staged.sha256).unwrap();
+        assert_eq!(std::fs::read(blob).unwrap(), b"original");
     }
 
     #[test]

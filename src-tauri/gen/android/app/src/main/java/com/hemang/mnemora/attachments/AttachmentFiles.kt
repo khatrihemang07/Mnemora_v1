@@ -2,6 +2,7 @@ package com.hemang.mnemora.attachments
 
 import android.content.Context
 import android.net.Uri
+import android.util.Log
 import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
 import java.io.File
@@ -16,8 +17,7 @@ import java.util.UUID
  * cache, are the only ones the FileProvider serves (`res/xml/file_paths.xml`), and are swept.
  */
 object AttachmentFiles {
-    /** The most a file may weigh: the same 25 MB limit Rust enforces on import. */
-    const val MAX_BYTES = 25L * 1024 * 1024
+    private const val TAG = "Attachments"
 
     /** Copies of what the person picked, waiting for Rust to import them. */
     const val IN_DIR = "attach-in"
@@ -28,13 +28,53 @@ object AttachmentFiles {
     /** Where the Camera writes its photo (inside [IN_DIR], so the sweep and discard cover it). */
     const val CAMERA_DIR = "camera"
 
-    /** A chosen file as Rust imports it. An empty [path] is a file over the limit: it is never copied. */
-    data class Picked(val path: String, val name: String, val size: Long) {
-        val tooBig: Boolean get() = size > MAX_BYTES
+    /**
+     * A chosen file as Rust imports it. An empty [path] is a file over the limit ([tooBig]): it is
+     * never copied. The limit is Rust's (the page and the sheet snapshot carry it).
+     */
+    data class Picked(val path: String, val name: String, val size: Long, val tooBig: Boolean = false)
+
+    /** A stored file as the system's apps are given it: named by its hash, never by a path. */
+    data class Stored(val sha: String, val name: String, val mime: String)
+
+    /** What the person asked a picker for; [wire] is how the page spells it. */
+    enum class PickKind(val wire: String) {
+        PHOTOS("photos"),
+        CAMERA("camera"),
+        ANY("any"),
+        ;
+
+        companion object {
+            /** The kind the page named; anything unknown is a plain file pick. */
+            fun parse(wire: String): PickKind = entries.firstOrNull { it.wire == wire } ?: ANY
+        }
     }
 
-    /** A stored file as the system's apps are given it. */
-    data class Stored(val path: String, val name: String, val mime: String)
+    private val SHA = Regex("[0-9a-f]{64}")
+
+    /**
+     * Where the attachments store is: Rust lays the app's data out as `<dataDir>/<package>/data`, and
+     * keeps the files in `attachments` beside the database (`AppPaths`).
+     */
+    fun storeRoot(dataDir: File, packageName: String): File = File(File(File(dataDir, packageName), "data"), "attachments")
+
+    fun storeRoot(context: Context): File = storeRoot(context.dataDir, context.packageName)
+
+    /**
+     * The stored file with hash [sha] under [root] (`<sha[0..2]>/<sha>`), or null when [sha] is not a
+     * 64-character lowercase hex digest or the path leaves [root] (after resolving links). The page
+     * and the sheet name a file by its hash only, so no other file of the app can be handed out.
+     */
+    fun blobFile(root: File, sha: String): File? {
+        if (!SHA.matches(sha)) return null
+        val file = File(File(root, sha.substring(0, 2)), sha)
+        return try {
+            file.takeIf { isUnder(root, it) }
+        } catch (e: java.io.IOException) {
+            Log.w(TAG, "could not resolve a stored file", e)
+            null
+        }
+    }
 
     /** [raw] as one safe file name: no folders, no control characters, never empty. */
     fun safeName(raw: String?): String {
@@ -71,7 +111,7 @@ object AttachmentFiles {
         File(File(inRoot(context), CAMERA_DIR).also { it.mkdirs() }, "Photo $stamp.jpg")
 
     /** A picked file after the system's picker, as Rust can import it (null when it cannot be read). */
-    fun copyIn(context: Context, uri: Uri): Picked? {
+    fun copyIn(context: Context, uri: Uri, limit: Long): Picked? {
         if (uri.scheme != "content") return null
         val resolver = context.contentResolver
         var name: String? = null
@@ -86,33 +126,37 @@ object AttachmentFiles {
                 }
         } catch (e: Exception) {
             // A provider that lists nothing still gives its bytes.
+            Log.w(TAG, "could not read the name and size of a picked file", e)
         }
         val clean = safeName(name ?: uri.lastPathSegment)
-        if (size > MAX_BYTES) return Picked("", clean, size)
+        if (size > limit) return Picked("", clean, size, tooBig = true)
         val target = File(fresh(context), clean)
         return try {
             val copied = resolver.openInputStream(uri)?.use { input ->
-                target.outputStream().use { copyCapped(input, it, MAX_BYTES) }
+                target.outputStream().use { copyCapped(input, it, limit) }
             } ?: return null
             if (copied < 0) {
                 target.parentFile?.deleteRecursively()
-                Picked("", clean, MAX_BYTES + 1)
+                Picked("", clean, limit + 1, tooBig = true)
             } else {
                 Picked(target.absolutePath, clean, copied)
             }
         } catch (e: Exception) {
+            Log.w(TAG, "could not copy a picked file", e)
             target.parentFile?.deleteRecursively()
             null
         }
     }
 
-    /** What Camera made, as a pick: null when the person left without a photo. */
-    fun cameraPick(file: File): Picked? =
-        file.takeIf { it.isFile && it.length() > 0 }?.let { Picked(it.absolutePath, it.name, it.length()) }
+    /** What Camera made, as a pick: null when the person left without a photo. A photo over [limit] is never sent. */
+    fun cameraPick(file: File, limit: Long): Picked? =
+        file.takeIf { it.isFile && it.length() > 0 }?.let {
+            if (it.length() > limit) Picked("", it.name, it.length(), tooBig = true) else Picked(it.absolutePath, it.name, it.length())
+        }
 
-    /** A copy of the stored file at [source] under its own name, in [OUT_DIR]; reused when it is there. */
-    fun namedCopy(context: Context, source: File, name: String): File {
-        val dir = File(outRoot(context), source.name.take(16).ifEmpty { "x" }).also { it.mkdirs() }
+    /** A copy of the stored file [source] (hash [sha]) under its own name, in [OUT_DIR]; reused when it is there. */
+    fun namedCopy(context: Context, source: File, sha: String, name: String): File {
+        val dir = File(outRoot(context), sha).also { it.mkdirs() }
         val target = File(dir, safeName(name))
         if (!target.isFile || target.length() != source.length()) source.copyTo(target, overwrite = true)
         return target

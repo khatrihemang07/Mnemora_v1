@@ -6,6 +6,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -14,6 +15,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 
 /**
  * What the Attachment screens ask of Android, for the app's page (`MnemoraAttachments`) and the
@@ -23,7 +25,12 @@ import java.util.concurrent.Executors
  * background thread and call back on the UI thread.
  */
 class AttachmentActions(private val activity: ComponentActivity) {
-    private val io = Executors.newSingleThreadExecutor()
+    // Daemon, and shut down by [close]: a finished screen must not keep a thread (or itself) alive.
+    private val io = Executors.newSingleThreadExecutor { task -> Thread(task, "attachment-io").apply { isDaemon = true } }
+    private var closed = false
+
+    /** The limit of the pick in flight: Rust's, as the page or the sheet passed it. */
+    private var limit = 0L
     private var onPicked: ((List<AttachmentFiles.Picked>) -> Unit)? = null
     private var camera: File? = null
     private var saving: AttachmentFiles.Stored? = null
@@ -39,7 +46,7 @@ class AttachmentActions(private val activity: ComponentActivity) {
     private val takePicture = activity.registerForActivityResult(ActivityResultContracts.TakePicture()) { took ->
         val file = camera
         camera = null
-        val pick = if (took && file != null) AttachmentFiles.cameraPick(file) else null
+        val pick = if (took && file != null) AttachmentFiles.cameraPick(file, limit) else null
         deliver(listOfNotNull(pick))
     }
     private val createDocument = activity.registerForActivityResult(
@@ -55,29 +62,57 @@ class AttachmentActions(private val activity: ComponentActivity) {
      */
     fun sweepLeftovers() {
         val context = activity.applicationContext
-        io.execute { AttachmentFiles.sweep(context) }
+        background { AttachmentFiles.sweep(context) }
     }
 
-    /** Opens the Photos, Camera or File picker; [done] gets what was chosen (empty when cancelled). */
-    fun pick(kind: String, done: (List<AttachmentFiles.Picked>) -> Unit) {
+    /**
+     * Call it from the activity's `onDestroy`: stops the worker thread and drops what was waiting
+     * for an answer, so nothing keeps the finished activity alive.
+     */
+    fun close() {
+        closed = true
+        io.shutdown()
+        onPicked = null
+        onSaved = null
+        saving = null
+        camera = null
+    }
+
+    private fun background(task: () -> Unit) {
+        if (closed) return
+        try {
+            io.execute(task)
+        } catch (e: RejectedExecutionException) {
+            Log.w(TAG, "attachment work dropped: the screen is closing", e)
+        }
+    }
+
+    /**
+     * Opens the Photos, Camera or File picker; [done] gets what was chosen (empty when cancelled).
+     * A file over [maxBytes] (Rust's limit) is reported but never copied.
+     */
+    fun pick(kind: AttachmentFiles.PickKind, maxBytes: Long, done: (List<AttachmentFiles.Picked>) -> Unit) {
         onPicked = done
+        limit = maxBytes
         try {
             when (kind) {
-                "photos" -> photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
-                "camera" -> {
+                AttachmentFiles.PickKind.PHOTOS ->
+                    photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+                AttachmentFiles.PickKind.CAMERA -> {
                     val stamp = SimpleDateFormat("yyyy-MM-dd HH.mm.ss", Locale.US).format(Date())
                     val file = AttachmentFiles.cameraTarget(activity, stamp).also { camera = it }
                     takePicture.launch(AttachmentFiles.uriFor(activity, file))
                 }
-                else -> documents.launch(arrayOf("*/*"))
+                AttachmentFiles.PickKind.ANY -> documents.launch(arrayOf("*/*"))
             }
         } catch (e: ActivityNotFoundException) {
+            Log.w(TAG, "no app for the $kind picker", e)
             deliver(emptyList())
         }
     }
 
     /** What the clipboard holds as files (a copied picture, a file from Gallery or Files), as picks. */
-    fun readClipboard(done: (List<AttachmentFiles.Picked>) -> Unit) {
+    fun readClipboard(maxBytes: Long, done: (List<AttachmentFiles.Picked>) -> Unit) {
         val clip = (activity.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager)?.primaryClip
         val uris = (0 until (clip?.itemCount ?: 0)).mapNotNull { clip?.getItemAt(it)?.uri }
         if (uris.isEmpty()) {
@@ -85,13 +120,15 @@ class AttachmentActions(private val activity: ComponentActivity) {
             return
         }
         onPicked = done
+        limit = maxBytes
         copyAll(uris)
     }
 
     private fun copyAll(uris: List<Uri>) {
         val context = activity.applicationContext
-        io.execute {
-            val picked = uris.mapNotNull { AttachmentFiles.copyIn(context, it) }
+        val max = limit
+        background {
+            val picked = uris.mapNotNull { AttachmentFiles.copyIn(context, it, max) }
             activity.runOnUiThread { deliver(picked) }
         }
     }
@@ -104,14 +141,18 @@ class AttachmentActions(private val activity: ComponentActivity) {
 
     /** The stored file as a FileProvider URI under its own name, or null when it cannot be read. */
     private fun uriOf(file: AttachmentFiles.Stored): Uri? {
-        val source = File(file.path)
-        if (!source.isFile) return null
+        val source = blobOf(file) ?: return null
         return try {
-            AttachmentFiles.uriFor(activity, AttachmentFiles.namedCopy(activity, source, file.name))
+            AttachmentFiles.uriFor(activity, AttachmentFiles.namedCopy(activity, source, file.sha, file.name))
         } catch (e: Exception) {
+            Log.w(TAG, "could not make a named copy of a stored file", e)
             null
         }
     }
+
+    /** The stored file for [file]'s hash, in the attachments store and nowhere else; null while it is not here. */
+    private fun blobOf(file: AttachmentFiles.Stored): File? =
+        AttachmentFiles.blobFile(AttachmentFiles.storeRoot(activity), file.sha)?.takeIf { it.isFile }
 
     /** Opens the file in the system's app for it. Returns what went wrong, or null. */
     fun open(file: AttachmentFiles.Stored): String? {
@@ -145,7 +186,7 @@ class AttachmentActions(private val activity: ComponentActivity) {
 
     /** "Save to…": the system asks where, then the file is copied there. [done] gets an error or null. */
     fun save(file: AttachmentFiles.Stored, done: (String?) -> Unit) {
-        if (!File(file.path).isFile) {
+        if (blobOf(file) == null) {
             done("The file is not on this phone yet")
             return
         }
@@ -155,6 +196,7 @@ class AttachmentActions(private val activity: ComponentActivity) {
         try {
             createDocument.launch(file.name)
         } catch (e: ActivityNotFoundException) {
+            Log.w(TAG, "no app to choose where to save", e)
             saving = null
             onSaved = null
             done("Could not save the file")
@@ -170,12 +212,14 @@ class AttachmentActions(private val activity: ComponentActivity) {
             done?.invoke(CANCELLED)
             return
         }
-        io.execute {
+        val source = blobOf(file)
+        background {
             val failed = try {
-                activity.contentResolver.openOutputStream(uri)?.use { out ->
-                    File(file.path).inputStream().use { it.copyTo(out) }
+                source == null || activity.contentResolver.openOutputStream(uri)?.use { out ->
+                    source.inputStream().use { it.copyTo(out) }
                 } == null
             } catch (e: Exception) {
+                Log.w(TAG, "could not save a stored file", e)
                 true
             }
             activity.runOnUiThread { done?.invoke(if (failed) "Could not save the file" else null) }
@@ -186,12 +230,16 @@ class AttachmentActions(private val activity: ComponentActivity) {
         activity.startActivity(intent)
         null
     } catch (e: ActivityNotFoundException) {
+        Log.w(TAG, "no app for the file: $failure", e)
         failure
     } catch (e: SecurityException) {
+        Log.w(TAG, "an app refused the file: $failure", e)
         failure
     }
 
     companion object {
+        private const val TAG = "Attachments"
+
         /** What [save] reports when the person closed the "Save to…" screen: not a failure. */
         const val CANCELLED = "cancelled"
     }

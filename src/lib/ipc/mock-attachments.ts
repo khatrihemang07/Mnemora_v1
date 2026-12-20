@@ -5,9 +5,8 @@
  * a picture and a picture whose file has not arrived (`file_present: false`), and Task notes with a
  * picture and a PDF. Console: `__attachmentsMock.arrive(sha)` makes a missing file arrive.
  */
-import { MAX_FILE_BYTES } from '../attachments/format';
 import { setAttachmentUrlResolver } from '../attachments/url';
-import type { AppError, Attachment, StagedFile } from './bindings';
+import { type AppError, ATTACHMENT_MAX_BYTES, type Attachment, type StagedFile } from './bindings';
 import { setImportBytesHook } from './import-bytes';
 import { keyAfter } from './mock-todo-order';
 
@@ -117,7 +116,7 @@ export function createAttachmentsMock(owners: OwnersOfFiles) {
     mimeHint: string | null,
     bytes: Uint8Array,
   ): Promise<StagedFile> {
-    if (bytes.byteLength > MAX_FILE_BYTES) {
+    if (bytes.byteLength > ATTACHMENT_MAX_BYTES) {
       throw fail('validation', 'That file is over 25 MB', 'too_large');
     }
     const sha = hex(await crypto.subtle.digest('SHA-256', bytes as BufferSource));
@@ -300,7 +299,7 @@ export function createAttachmentsMock(owners: OwnersOfFiles) {
           const f = files.get(String(a.sha));
           if (!f?.present) throw fail('not_found', 'That file has not arrived yet');
           window.open(f.url, '_blank', 'noopener');
-          return null;
+          return 'opened';
         }
         case 'attachment_reveal':
           console.info('[mock] reveal', a.sha);

@@ -74,6 +74,7 @@ object SheetReplies {
             id = o.getString("id"),
             state = o.getString("state"),
             appTheme = o.getString("app_theme"),
+            fileLimitBytes = o.getLong("file_limit_bytes"),
             list = ListLabel(text(list, "id"), list.getString("name"), text(list, "emoji")),
             title = TitleText(title.getString("raw"), title.getString("plain"), inlines(title.getJSONArray("spans"))),
             checkbox = Checkbox(box.getBoolean("checked"), box.getBoolean("wont"), box.getString("tone")),

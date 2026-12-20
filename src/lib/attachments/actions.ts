@@ -29,7 +29,11 @@ export async function openAttachment(file: Attachment): Promise<void> {
   }
   try {
     // The phone opens it through Android (a content:// URI), the desktop through Rust.
-    if (!(await openInSystemApp(file))) await unwrap(commands.attachmentOpen(file.sha256));
+    if (!(await openInSystemApp(file))) {
+      // The desktop shows a file that could run in the file manager instead of launching it.
+      const opened = await unwrap(commands.attachmentOpen(file.sha256));
+      if (opened === 'shown') notify('Shown in Finder');
+    }
   } catch (e) {
     notifyError(reason(e, "Couldn't open the file"), MINOR_MS);
   }

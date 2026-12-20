@@ -1,10 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Attachment } from '../ipc/bindings';
+import { ATTACHMENT_MAX_BYTES, type Attachment } from '../ipc/bindings';
 import { web } from './adapter';
 import { type AttachmentsBridge, createAndroidAdapter, sourcesOf } from './android';
 import { collectShare, parseShare, shareInbox } from './share.svelte';
-
-vi.mock('../ipc/bindings', () => ({ commands: { attachmentPath: vi.fn() } }));
 
 const file = { sha256: 'ab'.repeat(32), name: 'x.png', mime: 'image/png' } as Attachment;
 
@@ -38,37 +36,39 @@ describe('the Android adapter', () => {
     expect(await adapter.pickFiles('photos')).toEqual([
       { kind: 'path', path: '/c/a.jpg', name: 'a.jpg', size: 12 },
     ]);
-    expect(bridge.pick).toHaveBeenCalledWith(expect.any(Number), 'photos');
+    expect(bridge.pick).toHaveBeenCalledWith(expect.any(Number), 'photos', ATTACHMENT_MAX_BYTES);
   });
 
-  it('opens a stored file through Kotlin with its path, name and type', async () => {
+  it('opens a stored file through Kotlin by its hash, never a path', async () => {
     const bridge = bridgeAnswering(() => ({ ok: true, data: '' }));
-    const adapter = createAndroidAdapter(web, bridge, async () => '/data/ab/abab');
+    const adapter = createAndroidAdapter(web, bridge);
     await adapter.openAttachment?.(file);
     expect(bridge.open).toHaveBeenCalledWith(
       expect.any(Number),
-      '/data/ab/abab',
+      'ab'.repeat(32),
       'x.png',
       'image/png',
     );
   });
 
-  it('says a file that has not arrived cannot be opened', async () => {
-    const bridge = bridgeAnswering(() => ({ ok: true, data: '' }));
-    const adapter = createAndroidAdapter(web, bridge, async () => null);
-    await expect(adapter.openAttachment?.(file)).rejects.toThrow('not arrived');
-    expect(bridge.open).not.toHaveBeenCalled();
+  it('says what Kotlin says when a file has not arrived', async () => {
+    const bridge = bridgeAnswering(() => ({
+      ok: false,
+      data: 'The file is not on this phone yet',
+    }));
+    const adapter = createAndroidAdapter(web, bridge);
+    await expect(adapter.openAttachment?.(file)).rejects.toThrow('not on this phone');
   });
 
   it('treats a closed Save to… screen as no error, and a real failure as one', async () => {
     const cancelled = bridgeAnswering(() => ({ ok: false, data: 'cancelled' }));
     await expect(
-      createAndroidAdapter(web, cancelled, async () => '/p').saveAttachment(file),
+      createAndroidAdapter(web, cancelled).saveAttachment(file),
     ).resolves.toBeUndefined();
     const failed = bridgeAnswering(() => ({ ok: false, data: 'No app can open this file' }));
-    await expect(
-      createAndroidAdapter(web, failed, async () => '/p').shareAttachment(file),
-    ).rejects.toThrow('No app can open');
+    await expect(createAndroidAdapter(web, failed).shareAttachment(file)).rejects.toThrow(
+      'No app can open',
+    );
   });
 
   it('asks Kotlin to delete a copy once imported, and ignores an empty path', () => {

@@ -22,6 +22,8 @@ data class SheetData(
     /** The Task this is a Sub-task of: the header's second crumb. */
     val parent: SheetParent? = null,
     val subtasks: Subtasks = Subtasks(0, 0, emptyList()),
+    /** The most a file may weigh, in bytes: Rust's limit, as the snapshot says. */
+    val fileLimitBytes: Long = 0,
 ) {
     val isOpen: Boolean get() = state == "open"
 }

@@ -23,6 +23,9 @@ interface ComposerFiles : FileActions {
     /** The Photos · Camera · File menu, then that picker; [done] gets what was chosen. */
     fun chooseFiles(done: (List<AttachmentFiles.Picked>) -> Unit)
 
+    /** The most a file may weigh, in bytes: Rust's limit, from the sheet's snapshot. */
+    fun fileLimit(): Long
+
     /** Brings a picked file into the store (its cache copy is deleted after). */
     fun importFile(path: String, done: (SheetResult<Imported>) -> Unit)
 }
@@ -195,7 +198,7 @@ class Composer(
     private fun attach() {
         host.chooseFiles { picked ->
             picked.forEach { file ->
-                val key = pending.add(file.name, file.size)
+                val key = pending.add(file.name, if (file.tooBig) overLimitWords(ui.context, host.fileLimit()) else null)
                 if (file.tooBig) return@forEach
                 if (file.path.isEmpty()) {
                     pending.failed(key, ui.context.getString(R.string.widget_sheet_file_failed))

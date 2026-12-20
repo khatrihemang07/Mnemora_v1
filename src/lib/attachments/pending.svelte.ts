@@ -1,10 +1,10 @@
 import { untrack } from 'svelte';
-import { type AppError, commands, type StagedFile } from '../ipc/bindings';
+import { type AppError, ATTACHMENT_MAX_BYTES, commands, type StagedFile } from '../ipc/bindings';
 import { attachmentImportBytes } from '../ipc/import-bytes';
 import { IpcError, unwrap } from '../ipc/unwrap';
 import { notify } from '../ui/toast';
 import { discardPicked, type FileSource, type PickKind, pickFiles } from './adapter';
-import { isImage, MAX_FILE_BYTES } from './format';
+import { isImage } from './format';
 import { type CopiedFile, stagedOf } from './payload';
 import { attachmentUrl } from './url';
 
@@ -138,7 +138,7 @@ export class PendingFiles {
               error: null,
               preview: null,
             };
-      if (item.size !== null && item.size > MAX_FILE_BYTES) {
+      if (item.size !== null && item.size > ATTACHMENT_MAX_BYTES) {
         this.items = [...this.#now(), { ...item, state: 'error', error: OVER_LIMIT }];
         continue;
       }

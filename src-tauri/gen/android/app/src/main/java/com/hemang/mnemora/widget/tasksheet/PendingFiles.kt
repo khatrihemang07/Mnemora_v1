@@ -4,7 +4,7 @@ package com.hemang.mnemora.widget.tasksheet
 data class PendingFile(
     val key: Int,
     val name: String,
-    /** `1.4 MB`: Rust's words once stored, else a first guess from the pick. */
+    /** `1.4 MB`: Rust's words, once the file is stored; empty until then. */
     val sizeText: String,
     val state: State,
     /** The staged file as JSON, sent back with the Comment, once [State.READY]. */
@@ -19,8 +19,8 @@ data class PendingFile(
 
 /**
  * The files waiting to be sent with a Comment, as the app's `PendingFiles`: each is imported into
- * the store at once and shows as a chip; a file over 25 MB or that cannot be read stays as a chip
- * with its reason until ✕. Pure, so the rules run without a screen.
+ * the store at once and shows as a chip; a file over the limit or that cannot be read stays as a
+ * chip with its reason until ✕. Pure, so the rules run without a screen.
  */
 class PendingFiles {
     private var last = 0
@@ -36,16 +36,18 @@ class PendingFiles {
     /** A file will be sent (importing or ready): text becomes optional. */
     val hasFiles: Boolean get() = items.any { it.state != PendingFile.State.ERROR }
 
-    /** Adds a chip for a picked file; null from [size] means it is not known. Returns its key. */
-    fun add(name: String, size: Long?): Int {
+    /**
+     * Adds a chip for a picked file. [overLimit] is the reason (Rust's limit, in words) when the pick
+     * was over it: the chip is then an error and the file is never sent. Returns its key.
+     */
+    fun add(name: String, overLimit: String? = null): Int {
         val key = ++last
-        val over = size != null && size > MAX_BYTES
         items = items + PendingFile(
             key,
             name,
-            if (size == null || over) "" else sizeText(size),
-            if (over) PendingFile.State.ERROR else PendingFile.State.IMPORTING,
-            error = if (over) OVER_LIMIT else null,
+            "",
+            if (overLimit != null) PendingFile.State.ERROR else PendingFile.State.IMPORTING,
+            error = overLimit,
         )
         return key
     }
@@ -77,22 +79,11 @@ class PendingFiles {
     private fun change(key: Int, edit: (PendingFile) -> PendingFile) {
         items = items.map { if (it.key == key) edit(it) else it }
     }
-
-    companion object {
-        const val MAX_BYTES = 25L * 1024 * 1024
-        const val OVER_LIMIT = "Over 25 MB: not sent"
-
-        /** A first guess at a size's words before Rust has stored the file; Rust's replace it. */
-        fun sizeText(bytes: Long): String = when {
-            bytes < 1000 -> "$bytes B"
-            bytes < 1_000_000 -> "${trim(bytes / 1000.0)} KB"
-            else -> "${trim(bytes / 1_000_000.0)} MB"
-        }
-
-        private fun trim(value: Double): String =
-            if (value >= 100 || value == Math.floor(value)) "%.0f".format(java.util.Locale.US, value) else "%.1f".format(java.util.Locale.US, value)
-    }
 }
+
+/** `Over 25 MB: not sent`, from the [limit] Rust's snapshot gave (in whole MB, as Rust words it). */
+fun overLimitWords(context: android.content.Context, limit: Long): String =
+    context.getString(com.hemang.mnemora.R.string.widget_sheet_file_over_limit, limit / (1024 * 1024))
 
 /** Whether Send is offered: words or a stored file (or an edit, which Rust judges), nothing still being read. */
 fun canSendComment(draft: String, files: PendingFiles, editing: Boolean): Boolean {

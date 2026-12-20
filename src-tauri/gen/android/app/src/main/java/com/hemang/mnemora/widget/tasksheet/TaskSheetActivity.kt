@@ -151,6 +151,7 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions, Compose
     override fun onDestroy() {
         screen?.editView?.letGo()
         if (::session.isInitialized) session.close()
+        attachments.close()
         super.onDestroy()
     }
 
@@ -488,7 +489,9 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions, Compose
 
     // --- Files (ADR 0030) ----------------------------------------------------------------------------
 
-    private fun stored(file: AttachedFile) = AttachmentFiles.Stored(file.path.orEmpty(), file.name, file.mime)
+    private fun stored(file: AttachedFile) = AttachmentFiles.Stored(file.sha256, file.name, file.mime)
+
+    override fun fileLimit(): Long = data?.fileLimitBytes ?: 0L
 
     private fun said(words: String?) {
         if (words != null) screen?.toast?.show(words, null)
@@ -499,13 +502,13 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions, Compose
         val shown = screen ?: return
         shown.ui.hideKeyboard(shown.layers.root)
         shown.layers.fitted { content, close ->
-            fun row(icon: Int, words: Int, kind: String) = SheetKit.menuRow(shown.ui, icon, getString(words)) {
+            fun row(icon: Int, words: Int, kind: AttachmentFiles.PickKind) = SheetKit.menuRow(shown.ui, icon, getString(words)) {
                 close()
-                attachments.pick(kind, done)
+                attachments.pick(kind, fileLimit(), done)
             }
-            content.addView(row(R.drawable.qa_image, R.string.widget_sheet_photos, "photos"))
-            content.addView(row(R.drawable.qa_camera, R.string.widget_sheet_camera, "camera"))
-            content.addView(row(R.drawable.qa_file, R.string.widget_sheet_file, "any"))
+            content.addView(row(R.drawable.qa_image, R.string.widget_sheet_photos, AttachmentFiles.PickKind.PHOTOS))
+            content.addView(row(R.drawable.qa_camera, R.string.widget_sheet_camera, AttachmentFiles.PickKind.CAMERA))
+            content.addView(row(R.drawable.qa_file, R.string.widget_sheet_file, AttachmentFiles.PickKind.ANY))
         }
     }
 
@@ -519,7 +522,7 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions, Compose
                 if (asked && waiting == 0 && staged.isNotEmpty()) write(SheetAction.NotesFiles(staged))
             }
             picked.forEach { file ->
-                if (file.tooBig) return@forEach said(getString(R.string.widget_sheet_file_over_limit))
+                if (file.tooBig) return@forEach said(overLimitWords(this, fileLimit()))
                 if (file.path.isEmpty()) return@forEach said(getString(R.string.widget_sheet_file_failed))
                 waiting++
                 importFile(file.path) { result ->

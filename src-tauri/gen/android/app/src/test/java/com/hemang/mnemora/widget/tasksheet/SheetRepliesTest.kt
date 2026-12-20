@@ -11,7 +11,7 @@ import java.time.ZoneId
 /** The bridge's `sheet` replies, in the shapes `widget_sheet_tests.rs` pins. */
 class SheetRepliesTest {
     private val sheet = """
-        {"id":"t1","state":"open","app_theme":"dark",
+        {"id":"t1","state":"open","app_theme":"dark","file_limit_bytes":26214400,
          "list":{"id":null,"name":"Inbox","emoji":null},
          "title":{"raw":"Pay **rent**","plain":"Pay rent","spans":[{"t":"text","s":"Pay "},{"t":"strong","c":[{"t":"text","s":"rent"}]}]},
          "checkbox":{"checked":false,"wont":false,"tone":"p2"},

@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.util.LruCache
 import android.widget.ImageView
 import java.io.File
@@ -19,7 +20,7 @@ object Thumbs {
     private const val CACHE_BYTES = 6 * 1024 * 1024
 
     private val main = Handler(Looper.getMainLooper())
-    private val pool = Executors.newFixedThreadPool(2)
+    private val pool = Executors.newFixedThreadPool(2) { task -> Thread(task, "thumbs").apply { isDaemon = true } }
     private val cache = object : LruCache<String, Bitmap>(CACHE_BYTES) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
@@ -53,6 +54,7 @@ object Thumbs {
             BitmapFactory.decodeFile(path, options)
         }
     } catch (e: Exception) {
+        Log.w("Thumbs", "could not decode a thumbnail", e)
         null
     }
 
