@@ -84,6 +84,47 @@ pub fn attachment_import_bytes(
     Ok(store(&state).import_bytes(&name, mime.as_deref(), bytes)?)
 }
 
+/// Standard base64 (padding optional, whitespace ignored) to bytes; `None` for anything else.
+fn from_base64(text: &str) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(text.len() / 4 * 3);
+    let (mut acc, mut bits) = (0_u32, 0_u32);
+    for c in text
+        .bytes()
+        .filter(|c| !c.is_ascii_whitespace() && *c != b'=')
+    {
+        let v = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => return None,
+        };
+        acc = (acc << 6) | u32::from(v);
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push(u8::try_from((acc >> bits) & 0xFF).ok()?);
+        }
+    }
+    Some(out)
+}
+
+/// `attachment_import_bytes` for a webview whose IPC cannot carry a raw body (Android's): the
+/// bytes arrive as a base64 string argument. Larger on the wire, so the screen uses it only there.
+#[tauri::command]
+#[specta::specta]
+pub fn attachment_import_base64(
+    state: State<'_, AppState>,
+    name: String,
+    mime: Option<String>,
+    data: String,
+) -> Result<StagedFile, AppError> {
+    let bytes = from_base64(&data)
+        .ok_or_else(|| AppError::new(ErrorCode::Validation, "The file's bytes are not valid"))?;
+    Ok(store(&state).import_bytes(&name, mime.as_deref().filter(|m| !m.is_empty()), &bytes)?)
+}
+
 /// The live Attachments of many owners of one kind (`comment`, `entry` or `task_notes`) in one
 /// query, grouped by owner in each owner's order. `file_present` is false while a file has not
 /// arrived by sync yet.

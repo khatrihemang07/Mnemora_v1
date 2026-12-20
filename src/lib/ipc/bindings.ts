@@ -84,6 +84,11 @@ export const commands = {
 	 */
 	attachmentImportPath: (path: string) => typedError<StagedFile, AppError>(__TAURI_INVOKE("attachment_import_path", { path })),
 	/**
+	 *  `attachment_import_bytes` for a webview whose IPC cannot carry a raw body (Android's): the
+	 *  bytes arrive as a base64 string argument. Larger on the wire, so the screen uses it only there.
+	 */
+	attachmentImportBase64: (name: string, mime: string | null, data: string) => typedError<StagedFile, AppError>(__TAURI_INVOKE("attachment_import_base64", { name, mime, data })),
+	/**
 	 *  The live Attachments of many owners of one kind (`comment`, `entry` or `task_notes`) in one
 	 *  query, grouped by owner in each owner's order. `file_present` is false while a file has not
 	 *  arrived by sync yet.
@@ -119,7 +124,7 @@ export const commands = {
 	nativeSaveAttachment: (sha: string) => typedError<boolean, AppError>(__TAURI_INVOKE("native_save_attachment", { sha })),
 	/**
 	 *  What the pasteboard holds as files: files copied in Finder, else a picture (a screenshot) as a
-	 *  file. Empty when it holds neither, or off macOS.
+	 *  file when it comes with no text. Empty when it holds neither, or off macOS.
 	 */
 	nativeClipboardFiles: () => typedError<PickedFile[], AppError>(__TAURI_INVOKE("native_clipboard_files")),
 	/**

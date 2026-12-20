@@ -552,6 +552,33 @@ fn pasted_bytes_travel_as_the_raw_body_with_a_percent_encoded_name_and_type() {
 }
 
 #[test]
+fn pasted_bytes_can_come_as_base64_where_the_raw_body_cannot() {
+    let app = TestApp::new();
+    let staged: Value = app
+        .invoke(
+            "attachment_import_base64",
+            json!({ "name": "p.txt", "mime": "", "data": "aGVsbG8gd29ybGQ=" }),
+        )
+        .unwrap();
+    assert_eq!(staged["size"], 11);
+    // Unpadded and wrapped base64 reads the same; the same bytes are one file.
+    let again: Value = app
+        .invoke(
+            "attachment_import_base64",
+            json!({ "name": "q.txt", "mime": null, "data": "aGVsbG8g\nd29ybGQ" }),
+        )
+        .unwrap();
+    assert_eq!(again["sha256"], staged["sha256"]);
+    let err = app
+        .invoke::<Value>(
+            "attachment_import_base64",
+            json!({ "name": "x", "mime": null, "data": "not*base64" }),
+        )
+        .unwrap_err();
+    assert_eq!(err["code"], "validation");
+}
+
+#[test]
 fn pasted_bytes_sent_as_json_are_refused() {
     let app = TestApp::new();
     let err = app
