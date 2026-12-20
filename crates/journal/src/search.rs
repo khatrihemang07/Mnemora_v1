@@ -1,6 +1,7 @@
 //! Journal search: exact matches from the full-text index, then "similar" matches that allow
 //! typos. The text of a query never reaches a log line.
 
+use mnemora_core::attach;
 use mnemora_core::error::AppResult;
 use rusqlite::Connection;
 use serde::Serialize;
@@ -11,7 +12,8 @@ use crate::error::JournalError;
 use crate::repo::{self, SearchRow};
 use crate::snippet::snippet;
 use mnemora_core::search::query::{self, Term};
-use mnemora_core::search::{Matcher, Span, near_terms, tolerance};
+use mnemora_core::search::plain::plain_text;
+use mnemora_core::search::{Matcher, Span, near_terms, tolerance, window};
 
 /// Most exact Hits one search returns (newest first); more sets `truncated`.
 const MAX_EXACT: usize = 500;
@@ -52,10 +54,23 @@ pub struct SearchResults {
     pub similar_truncated: bool,
 }
 
-fn hits(rows: Vec<SearchRow>, matcher: &Matcher) -> Vec<Hit> {
+/// The snippet of an Entry: its text where that matches; otherwise the name of the file that
+/// made it a hit (an Entry found only through an attached file's name shows that name).
+fn snippet_of(conn: &Connection, row: &SearchRow, matcher: &Matcher) -> Vec<Span> {
+    if !matcher.matches(&plain_text(&row.body))
+        && let Some(hooks) = attach::hooks()
+        && let Ok(names) = hooks.names(conn, attach::ENTRY, &row.id)
+        && let Some(name) = names.into_iter().find(|n| matcher.matches(&n.name))
+    {
+        return window(&name.name, matcher);
+    }
+    snippet(&row.body, matcher)
+}
+
+fn hits(conn: &Connection, rows: Vec<SearchRow>, matcher: &Matcher) -> Vec<Hit> {
     rows.into_iter()
         .map(|r| Hit {
-            snippet: snippet(&r.body, matcher),
+            snippet: snippet_of(conn, &r, matcher),
             id: r.id,
             page_date: r.page_date,
             written_at: r.written_at,
@@ -102,7 +117,7 @@ pub fn search(
         }
         let rows = repo::search(conn, None, None, from, to, MAX_EXACT + 1)?;
         let truncated = rows.len() > MAX_EXACT;
-        let mut exact = hits(rows, &Matcher::new(&terms, &[]));
+        let mut exact = hits(conn, rows, &Matcher::new(&terms, &[]));
         exact.truncate(MAX_EXACT);
         return Ok(SearchResults {
             exact,
@@ -113,7 +128,7 @@ pub fn search(
 
     let rows = repo::search(conn, Some(&exact_match), None, from, to, MAX_EXACT + 1)?;
     let truncated = rows.len() > MAX_EXACT;
-    let mut exact = hits(rows, &Matcher::new(&terms, &[]));
+    let mut exact = hits(conn, rows, &Matcher::new(&terms, &[]));
     exact.truncate(MAX_EXACT);
 
     let near = near_for(conn, &terms)?;
@@ -130,7 +145,7 @@ pub fn search(
                     MAX_SIMILAR + 1,
                 )?;
                 let cut = rows.len() > MAX_SIMILAR;
-                let mut similar = hits(rows, &Matcher::new(&terms, &near));
+                let mut similar = hits(conn, rows, &Matcher::new(&terms, &near));
                 similar.truncate(MAX_SIMILAR);
                 (similar, cut)
             }

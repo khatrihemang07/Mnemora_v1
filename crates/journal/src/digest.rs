@@ -8,6 +8,7 @@ use mnemora_core::activity::tool::weekday_of;
 use std::collections::BTreeSet;
 
 use mnemora_core::activity::Activity;
+use mnemora_core::attach;
 use mnemora_core::digest::{DigestCx, Digester, Section};
 use mnemora_core::error::AppResult;
 use mnemora_core::local_time;
@@ -33,6 +34,8 @@ struct Entry {
     written_at: i64,
     word_count: i64,
     body: String,
+    /// `Attached: name (type), ...` when it has files: names and types, never contents.
+    attached: Option<String>,
 }
 
 impl Entry {
@@ -45,6 +48,9 @@ impl Entry {
             "words": self.word_count,
             "text": text,
         });
+        if let Some(line) = &self.attached {
+            out["attached"] = json!(line);
+        }
         // Written after midnight onto the day before, or moved to another Page.
         if let Some(day) = local_time::day(self.written_at, zone)
             && day != self.page_date
@@ -110,9 +116,14 @@ fn load(
                 written_at: r.get(2)?,
                 word_count: r.get(3)?,
                 body: r.get(4)?,
+                attached: None,
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut rows = rows;
+    for entry in &mut rows {
+        entry.attached = attach::attached_line(conn, attach::ENTRY, &entry.id)?;
+    }
     Ok(rows)
 }
 

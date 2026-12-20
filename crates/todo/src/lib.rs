@@ -5,6 +5,7 @@
 
 mod activity;
 mod arrange;
+mod attachments;
 mod backfill;
 mod capture;
 mod comment;
@@ -72,7 +73,11 @@ pub use arrange::{
 };
 pub use capture::{QuickEdit, parse_text, quick_edit};
 pub use comment::{Comment, MAX_COMMENT_CHARS};
-pub use comment_service::{add_comment, comments, delete_comment, edit_comment, restore_comment};
+pub use attachments::change_notes_files;
+pub use comment_service::{
+    add_comment, add_comment_with, comments, delete_comment, edit_comment, edit_comment_with,
+    restore_comment,
+};
 pub use error::TodoError;
 pub use list::{
     AllView, DeleteChoice, ListDeletion, ListDone, ListEntry, ListView, MAX_LIST_NAME_CHARS,

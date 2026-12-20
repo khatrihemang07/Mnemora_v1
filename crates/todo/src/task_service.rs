@@ -7,6 +7,7 @@ use mnemora_core::error::AppResult;
 use mnemora_core::util::now_ms;
 use rusqlite::Connection;
 
+use crate::attachments;
 use crate::error::TodoError;
 use crate::list_repo;
 use crate::repeat::{rule_of, skip_task};
@@ -169,6 +170,7 @@ pub fn delete_task(conn: &mut Connection, id: &str) -> AppResult<()> {
     record_at(&tx, &task, ChangeOp::Delete, Some(now))?;
     // The whole tree goes, all with this stamp: restore finds them by it.
     subtask::delete_below(&tx, id, now)?;
+    attachments::delete_with_tasks(&tx, &[id.to_owned()], now)?;
     tx.commit()?;
     Ok(())
 }
@@ -195,6 +197,7 @@ pub fn restore_task(conn: &mut Connection, id: &str) -> AppResult<Task> {
     record(&tx, &task, ChangeOp::Restore)?;
     // The Sub-tasks deleted with it come back with it (not ones deleted on their own before).
     subtask::restore_below(&tx, &task, stamp, now)?;
+    attachments::restore_with_tasks(&tx, &[id.to_owned()], stamp, now)?;
     tx.commit()?;
     Ok(repo::get(conn, id)?.unwrap_or(task))
 }

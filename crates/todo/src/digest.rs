@@ -8,6 +8,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use mnemora_core::activity::text::{day_text, preview};
 use mnemora_core::activity::tool::weekday_of;
 use mnemora_core::activity::{Activity, advance};
+use mnemora_core::attach;
 use mnemora_core::changelog::{self, Record, RecordRef};
 use mnemora_core::digest::{DigestCx, Digester, Period, Section};
 use mnemora_core::error::AppResult;
@@ -140,6 +141,8 @@ struct CommentRow {
     task_id: String,
     at: i64,
     text: String,
+    /// `Attached: name (type), ...` when it has files.
+    attached: Option<String>,
 }
 
 /// One change of a Task's Due date, from its change log.
@@ -415,21 +418,31 @@ fn load_tasks(conn: &Connection) -> AppResult<Vec<TaskRow>> {
 
 fn load_comments(conn: &Connection, period: &Period) -> AppResult<Vec<CommentRow>> {
     let mut stmt = conn.prepare(
-        "SELECT c.task_id, c.created_at, c.body FROM todo_comments c
+        "SELECT c.task_id, c.created_at, c.body, c.id FROM todo_comments c
          JOIN todo_tasks t ON t.id = c.task_id
          WHERE c.deleted_at IS NULL AND t.deleted_at IS NULL
            AND c.created_at >= ?1 AND c.created_at < ?2
          ORDER BY c.created_at, c.id",
     )?;
-    let rows = stmt
+    let found = stmt
         .query_map([period.start_ms, period.end_ms], |r| {
-            Ok(CommentRow {
-                task_id: r.get(0)?,
-                at: r.get(1)?,
-                text: r.get(2)?,
-            })
+            Ok((
+                CommentRow {
+                    task_id: r.get(0)?,
+                    at: r.get(1)?,
+                    text: r.get(2)?,
+                    attached: None,
+                },
+                r.get::<_, String>(3)?,
+            ))
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
+    // Names and types of the files on each Comment, never what is in them.
+    let mut rows = Vec::with_capacity(found.len());
+    for (mut row, id) in found {
+        row.attached = attach::attached_line(conn, attach::COMMENT, &id)?;
+        rows.push(row);
+    }
     Ok(rows)
 }
 
@@ -794,12 +807,16 @@ impl Facts<'_> {
             .filter_map(|c| {
                 let task = titles.get(c.task_id.as_str())?;
                 items.push(task.item());
-                Some(json!({
+                let mut row = json!({
                     "task_id": task.id,
                     "task": preview(&task.title, SHORT_TITLE_CHARS),
                     "at": local_time::minute(c.at, &period.zone),
                     "text": c.text.chars().take(COMMENT_CHARS).collect::<String>(),
-                }))
+                });
+                if let Some(line) = &c.attached {
+                    row["attached"] = json!(line);
+                }
+                Some(row)
             })
             .collect();
         note_cut("Comments", comments_json.len(), comment_total);

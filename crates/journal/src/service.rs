@@ -1,6 +1,7 @@
 //! The Journal's operations: rules, persistence and change-log records in one transaction.
 //! Entry text and snapshots must never reach a log line.
 
+use mnemora_core::attach::{self, StagedFile};
 use mnemora_core::changelog::{self, Change, ChangeOp};
 use mnemora_core::db::physical_now;
 use mnemora_core::error::AppResult;
@@ -65,7 +66,17 @@ pub(crate) fn snapshot_of(entry: &Entry, deleted_at: Option<i64>) -> AppResult<V
 
 /// Writes a new Entry on its Page. The written instant is now.
 pub fn create_entry(conn: &mut Connection, new: NewEntry) -> AppResult<Entry> {
-    validate_text(&new.text)?;
+    create_entry_with(conn, new, &[])
+}
+
+/// Writes a new Entry with files already staged in the store, in one transaction. The text may
+/// be blank when there is at least one file (ADR 0030).
+pub fn create_entry_with(
+    conn: &mut Connection,
+    new: NewEntry,
+    files: &[StagedFile],
+) -> AppResult<Entry> {
+    validate_text(&new.text, !files.is_empty())?;
     validate_page_date(&new.page_date)?;
     validate_written_zone(&new.written_tz, new.written_offset_min)?;
 
@@ -85,6 +96,7 @@ pub fn create_entry(conn: &mut Connection, new: NewEntry) -> AppResult<Entry> {
     };
     repo::insert(&tx, &entry)?;
     record(&tx, &entry, None, ChangeOp::Create, Some(&new.session_id))?;
+    attach::attach(&tx, attach::ENTRY, &entry.id, &entry.id, files)?;
     tx.commit()?;
     Ok(entry)
 }
@@ -97,9 +109,24 @@ pub fn update_entry(
     text: String,
     session_id: &str,
 ) -> AppResult<Entry> {
-    validate_text(&text)?;
+    update_entry_with(conn, id, text, session_id, &[], &[])
+}
+
+/// Replaces an Entry's text and adds and removes files in one transaction. The text may end up
+/// blank only if the Entry keeps at least one file.
+pub fn update_entry_with(
+    conn: &mut Connection,
+    id: &str,
+    text: String,
+    session_id: &str,
+    add: &[StagedFile],
+    remove: &[String],
+) -> AppResult<Entry> {
     let tx = mnemora_core::db::Scope::begin(conn)?;
     let mut entry = repo::get(&tx, id)?.ok_or(JournalError::EntryNotFound)?;
+    attach::remove(&tx, attach::ENTRY, id, remove)?;
+    attach::attach(&tx, attach::ENTRY, id, id, add)?;
+    validate_text(&text, attach::live_count(&tx, attach::ENTRY, id)? > 0)?;
 
     entry.word_count = plain::word_count(&text);
     entry.body = text;
@@ -149,6 +176,8 @@ pub fn delete_entry(conn: &mut Connection, id: &str) -> AppResult<()> {
     let now = physical_now(&tx);
     repo::set_deleted_at(&tx, id, Some(now), now)?;
     record(&tx, &entry, Some(now), ChangeOp::Delete, None)?;
+    // Its files go with it, stamped alike so Undo brings back only these.
+    attach::delete_owned(&tx, attach::ENTRY, &[id.to_owned()], now)?;
     tx.commit()?;
     Ok(())
 }
@@ -157,10 +186,14 @@ pub fn delete_entry(conn: &mut Connection, id: &str) -> AppResult<()> {
 pub fn restore_entry(conn: &mut Connection, id: &str) -> AppResult<Entry> {
     let tx = mnemora_core::db::Scope::begin(conn)?;
     let mut entry = repo::get_deleted(&tx, id)?.ok_or(JournalError::EntryNotFound)?;
+    let stamp = repo::deleted_at(&tx, id)?;
     let now = physical_now(&tx);
     repo::set_deleted_at(&tx, id, None, now)?;
     entry.updated_at = now;
     record(&tx, &entry, None, ChangeOp::Restore, None)?;
+    if let Some(stamp) = stamp {
+        attach::restore_owned(&tx, attach::ENTRY, &[id.to_owned()], stamp, now)?;
+    }
     tx.commit()?;
     Ok(entry)
 }

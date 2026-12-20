@@ -186,17 +186,23 @@ pub(crate) fn carry_list(conn: &Connection, root: &Task, now: i64) -> AppResult<
 
 /// Deletes a Task's Sub-tasks with it, all stamped `now`.
 pub(crate) fn delete_below(conn: &Connection, id: &str, now: i64) -> AppResult<()> {
+    let mut gone = Vec::new();
     for task in repo::descendants(conn, id)? {
         repo::set_deleted(conn, &task.id, Some(now), now)?;
         record_at(conn, &task, ChangeOp::Delete, Some(now))?;
+        gone.push(task.id);
     }
+    // Their files (notes and Comments) go with them.
+    crate::attachments::delete_with_tasks(conn, &gone, now)?;
     Ok(())
 }
 
 /// Brings back the Sub-tasks that were deleted together with a Task (its delete's stamp), in the
 /// List the Task is in now.
 pub(crate) fn restore_below(conn: &Connection, root: &Task, stamp: i64, now: i64) -> AppResult<()> {
-    for id in repo::deleted_together(conn, &root.id, stamp)? {
+    let together = repo::deleted_together(conn, &root.id, stamp)?;
+    crate::attachments::restore_with_tasks(conn, &together, stamp, now)?;
+    for id in together {
         let Some(mut task) = repo::get_any(conn, &id)? else {
             continue;
         };

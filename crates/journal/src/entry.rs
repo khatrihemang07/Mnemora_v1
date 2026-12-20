@@ -84,9 +84,10 @@ fn invalid(message: &'static str) -> JournalError {
     JournalError::Validation(message)
 }
 
-/// Text must contain something visible.
-pub fn validate_text(text: &str) -> Result<(), JournalError> {
-    if text.trim().is_empty() {
+/// Text must contain something visible, unless the Entry has a file (ADR 0030): text or at least
+/// one Attachment.
+pub fn validate_text(text: &str, has_files: bool) -> Result<(), JournalError> {
+    if text.trim().is_empty() && !has_files {
         return Err(invalid("An Entry can't be blank"));
     }
     Ok(())

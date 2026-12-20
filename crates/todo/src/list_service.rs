@@ -13,6 +13,7 @@ use crate::arrange::{
     DoneInLists, GroupBy, GroupContext, GroupKey, ListSort, TaskSort, ViewPrefs, compare,
     group_tasks, sort_lists,
 };
+use crate::attachments;
 use crate::error::TodoError;
 use crate::list::{
     AllView, DeleteChoice, ListDeletion, ListDone, ListEntry, ListView, SidebarView, TodoList,
@@ -282,6 +283,7 @@ pub fn delete_list(
         if matches!(choice, DeleteChoice::DeleteTasks) {
             repo::set_deleted(&tx, &task.id, Some(now), now)?;
             record_at(&tx, &task, ChangeOp::Delete, Some(now))?;
+            attachments::delete_with_tasks(&tx, std::slice::from_ref(&task.id), now)?;
             deletion.deleted_task_ids.push(task.id);
         } else {
             task.list_id.clone_from(&target);
@@ -315,6 +317,9 @@ pub fn restore_list(conn: &mut Connection, deletion: &ListDeletion) -> AppResult
     record_list(&tx, &list, ChangeOp::Restore, None)?;
     for id in &deletion.deleted_task_ids {
         if let Some(task) = repo::get_any(&tx, id)? {
+            if let Some(stamp) = repo::deleted_at(&tx, id)? {
+                attachments::restore_with_tasks(&tx, std::slice::from_ref(id), stamp, now)?;
+            }
             repo::set_deleted(&tx, id, None, now)?;
             record_at(&tx, &task, ChangeOp::Restore, None)?;
         }

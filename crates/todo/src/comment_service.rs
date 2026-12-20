@@ -1,13 +1,14 @@
 //! Comments: rules, persistence and change-log records in one transaction. Comment text must
 //! never reach a log line.
 
+use mnemora_core::attach::{self, StagedFile};
 use mnemora_core::changelog::{self, Change, ChangeOp};
 use mnemora_core::error::AppResult;
 use mnemora_core::util::{new_id, now_ms};
 use rusqlite::Connection;
 
 use crate::MODULE_ID;
-use crate::comment::{Comment, validate_body};
+use crate::comment::{Comment, validate_text};
 use crate::error::TodoError;
 use crate::{comment_repo, repo};
 
@@ -51,7 +52,18 @@ pub fn comments(conn: &Connection, task_id: &str) -> AppResult<Vec<Comment>> {
 
 /// Adds a Comment to a Task, whatever state the Task is in.
 pub fn add_comment(conn: &mut Connection, task_id: &str, body: &str) -> AppResult<Comment> {
-    let body = validate_body(body)?;
+    add_comment_with(conn, task_id, body, &[])
+}
+
+/// Adds a Comment with files already staged in the store, in one transaction. The text may be
+/// blank when there is at least one file (ADR 0030).
+pub fn add_comment_with(
+    conn: &mut Connection,
+    task_id: &str,
+    body: &str,
+    files: &[StagedFile],
+) -> AppResult<Comment> {
+    let body = validate_text(body, !files.is_empty())?;
     let tx = mnemora_core::db::Scope::begin(conn)?;
     repo::get(&tx, task_id)?.ok_or(TodoError::TaskNotFound)?;
     let now = now_ms();
@@ -65,16 +77,33 @@ pub fn add_comment(conn: &mut Connection, task_id: &str, body: &str) -> AppResul
     };
     comment_repo::insert(&tx, &comment)?;
     record(&tx, &comment, ChangeOp::Create, None)?;
+    attach::attach(&tx, attach::COMMENT, &comment.id, task_id, files)?;
     tx.commit()?;
     Ok(comment)
 }
 
 /// Replaces a Comment's text and marks it edited. The same text changes nothing.
 pub fn edit_comment(conn: &mut Connection, id: &str, body: &str) -> AppResult<Comment> {
-    let body = validate_body(body)?;
+    edit_comment_with(conn, id, body, &[], &[])
+}
+
+/// Edits a Comment: new text, and files added and removed, in one transaction. The text may end
+/// up blank only if the Comment keeps at least one file. Only a change of text marks it edited.
+pub fn edit_comment_with(
+    conn: &mut Connection,
+    id: &str,
+    body: &str,
+    add: &[StagedFile],
+    remove: &[String],
+) -> AppResult<Comment> {
     let tx = mnemora_core::db::Scope::begin(conn)?;
     let mut comment = comment_repo::get(&tx, id)?.ok_or(TodoError::CommentNotFound)?;
+    attach::remove(&tx, attach::COMMENT, id, remove)?;
+    attach::attach(&tx, attach::COMMENT, id, &comment.task_id, add)?;
+    let has_files = attach::live_count(&tx, attach::COMMENT, id)? > 0;
+    let body = validate_text(body, has_files)?;
     if comment.body == body {
+        tx.commit()?;
         return Ok(comment);
     }
     body.clone_into(&mut comment.body);
@@ -95,6 +124,8 @@ pub fn delete_comment(conn: &mut Connection, id: &str) -> AppResult<()> {
     comment_repo::set_deleted(&tx, id, Some(now), now)?;
     comment.updated_at = now;
     record(&tx, &comment, ChangeOp::Delete, Some(now))?;
+    // Its files go with it, stamped alike so Undo brings back only these.
+    attach::delete_owned(&tx, attach::COMMENT, &[id.to_owned()], now)?;
     tx.commit()?;
     Ok(())
 }
@@ -111,6 +142,7 @@ pub fn restore_comment(conn: &mut Connection, id: &str) -> AppResult<Comment> {
     comment_repo::set_deleted(&tx, id, None, now)?;
     comment.updated_at = now;
     record(&tx, &comment, ChangeOp::Restore, None)?;
+    attach::restore_owned(&tx, attach::COMMENT, &[id.to_owned()], deleted_at, now)?;
     tx.commit()?;
     Ok(comment)
 }

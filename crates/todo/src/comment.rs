@@ -28,11 +28,11 @@ pub struct Comment {
     pub updated_at: i64,
 }
 
-/// A body that is allowed: something visible, at most 5000 characters; line breaks are fine.
-/// Returns it trimmed.
-pub fn validate_body(body: &str) -> Result<&str, TodoError> {
+/// A body that is allowed given whether the Comment has files: with at least one Attachment the
+/// text may be blank (ADR 0030), without one it needs something visible. Returns it trimmed.
+pub fn validate_text(body: &str, has_files: bool) -> Result<&str, TodoError> {
     let body = body.trim();
-    if body.is_empty() {
+    if body.is_empty() && !has_files {
         return Err(TodoError::Validation("A comment can't be blank"));
     }
     if body.chars().count() > MAX_COMMENT_CHARS {
@@ -49,12 +49,20 @@ mod tests {
 
     #[test]
     fn bodies_are_trimmed_multi_line_and_bounded() {
-        assert_eq!(validate_body("  hi \t").unwrap(), "hi");
-        assert_eq!(validate_body("a\n\nb\n").unwrap(), "a\n\nb");
+        assert_eq!(validate_text("  hi \t", false).unwrap(), "hi");
+        assert_eq!(validate_text("a\n\nb\n", false).unwrap(), "a\n\nb");
         for bad in ["", "  ", "\n\n"] {
-            assert!(validate_body(bad).is_err(), "{bad:?}");
+            assert!(validate_text(bad, false).is_err(), "{bad:?}");
         }
-        assert!(validate_body(&"é".repeat(5000)).is_ok());
-        assert!(validate_body(&"é".repeat(5001)).is_err());
+        assert!(validate_text(&"é".repeat(5000), false).is_ok());
+        assert!(validate_text(&"é".repeat(5001), false).is_err());
+    }
+
+    #[test]
+    fn a_comment_with_a_file_may_have_no_text() {
+        assert_eq!(validate_text("  ", true).unwrap(), "");
+        assert_eq!(validate_text(" hi ", true).unwrap(), "hi");
+        assert!(validate_text("", false).is_err());
+        assert!(validate_text(&"é".repeat(5001), true).is_err());
     }
 }

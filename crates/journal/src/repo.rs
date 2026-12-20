@@ -1,5 +1,6 @@
 //! SQL for the Entries table. No rules here; see `service.rs` and `entry.rs`.
 
+use mnemora_core::attach;
 use mnemora_core::error::AppResult;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
@@ -113,6 +114,18 @@ pub fn get_deleted(conn: &Connection, id: &str) -> AppResult<Option<Entry>> {
             from_row,
         )
         .optional()?)
+}
+
+/// When an Entry was deleted, if it is.
+pub fn deleted_at(conn: &Connection, id: &str) -> AppResult<Option<i64>> {
+    Ok(conn
+        .query_row(
+            "SELECT deleted_at FROM journal_entries WHERE id = ?1",
+            [id],
+            |r| r.get(0),
+        )
+        .optional()?
+        .flatten())
 }
 
 /// Sets or clears `deleted_at`, and stamps `updated_at` with `now`.
@@ -246,19 +259,45 @@ pub fn search(
          WHERE e.deleted_at IS NULL
            AND (?3 IS NULL OR e.page_date >= ?3) AND (?4 IS NULL OR e.page_date <= ?4)",
     );
+    // Entries found only through the name of a file attached to them are found too; Attachments
+    // answer through their hooks, never by their tables. ?6 and ?7 are those Entries' ids.
+    let named_by_files = |expr: Option<&str>| -> AppResult<String> {
+        let ids: Vec<String> = match expr {
+            Some(expr) => attach::owners_matching(conn, attach::ENTRY, expr)?
+                .into_iter()
+                .map(|(id, _)| id)
+                .collect(),
+            None => Vec::new(),
+        };
+        Ok(serde_json::to_string(&ids).unwrap_or_else(|_| "[]".to_owned()))
+    };
     if matching.is_some() {
-        sql.push_str(" AND e.rowid IN (SELECT rowid FROM journal_fts WHERE journal_fts MATCH ?1)");
+        sql.push_str(
+            " AND (e.rowid IN (SELECT rowid FROM journal_fts WHERE journal_fts MATCH ?1)
+                   OR e.id IN (SELECT value FROM json_each(?6)))",
+        );
     }
     if excluding.is_some() {
         sql.push_str(
-            " AND e.rowid NOT IN (SELECT rowid FROM journal_fts WHERE journal_fts MATCH ?2)",
+            " AND e.rowid NOT IN (SELECT rowid FROM journal_fts WHERE journal_fts MATCH ?2)
+              AND e.id NOT IN (SELECT value FROM json_each(?7))",
         );
     }
     sql.push_str(" ORDER BY e.page_date DESC, e.written_at ASC, e.id ASC LIMIT ?5");
 
+    let limit = sql_int(limit);
+    let (named, not_named) = (named_by_files(matching)?, named_by_files(excluding)?);
+    let mut args: Vec<&dyn rusqlite::ToSql> = vec![&matching, &excluding, &from, &to, &limit];
+    // A statement takes as many values as its highest-numbered parameter.
+    if excluding.is_some() {
+        args.push(&named);
+        args.push(&not_named);
+    } else if matching.is_some() {
+        args.push(&named);
+    }
     let mut stmt = conn.prepare(&sql)?;
     let rows = stmt.query_map(
-        params![matching, excluding, from, to, sql_int(limit)],
+        rusqlite::params_from_iter(args),
         |r| {
             Ok(SearchRow {
                 id: r.get(0)?,

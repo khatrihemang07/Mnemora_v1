@@ -21,7 +21,7 @@ use mnemora_core::syncable::{Applied, RemoteChange, SyncEntity, SyncEvent, SyncF
 use rusqlite::Connection;
 use serde_json::{Map, Value};
 
-use crate::entry::{Entry, validate_page_date, validate_text, validate_written_zone};
+use crate::entry::{Entry, validate_page_date, validate_written_zone};
 use crate::repo;
 use crate::service::{EDIT_GRACE_MS, ENTITY, snapshot_of};
 
@@ -89,9 +89,9 @@ impl Patch {
     fn read(fields: &Map<String, Value>) -> Self {
         let text = |k: &str| fields.get(k).and_then(Value::as_str);
         Self {
-            body: text("body")
-                .filter(|b| validate_text(b).is_ok())
-                .map(str::to_owned),
+            // An Entry made of files alone has no text, and whether it has files is another
+            // record: any text is taken.
+            body: text("body").map(str::to_owned),
             page_date: text("page_date")
                 .filter(|d| validate_page_date(d).is_ok())
                 .map(str::to_owned),
@@ -326,11 +326,8 @@ mod tests {
     #[test]
     fn what_a_peer_sends_is_checked_and_a_bad_unit_is_left_out_whole() {
         let conn = migrated();
-        // Not a real date, or a blank body, so there is nothing to create the Entry from.
+        // Not a real date, so there is nothing to create the Entry from.
         let applied = receive(&conn, "e1", ChangeOp::Create, whole("text", "2026-02-30"));
-        assert!(!applied.changed);
-        assert!(repo::get_any(&conn, "e1").unwrap().is_none());
-        let applied = receive(&conn, "e1", ChangeOp::Create, whole("   ", "2026-10-20"));
         assert!(!applied.changed);
         assert!(repo::get_any(&conn, "e1").unwrap().is_none());
         // On an Entry that exists, the bad unit is skipped and the good ones stand.
@@ -339,15 +336,24 @@ mod tests {
             &conn,
             "e2",
             ChangeOp::Update,
-            json!({"body": "\n", "page_date": "2026-10-21", "written_at": 5, "written_offset_min": 99_999, "written_tz": "UTC"}),
+            json!({"page_date": "2026-10-21", "written_at": 5, "written_offset_min": 99_999, "written_tz": "UTC"}),
         );
         let (entry, _) = repo::get_any(&conn, "e2").unwrap().unwrap();
-        assert_eq!(entry.body, "kept", "blank text refused");
         assert_eq!(entry.page_date, "2026-10-21");
         assert_eq!(
             entry.written_at, 1_000,
             "an impossible zone leaves the moment alone"
         );
+    }
+
+    #[test]
+    fn an_entry_made_of_files_alone_arrives_with_no_text() {
+        let conn = migrated();
+        // Its files are other records; an Entry with blank text is valid there.
+        let applied = receive(&conn, "e1", ChangeOp::Create, whole("", "2026-10-20"));
+        assert!(applied.changed);
+        let (entry, _) = repo::get_any(&conn, "e1").unwrap().unwrap();
+        assert_eq!((entry.body.as_str(), entry.word_count), ("", 0));
     }
 
     #[test]
