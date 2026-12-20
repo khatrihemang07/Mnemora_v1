@@ -106,7 +106,10 @@ export function takesFiles(el: HTMLElement, pending: () => PendingFiles) {
     e.preventDefault();
     e.stopPropagation();
     const files = Array.from(e.dataTransfer.files);
-    pending().add(files.map((file): FileSource => ({ kind: 'file', file })));
+    addNonEmpty(
+      pending(),
+      files.map((file): FileSource => ({ kind: 'file', file })),
+    );
   };
   const composer: Composer = { el, pending, mark };
   composers.add(composer);
@@ -134,7 +137,7 @@ export const nonEmpty = (sources: FileSource[]): FileSource[] =>
 /** Adds what holds bytes; a paste of only empty files is ignored with a toast, never imported. */
 export function addNonEmpty(pending: PendingFiles, sources: FileSource[]): void {
   const usable = nonEmpty(sources);
-  if (usable.length < sources.length) notify("Couldn't read the pasted file");
+  if (usable.length < sources.length) notify("Couldn't read that file");
   if (usable.length > 0) pending.add(usable);
 }
 
