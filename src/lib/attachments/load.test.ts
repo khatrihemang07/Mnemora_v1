@@ -16,9 +16,9 @@ describe('loadOwnerAttachments', () => {
       data: [row('e1', 'a'), row('e1', 'b'), row('e3', 'c')],
     });
     const [one, two, three] = await Promise.all([
-      loadOwnerAttachments('entry', 'e1'),
-      loadOwnerAttachments('entry', 'e2'),
-      loadOwnerAttachments('entry', 'e3'),
+      loadOwnerAttachments({ kind: 'entry', id: 'e1' }),
+      loadOwnerAttachments({ kind: 'entry', id: 'e2' }),
+      loadOwnerAttachments({ kind: 'entry', id: 'e3' }),
     ]);
     expect(list).toHaveBeenCalledTimes(1);
     expect(list).toHaveBeenCalledWith('entry', ['e1', 'e2', 'e3']);
@@ -29,9 +29,12 @@ describe('loadOwnerAttachments', () => {
 
   it('keeps kinds apart and asks again later', async () => {
     list.mockResolvedValue({ status: 'ok', data: [] });
-    await Promise.all([loadOwnerAttachments('comment', 'c1'), loadOwnerAttachments('entry', 'e1')]);
+    await Promise.all([
+      loadOwnerAttachments({ kind: 'comment', id: 'c1' }),
+      loadOwnerAttachments({ kind: 'entry', id: 'e1' }),
+    ]);
     expect(list).toHaveBeenCalledTimes(2);
-    await loadOwnerAttachments('comment', 'c1');
+    await loadOwnerAttachments({ kind: 'comment', id: 'c1' });
     expect(list).toHaveBeenCalledTimes(3);
   });
 });

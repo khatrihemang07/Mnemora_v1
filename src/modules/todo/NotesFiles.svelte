@@ -28,16 +28,28 @@
   const pending = new PendingState();
   let committing = false;
 
-  // Files are read into the store as they arrive; once none is still being read they attach together.
+  // Files are read into the store as they arrive; once none is still being read they attach
+  // together. A failed attach marks those chips as errors (✕ to dismiss, add the file again to
+  // retry), so they leave `ready` and this effect does not run them again by itself.
   $effect(() => {
-    if (committing || pending.busy || pending.ready.length === 0) return;
-    const files = pending.ready;
+    if (committing || pending.busy) return;
+    const batch = pending.readyItems;
+    if (batch.length === 0) return;
+    const keys = batch.map((i) => i.key);
     committing = true;
-    void changeNotesFiles(taskId, files, [])
+    void changeNotesFiles(
+      taskId,
+      batch.flatMap((i) => (i.staged ? [i.staged] : [])),
+      [],
+    )
       .then(() => {
-        for (const item of pending.items) if (item.state === 'ready') pending.remove(item.key);
+        for (const key of keys) pending.remove(key);
       })
-      .catch((e) => notifyError(e instanceof IpcError ? e.message : "Couldn't attach the file"))
+      .catch((e) => {
+        const message = e instanceof IpcError ? e.message : "Couldn't attach the file";
+        pending.fail(keys, message);
+        notifyError(message);
+      })
       .finally(() => {
         committing = false;
         void invalidateTodo();

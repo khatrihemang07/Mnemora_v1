@@ -32,7 +32,10 @@ export async function tickTask(entry: Entry, line: number): Promise<void> {
 /** Copies the Entry's Markdown; its files ride along for a paste inside Mnemora. */
 export async function copyEntryText(entry: Entry): Promise<void> {
   try {
-    await copyWithAttachments(entry.body, await loadOwnerAttachments('entry', entry.id));
+    await copyWithAttachments(
+      entry.body,
+      await loadOwnerAttachments({ kind: 'entry', id: entry.id }),
+    );
     notify('Copied');
   } catch {
     notifyError("Couldn't copy", MINOR_MS);

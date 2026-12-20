@@ -329,6 +329,8 @@ mod qa_cli;
 mod state;
 mod sync;
 #[cfg(test)]
+mod subtask_fixture_tests;
+#[cfg(test)]
 mod sync_activity_tests;
 #[cfg(test)]
 mod sync_address_tests;

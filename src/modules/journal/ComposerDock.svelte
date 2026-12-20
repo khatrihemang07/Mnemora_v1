@@ -31,7 +31,7 @@
     nav.focusComposer = () => composer?.focus();
     nav.compose = () => {
       // Text already written keeps its date; an empty box starts on Today.
-      if (!composer?.hasText()) nav.composerDate = null;
+      if (!composer?.hasContent()) nav.composerDate = null;
       composer?.focus();
     };
     return () => {

@@ -125,6 +125,20 @@ describe('PendingFiles', () => {
     expect(deps.importFile).not.toHaveBeenCalled();
   });
 
+  it('keeps a chip that could not be sent as an error, and no longer offers it as ready', async () => {
+    const { pending } = setup();
+    pending.add([file('a.png'), file('b.png')]);
+    await pending.settled();
+    const [a] = pending.readyItems;
+    pending.fail([a?.key ?? ''], "Couldn't attach the file");
+    expect(pending.items.map((i) => [i.name, i.state, i.error])).toEqual([
+      ['a.png', 'error', "Couldn't attach the file"],
+      ['b.png', 'ready', null],
+    ]);
+    expect(pending.ready.map((f) => f.name)).toEqual(['b.png']);
+    expect(pending.hasErrors).toBe(true);
+  });
+
   it('adds what the picker returns', async () => {
     const { pending } = setup({ pick: vi.fn(async () => [file('p.png')]) });
     await pending.pick('photos');

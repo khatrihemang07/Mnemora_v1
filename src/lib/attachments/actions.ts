@@ -3,13 +3,13 @@ import { queryClient } from '../ipc/query-client';
 import { IpcError, unwrap } from '../ipc/unwrap';
 import { MINOR_MS, notify, notifyError, notifyUndo } from '../ui/toast';
 import { copyAttachment, openInSystemApp, saveAttachment, shareAttachment } from './adapter';
-import type { OwnerKind } from './load';
+import { OWNER_MODULE, type OwnerKind } from './load';
 
 const reason = (e: unknown, fallback: string) => (e instanceof IpcError ? e.message : fallback);
 
 /** Reloads what shows the files of this kind of owner (the Module's own key covers everything). */
 export const invalidateOwner = (kind: OwnerKind) =>
-  queryClient.invalidateQueries({ queryKey: [kind === 'entry' ? 'journal' : 'todo'] });
+  queryClient.invalidateQueries({ queryKey: [OWNER_MODULE[kind]] });
 
 /** "your other device" unless exactly one device is paired, then its name. */
 export async function peerWords(): Promise<string> {

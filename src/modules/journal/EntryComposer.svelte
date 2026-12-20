@@ -11,7 +11,7 @@
   chips above the row and go with the Entry when it is finished (text is optional then).
   Esc finishes and blurs unless the host gives `onescape`. Hiding the window only saves; closing it
   is a finish. Hosts read `text`, `error`, `focused` and `dateOpen` through bindings, and call
-  `focus()`, `blur()`, `finish()`, `hasText()` through `bind:this`. Leaving (unmount) finishes what
+  `focus()`, `blur()`, `finish()`, `hasContent()` through `bind:this`. Leaving (unmount) finishes what
   was written, then calls `onleave`.
 -->
 <script lang="ts">
@@ -185,7 +185,7 @@
   export const focus = () => editor?.focus();
   export const blur = () => editor?.blur();
   /** Whether anything but blanks is written, or a file is waiting. */
-  export const hasText = () => text.trim() !== '' || pending.hasFiles;
+  export const hasContent = () => text.trim() !== '' || pending.hasFiles;
 
   /** Finishes, or discards a cleared Entry. `refocus` is off when focus is leaving on purpose. */
   export async function finish(returnFocus = true) {

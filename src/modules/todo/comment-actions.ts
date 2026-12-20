@@ -62,7 +62,7 @@ export async function deleteCommentWithUndo(c: Comment): Promise<void> {
 /** Copies a Comment's text, with its files riding along for a paste inside Mnemora. */
 export async function copyComment(c: Comment): Promise<void> {
   try {
-    await copyWithAttachments(c.body, await loadOwnerAttachments('comment', c.id));
+    await copyWithAttachments(c.body, await loadOwnerAttachments({ kind: 'comment', id: c.id }));
     notify('Copied');
   } catch {
     notifyError("Couldn't copy", MINOR_MS);

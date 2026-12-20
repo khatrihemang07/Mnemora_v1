@@ -178,6 +178,21 @@ export class PendingFiles {
     this.items = this.#now().filter((i) => i.key !== key);
   }
 
+  /**
+   * The chips for these keys could not be sent: each shows `message` until ✕ and is no longer
+   * `ready`, so nothing that reacts to `ready` retries it by itself.
+   */
+  fail(keys: string[], message: string): void {
+    this.items = this.#now().map((i) =>
+      keys.includes(i.key) ? { ...i, state: 'error', error: message } : i,
+    );
+  }
+
+  /** The chips that are ready, with their keys (`ready` has only the staged files). */
+  get readyItems(): PendingItem[] {
+    return this.items.filter((i) => i.state === 'ready' && i.staged);
+  }
+
   /** Forgets every chip (sent, or the composer was cleared). */
   clear(): void {
     for (const i of this.#now()) if (i.preview) this.#deps.freePreview(i.preview);

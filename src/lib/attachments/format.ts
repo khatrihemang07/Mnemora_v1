@@ -1,4 +1,8 @@
-/** The most a file may weigh (bytes): the same 25 MB limit Rust enforces on import. */
+/**
+ * The most a file may weigh (bytes): the same 25 MB limit Rust enforces on import. Every TS use
+ * reads it from here, so swapping to Rust's own value is one line.
+ */
+// TODO(main session): read from Rust
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
 
 /** "1.4 MB", "820 KB", "12 B": sizes read in the decimal units a file manager shows. */
