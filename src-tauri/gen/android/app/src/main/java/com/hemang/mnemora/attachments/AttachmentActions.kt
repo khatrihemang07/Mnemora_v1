@@ -49,8 +49,13 @@ class AttachmentActions(private val activity: ComponentActivity) {
         },
     ) { uri -> finishSave(uri) }
 
-    init {
-        io.execute { AttachmentFiles.sweep(activity.applicationContext) }
+    /**
+     * Clears picked copies left from earlier runs. Call it from `onCreate`, after `super.onCreate`:
+     * this object is made while the activity is still being built, before it has a context.
+     */
+    fun sweepLeftovers() {
+        val context = activity.applicationContext
+        io.execute { AttachmentFiles.sweep(context) }
     }
 
     /** Opens the Photos, Camera or File picker; [done] gets what was chosen (empty when cancelled). */

@@ -101,6 +101,7 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions, Compose
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        attachments.sweepLeftovers()
         val taskId = intent.getStringExtra(EXTRA_TASK_ID)
         if (taskId == null) {
             finish()

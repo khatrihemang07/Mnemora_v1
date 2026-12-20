@@ -40,6 +40,7 @@ class MainActivity : TauriActivity() {
     // Before the Rust side starts: Sync never dials over mobile data it was not allowed to use.
     SyncBridge.watch(this)
     super.onCreate(savedInstanceState)
+    attachments.sweepLeftovers()
     // Lets the Rust side redraw the Todo widgets after the app changes Todo data.
     WidgetBridge.attach(this)
     takeShare(intent)
