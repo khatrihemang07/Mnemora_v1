@@ -1,8 +1,8 @@
 /**
- * Pure maths of a phone segment bar with a lit pill that follows the finger, generic over the
- * segment count. Each bar keeps its own walk rules (what a settle on an index means) locally.
+ * Pure maths of a phone segment bar whose lit pill travels with the page content, generic over the
+ * segment count. Each bar keeps its own walk rules (what a step from a segment means) locally.
  */
-import { PAGER_RUBBER, pagerRelease } from './swipe';
+import { PAGER_RUBBER } from './swipe';
 
 /** A segment's box inside the bar's track. */
 export interface Box {
@@ -14,35 +14,26 @@ export interface Box {
 export const OVERSHOOT_PX = 24;
 
 /**
- * What a released swipe on a segment bar (Todo's View bar, the Reflections kind bar) lands on, as an index into its segments.
- * The pill sat at `from` and was dragged `dx` (right is positive); `centers` are the segments'
- * centre x and `stepPx` one segment's width. It lands on the segment nearest the pill; a drag that
- * stays nearest to where it began still moves one on a flick or a third of a segment (the Module
- * pager's rule). Never past either end.
+ * How far the lit pill is pulled (px, signed) while the page content is `offset` px from rest of a
+ * page `size` px wide: the pill travels from segment `from` to its neighbour in step with the
+ * content, so the bar and the page move as one. Content going left (negative) heads for the next
+ * segment, going right for the previous one; past either end the pill carries on by one segment's
+ * width per page (the content has already rubber-banded).
  */
-export function settleIndex(a: {
-  from: number;
-  dx: number;
-  velocity: number;
-  centers: readonly number[];
-  stepPx: number;
-}): number {
-  const last = a.centers.length - 1;
-  const at = (a.centers[a.from] ?? 0) + a.dx;
-  let nearest = 0;
-  for (let i = 1; i <= last; i++) {
-    if (Math.abs((a.centers[i] ?? 0) - at) < Math.abs((a.centers[nearest] ?? 0) - at)) nearest = i;
-  }
-  if (nearest !== a.from) return nearest;
-  // The pager's step is -1 for a drag to the right.
-  const step = pagerRelease({
-    dx: a.dx,
-    velocity: a.velocity,
-    width: a.stepPx,
-    hasPrev: true,
-    hasNext: true,
-  });
-  return Math.max(0, Math.min(last, a.from - step));
+export function pillPullFor(
+  centers: readonly number[],
+  from: number,
+  offset: number,
+  size: number,
+): number {
+  if (offset === 0 || size <= 0) return 0;
+  const t = Math.abs(offset) / size;
+  const dir = offset < 0 ? 1 : -1;
+  const here = centers[from];
+  const there = centers[from + dir];
+  if (here !== undefined && there !== undefined) return t * (there - here);
+  const step = (centers[1] ?? 1) - (centers[0] ?? 0);
+  return dir * t * step;
 }
 
 /**

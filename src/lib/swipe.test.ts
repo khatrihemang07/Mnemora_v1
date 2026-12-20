@@ -201,3 +201,64 @@ describe('createPagerGesture', () => {
     expect(g.up(300, 300, 400)).toBe(0);
   });
 });
+
+describe('createPagerGesture on an inner surface (a view, a period, a month)', () => {
+  const drag = (g: ReturnType<typeof createPagerGesture>, from: number, to: number, ms = 400) => {
+    g.down(from, 300, 0);
+    g.move(from + Math.sign(to - from) * 12, 300, 10);
+    g.move(to, 300, ms - 10);
+    return g.up(to, 300, ms);
+  };
+
+  it('declines a drag towards a side it does not claim, so the Module pager takes it', () => {
+    const g = createPagerGesture({
+      width: W,
+      hasPrev: false,
+      hasNext: true,
+      claim: (step) => step === 1,
+    });
+    g.down(100, 300, 0);
+    expect(g.move(130, 300, 10).phase).toBe('declined');
+    expect(g.move(250, 300, 20).phase).toBe('declined');
+    expect(g.up(250, 300, 30)).toBe(0);
+  });
+
+  it('claims a drag towards a side it does reach', () => {
+    const g = createPagerGesture({
+      width: W,
+      hasPrev: false,
+      hasNext: true,
+      claim: (step) => step === 1,
+    });
+    g.down(300, 300, 0);
+    expect(g.move(250, 300, 10).phase).toBe('locked');
+  });
+
+  it('decides the claim once, at the lock: a reversal afterwards rubber-bands, never hands over', () => {
+    const g = createPagerGesture({
+      width: W,
+      hasPrev: false,
+      hasNext: true,
+      claim: (step) => step === 1,
+    });
+    g.down(200, 300, 0);
+    g.move(150, 300, 10);
+    const r = g.move(260, 300, 20);
+    expect(r.phase).toBe('locked');
+    expect(r.offset).toBeCloseTo(33);
+  });
+
+  it('can release towards a place that has no page to follow (the Lists sheet)', () => {
+    const g = createPagerGesture({ width: W, hasPrev: true, hasNext: false, reachNext: true });
+    g.down(300, 300, 0);
+    const r = g.move(250, 300, 10);
+    expect(r.offset).toBeCloseTo(-27.5);
+    expect(g.move(100, 300, 200).offset).toBeCloseTo(-110);
+    expect(g.up(100, 300, 400)).toBe(1);
+  });
+
+  it('does not use the screen edge band when asked not to (a calendar inside a sheet)', () => {
+    const g = createPagerGesture({ width: W, hasPrev: true, hasNext: true, edge: false });
+    expect(drag(g, 5, -200)).toBe(1);
+  });
+});

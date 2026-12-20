@@ -84,16 +84,31 @@ export function startsOnEditable(target: EventTarget | null): boolean {
 /** A region that opts out of the Module pager (a drag handle, a slider, a map). */
 const NO_PAGER = '[data-no-pager]';
 
+/** How an inner swipe surface differs from the Module pager when it asks `pagerBlocked`. */
+export interface BlockOptions {
+  /** The surface lives inside the open layer (a calendar in a sheet): that layer is not a reason to stay out. */
+  inLayer?: boolean;
+  /** A `data-no-pager` region inside the surface is the surface's own strip or bar, not a rival. */
+  ownNoPager?: boolean;
+}
+
 /**
  * Whether a touch that began on `target` must not start a Module drag: a text field has the focus
  * or the keyboard is up, something modal is open, or the touch is on content that scrolls sideways
- * on its own or opts out with `data-no-pager`. `root` bounds the search for such a scroller.
+ * on its own or opts out with `data-no-pager`. `root` bounds the search for such a scroller. The
+ * swipe surfaces inside a page (`lib/swipe-surface.ts`) ask the same question with `options`.
  */
-export function pagerBlocked(target: EventTarget | null, root: Element): boolean {
-  if (keyboard.open || modalOpen()) return true;
+export function pagerBlocked(
+  target: EventTarget | null,
+  root: Element,
+  options: BlockOptions = {},
+): boolean {
+  if (keyboard.open || (!options.inLayer && modalOpen())) return true;
   const focus = document.activeElement;
   if (focus && focus !== document.body && focus.matches(EDITABLE)) return true;
   if (startsOnEditable(target)) return true;
   if (!(target instanceof Element)) return false;
-  return target.closest(NO_PAGER) !== null || scrollsSideways(target, root);
+  const optedOut = target.closest(NO_PAGER);
+  if (optedOut && !(options.ownNoPager && root.contains(optedOut))) return true;
+  return scrollsSideways(target, root);
 }

@@ -190,7 +190,7 @@ The 1x1 "Add task" icon on the Android home screen that opens Quick add on the I
 _Avoid_: Add task widget, 1x1 widget
 
 **View bar**:
-Todo's row of views: Inbox, Today and Upcoming, then a menu for the rest (All, Done and the Lists). On a phone it sits at the bottom of the page, just above the tab bar, with ☰ as the menu; on the Mac it sits at the top. Swiping along it moves between views.
+Todo's row of views: Inbox, Today and Upcoming, then a menu for the rest (All, Done and the Lists). On a phone it sits at the bottom of the page, just above the tab bar, with ☰ as the menu; on the Mac it sits at the top. Swiping the list or the bar moves between views the same way a swipe moves between Modules.
 _Avoid_: Segments, tab bar, Todo bar
 
 **Todo badge**:

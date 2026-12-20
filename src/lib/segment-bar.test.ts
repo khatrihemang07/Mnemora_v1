@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pillBox, settleIndex, tabKeyTarget } from './segment-bar';
+import { pillBox, pillPullFor, tabKeyTarget } from './segment-bar';
 
 const boxes = [
   { left: 0, width: 100 },
@@ -8,35 +8,24 @@ const boxes = [
 ];
 const centers = [50, 150, 250];
 
-describe('settleIndex', () => {
-  const settle = (from: number, dx: number, velocity = 0) =>
-    settleIndex({ from, dx, velocity, centers, stepPx: 100 });
-
-  it('lands on the segment nearest the pill', () => {
-    expect(settle(0, 100)).toBe(1);
-    expect(settle(0, 210)).toBe(2);
-    expect(settle(2, -100)).toBe(1);
+describe('pillPullFor', () => {
+  it('moves the pill towards the next stop as the content goes left', () => {
+    expect(pillPullFor(centers, 0, -180, 360)).toBeCloseTo(50);
+    expect(pillPullFor(centers, 1, -360, 360)).toBeCloseTo(100);
   });
 
-  it('stays when the drag is short and slow', () => {
-    expect(settle(1, 20)).toBe(1);
-    expect(settle(1, -20)).toBe(1);
+  it('moves it towards the previous stop as the content goes right', () => {
+    expect(pillPullFor(centers, 2, 180, 360)).toBeCloseTo(-50);
+    expect(pillPullFor(centers, 1, 360, 360)).toBeCloseTo(-100);
   });
 
-  it('moves one on a third of a segment even when still nearest the start', () => {
-    expect(settle(0, 40)).toBe(1);
-    expect(settle(2, -40)).toBe(1);
+  it('rests with no movement', () => {
+    expect(pillPullFor(centers, 1, 0, 360)).toBe(0);
   });
 
-  it('moves one on a flick', () => {
-    expect(settle(1, 31, 0.5)).toBe(2);
-    expect(settle(1, -31, -0.5)).toBe(0);
-  });
-
-  it('never goes past the first or last segment', () => {
-    expect(settle(0, -80)).toBe(0);
-    expect(settle(0, -31, -0.5)).toBe(0);
-    expect(settle(2, 80)).toBe(2);
+  it('keeps pulling outward past an end, by one stop width at most per page', () => {
+    expect(pillPullFor(centers, 0, 90, 360)).toBeCloseTo(-25);
+    expect(pillPullFor(centers, 2, -90, 360)).toBeCloseTo(25);
   });
 });
 

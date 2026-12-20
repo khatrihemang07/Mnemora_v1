@@ -9,18 +9,23 @@
   gesture (`lib/wheel-pager.ts`): the page follows the fingers and slides to the neighbour past a third or on a
   flick; fingers left is the later period. Over the Day/Week/Month bar the swipe switches the kind.
   On a phone the kind bar sits at the bottom, just above the tab bar (hidden while the keyboard is
-  up), and the pager row at the top is a strip whose swipe steps the period; both are `data-no-pager`,
-  a swipe on the document still changes Module. Toasts keep clear of the kind bar while it shows.
+  up), and the pager row at the top is a strip; a sideways swipe on either is a fluid pager like the
+  Module pager (`lib/swipe-surface.ts`): the document follows the finger with the neighbouring
+  period's (or kind's) real page beside it, a third of the width or a flick commits, and it
+  rubber-bands at an end. The strip steps the period, the kind bar switches Day, Week or Month (its
+  pill travels with the page). Both are `data-no-pager`, a swipe on the document still changes
+  Module. Toasts keep clear of the kind bar while it shows.
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
+  import { flushSync } from 'svelte';
   import BookOpen from '~icons/lucide/book-open';
-  import ChevronRight from '~icons/lucide/chevron-right';
   import Ellipsis from '~icons/lucide/ellipsis';
   import type { ReflectionKind } from '../../lib/ipc/bindings';
   import { isTypingTarget, overlayOpenIn } from '../../lib/bare-key';
   import { keyboard } from '../../lib/keyboard.svelte';
   import { isMobileOs } from '../../lib/platform';
+  import { type SwipeProgress, swipeSurface } from '../../lib/swipe-surface';
   import { defaultWheelBlocked, wheelPager } from '../../lib/wheel-pager';
   import { enteringList } from '../../lib/enter-list';
   import { usePageSlot } from '../../lib/router';
@@ -30,27 +35,23 @@
   import type { MenuItem } from '../../lib/ui/Menu.svelte';
   import PageHeader from '../../lib/ui/PageHeader.svelte';
   import { phoneViewBar } from '../../lib/ui/sheet-open.svelte';
-  import TextLink from '../../lib/ui/TextLink.svelte';
   import { viewport } from '../../lib/viewport.svelte';
   import { moduleContext } from '../../shell/module-context';
   import { router } from '../../shell/router';
   import ActionMenu from './ActionMenu.svelte';
   import { aiRequests } from './ai-requests.svelte';
-  import { reflectionsSettingsPath } from './links';
-  import { tryReflectionsNow } from './next-actions';
-  import { datesOptions, reflectionStatusOptions } from './queries';
+  import { datesOptions } from './queries';
   import ReflectionBacklog from './ReflectionBacklog.svelte';
   import ReflectionKindBar from './ReflectionKindBar.svelte';
   import { anchorDay, landOn, rememberDay } from './reflection-anchor';
   import { reflectionKey } from './reflection-keys';
-  import { periodMark, viewSpan } from './reflection-marks';
+  import { viewSpan } from './reflection-marks';
   import ReflectionPager from './ReflectionPager.svelte';
-  import ReflectionParts, { type Part } from './ReflectionParts.svelte';
+  import ReflectionPane from './ReflectionPane.svelte';
   import ReflectionPicker from './ReflectionPicker.svelte';
   import {
     canStepBack,
     canStepForward,
-    daysOfWeek,
     KIND_LABEL,
     KIND_ORDER,
     periodLabel,
@@ -58,20 +59,11 @@
     resolveView,
     spellsView,
     stepPeriod,
-    weekdayOf,
-    weekOfLabel,
-    weeksOfMonth,
   } from './reflection-period';
-  import { reflectionsBar } from './reflection-text';
   import { useLocalContext } from './reflections-local.svelte';
-  import ReflectionView from './ReflectionView.svelte';
-
-  /** A phone's 44px hit area around a line of text, with no change to the layout. */
-  const HIT = 'phone:-my-3 phone:inline-block phone:px-2 phone:-mx-2 phone:py-3';
 
   const slot = usePageSlot();
   const local = useLocalContext();
-  const status = createQuery(() => reflectionStatusOptions);
 
   const now = $derived({
     today: local.today,
@@ -86,72 +78,41 @@
   const span = $derived(viewSpan(kind, start));
   const dates = createQuery(() => datesOptions(span[0], span[1], local.context()));
   const earliest = $derived(dates.data?.earliest ?? null);
-  const hasRecords = $derived(
-    dates.data ? periodMark(kind, start, dates.data) !== 'quiet' : null,
-  );
-
   const noun = $derived(KIND_LABEL[kind]);
   const label = $derived(periodLabel(kind, start));
   const canBack = $derived(canStepBack(kind, start, earliest));
   const canForward = $derived(canStepForward(kind, start, local.today, local.weekStart));
-  const bar = $derived(reflectionsBar(status.data ?? null));
-  const off = $derived(status.data?.enabled === false);
-
-  const parts = $derived.by((): Part[] => {
-    if (kind === 'week') {
-      return daysOfWeek(start).map((day) => ({
-        kind: 'day',
-        start: day,
-        top: weekdayOf(day),
-        bottom: String(Number(day.slice(8))),
-        mark: dates.data ? periodMark('day', day, dates.data, now) : null,
-      }));
-    }
-    if (kind === 'month') {
-      return weeksOfMonth(start, local.weekStart).map((week) => ({
-        kind: 'week',
-        start: week,
-        top: 'Week',
-        bottom: periodLabel('week', week),
-        mark: dates.data ? periodMark('week', week, dates.data, now) : null,
-      }));
-    }
-    return [];
-  });
-  const partsLabel = $derived(kind === 'week' ? 'Days of this Week' : 'Weeks of this Month');
-
   /** Goes to a period: kind and date together, replacing the entry so Back leaves the page. */
   function go(to: ReflectionKind, from: string) {
-    void router.navigate(`/ai/reflections?kind=${to}&date=${from}`, { replace: true, instant: true });
+    return router.navigate(`/ai/reflections?kind=${to}&date=${from}`, { replace: true, instant: true });
   }
 
   // The landing address (bare, or with a date that snaps) is rewritten to the view it shows, in
   // place: no history step, so Back still leaves the page and a copied link names the view.
   $effect(() => {
-    if (slot.active && !spellsView(slot.param('kind'), slot.param('date'), view)) go(kind, start);
+    if (slot.active && !spellsView(slot.param('kind'), slot.param('date'), view)) void go(kind, start);
   });
 
-  const step = (direction: -1 | 1) => go(kind, stepPeriod(kind, start, direction));
+  const step = (direction: -1 | 1) => void go(kind, stepPeriod(kind, start, direction));
   // The Day on screen is the anchor a switch of kind keeps near (see `landOn`).
   $effect(() => {
     if (slot.active && kind === 'day') rememberDay(start);
   });
   /** A new kind lands near the Day last looked at (`landOn`), else on a Day with something to read. */
+  const landingFor = (to: ReflectionKind) =>
+    landOn(kind, start, to, {
+      weekStart: local.weekStart,
+      anchor: anchorDay(),
+      days: dates.data?.days ?? [],
+      keptDays: (dates.data?.kept ?? []).filter((k) => k.kind === 'day').map((k) => k.start_date),
+      today: local.today,
+      hour: clock.now.getHours(),
+    });
   const switchKind = (to: ReflectionKind) => {
     if (to === kind) return;
-    go(
-      to,
-      landOn(kind, start, to, {
-        weekStart: local.weekStart,
-        anchor: anchorDay(),
-        days: dates.data?.days ?? [],
-        keptDays: (dates.data?.kept ?? []).filter((k) => k.kind === 'day').map((k) => k.start_date),
-        today: local.today,
-        hour: clock.now.getHours(),
-      }),
-    );
+    void go(to, landingFor(to));
   };
-  const toCurrent = () => go(kind, periodStartOf(kind, local.today, local.weekStart));
+  const toCurrent = () => void go(kind, periodStartOf(kind, local.today, local.weekStart));
 
   let pickerOpen = $state(false);
   let pagerRef = $state<HTMLElement | null>(null);
@@ -159,6 +120,7 @@
   let menuButton = $state<HTMLButtonElement | null>(null);
   let items = $state<MenuItem[]>([]);
   let root = $state<HTMLElement | null>(null);
+  /** The moving track: the current period's page and, during a swipe, its neighbour beside it. */
   let body = $state<HTMLElement | null>(null);
 
   /** The phone's kind bar shows at the bottom, except while the keyboard is up (as the tab bar). */
@@ -181,14 +143,14 @@
     !slot.active || pickerOpen || menuOpen || overlayOpenIn(document) || defaultWheelBlocked(e, page);
   const onBar = (e: WheelEvent) => e.target instanceof Element && e.target.closest('[data-kind-swipe]') !== null;
   const kindAt = () => KIND_ORDER.indexOf(kind);
-  const periodSwipe = wheelPager({
+  const periodWheel = wheelPager({
     axis: 'x',
     surface: () => body,
     neighbours: () => ({ prev: canBack, next: canForward }),
     onstep: step,
     blocked: (e, page) => onBar(e) || idle(e, page),
   });
-  const kindSwipe = wheelPager({
+  const kindWheel = wheelPager({
     axis: 'x',
     surface: () => body,
     neighbours: () => ({ prev: kindAt() > 0, next: kindAt() < KIND_ORDER.length - 1 }),
@@ -198,6 +160,61 @@
     },
     blocked: idle,
   });
+
+  // --- Phone swipe -----------------------------------------------------------------------------
+  // A sideways drag on the pager strip steps the period, one on the kind bar switches the kind; either
+  // moves the document with the finger and the neighbouring page beside it (`swipeSurface`). The
+  // pages in the track are frozen at their sides while it runs (as the Module pager's `shown`), so
+  // the step changes the address without a page moving.
+  interface Pane {
+    kind: ReflectionKind;
+    start: string;
+    /** -1 left of the current page, 0 the current, 1 right of it. */
+    side: -1 | 0 | 1;
+  }
+  type Target = { kind: ReflectionKind; start: string };
+  const paneKey = (p: Target) => `${p.kind}:${p.start}`;
+  let frozen = $state.raw<Pane[] | null>(null);
+  const panes = $derived<Pane[]>(frozen ?? [{ kind, start, side: 0 }]);
+  const currentKey = $derived(paneKey({ kind, start }));
+  /** Where the page is while the kind bar's swipe drags or settles it: its pill follows. */
+  let kindProgress = $state.raw<SwipeProgress | null>(null);
+
+  /** The period a swipe on the strip leads to: the one before or after, where stepping is allowed. */
+  const periodTarget = (dir: -1 | 1): Target | null =>
+    (dir === 1 ? canForward : canBack) ? { kind, start: stepPeriod(kind, start, dir) } : null;
+  /** The kind a swipe on the kind bar leads to: Day, Week, Month in order, landing as a tap on it would. */
+  const kindTarget = (dir: -1 | 1): Target | null => {
+    const to = KIND_ORDER[kindAt() + dir];
+    return to ? { kind: to, start: landingFor(to) } : null;
+  };
+
+  function swipeOver(target: (dir: -1 | 1) => Target | null, onprogress?: (p: SwipeProgress | null) => void) {
+    return swipeSurface({
+      track: () => body,
+      neighbours: () => ({ prev: target(-1) !== null, next: target(1) !== null }),
+      enabled: () => viewport.isPhone && slot.active,
+      edge: false,
+      block: { ownNoPager: true },
+      show: (dir) => {
+        const base = frozen ?? [{ kind, start, side: 0 as const }];
+        if (base.some((p) => p.side === dir)) return void (frozen = base);
+        const to = target(dir);
+        if (!to) return;
+        frozen = [...base, { ...to, side: dir }].sort((a, b) => a.side - b.side);
+      },
+      onstep: async (dir) => {
+        const to = frozen?.find((p) => p.side === dir) ?? target(dir);
+        if (!to) return false;
+        await go(to.kind, to.start);
+        flushSync(() => (frozen = null));
+      },
+      onrest: () => (frozen = null),
+      onprogress,
+    });
+  }
+  const periodTouch = swipeOver(periodTarget);
+  const kindTouch = swipeOver(kindTarget, (p) => (kindProgress = p));
 
   function ask(text: string) {
     aiRequests.askAbout(text);
@@ -244,7 +261,7 @@
   />
 {/snippet}
 
-<div bind:this={root} class="flex h-full min-h-0 flex-col" {@attach isMobileOs ? undefined : periodSwipe}>
+<div bind:this={root} class="flex h-full min-h-0 flex-col" {@attach isMobileOs ? undefined : periodWheel}>
   {#if viewport.isPhone}
     <!-- The minimal phone header: a small centred title and the menu. -->
     <div class="grid shrink-0 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-2 px-(--pad) pt-(--pad) pb-2">
@@ -262,66 +279,47 @@
 
   <div class="flex shrink-0 flex-col items-center gap-2 px-(--pad) pt-2 pb-2">
     {#if !viewport.isPhone}
-      <div data-kind-swipe class="contents" {@attach isMobileOs ? undefined : kindSwipe}>
+      <div data-kind-swipe class="contents" {@attach isMobileOs ? undefined : kindWheel}>
         <ReflectionKindBar {kind} onchange={switchKind} />
       </div>
     {/if}
-    <ReflectionPager
-      {label}
-      {noun}
-      {canBack}
-      {canForward}
-      {pickerOpen}
-      bind:ref={pagerRef}
-      onstep={step}
-      onpicker={() => (pickerOpen = true)}
-    />
+    <div class="contents" {@attach periodTouch}>
+      <ReflectionPager
+        {label}
+        {noun}
+        {canBack}
+        {canForward}
+        {pickerOpen}
+        bind:ref={pagerRef}
+        onstep={step}
+        onpicker={() => (pickerOpen = true)}
+      />
+    </div>
   </div>
 
   <ReflectionBacklog />
 
-  <div bind:this={body} class="min-h-0 flex-1 overflow-y-auto px-(--pad) pt-2 pb-10">
-    <div class="mx-auto flex w-full max-w-(--page-width) flex-col gap-4">
-      {#if off}
-        <p class="text-center text-sm text-muted" role="status">
-          Reflections are off.
-          <TextLink
-            class="font-semibold underline underline-offset-2"
-            onclick={() => moduleContext.navigate(reflectionsSettingsPath)}>Turn them on in AI Settings</TextLink
-          >
-        </p>
-      {:else if bar && bar.kind !== 'making'}
-        <p class="text-center text-sm text-muted" role="status">
-          {bar.text}
-          {#if bar.kind === 'waiting'}
-            ·
-            <TextLink
-              class="font-semibold underline underline-offset-2 {HIT}"
-              onclick={() => void tryReflectionsNow(local.context())}>Try now</TextLink
-            >
-          {/if}
-        </p>
-      {/if}
-      {#if parts.length > 0}
-        <ReflectionParts {parts} label={partsLabel} onopen={go} />
-      {:else if kind === 'day'}
-        <div class="flex justify-center">
-          <TextLink
-            class="inline-flex items-center gap-0.5 text-sm text-muted phone:-my-3 phone:py-3"
-            onclick={() => go('week', periodStartOf('week', start, local.weekStart))}
-          >
-            {weekOfLabel(periodStartOf('week', start, local.weekStart))}
-            <ChevronRight class="size-3.5" aria-hidden="true" />
-          </TextLink>
+  <div class="relative min-h-0 flex-1 overflow-x-clip">
+    <div bind:this={body} class="relative h-full">
+      {#each panes as pane (paneKey(pane))}
+        {@const live = paneKey(pane) === currentKey}
+        <div
+          class="absolute top-0 h-full w-full overflow-y-auto px-(--pad) pt-2 pb-10"
+          style:left={pane.side === 0 ? undefined : `${pane.side * 100}%`}
+          inert={!live}
+          aria-hidden={live ? undefined : true}
+        >
+          <ReflectionPane kind={pane.kind} start={pane.start} {live} onopen={go} onask={ask} bind:items />
         </div>
-      {/if}
-      {#key `${kind}:${start}`}
-        <ReflectionView {kind} {start} {hasRecords} onask={ask} bind:items />
-      {/key}
+      {/each}
     </div>
   </div>
-  {#if kindBarShown}<ReflectionKindBar {kind} onchange={switchKind} />{/if}
+  {#if kindBarShown}
+    <div class="contents" {@attach kindTouch}>
+      <ReflectionKindBar {kind} onchange={switchKind} progress={kindProgress} />
+    </div>
+  {/if}
 </div>
 
-<ReflectionPicker bind:open={pickerOpen} {kind} {start} anchor={pagerRef} {earliest} onpick={go} />
+<ReflectionPicker bind:open={pickerOpen} {kind} {start} anchor={pagerRef} {earliest} onpick={(k, d) => void go(k, d)} />
 <ActionMenu bind:open={menuOpen} anchor={menuButton} {items} label="Reflection" />

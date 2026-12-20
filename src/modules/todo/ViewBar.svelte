@@ -2,39 +2,40 @@
   ViewBar (phone): Todo's row of views at the bottom of the page, full width and just above the tab
   bar: Inbox · Today · Upcoming and ☰, which opens the Lists sheet (All, Done and every List). The lit
   pill sits under the segment of the current view; on All, Done or a List it is under ☰. A tap
-  switches view. A swipe on the bar walks the views too (`data-no-pager`, so it never changes
-  Module; the page above it still does): the pill follows the finger, and on release settles on the
-  nearest segment (a flick moves one) and the view changes with a light tick. Past Upcoming it opens
-  the Lists sheet; before Inbox it rubber-bands; from ☰ a swipe towards Upcoming goes there (the
-  walk is `phoneSettle` in view-walk.ts, the drag and pill maths are lib/segment-bar.ts and the Module pager's lib/swipe.ts). The
-  click that ends a swipe is swallowed. Touch sized: each segment a full-height target. Arrow keys, Home and End move focus (roving tabindex). The page
+  switches view. A sideways swipe on the bar is the same gesture as one on the list (`TodoPage`
+  attaches it to the whole page, `lib/swipe-surface.ts`): the list slides with the finger like a
+  Module, and this bar only shows it: the pill travels to the neighbouring segment in step with the
+  page (`progress`, `pillPullFor` in lib/segment-bar.ts) and settles with it. Past Inbox and past ☰
+  the drag is a Module swipe (the bar is not `data-no-pager`); past Upcoming it opens the Lists
+  sheet. The click that ends a swipe is swallowed by the page. Touch sized: each segment a full-height target. Arrow keys, Home and End move focus (roving tabindex). The page
   hides the bar while the keyboard is up or Todo search is open.
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
   import Menu from '~icons/lucide/menu';
-  import { lightTick } from '../../lib/haptic';
-  import { createPagerGesture, type PagerGesture, type PagerSample, releaseVelocity } from '../../lib/swipe';
-  import { pillBox, tabKeyTarget } from '../../lib/segment-bar';
-  import { viewport } from '../../lib/viewport.svelte';
+  import { pillBox, pillPullFor, tabKeyTarget } from '../../lib/segment-bar';
+  import type { SwipeProgress } from '../../lib/swipe-surface';
   import { todoNav } from './nav.svelte';
   import { VIEW_ICONS } from './view-icons';
-  import { PHONE_STOPS, type PhoneStop, phoneSettle } from './view-walk';
+  import { PHONE_STOPS } from './view-walk';
   import { activeSegment, PHONE_SEGMENTS, smartView, viewLabel } from './views';
 
-  let { onmore, moreOpen }: { onmore: () => void; moreOpen: boolean } = $props();
-
-  /** A click this soon after a swipe is its tail and must not press a segment. */
-  const CLICK_GUARD_MS = 350;
+  let {
+    onmore,
+    moreOpen,
+    progress = null,
+  }: {
+    onmore: () => void;
+    moreOpen: boolean;
+    /** Where the page is while a swipe drags or settles it; null at rest. */
+    progress?: SwipeProgress | null;
+  } = $props();
 
   const active = $derived(activeSegment(todoNav.view));
 
-  let bar = $state<HTMLDivElement | null>(null);
   let track = $state<HTMLDivElement | null>(null);
   /** Each stop's box inside the track, measured. */
   let boxes = $state<{ left: number; width: number }[]>([]);
-  /** How far the finger has pulled the pill; null while it rests. */
-  let pull = $state<number | null>(null);
 
   function measure() {
     if (!track) return;
@@ -54,83 +55,24 @@
   const centers = $derived(boxes.map((b) => b.left + b.width / 2));
   const from = $derived(PHONE_STOPS.indexOf(active));
 
-  /** The pill's box: under the lit segment, or where the finger has pulled it. */
-  const pill = $derived(pillBox(boxes, from, pull));
-
-  // --- the swipe ---
-  let gesture: PagerGesture | null = null;
-  let pointer = -1;
-  let samples: PagerSample[] = [];
-  let startX = 0;
-  let clickGuardUntil = 0;
-
-  function onpointerdown(e: PointerEvent) {
-    if (e.pointerType !== 'touch' || !viewport.isPhone || !bar || !e.isPrimary) return;
-    const start = untrack(() => from);
-    gesture = createPagerGesture({
-      // The edge band (Android's Back gesture) is the screen's, not the bar's.
-      width: window.innerWidth,
-      // Dragged right moves the pill to a later stop; left, to an earlier one.
-      hasPrev: start < PHONE_STOPS.length - 1,
-      hasNext: start > 0,
-    });
-    pointer = e.pointerId;
-    startX = e.clientX;
-    samples = [];
-    gesture.down(e.clientX, e.clientY, e.timeStamp);
-  }
-
-  function onpointermove(e: PointerEvent) {
-    if (!gesture || e.pointerId !== pointer) return;
-    const r = gesture.move(e.clientX, e.clientY, e.timeStamp);
-    if (r.phase === 'vertical') return abort();
-    if (r.phase !== 'locked') return;
-    samples.push({ x: e.clientX, t: e.timeStamp });
-    pull = r.offset;
-  }
-
-  function onpointerup(e: PointerEvent) {
-    if (!gesture || e.pointerId !== pointer) return;
-    const locked = pull !== null;
-    samples.push({ x: e.clientX, t: e.timeStamp });
-    const target = locked
-      ? phoneSettle({
-          from: PHONE_STOPS[from] as PhoneStop,
-          dx: e.clientX - startX,
-          velocity: releaseVelocity(samples),
-          centers,
-          stepPx: boxes[0]?.width ?? 1,
-        })
-      : null;
-    abort();
-    if (!locked) return;
-    clickGuardUntil = performance.now() + CLICK_GUARD_MS;
-    if (target === null) return;
-    lightTick();
-    if (target === 'lists') onmore();
-    else todoNav.go(smartView(target));
-  }
-
-  /** The system took the touch: the pill settles back where it was. */
-  function onpointercancel(e: PointerEvent) {
-    if (e.pointerId !== pointer) return;
-    const locked = pull !== null;
-    abort();
-    if (locked) clickGuardUntil = performance.now() + CLICK_GUARD_MS;
-  }
-
-  function abort() {
-    gesture?.cancel();
-    gesture = null;
-    pointer = -1;
-    pull = null;
-  }
-
-  function onclickcapture(e: MouseEvent) {
-    if (performance.now() >= clickGuardUntil) return;
-    e.preventDefault();
-    e.stopPropagation();
-  }
+  /** The pill's box: under the lit segment, or travelling with the page while a swipe moves it. */
+  // The segment the pill left from, held while the page moves: the step changes the current view or
+  // kind before the swipe ends, and the pill must not count that step twice.
+  let leftFrom = $state<number | null>(null);
+  $effect.pre(() => {
+    const moving = progress !== null;
+    untrack(() => (leftFrom = moving ? (leftFrom ?? from) : null));
+  });
+  const pillFrom = $derived(leftFrom ?? from);
+  const pill = $derived(
+    pillBox(
+      boxes,
+      pillFrom,
+      progress ? pillPullFor(centers, pillFrom, progress.offset, progress.size) : null,
+    ),
+  );
+  /** The settle after a release takes the page's two `--dur`; a drag has no transition at all. */
+  const settling = 'transform calc(var(--dur) * 2) var(--ease), width calc(var(--dur) * 2) var(--ease)';
 
   /** Arrow keys, Home and End move focus between the tabs, as the desktop's segments do; Enter or Space presses. */
   function onkeydown(e: KeyboardEvent) {
@@ -146,25 +88,21 @@
     'relative z-10 grid h-full cursor-pointer place-items-center rounded-md text-sm font-medium transition-colors duration-(--dur) ease-out active:scale-[0.98]';
 </script>
 
-<div bind:this={bar} data-no-pager class="h-14 shrink-0 border-t border-line bg-side px-2 py-1">
+<div class="h-14 shrink-0 border-t border-line bg-side px-2 py-1">
   <div
     bind:this={track}
     role="tablist"
     aria-label="Todo views"
     tabindex="-1"
     class="relative grid h-full touch-pan-y grid-cols-[1fr_1fr_1fr_3.5rem] gap-0.5 rounded-lg bg-surface-2 p-[3px]"
-    {onpointerdown}
-    {onpointermove}
-    {onpointerup}
-    {onpointercancel}
-    {onclickcapture}
     {onkeydown}
   >
     {#if pill}
       <span
         aria-hidden="true"
         class="pointer-events-none absolute inset-y-[3px] left-0 rounded-md bg-[color-mix(in_srgb,var(--hue-todo)_16%,var(--surface-2))]
-          {pull === null ? 'transition-[transform,width] duration-(--dur) ease-out' : ''}"
+          {progress === null ? 'transition-[transform,width] duration-(--dur) ease-out' : ''}"
+        style:transition={progress?.settling ? settling : undefined}
         style:width="{pill.width}px"
         style:transform="translate3d({pill.left}px,0,0)"
       ></span>

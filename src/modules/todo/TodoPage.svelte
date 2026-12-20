@@ -13,11 +13,16 @@
   view along Inbox, Today, Upcoming, All, Done (`lib/trackpad-swipe.ts`, `macNeighbour`), once per swipe.
   On a phone this is also where the chrome lives: the View bar (`ViewBar`) at the bottom, just above
   the tab bar (hidden while the keyboard is up or search is open), the Lists sheet behind its ☰, the
-  teal + button above it, and scrolling to the top when the Todo tab is tapped again. A sideways
-  swipe on the page changes Module (the pager); on the View bar it changes view.
+  teal + button above it, and scrolling to the top when the Todo tab is tapped again.
+  A sideways swipe on the phone, on the list or on the View bar, moves between views like the Module
+  pager moves between Modules (`lib/swipe-surface.ts`): the list follows the finger with the
+  neighbouring view's real page beside it (Inbox, Today, Upcoming; past Upcoming the Lists sheet
+  opens), a third of the width or a flick commits, the View bar's pill travels with it. Where there
+  is no view in that direction (left of Inbox, right of All, Done and a List) the surface does not
+  take the drag and the Module pager keeps it from the start (`handOver`).
 -->
 <script lang="ts">
-  import { onDestroy, untrack } from 'svelte';
+  import { flushSync, onDestroy, untrack } from 'svelte';
   import Plus from '~icons/lucide/plus';
   import type { Task } from '../../lib/ipc/bindings';
   import { keyboard } from '../../lib/keyboard.svelte';
@@ -25,6 +30,7 @@
   import { phoneFab, phoneViewBar } from '../../lib/ui/sheet-open.svelte';
   import { interceptBack, usePageSlot } from '../../lib/router';
   import { isMobileOs } from '../../lib/platform';
+  import { type SwipeProgress, swipeSurface } from '../../lib/swipe-surface';
   import { defaultWheelBlocked, wheelPager } from '../../lib/wheel-pager';
   import { viewport } from '../../lib/viewport.svelte';
   import { clock } from '../../lib/time/clock.svelte';
@@ -62,8 +68,8 @@
   import TodoSearch from './TodoSearch.svelte';
   import UpcomingPage from './UpcomingPage.svelte';
   import ViewBar from './ViewBar.svelte';
-  import { macNeighbour } from './view-walk';
-  import { addPlaceFor, smartView } from './views';
+  import { macNeighbour, phoneSwipe } from './view-walk';
+  import { addPlaceFor, smartView, type TodoView } from './views';
 
   // The shared clock ticks only while someone is subscribed; the views read the day and the minute
   // from it, so midnight rolls them over without any polling of ours.
@@ -106,7 +112,7 @@
   // open, or while the page is not the active one (`wheelPager`, `lib/wheel-pager.ts`).
   const trackpad = wheelPager({
     axis: 'x',
-    surface: () => scroller,
+    surface: () => track,
     neighbours: () => ({
       prev: macNeighbour(todoNav.view, -1) !== null,
       next: macNeighbour(todoNav.view, 1) !== null,
@@ -131,7 +137,57 @@
 
   // --- Phone chrome ----------------------------------------------------------------------------
   let listsOpen = $state(false);
-  let scroller = $state<HTMLElement | null>(null);
+  /** The moving track: the current view's page and, during a swipe, its neighbours beside it. */
+  let track = $state<HTMLElement | null>(null);
+  /** The current view's own scroller. */
+  const currentScroller = () => track?.querySelector<HTMLElement>('[data-task-scope="view"]') ?? null;
+
+  // --- Phone swipe -----------------------------------------------------------------------------
+  // A sideways drag on the page or the View bar moves between views like the Module pager moves
+  // between Modules. While it runs, the pages in the track are frozen at their sides (`frozen`), as
+  // the Module pager's `shown`, so the step swaps the current view without a page moving.
+  interface Pane {
+    view: TodoView;
+    /** -1 left of the current page, 0 the current, 1 right of it. */
+    side: -1 | 0 | 1;
+  }
+  const paneKey = (v: TodoView) => `${v.kind}:${v.id}`;
+  let frozen = $state.raw<Pane[] | null>(null);
+  const panes = $derived<Pane[]>(frozen ?? [{ view, side: 0 }]);
+  const currentKey = $derived(paneKey(view));
+  /** Where the page is while a swipe drags or settles it: the View bar's pill follows. */
+  let progress = $state.raw<SwipeProgress | null>(null);
+
+  const touchSwipe = swipeSurface({
+    track: () => track,
+    neighbours: () => ({
+      prev: phoneSwipe(todoNav.view, -1)?.kind === 'view',
+      next: phoneSwipe(todoNav.view, 1)?.kind === 'view',
+    }),
+    // Past Upcoming the Lists sheet opens: no page slides in, but the release may still step there.
+    reach: () => ({ prev: phoneSwipe(todoNav.view, -1) !== null, next: phoneSwipe(todoNav.view, 1) !== null }),
+    handOver: true,
+    enabled: () => viewport.isPhone && slot.active && !todoSearch.active,
+    show: (step) => {
+      const base = frozen ?? [{ view: todoNav.view, side: 0 as const }];
+      if (base.some((p) => p.side === step)) return void (frozen = base);
+      const to = phoneSwipe(todoNav.view, step);
+      if (to?.kind !== 'view') return;
+      frozen = [...base, { view: to.view, side: step }].sort((a, b) => a.side - b.side);
+    },
+    onstep: (step) => {
+      const to = phoneSwipe(todoNav.view, step);
+      if (to?.kind === 'lists') listsOpen = true;
+      else if (to?.kind === 'view') {
+        flushSync(() => {
+          todoNav.go(to.view);
+          frozen = null;
+        });
+      }
+    },
+    onrest: () => (frozen = null),
+    onprogress: (p) => (progress = p),
+  });
 
   /** The View bar shows on a phone, except while search or the keyboard has the screen (as the tab bar). */
   const viewBarShown = $derived(viewport.isPhone && !todoSearch.active && !keyboard.open);
@@ -160,7 +216,7 @@
       document.documentElement.dataset.reduceMotion === 'true' ||
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     slot.landed();
-    untrack(() => scroller?.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' }));
+    untrack(() => currentScroller()?.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' }));
   });
 
   /** The + button: the capture box in a bottom sheet, for the place this view stands for. */
@@ -314,36 +370,45 @@
 
 <svelte:window {onkeydown} {onkeyup} {onfocusin} {onpointerdown} onmouseup={onmouseback} onauxclick={(e) => e.button === 3 && slot.active && todoNav.origin !== null && e.preventDefault()} />
 
-<div class="relative flex h-full flex-col" {@attach isMobileOs ? undefined : trackpad}>
+<div class="relative flex h-full flex-col" {@attach isMobileOs ? undefined : trackpad} {@attach touchSwipe}>
   {#if !viewport.isPhone}
     <div class="shrink-0 px-(--pad) pt-(--page-top)" inert={todoSearch.active}>
       <div class="page-column"><TodoBar /></div>
     </div>
   {/if}
   <div
-    bind:this={scroller}
-    data-task-scope="view"
-    data-page-scroller="todo:{view.kind}:{view.id}"
-    class="selectable min-h-0 flex-1 overflow-y-auto px-(--pad) pb-(--pad) phone:pt-(--page-top) phone:pb-24 phone:[scrollbar-width:none]"
+    class="relative min-h-0 flex-1 overflow-x-clip"
     inert={todoSearch.active}
     aria-hidden={todoSearch.active}
-    style:touch-action="pan-y"
   >
-    {#key `${view.kind}:${view.id}`}
-      {#if view.kind === 'list'}
-        <ListPage id={view.id} />
-      {:else if view.id === 'inbox'}
-        <InboxPage />
-      {:else if view.id === 'all'}
-        <AllPage />
-      {:else if view.id === 'today'}
-        <TodayPage />
-      {:else if view.id === 'upcoming'}
-        <UpcomingPage />
-      {:else}
-        <DonePage />
-      {/if}
-    {/key}
+    <div bind:this={track} class="relative h-full">
+      {#each panes as pane (paneKey(pane.view))}
+        {@const shown = paneKey(pane.view) === currentKey}
+        <div
+          data-task-scope={shown ? 'view' : undefined}
+          data-page-scroller="todo:{pane.view.kind}:{pane.view.id}"
+          class="selectable absolute top-0 h-full w-full overflow-y-auto px-(--pad) pb-(--pad) phone:pt-(--page-top) phone:pb-24 phone:[scrollbar-width:none]"
+          style:left={pane.side === 0 ? undefined : `${pane.side * 100}%`}
+          style:touch-action="pan-y"
+          inert={!shown}
+          aria-hidden={shown ? undefined : true}
+        >
+          {#if pane.view.kind === 'list'}
+            <ListPage id={pane.view.id} />
+          {:else if pane.view.id === 'inbox'}
+            <InboxPage />
+          {:else if pane.view.id === 'all'}
+            <AllPage />
+          {:else if pane.view.id === 'today'}
+            <TodayPage />
+          {:else if pane.view.id === 'upcoming'}
+            <UpcomingPage />
+          {:else}
+            <DonePage />
+          {/if}
+        </div>
+      {/each}
+    </div>
   </div>
   {#if todoSearch.active}
     <div class="absolute inset-0 z-10">
@@ -361,7 +426,7 @@
     </button>
   {/if}
   {#if viewBarShown}
-    <ViewBar onmore={() => (listsOpen = true)} moreOpen={listsOpen} />
+    <ViewBar onmore={() => (listsOpen = true)} moreOpen={listsOpen} {progress} />
   {/if}
 </div>
 

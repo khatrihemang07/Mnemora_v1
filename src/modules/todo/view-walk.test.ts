@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { macNeighbour, phoneNeighbour, phoneSettle } from './view-walk';
+import { macNeighbour, phoneNeighbour, phoneSwipe } from './view-walk';
 import { listView, smartView } from './views';
 
 describe('phoneNeighbour', () => {
@@ -40,36 +40,28 @@ describe('macNeighbour', () => {
   });
 });
 
-describe('phoneSettle', () => {
-  const centers = [50, 150, 250, 330];
-  const base = { centers, stepPx: 100 };
-
-  it('settles on the nearest segment', () => {
-    expect(phoneSettle({ ...base, from: 'inbox', dx: 160, velocity: 0 })).toBe('upcoming');
-    expect(phoneSettle({ ...base, from: 'upcoming', dx: -110, velocity: 0 })).toBe('today');
+describe('phoneSwipe', () => {
+  it('slides to the next view when the finger goes left, the previous when it goes right', () => {
+    expect(phoneSwipe(smartView('inbox'), 1)).toEqual({ kind: 'view', view: smartView('today') });
+    expect(phoneSwipe(smartView('upcoming'), -1)).toEqual({
+      kind: 'view',
+      view: smartView('today'),
+    });
   });
 
-  it('stays when the pill stays nearest to where it began', () => {
-    expect(phoneSettle({ ...base, from: 'today', dx: 20, velocity: 0 })).toBeNull();
+  it('opens the Lists sheet past Upcoming, with no page to slide in', () => {
+    expect(phoneSwipe(smartView('upcoming'), 1)).toEqual({ kind: 'lists' });
   });
 
-  it('moves one on a flick', () => {
-    expect(phoneSettle({ ...base, from: 'today', dx: 40, velocity: 0.6 })).toBe('upcoming');
-    expect(phoneSettle({ ...base, from: 'today', dx: -40, velocity: -0.6 })).toBe('inbox');
+  it('hands both ends to the Module pager', () => {
+    expect(phoneSwipe(smartView('inbox'), -1)).toBeNull();
+    expect(phoneSwipe(smartView('done'), 1)).toBeNull();
+    expect(phoneSwipe(listView('a'), 1)).toBeNull();
   });
 
-  it('opens the Lists past Upcoming, by drag or flick', () => {
-    expect(phoneSettle({ ...base, from: 'upcoming', dx: 80, velocity: 0 })).toBe('lists');
-    expect(phoneSettle({ ...base, from: 'upcoming', dx: 40, velocity: 0.6 })).toBe('lists');
-  });
-
-  it('does nothing past Inbox, or towards the right from ☰', () => {
-    expect(phoneSettle({ ...base, from: 'inbox', dx: -40, velocity: -0.6 })).toBeNull();
-    expect(phoneSettle({ ...base, from: 'more', dx: 40, velocity: 0.6 })).toBeNull();
-  });
-
-  it('goes from ☰ to Upcoming on a swipe towards it', () => {
-    expect(phoneSettle({ ...base, from: 'more', dx: -40, velocity: -0.6 })).toBe('upcoming');
-    expect(phoneSettle({ ...base, from: 'more', dx: -90, velocity: 0 })).toBe('upcoming');
+  it('walks back to Upcoming from All, Done and a List', () => {
+    for (const view of [smartView('all'), smartView('done'), listView('a')]) {
+      expect(phoneSwipe(view, -1)).toEqual({ kind: 'view', view: smartView('upcoming') });
+    }
   });
 });

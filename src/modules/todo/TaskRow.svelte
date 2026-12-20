@@ -241,7 +241,7 @@
   }
 
   // A finger: hold to lift the row, then lift the finger for the menu or move it to drag the row
-  // into place. A sideways swipe is not the row's: it belongs to the Module pager.
+  // into place. A sideways swipe is not the row's: it belongs to the views swipe or the Module pager.
   const touch = new RowTouch({
     onhold: (e) => {
       // A lifted row's release is the menu or the drop, never a Module swipe: tell the pager.

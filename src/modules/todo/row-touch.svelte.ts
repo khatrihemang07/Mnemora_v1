@@ -15,7 +15,7 @@ export interface RowTouchOptions {
 /**
  * What a finger does on a Task row on a phone: hold it (the row lifts, then a menu on release or
  * a drag on move). Any move before the hold fires cancels it: a vertical one is the page scrolling,
- * a sideways one belongs to the Module pager, which reads the pointer events as they bubble up (the row
+ * a sideways one belongs to the page's swipe (Todo's views, else the Module pager), which read the pointer events as they bubble up (the row
  * neither consumes nor captures it). `lifted` is true from the moment the hold fires until the
  * finger leaves. Only touch and pen are handled.
  */
