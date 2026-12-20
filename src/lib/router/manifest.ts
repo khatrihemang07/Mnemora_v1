@@ -53,6 +53,8 @@ export interface ModuleKey {
   mod?: 'alt' | 'primary';
   /** The nav entry this key goes to (its id), so the palette shows the key beside "Go to ...". */
   navId?: string;
+  /** What a jump key goes to, for Settings ▸ Shortcuts' "Go to ..." row ("Todo Inbox"). Absent: no row there. */
+  goto?: string;
   when?: (ctx: ModuleContext) => boolean;
   run: (ctx: ModuleContext) => void;
 }

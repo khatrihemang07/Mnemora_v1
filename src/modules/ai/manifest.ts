@@ -47,8 +47,13 @@ export const aiManifest: ModuleManifest = {
   overlay: () => import('./ReflectionsHost.svelte'),
   // ⌥R opens Reflections and ⌥A opens AI, from anywhere. C and / act only on the AI page: C copies a focused Journal Entry, and / searches the page it is on.
   moduleKeys: [
-    { key: 'a', navId: 'ai', run: (ctx) => ctx.navigate('/ai') },
-    { key: 'r', navId: 'ai-reflections', run: (ctx) => ctx.navigate('/ai/reflections') },
+    { key: 'a', navId: 'ai', goto: 'AI', run: (ctx) => ctx.navigate('/ai') },
+    {
+      key: 'r',
+      navId: 'ai-reflections',
+      goto: 'Reflections',
+      run: (ctx) => ctx.navigate('/ai/reflections'),
+    },
   ],
   bareKeys: [
     { key: 'c', when: onAiPage, run: () => aiRequests.request('new') },

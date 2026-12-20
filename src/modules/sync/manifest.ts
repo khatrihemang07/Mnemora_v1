@@ -33,7 +33,7 @@ export const syncManifest: ModuleManifest = {
   ],
   // Beside Settings in the sidebar's bottom group, with no ⌘-digit: the digits keep matching content Modules.
   nav: { order: 90, placement: 'bottom' },
-  moduleKeys: [{ key: 's', navId: 'sync', run: (ctx) => ctx.navigate('/sync') }],
+  moduleKeys: [{ key: 's', navId: 'sync', goto: 'Sync', run: (ctx) => ctx.navigate('/sync') }],
   defaultEnabled: false,
   deviceSwitch: useSyncSwitch,
   // The conflicts that need you, an amber "!" while paused: the desktop sidebar only (B7, B8).

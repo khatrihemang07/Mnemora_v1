@@ -39,7 +39,12 @@ export const journalManifest: ModuleManifest = {
   // ⌥J opens the Journal, and on it the composer; ⌥N is N that also works while typing. / searches
   // the Journal while it is on screen.
   moduleKeys: [
-    { key: 'j', navId: 'journal', run: openJournal },
+    {
+      key: 'j',
+      navId: 'journal',
+      goto: 'Journal (on the Journal: focus the composer)',
+      run: openJournal,
+    },
     { key: 'n', run: newEntryHere },
   ],
   bareKeys: [

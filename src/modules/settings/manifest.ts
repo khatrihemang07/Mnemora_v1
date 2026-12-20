@@ -15,7 +15,13 @@ export const settingsManifest: ModuleManifest = {
   // ⌘, (Ctrl+, off a Mac) opens Settings from anywhere. ? opens Settings on Keyboard shortcuts
   // (desktop only; the section is skipped on a phone).
   moduleKeys: [
-    { key: ',', mod: 'primary', navId: 'settings', run: (ctx) => ctx.navigate('/settings') },
+    {
+      key: ',',
+      mod: 'primary',
+      navId: 'settings',
+      goto: 'Settings',
+      run: (ctx) => ctx.navigate('/settings'),
+    },
   ],
   bareKeys: [
     {

@@ -29,6 +29,23 @@ export function pickUndo(rows: readonly ActivityRowView[], since: number): Activ
   );
 }
 
+/** Pages of the log read at most, looking for one of mine: a safety stop, not the usual end. */
+export const MAX_PAGES = 50;
+
+/**
+ * Whether to read another page of the log (newest first): there is one (`cursor`), the page just
+ * read still holds rows from this session (`oldestAt`, none when it was empty), and the safety stop
+ * has not been reached. Others' and the AI's rows may fill any number of pages above mine.
+ */
+export function keepReading(
+  cursor: string | null,
+  oldestAt: number | undefined,
+  since: number,
+  pagesRead: number,
+): boolean {
+  return cursor !== null && (oldestAt ?? since) >= since && pagesRead < MAX_PAGES;
+}
+
 /** The newest row this device made since `since`, whatever made it: what a fresh change looks like. */
 export function newestOwn(rows: readonly ActivityRowView[], since: number): RecordRef | null {
   return rows.find((r) => r.this_device && r.at >= since)?.record ?? null;

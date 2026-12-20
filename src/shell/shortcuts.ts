@@ -1,5 +1,6 @@
 import { keyLabel } from '../lib/module-key';
 import { isMac, shortcutLabel } from '../lib/platform';
+import type { ModuleManifest } from '../lib/router';
 
 export type ShortcutAction = { type: 'palette' } | { type: 'sidebar' };
 
@@ -43,7 +44,38 @@ export function shortcutGroupsFor(
     .filter((g) => g.rows.length > 0);
 }
 
-const alt = (key: string) => keyLabel({ key }, isMac);
+/** The Option key's label with `key` after it: "⌥↑" on a Mac, "Alt+↑" elsewhere; with none, "⌥" / "Alt". */
+export const altLabel = (key = '', mac = isMac): string =>
+  mac ? `⌥${key}` : key ? `Alt+${key}` : 'Alt';
+
+/** Where the Navigate group's Module jumps go, between "Toggle sidebar" and "Search the open page". */
+const AFTER_NAVIGATE = 'Toggle sidebar';
+
+/** The "Go to ..." rows of the enabled Modules' jump keys (`moduleKeys` with a `goto`), in nav order. */
+export function goToRows(enabled: readonly ModuleManifest[], mac = isMac): ShortcutRow[] {
+  return [...enabled]
+    .sort((a, b) => a.nav.order - b.nav.order)
+    .flatMap((m) =>
+      (m.moduleKeys ?? []).flatMap((k) =>
+        k.goto ? [{ label: `Go to ${k.goto}`, keys: keyLabel(k, mac), module: m.id }] : [],
+      ),
+    );
+}
+
+/** Settings ▸ Shortcuts for the enabled Modules: the fixed groups with their jump keys put in. */
+export function shortcutGroupsOf(enabled: readonly ModuleManifest[]): ShortcutGroup[] {
+  const groups = SHORTCUT_GROUPS.map((g) => {
+    if (g.title !== 'Navigate') return g;
+    const at = g.rows.findIndex((r) => r.label === AFTER_NAVIGATE);
+    const rows = [...g.rows];
+    rows.splice(at + 1, 0, ...goToRows(enabled));
+    return { ...g, rows };
+  });
+  return shortcutGroupsFor(
+    groups,
+    enabled.map((m) => m.id),
+  );
+}
 
 /** Settings ▸ Shortcuts, grouped as the person looks for them. */
 export const SHORTCUT_GROUPS: ShortcutGroup[] = [
@@ -52,20 +84,6 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
     rows: [
       { label: 'Command palette', keys: shortcutLabel('K') },
       { label: 'Toggle sidebar', keys: shortcutLabel('\\') },
-      { label: 'Go to Home', keys: alt('H'), module: 'home' },
-      {
-        label: 'Go to Journal (on the Journal: focus the composer)',
-        keys: alt('J'),
-        module: 'journal',
-      },
-      { label: 'Go to Todo (Today)', keys: alt('T'), module: 'todo' },
-      { label: 'Go to Todo Inbox', keys: alt('I'), module: 'todo' },
-      { label: 'Go to Todo Upcoming', keys: alt('U'), module: 'todo' },
-      { label: 'Go to AI', keys: alt('A'), module: 'ai' },
-      { label: 'Go to Reflections', keys: alt('R'), module: 'ai' },
-      { label: 'Go to Activity', keys: alt('Y'), module: 'activity' },
-      { label: 'Go to Sync', keys: alt('S'), module: 'sync' },
-      { label: 'Go to Settings', keys: keyLabel({ key: ',', mod: 'primary' }, isMac) },
       { label: 'Search the open page', keys: '/' },
       { label: 'Open Keyboard shortcuts in Settings', keys: '?' },
     ],
@@ -75,12 +93,12 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
     rows: [
       {
         label: 'New Journal Entry (works while typing with the Option key)',
-        keys: ['N', alt('N')],
+        keys: ['N', altLabel('N')],
         module: 'journal',
       },
       {
         label: 'Quick add a Task (works while typing with the Option key)',
-        keys: ['Q', alt('Q')],
+        keys: ['Q', altLabel('Q')],
         module: 'todo',
       },
     ],
@@ -143,7 +161,7 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
       { label: 'Step through the focused row’s buttons', keys: ['Tab', '⇧Tab'] },
       {
         label: 'Open the focused row’s menu',
-        keys: [isMac ? '⌥↵' : 'Alt+Enter', '⇧F10'],
+        keys: [isMac ? '⌥↵' : altLabel('Enter'), '⇧F10'],
       },
       { label: 'Todo: move the focus ring between Tasks', keys: ['↑', '↓'], module: 'todo' },
       { label: 'Todo: complete or reopen the Task', keys: 'Space', module: 'todo' },
@@ -156,12 +174,12 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
       { label: 'Todo: set Priority 1 to 4', keys: '1–4', module: 'todo' },
       {
         label: 'Todo: reorder within its group',
-        keys: [isMac ? '⌥↑' : 'Alt+↑', isMac ? '⌥↓' : 'Alt+↓'],
+        keys: [altLabel('↑'), altLabel('↓')],
         module: 'todo',
       },
       {
         label: 'Todo: move a List in the Lists menu (Manual sort)',
-        keys: [isMac ? '⌥↑' : 'Alt+↑', isMac ? '⌥↓' : 'Alt+↓'],
+        keys: [altLabel('↑'), altLabel('↓')],
         module: 'todo',
       },
       { label: 'Todo: delete (Undo)', keys: ['⌫', 'Delete'], module: 'todo' },
@@ -184,7 +202,7 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
     rows: [
       {
         label: 'Move to the Module below or above (the page follows the fingers)',
-        keys: [isMac ? '⌥' : 'Alt', 'Scroll'],
+        keys: [altLabel(), 'Scroll'],
       },
       {
         label:

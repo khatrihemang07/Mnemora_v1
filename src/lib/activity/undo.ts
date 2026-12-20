@@ -84,8 +84,14 @@ export function undoOutcome(result: UndoResult, what: string): UndoOutcome {
       action: { label: 'Undo', kind: 'redo' },
     };
   }
-  return { message: `Undid “${short(what, 40)}”`, action: { label: 'Redo', kind: 'redo' } };
+  return { message: undidText(what), action: { label: 'Redo', kind: 'redo' } };
 }
+
+/** The plain Undo toast: `Undid “Title”`. */
+export const undidText = (what: string): string => `Undid “${short(what, 40)}”`;
+
+/** The toast after a Redo, worded as the Undo's: `Redid “Title”`. */
+export const redidText = (what: string): string => `Redid “${short(what, 40)}”`;
 
 /** A row's change as one phrase: "Moved to Mon", or just the label. */
 export const changeText = (row: Pick<ActivityRowView, 'label' | 'detail'>): string =>

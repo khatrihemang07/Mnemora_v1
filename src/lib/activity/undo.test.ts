@@ -4,7 +4,9 @@ import {
   changeText,
   fieldName,
   recordKey,
+  redidText,
   sourceMark,
+  undidText,
   undoneRecords,
   undoOutcome,
   undoSubject,
@@ -33,6 +35,12 @@ describe('undoOutcome', () => {
       'Call dentist',
     );
     expect(out.message).toBe('Undid “Call dentist” · your later Due date Wed 23 Dec replaced');
+  });
+
+  it('words ⌘Z and ⌘⇧Z like the Undo button', () => {
+    expect(undidText('Moved to Mon')).toBe(undoOutcome(result(), 'Moved to Mon').message);
+    expect(redidText('Moved to Mon')).toBe('Redid “Moved to Mon”');
+    expect(undidText('x'.repeat(60))).toBe(`Undid “${'x'.repeat(39)}…”`);
   });
 
   it('says Undid with Redo', () => {

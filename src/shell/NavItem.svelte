@@ -15,6 +15,8 @@
     href?: string;
     active?: boolean;
     shortcut?: string;
+    /** The Module's jump key ("⌥H"): shown in the rail's tooltip only, as the full row shows no key. */
+    keyHint?: string;
     accentVar?: string;
     /** The Module whose badge (a count) the row shows, if it has one. */
     badgeOf?: ModuleManifest;
@@ -27,6 +29,7 @@
     href,
     active = false,
     shortcut,
+    keyHint,
     accentVar,
     badgeOf,
     onclick,
@@ -70,7 +73,7 @@
 {/snippet}
 
 {#if rail}
-  <Tooltip {label} {shortcut} side="right">
+  <Tooltip {label} shortcut={shortcut ?? keyHint} side="right">
     {#snippet trigger({ props })}{@render row(props)}{/snippet}
   </Tooltip>
 {:else}

@@ -10,5 +10,5 @@ export const homeManifest: ModuleManifest = {
   nav: { order: 10 },
   required: true,
   // ⌥H goes Home from anywhere, typing included (ADR 0011).
-  moduleKeys: [{ key: 'h', navId: 'home', run: (ctx) => ctx.navigate('/') }],
+  moduleKeys: [{ key: 'h', navId: 'home', goto: 'Home', run: (ctx) => ctx.navigate('/') }],
 };

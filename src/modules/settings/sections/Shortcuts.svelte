@@ -4,15 +4,10 @@
   import SettingRow from '../../../lib/ui/SettingRow.svelte';
   import SettingSection from '../../../lib/ui/SettingSection.svelte';
   import { useEnabledModules } from '../../../shell/enabled.svelte';
-  import { SHORTCUT_GROUPS, shortcutGroupsFor } from '../../../shell/shortcuts';
+  import { shortcutGroupsOf } from '../../../shell/shortcuts';
 
   const enabled = useEnabledModules();
-  const groups = $derived(
-    shortcutGroupsFor(
-      SHORTCUT_GROUPS,
-      enabled.list.map((m) => m.id),
-    ),
-  );
+  const groups = $derived(shortcutGroupsOf(enabled.list));
 </script>
 
 {#each groups as group (group.title)}

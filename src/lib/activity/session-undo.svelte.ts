@@ -7,16 +7,14 @@ import {
 import { unwrap } from '../ipc/unwrap';
 import { notify, notifyAction, notifyError } from '../ui/toast';
 import { zoneOf } from './queries';
-import { newestOwn, pickUndo, redoStillValid, undoneWhat } from './session-undo';
-import { undoOutcome } from './undo';
+import { keepReading, newestOwn, pickUndo, redoStillValid, undoneWhat } from './session-undo';
+import { redidText, undidText, undoOutcome } from './undo';
 import { undoChange, useInstead } from './undo-actions.svelte';
 
 /** The app opened now: only changes made after this count. */
 const since = Date.now();
 
 const PAGE = 50;
-/** Pages of the log read looking for one of mine (others' and the AI's rows may sit on top). */
-const MAX_PAGES = 4;
 
 /** What ⌘⇧Z would do again, newest last. */
 interface Redo {
@@ -29,18 +27,18 @@ let redoStack: Redo[] = [];
 let last: RecordRef | null = null;
 let busy = false;
 
-/** The log newest first from the top, up to `MAX_PAGES` pages, stopping once rows predate the app. */
+/** The log newest first from the top, stopping once rows predate the app (`keepReading`). */
 async function readRows(): Promise<ActivityRowView[]> {
   const rows: ActivityRowView[] = [];
   let cursor: string | null = null;
-  for (let page = 0; page < MAX_PAGES; page++) {
+  for (let pages = 1; ; pages++) {
     const timeline: ActivityTimeline = await unwrap(
       commands.activityPage({}, cursor, PAGE, zoneOf()),
     );
     const fresh = timeline.days.flatMap((d) => d.rows);
     rows.push(...fresh);
     cursor = timeline.next;
-    if (cursor === null || (fresh.at(-1)?.at ?? since) < since) break;
+    if (!keepReading(cursor, fresh.at(-1)?.at, since, pages)) break;
   }
   return rows;
 }
@@ -68,7 +66,7 @@ export async function undoLatest(): Promise<void> {
       return;
     }
     redoStack.push({ record: result.new_record, what });
-    notifyAction(`Undid: ${what}`, 'Redo', () => void redoLatest());
+    notifyAction(undidText(what), 'Redo', () => void redoLatest());
   });
 }
 
@@ -81,7 +79,7 @@ export async function redoLatest(): Promise<void> {
     const result = await undoChange(entry.record, entry.what, { quiet: true });
     if (!result) return;
     last = result.new_record;
-    notify(`Redid: ${entry.what}`);
+    notify(redidText(entry.what));
   });
 }
 

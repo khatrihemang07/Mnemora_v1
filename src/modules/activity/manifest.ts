@@ -22,7 +22,9 @@ export const activityManifest: ModuleManifest = {
   homeCard: () => import('./HomeCard.svelte'),
   // G then Y goes to Activity from anywhere (the shell's chord; Todo lets the Y through).
   // `/` opens the search view while Activity is on screen (as in the Journal).
-  moduleKeys: [{ key: 'y', navId: 'activity', run: (ctx) => ctx.navigate('/activity') }],
+  moduleKeys: [
+    { key: 'y', navId: 'activity', goto: 'Activity', run: (ctx) => ctx.navigate('/activity') },
+  ],
   bareKeys: [
     { key: '/', when: (ctx) => ctx.isActive('/activity'), run: () => requestActivitySearch() },
   ],

@@ -8,12 +8,13 @@
   import Search from '~icons/lucide/search';
   import { navEntries } from '../lib/router';
   import { activeModuleId } from './phone-tabs';
-  import { shortcutLabel } from '../lib/platform';
+  import { isMac, shortcutLabel } from '../lib/platform';
   import { appInfoQuery } from '../lib/settings/queries';
   import AppMark from '../lib/ui/AppMark.svelte';
   import EnvBadge from '../lib/ui/EnvBadge.svelte';
   import NavItem from './NavItem.svelte';
   import TitleBar from './TitleBar.svelte';
+  import { moduleKeyLabelFor } from './enabled-modules';
   import { useEnabledModules } from './enabled.svelte';
   import { router } from './router';
   import { shell } from './shell-state.svelte';
@@ -57,6 +58,7 @@
         active={activeId === e.id}
         accentVar={e.accentVar}
         badgeOf={e.primary ? e.manifest : undefined}
+        keyHint={moduleKeyLabelFor(enabled.list, e.id, isMac)}
         {rail}
       />
     {/each}
@@ -69,6 +71,7 @@
         active={activeId === e.id}
         accentVar={e.accentVar}
         badgeOf={e.primary ? e.manifest : undefined}
+        keyHint={moduleKeyLabelFor(enabled.list, e.id, isMac)}
         {rail}
       />
     {/each}

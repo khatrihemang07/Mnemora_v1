@@ -62,9 +62,9 @@ export const todoManifest: ModuleManifest = {
   // page-local.
   moduleKeys: [
     { key: 'q', run: quickAddHere },
-    { key: 't', navId: 'todo', run: (ctx) => goTodo('today', ctx) },
-    { key: 'i', run: (ctx) => goTodo('inbox', ctx) },
-    { key: 'u', run: (ctx) => goTodo('upcoming', ctx) },
+    { key: 't', navId: 'todo', goto: 'Todo (Today)', run: (ctx) => goTodo('today', ctx) },
+    { key: 'i', goto: 'Todo Inbox', run: (ctx) => goTodo('inbox', ctx) },
+    { key: 'u', goto: 'Todo Upcoming', run: (ctx) => goTodo('upcoming', ctx) },
   ],
   bareKeys: [
     { key: 'q', run: quickAddHere },

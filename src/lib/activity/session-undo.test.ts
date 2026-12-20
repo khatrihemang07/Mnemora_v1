@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { ActivityRowView } from '../ipc/bindings';
-import { newestOwn, pickUndo, redoStillValid, sessionKeyAction, undoneWhat } from './session-undo';
+import {
+  keepReading,
+  MAX_PAGES,
+  newestOwn,
+  pickUndo,
+  redoStillValid,
+  sessionKeyAction,
+  undoneWhat,
+} from './session-undo';
 
 const SINCE = 1000;
 let seq = 0;
@@ -92,5 +100,24 @@ describe('sessionKeyAction', () => {
     expect(
       sessionKeyAction(ev(), true, { target: { closest: () => ({}) }, overlayOpen: false }),
     ).toBeNull();
+  });
+});
+
+describe('keepReading', () => {
+  it('goes on while the page just read is still from this session', () => {
+    expect(keepReading('c', 2000, SINCE, 1)).toBe(true);
+    expect(keepReading('c', SINCE, SINCE, 10)).toBe(true);
+  });
+  it('stops at the end of the log or once rows predate the session', () => {
+    expect(keepReading(null, 2000, SINCE, 1)).toBe(false);
+    expect(keepReading('c', 999, SINCE, 1)).toBe(false);
+  });
+  it('reads on past an empty page that has a cursor', () => {
+    expect(keepReading('c', undefined, SINCE, 1)).toBe(true);
+  });
+  it('is not capped at a few pages, only at the safety stop', () => {
+    expect(keepReading('c', 2000, SINCE, 4)).toBe(true);
+    expect(keepReading('c', 2000, SINCE, MAX_PAGES - 1)).toBe(true);
+    expect(keepReading('c', 2000, SINCE, MAX_PAGES)).toBe(false);
   });
 });
