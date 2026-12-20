@@ -1,3 +1,4 @@
+import { notify } from '../ui/toast';
 import { type FileSource, readClipboardFiles, readPastedPaths } from './adapter';
 import { androidBridge } from './android';
 import { filesForPastedText, insertedText } from './last-copy';
@@ -62,17 +63,22 @@ export function takesFiles(el: HTMLElement, pending: () => PendingFiles) {
     }
     const fromWeb = intent.files.map((file): FileSource => ({ kind: 'file', file }));
     if (!intent.takeOver) {
-      pending().add(fromWeb);
+      if (androidBridge()) void pasteFilesOnAndroid(pending(), fromWeb);
+      else addNonEmpty(pending(), fromWeb);
       return;
     }
     e.preventDefault();
     e.stopPropagation();
+    if (androidBridge()) {
+      void pasteFilesOnAndroid(pending(), fromWeb);
+      return;
+    }
     // A file copied in Finder reaches the webview as its icon: the desktop shell reads the real
     // paths from the pasteboard, and the icon is used only when it has none.
     const target = pending();
     void readPastedPaths()
       .catch((): FileSource[] => [])
-      .then((paths) => target.add(paths.length > 0 ? paths : fromWeb));
+      .then((paths) => addNonEmpty(target, paths.length > 0 ? paths : fromWeb));
   };
   let depth = 0;
   const mark = (on: boolean) => el.toggleAttribute('data-dropping', on);
@@ -119,6 +125,37 @@ export function takesFiles(el: HTMLElement, pending: () => PendingFiles) {
       el.removeEventListener('drop', onDrop, true);
     },
   };
+}
+
+/** Sources that hold bytes. A `File` of 0 bytes is a clipboard item the webview could not read. */
+export const nonEmpty = (sources: FileSource[]): FileSource[] =>
+  sources.filter((s) => s.kind !== 'file' || s.file.size > 0);
+
+/** Adds what holds bytes; a paste of only empty files is ignored with a toast, never imported. */
+export function addNonEmpty(pending: PendingFiles, sources: FileSource[]): void {
+  const usable = nonEmpty(sources);
+  if (usable.length < sources.length) notify("Couldn't read the pasted file");
+  if (usable.length > 0) pending.add(usable);
+}
+
+/**
+ * A pasted file on Android. The webview cannot read a `content://` URI, so its `File` is often
+ * empty: the clipboard is read natively first (the bridge copies the URI to the cache), and the
+ * webview's own files are used only when that finds nothing (a bare bitmap).
+ */
+export async function pasteFilesOnAndroid(
+  pending: PendingFiles,
+  fromWeb: FileSource[],
+  read: () => Promise<FileSource[]> = readClipboardFiles,
+): Promise<void> {
+  let native: FileSource[] = [];
+  try {
+    native = await read();
+  } catch {
+    // Fall back to what the webview gave.
+  }
+  if (native.length > 0) pending.add(native);
+  else addNonEmpty(pending, fromWeb);
 }
 
 /** The long-press Paste on a phone, and ⌘⇧V's files: whatever the clipboard holds as files joins the chips. */
