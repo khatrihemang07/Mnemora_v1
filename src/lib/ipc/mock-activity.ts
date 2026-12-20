@@ -77,6 +77,8 @@ export const KINDS: ActivityKind[] = [
   kind('todo', 'comment_deleted', 'Comment deleted'),
   kind('todo', 'deleted', 'Deleted'),
   kind('todo', 'restored', 'Restored'),
+  kind('todo', 'subtask_added', 'Sub-task added'),
+  kind('todo', 'subtask_moved', 'Sub-task moved'),
   kind('todo', 'reordered', 'Reordered', true),
   kind('todo', 'list_created', 'List created'),
   kind('todo', 'list_renamed', 'List renamed'),

@@ -3,7 +3,10 @@ import type { Task, TaskGroup } from '../../lib/ipc/bindings';
 import {
   addedToMessage,
   completedMessage,
+  cascadeMessage,
   deletedMessage,
+  reopenedTooMessage,
+  subtaskCount,
   priorityMessage,
   priorityTone,
   quoted,
@@ -84,5 +87,29 @@ describe('addedToMessage', () => {
   it('names only where the Task went, for the bar under the phone’s Quick add', () => {
     expect(addedToMessage('Inbox')).toBe('Added to “Inbox”');
     expect(addedToMessage('Upcoming · Thu 22 Oct')).toBe('Added to “Upcoming · Thu 22 Oct”');
+  });
+});
+
+describe('Sub-task toasts', () => {
+  it('counts sub-tasks', () => {
+    expect([1, 4].map(subtaskCount)).toEqual(['1 sub-task', '4 sub-tasks']);
+  });
+
+  it('says how many a tick or Won’t do took along', () => {
+    expect(cascadeMessage('Completed', 'Plan trip', 3)).toBe('Completed “Plan trip” and 3 sub-tasks');
+    expect(cascadeMessage('Won’t do', 'Plan trip', 1)).toBe('Won’t do “Plan trip” and 1 sub-task');
+  });
+
+  it('names the parents an untick reopened', () => {
+    expect(reopenedTooMessage(['Plan trip'])).toBe('Reopened “Plan trip” too');
+    expect(reopenedTooMessage(['Plan trip', 'Holiday', 'Year'])).toBe(
+      'Reopened “Plan trip” and 2 more too',
+    );
+    expect(reopenedTooMessage([])).toBe('');
+  });
+
+  it('names the count in a delete', () => {
+    expect(deletedMessage('Plan trip', 4)).toBe('Deleted “Plan trip” and 4 sub-tasks');
+    expect(deletedMessage('Plan trip', 0)).toBe('Deleted “Plan trip”');
   });
 });

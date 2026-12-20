@@ -47,6 +47,7 @@ import type {
   TodoCounts,
   TodoList,
   TodoListsMergedEvent,
+  TreeCounts,
   UpcomingView,
 } from './bindings';
 import { occurrenceId } from './mock-occurrence';
@@ -62,6 +63,7 @@ import {
 import { keyAfter, placeKey } from './mock-todo-order';
 import { parseText } from './mock-todo-parse';
 import { searchTasks } from './mock-todo-search';
+import { nestTasks } from './mock-todo-tree';
 
 const MAX_TITLE_CHARS = 500;
 const MAX_LIST_NAME_CHARS = 60;
@@ -420,10 +422,198 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
     record(task, 'update');
     return true;
   };
-  /** A Task without the mock's own flag, like the wire shape. */
+  /** A Task without the mock's own flag, like the wire shape, with its counts and parent's title. */
   const wire = (t: Stored): Task => {
     const { deleted: _deleted, deleted_at: _at, ...task } = t;
-    return { ...task, comment_count: countComments(t.id) };
+    const kids = live().filter((k) => k.parent_id === t.id);
+    const parent = t.parent_id === null ? undefined : find(t.parent_id);
+    return {
+      ...task,
+      comment_count: countComments(t.id),
+      child_total: kids.length,
+      child_done: kids.filter((k) => k.state !== 'open').length,
+      parent_title: parent?.title ?? null,
+    };
+  };
+  /** Every Sub-task below a Task at any depth (parents first); `pool` says which rows count. */
+  const below = (id: string, pool: Stored[] = live()): Stored[] => {
+    const seen = new Set([id]);
+    const out: Stored[] = [];
+    let level = [id];
+    while (level.length > 0) {
+      const next: string[] = [];
+      for (const parent of level) {
+        for (const child of pool.filter((t) => t.parent_id === parent).sort(byKey)) {
+          if (seen.has(child.id)) continue;
+          seen.add(child.id);
+          out.push(child);
+          next.push(child.id);
+        }
+      }
+      level = next;
+    }
+    return out;
+  };
+  /** The Task's live ancestors, nearest first (a cycle cannot loop it). */
+  const above = (task: Stored): Stored[] => {
+    const out: Stored[] = [];
+    const seen = new Set([task.id]);
+    for (let p = task.parent_id === null ? undefined : find(task.parent_id); p; ) {
+      if (seen.has(p.id)) break;
+      seen.add(p.id);
+      out.push(p);
+      p = p.parent_id === null ? undefined : find(p.parent_id);
+    }
+    return out;
+  };
+  /** Mirrors `has_live_parent`. */
+  const hasLiveParent = (t: Stored) => t.parent_id !== null && find(t.parent_id) !== undefined;
+  /** Mirrors `closed_under`: the closed Tasks hanging below `open` through other closed ones. */
+  const closedUnder = (open: Stored[]): Stored[] => {
+    const seen = new Set(open.map((t) => t.id));
+    const out: Stored[] = [];
+    let level = open.map((t) => t.id);
+    while (level.length > 0) {
+      const next: string[] = [];
+      for (const t of live()
+        .filter((c) => c.parent_id !== null && level.includes(c.parent_id) && c.state !== 'open')
+        .sort(byKey)) {
+        if (seen.has(t.id)) continue;
+        seen.add(t.id);
+        out.push(t);
+        next.push(t.id);
+      }
+      level = next;
+    }
+    return out;
+  };
+  /** Mirrors `nest_groups`: each group's Tasks in tree order. */
+  const nestGroups = <G extends { tasks: Task[] }>(groups: G[]): G[] => {
+    for (const g of groups) g.tasks = nestTasks(g.tasks);
+    return groups;
+  };
+  /** Mirrors `close_open_descendants`: returns how many it closed. */
+  const closeBelow = (root: Stored, state: 'done' | 'wont', now: number): number => {
+    let closed = 0;
+    for (const t of below(root.id)) {
+      if (t.state !== 'open') continue;
+      t.state = state;
+      t.closed_at = t.updated_at = now;
+      record(t, 'tick');
+      closed += 1;
+    }
+    return closed;
+  };
+  /** Mirrors `reset_below`: Sub-tasks back to open. */
+  const resetBelow = (root: Stored, now: number) => {
+    for (const t of below(root.id)) {
+      if (t.state === 'open') continue;
+      t.state = 'open';
+      t.closed_at = null;
+      t.updated_at = now;
+      record(t, 'tick');
+    }
+  };
+  /** Mirrors `roll_below`: done copies of the Sub-tasks under the occurrence, then the live ones reopen. */
+  const rollBelow = (parent: Stored, occurrence: Stored, due: string, now: number) => {
+    const copyOf = new Map([[parent.id, occurrence.id]]);
+    for (const t of below(parent.id)) {
+      const id = occurrenceId(t.id, due);
+      const copied: Stored = {
+        ...t,
+        id,
+        repeat_freq: null,
+        repeat_every: null,
+        repeat_days: null,
+        repeat_mode: null,
+        repeat_of: t.id,
+        understood: null,
+        parent_id: (t.parent_id && copyOf.get(t.parent_id)) || null,
+        collapsed: false,
+        created_at: now,
+        updated_at: now,
+      };
+      const had = all.findIndex((x) => x.id === id);
+      if (had >= 0) all[had] = { ...copied, deleted: false, deleted_at: undefined };
+      else all.push(copied);
+      record(all.find((x) => x.id === id) as Stored, had >= 0 ? 'restore' : 'create');
+      copyOf.set(t.id, id);
+      if (t.state !== 'open') {
+        t.state = 'open';
+        t.closed_at = null;
+        t.updated_at = now;
+        record(t, 'tick');
+      }
+    }
+  };
+  /** Mirrors `unroll_below`: takes back a roll when the occurrence is reopened. */
+  const unrollBelow = (occurrence: Stored, now: number) => {
+    for (const copied of below(occurrence.id)) {
+      const origin = copied.repeat_of === null ? undefined : find(copied.repeat_of);
+      if (origin) {
+        const byRoll = copied.closed_at === occurrence.closed_at;
+        const state = byRoll ? 'open' : copied.state;
+        const closedAt = byRoll ? null : copied.closed_at;
+        if (origin.state !== state || origin.closed_at !== closedAt) {
+          origin.state = state;
+          origin.closed_at = closedAt;
+          origin.updated_at = now;
+          record(origin, 'tick');
+        }
+      }
+      copied.deleted = true;
+      copied.deleted_at = now;
+      record(copied, 'delete', { deletedAt: now });
+    }
+  };
+  /**
+   * Mirrors `unreset_below`: the Undo of a Skip brings back the Sub-tasks the skip reopened, in the
+   * state they had before. Only when the Task's newest record is that skip.
+   */
+  const unresetBelow = (task: Stored, now: number) => {
+    const log = logs.get(task.id) ?? [];
+    const skip = log[log.length - 1];
+    if (!skip || skip.snapshot.skipped !== true) return;
+    for (const t of below(task.id)) {
+      if (t.state !== 'open') continue;
+      const recs = logs.get(t.id) ?? [];
+      const prior = recs[recs.length - 2];
+      const last = recs[recs.length - 1];
+      if (!prior || !last || last.op !== 'tick') continue;
+      if (last.snapshot.updated_at !== skip.snapshot.updated_at) continue;
+      const state = prior.snapshot.state;
+      if (state !== 'done' && state !== 'wont') continue;
+      t.state = state;
+      t.closed_at = (prior.snapshot.closed_at as number | null) ?? null;
+      t.updated_at = now;
+      record(t, 'tick');
+    }
+  };
+  /** Mirrors `reopen_in` plus the Sub-task rules: ancestors come back with a Sub-task; `cascade` brings back what closed with it. */
+  const reopenPlain = (task: Stored, cascade: boolean): Task => {
+    const closedAt = task.closed_at;
+    const now = Date.now();
+    task.state = 'open';
+    task.closed_at = null;
+    task.updated_at = now;
+    record(task, 'tick');
+    for (const ancestor of above(task)) {
+      if (ancestor.state === 'open') continue;
+      ancestor.state = 'open';
+      ancestor.closed_at = null;
+      ancestor.updated_at = now;
+      record(ancestor, 'tick');
+    }
+    if (cascade && closedAt !== null) {
+      for (const t of below(task.id)) {
+        if (t.state === 'open' || t.closed_at !== closedAt) continue;
+        t.state = 'open';
+        t.closed_at = null;
+        t.updated_at = now;
+        record(t, 'tick');
+      }
+    }
+    return copy(wire(task));
   };
   /** Skip to the next date: a `tick` marked skipped (Won't do on a repeating Task does the same). */
   const skip = (id: string, local: LocalNow): Task => {
@@ -438,6 +628,7 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
     task.due_date = next;
     task.updated_at = Date.now();
     record(task, 'tick', { skipped: true });
+    resetBelow(task, task.updated_at);
     return copy(wire(task));
   };
   const wireList = (l: StoredList): TodoList => {
@@ -546,6 +737,8 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
             state: t.state,
             closed_at: t.closed_at,
             sort_key: t.sort_key,
+            parent_id: t.parent_id,
+            collapsed: t.collapsed,
             created_at: t.created_at,
             deleted_at: gone(t),
           },
@@ -632,6 +825,12 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
           repeat_of: null,
           understood: null,
           comment_count: 0,
+          parent_id: null,
+          collapsed: false,
+          depth: 0,
+          child_done: 0,
+          child_total: 0,
+          parent_title: null,
           updated_at: now,
         } as unknown as Stored;
         all.push(fresh);
@@ -692,19 +891,21 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
           checkClock(local);
           const p = view();
           const cmp = compareTasks(p.inbox_sort);
+          const shown = openIn(null);
           const groups = groupTasks(
-            openIn(null).map(wire),
+            [...shown, ...closedUnder(shown)].map(wire),
             p.group_inbox,
             { lists: liveLists().map(wireList), today: local.today },
             cmp,
           );
-          const inLists = live()
-            .filter((t) => t.state === 'open' && t.list_id !== null && t.due_date === null)
-            .map(wire)
-            .sort(cmp);
+          const undated = live().filter(
+            (t) => t.state === 'open' && t.list_id !== null && t.due_date === null,
+          );
+          const inLists = [...undated, ...closedUnder(undated)].map(wire).sort(cmp);
           if (inLists.length > 0) {
             groups.push({ key: { kind: 'no_date_in_list' }, adopt: [], tasks: inLists });
           }
+          nestGroups(groups);
           const inbox: InboxView = { group_by: p.group_inbox, sort: p.inbox_sort, groups };
           return copy(inbox);
         }
@@ -735,7 +936,9 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
           } else if (details?.repeat) {
             throw fail('validation', 'A Repeat needs a date');
           }
-          if (listId !== null && !findList(listId)) throw listMissing();
+          const parent = details?.parent_id ? find(details.parent_id) : undefined;
+          if (details?.parent_id && !parent) throw missing();
+          if (!parent && listId !== null && !findList(listId)) throw listMissing();
           const now = Date.now();
           const last = all.reduce<string | null>(
             (max, t) => (max === null || t.sort_key > max ? t.sort_key : max),
@@ -743,7 +946,8 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
           );
           const task: Task = {
             id: crypto.randomUUID(),
-            list_id: listId,
+            // A Sub-task takes its parent's List, whatever List was named.
+            list_id: parent ? parent.list_id : listId,
             title,
             notes,
             due_date: null,
@@ -761,7 +965,7 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
             created_at: now,
             updated_at: now,
             comment_count: 0,
-            parent_id: null,
+            parent_id: parent?.id ?? null,
             collapsed: false,
             depth: 0,
             child_done: 0,
@@ -785,6 +989,8 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
             const next = nextDue(rule, due, local.today);
             if (next === null) throw fail('validation', 'That repeat runs past the year 9999');
             const now = Date.now();
+            // The parent's tick is the decision for its Sub-tasks: all close, then roll.
+            const cascaded = closeBelow(task, 'done', now);
             const occurrence: Stored = {
               ...task,
               id: occurrenceId(task.id, due),
@@ -807,17 +1013,20 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
             task.due_date = next;
             task.updated_at = now;
             record(task, 'tick');
+            rollBelow(task, occurrence, due, now);
             const done: Completion = {
               task: wire(task),
               occurrence: wire(occurrence),
-              cascaded: 0,
+              cascaded,
             };
             return copy(done);
           }
+          const now = Date.now();
           task.state = 'done';
-          task.closed_at = task.updated_at = Date.now();
+          task.closed_at = task.updated_at = now;
           record(task, 'tick');
-          const done: Completion = { task: wire(task), occurrence: null, cascaded: 0 };
+          const cascaded = closeBelow(task, 'done', now);
+          const done: Completion = { task: wire(task), occurrence: null, cascaded };
           return copy(done);
         }
         case 'todo_task_skip':
@@ -884,6 +1093,7 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
                 "This Task has changed since, so the occurrence can't be reopened",
               );
             }
+            unrollBelow(task, Date.now());
             for (const c of comments.filter((c) => c.task_id === task.id)) c.task_id = parent.id;
             if (parent.notes === resetChecklist(task.notes)) parent.notes = task.notes;
             parent.due_date = task.due_date;
@@ -894,10 +1104,81 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
             record(task, 'delete', { deletedAt: Date.now() });
             return copy(wire(parent));
           }
-          task.state = 'open';
-          task.closed_at = null;
-          task.updated_at = Date.now();
-          record(task, 'tick');
+          return reopenPlain(task, false);
+        }
+        case 'todo_task_reopen_cascade': {
+          const task = find(a.id);
+          if (!task) throw missing();
+          if (task.state === 'open') throw fail('validation', 'That Task is already open');
+          // A repeating Task's occurrence is rewound (reopen); only a plain Task takes its Sub-tasks back.
+          if (task.repeat_of !== null) return this.handle('todo_task_reopen', a);
+          return reopenPlain(task, true);
+        }
+        case 'todo_task_tree_counts': {
+          if (!find(a.id)) throw missing();
+          const sub = below(a.id as string);
+          const counts: TreeCounts = {
+            descendants: sub.length,
+            open: sub.filter((t) => t.state === 'open').length,
+          };
+          return copy(counts);
+        }
+        case 'todo_task_children': {
+          if (!find(a.id)) throw missing();
+          return copy(
+            live()
+              .filter((t) => t.parent_id === a.id)
+              .sort(byKey)
+              .map(wire),
+          );
+        }
+        case 'todo_task_set_collapsed': {
+          const task = find(a.id);
+          if (!task) throw missing();
+          if (task.collapsed !== a.collapsed) {
+            task.collapsed = a.collapsed as boolean;
+            task.updated_at = Date.now();
+            record(task, 'update');
+          }
+          return copy(wire(task));
+        }
+        case 'todo_task_reparent': {
+          const task = find(a.id);
+          if (!task) throw missing();
+          const parentId = (a.parentId as string | null | undefined) ?? null;
+          const parent = parentId === null ? null : (find(parentId) ?? null);
+          if (parentId !== null && !parent) throw missing();
+          if (parent && (parent.id === task.id || below(task.id).some((d) => d.id === parent.id))) {
+            throw fail('validation', "A Task can't go under itself or one of its own Sub-tasks");
+          }
+          const around = keysAround(all);
+          const key = placeKey(
+            neighbourKey(a.before, task.id, 'task'),
+            neighbourKey(a.after, task.id, 'task'),
+            around.before,
+            around.following,
+          );
+          let changed = false;
+          if (key !== null && key !== task.sort_key) {
+            task.sort_key = key;
+            changed = true;
+          }
+          const parentChanged = task.parent_id !== (parent?.id ?? null);
+          task.parent_id = parent?.id ?? null;
+          const listChanged = parent !== null && parent.list_id !== task.list_id;
+          if (parent) task.list_id = parent.list_id;
+          if (!(changed || parentChanged || listChanged)) return copy(wire(task));
+          const now = Date.now();
+          task.updated_at = now;
+          record(task, listChanged ? 'move' : 'update');
+          if (listChanged) {
+            for (const d of below(task.id)) {
+              if (d.list_id === task.list_id) continue;
+              d.list_id = task.list_id;
+              d.updated_at = now;
+              record(d, 'move');
+            }
+          }
           return copy(wire(task));
         }
         case 'todo_task_move': {
@@ -906,9 +1187,18 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
           const listId = (a.listId as string | null | undefined) ?? null;
           if (listId !== null && !findList(listId)) throw listMissing();
           if (task.list_id !== listId) {
+            if (hasLiveParent(task)) {
+              throw fail('validation', 'A Sub-task stays in its parent’s List');
+            }
+            const now = Date.now();
             task.list_id = listId;
-            task.updated_at = Date.now();
+            task.updated_at = now;
             record(task, 'move');
+            for (const d of below(task.id)) {
+              d.list_id = listId;
+              d.updated_at = now;
+              record(d, 'move');
+            }
           }
           return copy(wire(task));
         }
@@ -1003,6 +1293,7 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
           changes.forEach((c, i) => {
             const task = find(c.id);
             if (!task) return;
+            unresetBelow(task, Date.now());
             applyWhen(task, c.due_date, c.due_time, rules[i] ?? null, true);
             restored.push(wire(task));
           });
@@ -1159,8 +1450,11 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
           const list = findList(a.id);
           if (!list) throw listMissing();
           const p = view();
+          const shown = openIn(list.id);
+          const under = closedUnder(shown);
+          const underIds = new Set(under.map((t) => t.id));
           const groups = groupTasks(
-            openIn(list.id).map(wire),
+            [...shown, ...under].map(wire),
             list.group_by,
             { lists: [], today: local.today },
             compareTasks(list.task_sort),
@@ -1169,9 +1463,11 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
             // Adding inside a List group keeps the Task in this List.
             adopt: [{ kind: 'list', list_id: list.id } as GroupKey, ...g.adopt],
           }));
+          nestGroups(groups);
           const closed = live()
             .filter(
               (t) =>
+                !underIds.has(t.id) &&
                 t.list_id === list.id &&
                 (t.state === 'done' || t.state === 'wont') &&
                 t.closed_at !== null,
@@ -1212,11 +1508,13 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
           ];
           const result: AllView = {
             group_by: p.group_all,
-            groups: groupTasks(
-              tasks.map(wire),
-              p.group_all,
-              { lists: ordered, today: local.today },
-              compareTasks('manual'),
+            groups: nestGroups(
+              groupTasks(
+                [...tasks, ...closedUnder(tasks)].map(wire),
+                p.group_all,
+                { lists: ordered, today: local.today },
+                compareTasks('manual'),
+              ),
             ).filter((g) => g.tasks.length > 0),
           };
           return copy(result);
@@ -1258,6 +1556,9 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
               priorityChanged = true;
             } else if (k.kind === 'list' && task.list_id !== k.list_id) {
               if (missingList(k.list_id)) throw listMissing();
+              if (hasLiveParent(task)) {
+                throw fail('validation', 'A Sub-task stays in its parent’s List');
+              }
               task.list_id = k.list_id;
               listChanged = true;
             }
@@ -1269,6 +1570,13 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
           if (keyChanged || whenChanged || priorityChanged || listChanged) {
             task.updated_at = Date.now();
             record(task, listChanged ? 'move' : 'update');
+          }
+          if (listChanged) {
+            for (const d of below(task.id)) {
+              d.list_id = task.list_id;
+              d.updated_at = task.updated_at;
+              record(d, 'move');
+            }
           }
           return copy(wire(task));
         }
@@ -1462,28 +1770,45 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
           if (!task) throw missing();
           if (task.state !== 'open') throw fail('validation', 'That Task is already closed');
           if (ruleOf(task)) return skip(task.id, a.local as LocalNow);
+          const now = Date.now();
           task.state = 'wont';
-          task.closed_at = task.updated_at = Date.now();
+          task.closed_at = task.updated_at = now;
           record(task, 'tick');
+          closeBelow(task, 'wont', now);
           return copy(wire(task));
         }
         case 'todo_task_delete': {
           const task = find(a.id);
           if (!task) throw missing();
           const now = Date.now();
-          task.deleted = true;
-          task.updated_at = now;
-          record(task, 'delete', { deletedAt: now });
+          // The whole tree goes with it, all stamped alike: Undo brings back exactly these.
+          for (const t of [task, ...below(task.id)]) {
+            t.deleted = true;
+            t.deleted_at = now;
+            t.updated_at = now;
+            record(t, 'delete', { deletedAt: now });
+          }
           return null;
         }
         case 'todo_task_restore': {
           const task = all.find((t) => t.id === a.id);
           if (!task) throw missing();
           if (!task.deleted) throw fail('validation', "That Task isn't deleted");
+          const stamp = task.deleted_at;
           task.deleted = false;
           task.updated_at = Date.now();
           if (task.list_id !== null && !findList(task.list_id)) task.list_id = null;
           record(task, 'restore');
+          // The Sub-tasks deleted with it (the same stamp) come back in its List.
+          if (stamp !== undefined) {
+            for (const d of below(task.id, all)) {
+              if (!d.deleted || d.deleted_at !== stamp) continue;
+              d.deleted = false;
+              d.list_id = task.list_id;
+              d.updated_at = task.updated_at;
+              record(d, 'restore');
+            }
+          }
           return copy(wire(task));
         }
         case 'activity_item': {

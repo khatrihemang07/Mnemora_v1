@@ -51,7 +51,7 @@ Three layers, all in `src/lib/theme/tokens.css` and `src/app.css`:
    - Hero (S1): `--hero-from`, `--hero-via`, `--hero-to`, `--hero-ink`, `--hero-ink-muted` (darkened so white text passes AA)
    - Shape and depth: `--r1`/`--r2`/`--r3` (8/12/16), `--card-border`, `--elev-card`, `--elev-pop`, `--scroll-thumb`, `--scrim`
    - Type: `--f-ui`, `--f-display`, `--f-mono`, `--display-weight`, `--display-track`. Sizes use Tailwind's scale (`text-xs` 12px, `text-sm` 14px, `text-base` 16px, `text-lg` 18px, `text-xl` 20px, `text-2xl` 24px) plus three added steps: `text-2xs` (11px, tab labels and badges), `text-md` (17px, the phone Task sheet's row labels, notes and Comments row) and `text-lead` (22px, the phone Quick add card's title). Phone Task sheet roles, measured from the reference screenshots (CSS px = shot px ÷ 2.75): task title `text-xl` in `font-content`; sheet headings `text-2xl`; row labels, notes and compact-bar controls `text-md`; chips and comment text `text-base`; times, counts and "Show more" `text-sm`. No arbitrary `text-[...]` sizes
-   - Layout and density: `--row`, `--pad`, `--gap`, `--fs`, `--titlebar-h`, `--page-top`, `--page-width`
+   - Layout and density: `--row`, `--pad`, `--gap`, `--fs`, `--titlebar-h`, `--page-top`, `--page-width`, `--indent-step`
    - Motion: `--dur`, `--dur-exit`, `--dur-fade`, `--ease`
 3. **Component**: Tailwind utilities generated from the semantic layer in `app.css` (`bg-surface`, `text-muted`, `border-line`, `rounded-md`, `shadow-card`, `font-display`, `ease-out`, `text-hero-ink`). Tailwind's default palette and scales are removed, so a raw colour utility does not exist.
 

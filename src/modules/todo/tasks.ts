@@ -42,8 +42,30 @@ export const addedToMessage = (where: string): string => `Added to “${where}�
 /** The Undo toast after Won't do: names the Task. */
 export const wontMessage = (title: string): string => `Won’t do ${quotedTitle(title)}`;
 
-/** The Undo toast after deleting a Task. */
-export const deletedMessage = (title: string): string => `Deleted ${quotedTitle(title)}`;
+/** "1 sub-task", "4 sub-tasks". */
+export const subtaskCount = (n: number): string => `${n} sub-task${n === 1 ? '' : 's'}`;
+
+/**
+ * The Undo toast after a tick or Won't do that took Sub-tasks along: `Completed “Trip” and 3
+ * sub-tasks`. Undo reopens the Task and those it took.
+ */
+export const cascadeMessage = (verb: 'Completed' | 'Won’t do', title: string, n: number): string =>
+  `${verb} ${quotedTitle(title)} and ${subtaskCount(n)}`;
+
+/**
+ * The toast after unticking a Sub-task whose parents were closed: they are reopened with it.
+ * `titles` are the closed ancestors, nearest first: `Reopened “Trip” too`.
+ */
+export function reopenedTooMessage(titles: readonly string[]): string {
+  const [nearest] = titles;
+  if (nearest === undefined) return '';
+  const more = titles.length - 1;
+  return `Reopened ${quotedTitle(nearest)}${more > 0 ? ` and ${more} more` : ''} too`;
+}
+
+/** The Undo toast after deleting a Task, and its Sub-tasks when it had any. */
+export const deletedMessage = (title: string, subtasks = 0): string =>
+  `Deleted ${quotedTitle(title)}${subtasks > 0 ? ` and ${subtaskCount(subtasks)}` : ''}`;
 
 /** The Undo toast after a Priority change, e.g. `“Pay rent” → P1`. */
 export const priorityMessage = (title: string, priority: number): string =>
