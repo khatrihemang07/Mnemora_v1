@@ -1,16 +1,11 @@
 import { tick } from 'svelte';
 import type { Attachment } from 'svelte/attachments';
-import { cssTimeMs } from './css-time';
+import { CLICK_GUARD_MS } from './click-guard';
 import { lightTick } from './haptic';
 import { type BlockOptions, claimGesture, GESTURE_CLAIMED, pagerBlocked } from './pager-guard';
+import { createSlideTrack, SETTLE_DURS, slideMs } from './slide-track';
 import { createPagerGesture, type PagerGesture } from './swipe';
-import { prefersReducedMotion } from './ui/reduced-motion';
 import { viewport } from './viewport.svelte';
-
-/** A click this soon after a sideways drag is its tail and must not activate anything. */
-const CLICK_GUARD_MS = 350;
-/** The settle takes this many `--dur` (zero under Reduce motion), as the Module pager's. */
-const SETTLE_DURS = 2;
 
 /** Where the page stands while a drag or its settle runs, for a bar whose lit pill moves with it. */
 export interface SwipeProgress {
@@ -72,20 +67,14 @@ export function swipeSurface(o: SwipeSurfaceOptions): Attachment<HTMLElement> {
     let pointer = -1;
     let locked = false;
     let busy = false;
-    let offset = 0;
-    let raf = 0;
     let clickGuardUntil = 0;
-    let anim: Animation | null = null;
     let claiming = false;
-    let active = false;
-    let clipped: { el: HTMLElement; value: string } | null = null;
     /** A finger that went down during a settle: its gesture starts when the settle has ended. */
     let pending: { id: number; points: { x: number; y: number; t: number }[] } | null = null;
 
     const track = () => o.track() ?? null;
+    const slider = createSlideTrack('x', track);
     const isEnabled = () => (o.enabled ? o.enabled() : viewport.isPhone);
-    const css = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name);
-    const settleMs = () => (prefersReducedMotion() ? 0 : cssTimeMs(css('--dur')) * SETTLE_DURS);
     const sideOf = (x: number): -1 | 0 | 1 => (x < 0 ? 1 : x > 0 ? -1 : 0);
 
     function report(x: number, size: number, settling: boolean) {
@@ -93,26 +82,12 @@ export function swipeSurface(o: SwipeSurfaceOptions): Attachment<HTMLElement> {
     }
 
     function paint(x: number, size: number) {
-      offset = x;
-      if (raf) return;
-      raf = requestAnimationFrame(() => {
-        raf = 0;
-        const t = track();
-        if (t) t.style.transform = `translate3d(${offset}px,0,0)`;
-        report(offset, size, false);
-      });
+      slider.paint(x, () => report(slider.offset, size, false));
     }
 
     /** The drag is ours: the page may now move, clipped inside its parent. */
-    function activate(t: HTMLElement) {
-      if (active) return;
-      active = true;
-      const parent = t.parentElement;
-      if (parent && !clipped) {
-        clipped = { el: parent, value: parent.style.overflowX };
-        parent.style.overflowX = 'clip';
-      }
-      t.style.willChange = 'transform';
+    function activate() {
+      if (!slider.activate()) return;
       // The Module pager started on the same touch: it lets go of it.
       claiming = true;
       claimGesture(node);
@@ -121,47 +96,14 @@ export function swipeSurface(o: SwipeSurfaceOptions): Attachment<HTMLElement> {
 
     /** Back to idle: the page alone, no transform, no neighbours. */
     function rest() {
-      cancelAnimationFrame(raf);
-      raf = 0;
-      const t = track();
-      if (t) {
-        t.style.transform = '';
-        t.style.willChange = '';
-      }
-      if (clipped) {
-        clipped.el.style.overflowX = clipped.value;
-        clipped = null;
-      }
-      offset = 0;
-      active = false;
+      slider.clear();
       o.onrest?.();
       o.onprogress?.(null);
     }
 
     /** Slides the track to `x` (the settle), then leaves it there. */
-    async function slideTo(t: HTMLElement, x: number) {
-      cancelAnimationFrame(raf);
-      raf = 0;
-      const ms = settleMs();
-      if (ms > 0 && x !== offset) {
-        const a = t.animate(
-          [{ transform: `translate3d(${offset}px,0,0)` }, { transform: `translate3d(${x}px,0,0)` }],
-          { duration: ms, easing: css('--ease').trim() || 'ease-out', fill: 'forwards' },
-        );
-        anim = a;
-        try {
-          await a.finished;
-        } catch {
-          // cancelled: fall through to the end state
-        }
-        // The end state goes in before the animation leaves, so no frame shows the page elsewhere.
-        t.style.transform = `translate3d(${x}px,0,0)`;
-        a.cancel();
-        if (anim === a) anim = null;
-      } else {
-        t.style.transform = `translate3d(${x}px,0,0)`;
-      }
-      offset = x;
+    function slideTo(t: HTMLElement, x: number) {
+      return slider.slide(t, slider.offset, x, slideMs(SETTLE_DURS));
     }
 
     async function settle(step: -1 | 0 | 1) {
@@ -172,6 +114,7 @@ export function swipeSurface(o: SwipeSurfaceOptions): Attachment<HTMLElement> {
         const size = t.clientWidth || 1;
         const n = o.neighbours();
         const follows = step === 1 ? n.next : step === -1 ? n.prev : false;
+        if (slider.gone) return;
         if (step !== 0) lightTick();
         if (!follows) {
           // Back to rest; a step with no page to slide in (a sheet) is taken at once.
@@ -183,16 +126,21 @@ export function swipeSurface(o: SwipeSurfaceOptions): Attachment<HTMLElement> {
         if (step === 0) return;
         report(-step * size, size, true);
         await slideTo(t, -step * size);
+        if (slider.gone) return;
         const taken = await o.onstep(step);
         await tick();
+        if (slider.gone) return;
         if (taken === false) {
           report(0, size, true);
           await slideTo(t, 0);
         }
       } finally {
-        rest();
-        busy = false;
-        resume();
+        // Unmounted meanwhile: the teardown has already put everything back.
+        if (!slider.gone) {
+          rest();
+          busy = false;
+          resume();
+        }
       }
     }
 
@@ -252,7 +200,7 @@ export function swipeSurface(o: SwipeSurfaceOptions): Attachment<HTMLElement> {
       if (r?.phase !== 'locked') return;
       if (!locked) {
         locked = true;
-        activate(t);
+        activate();
       }
       const side = sideOf(r.offset);
       const n = o.neighbours();
@@ -272,7 +220,7 @@ export function swipeSurface(o: SwipeSurfaceOptions): Attachment<HTMLElement> {
         // gesture starts from there as soon as the move is complete.
         clickGuardUntil = performance.now() + CLICK_GUARD_MS;
         pending = { id: e.pointerId, points: [{ x: e.clientX, y: e.clientY, t: e.timeStamp }] };
-        anim?.finish();
+        slider.finish();
         return;
       }
       begin(e.pointerId, e.clientX, e.clientY, e.timeStamp);
@@ -340,9 +288,8 @@ export function swipeSurface(o: SwipeSurfaceOptions): Attachment<HTMLElement> {
       node.removeEventListener('pointercancel', onpointercancel);
       node.removeEventListener('click', onclick, true);
       node.removeEventListener(GESTURE_CLAIMED, onclaimed);
-      cancelAnimationFrame(raf);
-      anim?.cancel();
-      if (active || offset !== 0) rest();
+      if (slider.active || slider.offset !== 0) rest();
+      slider.destroy();
     };
   };
 }

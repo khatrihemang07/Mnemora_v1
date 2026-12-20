@@ -29,6 +29,8 @@
   const trackpad = wheelPager({
     axis: 'x',
     id: 'sync-tabs',
+    target: (step) => neighbourTab(tab, step) ?? undefined,
+    here: () => tab,
     surface: () => panel,
     neighbours: () => ({ prev: neighbourTab(tab, -1) !== null, next: neighbourTab(tab, 1) !== null }),
     onstep: (step) => {

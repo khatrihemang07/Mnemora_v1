@@ -1,5 +1,6 @@
 import { isTypingTarget } from './bare-key';
 import { walkStep } from './list-focus';
+import { ROW_HOME, shown } from './row-home';
 import { isPlainArrow, isRowMenuKey, pickTabStop, stepStop } from './row-keys';
 import { revealInScroller } from './ui/reveal';
 
@@ -32,8 +33,9 @@ export interface RowStopsOptions {
   };
 }
 
-const HOME = '[data-row-home]';
 const SKIP = '[data-row-skip]';
+/** An open editor: its own typing and caret changes are no business of the row's Tab order. */
+const EDITING = `${SKIP}, [contenteditable], .cm-editor`;
 /** What Tab would stop at inside a row, and what the row's own keys step through. */
 const STOP = 'button, a[href], [role="checkbox"], [role="button"], [data-row-stop]';
 
@@ -45,12 +47,11 @@ const groupHomes = (group: string): HTMLElement[] => [
   ...document.querySelectorAll<HTMLElement>(`[data-row-group="${CSS.escape(group)}"]`),
 ];
 
-const shown = (el: HTMLElement): boolean =>
-  el.getClientRects().length > 0 && !(el as HTMLButtonElement).disabled && !el.closest('[inert]');
-
 /** Gives the Tab stop to one row of the group and takes it from the rest. */
 function syncGroup(group: string): void {
   waiting.delete(group);
+  const remembered = lastFocused.get(group);
+  if (remembered && !remembered.isConnected) lastFocused.delete(group);
   const homes = groupHomes(group).filter((h) => h.dataset.rowTab !== 'off');
   const stop = pickTabStop(homes, lastFocused.get(group) ?? null, (h) => h.isConnected);
   for (const home of homes) home.tabIndex = home === stop ? 0 : -1;
@@ -65,7 +66,7 @@ function scheduleSync(group: string): void {
 
 export const rowStops = (options: RowStopsOptions) => (row: HTMLElement) => {
   const tab = options.tab !== false;
-  const home = (): HTMLElement => row.querySelector<HTMLElement>(HOME) ?? row;
+  const home = (): HTMLElement => row.querySelector<HTMLElement>(ROW_HOME) ?? row;
   const first = home();
   first.dataset.rowGroup = options.group;
   if (!tab) {
@@ -141,7 +142,13 @@ export const rowStops = (options: RowStopsOptions) => (row: HTMLElement) => {
   };
 
   demote();
-  const observer = new MutationObserver(demote);
+  const observer = new MutationObserver((records) => {
+    // Typing in an editor inside the row changes its DOM all the time and adds no stops.
+    const target = (r: MutationRecord) =>
+      r.target instanceof Element ? r.target : r.target.parentElement;
+    if (records.every((r) => target(r)?.closest(EDITING))) return;
+    demote();
+  });
   observer.observe(row, { childList: true, subtree: true });
   row.addEventListener('keydown', onkeydown);
   row.addEventListener('focusin', onfocusin);
@@ -152,6 +159,7 @@ export const rowStops = (options: RowStopsOptions) => (row: HTMLElement) => {
     row.removeEventListener('keydown', onkeydown);
     row.removeEventListener('focusin', onfocusin);
     delete first.dataset.rowGroup;
+    if (lastFocused.get(options.group) === first) lastFocused.delete(options.group);
     scheduleSync(options.group);
   };
 };

@@ -13,6 +13,7 @@
 -->
 <script lang="ts">
   import { tick } from 'svelte';
+  import { CLICK_GUARD_MS } from '../../lib/click-guard';
   import CalendarClock from '~icons/lucide/calendar-clock';
   import Check from '~icons/lucide/check';
   import CircleSlash from '~icons/lucide/circle-slash';
@@ -188,7 +189,7 @@
   let settleTimer: ReturnType<typeof setTimeout> | undefined;
   const settle = () => {
     clearTimeout(settleTimer);
-    settleTimer = setTimeout(forgetGesture, 400);
+    settleTimer = setTimeout(forgetGesture, CLICK_GUARD_MS);
   };
 
   /** Where the pointer went down, and whether it has just lifted from a drag (its click is then not a tap). */
@@ -200,7 +201,7 @@
     if (!downAt || !movedBeyondSlop(downAt, { x: e.clientX, y: e.clientY })) return;
     dragEnded = true;
     clearTimeout(dragTimer);
-    dragTimer = setTimeout(() => (dragEnded = false), 400); // the click follows at once or not at all
+    dragTimer = setTimeout(() => (dragEnded = false), CLICK_GUARD_MS); // the click follows at once or not at all
   }
 
   function down(e: PointerEvent) {

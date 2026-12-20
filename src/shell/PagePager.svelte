@@ -17,6 +17,7 @@
   import type { RoutePath } from '../lib/router';
   import { loadPage } from '../lib/router/page-cache';
   import { splitPath } from '../lib/router/path';
+  import { CLICK_GUARD_MS } from '../lib/click-guard';
   import { cssTimeMs } from '../lib/css-time';
   import { GESTURE_CLAIMED, pagerBlocked } from '../lib/pager-guard';
   import { readCore } from '../lib/settings/core';
@@ -36,8 +37,6 @@
   }
   let { scroll, bar }: Props = $props();
 
-  /** A click this soon after a sideways drag is its tail and must not activate anything. */
-  const CLICK_GUARD_MS = 350;
   /** The settle takes this many `--dur` (zero under Reduce motion). */
   const SETTLE_DURS = 2;
 

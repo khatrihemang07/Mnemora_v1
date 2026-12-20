@@ -3,8 +3,8 @@
   Wires the app-wide effects (appearance, sidebar persistence, shortcuts) from small modules.
 -->
 <script lang="ts">
-  import { onMount, tick, untrack } from 'svelte';
-  import { strandedInChrome } from '../lib/list-focus';
+  import { onMount, untrack } from 'svelte';
+  import { releaseChromeFocus } from '../lib/focus-after-render';
   import { createQuery } from '@tanstack/svelte-query';
   import PanelLeft from '~icons/lucide/panel-left';
   import Search from '~icons/lucide/search';
@@ -97,18 +97,6 @@
     },
     blocked: () => modalOpen(),
   });
-  /**
-   * After a ⌥ jump or walk, focus left on the sidebar link (or on an element the old page took with
-   * it) moves to the page, so ↑ and ↓ can enter its list. Focus already inside the page stays.
-   */
-  async function releaseChromeFocus() {
-    await tick();
-    await new Promise<void>((done) => requestAnimationFrame(() => done()));
-    const active = document.activeElement;
-    if (active instanceof HTMLElement && strandedInChrome(active, document.body, document.querySelector('main'))) {
-      active.blur();
-    }
-  }
   const scrollStore = {
     get: (id: string, key: string) => moduleMemory.scrollFor(id, key),
     set: (id: string, key: string, top: number) => moduleMemory.saveScroll(id, key, top),

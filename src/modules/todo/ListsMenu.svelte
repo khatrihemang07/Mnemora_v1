@@ -12,6 +12,7 @@
   import { tick } from 'svelte';
   import ChevronDown from '~icons/lucide/chevron-down';
   import ListPlus from '~icons/lucide/list-plus';
+  import { focusAfterRender } from '../../lib/focus-after-render';
   import { lightTick } from '../../lib/haptic';
   import { LongPress } from '../../lib/long-press';
   import { rovingIndex } from '../../lib/roving';
@@ -114,8 +115,7 @@
     );
     if (!to) return;
     await placeList(id, to.before, to.after);
-    await tick();
-    requestAnimationFrame(() => rows[id]?.focus({ preventScroll: true }));
+    await focusAfterRender(() => rows[id]?.focus({ preventScroll: true }));
   }
 
   // Arrow keys walk the menu's own buttons (the sort ⋯, each List, + New list); they never reach the page.

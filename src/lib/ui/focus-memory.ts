@@ -1,3 +1,5 @@
+import { homeOf, shown } from '../row-home';
+
 /**
  * Where a Dialog hands focus back to when it closes. Opened from a menu item, the Dialog finds
  * focus already gone (the menu is closing), so it asks here for the last element the keyboard was
@@ -15,7 +17,6 @@ export function firstLive<T>(
 
 /** Popups whose focus is never where a Dialog should return to. */
 const POPUP = '[role="menu"], [role="listbox"], [data-popover-content]';
-const HOME = '[data-row-home]';
 
 let last: HTMLElement | null = null;
 let tracking = false;
@@ -33,16 +34,6 @@ export function trackFocusMemory(): void {
     { capture: true, passive: true },
   );
 }
-
-/** A sibling row's focus target: its home element when it has one, else itself. */
-const homeOf = (el: Element | null): HTMLElement | null =>
-  el instanceof HTMLElement
-    ? el.matches(HOME)
-      ? el
-      : (el.querySelector<HTMLElement>(HOME) ?? el)
-    : null;
-
-const shown = (el: HTMLElement): boolean => el.isConnected && !el.closest('[inert]');
 
 /** What a Dialog opening now would return to: the remembered element and, behind it, its row's neighbours. */
 export function rememberOpener(): () => HTMLElement | null {
