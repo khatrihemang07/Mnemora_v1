@@ -1346,7 +1346,11 @@ fn ticking_a_task_completes_it() {
     let bridge = phone.bridge();
 
     let reply = tick(&bridge, &task.id, None);
-    assert_eq!(reply["ok"], json!({ "kind": "completed" }), "{reply}");
+    assert_eq!(
+        reply["ok"],
+        json!({ "kind": "completed", "cascaded": 0 }),
+        "{reply}"
+    );
     assert_eq!(titles_today(&bridge), ["Other"]);
     let done = mnemora_todo::task(&conn, &task.id).unwrap();
     assert_eq!(done.state, mnemora_todo::TaskState::Done);
@@ -1359,7 +1363,11 @@ fn ticking_a_repeating_task_moves_it_to_its_next_date() {
     let bridge = phone.bridge();
 
     let reply = tick(&bridge, &task.id, None);
-    assert_eq!(reply["ok"], json!({ "kind": "completed" }), "{reply}");
+    assert_eq!(
+        reply["ok"],
+        json!({ "kind": "completed", "cascaded": 0 }),
+        "{reply}"
+    );
     let moved = mnemora_todo::task(&conn, &task.id).unwrap();
     assert_eq!(moved.due_date.as_deref(), Some("2026-10-22"));
     assert_eq!(moved.state, mnemora_todo::TaskState::Open);

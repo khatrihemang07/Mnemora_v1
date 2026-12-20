@@ -15,13 +15,14 @@ use crate::list_repo;
 use crate::markdown::{Block, Inline, parse_blocks, parse_inline};
 use crate::recurrence::Rule;
 use crate::repeat::rule_of;
-use crate::sheet_text::Clock;
+use crate::sheet_text::{Clock, subtask_count};
+use crate::subtask::{children, tree_counts};
 use crate::task::{Task, TaskState};
 use crate::task_service::task;
 use crate::when::LocalNow;
 use crate::when_sheet::Pick;
 use crate::widget::Tone;
-use crate::widget_text::{TimeFormat, day_text, format_hm, plain_title, when_look};
+use crate::widget_text::{TimeFormat, day_text, format_hm, plain_title, quoted_title, when_look};
 use crate::{MODULE_ID, TodoModule};
 
 /// The most History lines the app asks for.
@@ -164,6 +165,61 @@ pub struct SheetComments {
     pub list: Vec<SheetComment>,
 }
 
+/// The Task a Sub-task hangs below: the `List › Parent ›` header's second crumb.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct SheetParent {
+    /// Its id: tapping the crumb opens its sheet.
+    pub id: String,
+    /// Its title without Markdown marks.
+    pub title: String,
+}
+
+/// A Sub-task's date on its row: shown for an open Sub-task with a date.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct SheetSubtaskDate {
+    /// `Today`, `Friday`, `18 Dec`.
+    pub label: String,
+    /// `today`, `tomorrow`, `week`, `far` or `overdue`.
+    pub tone: &'static str,
+}
+
+/// One Sub-task row: a checkbox, the title and its date.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct SheetSubtask {
+    /// Its id: a tap on the title opens its own sheet, the checkbox ticks it.
+    pub id: String,
+    /// Without its Markdown marks.
+    pub plain: String,
+    /// As drawn.
+    pub spans: Vec<Inline>,
+    /// Its checkbox, toned as a list row's.
+    pub checkbox: SheetCheckbox,
+    /// `open`, `done` or `wont`.
+    pub state: TaskState,
+    /// Its date, when it is open and has one.
+    pub date: Option<SheetSubtaskDate>,
+}
+
+/// The "Sub-tasks n/m" section: the direct Sub-tasks in order, closed ones too.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct SheetSubtasks {
+    /// How many are closed.
+    pub done: usize,
+    /// How many there are. With none the section is a single "Add sub-task" row.
+    pub total: usize,
+    /// The rows.
+    pub rows: Vec<SheetSubtask>,
+}
+
+/// The question before deleting a Task that has Sub-tasks: they go with it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct SheetConfirm {
+    /// `Delete “Trip” and 4 sub-tasks?`
+    pub title: String,
+    /// What it says under the title.
+    pub message: &'static str,
+}
+
 /// What the ⋯ menu shows.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 // Each flag is a row of the menu.
@@ -183,6 +239,10 @@ pub struct SheetMenu {
     pub link: String,
     /// What it says then.
     pub link_copied: &'static str,
+    /// "Move to…" shows: a Sub-task stays in its parent's List.
+    pub can_move: bool,
+    /// Delete asks first, naming the Sub-tasks that go with it; none for a Task without any.
+    pub delete_confirm: Option<SheetConfirm>,
 }
 
 /// One line of History, newest first.
@@ -219,6 +279,10 @@ pub struct Sheet {
     pub chips: SheetChips,
     /// Its notes.
     pub notes: SheetNotes,
+    /// The Task it is a Sub-task of, for the `List › Parent ›` header.
+    pub parent: Option<SheetParent>,
+    /// Its Sub-tasks.
+    pub subtasks: SheetSubtasks,
     /// Its Comments.
     pub comments: SheetComments,
     /// Its ⋯ menu.
@@ -254,22 +318,25 @@ fn checkbox(task: &Task, today: &str) -> SheetCheckbox {
     }
 }
 
+/// A date's words and tone, as the sheet and its Sub-task rows draw it.
+fn date_look(date: &str, today: &str, open: bool) -> (String, &'static str) {
+    let (label, tone) = when_look(date, today);
+    let tone = match tone {
+        Tone::Today => "today",
+        Tone::Tomorrow => "tomorrow",
+        Tone::Week => "week",
+        // Only an open Task is Overdue; a closed one's old date is just a date.
+        Tone::Overdue if open => "overdue",
+        Tone::Overdue | Tone::Normal => "far",
+    };
+    (label, tone)
+}
+
 fn when(task: &Task, rule: Option<Rule>, today: &str, format: TimeFormat) -> SheetWhen {
     let open = task.state == TaskState::Open;
     let (label, tone) = match task.due_date.as_deref() {
         None => ("Date".to_owned(), "none"),
-        Some(date) => {
-            let (label, tone) = when_look(date, today);
-            let tone = match tone {
-                Tone::Today => "today",
-                Tone::Tomorrow => "tomorrow",
-                Tone::Week => "week",
-                // Only an open Task is Overdue; a closed one's old date is just a date.
-                Tone::Overdue if open => "overdue",
-                Tone::Overdue | Tone::Normal => "far",
-            };
-            (label, tone)
-        }
+        Some(date) => date_look(date, today, open),
     };
     SheetWhen {
         label,
@@ -380,6 +447,42 @@ fn list_of(conn: &Connection, task: &Task) -> AppResult<SheetList> {
     })
 }
 
+/// The Task's parent for the header: only a live one (a deleted or missing parent is no parent).
+fn parent_of(task: &Task) -> Option<SheetParent> {
+    let id = task.parent_id.clone()?;
+    let title = plain_title(task.parent_title.as_deref()?);
+    Some(SheetParent { id, title })
+}
+
+/// The Sub-tasks section: direct children in order, each with its checkbox and date.
+fn subtasks(conn: &Connection, id: &str, today: &str) -> AppResult<SheetSubtasks> {
+    let rows: Vec<SheetSubtask> = children(conn, id)?
+        .into_iter()
+        .map(|child| {
+            let open = child.state == TaskState::Open;
+            let date = child
+                .due_date
+                .as_deref()
+                .filter(|_| open)
+                .map(|d| date_look(d, today, open))
+                .map(|(label, tone)| SheetSubtaskDate { label, tone });
+            SheetSubtask {
+                plain: plain_title(&child.title),
+                spans: parse_inline(&child.title),
+                checkbox: checkbox(&child, today),
+                state: child.state,
+                date,
+                id: child.id,
+            }
+        })
+        .collect();
+    Ok(SheetSubtasks {
+        done: rows.iter().filter(|r| r.state != TaskState::Open).count(),
+        total: rows.len(),
+        rows,
+    })
+}
+
 /// The title, as stored, plain and drawn.
 fn title(task: &Task) -> SheetTitle {
     SheetTitle {
@@ -426,6 +529,8 @@ pub fn sheet(conn: &Connection, id: &str, cx: &SheetContext<'_>) -> AppResult<Op
         format!("{what} {}", clock.stamp(at))
     });
     let empty = task.notes.trim().is_empty();
+    let parent = parent_of(&task);
+    let below = tree_counts(conn, id)?.descendants;
     Ok(Some(Sheet {
         state: task.state,
         list: list_of(conn, &task)?,
@@ -442,6 +547,7 @@ pub fn sheet(conn: &Connection, id: &str, cx: &SheetContext<'_>) -> AppResult<Op
             blocks: parse_blocks(&task.notes),
             raw: task.notes.clone(),
         },
+        subtasks: subtasks(conn, id, today)?,
         comments: SheetComments {
             count: written.len(),
             show_all: written.len() > 1,
@@ -457,8 +563,18 @@ pub fn sheet(conn: &Connection, id: &str, cx: &SheetContext<'_>) -> AppResult<Op
             wont_do: open,
             link: format!("mnemora://todo?task={}", task.id),
             link_copied: "Link copied",
+            can_move: parent.is_none(),
+            delete_confirm: (below > 0).then(|| SheetConfirm {
+                title: format!(
+                    "Delete {} and {}?",
+                    quoted_title(&task.title),
+                    subtask_count(below)
+                ),
+                message: "Its sub-tasks are deleted with it. Undo brings them all back.",
+            }),
         },
         history: history(conn, id, cx)?,
+        parent,
         id: task.id,
         app_theme: String::new(),
     }))

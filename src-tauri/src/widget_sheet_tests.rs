@@ -655,3 +655,171 @@ fn the_date_sheet_leaves_the_task_it_is_for_out_of_its_counts() {
     assert_eq!(info(Value::Null), "Wed 21 Oct · 1 task");
     assert_eq!(info(json!(id)), "Wed 21 Oct · No tasks");
 }
+
+// --- Sub-tasks (ADR 0029): the sheet mirrors the app's Sub-tasks section and header -----------
+
+fn sub(s: &mut Sheet, title: &str, parent: &str, date: Option<&str>) -> String {
+    let when = date.map(|d| mnemora_todo::NewWhen {
+        date: Some(d.into()),
+        time: None,
+        local: at(d),
+    });
+    let details = mnemora_todo::NewTaskDetails {
+        parent_id: Some(parent.to_owned()),
+        ..mnemora_todo::NewTaskDetails::default()
+    };
+    mnemora_todo::create_task(&mut s.conn, title, None, when.as_ref(), Some(&details))
+        .unwrap()
+        .id
+}
+
+#[test]
+fn a_parents_sheet_lists_its_sub_tasks_with_counts_dates_and_checkboxes() {
+    let mut s = Sheet::new();
+    let trip = s.task("Trip");
+    let book = sub(&mut s, "Book **flights**", &trip, Some("2026-10-22"));
+    let pack = sub(&mut s, "Pack", &trip, None);
+    sub(&mut s, "Passports", &book, None);
+    s.act(&pack, json!({ "type": "complete" }));
+    let sheet = s.read(&trip);
+    assert_eq!(sheet["parent"], Value::Null);
+    assert_eq!(sheet["menu"]["can_move"], true);
+    let subs = &sheet["subtasks"];
+    assert_eq!(
+        (subs["done"].clone(), subs["total"].clone()),
+        (json!(1), json!(2))
+    );
+    let rows = subs["rows"].as_array().unwrap();
+    assert_eq!(rows[0]["id"], book);
+    assert_eq!(rows[0]["plain"], "Book flights");
+    assert_eq!(
+        rows[0]["date"],
+        json!({ "label": "Tomorrow", "tone": "tomorrow" })
+    );
+    assert_eq!(
+        rows[0]["checkbox"],
+        json!({ "checked": false, "wont": false, "tone": "plain" })
+    );
+    assert_eq!(rows[1]["state"], "done");
+    assert_eq!(rows[1]["checkbox"]["checked"], true);
+    assert_eq!(rows[1]["date"], Value::Null);
+}
+
+#[test]
+fn a_sub_tasks_sheet_names_its_parent_and_cannot_move() {
+    let mut s = Sheet::new();
+    let trip = s.task("**Big** trip");
+    let pack = sub(&mut s, "Pack", &trip, None);
+    let sheet = s.read(&pack);
+    assert_eq!(sheet["parent"], json!({ "id": trip, "title": "Big trip" }));
+    assert_eq!(sheet["menu"]["can_move"], false);
+    assert_eq!(
+        sheet["subtasks"],
+        json!({ "done": 0, "total": 0, "rows": [] })
+    );
+}
+
+#[test]
+fn ticking_a_parent_says_how_many_sub_tasks_it_took_and_undo_reopens_them_all() {
+    let mut s = Sheet::new();
+    let trip = s.task("Trip");
+    let pack = sub(&mut s, "Pack", &trip, None);
+    let deep = sub(&mut s, "Socks", &pack, None);
+    let done = s.act(&trip, json!({ "type": "complete" }));
+    assert_eq!(done["toast"]["message"], "Completed “Trip” and 2 sub-tasks");
+    assert_eq!(s.stored(&deep).state, mnemora_todo::TaskState::Done);
+    let back = s.undo(&trip, &done);
+    assert!(back["toast"].is_null(), "{back}");
+    for id in [&trip, &pack, &deep] {
+        assert_eq!(s.stored(id).state, mnemora_todo::TaskState::Open, "{id}");
+    }
+}
+
+#[test]
+fn a_parent_without_open_sub_tasks_is_ticked_with_the_plain_toast() {
+    let mut s = Sheet::new();
+    let trip = s.task("Trip");
+    let pack = sub(&mut s, "Pack", &trip, None);
+    s.act(&pack, json!({ "type": "complete" }));
+    let done = s.act(&trip, json!({ "type": "complete" }));
+    assert_eq!(done["toast"]["message"], "Completed “Trip”");
+}
+
+#[test]
+fn wont_do_on_a_parent_takes_the_sub_tasks_and_undo_brings_them_back() {
+    let mut s = Sheet::new();
+    let trip = s.task("Trip");
+    let pack = sub(&mut s, "Pack", &trip, None);
+    let wont = s.act(&trip, json!({ "type": "wont_do" }));
+    assert_eq!(wont["toast"]["message"], "Won’t do “Trip” and 1 sub-task");
+    assert_eq!(s.stored(&pack).state, mnemora_todo::TaskState::Wont);
+    s.undo(&trip, &wont);
+    assert_eq!(s.stored(&pack).state, mnemora_todo::TaskState::Open);
+}
+
+#[test]
+fn a_sub_task_row_ticks_and_unticks_through_the_parents_sheet() {
+    let mut s = Sheet::new();
+    let trip = s.task("Trip");
+    let pack = sub(&mut s, "Pack", &trip, None);
+    let ticked = s.act(&trip, json!({ "type": "child_complete", "child_id": pack }));
+    assert_eq!(ticked["toast"]["message"], "Completed “Pack”");
+    assert_eq!(ticked["sheet"]["id"], trip, "the parent's sheet comes back");
+    assert_eq!(ticked["sheet"]["subtasks"]["done"], 1);
+    let again = s.act(&trip, json!({ "type": "child_reopen", "child_id": pack }));
+    assert!(again["toast"].is_null(), "{again}");
+    assert_eq!(again["sheet"]["subtasks"]["done"], 0);
+}
+
+#[test]
+fn a_sub_task_row_of_another_task_is_refused() {
+    let mut s = Sheet::new();
+    let trip = s.task("Trip");
+    let other = s.task("Other");
+    let stray = sub(&mut s, "Stray", &other, None);
+    let reply = s.reply(
+        &trip,
+        json!({ "type": "child_complete", "child_id": stray }),
+    );
+    assert_eq!(reply["err"]["code"], "validation", "{reply}");
+    assert_eq!(s.stored(&stray).state, mnemora_todo::TaskState::Open);
+}
+
+#[test]
+fn unticking_a_sub_task_reopens_its_closed_parents_and_says_so() {
+    let mut s = Sheet::new();
+    let trip = s.task("Trip");
+    let pack = sub(&mut s, "Pack", &trip, None);
+    s.act(&trip, json!({ "type": "complete" }));
+    let reopened = s.act(&pack, json!({ "type": "reopen" }));
+    assert_eq!(reopened["toast"]["message"], "Reopened “Trip” too");
+    assert!(
+        reopened["toast"]["undo"].is_null(),
+        "nothing to undo: {reopened}"
+    );
+    assert_eq!(s.stored(&trip).state, mnemora_todo::TaskState::Open);
+}
+
+#[test]
+fn deleting_a_parent_names_the_count_in_the_confirm_and_the_toast_and_undo_restores_the_tree() {
+    let mut s = Sheet::new();
+    let trip = s.task("Trip");
+    let pack = sub(&mut s, "Pack", &trip, None);
+    sub(&mut s, "Socks", &pack, None);
+    let menu = &s.read(&trip)["menu"];
+    assert_eq!(
+        menu["delete_confirm"],
+        json!({
+            "title": "Delete “Trip” and 2 sub-tasks?",
+            "message": "Its sub-tasks are deleted with it. Undo brings them all back.",
+        })
+    );
+    let alone = s.task("Alone");
+    assert_eq!(s.read(&alone)["menu"]["delete_confirm"], Value::Null);
+    let gone = s.act(&trip, json!({ "type": "delete" }));
+    assert_eq!(gone["toast"]["message"], "Deleted “Trip” and 2 sub-tasks");
+    assert_eq!(gone["close"], true);
+    s.undo(&trip, &gone);
+    assert_eq!(s.read(&trip)["subtasks"]["total"], 1);
+    assert_eq!(s.read(&pack)["subtasks"]["total"], 1);
+}
