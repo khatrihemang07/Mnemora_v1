@@ -15,6 +15,7 @@
   import { lightTick } from '../../lib/haptic';
   import { LongPress } from '../../lib/long-press';
   import { rovingIndex } from '../../lib/roving';
+  import { isRowMenuKey } from '../../lib/row-keys';
   import { DRAG_HOVER_OPEN_MS, setTimer } from '../../lib/timing';
   import Popover from '../../lib/ui/Popover.svelte';
   import DragLayer from './DragLayer.svelte';
@@ -106,6 +107,18 @@
   let panel = $state<HTMLElement | null>(null);
   function onpanelkeydown(e: KeyboardEvent) {
     if (!panel || e.target instanceof HTMLInputElement) return;
+    // ⌥↵ or ⇧F10 on a List opens the same menu a right-click does (Rename, Emoji…, Delete list…).
+    if (isRowMenuKey(e) && e.target instanceof HTMLElement) {
+      const id = e.target.dataset.dropNav?.startsWith('list:') ? e.target.dataset.dropNav.slice(5) : null;
+      const entry = lists.find((l) => l.list.id === id);
+      if (entry) {
+        e.preventDefault();
+        e.stopPropagation();
+        const box = e.target.getBoundingClientRect();
+        editing.openMenu(entry, box.left, box.bottom, e.target);
+        return;
+      }
+    }
     const buttons = [...panel.querySelectorAll<HTMLElement>('button:not([disabled])')];
     const next = rovingIndex(buttons.length, buttons.indexOf(e.target as HTMLElement), e.key);
     if (next === null) return;

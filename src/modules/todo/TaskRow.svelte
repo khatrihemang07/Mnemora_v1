@@ -7,7 +7,8 @@
   long-press on a phone) holds Open, Quick edit (E: the row becomes the capture box), When…, Priority…, Move to list…,
   Won't do (Skip to ‹date› on a repeating Task: it moves on and records no occurrence) and Delete. The
   keys (E, D, T, M, 1 to 4, Space, ⇧Space, ↵, ⌫) act on the focused row only, never on one the
-  pointer merely rests on (see task-keymap.ts). The keyboard selection (taskFocus) gives the
+  pointer merely rests on (see task-keymap.ts); ⌥↵ or ⇧F10 opens the menu. Tab stops once per row
+  (the title); with it focused, Tab steps through the row's buttons. The keyboard selection (taskFocus) gives the
   row it is on the ListRow's active look: the hover tint and the focus outline. In search results `lit` tints the matched words of the title and `snippet` shows the
   note or Comment line that matched, in place of the first line of the notes. A done occurrence shows "↻ occurrence";
   a Won't do Task shows ⊗ and "Won't do" with the time. `hideDate` leaves the date out where the
@@ -44,6 +45,7 @@
   import { nextDue, repeatLabel } from '../../lib/ui/when-repeat';
   import CaptureBox from './CaptureBox.svelte';
   import { claimGesture } from '../../lib/pager-guard';
+  import { rowStops } from '../../lib/row-stops';
   import { todoClock } from './clock.svelte';
   import { smartDay } from './smart-day';
   import { closedTime, isOverdue, nextText, taskRepeat, timePassed, WHEN_TONE_TEXT, whenLook } from './dates';
@@ -250,7 +252,7 @@
   const touchLike = (e: PointerEvent) => e.pointerType === 'touch' || e.pointerType === 'pen';
 
   const hover =
-    'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 phone:hidden -my-0.5';
+    'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 phone:hidden -my-0.5';
 </script>
 
 {#if quickEditOpen}
@@ -269,6 +271,13 @@
   data-task-row={task.id}
   {oncontextmenu}
   {onfocusin}
+  {@attach rowStops({
+    group: 'task',
+    onmenu: () => {
+      const title = row?.querySelector<HTMLElement>('[data-row-home]');
+      if (title) openMenu(title);
+    },
+  })}
   onclickcapture={(e) => {
     if (!touch.swallowsClick) return;
     e.stopPropagation();
@@ -298,6 +307,7 @@
   <div
     class="min-w-0 cursor-pointer pt-px"
     data-bare
+    data-row-home
     role="button"
     tabindex="0"
     aria-label="Open {plainTitle(task.title)}"

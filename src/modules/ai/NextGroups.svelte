@@ -55,7 +55,7 @@
   });
 </script>
 
-<div bind:this={box} class="flex flex-col gap-3">
+<div bind:this={box} data-next-scope class="flex flex-col gap-3">
   {#each groups as group (group.kind)}
     <section aria-label={group.label}>
       <h3 class="mb-0.5 text-2xs font-semibold tracking-[0.08em] text-faint uppercase">{group.label}</h3>

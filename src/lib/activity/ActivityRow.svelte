@@ -3,7 +3,7 @@
   left column, then a small icon in the Module's hue before the item's current title, what changed
   (as it was then) in muted text under it, and the tags under that, muted, only the ones that are
   not the default. On a phone the time sits above the text, small, as the Journal's Entry does. A deleted item's title is struck through and tagged "deleted"; a Conflict
-  row is tinted with a Resolve link. Click or Enter selects it (the page opens that item's History).
+  row is tinted with a Resolve link. Click or Enter selects it (the page opens that item's History); ⌥↵ or ⇧F10 opens its menu. It is one Tab stop, and ↑ ↓ walk between rows (the page does that).
   `nested` is a row inside an expanded burst; `selected` shades the one row whose History is open (the stronger Active shade, so a hovered row never reads as a second selection).
 -->
 <script lang="ts">
@@ -11,6 +11,7 @@
   import type { ActivityRowView } from '../ipc/bindings';
   import { LongPress } from '../long-press';
   import { claimGesture } from '../pager-guard';
+  import { rowStops } from '../row-stops';
   import ListRow from '../ui/ListRow.svelte';
   import Menu, { type MenuAnchor, type MenuItem } from '../ui/Menu.svelte';
   import type { TimeFormat } from '../time/format';
@@ -113,6 +114,7 @@
   role={onselect ? 'button' : undefined}
   tabindex={onselect ? 0 : undefined}
   data-activity-row={row.key}
+  {@attach onselect ? rowStops({ group: 'activity', onmenu: () => rowEl && openMenu(rowEl) }) : undefined}
   data-kind={row.kind}
   data-module={row.item.module}
   aria-pressed={onselect ? selected : undefined}

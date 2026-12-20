@@ -98,8 +98,15 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
     ],
   },
   {
-    title: 'Rows (the focused Task or Entry)',
+    title: 'Lists and rows',
     rows: [
+      { label: 'Leave a text box for the list (the text stays)', keys: 'Esc' },
+      { label: 'Enter the page’s list when nothing is focused', keys: ['↑', '↓'] },
+      { label: 'Step through the focused row’s buttons', keys: ['Tab', '⇧Tab'] },
+      {
+        label: 'Open the focused row’s menu',
+        keys: [isMac ? '⌥↵' : 'Alt+Enter', '⇧F10'],
+      },
       { label: 'Todo: move the focus ring between Tasks', keys: ['↑', '↓'] },
       { label: 'Todo: complete or reopen the Task', keys: 'Space' },
       { label: 'Todo: Won’t do the Task (Skip a repeating one)', keys: '⇧Space' },

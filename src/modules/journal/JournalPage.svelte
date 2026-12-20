@@ -37,6 +37,7 @@
   import NotebookPen from '~icons/lucide/notebook-pen';
   import Search from '~icons/lucide/search';
   import { events, type Hit } from '../../lib/ipc/bindings';
+  import { enteringList } from '../../lib/enter-list';
   import { hasMod, shortcutLabel } from '../../lib/platform';
   import { readCore } from '../../lib/settings/core';
   import { interceptBack, usePageSlot } from '../../lib/router';
@@ -131,6 +132,8 @@
   focus.reveal = revealEntry;
   focus.loadOlder = loadOlderNow;
   focus.toToday = goToToday;
+  focus.pageInView = dateInView;
+  focus.toComposer = () => nav.focusComposer?.();
   provideFocus(focus);
   const search = new JournalSearch();
   let searchView = $state<ReturnType<typeof SearchView> | null>(null);
@@ -581,6 +584,12 @@
     nav.flashEntryFor(entryId);
   }
 
+  /** The Page at the bottom edge of the view (nearest the composer), for the keys that land on its newest Entry. */
+  function dateInView(): string | null {
+    if (!list) return null;
+    return pageAt(feed, list.indexAt(scrolled.top + Math.max(0, scrolled.height - 1)));
+  }
+
   function openCalendar() {
     const at = list ? list.indexAt(scrolled.top + 1) : 0;
     calendarHighlight = pageAt(feed, at) ?? today;
@@ -588,6 +597,12 @@
   }
 
   function onkeydown(e: KeyboardEvent) {
+    // ↑ or ↓ with nothing focused (after ⌥J, say) lands on the newest Entry on the Page in view.
+    if (slot.active && !search.active && enteringList(e)) {
+      e.preventDefault();
+      void focus.fromView();
+      return;
+    }
     if (!hasMod(e) || e.shiftKey) return;
     if (e.code === 'KeyG' || e.key === 'g') {
       e.preventDefault();

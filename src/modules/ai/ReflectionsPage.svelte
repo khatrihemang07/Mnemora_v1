@@ -22,7 +22,9 @@
   import { scrollsSideways } from '../../lib/pager-guard';
   import { isMobileOs } from '../../lib/platform';
   import { createTrackpadSwipe } from '../../lib/trackpad-swipe';
+  import { enteringList } from '../../lib/enter-list';
   import { usePageSlot } from '../../lib/router';
+  import { revealInScroller } from '../../lib/ui/reveal';
   import { clock } from '../../lib/time/clock.svelte';
   import IconButton from '../../lib/ui/IconButton.svelte';
   import type { MenuItem } from '../../lib/ui/Menu.svelte';
@@ -208,6 +210,16 @@
 
   function onkeydown(e: KeyboardEvent) {
     if (!slot.active) return;
+    // ↑ or ↓ with nothing focused lands on the first Next item.
+    if (enteringList(e)) {
+      const first = root?.querySelector<HTMLElement>('[data-row-group="next"]');
+      if (first) {
+        e.preventDefault();
+        first.focus({ preventScroll: true });
+        revealInScroller(first);
+      }
+      return;
+    }
     const key = reflectionKey(e, { target: e.target, overlayOpen: overlayOpenIn(document) });
     if (key === null || isTypingTarget(e.target)) return;
     e.preventDefault();

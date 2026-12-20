@@ -7,6 +7,7 @@ import {
   focusReducer,
   NO_FOCUS,
   newestEntryId,
+  pastEnd,
 } from './focus-nav';
 
 const e = (id: string, date: string): FeedEntryRef => ({ id, date });
@@ -120,5 +121,25 @@ describe('feedEntries', () => {
       e('t2', '2026-10-20'),
       e('f1', '2026-10-21'),
     ]);
+  });
+});
+
+describe('pastEnd', () => {
+  it('is true on the last Entry of the feed, where ↓ goes back to the composer', () => {
+    expect(pastEnd({ id: 'f1', wantsMore: false }, entries)).toBe(true);
+  });
+
+  it('is false on any other Entry, with no focus, or for an Entry that is not loaded', () => {
+    expect(pastEnd({ id: 't2', wantsMore: false }, entries)).toBe(false);
+    expect(pastEnd(NO_FOCUS, entries)).toBe(false);
+    expect(pastEnd({ id: 'gone', wantsMore: false }, entries)).toBe(false);
+  });
+});
+
+describe('the Page in view', () => {
+  it('lands on the newest Entry of that Page, or the one before it when it has none', () => {
+    expect(newestEntryId(entries, '2026-10-20')).toBe('t2');
+    expect(newestEntryId(entries, '2026-10-19')).toBe('y1');
+    expect(newestEntryId(entries, '2026-10-10')).toBe('o1');
   });
 });

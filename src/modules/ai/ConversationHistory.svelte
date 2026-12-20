@@ -8,6 +8,8 @@
   import MessageSquare from '~icons/lucide/message-square';
   import Button from '../../lib/ui/Button.svelte';
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
+  import { walkStep } from '../../lib/list-focus';
+  import { isPlainArrow } from '../../lib/row-keys';
   import Input from '../../lib/ui/Input.svelte';
   import { groupConversations, shortDate, updatedAt } from './history';
   import { historyOptions } from './queries';
@@ -30,9 +32,23 @@
   const sections = $derived(groupConversations(items, new Date()));
 
   onMount(() => searchRef?.focus());
+
+  let box = $state<HTMLElement | null>(null);
+
+  /** ↑ ↓ walk from the search field down through the Conversations and back. */
+  function onkeydown(e: KeyboardEvent) {
+    const dir = isPlainArrow(e);
+    if (!dir || !box || !searchRef) return;
+    const stops = [searchRef, ...box.querySelectorAll<HTMLElement>('[data-conversation]')];
+    const step = walkStep(stops.length, stops.indexOf(e.target as HTMLElement), dir);
+    if (!step || !('to' in step) || !stops.includes(e.target as HTMLElement)) return;
+    e.preventDefault();
+    stops[step.to]?.focus();
+  }
 </script>
 
-<div class="flex min-h-0 flex-col gap-3">
+<!-- svelte-ignore a11y_no_static_element_interactions -- arrow keys walk the field and the buttons inside -->
+<div bind:this={box} class="flex min-h-0 flex-col gap-3" {onkeydown}>
   <Input class="shrink-0" bind:value={query} bind:ref={searchRef} label="Search Conversations" placeholder="Search Conversations…" />
 
   <div class="flex min-h-0 flex-col gap-3 {scroll ? 'overflow-y-auto' : ''}">
@@ -52,6 +68,7 @@
         {#each section.items as conversation (conversation.id)}
           <button
             type="button"
+            data-conversation
             aria-current={conversation.id === currentId ? 'true' : undefined}
             class="flex min-h-9 items-center gap-2.5 rounded-sm px-2 py-1.5 text-left text-sm transition-colors duration-(--dur) ease-out hover:bg-hover"
             onclick={() => onpick(conversation.id)}

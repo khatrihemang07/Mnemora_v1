@@ -26,6 +26,7 @@
   import FailureBanner from './FailureBanner.svelte';
   import FromNextChip from './FromNextChip.svelte';
   import { claimGesture } from '../../lib/pager-guard';
+  import { rowStops } from '../../lib/row-stops';
   import { LONG_PRESS_MS, type Point, pressMovedTooFar } from './long-press';
   import { type LiveRun, runsUnder, unplacedRuns } from './run-state';
   import { splitFromNext } from './next-handled';
@@ -50,10 +51,22 @@
     onretry: (questionId: string) => void;
     /** The pager: the question shown beside `questionId` moves to `position` (from 1). */
     onshow: (questionId: string, position: number) => void;
+    /** ↓ past the last answer: on to the question box. */
+    ontocomposer?: () => void;
   }
 
-  let { entries, answering, failed, handlersFor, conversationId, busy, onedit, onretry, onshow }: Props =
-    $props();
+  let {
+    entries,
+    answering,
+    failed,
+    handlersFor,
+    conversationId,
+    busy,
+    onedit,
+    onretry,
+    onshow,
+    ontocomposer,
+  }: Props = $props();
   /** Each answer's question (id and text): for Save this question and Try again. */
   const questions = $derived(questionOfAnswers(entries));
 
@@ -154,7 +167,7 @@
   {/each}
 {/snippet}
 
-<div bind:this={thread} class="mx-auto flex w-full max-w-(--page-width) flex-col gap-8">
+<div bind:this={thread} data-thread class="mx-auto flex w-full max-w-(--page-width) flex-col gap-8">
   {#each entries as entry, index (entry.id)}
     {#if entry.payload.kind === 'user'}
       {@const liveHere = runsUnder(answering, entry.id).length + runsUnder(failed, entry.id).length}
@@ -231,7 +244,17 @@
         {@render runsView(runsUnder(answering, entry.id), runsUnder(failed, entry.id))}
       </div>
     {:else if entry.payload.kind === 'assistant' && entry.payload.calls.length === 0}
-      <div class="flex flex-col gap-3">
+      <!-- Each answer is a stop for ↑ ↓ (a bare page lands on the latest); Tab keeps reaching its buttons. -->
+      <div
+        role="group"
+        aria-label="Answer"
+        class="flex flex-col gap-3 rounded-md"
+        {@attach rowStops({
+          group: 'answer',
+          tab: false,
+          walk: { scope: '[data-thread]', onedge: (dir) => dir === 'down' && ontocomposer?.() },
+        })}
+      >
         <MarkdownView source={withoutCitations(entry.payload.text)} />
         {#if entry.payload.stop === 'aborted'}
           <p class="text-sm text-muted">Stopped</p>

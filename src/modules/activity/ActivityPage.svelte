@@ -27,6 +27,8 @@
   import { optionsQuery } from '../../lib/activity/queries';
   import { type ItemRef, type ActivityRowView, commands } from '../../lib/ipc/bindings';
   import { unwrap } from '../../lib/ipc/unwrap';
+  import { enteringList } from '../../lib/enter-list';
+  import { isPlainArrow } from '../../lib/row-keys';
   import { hasMod, shortcutLabel } from '../../lib/platform';
   import { usePageSlot } from '../../lib/router';
   import { readCore } from '../../lib/settings/core';
@@ -46,6 +48,7 @@
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import VirtualList from '../../lib/ui/VirtualList.svelte';
   import { viewport } from '../../lib/viewport.svelte';
+  import { landingRow, walkRows } from './row-walk';
   import { routeForLink } from '../../shell/deep-links';
   import { moduleContext } from '../../shell/module-context';
   import { modules } from '../../shell/registry';
@@ -322,7 +325,51 @@
     else listRef?.scrollToOffset(0, true);
   }
 
+  const ROW = '[data-activity-row], [data-activity-burst]';
+
+  /**
+   * Gives the row (or burst) with this key the focus. The list draws only the rows near the view,
+   * so it is scrolled there first and the row is waited for; once it is real it is scrolled in again
+   * with its true height, clear of the pinned day heading.
+   */
+  async function focusRow(key: string) {
+    const index = items.findIndex((item) => item.key === key);
+    if (index < 0) return;
+    listRef?.reveal(index);
+    let el: HTMLElement | null = null;
+    for (let i = 0; i < 30 && !el; i++) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      el = [...document.querySelectorAll<HTMLElement>(ROW)].find(
+        (r) => (r.dataset.activityRow ?? r.dataset.activityBurst) === key,
+      ) ?? null;
+    }
+    el?.focus({ preventScroll: true });
+    listRef?.reveal(items.findIndex((item) => item.key === key));
+  }
+
+  /** ↑ ↓ walk between rows; with nothing focused they land on the newest row. */
+  function walkKeys(e: KeyboardEvent): boolean {
+    if (!slot.active) return false;
+    if (enteringList(e)) {
+      const key = landingRow(items);
+      if (key === null) return false;
+      void focusRow(key);
+      return true;
+    }
+    const dir = isPlainArrow(e);
+    const el = e.target instanceof HTMLElement && e.target.matches(ROW) ? e.target : null;
+    if (!dir || !el || e.defaultPrevented) return false;
+    const step = walkRows(items, el.dataset.activityRow ?? el.dataset.activityBurst ?? null, dir);
+    if (!step || !('key' in step)) return false;
+    void focusRow(step.key);
+    return true;
+  }
+
   function onkeydown(e: KeyboardEvent) {
+    if (walkKeys(e)) {
+      e.preventDefault();
+      return;
+    }
     if (!hasMod(e) || e.shiftKey) return;
     if (e.code === 'KeyG' || e.key === 'g') {
       e.preventDefault();
@@ -481,6 +528,7 @@
                 {@render dayHeading(item.date, item.count, item.more)}
               {:else if item.kind === 'burst'}
                 <BurstRow
+                  itemKey={item.key}
                   rows={item.rows}
                   open={item.open}
                   divided={item.divided}

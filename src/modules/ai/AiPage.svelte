@@ -47,6 +47,8 @@
   import { announcementFor } from './announce';
   import { copyAsMarkdown } from './copy';
   import { type BannerAction, retryConfirmText, retryNeedsConfirm } from './failure-banner';
+  import { enteringList } from '../../lib/enter-list';
+  import { revealInScroller } from '../../lib/ui/reveal';
   import { returnFocus } from './focus';
   import { aiRequests } from './ai-requests.svelte';
   import { liveRuns } from './live.svelte';
@@ -205,6 +207,20 @@
     failuresSeen = failed.length;
     if (scroller && (atEnd || bannerShown)) scroller.scrollTo({ top: scroller.scrollHeight });
   });
+
+  /** The latest answer on the page, where Esc from the question box and ↑ ↓ on a bare page land. */
+  function focusLatestAnswer(): boolean {
+    const answers = document.querySelectorAll<HTMLElement>('[data-thread] [data-row-group="answer"]');
+    const latest = answers[answers.length - 1];
+    if (!latest) return false;
+    latest.focus({ preventScroll: true });
+    revealInScroller(latest);
+    return true;
+  }
+
+  function onkeydown(e: KeyboardEvent) {
+    if (slot.active && enteringList(e) && focusLatestAnswer()) e.preventDefault();
+  }
 
   /** Keys and palette actions asking the page to do something (see ai-requests). */
   $effect(() => {
@@ -604,6 +620,8 @@
   );
 </script>
 
+<svelte:window {onkeydown} />
+
 <div class="flex h-full min-h-0 flex-col">
   <p class="sr-only" role="status" aria-live="polite">{announcement}</p>
   {#if viewport.isPhone}
@@ -665,6 +683,7 @@
           onedit={startEdit}
           onretry={tryAnswerAgain}
           onshow={(questionId, position) => void showOtherBranch(questionId, position)}
+          ontocomposer={() => composerRef?.focus()}
         />
       {/key}
     {/if}
@@ -701,6 +720,7 @@
       oncancelEdit={() => (editing = null)}
       onstop={() => void stopRun()}
       onrecall={recallNotes}
+      onleave={focusLatestAnswer}
       onrunsaved={(text) => void send(text)}
       onmanage={() => moduleContext.navigate('/settings')}
       prefill={composerPrefill}

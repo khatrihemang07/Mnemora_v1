@@ -20,6 +20,7 @@
   import type { NextItem } from '../../lib/ipc/bindings';
   import { LongPress } from '../../lib/long-press';
   import { claimGesture } from '../../lib/pager-guard';
+  import { rowStops } from '../../lib/row-stops';
   import IconButton from '../../lib/ui/IconButton.svelte';
   import ListRow from '../../lib/ui/ListRow.svelte';
   import type { MenuAnchor, MenuItem } from '../../lib/ui/Menu.svelte';
@@ -220,10 +221,23 @@
 {/snippet}
 
 <ListRow padded={false} interactive={false} class="group overflow-x-clip">
+  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -- the row is the keyboard's stop for the item: ↵ opens it -->
   <div
     bind:this={row}
-    role="presentation"
+    role="group"
+    aria-label={item.line}
     data-next-key={item.key}
+    {@attach rowStops({
+      group: 'next',
+      onmenu: () => row && openMenu(row),
+      walk: { scope: '[data-next-scope]' },
+    })}
+    onkeydown={(e) => {
+      if (e.target === e.currentTarget && e.key === 'Enter' && !e.altKey && !e.metaKey && !e.ctrlKey && onopen) {
+        e.preventDefault();
+        onopen();
+      }
+    }}
     class="flex flex-col rounded-md px-2.5 py-2 phone:py-2.5"
     {oncontextmenu}
     onpointerdown={down}

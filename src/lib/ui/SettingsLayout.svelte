@@ -8,6 +8,7 @@
   import ChevronRight from '~icons/lucide/chevron-right';
   import PageHeader from './PageHeader.svelte';
   import { viewport } from '../viewport.svelte';
+  import { rovingIndex } from '../roving';
 
   interface Section {
     id: string;
@@ -24,6 +25,17 @@
   let { sections, active, onselect, children, footer }: Props = $props();
 
   const current = $derived(sections.find((s) => s.id === active));
+
+  /** ↑ ↓ walk the section buttons of the desktop nav (the current one is where a bare page lands). */
+  function onnavkeydown(e: KeyboardEvent) {
+    if (e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || e.target instanceof HTMLInputElement) return;
+    const nav = e.currentTarget as HTMLElement;
+    const buttons = [...nav.querySelectorAll<HTMLElement>('button')];
+    const next = rovingIndex(buttons.length, buttons.indexOf(e.target as HTMLElement), e.key);
+    if (next === null || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    e.preventDefault();
+    buttons[next]?.focus();
+  }
 </script>
 
 {#snippet navItem(s: Section, isPhone: boolean)}
@@ -61,7 +73,13 @@
     </div>
   {:else}
     <PageHeader title="Settings" />
-    <nav aria-label="Settings sections" class="w-52 shrink-0 overflow-y-auto border-r border-line p-3">
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -- arrow keys walk the section buttons inside -->
+    <nav
+      aria-label="Settings sections"
+      data-settings-nav
+      onkeydown={onnavkeydown}
+      class="w-52 shrink-0 overflow-y-auto border-r border-line p-3"
+    >
       {#each sections as s (s.id)}{@render navItem(s, false)}{/each}
     </nav>
     <div data-page-scroller="settings:{active ?? ''}" class="selectable min-w-0 flex-1 overflow-y-auto px-(--pad) pt-(--page-top) pb-24">

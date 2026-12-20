@@ -99,6 +99,11 @@
     return ctrl?.caretOnLastLine() ?? false;
   }
 
+  /** Whether the caret is on the first line as drawn (false until the editor has loaded). */
+  export function caretOnFirstLine(): boolean {
+    return ctrl?.caretOnFirstLine() ?? false;
+  }
+
   /** Runs a formatting command, as the phone KeyboardBar does. */
   export function run(command: EditorCommand): boolean {
     return ctrl?.run(command) ?? false;

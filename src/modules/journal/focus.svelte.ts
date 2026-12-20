@@ -5,6 +5,7 @@ import {
   type FocusState,
   focusReducer,
   NO_FOCUS,
+  pastEnd,
 } from './focus-nav';
 
 /**
@@ -22,6 +23,10 @@ export class EntryFocus {
   reveal: ((id: string) => Promise<void>) | null = null;
   /** Loads older Pages; resolves when they have arrived. */
   loadOlder: (() => Promise<void>) | null = null;
+  /** The date of the Page in view, for the keys that land on its newest Entry. */
+  pageInView: () => string | null = () => null;
+  /** Gives the composer the focus (↓ past the newest Entry). */
+  toComposer: (() => void) | null = null;
   /** Brings Today's Pages back when the feed was opened on a far date. */
   toToday: (() => Promise<void>) | null = null;
 
@@ -35,6 +40,11 @@ export class EntryFocus {
 
   /** ↑/↓: moves the ring, loading older Pages when ↑ runs past the top. */
   async move(direction: 'up' | 'down'): Promise<void> {
+    if (direction === 'down' && pastEnd(this.state, this.entries())) {
+      this.send({ type: 'clear' });
+      this.toComposer?.();
+      return;
+    }
     this.send({ type: direction });
     if (this.state.wantsMore) {
       await this.loadOlder?.();
@@ -50,7 +60,19 @@ export class EntryFocus {
     if (this.state.id !== null) await this.reveal?.(this.state.id);
   }
 
+  /**
+   * Esc in the composer, or ↑ ↓ on a bare page: the newest Entry on the Page in view. Resolves false
+   * when there is none to land on.
+   */
+  async fromView(): Promise<boolean> {
+    this.send({ type: 'from-composer', today: this.pageInView() ?? this.today });
+    if (this.state.id === null) return false;
+    await this.reveal?.(this.state.id);
+    return true;
+  }
+
   dispose(): void {
+    this.toComposer = null;
     this.reveal = null;
     this.loadOlder = null;
     this.toToday = null;

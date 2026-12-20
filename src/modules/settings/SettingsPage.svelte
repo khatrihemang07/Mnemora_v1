@@ -9,6 +9,7 @@
   import PanelLeft from '~icons/lucide/panel-left';
   import Palette from '~icons/lucide/palette';
   import SlidersHorizontal from '~icons/lucide/sliders-horizontal';
+  import { enteringList } from '../../lib/enter-list';
   import { blockNavigation, usePageSlot } from '../../lib/router';
   import { urlParam } from '../../lib/router/url-param';
   import { settingsQuery } from '../../lib/settings/queries';
@@ -72,11 +73,22 @@
   });
 
   const slot = usePageSlot();
+
+  /** ↑ or ↓ with nothing focused lands on the current section in the section nav. */
+  function onkeydown(e: KeyboardEvent) {
+    if (!slot.active || !enteringList(e)) return;
+    const current = document.querySelector<HTMLElement>('[data-settings-nav] [aria-current="page"]');
+    if (!current) return;
+    e.preventDefault();
+    current.focus();
+  }
   $effect(() => {
     if (!slot.active || !settingsDraft.dirty) return;
     return blockNavigation(() => leaveGuard.ask());
   });
 </script>
+
+<svelte:window {onkeydown} />
 
 {#if settings.isPending}
   <div class="page-column flex flex-col gap-3 px-(--pad) pt-(--page-top) pb-(--pad)">

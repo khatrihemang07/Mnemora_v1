@@ -11,6 +11,7 @@
   import { DOT, hueOf, isConflict, moduleLabel, timeText } from '../../lib/activity/rows';
   import type { ActivityRowView } from '../../lib/ipc/bindings';
   import type { TimeFormat } from '../../lib/time/format';
+  import { rowStops } from '../../lib/row-stops';
   import ListRow from '../../lib/ui/ListRow.svelte';
 
   interface Props {
@@ -22,8 +23,10 @@
     ontoggle: () => void;
     /** A hairline above the row (see ListRow). */
     divided?: boolean;
+    /** The row's key in the list, for the keys that walk between rows. */
+    itemKey: string;
   }
-  let { rows, open, timeFormat, oneModule, ontoggle, divided }: Props = $props();
+  let { rows, open, timeFormat, oneModule, ontoggle, divided, itemKey }: Props = $props();
 
   const newest = $derived(rows[0] as ActivityRowView);
   const oldest = $derived(rows[rows.length - 1] as ActivityRowView);
@@ -42,7 +45,8 @@
   as="button"
   type="button"
   aria-expanded={open}
-  data-activity-burst
+  data-activity-burst={itemKey}
+  {@attach rowStops({ group: 'activity' })}
   {divided}
   class="grid w-[calc(100%+1.25rem)] cursor-pointer gap-0.5 text-left desktop:grid-cols-[4rem_1fr] desktop:gap-x-3.5
     {conflict ? 'bg-[color-mix(in_oklch,var(--warning)_14%,transparent)]' : ''}"

@@ -84,6 +84,8 @@ export interface EditorController {
   revealCaret: () => void;
   /** Whether the caret is on the document's last line. */
   caretOnLastLine: () => boolean;
+  /** Whether the caret is on the first line as drawn (a wrapped line counts line by line). */
+  caretOnFirstLine: () => boolean;
   run: (command: EditorCommand) => boolean;
   pickSlash: (id: string) => void;
   /** Turns spellcheck on or off in the open editor. */
@@ -430,6 +432,13 @@ export function createEditor(opts: EditorOptions): EditorController {
     caretOnLastLine: () => {
       const { doc: d, selection } = view.state;
       return d.lineAt(selection.main.head).number === d.lines;
+    },
+    caretOnFirstLine: () => {
+      const head = view.state.selection.main.head;
+      const here = view.coordsAtPos(head);
+      const top = view.coordsAtPos(0);
+      if (!here || !top) return view.state.doc.lineAt(head).number === 1;
+      return Math.abs(here.top - top.top) < 2;
     },
     run: (command) => {
       view.focus();

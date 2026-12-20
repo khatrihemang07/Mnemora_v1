@@ -7,7 +7,7 @@
   header is drawn as an overlay instead: rows where `isSticky` holds get `pinned` rendered at the
   top while they are being read, pushed up by the next one. When rows are added or removed above
   the ones being read, the scroll position follows the rows, so the view stays put. `scrollToIndex`,
-  `scrollToOffset`, `offsetOf`, `indexAt` and `totalSize` let a parent jump to, and measure, rows.
+  `scrollToOffset`, `reveal`, `offsetOf`, `indexAt` and `totalSize` let a parent jump to, and measure, rows.
 -->
 <script lang="ts" generics="T">
   import { createVirtualizer, type SvelteVirtualizer, type VirtualItem } from '@tanstack/svelte-virtual';
@@ -15,6 +15,7 @@
   import type { Snippet } from 'svelte';
   import { untrack } from 'svelte';
   import { pinnedRow } from './pinned-row';
+  import { nearestDelta } from './reveal';
   import { prefersReducedMotion } from './reduced-motion';
   import { type ScrollAnchor, anchoredScrollTop } from './scroll-anchor';
 
@@ -224,6 +225,22 @@
         at && item !== undefined ? { key: getKey(item, at.index), index: at.index, delta: px - at.start } : null;
     }
     scroller?.scrollTo({ top: px, behavior: smooth && !reducedMotion() ? 'smooth' : 'auto' });
+  }
+
+  /**
+   * Scrolls just far enough to show row `index` in full, below the pinned heading (nothing when it
+   * is in view). Where the row is not drawn yet this brings it into the drawn range; call again once
+   * it is measured to be exact.
+   */
+  export function reveal(index: number) {
+    const m = instance?.measurementsCache[index];
+    if (!m || !scroller) return;
+    const top = scroller.scrollTop;
+    const delta = nearestDelta(
+      { top: m.start, bottom: m.start + m.size },
+      { top: top + pinnedHeight, bottom: top + scroller.clientHeight },
+    );
+    if (delta !== 0) scroller.scrollTop = top + delta;
   }
 
   /**

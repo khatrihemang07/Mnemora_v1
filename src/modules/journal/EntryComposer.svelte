@@ -137,6 +137,8 @@
 
   export const focus = () => editor?.focus();
   export const blur = () => editor?.blur();
+  /** Whether the caret is on the box's first line, where ↑ leaves for the feed. */
+  export const caretOnFirstLine = () => editor?.caretOnFirstLine() ?? false;
   /** Whether anything but blanks is written. */
   export const hasText = () => text.trim() !== '';
 

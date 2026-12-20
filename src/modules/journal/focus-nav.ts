@@ -19,6 +19,13 @@ export function newestEntryId(entries: FeedEntryRef[], today: string): string | 
   return [...entries].reverse().find((e) => e.date <= today)?.id ?? null;
 }
 
+/** Whether ↓ from the focused Entry would run past the last one loaded (it goes back to the composer). */
+export function pastEnd(state: FocusState, entries: FeedEntryRef[]): boolean {
+  if (state.id === null) return false;
+  const at = entries.findIndex((e) => e.id === state.id);
+  return at >= 0 && at === entries.length - 1;
+}
+
 /** Which Entry the keyboard is on. `wantsMore` says ↑ ran into the top while older Pages remain. */
 export interface FocusState {
   id: string | null;

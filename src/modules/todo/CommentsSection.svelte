@@ -1,7 +1,7 @@
 <!--
   CommentsSection: a Task's Comments in the sheet, oldest first, with a composer under them.
   Comments take inline Markdown marks (bold, italic, code, links). Hover (always on a phone) shows
-  edit and delete; Enter posts or saves and Shift+Enter adds a line break; Esc cancels an edit, an edited comment says "edited".
+  edit and delete (Tab stops once per Comment, then steps through them; ↵ on the Comment edits it); Enter posts or saves and Shift+Enter adds a line break; Esc cancels an edit, an edited comment says "edited".
   Deleting is at once with Undo. Comments belong to the current occurrence of a repeating Task.
   The list reloads from Rust after every change. `hideHeading` leaves out the "Comments N" heading (the phone
   Task sheet draws its own); `focusComposer()` puts the cursor in the composer.
@@ -13,6 +13,7 @@
   import Pencil from '~icons/lucide/pencil';
   import Trash2 from '~icons/lucide/trash-2';
   import type { Comment } from '../../lib/ipc/bindings';
+  import { rowStops } from '../../lib/row-stops';
   import IconButton from '../../lib/ui/IconButton.svelte';
   import AutoTextarea from '../../lib/ui/AutoTextarea.svelte';
   import MarkdownInline from '../../lib/ui/MarkdownInline.svelte';
@@ -65,7 +66,8 @@
   /** The frame of a comment field, which grows with its text. */
   const frame =
     'rounded-sm border border-line bg-surface px-3 py-1.5 text-sm leading-normal focus:border-accent';
-  const reveal = 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 phone:opacity-100';
+  const reveal =
+    'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 phone:opacity-100';
 </script>
 
 <section aria-label="Comments" class="flex flex-col gap-1.5">
@@ -75,7 +77,19 @@
     </h3>
   {/if}
   {#each list as c (c.id)}
-    <div class="group grid grid-cols-[1fr_auto] gap-x-2 rounded-sm bg-surface-2 px-2.5 py-1.5 text-[0.84rem] leading-normal">
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -- the row is the keyboard's stop for the Comment: ↵ edits it -->
+    <div
+      role="group"
+      aria-label="Comment"
+      class="group grid grid-cols-[1fr_auto] gap-x-2 rounded-sm bg-surface-2 px-2.5 py-1.5 text-[0.84rem] leading-normal"
+      {@attach rowStops({ group: 'comment' })}
+      onkeydown={(e) => {
+        if (e.target === e.currentTarget && e.key === 'Enter' && !e.altKey && !e.metaKey && !e.ctrlKey && editingId === null) {
+          e.preventDefault();
+          void startEdit(c);
+        }
+      }}
+    >
       {#if editingId === c.id}
         <AutoTextarea
           bind:ref={editField}
