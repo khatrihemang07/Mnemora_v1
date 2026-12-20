@@ -120,19 +120,28 @@ impl Describer for TodoActivity {
 
     fn describe(&self, conn: &Connection, item: &ItemRef) -> AppResult<Vec<Row>> {
         let mut rows = match item.entity.as_str() {
-            TASK_ITEM => task_rows(conn, item)?,
+            TASK_ITEM => task_rows_in(conn, item, false)?,
             LIST_ITEM => list_rows(conn, item)?,
             _ => Vec::new(),
         };
-        rows.sort_by(|a, b| {
-            (a.clock, &a.record.device, a.record.seq).cmp(&(
-                b.clock,
-                &b.record.device,
-                b.record.seq,
-            ))
-        });
+        sort_rows(&mut rows);
         Ok(rows)
     }
+
+    fn describe_history(&self, conn: &Connection, item: &ItemRef) -> AppResult<Vec<Row>> {
+        let mut rows = match item.entity.as_str() {
+            TASK_ITEM => task_rows_in(conn, item, true)?,
+            _ => return self.describe(conn, item),
+        };
+        sort_rows(&mut rows);
+        Ok(rows)
+    }
+}
+
+fn sort_rows(rows: &mut [Row]) {
+    rows.sort_by(|a, b| {
+        (a.clock, &a.record.device, a.record.seq).cmp(&(b.clock, &b.record.device, b.record.seq))
+    });
 }
 
 /// The occurrence a repeating Task leaves behind on completion. It is created already done, and
@@ -141,7 +150,8 @@ fn is_occurrence_copy(record: &Record) -> bool {
     record.op == "create" && text_of(&record.snapshot, "repeat_of").is_some()
 }
 
-fn task_rows(conn: &Connection, item: &ItemRef) -> AppResult<Vec<Row>> {
+/// The rows of a Task; `own_history` adds those only its own History holds (see `subtask_rows`).
+fn task_rows_in(conn: &Connection, item: &ItemRef, own_history: bool) -> AppResult<Vec<Row>> {
     let records = changelog::read(conn, TASK, &item.id)?;
     let steps = history::walk(conn, &records)?;
     let latest = steps.last().map(|s| &s.state);
@@ -183,7 +193,9 @@ fn task_rows(conn: &Connection, item: &ItemRef) -> AppResult<Vec<Row>> {
     for id in comment_repo::ids_for_task_any(conn, &item.id)? {
         rows.extend(comment_rows(conn, &standing, &id, due.as_deref())?);
     }
-    rows.extend(subtask_rows(conn, &standing, due.as_deref())?);
+    if own_history {
+        rows.extend(subtask_rows(conn, &standing, due.as_deref())?);
+    }
     Ok(rows)
 }
 
@@ -523,7 +535,14 @@ mod tests {
         let a = new_sub(&mut conn, "Hotel", &parent);
         new_sub(&mut conn, "Flights", &parent);
         crate::reparent_task(&mut conn, &a, Some(&other), None, None).unwrap();
-        let rows = task_rows_of(&conn, &parent);
+        // The page of all Activity keeps one row per event: the Sub-task's own.
+        assert_eq!(
+            brief(&task_rows_of(&conn, &parent)),
+            [("created", "Created")]
+        );
+        let rows = TodoActivity
+            .describe_history(&conn, &task_item(&parent))
+            .unwrap();
         // Both were added to it, even though one moved on since; a deeper one is not its own.
         assert_eq!(
             brief(&rows),
@@ -536,6 +555,40 @@ mod tests {
         // The row is the Sub-task's creation: the same record as its own "Added sub-task to" row.
         let own = task_rows_of(&conn, &a);
         assert_eq!(rows[1].record, own[0].record);
+    }
+
+    #[test]
+    fn the_added_sub_task_row_is_on_the_parent_only_when_its_history_is_asked_for() {
+        use mnemora_core::activity::{Activity, Query};
+        let mut conn = migrated();
+        let parent = new_task(&mut conn, "Trip");
+        new_sub(&mut conn, "Hotel", &parent);
+        let activity = Activity::new(vec![Box::new(TodoActivity)]);
+        let q = |item| Query {
+            from: 0,
+            to: i64::MAX,
+            item,
+            ..Query::default()
+        };
+        let added = |rows: &[Row]| rows.iter().filter(|r| r.kind == "subtask_added").count();
+        // The page of everything: one row for the event, the Sub-task's own.
+        let all = activity.rows(&conn, &q(None)).unwrap();
+        assert_eq!(added(&all), 1);
+        assert_eq!(
+            all.iter().find(|r| r.kind == "subtask_added").unwrap().line,
+            "Added sub-task to Trip"
+        );
+        // The parent's own History adds its side.
+        let history = activity.rows(&conn, &q(Some(task_item(&parent)))).unwrap();
+        assert_eq!(added(&history), 1);
+        assert_eq!(
+            history
+                .iter()
+                .find(|r| r.kind == "subtask_added")
+                .unwrap()
+                .line,
+            "Added sub-task Hotel"
+        );
     }
 
     #[test]
@@ -566,11 +619,7 @@ mod tests {
         complete_task(&mut conn, &parent, &today()).unwrap();
         assert_eq!(
             brief(&task_rows_of(&conn, &parent)),
-            [
-                ("created", "Created"),
-                ("subtask_added", "Added sub-task Hotel"),
-                ("done", "Done with 2 sub-tasks")
-            ]
+            [("created", "Created"), ("done", "Done with 2 sub-tasks")]
         );
         for child in [&a, &b] {
             let rows = task_rows_of(&conn, child);
