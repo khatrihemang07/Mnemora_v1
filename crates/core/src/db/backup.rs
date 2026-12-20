@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use rusqlite::Connection;
 
 use crate::error::AppResult;
-use crate::paths::staging_dir;
+use crate::paths::{staging_dir, temp_dir};
 use crate::util::{compact_utc, now_ms};
 
 /// How many backups are kept.
@@ -75,15 +75,15 @@ pub fn restore_attachments(backup: &Path, attachments_dir: &Path) -> AppResult<u
 }
 
 /// Makes every file under `from` exist under `to` (hard link, or a copy when the two are on
-/// different volumes), skipping what is already there and the half-written imports in `tmp`.
+/// different volumes), skipping what is already there, the half-written imports in `tmp` and the copies in `temp`.
 fn mirror(from: &Path, to: &Path) -> AppResult<usize> {
-    let skip = staging_dir(from);
+    let skip = [staging_dir(from), temp_dir(from)];
     let mut made = 0;
     let mut pending = vec![from.to_path_buf()];
     while let Some(dir) = pending.pop() {
         for entry in std::fs::read_dir(&dir)? {
             let path = entry?.path();
-            if path == skip {
+            if skip.contains(&path) {
                 continue;
             }
             let dest = to.join(path.strip_prefix(from).unwrap_or(&path));

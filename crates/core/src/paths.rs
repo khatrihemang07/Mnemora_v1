@@ -36,6 +36,12 @@ pub fn staging_dir(dir: &Path) -> PathBuf {
     dir.join("tmp")
 }
 
+/// Where copies made for the system to use (a pasted picture, a file shown to another app under
+/// its own name) live. Swept when a day old.
+pub fn temp_dir(dir: &Path) -> PathBuf {
+    dir.join("temp")
+}
+
 /// Resolved directories and files for one Environment.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AppPaths {

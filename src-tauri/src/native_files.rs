@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use mnemora_core::error::{AppError, ErrorCode};
 use serde::Serialize;
 use specta::Type;
-use tauri::{AppHandle, Manager, Runtime, State};
+use tauri::{AppHandle, Runtime, State};
 
 use crate::state::AppState;
 
@@ -73,11 +73,12 @@ pub async fn native_pick_files<R: Runtime>(app: AppHandle<R>) -> Vec<PickedFile>
     #[cfg(desktop)]
     {
         use tauri_plugin_dialog::DialogExt;
-        let chosen = app
-            .dialog()
-            .file()
-            .blocking_pick_files()
-            .unwrap_or_default();
+        // The dialog waits for the person: on a thread of its own, not the async runtime's.
+        let chosen = tauri::async_runtime::spawn_blocking(move || {
+            app.dialog().file().blocking_pick_files().unwrap_or_default()
+        })
+        .await
+        .unwrap_or_default();
         picked(chosen.into_iter().filter_map(|p| p.into_path().ok()))
     }
     #[cfg(not(desktop))]
@@ -95,16 +96,21 @@ pub async fn native_save_attachment<R: Runtime>(
     state: State<'_, AppState>,
     sha: String,
 ) -> Result<bool, AppError> {
-    let source = crate::attachments::named_copy(&app, &state, &sha)?;
+    let source = crate::attachments::named_copy(&state, &sha)?;
     #[cfg(desktop)]
     {
         use tauri_plugin_dialog::DialogExt;
         let name = source.file_name().map(|n| n.to_string_lossy().into_owned());
-        let mut dialog = app.dialog().file();
-        if let Some(name) = name {
-            dialog = dialog.set_file_name(name);
-        }
-        let Some(dest) = dialog.blocking_save_file() else {
+        let picked = tauri::async_runtime::spawn_blocking(move || {
+            let mut dialog = app.dialog().file();
+            if let Some(name) = name {
+                dialog = dialog.set_file_name(name);
+            }
+            dialog.blocking_save_file()
+        })
+        .await
+        .map_err(|e| io_error("Could not save the file", e))?;
+        let Some(dest) = picked else {
             return Ok(false);
         };
         let dest = dest
@@ -125,7 +131,8 @@ pub async fn native_save_attachment<R: Runtime>(
 #[tauri::command]
 #[specta::specta]
 pub async fn native_clipboard_files<R: Runtime>(
-    app: AppHandle<R>,
+    _app: AppHandle<R>,
+    state: State<'_, AppState>,
 ) -> Result<Vec<PickedFile>, AppError> {
     #[cfg(target_os = "macos")]
     {
@@ -139,18 +146,14 @@ pub async fn native_clipboard_files<R: Runtime>(
         let Some(png) = crate::pasteboard::image_png() else {
             return Ok(Vec::new());
         };
-        let root = app
-            .path()
-            .temp_dir()
-            .map_err(|e| io_error("Could not read the clipboard", e))?
-            .join(format!("{}-paste", app.config().identifier));
+        let root = crate::attachments::temp_folder(&state, "paste");
         let path = write_pasted_png(&root, &png)
             .map_err(|e| io_error("Could not read the clipboard", e))?;
         Ok(picked([path]))
     }
     #[cfg(not(target_os = "macos"))]
     {
-        let _ = app;
+        let _ = state;
         Ok(Vec::new())
     }
 }
@@ -165,7 +168,7 @@ pub async fn native_copy_attachment<R: Runtime>(
     sha: String,
     is_image: bool,
 ) -> Result<(), AppError> {
-    let path = crate::attachments::named_copy(&app, &state, &sha)?;
+    let path = crate::attachments::named_copy(&state, &sha)?;
     #[cfg(target_os = "macos")]
     {
         let (tx, rx) = std::sync::mpsc::channel();
@@ -175,7 +178,11 @@ pub async fn native_copy_attachment<R: Runtime>(
             let _ = tx.send(done);
         })
         .map_err(|e| io_error("Could not copy the file", e))?;
-        if rx.recv().unwrap_or(false) {
+        // Waits for the main thread: off the async runtime.
+        let done = tauri::async_runtime::spawn_blocking(move || rx.recv().unwrap_or(false))
+            .await
+            .unwrap_or(false);
+        if done {
             Ok(())
         } else {
             Err(AppError::new(ErrorCode::Io, "Could not copy the file"))

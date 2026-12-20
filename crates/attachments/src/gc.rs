@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use mnemora_core::error::AppResult;
-use mnemora_core::paths::staging_dir;
+use mnemora_core::paths::{staging_dir, temp_dir};
 use rusqlite::Connection;
 
 use crate::store::{INCOMING, Store};
@@ -105,6 +105,38 @@ fn clear_partial(store: &Store, now_ms: i64) -> usize {
                 removed += 1;
             }
         }
+    }
+    removed + clear_temp(&temp_dir(store.dir()), now_ms, true)
+}
+
+/// Removes files a day old under `folder`, and the folders that empties (not `folder` itself).
+fn clear_temp(folder: &std::path::Path, now_ms: i64, root: bool) -> usize {
+    let Ok(entries) = std::fs::read_dir(folder) else {
+        return 0;
+    };
+    let mut removed = 0;
+    for entry in entries.filter_map(Result::ok) {
+        let path = entry.path();
+        let Ok(kind) = entry.file_type() else {
+            continue;
+        };
+        if kind.is_dir() {
+            removed += clear_temp(&path, now_ms, false);
+        } else {
+            let old = entry
+                .metadata()
+                .and_then(|m| m.modified())
+                .ok()
+                .and_then(millis)
+                .is_some_and(|at| now_ms - at > PARTIAL_MS);
+            if old && std::fs::remove_file(&path).is_ok() {
+                removed += 1;
+            }
+        }
+    }
+    if !root {
+        // Only an empty folder goes; a folder that still holds a young file stays.
+        let _ = std::fs::remove_dir(folder);
     }
     removed
 }

@@ -19,6 +19,24 @@ pub struct Served {
 }
 
 impl Served {
+    /// Every header of the response. Whatever the body holds is shown as data, never as a page:
+    /// no sniffing, and a sandboxed policy that runs nothing even if a browser opened it.
+    pub fn headers(&self) -> Vec<(&'static str, String)> {
+        let mut headers = vec![
+            ("Content-Type", self.content_type.clone()),
+            ("X-Content-Type-Options", "nosniff".to_owned()),
+            ("Content-Security-Policy", "sandbox".to_owned()),
+        ];
+        if self.immutable {
+            // A hash never names other bytes.
+            headers.push((
+                "Cache-Control",
+                "private, max-age=31536000, immutable".to_owned(),
+            ));
+        }
+        headers
+    }
+
     fn not_found() -> Self {
         Self {
             status: 404,
@@ -108,6 +126,33 @@ mod tests {
             .unwrap();
         let served = serve(&store, &format!("/{}", staged.sha256));
         assert_eq!(served.content_type, "application/octet-stream");
+    }
+
+    #[test]
+    fn svg_and_html_are_never_served_as_what_they_claim() {
+        let (store, _dir) = store();
+        let svg = b"<svg xmlns='http://www.w3.org/2000/svg'><script>alert(1)</script></svg>";
+        for name in ["x.svg", "x.html", "x.xhtml"] {
+            let staged = store.import_bytes(name, Some("image/svg+xml"), svg).unwrap();
+            let served = serve(&store, &format!("/{}", staged.sha256));
+            assert_eq!(served.content_type, "application/octet-stream", "{name}");
+        }
+    }
+
+    #[test]
+    fn every_answer_carries_nosniff_and_a_sandbox_policy() {
+        let (store, _dir) = store();
+        let staged = store.import_bytes("a.txt", None, b"hello").unwrap();
+        for served in [
+            serve(&store, &format!("/{}", staged.sha256)),
+            serve(&store, "/nope"),
+        ] {
+            let headers = served.headers();
+            let has = |k: &str, v: &str| headers.iter().any(|(hk, hv)| *hk == k && hv == v);
+            assert!(has("X-Content-Type-Options", "nosniff"));
+            assert!(has("Content-Security-Policy", "sandbox"));
+            assert!(has("Content-Type", &served.content_type));
+        }
     }
 
     #[test]

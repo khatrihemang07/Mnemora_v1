@@ -24,6 +24,22 @@ use crate::store::{Store, clean_name};
 /// Change-log entity name for Attachments.
 pub(crate) const ENTITY: &str = "attachment";
 
+/// The name a person gave the file with hash `sha`: a live row's by preference, then the newest.
+/// `None` when no row ever named it. A failed read is logged and returned, never treated as
+/// "no name".
+pub fn name_of(conn: &Connection, sha: &str) -> AppResult<Option<String>> {
+    use rusqlite::OptionalExtension;
+    conn.query_row(
+        "SELECT name FROM attachments WHERE sha256 = ?1
+         ORDER BY deleted_at IS NOT NULL, updated_at DESC LIMIT 1",
+        [sha],
+        |r| r.get(0),
+    )
+    .optional()
+    .inspect_err(|e| tracing::warn!(error = %e, "could not read a file's name"))
+    .map_err(Into::into)
+}
+
 pub(crate) fn snapshot_of(s: &Stored) -> AppResult<serde_json::Value> {
     serde_json::to_value(s).map_err(|e| AttachmentError::Snapshot(e).into())
 }

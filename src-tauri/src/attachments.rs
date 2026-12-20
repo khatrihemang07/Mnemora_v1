@@ -2,10 +2,15 @@
 //! `mnemora-attachments`; what a Comment, Entry or Task note needs of its own (text or a file)
 //! lives with its Module.
 
+use std::path::{Path, PathBuf};
+
 use mnemora_attachments::{Attachment, Store, protocol};
 use mnemora_core::attach::{self, StagedFile};
 use mnemora_core::db::Connection;
 use mnemora_core::error::{AppError, AppResult, ErrorCode};
+use mnemora_core::paths::{AppPaths, temp_dir};
+use serde::Serialize;
+use specta::Type;
 use tauri::{AppHandle, Manager, Runtime, State};
 use tauri_plugin_opener::OpenerExt;
 
@@ -19,16 +24,40 @@ fn store(state: &AppState) -> Store {
     Store::new(state.paths.attachments_dir.clone())
 }
 
+/// Whether the screen may name `path` for import: a regular file (a link is followed to the file
+/// it leads to) that is not one of the app's own: its database, backups, settings, keys or logs.
+/// The app's copies for the system (`attachments/temp`: a pasted picture) are the one exception.
+pub(crate) fn check_importable(path: &Path, paths: &AppPaths) -> Result<(), AppError> {
+    let refuse = |what: &'static str| AppError::new(ErrorCode::Validation, what);
+    let real = std::fs::canonicalize(path).map_err(|_| refuse("That file cannot be read"))?;
+    if !real.is_file() {
+        return Err(refuse("That isn't a file"));
+    }
+    let known = |dir: &Path| std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
+    let temp = known(&temp_dir(&paths.attachments_dir));
+    if real.starts_with(&temp) {
+        return Ok(());
+    }
+    let own = [&paths.data_dir, &paths.config_dir, &paths.log_dir];
+    if own.iter().any(|dir| real.starts_with(known(dir))) {
+        return Err(refuse("That file belongs to the app"));
+    }
+    Ok(())
+}
+
 /// Brings a file from disk into the store and returns what the screen needs to show it as a
 /// pending chip. Nothing is attached yet: pass it to a create or edit command. A file over 25 MB
-/// is refused (`validation`, details `too_large`). The same bytes are stored once.
+/// is refused (`validation`, details `too_large`), and so is a folder or one of the app's own
+/// files. The same bytes are stored once.
 #[tauri::command]
 #[specta::specta]
 pub fn attachment_import_path(
     state: State<'_, AppState>,
     path: String,
 ) -> Result<StagedFile, AppError> {
-    Ok(store(&state).import_path(std::path::Path::new(&path))?)
+    let path = Path::new(&path);
+    check_importable(path, &state.paths)?;
+    Ok(store(&state).import_path(path)?)
 }
 
 /// The command name the screen calls for pasted or dropped bytes. It has no generated binding
@@ -174,41 +203,57 @@ pub fn attachment_reorder(
     mnemora_attachments::reorder(&mut lock(&state.db), &id, after.as_deref())
 }
 
-/// What the system needs to open a file: its stored copy under the name a person gave it.
-pub(crate) fn named_copy<R: Runtime>(
-    app: &AppHandle<R>,
-    state: &AppState,
-    sha: &str,
-) -> Result<std::path::PathBuf, AppError> {
-    let name: Option<String> = lock(&state.db)
-        .query_row(
-            "SELECT name FROM attachments WHERE sha256 = ?1
-             ORDER BY deleted_at IS NOT NULL, updated_at DESC LIMIT 1",
-            [sha],
-            |r| r.get(0),
-        )
-        .ok();
-    let open_dir = app
-        .path()
-        .temp_dir()
-        .map_err(|e| AppError::new(ErrorCode::Io, "Could not open the file").with_details(e))?
-        .join(format!("{}-open", app.config().identifier));
-    Ok(store(state).expose(sha, name.as_deref().unwrap_or("file"), &open_dir)?)
+/// The folder under the attachments folder for the copies made for the system to use; the
+/// start-up clean-up sweeps what is a day old.
+pub(crate) fn temp_folder(state: &AppState, which: &str) -> PathBuf {
+    temp_dir(&state.paths.attachments_dir).join(which)
 }
 
-/// Opens a file in the system's app for it. The file is shown under its own name, so the system
-/// finds the right app by its extension. Fails with `not_found` while the file has not arrived.
+/// What the system needs to open a file: its stored copy under the name a person gave it.
+pub(crate) fn named_copy(state: &AppState, sha: &str) -> Result<PathBuf, AppError> {
+    let name = mnemora_attachments::name_of(&lock(&state.db), sha)?;
+    Ok(store(state).expose(sha, name.as_deref().unwrap_or("file"), &temp_folder(state, "open"))?)
+}
+
+/// What `attachment_open` did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum OpenedAs {
+    /// The system's app for the file was started.
+    Opened,
+    /// The file is of a kind that can run, so it was shown in the file manager instead ("Shown
+    /// in Finder").
+    Shown,
+}
+
+/// Opens a file in the system's app for it, when it is a document, picture, media or archive. The
+/// file is shown under its own name, so the system finds the right app by its extension. Any
+/// other kind (a script, an app, a package) is shown in the file manager instead and never
+/// launched: it came from a person's own device or a peer, and a tap must not run it. Says which
+/// happened. Fails with `not_found` while the file has not arrived.
 #[tauri::command]
 #[specta::specta]
 pub fn attachment_open<R: Runtime>(
     app: AppHandle<R>,
     state: State<'_, AppState>,
     sha: String,
-) -> Result<(), AppError> {
-    let path = named_copy(&app, &state, &sha)?;
-    app.opener()
-        .open_path(path.display().to_string(), None::<&str>)
-        .map_err(|e| AppError::new(ErrorCode::Io, "Could not open the file").with_details(e))
+) -> Result<OpenedAs, AppError> {
+    let path = named_copy(&state, &sha)?;
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    if mnemora_attachments::open::may_launch(&name) {
+        app.opener()
+            .open_path(path.display().to_string(), None::<&str>)
+            .map_err(|e| AppError::new(ErrorCode::Io, "Could not open the file").with_details(e))?;
+        Ok(OpenedAs::Opened)
+    } else {
+        app.opener()
+            .reveal_item_in_dir(path)
+            .map_err(|e| AppError::new(ErrorCode::Io, "Could not show the file").with_details(e))?;
+        Ok(OpenedAs::Shown)
+    }
 }
 
 /// Shows a file in the system file manager ("Show in Finder"), selected, under its own name.
@@ -219,7 +264,7 @@ pub fn attachment_reveal<R: Runtime>(
     state: State<'_, AppState>,
     sha: String,
 ) -> Result<(), AppError> {
-    let path = named_copy(&app, &state, &sha)?;
+    let path = named_copy(&state, &sha)?;
     app.opener()
         .reveal_item_in_dir(path)
         .map_err(|e| AppError::new(ErrorCode::Io, "Could not show the file").with_details(e))
@@ -250,15 +295,9 @@ pub(crate) fn respond<R: Runtime>(
             body: Vec::new(),
         },
     };
-    let mut response = tauri::http::Response::builder()
-        .status(served.status)
-        .header("Content-Type", served.content_type)
-        // Whatever it holds is shown as data, never as a page.
-        .header("X-Content-Type-Options", "nosniff")
-        .header("Content-Security-Policy", "sandbox");
-    if served.immutable {
-        // A hash never names other bytes.
-        response = response.header("Cache-Control", "private, max-age=31536000, immutable");
+    let mut response = tauri::http::Response::builder().status(served.status);
+    for (key, value) in served.headers() {
+        response = response.header(key, value);
     }
     response.body(served.body).unwrap_or_default()
 }

@@ -354,6 +354,25 @@ fn half_written_imports_are_swept_after_a_day() {
     );
 }
 
+#[test]
+fn temp_copies_for_the_system_are_swept_after_a_day_with_their_folders() {
+    let f = fixture();
+    let temp = mnemora_core::paths::temp_dir(f.store.dir());
+    let pasted = temp.join("paste").join("123");
+    let opened = temp.join("open").join("abcd");
+    std::fs::create_dir_all(&pasted).unwrap();
+    std::fs::create_dir_all(&opened).unwrap();
+    std::fs::write(pasted.join("pasted.png"), b"png").unwrap();
+    std::fs::write(opened.join("plan.pdf"), b"pdf").unwrap();
+    let now = mnemora_core::util::now_ms();
+    assert_eq!(gc::collect(&f.conn, &f.store, now).unwrap().partial, 0);
+    assert!(pasted.join("pasted.png").exists());
+    let swept = gc::collect(&f.conn, &f.store, now + 2 * 86_400_000).unwrap();
+    assert_eq!(swept.partial, 2);
+    assert!(!pasted.exists() && !opened.exists(), "empty folders go too");
+    assert!(temp.exists(), "the temp root stays");
+}
+
 fn receive(
     conn: &Connection,
     id: &str,

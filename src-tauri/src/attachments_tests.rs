@@ -122,6 +122,80 @@ fn an_import_returns_a_staged_file_stores_it_once_and_refuses_what_is_too_big() 
     );
 }
 
+fn import_path_err(app: &TestApp, path: &std::path::Path) -> Value {
+    app.invoke::<Value>(
+        "attachment_import_path",
+        json!({ "path": path.display().to_string() }),
+    )
+    .unwrap_err()
+}
+
+fn data_dir_of(app: &TestApp) -> std::path::PathBuf {
+    let info: Value = app.invoke("app_info", json!({})).unwrap();
+    let dir = std::path::PathBuf::from(info["data_dir"].as_str().unwrap());
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+#[test]
+fn a_path_import_takes_only_regular_files_outside_the_apps_own_folders() {
+    let app = TestApp::new();
+    let data = data_dir_of(&app);
+    let outside = tempfile::tempdir().unwrap();
+
+    // A folder is not a file.
+    assert_eq!(import_path_err(&app, outside.path())["code"], "validation");
+
+    // The database, a backup and a file in the config folder are the app's own.
+    let db = data.join("mnemora.db");
+    std::fs::write(&db, "database").unwrap();
+    assert_eq!(import_path_err(&app, &db)["code"], "validation");
+    let backups = data.join("backups");
+    std::fs::create_dir_all(&backups).unwrap();
+    std::fs::write(backups.join("b.db"), "backup").unwrap();
+    assert_eq!(import_path_err(&app, &backups.join("b.db"))["code"], "validation");
+    let info: Value = app.invoke("app_info", json!({})).unwrap();
+    let logs = std::path::PathBuf::from(info["log_dir"].as_str().unwrap());
+    std::fs::create_dir_all(&logs).unwrap();
+    std::fs::write(logs.join("a.log"), "log").unwrap();
+    assert_eq!(import_path_err(&app, &logs.join("a.log"))["code"], "validation");
+
+    // A link that leads there is no way around it.
+    #[cfg(unix)]
+    {
+        let link = outside.path().join("innocent.txt");
+        std::os::unix::fs::symlink(&db, &link).unwrap();
+        assert_eq!(import_path_err(&app, &link)["code"], "validation");
+    }
+
+    // A file the person has, even through a link, and the app's own temp copies are fine.
+    let plain = outside.path().join("plain.txt");
+    std::fs::write(&plain, "hello").unwrap();
+    #[cfg(unix)]
+    {
+        let link = outside.path().join("link.txt");
+        std::os::unix::fs::symlink(&plain, &link).unwrap();
+        let staged: Value = app
+            .invoke(
+                "attachment_import_path",
+                json!({ "path": link.display().to_string() }),
+            )
+            .unwrap();
+        assert_eq!(staged["name"], "link.txt");
+    }
+    let temp = mnemora_core::paths::temp_dir(&data.join(mnemora_core::paths::ATTACHMENTS_DIR))
+        .join("paste");
+    std::fs::create_dir_all(&temp).unwrap();
+    std::fs::write(temp.join("pasted.png"), png()).unwrap();
+    let staged: Value = app
+        .invoke(
+            "attachment_import_path",
+            json!({ "path": temp.join("pasted.png").display().to_string() }),
+        )
+        .unwrap();
+    assert_eq!(staged["name"], "pasted.png");
+}
+
 #[test]
 fn a_comment_is_valid_with_files_and_no_text_and_made_in_one_transaction() {
     let app = TestApp::new();
