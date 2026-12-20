@@ -23,7 +23,7 @@ A file is removed from disk when no live Attachment row has referred to it for 3
 - A Comment or Entry is valid with text or at least one Attachment.
 - New pinned dependencies for the file picker and the clipboard.
 
-## Implementation notes (v0.2.33)
+## Implementation notes
 
 - **A crate of its own.** Attachments live in `crates/attachments`, not in core: two Modules own text that carries files (Todo's Comments and Task notes, the Journal's Entries), and Modules never import each other. Core holds only the contract, `mnemora_core::attach` (owner kinds, `StagedFile`, `AttachmentHooks`), which the Attachments Module registers when it is built. Owners attach, remove, count, search and cascade through it, inside their own transaction.
 - **Staging.** An import writes the file into the store at once and returns a `StagedFile`; no row exists until a create or edit command takes the staged file back. Files nothing ever attached are freed by the same 30-day rule as removed ones.
