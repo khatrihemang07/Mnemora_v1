@@ -172,7 +172,7 @@ pub(crate) fn check_list_change(conn: &Connection, task: &Task) -> AppResult<()>
 /// Gives every Sub-task below `root` the List `root` is in now (each change recorded as a
 /// `move`): moving a parent moves its tree.
 pub(crate) fn carry_list(conn: &Connection, root: &Task, now: i64) -> AppResult<()> {
-    for mut task in repo::descendants(conn, &root.id)? {
+    for mut task in repo::descendants_across_lists(conn, &root.id)? {
         if task.list_id == root.list_id {
             continue;
         }

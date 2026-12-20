@@ -56,7 +56,7 @@ pub(crate) const TASK: SyncEntity = SyncEntity {
         SyncField::value("closed_at").in_group(STATE),
         SyncField::value("repeat_of"),
         // Sub-tasks (ADR 0029): newest wins. A merge can leave a parent that is deleted, in
-        // another List or a cycle; readers cope (`tree::nest`), so nothing is checked here.
+        // another List or a cycle; readers and writers cope (`tree::valid_parents`), so nothing is checked here.
         SyncField::value("parent_id"),
         SyncField::value("collapsed"),
         SyncField::value("created_at"),

@@ -4,6 +4,7 @@ use mnemora_core::error::{AppError, AppResult, ErrorCode};
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use crate::task::{Task, TaskState};
+use crate::tree::{self, Link};
 
 pub(crate) const COLUMNS: &str =
     "id, list_id, title, notes, due_date, due_time, repeat_freq, repeat_every,
@@ -619,102 +620,139 @@ pub fn children(conn: &Connection, id: &str) -> AppResult<Vec<Task>> {
         .map_err(corrupt_or_db)
 }
 
-/// Every live Sub-task below a Task, at any depth, parents before their children (so a caller
-/// writing them one by one meets each parent first). The walk keeps what it has seen, so a
-/// cycle that sync left cannot loop it.
-pub fn descendants(conn: &Connection, id: &str) -> AppResult<Vec<Task>> {
-    let mut seen = std::collections::HashSet::from([id.to_owned()]);
-    let mut out = Vec::new();
-    let mut next = vec![id.to_owned()];
-    while !next.is_empty() {
-        let mut level = Vec::new();
-        for parent in &next {
-            for child in children(conn, parent)? {
-                if seen.insert(child.id.clone()) {
-                    level.push(child.id.clone());
-                    out.push(child);
-                }
-            }
-        }
-        next = level;
+/// The place in the tree of every live Task, and of `also` (a Task being deleted or undone is
+/// still the root of its walk).
+fn live_links(conn: &Connection, also: &str) -> AppResult<Vec<Link>> {
+    let mut stmt = conn.prepare(
+        "SELECT id, parent_id, list_id, sort_key, state = 'open' FROM todo_tasks
+         WHERE deleted_at IS NULL OR id = ?1",
+    )?;
+    stmt.query_map([also], link_row)?
+        .collect::<Result<_, _>>()
+        .map_err(Into::into)
+}
+
+fn link_row(r: &Row<'_>) -> rusqlite::Result<Link> {
+    Ok(Link {
+        id: r.get(0)?,
+        parent_id: r.get(1)?,
+        list_id: r.get(2)?,
+        sort_key: r.get(3)?,
+        open: r.get(4)?,
+    })
+}
+
+/// The Tasks `ids` names, in that order (a missing one is skipped).
+fn tasks_in_order(conn: &Connection, ids: &[String]) -> AppResult<Vec<Task>> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
     }
-    Ok(out)
+    let json = serde_json::to_string(ids).unwrap_or_else(|_| "[]".to_owned());
+    let mut stmt = conn.prepare(&format!(
+        "SELECT {COLUMNS} FROM todo_tasks WHERE id IN (SELECT value FROM json_each(?1))"
+    ))?;
+    let mut found: std::collections::HashMap<String, Task> = stmt
+        .query_map([json], from_row)?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(corrupt_or_db)?
+        .into_iter()
+        .map(|t| (t.id.clone(), t))
+        .collect();
+    Ok(ids.iter().filter_map(|id| found.remove(id)).collect())
+}
+
+/// Every live Sub-task below a Task, at any depth, parents before their children (so a caller
+/// writing them one by one meets each parent first). Only links that `tree::valid_parents` keeps
+/// count (the sync conflict rule): a Task whose stored parent is in a cycle, deleted or in
+/// another List is top level, so it is not below anything and a cascade never reaches it.
+pub fn descendants(conn: &Connection, id: &str) -> AppResult<Vec<Task>> {
+    walk_below(conn, id, true)
+}
+
+/// [`descendants`] without the same-List rule: for moving a Task, whose own List has just
+/// changed and whose tree is about to follow it. Cycles and deleted parents still cut a link, and
+/// a Sub-task left in another List by a conflict is brought along, which settles it.
+pub fn descendants_across_lists(conn: &Connection, id: &str) -> AppResult<Vec<Task>> {
+    walk_below(conn, id, false)
+}
+
+fn walk_below(conn: &Connection, id: &str, same_list: bool) -> AppResult<Vec<Task>> {
+    let mut links = live_links(conn, id)?;
+    if !same_list {
+        for link in &mut links {
+            link.list_id = None;
+        }
+    }
+    let ids: Vec<String> = tree::below(&links, &[id], |_| true)
+        .into_iter()
+        .flatten()
+        .map(|i| links[i].id.clone())
+        .collect();
+    tasks_in_order(conn, &ids)
 }
 
 /// The ids of every Sub-task below a Task that was deleted together with it (the same
-/// `deleted_at` stamp), deleted ones only: what Undo of a delete brings back.
+/// `deleted_at` stamp), deleted ones only: what Undo of a delete brings back. The same valid
+/// links as [`descendants`] (cycles and missing parents cut them), among the Tasks deleted at
+/// that stamp.
 pub fn deleted_together(conn: &Connection, id: &str, stamp: i64) -> AppResult<Vec<String>> {
-    let mut seen = std::collections::HashSet::from([id.to_owned()]);
-    let mut out = Vec::new();
-    let mut next = vec![id.to_owned()];
     let mut stmt = conn.prepare(
-        "SELECT id FROM todo_tasks WHERE parent_id = ?1 AND deleted_at = ?2 ORDER BY sort_key, id",
+        "SELECT id, parent_id, list_id, sort_key, state = 'open' FROM todo_tasks
+         WHERE deleted_at = ?1 OR id = ?2",
     )?;
-    while !next.is_empty() {
-        let mut level = Vec::new();
-        for parent in &next {
-            let ids: Vec<String> = stmt
-                .query_map(params![parent, stamp], |r| r.get(0))?
-                .collect::<Result<_, _>>()?;
-            for child in ids {
-                if seen.insert(child.clone()) {
-                    level.push(child.clone());
-                    out.push(child);
-                }
-            }
-        }
-        next = level;
+    let mut links: Vec<Link> = stmt
+        .query_map(params![stamp, id], link_row)?
+        .collect::<Result<_, _>>()?;
+    // The tree comes back into the root's List whatever List each row was left in (a List
+    // deleted meanwhile moves the Tasks it held, deleted or not), so Lists play no part here.
+    for link in &mut links {
+        link.list_id = None;
     }
-    Ok(out)
+    Ok(tree::below(&links, &[id], |_| true)
+        .into_iter()
+        .flatten()
+        .map(|i| links[i].id.clone())
+        .collect())
 }
 
-/// The live Tasks above a Task, nearest first. Stops at a parent that is missing or deleted,
-/// and at a cycle.
+/// The live Tasks above a Task, nearest first, along links that `tree::valid_parents` keeps:
+/// it stops at a parent that is missing, deleted or in another List, and a Task in a cycle has
+/// no ancestors.
 pub fn ancestors(conn: &Connection, id: &str) -> AppResult<Vec<Task>> {
-    let mut seen = std::collections::HashSet::from([id.to_owned()]);
-    let mut out = Vec::new();
-    let mut at = get(conn, id)?.and_then(|t| t.parent_id);
-    while let Some(parent) = at {
-        if !seen.insert(parent.clone()) {
-            break;
-        }
-        let Some(task) = get(conn, &parent)? else {
-            break;
-        };
-        let next = task.parent_id.clone();
-        out.push(task);
-        at = next;
+    let links = live_links(conn, id)?;
+    let parent = tree::valid_parents(
+        links
+            .iter()
+            .map(|l| (l.id.as_str(), l.parent_id.as_deref(), l.list_id.as_deref())),
+    );
+    let mut ids = Vec::new();
+    let mut at = links.iter().position(|l| l.id == id).and_then(|i| parent[i]);
+    while let Some(i) = at {
+        ids.push(links[i].id.clone());
+        at = parent[i];
     }
-    Ok(out)
+    tasks_in_order(conn, &ids)
 }
 
 /// The closed (done or Won't do) live Tasks that hang below `open`, at any depth through other
-/// closed ones: Done Sub-tasks stay in the tree under an open parent, struck through.
+/// closed ones: Done Sub-tasks stay in the tree under an open parent, struck through. Valid links
+/// only, as [`descendants`].
 pub fn closed_under(conn: &Connection, open: &[Task]) -> AppResult<Vec<Task>> {
-    let mut stmt = conn.prepare(&format!(
-        "SELECT {COLUMNS} FROM todo_tasks
-         WHERE parent_id IN (SELECT value FROM json_each(?1))
-           AND state <> 'open' AND deleted_at IS NULL
-         ORDER BY sort_key, id"
-    ))?;
-    let mut seen: std::collections::HashSet<String> = open.iter().map(|t| t.id.clone()).collect();
-    let mut found = Vec::new();
-    let mut level: Vec<String> = open.iter().map(|t| t.id.clone()).collect();
-    while !level.is_empty() {
-        let parents = serde_json::to_string(&level).unwrap_or_else(|_| "[]".to_owned());
-        let rows: Vec<Task> = stmt
-            .query_map([parents], from_row)?
-            .collect::<Result<_, _>>()
-            .map_err(corrupt_or_db)?;
-        level = Vec::new();
-        for task in rows {
-            if seen.insert(task.id.clone()) {
-                level.push(task.id.clone());
-                found.push(task);
-            }
-        }
-    }
-    Ok(found)
+    let links: Vec<Link> = {
+        let mut stmt = conn.prepare(
+            "SELECT id, parent_id, list_id, sort_key, state = 'open' FROM todo_tasks
+             WHERE deleted_at IS NULL",
+        )?;
+        stmt.query_map([], link_row)?
+            .collect::<Result<_, _>>()?
+    };
+    let roots: Vec<&str> = open.iter().map(|t| t.id.as_str()).collect();
+    let ids: Vec<String> = tree::below(&links, &roots, |l| !l.open)
+        .into_iter()
+        .flatten()
+        .map(|i| links[i].id.clone())
+        .collect();
+    tasks_in_order(conn, &ids)
 }
 
 /// Sets or clears the parent, and stamps `updated_at`.
