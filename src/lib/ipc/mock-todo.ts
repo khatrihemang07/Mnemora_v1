@@ -653,6 +653,9 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
   };
 
   return {
+    /** A live Comment's text (the Attachments mock asks, to keep a text-less Comment's last file). */
+    commentBody: (id: string) => findComment(id)?.body,
+
     handles: (cmd: string) => cmd.startsWith('todo_') || cmd === 'activity_item',
 
     /** Whether an `editing_*` call is about a Task (the Journal takes the rest). */
@@ -1873,7 +1876,8 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
           return copy(own.map(wireComment));
         }
         case 'todo_comment_add': {
-          const body = validateBody(a.body as string);
+          const body =
+            a.allowBlank === true ? (a.body as string).trim() : validateBody(a.body as string);
           if (!find(a.taskId)) throw missing();
           const now = Date.now();
           const comment: StoredComment = {
@@ -1889,7 +1893,8 @@ export function createTodoMock(prefs: (key: string) => unknown = () => undefined
           return copy(wireComment(comment));
         }
         case 'todo_comment_edit': {
-          const body = validateBody(a.body as string);
+          const body =
+            a.allowBlank === true ? (a.body as string).trim() : validateBody(a.body as string);
           const comment = findComment(a.id);
           if (!comment) throw commentMissing();
           if (comment.body !== body) {

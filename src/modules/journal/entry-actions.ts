@@ -1,3 +1,5 @@
+import { copyWithAttachments } from '../../lib/attachments/adapter';
+import { loadOwnerAttachments } from '../../lib/attachments/load';
 import type { Entry } from '../../lib/ipc/bindings';
 import { toggleTaskLine } from '../../lib/ui/markdown/tasks';
 import { MINOR_MS, notify, notifyAction, notifyError, notifyUndo } from '../../lib/ui/toast';
@@ -27,10 +29,10 @@ export async function tickTask(entry: Entry, line: number): Promise<void> {
   }
 }
 
-/** Copies the Entry's Markdown. */
+/** Copies the Entry's Markdown; its files ride along for a paste inside Mnemora. */
 export async function copyEntryText(entry: Entry): Promise<void> {
   try {
-    await navigator.clipboard.writeText(entry.body);
+    await copyWithAttachments(entry.body, await loadOwnerAttachments('entry', entry.id));
     notify('Copied');
   } catch {
     notifyError("Couldn't copy", MINOR_MS);

@@ -3,6 +3,7 @@
   Component for both, controlled: the caller owns `open` and says where with `anchor` (an element or
   a screen point). Bits UI gives arrow keys, typeahead, Esc and outside-click. Dismissing returns
   focus to the anchor element (or `returnFocus`); picking an item leaves focus to whatever the action opens.
+  It is marked `data-editor-popup`, so picking from it never counts as a click outside an open editor.
   An optional `heading` names a choice menu ("Sort Lists by"); `checked` ticks the current choice.
   With `pickByKey`, pressing an item's `shortcut` key while the menu is open picks it.
 -->
@@ -135,6 +136,7 @@
       collisionPadding={edge}
       aria-label={label}
       data-bare
+      data-editor-popup
       {onCloseAutoFocus}
       {onkeydown}
       onInteractOutside={(e) => !settled && e.preventDefault()}

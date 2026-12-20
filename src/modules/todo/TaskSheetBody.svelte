@@ -20,6 +20,7 @@
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
+  import { useOwnerAttachments } from '../../lib/attachments/load';
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import ArrowLeft from '~icons/lucide/arrow-left';
   import Calendar from '~icons/lucide/calendar';
@@ -66,6 +67,7 @@
   import CommentsSheet from './CommentsSheet.svelte';
   import SubtasksSection from './SubtasksSection.svelte';
   import TaskCommentsFold from './TaskCommentsFold.svelte';
+  import NotesFiles from './NotesFiles.svelte';
   import TaskNotesCard from './TaskNotesCard.svelte';
   import { createdStamp, isOverdue, stampLabel, taskRepeat, WHEN_TONE_TEXT, whenChipLabel, whenLook } from './dates';
   import HistorySection from './HistorySection.svelte';
@@ -111,6 +113,7 @@
   let { id, setFull }: { id: string; setFull?: (full: boolean) => void } = $props();
 
   const query = createQuery(() => taskQuery(id));
+  const noteFiles = useOwnerAttachments(() => ({ kind: 'task_notes', id }));
   const sidebar = createQuery(() => listsQuery());
   const stored = $derived(query.data);
   const list = $derived(
@@ -674,25 +677,27 @@
     class="cursor-text border-t border-line pt-2.5 [--md-cb-hue:var(--hue-todo)]"
     onclick={(e) => e.target === e.currentTarget && editor?.focus()}
   >
-    <MarkdownEditor
-      bind:this={editor}
-      spellcheck={spellcheck.on}
-      value={notes}
-      onchange={(text) => {
-        hold.take('notes');
-        notes = text;
-        editing?.setNotes(text);
-      }}
-      onfocuschange={(focused) => {
-        if (!focused) void letGo('notes');
-      }}
-      onfinish={() => void closeSheet()}
-      label="Notes"
-      placeholder="Notes (Markdown). - [ ] adds a checklist item"
-      bare
-      checklist
-      class="min-h-20 text-[0.95rem] leading-[1.6]"
-    />
+    <NotesFiles taskId={id}>
+      <MarkdownEditor
+        bind:this={editor}
+        spellcheck={spellcheck.on}
+        value={notes}
+        onchange={(text) => {
+          hold.take('notes');
+          notes = text;
+          editing?.setNotes(text);
+        }}
+        onfocuschange={(focused) => {
+          if (!focused) void letGo('notes');
+        }}
+        onfinish={() => void closeSheet()}
+        label="Notes"
+        placeholder="Notes (Markdown). - [ ] adds a checklist item"
+        bare
+        checklist
+        class="min-h-20 text-[0.95rem] leading-[1.6]"
+      />
+    </NotesFiles>
   </div>
 {/snippet}
 
@@ -714,20 +719,22 @@
     }}
   >
     <AlignLeft class="absolute top-[1.1rem] left-4 size-5 text-muted" />
-    <MarkdownEditor
-      bind:this={editor}
-      spellcheck={spellcheck.on}
-      value={notesDraft}
-      onchange={(text) => (notesDraft = text)}
-      onescape={() => void leaveEdit()}
-      onfinish={() => void saveEdit()}
-      ownScrollBox
-      label="Notes"
-      placeholder="Notes (Markdown). - [ ] adds a checklist item"
-      bare
-      checklist
-      class="min-h-20 font-content text-md leading-[1.55]"
-    />
+    <NotesFiles taskId={id}>
+      <MarkdownEditor
+        bind:this={editor}
+        spellcheck={spellcheck.on}
+        value={notesDraft}
+        onchange={(text) => (notesDraft = text)}
+        onescape={() => void leaveEdit()}
+        onfinish={() => void saveEdit()}
+        ownScrollBox
+        label="Notes"
+        placeholder="Notes (Markdown). - [ ] adds a checklist item"
+        bare
+        checklist
+        class="min-h-20 font-content text-md leading-[1.55]"
+      />
+    </NotesFiles>
   </div>
 {/snippet}
 
@@ -838,8 +845,8 @@
     </div>
     <i bind:this={titleSentinel} aria-hidden="true" class="-mt-px block h-px"></i>
 
-    {#if notes.trim() !== ''}
-      <TaskNotesCard {notes} ontoggle={(line) => tickNote(line)} onedit={() => void openEdit('notes')} />
+    {#if notes.trim() !== '' || (noteFiles.data?.length ?? 0) > 0}
+      <TaskNotesCard taskId={stored.id} {notes} ontoggle={(line) => tickNote(line)} onedit={() => void openEdit('notes')} />
     {/if}
 
     <button

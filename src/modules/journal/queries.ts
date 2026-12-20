@@ -4,7 +4,7 @@ import {
   keepPreviousData,
   queryOptions,
 } from '@tanstack/svelte-query';
-import { commands, type Entry, type Page } from '../../lib/ipc/bindings';
+import { commands, type Entry, type Page, type StagedFile } from '../../lib/ipc/bindings';
 import { queryClient } from '../../lib/ipc/query-client';
 import { unwrap } from '../../lib/ipc/unwrap';
 import { firstParam, newerParam, olderParam, PAGE_SIZE, type PagesParam } from './paging';
@@ -102,6 +102,40 @@ export function createEntry(
 
 export function updateEntry(id: string, text: string, sessionId: string): Promise<Entry> {
   return unwrap(commands.journalEntryUpdate(id, text, sessionId));
+}
+
+/** Writes an Entry together with files already read into the store (text may be empty then). */
+export function createEntryWithFiles(
+  pageDate: string,
+  text: string,
+  where: WrittenWhere,
+  sessionId: string,
+  files: StagedFile[],
+): Promise<Entry> {
+  return unwrap(
+    commands.journalEntryCreateWithFiles(
+      {
+        page_date: pageDate,
+        text,
+        written_tz: where.tz,
+        written_offset_min: where.offsetMin,
+        session_id: sessionId,
+      },
+      files,
+      null,
+    ),
+  );
+}
+
+/** Saves an Entry's text and the files added to it and taken off it, in one step. */
+export function updateEntryWithFiles(
+  id: string,
+  text: string,
+  sessionId: string,
+  add: StagedFile[],
+  remove: string[],
+): Promise<Entry> {
+  return unwrap(commands.journalEntryUpdateWithFiles(id, text, sessionId, add, remove));
 }
 
 /**

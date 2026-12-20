@@ -5,6 +5,7 @@ import Circle from '~icons/lucide/circle';
 import CircleCheck from '~icons/lucide/circle-check';
 import CircleX from '~icons/lucide/circle-x';
 import Combine from '~icons/lucide/combine';
+import FileMinus from '~icons/lucide/file-minus';
 import Flag from '~icons/lucide/flag';
 import FolderInput from '~icons/lucide/folder-input';
 import IndentIncrease from '~icons/lucide/indent-increase';
@@ -12,6 +13,7 @@ import ListPlus from '~icons/lucide/list-plus';
 import ListTree from '~icons/lucide/list-tree';
 import MessageSquareText from '~icons/lucide/message-square-text';
 import MessageSquareX from '~icons/lucide/message-square-x';
+import Paperclip from '~icons/lucide/paperclip';
 import Pencil from '~icons/lucide/pencil';
 import Plus from '~icons/lucide/plus';
 import Repeat from '~icons/lucide/repeat';
@@ -39,6 +41,9 @@ export const todoActivityKinds: Record<string, Icon> = {
   commented: MessageSquareText,
   comment_edited: MessageSquareText,
   comment_deleted: MessageSquareX,
+  // "Attached photo.jpg" and "Removed photo.jpg": Attachments' rows on the Task a Comment or its notes belong to.
+  attached: Paperclip,
+  attachment_removed: FileMinus,
   deleted: Trash2,
   restored: Undo2,
   reordered: ArrowUpDown,

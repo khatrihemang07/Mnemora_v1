@@ -7,6 +7,8 @@
   clicking away or leaving) discards the Entry; while the box keeps focus, empty text just waits.
   A failed save keeps the text and shows a banner; the next edit retries. The date chip puts the
   Entry on any other Page, past or future (`date`, null is Today; reset to Today on finish).
+  A paperclip (a menu of Photos, Camera and File on a phone), a paste or a drop attaches files: they sit as
+  chips above the row and go with the Entry when it is finished (text is optional then).
   Esc finishes and blurs unless the host gives `onescape`. Hiding the window only saves; closing it
   is a finish. Hosts read `text`, `error`, `focused` and `dateOpen` through bindings, and call
   `focus()`, `blur()`, `finish()`, `hasText()` through `bind:this`. Leaving (unmount) finishes what
@@ -16,7 +18,11 @@
   import { onDestroy, onMount, untrack } from 'svelte';
   import CalendarDays from '~icons/lucide/calendar-days';
   import Check from '~icons/lucide/check';
+  import { takesFiles } from '../../lib/attachments/dnd';
+  import { PendingFiles as PendingState } from '../../lib/attachments/pending.svelte';
   import { setTimer } from '../../lib/timing';
+  import AttachButton from '../../lib/ui/AttachButton.svelte';
+  import PendingFiles from '../../lib/ui/PendingFiles.svelte';
   import { notifyUndo } from '../../lib/ui/toast';
   import Chip from '../../lib/ui/Chip.svelte';
   import DatePicker from '../../lib/ui/DatePicker.svelte';
@@ -32,12 +38,14 @@
   import { useMarkedDays } from './marked-days.svelte';
   import {
     createEntry,
+    createEntryWithFiles,
     deleteEntry,
     deviceWrittenWhere,
     invalidateJournal,
     moveEntry,
     restoreEntry,
     updateEntry,
+    updateEntryWithFiles,
   } from './queries';
 
   type Editor = ReturnType<typeof MarkdownEditor>;
@@ -119,6 +127,24 @@
       error = null;
       return entry;
     },
+    attach: async (id, body, sessionId, chosen, files) => {
+      let entry: { id: string };
+      if (id === null) {
+        const now = new Date();
+        entry = await createEntryWithFiles(
+          chosen ?? localDateString(now),
+          body,
+          deviceWrittenWhere(now),
+          sessionId,
+          files,
+        );
+        oncreate?.(entry.id);
+      } else {
+        entry = await updateEntryWithFiles(id, body, sessionId, files, []);
+      }
+      error = null;
+      return entry;
+    },
     discard: async (id) => {
       await deleteEntry(id);
       notifyUndo('Entry discarded', () => {
@@ -132,13 +158,19 @@
     },
   });
 
+  /** Files waiting to go with the Entry: they attach when the box is finished. */
+  const pending = new PendingState();
+  $effect(() => {
+    composer.files = pending.ready;
+  });
+
   // The chip is the one source of the date; the composer follows it (and moves an Entry already made).
   $effect(() => composer.setPageDate(date));
 
   export const focus = () => editor?.focus();
   export const blur = () => editor?.blur();
-  /** Whether anything but blanks is written. */
-  export const hasText = () => text.trim() !== '';
+  /** Whether anything but blanks is written, or a file is waiting. */
+  export const hasText = () => text.trim() !== '' || pending.hasFiles;
 
   /** Finishes, or discards a cleared Entry. `refocus` is off when focus is leaving on purpose. */
   export async function finish(returnFocus = true) {
@@ -184,7 +216,7 @@
 
   // Leaving mid-sentence still saves it; leaving it cleared discards the Entry.
   onDestroy(() => {
-    if (composer.text.trim() || composer.cleared) {
+    if (composer.text.trim() || composer.cleared || composer.files.length > 0) {
       void composer.finish().then(() => onleave?.());
     }
   });
@@ -204,10 +236,13 @@
   </div>
 {/if}
 <div
-  class="flex items-end gap-2 rounded-md border border-line bg-surface p-2 shadow-card
-    transition-colors duration-(--dur) ease-out focus-within:border-accent"
+  use:takesFiles={() => pending}
+  class="flex flex-col gap-2 rounded-md border border-line bg-surface p-2 shadow-card
+    transition-colors duration-(--dur) ease-out focus-within:border-accent data-dropping:border-accent"
   {onkeydowncapture}
 >
+  <PendingFiles {pending} />
+  <div class="flex items-end gap-2">
   <Chip
     bind:ref={dateChip}
     icon={CalendarDays}
@@ -244,6 +279,7 @@
     bare
     class="min-h-8 flex-1 px-1 py-1"
   />
+  <AttachButton {pending} class="self-start" />
   <IconButton
     icon={Check}
     label="Finish Entry"
@@ -252,6 +288,7 @@
     onpointerdown={(e) => e.preventDefault()}
     onclick={() => void finish()}
   />
+</div>
 </div>
 <DatePicker
   bind:open={dateOpen}

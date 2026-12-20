@@ -17,6 +17,7 @@ import {
   type QuickEdit,
   type RepeatRule,
   type Rescheduled,
+  type StagedFile,
   type Task,
   type TaskSort,
   type TextRange,
@@ -374,12 +375,39 @@ export function updateTask(
   return unwrap(commands.todoTaskUpdate(id, title, notes, sessionId, undo));
 }
 
-export function addComment(taskId: string, body: string): Promise<Comment> {
-  return unwrap(commands.todoCommentAdd(taskId, body));
+export function addComment(
+  taskId: string,
+  body: string,
+  files: StagedFile[] = [],
+): Promise<Comment> {
+  return unwrap(
+    files.length > 0
+      ? commands.todoCommentAddWithFiles(taskId, body, files)
+      : commands.todoCommentAdd(taskId, body),
+  );
 }
 
-export function editComment(id: string, body: string): Promise<Comment> {
-  return unwrap(commands.todoCommentEdit(id, body));
+/** Saves a Comment's text and the files added to it and taken off it, in one step. */
+export function editComment(
+  id: string,
+  body: string,
+  add: StagedFile[] = [],
+  remove: string[] = [],
+): Promise<Comment> {
+  return unwrap(
+    add.length > 0 || remove.length > 0
+      ? commands.todoCommentEditWithFiles(id, body, add, remove)
+      : commands.todoCommentEdit(id, body),
+  );
+}
+
+/** Adds and removes files on a Task's notes. */
+export function changeNotesFiles(
+  taskId: string,
+  add: StagedFile[],
+  remove: string[],
+): Promise<null> {
+  return unwrap(commands.todoTaskChangeNotesFiles(taskId, add, remove));
 }
 
 export function deleteComment(id: string): Promise<null> {

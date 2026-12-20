@@ -109,6 +109,9 @@ export function createJournalMock(seed = false, flags: JournalMockFlags = { fail
       | ((c: { entry: Entry; base: string; showing: string; other: string }) => void)
       | undefined,
 
+    /** A live Entry's text (the Attachments mock asks, to keep a text-less Entry's last file). */
+    bodyOf: (id: string) => find(id)?.body,
+
     handles: (cmd: string) => cmd.startsWith('journal_') || cmd.startsWith('editing_'),
 
     /**
@@ -243,7 +246,8 @@ export function createJournalMock(seed = false, flags: JournalMockFlags = { fail
         }
         case 'journal_entry_create': {
           const n = a.entry as NewEntry;
-          if (!n.text.trim()) throw fail('validation', "An Entry can't be blank");
+          if (!n.text.trim() && a.allowBlank !== true)
+            throw fail('validation', "An Entry can't be blank");
           if (!validDate(n.page_date)) throw fail('validation', 'Not a valid date');
           if (!n.written_tz.trim() || [...n.written_tz].length > MAX_ZONE_CHARS) {
             throw fail('validation', 'Not a valid time zone');
@@ -275,7 +279,8 @@ export function createJournalMock(seed = false, flags: JournalMockFlags = { fail
             };
           }
           const text = a.text as string;
-          if (!text.trim()) throw fail('validation', "An Entry can't be blank");
+          if (!text.trim() && a.allowBlank !== true)
+            throw fail('validation', "An Entry can't be blank");
           const entry = find(a.id);
           if (!entry) throw missing();
           const now = Date.now();

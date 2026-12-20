@@ -14,11 +14,17 @@
   import { tick } from 'svelte';
   import ChevronRight from '~icons/lucide/chevron-right';
   import Ellipsis from '~icons/lucide/ellipsis';
+  import Copy from '~icons/lucide/copy';
   import Pencil from '~icons/lucide/pencil';
   import SendHorizontal from '~icons/lucide/send-horizontal';
   import Trash2 from '~icons/lucide/trash-2';
   import X from '~icons/lucide/x';
-  import type { Comment } from '../../lib/ipc/bindings';
+  import { takesFiles } from '../../lib/attachments/dnd';
+  import { PendingFiles as PendingState } from '../../lib/attachments/pending.svelte';
+  import type { Attachment, Comment } from '../../lib/ipc/bindings';
+  import AttachButton from '../../lib/ui/AttachButton.svelte';
+  import AttachmentStrip from '../../lib/ui/AttachmentStrip.svelte';
+  import PendingFiles from '../../lib/ui/PendingFiles.svelte';
   import AutoTextarea from '../../lib/ui/AutoTextarea.svelte';
   import IconButton from '../../lib/ui/IconButton.svelte';
   import MarkdownInline from '../../lib/ui/MarkdownInline.svelte';
@@ -26,7 +32,7 @@
   import Sheet from '../../lib/ui/Sheet.svelte';
   import SheetHeading from '../../lib/ui/SheetHeading.svelte';
   import { todoClock } from './clock.svelte';
-  import { deleteCommentWithUndo, postComment, saveCommentEdit } from './comment-actions';
+  import { copyComment, deleteCommentWithUndo, postComment, saveCommentEdit } from './comment-actions';
   import { commentStamp } from './dates';
   import { todoPrefs } from './prefs.svelte';
   import { commentsQuery } from './queries';
@@ -57,14 +63,21 @@
   let listEl = $state<HTMLElement | null>(null);
   let scrollToNew = false;
 
-  const tall = $derived(focused || draft !== '');
-  const canSend = $derived(draft.trim() !== '');
+  const pending = new PendingState();
+  /** Files of the Comment being edited that the person has taken off (nothing is removed until Send). */
+  let removed = $state<ReadonlySet<string>>(new Set());
+
+  const tall = $derived(focused || draft !== '' || pending.items.length > 0 || editingId !== null);
+  // A Comment is text or files; the edit's last say is Rust's, which refuses an empty one.
+  const canSend = $derived(draft.trim() !== '' || pending.hasFiles || editingId !== null);
 
   $effect(() => {
     if (!open) return;
     draft = '';
     editingId = null;
     menuFor = null;
+    pending.clear();
+    removed = new Set();
     if (!focus) return;
     const t = setTimeout(() => composer?.focus({ preventScroll: true }), FOCUS_DELAY_MS);
     return () => clearTimeout(t);
@@ -84,20 +97,29 @@
     });
   });
 
+  function reset() {
+    draft = '';
+    pending.clear();
+    removed = new Set();
+  }
+
   async function send() {
     const body = draft.trim();
-    if (!body) return;
+    await pending.settled();
+    const add = pending.ready;
+    if (!body && add.length === 0 && editingId === null) return;
     const id = editingId;
     if (id !== null) {
-      // The edit ends only once it is saved: a failure keeps the text and the edit.
-      const unchanged = body === list.find((c) => c.id === id)?.body;
-      if (unchanged || (await saveCommentEdit(id, body))) {
+      // The edit ends only once it is saved: a failure keeps the text, the files and the edit.
+      const unchanged =
+        body === list.find((c) => c.id === id)?.body && add.length === 0 && removed.size === 0;
+      if (unchanged || (await saveCommentEdit(id, body, add, [...removed]))) {
         editingId = null;
-        draft = '';
+        reset();
       }
     } else {
       scrollToNew = true;
-      if (await postComment(taskId, body)) draft = '';
+      if (await postComment(taskId, body, add)) reset();
       else scrollToNew = false;
     }
     composer?.focus({ preventScroll: true });
@@ -107,13 +129,17 @@
     menuFor = null;
     editingId = c.id;
     draft = c.body;
+    pending.clear();
+    removed = new Set();
     setTimeout(() => composer?.focus({ preventScroll: true }), FOCUS_DELAY_MS / 2);
   }
 
   function cancelEdit() {
     editingId = null;
-    draft = '';
+    reset();
   }
+
+  const takeOff = (file: Attachment) => (removed = new Set([...removed, file.id]));
 
   const keepFocus = (e: Event) => e.preventDefault();
   const menuRow =
@@ -128,22 +154,33 @@
         <IconButton icon={X} label="Cancel edit" size="sm" onmousedown={keepFocus} onclick={cancelEdit} />
       </div>
     {/if}
-    <div class="flex flex-col rounded-[26px] bg-active focus-within:shadow-[0_0_0_2px_var(--ring)] {tall ? 'min-h-28' : ''}">
-      <AutoTextarea
-        bind:ref={composer}
-        bind:value={draft}
-        label="Add a comment"
-        placeholder="Add a comment"
-        maxlength={5000}
-        multiline
-        enterBreaks
-        maxHeight={MAX_COMPOSER_PX}
-        onfocus={() => (focused = true)}
-        onblur={() => (focused = false)}
-        class="px-5 font-content text-md leading-[1.4] {tall ? 'flex-1 pt-4' : 'py-3.5'}"
-      />
+    <div
+      use:takesFiles={() => pending}
+      class="flex flex-col rounded-[26px] bg-active focus-within:shadow-[0_0_0_2px_var(--ring)] data-dropping:shadow-[0_0_0_2px_var(--ring)] {tall ? 'min-h-28' : ''}"
+    >
+      {#if editingId !== null}
+        <AttachmentStrip ownerKind="comment" ownerId={editingId} hidden={removed} onremove={takeOff} class="px-4 pt-3" />
+      {/if}
+      <PendingFiles {pending} class="px-4 pt-3" />
+      <div class="flex {tall ? 'flex-col' : 'items-center'}">
+        <AutoTextarea
+          bind:ref={composer}
+          bind:value={draft}
+          label="Add a comment"
+          placeholder="Add a comment"
+          maxlength={5000}
+          multiline
+          enterBreaks
+          maxHeight={MAX_COMPOSER_PX}
+          onfocus={() => (focused = true)}
+          onblur={() => (focused = false)}
+          class="min-w-0 flex-1 px-5 font-content text-md leading-[1.4] {tall ? 'pt-4' : 'py-3.5'}"
+        />
+        {#if !tall}<AttachButton {pending} class="mr-2 size-9" />{/if}
+      </div>
       {#if tall}
-        <div class="flex justify-end px-2.5 pt-1 pb-2.5">
+        <div class="flex items-center justify-between px-2.5 pt-1 pb-2.5">
+          <AttachButton {pending} class="size-11" />
           <button
             type="button"
             aria-label="Send comment"
@@ -181,9 +218,10 @@
             <span class="tabular-nums">{commentStamp(c.created_at, todoClock.today, todoPrefs.timeFormat)}{c.edited ? ' · edited' : ''}</span>
             <IconButton icon={Ellipsis} label="Comment actions" class="size-11" onclick={() => (menuFor = c)} />
           </div>
-          <div class="pr-2.5 pb-3 font-content text-base [overflow-wrap:anywhere] whitespace-pre-wrap">
-            <MarkdownInline source={c.body} />
+          <div class="pr-2.5 pb-3 font-content text-base [overflow-wrap:anywhere] whitespace-pre-wrap empty:hidden">
+            {#if c.body}<MarkdownInline source={c.body} />{/if}
           </div>
+          <AttachmentStrip ownerKind="comment" ownerId={c.id} class="pr-2.5 pb-3" />
         </div>
       {:else}
         {#if !comments.isPending}<p class="py-6 text-center text-muted">No comments yet.</p>{/if}
@@ -196,6 +234,17 @@
   <div class="pt-5 pb-3">
     <button type="button" onclick={() => menuFor && startEdit(menuFor)} class={menuRow}>
       <Pencil class="size-6 text-muted" /><span>Edit</span>
+    </button>
+    <button
+      type="button"
+      onclick={() => {
+        const c = menuFor;
+        menuFor = null;
+        if (c) void copyComment(c);
+      }}
+      class={menuRow}
+    >
+      <Copy class="size-6 text-muted" /><span>Copy</span>
     </button>
     <button
       type="button"
