@@ -190,12 +190,12 @@
   /** Finishes, or discards a cleared Entry. `refocus` is off when focus is leaving on purpose. */
   export async function finish(returnFocus = true) {
     // Files still being read join the Entry: wait for them, then hand over what is ready.
+    const finishedOn = pageDate; // before any await: the box may be gone by then
     await pending.settled();
     composer.files = pending.ready;
     if (!(await composer.finish())) return;
     pending.clear();
     const id = composer.lastFinishedId;
-    const finishedOn = pageDate;
     text = '';
     error = null;
     date = null;

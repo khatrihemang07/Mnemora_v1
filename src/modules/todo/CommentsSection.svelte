@@ -90,11 +90,13 @@
   }
 
   async function save(id: string) {
+    // Read before any await: a save started as the Task closes runs after this component is gone,
+    // and reading its derived `list` then is stale (Svelte's derived_inert warning).
     const body = editText.trim();
+    const was = list.find((c) => c.id === id);
+    const gone = [...removed];
     await editPending.settled();
     const add = editPending.ready;
-    const gone = [...removed];
-    const was = list.find((c) => c.id === id);
     if (body === was?.body && add.length === 0 && gone.length === 0) {
       endEdit();
       return;

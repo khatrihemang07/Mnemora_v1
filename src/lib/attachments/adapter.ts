@@ -7,6 +7,7 @@
 import type { Attachment } from '../ipc/bindings';
 import { inTauriWindow, isMac, isMobileOs, os } from '../platform';
 import { androidBridge, createAndroidAdapter } from './android';
+import { rememberCopy } from './last-copy';
 import { createDesktopAdapter } from './native';
 import { ATTACHMENTS_MIME, copiedFiles, encodePayload } from './payload';
 import { attachmentUrl } from './url';
@@ -151,8 +152,11 @@ function chooseAdapter(): Adapter {
 
 export const pickFiles = (kind: PickKind = 'any') => native.pickFiles(kind);
 export const copyAttachment = (file: Attachment) => native.copyAttachment(file);
-export const copyWithAttachments = (text: string, files: Attachment[]) =>
-  native.copyWithAttachments(text, files);
+export const copyWithAttachments = async (text: string, files: Attachment[]) => {
+  await native.copyWithAttachments(text, files);
+  // The webview may drop the files' clipboard type on the way back in: the app remembers the copy.
+  rememberCopy(text, copiedFiles(files));
+};
 export const readClipboardFiles = () => native.readClipboardFiles();
 export const readPastedPaths = async (): Promise<FileSource[]> =>
   (await native.readPastedPaths?.()) ?? [];

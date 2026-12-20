@@ -1,5 +1,6 @@
 import { type FileSource, readClipboardFiles, readPastedPaths } from './adapter';
 import { androidBridge } from './android';
+import { filesForPastedText, insertedText } from './last-copy';
 import { dragHasFiles, pasteIntent } from './paste';
 import type { PendingFiles } from './pending.svelte';
 
@@ -47,9 +48,15 @@ export function takesFiles(el: HTMLElement, pending: () => PendingFiles) {
   const onPaste = (e: ClipboardEvent) => {
     if (!e.clipboardData) return;
     const intent = pasteIntent(e.clipboardData);
-    if (intent.copied.length > 0) pending().addCopied(intent.copied);
+    // The files of a Comment or Entry copied here: from the clipboard type where the webview keeps
+    // it, else from the app's own memory of the copy, matched on the pasted text.
+    const copied =
+      intent.copied.length > 0
+        ? intent.copied
+        : filesForPastedText(e.clipboardData.getData('text/plain'));
+    if (copied.length > 0) pending().addCopied(copied);
     if (intent.files.length === 0) {
-      if (intent.copied.length === 0 && holdsNoText(e.clipboardData) && androidBridge())
+      if (copied.length === 0 && holdsNoText(e.clipboardData) && androidBridge())
         void pasteClipboardFiles(pending());
       return;
     }
@@ -142,7 +149,18 @@ export async function pastePlain(
       // Nothing readable as files: it is a text paste.
     }
   }
+  if (!composer) {
+    await plainText();
+    return;
+  }
+  const field = document.activeElement as (HTMLElement & { value?: string }) | null;
+  const textOf = () => field?.value ?? field?.textContent ?? '';
+  const before = textOf();
   await plainText();
+  // The native paste gives the screen no text: what it added to the field says if it was a copy.
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  const files = filesForPastedText(insertedText(before, textOf()));
+  if (files.length > 0) composer.pending().addCopied(files);
 }
 
 /** What a drag from Finder reports to the screen: `over` for hover, `drop` with paths. */
