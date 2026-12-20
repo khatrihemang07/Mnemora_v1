@@ -206,18 +206,24 @@ pub fn remove(conn: &mut Connection, id: &str, guard: Guard<'_>) -> AppResult<At
 /// Brings a removed Attachment back, where it was.
 pub fn restore(conn: &mut Connection, id: &str) -> AppResult<Attachment> {
     let tx = Scope::begin(conn)?;
-    let mut stored = row::get_any(&tx, id)?.ok_or(AttachmentError::NotFound)?;
-    let Some(deleted_at) = stored.deleted_at else {
-        return Err(AttachmentError::Validation("That attachment isn't removed").into());
-    };
-    let now = physical_now(&tx).max(deleted_at + 1);
-    row::set_deleted(&tx, id, None, now)?;
-    stored.deleted_at = None;
-    stored.updated_at = now;
-    record(&tx, &stored, ChangeOp::Restore)?;
+    let stored = restore_in(&tx, id)?;
     let out = view(Store::beside(&tx).as_ref(), &stored);
     tx.commit()?;
     Ok(out)
+}
+
+/// [`restore`] inside the caller's transaction (the owner's own Undo).
+pub(crate) fn restore_in(conn: &Connection, id: &str) -> AppResult<Stored> {
+    let mut stored = row::get_any(conn, id)?.ok_or(AttachmentError::NotFound)?;
+    let Some(deleted_at) = stored.deleted_at else {
+        return Err(AttachmentError::Validation("That attachment isn't removed").into());
+    };
+    let now = physical_now(conn).max(deleted_at + 1);
+    row::set_deleted(conn, id, None, now)?;
+    stored.deleted_at = None;
+    stored.updated_at = now;
+    record(conn, &stored, ChangeOp::Restore)?;
+    Ok(stored)
 }
 
 /// Moves an Attachment to sit right after `after` (another live file of the same owner), or first

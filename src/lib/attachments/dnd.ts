@@ -1,4 +1,5 @@
 import { type FileSource, readClipboardFiles, readPastedPaths } from './adapter';
+import { androidBridge } from './android';
 import { dragHasFiles, pasteIntent } from './paste';
 import type { PendingFiles } from './pending.svelte';
 
@@ -32,6 +33,10 @@ export function composerAt(x: number, y: number): Composer | null {
 /** The composer the cursor is in: ⌘⇧V attaches to it. */
 export const focusedComposer = (): Composer | null => composerHolding(document.activeElement);
 
+/** Whether a paste carries nothing the field can insert: no text of any kind. */
+const holdsNoText = (dt: Pick<DataTransfer, 'types'>): boolean =>
+  !Array.from(dt.types ?? []).some((t) => t === 'text/plain' || t === 'text/html');
+
 /**
  * Makes a composer take pasted and dropped files: a Svelte action for its wrapping element.
  * The paste listener runs in the capture phase, ahead of the field's own handler (the Markdown
@@ -43,7 +48,11 @@ export function takesFiles(el: HTMLElement, pending: () => PendingFiles) {
     if (!e.clipboardData) return;
     const intent = pasteIntent(e.clipboardData);
     if (intent.copied.length > 0) pending().addCopied(intent.copied);
-    if (intent.files.length === 0) return;
+    if (intent.files.length === 0) {
+      if (intent.copied.length === 0 && holdsNoText(e.clipboardData) && androidBridge())
+        void pasteClipboardFiles(pending());
+      return;
+    }
     const fromWeb = intent.files.map((file): FileSource => ({ kind: 'file', file }));
     if (!intent.takeOver) {
       pending().add(fromWeb);

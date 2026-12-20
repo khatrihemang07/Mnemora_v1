@@ -139,4 +139,20 @@
     <string name="widget_sheet_cancel">Cancel</string>
     <string name="widget_quick_add_subtask_of">Sub-task of \u201C%1$s\u201D</string>
     <string name="widget_sheet_no_link">Couldn\'t open the link</string>
+    <string name="widget_sheet_attach">Attach a file</string>
+    <string name="widget_sheet_attach_title">Attach</string>
+    <string name="widget_sheet_photos">Photos</string>
+    <string name="widget_sheet_camera">Camera</string>
+    <string name="widget_sheet_file">File</string>
+    <string name="widget_sheet_remove_file">Remove</string>
+    <string name="widget_sheet_remove_attached">Remove %1$s</string>
+    <string name="widget_sheet_copy_file">Copy</string>
+    <string name="widget_sheet_share_file">Share</string>
+    <string name="widget_sheet_save_file">Save to\u2026</string>
+    <string name="widget_sheet_copied">Copied</string>
+    <string name="widget_sheet_file_failed">Couldn\'t add this file</string>
+    <string name="widget_sheet_file_over_limit">Over 25 MB: not sent</string>
+    <string name="widget_sheet_file_cloud">Not on this phone yet</string>
+    <string name="widget_sheet_more_files">+%1$d</string>
+    <string name="widget_sheet_adding">Adding\u2026</string>
 </resources>

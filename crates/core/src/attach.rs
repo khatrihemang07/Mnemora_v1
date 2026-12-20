@@ -98,6 +98,10 @@ pub trait AttachmentHooks: Send + Sync {
         attachment_ids: &[String],
     ) -> AppResult<()>;
 
+    /// Brings back an Attachment removed with [`Self::remove`] (the Undo of a removal). Fails when
+    /// it is not removed.
+    fn restore(&self, conn: &Connection, attachment_id: &str) -> AppResult<()>;
+
     /// How many live Attachments an owner has: what lets a Comment or Entry be valid with no text.
     fn live_count(&self, conn: &Connection, kind: &str, owner_id: &str) -> AppResult<u32>;
 
@@ -180,6 +184,11 @@ pub fn remove(conn: &Connection, kind: &str, owner_id: &str, ids: &[String]) -> 
         return Ok(());
     }
     required()?.remove(conn, kind, owner_id, ids)
+}
+
+/// Brings back one Attachment that was removed on its own.
+pub fn restore(conn: &Connection, attachment_id: &str) -> AppResult<()> {
+    required()?.restore(conn, attachment_id)
 }
 
 /// How many live Attachments an owner has (0 with no Attachments Module).

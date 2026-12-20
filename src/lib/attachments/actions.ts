@@ -2,7 +2,7 @@ import { type Attachment, commands } from '../ipc/bindings';
 import { queryClient } from '../ipc/query-client';
 import { IpcError, unwrap } from '../ipc/unwrap';
 import { MINOR_MS, notify, notifyError, notifyUndo } from '../ui/toast';
-import { copyAttachment, saveAttachment, shareAttachment } from './adapter';
+import { copyAttachment, openInSystemApp, saveAttachment, shareAttachment } from './adapter';
 import type { OwnerKind } from './load';
 
 const reason = (e: unknown, fallback: string) => (e instanceof IpcError ? e.message : fallback);
@@ -28,7 +28,8 @@ export async function openAttachment(file: Attachment): Promise<void> {
     return;
   }
   try {
-    await unwrap(commands.attachmentOpen(file.sha256));
+    // The phone opens it through Android (a content:// URI), the desktop through Rust.
+    if (!(await openInSystemApp(file))) await unwrap(commands.attachmentOpen(file.sha256));
   } catch (e) {
     notifyError(reason(e, "Couldn't open the file"), MINOR_MS);
   }

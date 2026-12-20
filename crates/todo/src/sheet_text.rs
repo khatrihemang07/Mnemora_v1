@@ -129,3 +129,8 @@ pub fn moved(list: Option<&str>) -> String {
         None => "Moved to the Inbox".to_owned(),
     }
 }
+
+/// `Removed photo.jpg`: the toast after a file is taken off a Comment or the notes.
+pub fn file_removed(name: &str) -> String {
+    format!("Removed {name}")
+}

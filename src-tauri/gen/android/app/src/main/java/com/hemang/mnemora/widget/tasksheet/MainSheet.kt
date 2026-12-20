@@ -16,7 +16,7 @@ import com.hemang.mnemora.widget.quickadd.Ui
 import com.hemang.mnemora.widget.quickadd.datesheet.DragSheet
 
 /** What a tap on the main sheet asks for. */
-interface MainActions : SubtaskActions {
+interface MainActions : SubtaskActions, FileActions {
     fun toggle()
     fun openList()
     fun openParent()
@@ -41,7 +41,7 @@ class MainSheet(private val ui: Ui, private val actions: MainActions) {
     private val box = DiamondView(ui).apply { setOnClickListener { actions.toggle() } }
     private val title = RichTextView(ui, 20f, 1.15f).apply { onElsewhere = { actions.edit(false) } }
     private val titleCard = SheetKit.pressableCard(ui) { actions.edit(false) }
-    private val notes = NotesCard(ui, actions::tick) { actions.edit(true) }
+    private val notes = NotesCard(ui, actions, actions::tick) { actions.edit(true) }
     private val whenIcon = SheetKit.icon(ui, R.drawable.qa_calendar, palette.muted)
     private val whenLabel = ui.text("", 15f, palette.ink)
     private val whenTime = ui.text("", 15f, palette.ink)
@@ -54,7 +54,7 @@ class MainSheet(private val ui: Ui, private val actions: MainActions) {
     private val priorityChip = chip(R.drawable.qa_flag, R.string.widget_quick_add_priority) { actions.priority() }
     private val chips = SheetKit.card(ui)
     private val subtasks = SubtasksSection(ui, actions)
-    private val fold = CommentsFold(ui, actions::comments)
+    private val fold = CommentsFold(ui, actions, actions::comments)
     private val parentName = ui.oneLine(ui.text("", 15f, palette.ink, bold = true)).apply { maxWidth = ui.dp(PARENT_MAX_DP) }
     private val parentCrumb = LinearLayout(ui.context)
     private val compact = CompactBar(ui, actions::toggle, actions::moreMenu)

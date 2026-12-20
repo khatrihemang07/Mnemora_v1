@@ -20,6 +20,7 @@
   import Check from '~icons/lucide/check';
   import { takesFiles } from '../../lib/attachments/dnd';
   import { PendingFiles as PendingState } from '../../lib/attachments/pending.svelte';
+  import { shareInbox } from '../../lib/attachments/share.svelte';
   import { setTimer } from '../../lib/timing';
   import AttachButton from '../../lib/ui/AttachButton.svelte';
   import PendingFiles from '../../lib/ui/PendingFiles.svelte';
@@ -162,6 +163,20 @@
   const pending = new PendingState();
   $effect(() => {
     composer.files = pending.ready;
+  });
+
+  // Share → Mnemora (Android): a share waiting in the inbox lands here, unsaved: its files become
+  // chips and its text (a link, a note) joins the box.
+  $effect(() => {
+    if (shareInbox.item === null) return;
+    const shared = shareInbox.take();
+    if (!shared) return;
+    pending.add(shared.files);
+    if (shared.text) {
+      text = text.trim() ? `${text}\n${shared.text}` : shared.text;
+      composer.input(text);
+    }
+    editor?.focus();
   });
 
   // The chip is the one source of the date; the composer follows it (and moves an Entry already made).

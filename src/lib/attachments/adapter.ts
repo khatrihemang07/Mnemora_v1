@@ -5,7 +5,8 @@
  * the clipboard plugin, files copied in Finder, Share and Save); nothing else changes.
  */
 import type { Attachment } from '../ipc/bindings';
-import { inTauriWindow, isMac, isMobileOs } from '../platform';
+import { inTauriWindow, isMac, isMobileOs, os } from '../platform';
+import { androidBridge, createAndroidAdapter } from './android';
 import { createDesktopAdapter } from './native';
 import { ATTACHMENTS_MIME, copiedFiles, encodePayload } from './payload';
 import { attachmentUrl } from './url';
@@ -33,6 +34,10 @@ export interface Adapter {
   saveAttachment(file: Attachment): Promise<void>;
   /** The phone's Share sheet. Rejects when sharing is not possible here. */
   shareAttachment(file: Attachment): Promise<void>;
+  /** Opens a stored file in the system's app, where the `attachment_open` command cannot (Android). */
+  openAttachment?(file: Attachment): Promise<void>;
+  /** Deletes the cache copy of a picked file once it is imported (Android hands files over as copies). */
+  discardPicked?(path: string): void;
 }
 
 async function fileOf(file: Attachment): Promise<File> {
@@ -135,8 +140,14 @@ export const web: Adapter = {
 };
 
 /** What the screens call: the desktop shell's version in a desktop window, else the web one. */
-export const native: Adapter =
-  inTauriWindow() && !isMobileOs ? createDesktopAdapter(web, isMac) : { ...web };
+export const native: Adapter = chooseAdapter();
+
+function chooseAdapter(): Adapter {
+  if (!inTauriWindow()) return { ...web };
+  if (!isMobileOs) return createDesktopAdapter(web, isMac);
+  const bridge = os === 'android' ? androidBridge() : undefined;
+  return bridge ? createAndroidAdapter(web, bridge) : { ...web };
+}
 
 export const pickFiles = (kind: PickKind = 'any') => native.pickFiles(kind);
 export const copyAttachment = (file: Attachment) => native.copyAttachment(file);
@@ -147,3 +158,10 @@ export const readPastedPaths = async (): Promise<FileSource[]> =>
   (await native.readPastedPaths?.()) ?? [];
 export const saveAttachment = (file: Attachment) => native.saveAttachment(file);
 export const shareAttachment = (file: Attachment) => native.shareAttachment(file);
+/** Opens a stored file in the system's app by the shell's own way, when it has one. False: use `attachment_open`. */
+export const openInSystemApp = async (file: Attachment): Promise<boolean> => {
+  if (!native.openAttachment) return false;
+  await native.openAttachment(file);
+  return true;
+};
+export const discardPicked = (path: string) => native.discardPicked?.(path);

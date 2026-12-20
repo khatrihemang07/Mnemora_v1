@@ -2,12 +2,16 @@
 //! as the app's command, and answers with what the app says afterwards: the toast and how to undo
 //! it, or the open-steps question. Task text must never reach a log line.
 
+use mnemora_core::attach::{self, StagedFile};
 use mnemora_core::error::AppResult;
 use mnemora_core::util::new_id;
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 
-use crate::comment_service::{add_comment, delete_comment, edit_comment, restore_comment};
+use crate::attachments::change_notes_files;
+use crate::comment_service::{
+    add_comment_with, comments, delete_comment, edit_comment_with, restore_comment,
+};
 use crate::error::TodoError;
 use crate::recurrence::{RepeatRule, Rule};
 use crate::repeat::{Completion, rule_of, skip_task};
@@ -82,6 +86,11 @@ pub enum Undo {
         due_time: Option<String>,
         /// Repeat before.
         repeat: Option<RepeatRule>,
+    },
+    /// Brings back a file taken off a Comment or the notes.
+    RestoreFile {
+        /// The Attachment.
+        id: String,
     },
     /// Brings a deleted Comment back.
     RestoreComment {
@@ -159,10 +168,13 @@ pub enum SheetWrite {
     StopRepeating,
     /// "Delete task".
     Delete,
-    /// Send in the Comments composer.
+    /// Send in the Comments composer. The text may be blank when there are files.
     CommentAdd {
         /// The text.
         body: String,
+        /// Files already imported into the store, attached with it.
+        #[serde(default)]
+        files: Vec<StagedFile>,
     },
     /// Send while editing a Comment.
     CommentEdit {
@@ -170,6 +182,24 @@ pub enum SheetWrite {
         comment_id: String,
         /// Its new text.
         body: String,
+        /// Files already imported into the store, added to it.
+        #[serde(default)]
+        add: Vec<StagedFile>,
+        /// Attachment ids taken off it.
+        #[serde(default)]
+        remove: Vec<String>,
+    },
+    /// One file's long-press Remove, on a Comment or on the notes: with Undo.
+    FileRemove {
+        /// Whose file it is: a Comment or the Task's notes.
+        owner: FileOwner,
+        /// The Comment's id (ignored for the notes: the Task's own).
+        #[serde(default)]
+        comment_id: Option<String>,
+        /// The Attachment's id.
+        attachment_id: String,
+        /// Its name, for the toast.
+        name: String,
     },
     /// A Comment's Delete.
     CommentDelete {
@@ -181,6 +211,16 @@ pub enum SheetWrite {
         /// What the toast carried.
         undo: Undo,
     },
+}
+
+/// What a file is attached to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FileOwner {
+    /// One of the Task's Comments.
+    Comment,
+    /// The Task's notes.
+    Notes,
 }
 
 /// A toast with Undo.
@@ -364,8 +404,37 @@ fn run_undo(conn: &mut Connection, undo: Undo) -> AppResult<()> {
         Undo::RestoreComment { id } => {
             restore_comment(conn, &id)?;
         }
+        Undo::RestoreFile { id } => attach::restore(conn, &id)?,
     }
     Ok(())
+}
+
+/// Takes one file off a Comment or the notes. A Comment that is only files keeps its last one
+/// (Rust refuses the edit, so the Comment is never left empty).
+fn remove_file(
+    conn: &mut Connection,
+    task_id: &str,
+    owner: FileOwner,
+    comment_id: Option<&str>,
+    attachment_id: String,
+    name: &str,
+) -> AppResult<Outcome> {
+    let remove = [attachment_id.clone()];
+    match owner {
+        FileOwner::Notes => change_notes_files(conn, task_id, &[], &remove)?,
+        FileOwner::Comment => {
+            let comment_id = comment_id.ok_or(TodoError::Validation("Which comment?"))?;
+            let comment = comments(conn, task_id)?
+                .into_iter()
+                .find(|c| c.id == comment_id)
+                .ok_or(TodoError::CommentNotFound)?;
+            edit_comment_with(conn, comment_id, &comment.body, &[], &remove)?;
+        }
+    }
+    Ok(Outcome::toast(
+        sheet_text::file_removed(name),
+        Undo::RestoreFile { id: attachment_id },
+    ))
 }
 
 /// A row of the List picker: nothing when the Task is already there.
@@ -522,12 +591,23 @@ pub fn sheet_write(
                 Undo::RestoreTask { id: id.to_owned() },
             ));
         }
-        SheetWrite::CommentAdd { body } => {
-            add_comment(conn, id, &body)?;
+        SheetWrite::CommentAdd { body, files } => {
+            add_comment_with(conn, id, &body, &files)?;
         }
-        SheetWrite::CommentEdit { comment_id, body } => {
-            edit_comment(conn, &comment_id, &body)?;
+        SheetWrite::CommentEdit {
+            comment_id,
+            body,
+            add,
+            remove,
+        } => {
+            edit_comment_with(conn, &comment_id, &body, &add, &remove)?;
         }
+        SheetWrite::FileRemove {
+            owner,
+            comment_id,
+            attachment_id,
+            name,
+        } => return remove_file(conn, id, owner, comment_id.as_deref(), attachment_id, &name),
         SheetWrite::CommentDelete { comment_id } => {
             delete_comment(conn, &comment_id)?;
             return Ok(Outcome::toast(

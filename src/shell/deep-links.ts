@@ -1,6 +1,8 @@
+import { startShareBridge } from '../lib/attachments/share.svelte';
 import { commands, events } from '../lib/ipc/bindings';
 import { setInAppNavigator, setInternalLinkOpener } from '../lib/open-external';
 import type { ModuleManifest, RoutePath } from '../lib/router';
+import { requestWriteToday } from '../modules/journal/launcher.svelte';
 import { modules } from './registry';
 import { router } from './router';
 
@@ -57,5 +59,16 @@ export function startAppLinkBridge(): Promise<() => void> {
     onOpened: (handler) => events.linkOpenedEvent.listen(handler),
     navigate: (path, replace) => router.navigate(path, { replace }),
     manifests: modules,
+  });
+}
+
+/**
+ * "Share → Mnemora" (Android): a share always opens the Journal on Today with the composer focused
+ * and the files waiting in it, unsaved. The composer takes them from the share inbox.
+ */
+export function startAppShareBridge(): () => void {
+  return startShareBridge(() => {
+    requestWriteToday();
+    void router.navigate('/journal');
   });
 }

@@ -14,6 +14,8 @@ import androidx.activity.OnBackPressedCallback
 import androidx.annotation.RequiresApi
 import androidx.lifecycle.Lifecycle
 import com.hemang.mnemora.R
+import com.hemang.mnemora.attachments.AttachmentActions
+import com.hemang.mnemora.attachments.AttachmentFiles
 import com.hemang.mnemora.widget.WidgetLinks
 import com.hemang.mnemora.widget.DialogWindow
 import com.hemang.mnemora.widget.Look
@@ -35,8 +37,11 @@ import android.widget.Toast as SystemToast
  * Task only through the bridge (`sheet`, ADR 0014); nothing here decides what a change means.
  */
 @RequiresApi(31)
-class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions {
+class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions, ComposerFiles {
     private lateinit var session: SheetSession
+
+    /** The pickers, clipboard and apps the files reach (ADR 0030); made now, as its launchers need. */
+    private val attachments = AttachmentActions(this)
     private var widgetId = AppWidgetManager.INVALID_APPWIDGET_ID
 
     /** Built once the first read says which theme the app is in. */
@@ -78,7 +83,7 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions {
         val toast = ToastBar(ui)
         val menus = MenuSheets(layers, this@TaskSheetActivity)
         val pickers = PickerSheets(layers)
-        val comments = CommentsSheet(layers, ::sendComment, ::deleteComment)
+        val comments = CommentsSheet(layers, this@TaskSheetActivity, ::sendComment, ::deleteComment)
         val editView = EditTaskView(
             layers,
             session,
@@ -474,9 +479,71 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions {
 
     // --- Comments and Save ---------------------------------------------------------------------------
 
-    private fun sendComment(body: String, editing: Comment?, done: (Boolean) -> Unit) {
-        val action = if (editing == null) SheetAction.CommentAdd(body) else SheetAction.CommentEdit(editing.id, body)
+    private fun sendComment(body: String, editing: Comment?, add: List<String>, remove: List<String>, done: (Boolean) -> Unit) {
+        val action = if (editing == null) SheetAction.CommentAdd(body, add) else SheetAction.CommentEdit(editing.id, body, add, remove)
         write(action) { done(it is SheetResult.Ok) }
+    }
+
+    // --- Files (ADR 0030) ----------------------------------------------------------------------------
+
+    private fun stored(file: AttachedFile) = AttachmentFiles.Stored(file.path.orEmpty(), file.name, file.mime)
+
+    private fun said(words: String?) {
+        if (words != null) screen?.toast?.show(words, null)
+    }
+
+    /** The paperclip: Photos · Camera · File, then that picker. */
+    override fun chooseFiles(done: (List<AttachmentFiles.Picked>) -> Unit) {
+        val shown = screen ?: return
+        shown.ui.hideKeyboard(shown.layers.root)
+        shown.layers.fitted { content, close ->
+            fun row(icon: Int, words: Int, kind: String) = SheetKit.menuRow(shown.ui, icon, getString(words)) {
+                close()
+                attachments.pick(kind, done)
+            }
+            content.addView(row(R.drawable.qa_image, R.string.widget_sheet_photos, "photos"))
+            content.addView(row(R.drawable.qa_camera, R.string.widget_sheet_camera, "camera"))
+            content.addView(row(R.drawable.qa_file, R.string.widget_sheet_file, "any"))
+        }
+    }
+
+    override fun importFile(path: String, done: (SheetResult<Imported>) -> Unit) = session.importFile(path, done)
+
+    /** A tap: the file opens in the system's app; one still on its way says when it arrives. */
+    override fun openFile(file: AttachedFile) {
+        if (!file.filePresent || file.path == null) return said(file.arrives)
+        said(attachments.open(stored(file)))
+    }
+
+    /** A long-press: Copy · Share · Save to… · Remove (only Remove for a file not on this phone yet). */
+    override fun fileMenu(file: AttachedFile, owner: FileOwner) {
+        val shown = screen ?: return
+        shown.ui.hideKeyboard(shown.layers.root)
+        val here = file.filePresent && file.path != null
+        shown.layers.fitted { content, close ->
+            fun row(icon: Int, words: Int, danger: Boolean = false, act: () -> Unit) {
+                val palette = shown.ui.palette
+                val ink = if (danger) palette.danger else palette.ink
+                content.addView(SheetKit.menuRow(shown.ui, icon, getString(words), ink, if (danger) palette.danger else palette.muted) {
+                    close()
+                    act()
+                })
+            }
+            if (here) {
+                row(R.drawable.qa_copy, R.string.widget_sheet_copy_file) {
+                    said(attachments.copy(stored(file)))
+                    // From Android 13 the system confirms a copy itself.
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) said(getString(R.string.widget_sheet_copied))
+                }
+                row(R.drawable.qa_share, R.string.widget_sheet_share_file) { said(attachments.share(stored(file))) }
+                row(R.drawable.qa_download, R.string.widget_sheet_save_file) {
+                    attachments.save(stored(file)) { error -> if (error != AttachmentActions.CANCELLED) said(error) }
+                }
+            }
+            row(R.drawable.qa_trash, R.string.widget_sheet_remove_file, danger = true) {
+                write(SheetAction.FileRemove(owner, file.id, file.name))
+            }
+        }
     }
 
     private fun deleteComment(comment: Comment) = write(SheetAction.CommentDelete(comment.id))

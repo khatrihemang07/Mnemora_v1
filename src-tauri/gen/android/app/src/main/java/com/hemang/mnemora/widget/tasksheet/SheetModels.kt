@@ -44,9 +44,45 @@ data class PriorityCard(val value: Int, val name: String, val showCard: Boolean,
 /** Which chips show, for what is unset. */
 data class Chips(val notes: Boolean, val priority: Boolean)
 
-data class Notes(val raw: String, val empty: Boolean, val blocks: List<Block>)
+/**
+ * One file attached to a Comment or the notes (ADR 0030). [path] and [thumbPath] are on this phone
+ * (none while the file has not arrived by sync, shown with a cloud badge); [arrives] is what a tap
+ * says then. Rust words [sizeText].
+ */
+data class AttachedFile(
+    val id: String,
+    val sha256: String,
+    val name: String,
+    val mime: String,
+    val size: Long,
+    val sizeText: String,
+    val isImage: Boolean,
+    val path: String?,
+    val thumbPath: String?,
+    val filePresent: Boolean,
+    val arrives: String,
+)
 
-data class Comment(val id: String, val raw: String, val spans: List<Inline>, val stamp: String, val foldStamp: String)
+data class Notes(val raw: String, val empty: Boolean, val blocks: List<Block>, val files: List<AttachedFile> = emptyList())
+
+data class Comment(
+    val id: String,
+    val raw: String,
+    val spans: List<Inline>,
+    val stamp: String,
+    val foldStamp: String,
+    val files: List<AttachedFile> = emptyList(),
+)
+
+/** What a file is attached to, for Remove. */
+sealed interface FileOwner {
+    data object Notes : FileOwner
+
+    data class OnComment(val id: String) : FileOwner
+}
+
+/** A file brought into the store by `import_file`: [staged] is sent back verbatim with the Comment. */
+data class Imported(val staged: String, val sizeText: String, val thumbPath: String?)
 
 /** The Task a Sub-task hangs below; tapping its crumb opens its sheet. */
 data class SheetParent(val id: String, val title: String)

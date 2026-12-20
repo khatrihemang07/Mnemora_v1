@@ -128,6 +128,59 @@ pub struct SheetChips {
     pub priority: bool,
 }
 
+/// One file attached to a Comment or to the notes, as the native sheet draws it (ADR 0030). The
+/// native sheet runs over the home screen without the webview, so it reads thumbnails and files
+/// from disk by path: the host (`src-tauri`) fills the paths in, the sheet's rules never touch the
+/// store.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct SheetFile {
+    /// The Attachment's id: what Remove and a pending removal name.
+    pub id: String,
+    /// SHA-256 of the file, lowercase hex.
+    pub sha256: String,
+    /// The file's name.
+    pub name: String,
+    /// Its MIME type.
+    pub mime: String,
+    /// Size in bytes.
+    pub size: u32,
+    /// `1.4 MB`, as the app words a size.
+    pub size_text: String,
+    /// A picture: it shows as a thumbnail, any other file as a chip.
+    pub is_image: bool,
+    /// Where the file is on this phone; none while it has not arrived by sync.
+    pub path: Option<String>,
+    /// Where its thumbnail is; none when it has none here.
+    pub thumb_path: Option<String>,
+    /// The file is on this phone. False shows the cloud badge.
+    pub file_present: bool,
+    /// What a tap says while the file has not arrived.
+    pub arrives: &'static str,
+}
+
+/// What a tap on a file that has not arrived says.
+pub const ARRIVES: &str = "Arrives when your other device syncs";
+
+/// `1.4 MB`, `820 KB`, `12 B`: decimal units, as the app's `formatSize`.
+pub fn file_size_text(bytes: u32) -> String {
+    if bytes < 1000 {
+        return format!("{bytes} B");
+    }
+    let units = ["KB", "MB", "GB"];
+    let mut value = f64::from(bytes) / 1000.0;
+    let mut unit = 0;
+    while value >= 1000.0 && unit < units.len() - 1 {
+        value /= 1000.0;
+        unit += 1;
+    }
+    let text = if value >= 100.0 || (value.fract() == 0.0) {
+        format!("{value:.0}")
+    } else {
+        format!("{value:.1}")
+    };
+    format!("{text} {}", units[unit])
+}
+
 /// The notes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct SheetNotes {
@@ -137,6 +190,8 @@ pub struct SheetNotes {
     pub empty: bool,
     /// As drawn.
     pub blocks: Vec<Block>,
+    /// The files attached to the notes, in order.
+    pub files: Vec<SheetFile>,
 }
 
 /// One Comment.
@@ -152,6 +207,8 @@ pub struct SheetComment {
     pub stamp: String,
     /// On the card in the Task sheet: `Today 5:26 PM · edited`.
     pub fold_stamp: String,
+    /// The files attached to it, in order.
+    pub files: Vec<SheetFile>,
 }
 
 /// The Comments, oldest first.
@@ -422,6 +479,7 @@ fn written_on(conn: &Connection, id: &str, clock: &Clock<'_>) -> AppResult<Vec<S
                 fold_stamp: format!("{}{edited}", clock.stamp(c.created_at)),
                 id: c.id,
                 raw: c.body,
+                files: Vec::new(),
             }
         })
         .collect())
@@ -546,6 +604,7 @@ pub fn sheet(conn: &Connection, id: &str, cx: &SheetContext<'_>) -> AppResult<Op
             empty,
             blocks: parse_blocks(&task.notes),
             raw: task.notes.clone(),
+            files: Vec::new(),
         },
         subtasks: subtasks(conn, id, today)?,
         comments: SheetComments {
@@ -578,4 +637,25 @@ pub fn sheet(conn: &Connection, id: &str, cx: &SheetContext<'_>) -> AppResult<Op
         id: task.id,
         app_theme: String::new(),
     }))
+}
+
+#[cfg(test)]
+mod file_tests {
+    use super::file_size_text;
+
+    /// The same cases as the app's `formatSize` (`src/lib/attachments/format.test.ts`).
+    #[test]
+    fn sizes_read_in_decimal_units_like_the_app() {
+        for (bytes, text) in [
+            (0, "0 B"),
+            (999, "999 B"),
+            (1000, "1 KB"),
+            (1400, "1.4 KB"),
+            (820_000, "820 KB"),
+            (1_400_000, "1.4 MB"),
+            (25 * 1024 * 1024, "26.2 MB"),
+        ] {
+            assert_eq!(file_size_text(bytes), text, "{bytes}");
+        }
+    }
 }

@@ -32,6 +32,10 @@ impl AttachmentHooks for Hooks {
         service::remove_in(conn, kind, owner_id, attachment_ids)
     }
 
+    fn restore(&self, conn: &Connection, attachment_id: &str) -> AppResult<()> {
+        service::restore_in(conn, attachment_id).map(|_| ())
+    }
+
     fn live_count(&self, conn: &Connection, kind: &str, owner_id: &str) -> AppResult<u32> {
         crate::row::live_count(conn, kind, owner_id)
     }

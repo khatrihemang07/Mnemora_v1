@@ -3,7 +3,7 @@ import { type AppError, commands, type StagedFile } from '../ipc/bindings';
 import { attachmentImportBytes } from '../ipc/import-bytes';
 import { IpcError, unwrap } from '../ipc/unwrap';
 import { notify } from '../ui/toast';
-import { type FileSource, type PickKind, pickFiles } from './adapter';
+import { discardPicked, type FileSource, type PickKind, pickFiles } from './adapter';
 import { isImage, MAX_FILE_BYTES } from './format';
 import { type CopiedFile, stagedOf } from './payload';
 import { attachmentUrl } from './url';
@@ -38,7 +38,14 @@ const realDeps: PendingDeps = {
     unwrap(
       attachmentImportBytes(file.name, file.type || null, new Uint8Array(await file.arrayBuffer())),
     ),
-  importPath: (path) => unwrap(commands.attachmentImportPath(path)),
+  importPath: async (path) => {
+    try {
+      return await unwrap(commands.attachmentImportPath(path));
+    } finally {
+      // Android hands a file over as a copy in the cache: it is in the store now (or failed).
+      discardPicked(path);
+    }
+  },
   pick: pickFiles,
   makePreview: (file) => (isImage(file.type) ? URL.createObjectURL(file) : null),
   freePreview: (url) => URL.revokeObjectURL(url),
