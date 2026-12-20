@@ -42,6 +42,8 @@
   import { paletteItemsFor, runShortcut } from './shell-commands';
   import { shell } from './shell-state.svelte';
   import { useSidebarPersistence } from './sidebar-persist.svelte';
+  import { redoLatest, undoLatest } from '../lib/activity/session-undo.svelte';
+  import { sessionKeyAction } from '../lib/activity/session-undo';
   import { resolveShortcut } from './shortcuts';
   import { MAX_WIDTH, RAIL_WIDTH, settleDrag, shownWidth } from './sidebar-layout';
   import TabBar from './TabBar.svelte';
@@ -91,6 +93,16 @@
     if (action) {
       e.preventDefault();
       runShortcut(action);
+      return;
+    }
+    // ⌘Z / ⌘⇧Z undo and redo my own changes, outside text fields (inside, the editor's own).
+    const sessionKey = sessionKeyAction(e, isMac, {
+      target: e.target,
+      overlayOpen: overlayOpenIn(document),
+    });
+    if (sessionKey) {
+      e.preventDefault();
+      void (sessionKey === 'undo' ? undoLatest() : redoLatest());
       return;
     }
     // Module keys (⌥H, ⌥J, ⌘, ...) work while typing, so they come before the typing check. They

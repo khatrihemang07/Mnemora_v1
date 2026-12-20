@@ -61,6 +61,16 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
     ],
   },
   {
+    title: 'Undo',
+    rows: [
+      {
+        label: 'Undo my latest change on this device (outside text boxes)',
+        keys: shortcutLabel('Z'),
+      },
+      { label: 'Redo it', keys: isMac ? '⇧⌘Z' : 'Ctrl+Shift+Z' },
+    ],
+  },
+  {
     title: 'Journal',
     rows: [
       { label: 'Search', keys: shortcutLabel('F') },

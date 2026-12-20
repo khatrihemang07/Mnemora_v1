@@ -45,7 +45,7 @@ The record of what was done in every Module, by you or by the app, in the order 
 _Avoid_: Log, feed, Recent changes
 
 **Undo** (in Activity):
-A new change that puts back what one earlier change to an Entry or Task set, whoever made it and on whichever device. Only the fields that change touched go back; when a later change set the same field, the Undo still wins and says what it replaced, with a way to use that instead. Undoing a creation deletes the item; undoing an Undo does the change again.
+A new change that puts back what one earlier change to an Entry or Task set, whoever made it and on whichever device. Only the fields that change touched go back; when a later change set the same field, the Undo still wins and says what it replaced, with a way to use that instead. Undoing a creation deletes the item; undoing an Undo does the change again. ⌘Z undoes your own latest change made on this device since the app opened, one further back each time, and ⌘⇧Z does it again.
 _Avoid_: Revert, rollback, restore (that brings back a deleted item)
 
 ### Journal
