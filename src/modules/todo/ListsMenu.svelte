@@ -15,13 +15,15 @@
   import { lightTick } from '../../lib/haptic';
   import { LongPress } from '../../lib/long-press';
   import { rovingIndex } from '../../lib/roving';
-  import { isRowMenuKey } from '../../lib/row-keys';
+  import { isRowMenuKey, reorderKey } from '../../lib/row-keys';
   import { DRAG_HOVER_OPEN_MS, setTimer } from '../../lib/timing';
   import Popover from '../../lib/ui/Popover.svelte';
+  import { notify } from '../../lib/ui/toast';
   import DragLayer from './DragLayer.svelte';
+  import { stepNeighbours } from './drag-math';
   import { drag } from './drag.svelte';
   import ListEditingHost from './ListEditingHost.svelte';
-  import { createListAndOpen } from './list-actions';
+  import { createListAndOpen, placeList } from './list-actions';
   import { ListEditing } from './list-editing.svelte';
   import ListGlyph from './ListGlyph.svelte';
   import ListNameField from './ListNameField.svelte';
@@ -103,6 +105,19 @@
   };
   const touchLike = (e: PointerEvent) => e.pointerType === 'touch' || e.pointerType === 'pen';
 
+  /** Moves a List one place and gives its row the focus again once the menu has redrawn it. */
+  async function moveList(id: string, dir: -1 | 1) {
+    const to = stepNeighbours(
+      lists.map((e) => e.list.id),
+      id,
+      dir,
+    );
+    if (!to) return;
+    await placeList(id, to.before, to.after);
+    await tick();
+    requestAnimationFrame(() => rows[id]?.focus({ preventScroll: true }));
+  }
+
   // Arrow keys walk the menu's own buttons (the sort ⋯, each List, + New list); they never reach the page.
   let panel = $state<HTMLElement | null>(null);
   function onpanelkeydown(e: KeyboardEvent) {
@@ -118,6 +133,16 @@
         editing.openMenu(entry, box.left, box.bottom, e.target);
         return;
       }
+    }
+    // ⌥↑ / ⌥↓ on a List moves it one place (the Manual sort only, as with dragging).
+    const dir = reorderKey(e);
+    const listId = e.target instanceof HTMLElement ? e.target.dataset.listRow : undefined;
+    if (dir !== null && e.target instanceof HTMLElement && e.target.dataset.dropNav?.startsWith('list:')) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (listId === undefined) notify('Sort Lists by Manual to move them');
+      else void moveList(e.target.dataset.dropNav.slice(5), dir);
+      return;
     }
     const buttons = [...panel.querySelectorAll<HTMLElement>('button:not([disabled])')];
     const next = rovingIndex(buttons.length, buttons.indexOf(e.target as HTMLElement), e.key);

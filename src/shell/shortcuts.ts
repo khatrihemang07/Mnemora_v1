@@ -120,12 +120,23 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
         label: 'Todo: reorder within its group',
         keys: [isMac ? '⌥↑' : 'Alt+↑', isMac ? '⌥↓' : 'Alt+↓'],
       },
+      {
+        label: 'Todo: move a List in the Lists menu (Manual sort)',
+        keys: [isMac ? '⌥↑' : 'Alt+↑', isMac ? '⌥↓' : 'Alt+↓'],
+      },
       { label: 'Todo: delete (Undo)', keys: ['⌫', 'Delete'] },
       { label: 'Todo: clear the focus ring', keys: 'Esc' },
       { label: 'Journal: edit the focused Entry', keys: 'Enter' },
       { label: 'Journal: delete the focused Entry', keys: '⌫' },
       { label: 'Journal: move the focused Entry', keys: 'M' },
       { label: 'Journal: copy the focused Entry', keys: 'C' },
+    ],
+  },
+  {
+    title: 'Settings',
+    rows: [
+      { label: 'Save the changes (while the Save bar shows)', keys: shortcutLabel('S') },
+      { label: 'Walk the sections (the page shows the one you are on)', keys: ['↑', '↓'] },
     ],
   },
   {

@@ -453,6 +453,14 @@
     // A frame later, so the Dialog's own opening focus does not take it back.
     else void tick().then(() => requestAnimationFrame(() => commentsSection?.focusComposer()));
   });
+  // Opened or stepped by the keyboard: the title takes a visible focus (not when 💬 / C wants the Comment box).
+  $effect(() => {
+    if (!taskSheet.focusTitle || !stored || !titleDisplay) return;
+    taskSheet.focusTitle = false;
+    if (viewport.isPhone) return;
+    // A frame later, so the Sheet's own opening focus on its panel does not take it back.
+    void tick().then(() => requestAnimationFrame(() => titleDisplay?.focus({ preventScroll: true })));
+  });
   /** The title card has scrolled off the top: the compact bar shows. */
   let titleGone = $state(false);
   let titleSentinel = $state<HTMLElement | null>(null);

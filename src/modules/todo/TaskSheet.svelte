@@ -12,6 +12,7 @@
   import Sheet from '../../lib/ui/Sheet.svelte';
   import TaskCap from './TaskCap.svelte';
   import TaskSheetBody from './TaskSheetBody.svelte';
+  import { taskFocus } from './task-focus.svelte';
   import { taskSheet } from './task-sheet.svelte';
 
   let { id }: { id: string } = $props();
@@ -19,6 +20,19 @@
   let body = $state<ReturnType<typeof TaskSheetBody> | null>(null);
   // The Edit task view is up: the sheet stays full until it is left.
   let editing = $state(false);
+
+  // Also covers a sheet opened by a link or reload, which no `open()` saw.
+  $effect(() => {
+    taskSheet.lastId = id;
+  });
+
+  // Closing puts the Focus ring on the Task the sheet ended on (⌘↑ ⌘↓ may have stepped away from the
+  // one opened), when its row is on the page. A phone has no focus to return.
+  function restoreFocus() {
+    const last = taskSheet.lastId;
+    if (viewport.isPhone || last === null) return;
+    if (document.querySelector(`[data-task-row="${CSS.escape(last)}"]`)) taskFocus.focus(last);
+  }
 </script>
 
 {#snippet cap()}
@@ -54,6 +68,7 @@
   cap={viewport.isPhone && !editing ? cap : undefined}
   footer={viewport.isPhone && !editing ? footer : undefined}
   autoFocus={false}
+  {restoreFocus}
   canClose={() => body?.requestLeave() ?? true}
   guardEscape={() => body?.escapeEdit() ?? false}
   onclose={() => taskSheet.close()}

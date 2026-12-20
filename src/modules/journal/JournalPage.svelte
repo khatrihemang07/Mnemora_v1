@@ -570,6 +570,7 @@
     list.scrollToIndex(index);
     if (!entryId) {
       nav.flashPageFor(date);
+      landFocus(date === today ? undefined : feedEntries(loaded).find((e) => e.date === date)?.id);
       return;
     }
     // The Entry's row renders once the jump lands; bring it to mid-screen, clear of the pinned header.
@@ -582,6 +583,19 @@
       }
     }
     nav.flashEntryFor(entryId);
+    landFocus(entryId);
+  }
+
+  /**
+   * After a jump the keyboard is where the view is: on the Entry landed on (a search result, a
+   * link), else the Page's first Entry, else (Today, or a Page with none) the composer. The ring only shows for a keyboard user
+   * (`:focus-visible`), and a phone has no focus to place.
+   */
+  async function landFocus(entryId: string | undefined) {
+    if (viewport.isPhone) return;
+    if (entryId === undefined) return focusComposerSoon();
+    focus.send({ type: 'focus', id: entryId });
+    (await rowOf(entryId))?.focus({ preventScroll: true });
   }
 
   /** The Page at the bottom edge of the view (nearest the composer), for the keys that land on its newest Entry. */

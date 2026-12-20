@@ -32,6 +32,14 @@ export function isPlainArrow(e: RowKeyEvent): 'up' | 'down' | null {
   return null;
 }
 
+/** ⌥↑ (-1) or ⌥↓ (1) with nothing else held: the key that moves the focused row one place, or null. */
+export function reorderKey(e: RowKeyEvent): -1 | 1 | null {
+  if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return null;
+  if (e.key === 'ArrowUp') return -1;
+  if (e.key === 'ArrowDown') return 1;
+  return null;
+}
+
 /**
  * Where Tab (or ⇧Tab with `back`) goes among a row's `count` stops (the row itself and its visible
  * buttons, in reading order), `at` being the one that has focus. Null means the row is done and

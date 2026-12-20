@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isPlainArrow, isRowMenuKey, pickTabStop, stepStop } from './row-keys';
+import { isPlainArrow, isRowMenuKey, pickTabStop, reorderKey, stepStop } from './row-keys';
 
 const key = (init: Partial<KeyboardEvent> & { key: string }) => ({
   code: '',
@@ -78,5 +78,19 @@ describe('pickTabStop', () => {
 
   it('is nothing when there are no rows', () => {
     expect(pickTabStop([], 'a', live)).toBeNull();
+  });
+});
+
+describe('reorderKey', () => {
+  it('reads ⌥↑ as one place up and ⌥↓ as one place down', () => {
+    expect(reorderKey(key({ key: 'ArrowUp', altKey: true }))).toBe(-1);
+    expect(reorderKey(key({ key: 'ArrowDown', altKey: true }))).toBe(1);
+  });
+
+  it('leaves plain arrows and other chords to their own rules', () => {
+    expect(reorderKey(key({ key: 'ArrowUp' }))).toBeNull();
+    expect(reorderKey(key({ key: 'ArrowDown', altKey: true, shiftKey: true }))).toBeNull();
+    expect(reorderKey(key({ key: 'ArrowDown', altKey: true, metaKey: true }))).toBeNull();
+    expect(reorderKey(key({ key: 'ArrowLeft', altKey: true }))).toBeNull();
   });
 });

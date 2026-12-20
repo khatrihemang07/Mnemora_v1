@@ -26,7 +26,7 @@
 
   const current = $derived(sections.find((s) => s.id === active));
 
-  /** ↑ ↓ walk the section buttons of the desktop nav (the current one is where a bare page lands). */
+  /** ↑ ↓ walk the section buttons of the desktop nav and select as they go (the current one is where a bare page lands). */
   function onnavkeydown(e: KeyboardEvent) {
     if (e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || e.target instanceof HTMLInputElement) return;
     const nav = e.currentTarget as HTMLElement;
@@ -34,7 +34,9 @@
     const next = rovingIndex(buttons.length, buttons.indexOf(e.target as HTMLElement), e.key);
     if (next === null || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
     e.preventDefault();
+    // As Tabs do: moving the focus selects, so the panel follows the arrow.
     buttons[next]?.focus();
+    buttons[next]?.click();
   }
 </script>
 
