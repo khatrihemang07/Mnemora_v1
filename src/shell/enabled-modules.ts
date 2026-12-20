@@ -1,7 +1,9 @@
+import { keyLabel, type ModuleKeyEvent, moduleKeyMatches } from '../lib/module-key';
 import type {
   BareKey,
   HomeCardLoader,
   ModuleContext,
+  ModuleKey,
   ModuleManifest,
   RoutePath,
   TopBarActionLoader,
@@ -62,6 +64,33 @@ export function bareKeyFor(
     if (hit) return hit;
   }
   return null;
+}
+
+/** The Module key `e` presses: the first enabled Module (by nav order) whose claim matches and holds. */
+export function moduleKeyFor(
+  enabled: ModuleManifest[],
+  e: ModuleKeyEvent,
+  ctx: ModuleContext,
+  mac: boolean,
+): ModuleKey | null {
+  for (const m of [...enabled].sort(byOrder)) {
+    const hit = m.moduleKeys?.find((k) => moduleKeyMatches(e, k, mac) && (k.when?.(ctx) ?? true));
+    if (hit) return hit;
+  }
+  return null;
+}
+
+/** The hint ("⌥H") of the Module key that goes to nav entry `navId`, if an enabled Module has one. */
+export function moduleKeyLabelFor(
+  enabled: ModuleManifest[],
+  navId: string,
+  mac: boolean,
+): string | undefined {
+  for (const m of [...enabled].sort(byOrder)) {
+    const hit = m.moduleKeys?.find((k) => k.navId === navId);
+    if (hit) return keyLabel(hit, mac);
+  }
+  return undefined;
 }
 
 /** The enabled Modules that mount an always-on overlay, in nav order. */

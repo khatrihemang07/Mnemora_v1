@@ -9,5 +9,6 @@ export const homeManifest: ModuleManifest = {
   routes: [{ path: '/', component: () => import('./HomePage.svelte') }],
   nav: { order: 10 },
   required: true,
-  bareKeys: [{ key: 'h', run: (ctx) => ctx.navigate('/') }],
+  // ⌥H goes Home from anywhere, typing included (ADR 0011).
+  moduleKeys: [{ key: 'h', navId: 'home', run: (ctx) => ctx.navigate('/') }],
 };

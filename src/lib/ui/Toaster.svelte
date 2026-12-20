@@ -66,6 +66,7 @@
 <Toaster
   position={atTop ? 'top-center' : 'bottom-right'}
   visibleToasts={1}
+  hotkey={[]}
   swipeDirections={toastSwipeDirections(viewport.isPhone, atTop)}
   duration={MINOR_MS}
   offset={16}

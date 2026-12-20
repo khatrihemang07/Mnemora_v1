@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveShortcut } from './shortcuts';
+import { resolveShortcut, SHORTCUT_GROUPS } from './shortcuts';
 
 type Mods = Partial<Record<'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey', boolean>>;
 const key = (k: string, mods: Mods = {}, code = '') => ({
@@ -49,5 +49,21 @@ describe('resolveShortcut by physical key', () => {
   });
   it('rejects unrelated codes', () => {
     expect(resolveShortcut(key('x', { metaKey: true }, 'KeyX'), true)).toBeNull();
+  });
+});
+
+describe('SHORTCUT_GROUPS', () => {
+  const rows = SHORTCUT_GROUPS.flatMap((g) => g.rows);
+  it('lists the groups in reading order', () => {
+    expect(SHORTCUT_GROUPS.map((g) => g.title).slice(0, 2)).toEqual(['Navigate', 'Create']);
+    expect(SHORTCUT_GROUPS.at(-1)?.title).toBe('Gestures');
+  });
+  it('gives every row a distinct label', () => {
+    const labels = rows.map((r) => r.label);
+    expect(new Set(labels).size).toBe(labels.length);
+  });
+  it('names Module jumps with the Option key, never a bare letter', () => {
+    const go = rows.filter((r) => r.label.startsWith('Go to ') && r.label !== 'Go to date');
+    for (const r of go) expect(String(r.keys)).toMatch(/^(⌥|Alt\+|⌘|Ctrl\+)/);
   });
 });

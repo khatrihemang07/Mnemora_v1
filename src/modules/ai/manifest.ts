@@ -2,6 +2,8 @@ import BookOpen from '~icons/lucide/book-open';
 import MessageSquare from '~icons/lucide/message-square';
 import Sparkles from '~icons/lucide/sparkles';
 import SquarePen from '~icons/lucide/square-pen';
+import { keyLabel } from '../../lib/module-key';
+import { isMac } from '../../lib/platform';
 import type { ModuleContext, ModuleManifest } from '../../lib/router';
 import { aiActivityKinds, aiActivityRestore } from './activity-kinds';
 import { aiRequests } from './ai-requests.svelte';
@@ -43,11 +45,12 @@ export const aiManifest: ModuleManifest = {
   homeCard: () => import('./HomeCard.svelte'),
   homeCardFirst: true,
   overlay: () => import('./ReflectionsHost.svelte'),
-  // R opens Reflections from anywhere. A opens AI from anywhere, except on Todo, where G then A is Todo's chord for All. C and / act
-  // only on the AI page: C copies a focused Journal Entry, and / searches the page it is on.
+  // ⌥R opens Reflections and ⌥A opens AI, from anywhere. C and / act only on the AI page: C copies a focused Journal Entry, and / searches the page it is on.
+  moduleKeys: [
+    { key: 'a', navId: 'ai', run: (ctx) => ctx.navigate('/ai') },
+    { key: 'r', navId: 'ai-reflections', run: (ctx) => ctx.navigate('/ai/reflections') },
+  ],
   bareKeys: [
-    { key: 'a', when: (ctx) => !ctx.isActive('/todo'), run: (ctx) => ctx.navigate('/ai') },
-    { key: 'r', run: (ctx) => ctx.navigate('/ai/reflections') },
     { key: 'c', when: onAiPage, run: () => aiRequests.request('new') },
     { key: '/', when: onAiPage, run: () => aiRequests.request('composer') },
   ],
@@ -56,7 +59,7 @@ export const aiManifest: ModuleManifest = {
       id: 'ask',
       label: 'Ask AI',
       icon: Sparkles,
-      shortcut: 'A',
+      shortcut: keyLabel({ key: 'a' }, isMac),
       run: (ctx) => {
         aiRequests.request('composer');
         ctx.navigate('/ai');
@@ -66,7 +69,7 @@ export const aiManifest: ModuleManifest = {
       id: 'open-reflections',
       label: 'Open Reflections…',
       icon: BookOpen,
-      shortcut: 'R',
+      shortcut: keyLabel({ key: 'r' }, isMac),
       run: (ctx) => ctx.navigate('/ai/reflections'),
     },
     {

@@ -29,7 +29,7 @@
   import { keyboard } from '../lib/keyboard.svelte';
   import { viewport } from '../lib/viewport.svelte';
   import { useAppearance } from './appearance.svelte';
-  import { bareKeyFor, redirectForDisabled, topBarActions } from './enabled-modules';
+  import { bareKeyFor, moduleKeyFor, redirectForDisabled, topBarActions } from './enabled-modules';
   import { useEnabledModules } from './enabled.svelte';
   import ModuleOverlays from './ModuleOverlays.svelte';
   import { modules } from './registry';
@@ -93,8 +93,17 @@
       runShortcut(action);
       return;
     }
+    // Module keys (⌥H, ⌥J, ⌘, ...) work while typing, so they come before the typing check. They
+    // are swallowed (no ∆ typed) but only run when no dialog or menu is open, as a sheet may hold
+    // unsaved work.
+    const moduleKey = moduleKeyFor(enabled.list, e, moduleContext, isMac);
+    if (moduleKey) {
+      e.preventDefault();
+      if (!overlayOpenIn(document)) moduleKey.run(moduleContext);
+      return;
+    }
     // A bare letter (Q) is a shortcut only when nothing is being typed into and nothing is open.
-    // A chord (G then Y) is a bare key that counts right after another one.
+    // A chord is a bare key that counts right after another one (none is claimed now).
     const scene = { target: e.target, overlayOpen: overlayOpenIn(document) };
     const now = Date.now();
     const prior = chordPrefix(previousKey, now);

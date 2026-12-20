@@ -36,10 +36,14 @@ export const journalManifest: ModuleManifest = {
     component: () => import('./JournalSettings.svelte'),
   },
   // N starts an Entry from anywhere (ADR 0011): the sheet in place, the composer on the Journal.
-  // J opens the Journal, and on it the composer. / searches the Journal while it is on screen.
+  // ⌥J opens the Journal, and on it the composer; ⌥N is N that also works while typing. / searches
+  // the Journal while it is on screen.
+  moduleKeys: [
+    { key: 'j', navId: 'journal', run: openJournal },
+    { key: 'n', run: newEntryHere },
+  ],
   bareKeys: [
     { key: 'n', run: newEntryHere },
-    { key: 'j', run: openJournal },
     { key: '/', when: (ctx) => ctx.isActive('/journal'), run: () => requestSearch('') },
   ],
   paletteActions: [

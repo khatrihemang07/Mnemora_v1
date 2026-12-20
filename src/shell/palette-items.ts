@@ -4,10 +4,11 @@ import Moon from '~icons/lucide/moon';
 import MoonStar from '~icons/lucide/moon-star';
 import PanelLeft from '~icons/lucide/panel-left';
 import Sun from '~icons/lucide/sun';
-import { shortcutLabel } from '../lib/platform';
+import { isMac, shortcutLabel } from '../lib/platform';
 import { dynamicActions, type ModuleManifest, navEntries } from '../lib/router';
 import type { ThemePref } from '../lib/theme/resolve';
 import type { PaletteItem } from '../lib/ui/CommandPalette.svelte';
+import { moduleKeyLabelFor } from './enabled-modules';
 import { moduleContext } from './module-context';
 import { router } from './router';
 
@@ -30,6 +31,7 @@ export function buildPaletteItems({ setTheme, toggleSidebar, enabled }: Actions)
     id: `go-${e.id}`,
     label: `Go to ${e.name}`,
     group: 'Navigate',
+    shortcut: moduleKeyLabelFor(enabled, e.id, isMac),
     icon: e.icon,
     run: () => void router.navigate(e.path),
   }));

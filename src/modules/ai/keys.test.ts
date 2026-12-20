@@ -9,15 +9,10 @@ import { aiManifest } from './manifest';
  * the test cannot import them.
  */
 const OTHERS: { module: string; key: string; page: RoutePath | null }[] = [
-  { module: 'home', key: 'h', page: null },
   { module: 'journal', key: 'n', page: null },
-  { module: 'journal', key: 'j', page: null },
   { module: 'journal', key: '/', page: '/journal' },
   { module: 'todo', key: 'q', page: null },
-  { module: 'todo', key: 't', page: null },
-  { module: 'todo', key: 'i', page: null },
   { module: 'todo', key: '/', page: '/todo' },
-  { module: 'sync', key: 's', page: null },
   { module: 'settings', key: '?', page: null },
 ];
 
@@ -31,10 +26,9 @@ const key = (k: string, path: RoutePath) =>
   bareKeyFor(enabledModules([aiManifest], [], ['ai']), k, on(path));
 
 describe('the AI Module keys', () => {
-  it('A opens AI from anywhere but Todo, where G then A is the All view', () => {
-    expect(key('a', '/journal')).not.toBeNull();
-    expect(key('a', '/')).not.toBeNull();
-    expect(key('a', '/todo')).toBeNull();
+  it('claims no bare letter for navigation: A and R are Module keys now', () => {
+    expect(key('a', '/journal')).toBeNull();
+    expect(key('r', '/')).toBeNull();
   });
 
   it('C and / are AI keys only on the AI page, so they keep their Journal and search meanings', () => {
@@ -45,7 +39,7 @@ describe('the AI Module keys', () => {
   });
 
   it('none of the keys the AI Module claims is a key another Module uses on the AI page', () => {
-    for (const claimed of ['a', 'c', '/']) {
+    for (const claimed of ['c', '/']) {
       const rivals = OTHERS.filter((o) => o.key === claimed);
       for (const rival of rivals) {
         expect(rival.page, `${rival.module} ${rival.key}`).not.toBe('/ai');

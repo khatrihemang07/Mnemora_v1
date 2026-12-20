@@ -1,4 +1,6 @@
 import History from '~icons/lucide/history';
+import { keyLabel } from '../../lib/module-key';
+import { isMac } from '../../lib/platform';
 import type { ModuleManifest } from '../../lib/router';
 import { requestActivitySearch } from './launcher.svelte';
 
@@ -20,8 +22,8 @@ export const activityManifest: ModuleManifest = {
   homeCard: () => import('./HomeCard.svelte'),
   // G then Y goes to Activity from anywhere (the shell's chord; Todo lets the Y through).
   // `/` opens the search view while Activity is on screen (as in the Journal).
+  moduleKeys: [{ key: 'y', navId: 'activity', run: (ctx) => ctx.navigate('/activity') }],
   bareKeys: [
-    { key: 'y', after: 'g', run: (ctx) => ctx.navigate('/activity') },
     { key: '/', when: (ctx) => ctx.isActive('/activity'), run: () => requestActivitySearch() },
   ],
   paletteActions: [
@@ -29,7 +31,7 @@ export const activityManifest: ModuleManifest = {
       id: 'open',
       label: 'Open Activity',
       icon: History,
-      shortcut: 'G Y',
+      shortcut: keyLabel({ key: 'y' }, isMac),
       run: (ctx) => ctx.navigate('/activity'),
     },
   ],

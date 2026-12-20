@@ -14,3 +14,16 @@ N no longer navigates to the Journal. Off the Journal it opens the New entry she
 - **Only inside the Module's own pages**: rejected; "add a Task" is most useful when you are somewhere else, such as writing in the Journal.
 - **A global capture shortcut owned by the shell**: rejected; the shell would have to know what a Task is. A key a Module claims keeps the shell Module-agnostic (ADR 0002).
 - **Fire inside text fields when the field is empty**: rejected; a letter that sometimes types and sometimes opens a box is the kind of surprise this app avoids.
+
+## Amendment (2026-12-20): Module jumps move to ⌥+letter and work while typing; bare navigation letters are gone
+
+A bare letter that navigates is a surprise the moment a text field is not focused, and it cannot work while writing. Jumps between Modules are now **Module keys**: ⌥H Home, ⌥J Journal (on the Journal, its composer), ⌥T Todo (Today), ⌥I Todo Inbox, ⌥U Todo Upcoming, ⌥A AI, ⌥R Reflections, ⌥Y Activity, ⌥S Sync, and ⌘, (Ctrl+, off a Mac) Settings. ⌥N and ⌥Q do what N and Q do. A Module claims one in its manifest (`moduleKeys`, next to `bareKeys`); the first enabled Module by navigation order wins, and a switched-off Module gives its keys up.
+
+- **Physical keys.** On a Mac, ⌥+letter produces another character (⌥H is ˙), so a claim matches `KeyboardEvent.code` (`KeyH`), with exactly Alt held, or exactly ⌘ (Ctrl off a Mac) for the comma. The shell swallows the key, so nothing is typed. The rule is one pure function (`moduleKeyMatches` in `src/lib/module-key.ts`), tested.
+- **Typing is allowed.** Unlike a bare key, a Module key fires inside inputs, textareas and editors (CodeMirror included), since an Alt chord types nothing on its own. It still ignores a held-down repeat and IME composition.
+- **Modals.** It does not run while a dialog, alert dialog, menu, popup listbox or popover is open (the same test as bare keys, `overlayOpenIn`), because leaving a page would drop an open sheet with unsaved text or an unanswered prompt. The key is still swallowed, so no Option character appears. The command palette is a dialog, so it blocks them too.
+- **Removed.** The bare navigation letters H, J, T, I, S, A and R, and the G then Y chord. Bare N, Q, `/` and `?` stay, and so do page keys (Todo's row keys and G chord, AI's C, Reflections' D W M and `.`). The shell's chord support (`after`) stays available to Modules but nothing claims it.
+- **Toast hotkey.** svelte-sonner's default ⌥T (focus the toasts) is turned off so ⌥T reaches Todo.
+- **Hints.** Settings ▸ Shortcuts is grouped (Navigate, Create, per Module, Rows, Gestures) and shows ⌥ on a Mac and Alt+ elsewhere; the palette shows each key beside "Go to ...".
+
+Considered and rejected: keeping bare letters as well (two ways to do one thing, and the bare letters still collide with page keys such as Todo's T), and ⌘+digit (the old ⌘1–9, removed in the original decision, which does not scale with Modules that can be switched off).
