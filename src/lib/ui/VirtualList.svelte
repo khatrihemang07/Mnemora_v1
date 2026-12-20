@@ -257,6 +257,11 @@
     return total;
   }
 
+  /** The view as it is now (not as of the last scroll event): its scroll offset and height in px. */
+  export function viewport(): { top: number; height: number } {
+    return { top: scroller?.scrollTop ?? 0, height: scroller?.clientHeight ?? 0 };
+  }
+
   /** The row at `offset` px from the top of the list (the nearest rendered one when between). */
   export function indexAt(offset: number): number {
     const row = rows.find((r) => r.start <= offset && offset < r.start + r.size) ?? rows[0];

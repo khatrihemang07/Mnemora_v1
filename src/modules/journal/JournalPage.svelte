@@ -601,7 +601,8 @@
   /** The Page at the bottom edge of the view (nearest the composer), for the keys that land on its newest Entry. */
   function dateInView(): string | null {
     if (!list) return null;
-    return pageAt(feed, list.indexAt(scrolled.top + Math.max(0, scrolled.height - 1)));
+    const { top, height } = list.viewport(); // live: `scrolled` is only as fresh as the last scroll event
+    return pageAt(feed, list.indexAt(top + Math.max(0, height - 1)));
   }
 
   function openCalendar() {

@@ -21,10 +21,26 @@ export function resolveShortcut(e: KeyLike, mac: boolean): ShortcutAction | null
 export interface ShortcutRow {
   label: string;
   keys: string | string[];
+  /** The Module the key belongs to: the row shows only while that Module is on. Absent: always. */
+  module?: string;
 }
 export interface ShortcutGroup {
   title: string;
   rows: ShortcutRow[];
+  /** Same, for a whole group. */
+  module?: string;
+}
+
+/** The groups and rows whose Module is in `enabledIds` (or that belong to none); empty groups drop out. */
+export function shortcutGroupsFor(
+  groups: ShortcutGroup[],
+  enabledIds: readonly string[],
+): ShortcutGroup[] {
+  const on = (id: string | undefined) => id === undefined || enabledIds.includes(id);
+  return groups
+    .filter((g) => on(g.module))
+    .map((g) => ({ ...g, rows: g.rows.filter((r) => on(r.module)) }))
+    .filter((g) => g.rows.length > 0);
 }
 
 const alt = (key: string) => keyLabel({ key }, isMac);
@@ -36,15 +52,19 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
     rows: [
       { label: 'Command palette', keys: shortcutLabel('K') },
       { label: 'Toggle sidebar', keys: shortcutLabel('\\') },
-      { label: 'Go to Home', keys: alt('H') },
-      { label: 'Go to Journal (on the Journal: focus the composer)', keys: alt('J') },
-      { label: 'Go to Todo (Today)', keys: alt('T') },
-      { label: 'Go to Todo Inbox', keys: alt('I') },
-      { label: 'Go to Todo Upcoming', keys: alt('U') },
-      { label: 'Go to AI', keys: alt('A') },
-      { label: 'Go to Reflections', keys: alt('R') },
-      { label: 'Go to Activity', keys: alt('Y') },
-      { label: 'Go to Sync', keys: alt('S') },
+      { label: 'Go to Home', keys: alt('H'), module: 'home' },
+      {
+        label: 'Go to Journal (on the Journal: focus the composer)',
+        keys: alt('J'),
+        module: 'journal',
+      },
+      { label: 'Go to Todo (Today)', keys: alt('T'), module: 'todo' },
+      { label: 'Go to Todo Inbox', keys: alt('I'), module: 'todo' },
+      { label: 'Go to Todo Upcoming', keys: alt('U'), module: 'todo' },
+      { label: 'Go to AI', keys: alt('A'), module: 'ai' },
+      { label: 'Go to Reflections', keys: alt('R'), module: 'ai' },
+      { label: 'Go to Activity', keys: alt('Y'), module: 'activity' },
+      { label: 'Go to Sync', keys: alt('S'), module: 'sync' },
       { label: 'Go to Settings', keys: keyLabel({ key: ',', mod: 'primary' }, isMac) },
       { label: 'Search the open page', keys: '/' },
       { label: 'Open Keyboard shortcuts in Settings', keys: '?' },
@@ -56,8 +76,13 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
       {
         label: 'New Journal Entry (works while typing with the Option key)',
         keys: ['N', alt('N')],
+        module: 'journal',
       },
-      { label: 'Quick add a Task (works while typing with the Option key)', keys: ['Q', alt('Q')] },
+      {
+        label: 'Quick add a Task (works while typing with the Option key)',
+        keys: ['Q', alt('Q')],
+        module: 'todo',
+      },
     ],
   },
   {
@@ -72,18 +97,20 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
   },
   {
     title: 'Journal',
+    module: 'journal',
     rows: [
       { label: 'Search', keys: shortcutLabel('F') },
       { label: 'Go to date', keys: shortcutLabel('G') },
       { label: 'Finish writing and keep focus', keys: ['Enter', shortcutLabel('↵')] },
       { label: 'New line while writing', keys: 'Shift+Enter' },
-      { label: 'Save, clear and leave the composer', keys: 'Esc' },
+      { label: 'Leave the composer for the Entries (the draft stays)', keys: 'Esc' },
       { label: 'Move between Entries', keys: ['↑', '↓'] },
-      { label: 'From the empty composer to the newest Entry', keys: '↑' },
+      { label: 'From the composer’s first line to the newest Entry (the draft stays)', keys: '↑' },
     ],
   },
   {
     title: 'Todo',
+    module: 'todo',
     rows: [
       { label: 'Search Tasks', keys: shortcutLabel('F') },
       {
@@ -99,6 +126,7 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
   },
   {
     title: 'AI',
+    module: 'ai',
     rows: [
       { label: 'Start a new Conversation (on the AI page)', keys: 'C' },
       { label: 'Focus the question box (on the AI page)', keys: '/' },
@@ -117,29 +145,31 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
         label: 'Open the focused row’s menu',
         keys: [isMac ? '⌥↵' : 'Alt+Enter', '⇧F10'],
       },
-      { label: 'Todo: move the focus ring between Tasks', keys: ['↑', '↓'] },
-      { label: 'Todo: complete or reopen the Task', keys: 'Space' },
-      { label: 'Todo: Won’t do the Task (Skip a repeating one)', keys: '⇧Space' },
-      { label: 'Todo: open the Task', keys: 'Enter' },
-      { label: 'Todo: quick edit the Task', keys: 'E' },
-      { label: 'Todo: pick a date (When)', keys: 'D' },
-      { label: 'Todo: set due today (or tomorrow)', keys: 'T' },
-      { label: 'Todo: move to a List', keys: 'M' },
-      { label: 'Todo: set Priority 1 to 4', keys: '1–4' },
+      { label: 'Todo: move the focus ring between Tasks', keys: ['↑', '↓'], module: 'todo' },
+      { label: 'Todo: complete or reopen the Task', keys: 'Space', module: 'todo' },
+      { label: 'Todo: Won’t do the Task (Skip a repeating one)', keys: '⇧Space', module: 'todo' },
+      { label: 'Todo: open the Task', keys: 'Enter', module: 'todo' },
+      { label: 'Todo: quick edit the Task', keys: 'E', module: 'todo' },
+      { label: 'Todo: pick a date (When)', keys: 'D', module: 'todo' },
+      { label: 'Todo: set due today (or tomorrow)', keys: 'T', module: 'todo' },
+      { label: 'Todo: move to a List', keys: 'M', module: 'todo' },
+      { label: 'Todo: set Priority 1 to 4', keys: '1–4', module: 'todo' },
       {
         label: 'Todo: reorder within its group',
         keys: [isMac ? '⌥↑' : 'Alt+↑', isMac ? '⌥↓' : 'Alt+↓'],
+        module: 'todo',
       },
       {
         label: 'Todo: move a List in the Lists menu (Manual sort)',
         keys: [isMac ? '⌥↑' : 'Alt+↑', isMac ? '⌥↓' : 'Alt+↓'],
+        module: 'todo',
       },
-      { label: 'Todo: delete (Undo)', keys: ['⌫', 'Delete'] },
-      { label: 'Todo: clear the focus ring', keys: 'Esc' },
-      { label: 'Journal: edit the focused Entry', keys: 'Enter' },
-      { label: 'Journal: delete the focused Entry', keys: '⌫' },
-      { label: 'Journal: move the focused Entry', keys: 'M' },
-      { label: 'Journal: copy the focused Entry', keys: 'C' },
+      { label: 'Todo: delete (Undo)', keys: ['⌫', 'Delete'], module: 'todo' },
+      { label: 'Todo: clear the focus ring', keys: 'Esc', module: 'todo' },
+      { label: 'Journal: edit the focused Entry', keys: 'Enter', module: 'journal' },
+      { label: 'Journal: delete the focused Entry', keys: '⌫', module: 'journal' },
+      { label: 'Journal: move the focused Entry', keys: 'M', module: 'journal' },
+      { label: 'Journal: copy the focused Entry', keys: 'C', module: 'journal' },
     ],
   },
   {

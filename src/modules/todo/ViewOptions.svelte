@@ -72,5 +72,5 @@
   {/if}
 </div>
 
-<Menu bind:open={groupOpen} anchor={groupButton} items={groupItems} label="Group by" heading="Group by" />
-<Menu bind:open={sortOpen} anchor={sortButton} items={sortItems} label="Sort by" heading="Sort by" />
+<Menu bind:open={groupOpen} anchor={groupButton} items={groupItems} label="Group by" heading="Group by" restoreOnPick />
+<Menu bind:open={sortOpen} anchor={sortButton} items={sortItems} label="Sort by" heading="Sort by" restoreOnPick />

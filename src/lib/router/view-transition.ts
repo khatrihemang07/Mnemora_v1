@@ -1,7 +1,11 @@
 import { tick } from 'svelte';
 
 type VTDocument = Document & {
-  startViewTransition?: (update: () => Promise<void>) => { finished: Promise<void> };
+  startViewTransition?: (update: () => Promise<void>) => {
+    finished: Promise<void>;
+    ready?: Promise<void>;
+    updateCallbackDone?: Promise<void>;
+  };
 };
 
 const reducedMotion = () =>
@@ -22,15 +26,24 @@ export async function withViewTransition<T>(update: () => Promise<T>): Promise<T
   const turn = ++latestTurn;
   root.dataset.viewTransition = '';
   let result!: T;
-  const transition = doc.startViewTransition(async () => {
-    result = await update();
-    await tick(); // the new route must be in the DOM before the browser snapshots it
+  let updated: Promise<void> = Promise.resolve();
+  const transition = doc.startViewTransition(() => {
+    updated = (async () => {
+      result = await update();
+      await tick(); // the new route must be in the DOM before the browser snapshots it
+    })();
+    return updated;
   });
+  // The browser rejects these too when it drops a transition; `finished` below is the one we act on.
+  transition.ready?.catch(() => {});
+  transition.updateCallbackDone?.catch(() => {});
   try {
     await transition.finished;
   } catch (error) {
-    // A newer navigation superseded this one. Its update still ran, so the route change is done.
-    if (!isSuperseded(error)) throw error;
+    // A newer navigation superseded this one, or the browser timed it out. The route change itself
+    // still runs (or ran): wait for it, and let a real failure of it reach the caller.
+    if (!isDropped(error)) throw error;
+    await updated;
   } finally {
     if (turn === latestTurn) delete root.dataset.viewTransition;
   }
@@ -39,6 +52,9 @@ export async function withViewTransition<T>(update: () => Promise<T>): Promise<T
 
 let latestTurn = 0;
 
-function isSuperseded(error: unknown): boolean {
-  return error instanceof DOMException && error.name === 'AbortError';
+/** The browser dropped the transition: replaced by a newer one (AbortError) or too slow (TimeoutError). */
+function isDropped(error: unknown): boolean {
+  return (
+    error instanceof DOMException && (error.name === 'AbortError' || error.name === 'TimeoutError')
+  );
 }

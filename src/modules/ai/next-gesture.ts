@@ -30,3 +30,15 @@ export function contextOpensMenu(target: EventTarget | null, phone: boolean): bo
   if (!phone || !el || typeof el.closest !== 'function') return true;
   return !el.closest(ACTIONS_SELECTOR);
 }
+
+/** A press that moves further than this many px before it lifts was a drag, not a tap. */
+export const TAP_SLOP_PX = 10;
+
+/** Whether a pointer that went down at `from` and came up at `to` dragged (so its click is not a tap). Pure. */
+export function movedBeyondSlop(
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+  slop = TAP_SLOP_PX,
+): boolean {
+  return Math.hypot(to.x - from.x, to.y - from.y) > slop;
+}

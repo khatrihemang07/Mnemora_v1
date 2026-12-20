@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveShortcut, SHORTCUT_GROUPS } from './shortcuts';
+import { resolveShortcut, SHORTCUT_GROUPS, shortcutGroupsFor } from './shortcuts';
 
 type Mods = Partial<Record<'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey', boolean>>;
 const key = (k: string, mods: Mods = {}, code = '') => ({
@@ -65,5 +65,26 @@ describe('SHORTCUT_GROUPS', () => {
   it('names Module jumps with the Option key, never a bare letter', () => {
     const go = rows.filter((r) => r.label.startsWith('Go to ') && r.label !== 'Go to date');
     for (const r of go) expect(String(r.keys)).toMatch(/^(⌥|Alt\+|⌘|Ctrl\+)/);
+  });
+});
+
+describe('shortcutGroupsFor', () => {
+  const labels = (ids: string[]) =>
+    shortcutGroupsFor(SHORTCUT_GROUPS, ids).flatMap((g) => g.rows.map((r) => r.label));
+
+  it('drops the keys of a Module that is off', () => {
+    const on = labels(['home', 'journal']);
+    expect(on).toContain('Go to Journal (on the Journal: focus the composer)');
+    expect(on).not.toContain('Go to Sync');
+    expect(on).not.toContain('Go to Activity');
+    expect(on).not.toContain('Go to Todo Inbox');
+    expect(on).not.toContain('Quick add a Task (works while typing with the Option key)');
+  });
+  it('keeps the rows that belong to no Module, and drops groups left empty', () => {
+    const titles = shortcutGroupsFor(SHORTCUT_GROUPS, []).map((g) => g.title);
+    expect(titles).toContain('Navigate');
+    expect(titles).not.toContain('Journal');
+    expect(titles).not.toContain('AI');
+    expect(labels(['sync'])).toContain('Go to Sync');
   });
 });

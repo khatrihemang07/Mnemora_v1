@@ -41,7 +41,7 @@
   import NextActions from './NextActions.svelte';
   import NextCompose from './NextCompose.svelte';
   import { handledGlyph, handledLine, handledOpens, type NextContext, rowActions } from './next-handled';
-  import { contextOpensMenu, startsPress } from './next-gesture';
+  import { contextOpensMenu, movedBeyondSlop, startsPress } from './next-gesture';
   import { handledOverlay } from './next-overlay.svelte';
   import NextReschedule from './NextReschedule.svelte';
 
@@ -191,7 +191,21 @@
     settleTimer = setTimeout(forgetGesture, 400);
   };
 
+  /** Where the pointer went down, and whether it has just lifted from a drag (its click is then not a tap). */
+  let downAt: { x: number; y: number } | null = null;
+  let dragEnded = false;
+  let dragTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function lifted(e: PointerEvent) {
+    if (!downAt || !movedBeyondSlop(downAt, { x: e.clientX, y: e.clientY })) return;
+    dragEnded = true;
+    clearTimeout(dragTimer);
+    dragTimer = setTimeout(() => (dragEnded = false), 400); // the click follows at once or not at all
+  }
+
   function down(e: PointerEvent) {
+    downAt = { x: e.clientX, y: e.clientY };
+    dragEnded = false;
     forgetGesture(); // every touch, whatever it lands on, starts clean
     if (!touchLike(e)) return;
     const selected = window.getSelection()?.toString() ?? '';
@@ -242,9 +256,19 @@
     {oncontextmenu}
     onpointerdown={down}
     onpointermove={move}
-    onpointerup={cancel}
+    onpointerup={(e) => {
+      lifted(e);
+      cancel();
+    }}
     onpointercancel={cancel}
     onclickcapture={(e) => {
+      // A drag (a sideways swipe, or a mouse pulled across the line) that lifts on the item is not a tap.
+      if (dragEnded) {
+        dragEnded = false;
+        e.stopPropagation();
+        e.preventDefault();
+        return;
+      }
       // The lift after a long-press is not a tap.
       if (!press.consume()) return;
       e.stopPropagation();

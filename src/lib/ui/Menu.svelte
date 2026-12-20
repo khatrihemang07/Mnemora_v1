@@ -2,7 +2,8 @@
   Menu: a list of actions that opens beside a button or at a point (right-click, long-press). One
   Component for both, controlled: the caller owns `open` and says where with `anchor` (an element or
   a screen point). Bits UI gives arrow keys, typeahead, Esc and outside-click. Dismissing returns
-  focus to the anchor element (or `returnFocus`); picking an item leaves focus to whatever the action opens.
+  focus to the anchor element (or `returnFocus`); picking an item leaves focus to whatever the action opens
+  (unless `restoreOnPick`, for a choice that opens nothing).
   An optional `heading` names a choice menu ("Sort Lists by"); `checked` ticks the current choice.
   With `pickByKey`, pressing an item's `shortcut` key while the menu is open picks it.
 -->
@@ -59,6 +60,8 @@
     returnFocus?: HTMLElement | null;
     /** The items' shortcuts work inside the menu; otherwise they are only hints. */
     pickByKey?: boolean;
+    /** A choice menu (a sort, a grouping): picking leaves nothing else to take focus, so it goes back to the anchor. */
+    restoreOnPick?: boolean;
   }
   let {
     open = $bindable(),
@@ -71,6 +74,7 @@
     beside = null,
     returnFocus = null,
     pickByKey = false,
+    restoreOnPick = false,
   }: Props = $props();
 
   closeOnBack(() => open, () => (open = false));
@@ -120,7 +124,7 @@
 
   function onCloseAutoFocus(e: Event) {
     e.preventDefault();
-    if (!picked && !viewport.isPhone) (anchor instanceof HTMLElement ? anchor : returnFocus)?.focus();
+    if ((!picked || restoreOnPick) && !viewport.isPhone) (anchor instanceof HTMLElement ? anchor : returnFocus)?.focus();
     picked = false;
   }
 </script>

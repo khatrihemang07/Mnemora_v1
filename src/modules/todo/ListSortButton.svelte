@@ -51,6 +51,7 @@
   {items}
   label="Sort Lists"
   heading="Sort Lists by"
+  restoreOnPick
   side={beside ? 'right' : 'bottom'}
   edge={16}
 />
