@@ -384,7 +384,7 @@ export function createEditor(opts: EditorOptions): EditorController {
     ...(opts.edgeCover
       ? [
           EditorView.scrollMargins.of((v) =>
-            caretMargins(opts.edgeCover?.() ?? {}, v.defaultLineHeight),
+            caretMargins(opts.edgeCover?.() ?? {}, v.defaultLineHeight, v.scrollDOM.clientHeight),
           ),
         ]
       : []),

@@ -7,11 +7,22 @@ export interface EdgeCover {
   bottom?: number;
 }
 
-/** The `EditorView.scrollMargins` for a line height: the cover plus `CARET_ROOM_LINES` lines. */
+/**
+ * The `EditorView.scrollMargins` for a line height: the cover plus `CARET_ROOM_LINES` lines. With
+ * the scroller's visible height given, top plus bottom never exceed half of it (scaled down in
+ * proportion), so a short box such as the composer keeps room for the caret itself. CodeMirror also
+ * hands the margin-widened caret rect to every scrolling ancestor, so oversized margins would pan them.
+ */
 export function caretMargins(
   cover: EdgeCover,
   lineHeight: number,
+  visibleHeight = Number.POSITIVE_INFINITY,
 ): { top: number; bottom: number } {
   const room = CARET_ROOM_LINES * lineHeight;
-  return { top: (cover.top ?? 0) + room, bottom: (cover.bottom ?? 0) + room };
+  const top = (cover.top ?? 0) + room;
+  const bottom = (cover.bottom ?? 0) + room;
+  const limit = Math.max(0, visibleHeight) / 2;
+  if (top + bottom <= limit) return { top, bottom };
+  const scale = limit / (top + bottom);
+  return { top: Math.floor(top * scale), bottom: Math.floor(bottom * scale) };
 }
