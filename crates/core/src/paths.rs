@@ -4,6 +4,38 @@ use std::path::{Path, PathBuf};
 
 use crate::env::Environment;
 
+/// Name of the folder that holds attachment files, beside the database.
+pub const ATTACHMENTS_DIR: &str = "attachments";
+
+/// The attachments folder that belongs to a database file: always beside it, so code holding only
+/// a connection (`Connection::path`) finds the same folder the app does.
+pub fn attachments_dir_beside(db_file: &Path) -> Option<PathBuf> {
+    db_file.parent().map(|dir| dir.join(ATTACHMENTS_DIR))
+}
+
+/// Whether `sha` is a lowercase SHA-256 hex digest. Checked before a hash ever becomes part of a
+/// path, so nothing a peer or a screen sends can name a file outside the attachments folder.
+pub fn is_sha256_hex(sha: &str) -> bool {
+    sha.len() == 64 && sha.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+/// Where the file with hash `sha` lives under `dir`: `<sha[0..2]>/<sha>`. `None` for anything
+/// that is not a digest.
+pub fn blob_path(dir: &Path, sha: &str) -> Option<PathBuf> {
+    is_sha256_hex(sha).then(|| dir.join(&sha[..2]).join(sha))
+}
+
+/// Where the thumbnail of `sha` lives: `<sha[0..2]>/<sha>.thumb.jpg`.
+pub fn thumb_path(dir: &Path, sha: &str) -> Option<PathBuf> {
+    is_sha256_hex(sha).then(|| dir.join(&sha[..2]).join(format!("{sha}.thumb.jpg")))
+}
+
+/// Where files are written before they are renamed into place (same folder, so the rename is
+/// atomic).
+pub fn staging_dir(dir: &Path) -> PathBuf {
+    dir.join("tmp")
+}
+
 /// Resolved directories and files for one Environment.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AppPaths {
@@ -17,6 +49,8 @@ pub struct AppPaths {
     pub backup_dir: PathBuf,
     /// The `SQLite` file.
     pub db_file: PathBuf,
+    /// Attachment files and thumbnails (ADR 0030); always beside the database.
+    pub attachments_dir: PathBuf,
 }
 
 impl AppPaths {
@@ -30,6 +64,7 @@ impl AppPaths {
             log_dir: root.join("logs"),
             backup_dir: data_dir.join("backups"),
             db_file: data_dir.join("mnemora.db"),
+            attachments_dir: data_dir.join(ATTACHMENTS_DIR),
             data_dir,
         }
     }
@@ -57,6 +92,39 @@ mod tests {
         assert_ne!(p.db_file, s.db_file);
         assert_ne!(p.log_dir, s.log_dir);
         assert_ne!(p.config_dir, s.config_dir);
+    }
+
+    #[test]
+    fn attachments_sit_beside_the_database_per_environment() {
+        let base = Path::new("/base");
+        let p = AppPaths::resolve(Environment::Production, base, None);
+        let s = AppPaths::resolve(Environment::Sandbox, base, None);
+        assert_eq!(
+            p.attachments_dir,
+            Path::new("/base/com.hemang.mnemora/data/attachments")
+        );
+        assert_ne!(p.attachments_dir, s.attachments_dir);
+        assert_eq!(attachments_dir_beside(&p.db_file), Some(p.attachments_dir));
+        let moved = AppPaths::resolve(Environment::Production, base, Some(Path::new("/elsewhere")));
+        assert_eq!(moved.attachments_dir, Path::new("/elsewhere/attachments"));
+    }
+
+    #[test]
+    fn a_blob_lives_under_the_first_two_hex_digits_and_only_real_digests_get_a_path() {
+        let sha = "ab".repeat(32);
+        let dir = Path::new("/d/attachments");
+        assert_eq!(
+            blob_path(dir, &sha).unwrap(),
+            Path::new(&format!("/d/attachments/ab/{sha}"))
+        );
+        assert_eq!(
+            thumb_path(dir, &sha).unwrap(),
+            Path::new(&format!("/d/attachments/ab/{sha}.thumb.jpg"))
+        );
+        for bad in ["", "../../etc/passwd", &"AB".repeat(32), &"ab".repeat(31)] {
+            assert!(blob_path(dir, bad).is_none(), "{bad}");
+            assert!(thumb_path(dir, bad).is_none(), "{bad}");
+        }
     }
 
     #[test]

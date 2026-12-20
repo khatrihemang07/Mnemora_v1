@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/journal", "crates/todo", "crates/sync", "crates/harness", "crates/providers", "crates/ai", "crates/next", "src-tauri"]
+members = ["crates/core", "crates/attachments", "crates/journal", "crates/todo", "crates/sync", "crates/harness", "crates/providers", "crates/ai", "crates/next", "src-tauri"]
 
 [workspace.package]
 version = "0.2.32"
@@ -11,6 +11,7 @@ publish = false
 
 [workspace.dependencies]
 mnemora-core = { path = "crates/core" }
+mnemora-attachments = { path = "crates/attachments" }
 mnemora-journal = { path = "crates/journal" }
 mnemora-todo = { path = "crates/todo" }
 mnemora-sync = { path = "crates/sync" }
@@ -70,6 +71,9 @@ ureq = { version = "=3.3.0", default-features = false, features = ["rustls"] }
 # The Todo widget's native Task sheet draws Markdown from a render model built in Rust (ADR 0014):
 # a CommonMark parser with source offsets. No default features: no HTML output, no CLI.
 pulldown-cmark = { version = "=0.13.0", default-features = false }
+# Attachment thumbnails (ADR 0030): decode jpeg, png, gif and webp and shrink them. No default
+# features: no other formats, no rayon, no AVIF/EXR/TIFF codecs; the jpeg encoder writes the thumbnail.
+image = { version = "=0.25.10", default-features = false, features = ["jpeg", "png", "gif", "webp"] }
 # JNI glue for the Todo widget (ADR 0014); Android only.
 jni = "=0.21.1"
 
