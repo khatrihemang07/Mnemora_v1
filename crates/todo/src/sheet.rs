@@ -351,6 +351,9 @@ pub struct Sheet {
     pub history: Vec<SheetHistory>,
     /// Settings ▸ Theme; the bridge fills it.
     pub app_theme: String,
+    /// The largest file that can be attached, in bytes (the app's one limit; the native sheet
+    /// reads it here rather than keeping a copy).
+    pub file_limit_bytes: u32,
 }
 
 const fn priority_name(priority: u32) -> &'static str {
@@ -639,6 +642,7 @@ pub fn sheet(conn: &Connection, id: &str, cx: &SheetContext<'_>) -> AppResult<Op
         parent,
         id: task.id,
         app_theme: String::new(),
+        file_limit_bytes: u32::try_from(mnemora_core::attach::MAX_FILE_BYTES).unwrap_or(u32::MAX),
     }))
 }
 

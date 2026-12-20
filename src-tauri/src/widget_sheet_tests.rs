@@ -192,6 +192,7 @@ fn the_sheet_reads_a_task_worded_as_the_app_words_it() {
     );
     assert_eq!(sheet["menu"]["link"], format!("mnemora://todo?task={id}"));
     assert_eq!(sheet["app_theme"], "system");
+    assert_eq!(sheet["file_limit_bytes"], 25 * 1024 * 1024);
     let history = lines(&sheet);
     assert_eq!(history.last().unwrap(), "Created");
     assert_eq!(

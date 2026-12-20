@@ -80,7 +80,8 @@ export const commands = {
 	/**
 	 *  Brings a file from disk into the store and returns what the screen needs to show it as a
 	 *  pending chip. Nothing is attached yet: pass it to a create or edit command. A file over 25 MB
-	 *  is refused (`validation`, details `too_large`). The same bytes are stored once.
+	 *  is refused (`validation`, details `too_large`), and so is a folder or one of the app's own
+	 *  files. The same bytes are stored once.
 	 */
 	attachmentImportPath: (path: string) => typedError<StagedFile, AppError>(__TAURI_INVOKE("attachment_import_path", { path })),
 	/**
@@ -107,10 +108,13 @@ export const commands = {
 	 */
 	attachmentReorder: (id: string, after: string | null) => typedError<Attachment, AppError>(__TAURI_INVOKE("attachment_reorder", { id, after })),
 	/**
-	 *  Opens a file in the system's app for it. The file is shown under its own name, so the system
-	 *  finds the right app by its extension. Fails with `not_found` while the file has not arrived.
+	 *  Opens a file in the system's app for it, when it is a document, picture, media or archive. The
+	 *  file is shown under its own name, so the system finds the right app by its extension. Any
+	 *  other kind (a script, an app, a package) is shown in the file manager instead and never
+	 *  launched: it came from a person's own device or a peer, and a tap must not run it. Says which
+	 *  happened. Fails with `not_found` while the file has not arrived.
 	 */
-	attachmentOpen: (sha: string) => typedError<null, AppError>(__TAURI_INVOKE("attachment_open", { sha })),
+	attachmentOpen: (sha: string) => typedError<OpenedAs, AppError>(__TAURI_INVOKE("attachment_open", { sha })),
 	/**  Shows a file in the system file manager ("Show in Finder"), selected, under its own name. */
 	attachmentReveal: (sha: string) => typedError<null, AppError>(__TAURI_INVOKE("attachment_reveal", { sha })),
 	/**
@@ -807,6 +811,9 @@ export const events = {
 	todoListsMergedEvent: makeEvent<TodoListsMergedEvent>("todo-lists-merged-event"),
 	todoTaskDeletedEvent: makeEvent<TodoTaskDeletedEvent>("todo-task-deleted-event"),
 };
+
+/* Constants */
+export const ATTACHMENT_MAX_BYTES = 26214400 as const;
 
 /* Types */
 /**  What acting did. */
@@ -2276,6 +2283,16 @@ export type Older =
 "them" | 
 /**  Each is older in some Module. */
 "both";
+
+/**  What `attachment_open` did. */
+export type OpenedAs = 
+/**  The system's app for the file was started. */
+"opened" | 
+/**
+ *  The file is of a kind that can run, so it was shown in the file manager instead ("Shown
+ *  in Finder").
+ */
+"shown";
 
 /**  What made a change. */
 export type Origin = 

@@ -58,7 +58,7 @@ pub(crate) fn record(conn: &Connection, s: &Stored, op: ChangeOp) -> AppResult<(
     )
 }
 
-fn is_owner_kind(kind: &str) -> Result<(), AttachmentError> {
+fn require_owner_kind(kind: &str) -> Result<(), AttachmentError> {
     if attach::is_owner_kind(kind) {
         Ok(())
     } else {
@@ -103,7 +103,7 @@ pub(crate) fn attach_in(
     item_id: &str,
     files: &[StagedFile],
 ) -> AppResult<Vec<Attachment>> {
-    is_owner_kind(kind)?;
+    require_owner_kind(kind)?;
     if owner_id.is_empty() || item_id.is_empty() {
         return Err(AttachmentError::Validation("Not something files can be attached to").into());
     }
@@ -285,7 +285,7 @@ pub fn reorder(conn: &mut Connection, id: &str, after: Option<&str>) -> AppResul
 /// The live Attachments of many owners of one kind in one query, in order (grouped by owner, in
 /// the order of `owner_ids`' own ids sorted).
 pub fn list(conn: &Connection, kind: &str, owner_ids: &[String]) -> AppResult<Vec<Attachment>> {
-    is_owner_kind(kind)?;
+    require_owner_kind(kind)?;
     if owner_ids.is_empty() {
         return Ok(Vec::new());
     }

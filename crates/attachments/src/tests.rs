@@ -355,6 +355,40 @@ fn half_written_imports_are_swept_after_a_day() {
 }
 
 #[test]
+fn an_undo_after_the_file_was_freed_keeps_the_row_without_its_file_and_asks_for_it() {
+    use mnemora_core::blobs::{BlobKind, BlobStore};
+    let mut f = fixture();
+    let staged = f.file("plan.txt", b"the plan");
+    let made = f.attach("c1", std::slice::from_ref(&staged));
+    service::remove(&mut f.conn, &made[0].id, &|_, _, _, _| Ok(())).unwrap();
+    let removed_at = row::get_any(&f.conn, &made[0].id)
+        .unwrap()
+        .unwrap()
+        .deleted_at
+        .unwrap();
+    gc::collect(&f.conn, &f.store, removed_at + GRACE_MS + 60_000).unwrap();
+    assert!(!f.store.has(&staged.sha256));
+
+    // The row comes back, and says its file is not here.
+    let back = service::restore(&mut f.conn, &made[0].id).unwrap();
+    assert!(!back.file_present);
+    // So this device wants it from a peer, through the want list.
+    let blobs = crate::blobs::FileBlobs(Store::new(f.store.dir()));
+    assert_eq!(
+        blobs.wanted(&f.conn, BlobKind::File).unwrap(),
+        [staged.sha256.clone()]
+    );
+    // When a peer's copy arrives the row is whole again.
+    blobs
+        .receive(BlobKind::File, &staged.sha256, 0, b"the plan")
+        .unwrap();
+    blobs.finish(BlobKind::File, &staged.sha256).unwrap();
+    assert!(blobs.wanted(&f.conn, BlobKind::File).unwrap().is_empty());
+    let listed = service::list(&f.conn, attach::COMMENT, &["c1".to_owned()]).unwrap();
+    assert!(listed[0].file_present);
+}
+
+#[test]
 fn temp_copies_for_the_system_are_swept_after_a_day_with_their_folders() {
     let f = fixture();
     let temp = mnemora_core::paths::temp_dir(f.store.dir());

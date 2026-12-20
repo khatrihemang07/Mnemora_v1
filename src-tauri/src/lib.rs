@@ -33,6 +33,11 @@ macro_rules! specta_builder_for {
     ($runtime:ty) => {
         tauri_specta::Builder::<$runtime>::new()
             .disable_serde_phases()
+            // The one 25 MB limit (bytes), for the screen to read instead of keeping a copy.
+            .constant(
+                "ATTACHMENT_MAX_BYTES",
+                u32::try_from(mnemora_core::attach::MAX_FILE_BYTES).unwrap_or(u32::MAX),
+            )
             .commands(tauri_specta::collect_commands![
                 activity::activity_page,
                 activity::activity_days,
