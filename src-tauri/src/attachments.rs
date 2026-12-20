@@ -160,7 +160,7 @@ pub fn attachment_reorder(
 }
 
 /// What the system needs to open a file: its stored copy under the name a person gave it.
-fn named_copy<R: Runtime>(
+pub(crate) fn named_copy<R: Runtime>(
     app: &AppHandle<R>,
     state: &AppState,
     sha: &str,

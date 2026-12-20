@@ -63,6 +63,11 @@ macro_rules! specta_builder_for {
                 attachments::attachment_open::<$runtime>,
                 attachments::attachment_reveal::<$runtime>,
                 attachments::attachment_path,
+                $crate::native_files::native_pick_files::<$runtime>,
+                $crate::native_files::native_save_attachment::<$runtime>,
+                $crate::native_files::native_clipboard_files::<$runtime>,
+                $crate::native_files::native_copy_attachment::<$runtime>,
+                $crate::native_files::native_paste_plain::<$runtime>,
                 journal::journal_entry_create,
                 journal::journal_entry_create_with_files,
                 journal::journal_entry_update_with_files,
@@ -273,6 +278,9 @@ mod attachments;
 mod attachments_tests;
 #[cfg(test)]
 mod changelog_marks_tests;
+mod native_files;
+#[cfg(target_os = "macos")]
+mod pasteboard;
 // The headless QA harness: real Runs over a copy of the Sandbox, for `examples/ai_qa.rs`.
 #[cfg(any(test, feature = "seed"))]
 #[doc(hidden)]
@@ -871,8 +879,19 @@ pub fn run() {
 
     let invoke_handler = invoke_handler_for!(tauri::Wry);
     // Managed here, not in `setup`: a link can arrive before setup has finished.
-    let result = tauri::Builder::default()
-        .plugin(tauri_plugin_opener::init())
+    let app_builder = tauri::Builder::default().plugin(tauri_plugin_opener::init());
+    // The file dialogs are opened from our own commands (`native_files`), never from the webview.
+    #[cfg(desktop)]
+    let app_builder = app_builder.plugin(tauri_plugin_dialog::init());
+    #[cfg(target_os = "macos")]
+    let app_builder = app_builder
+        .menu(native_files::build_menu)
+        .on_menu_event(|app, event| {
+            if event.id() == native_files::PASTE_PLAIN_ID {
+                let _ = tauri::Emitter::emit(app, native_files::PASTE_PLAIN_EVENT, ());
+            }
+        });
+    let result = app_builder
         .register_uri_scheme_protocol(attachments::SCHEME, |ctx, request| {
             attachments::respond(ctx.app_handle(), &request)
         })
@@ -932,6 +951,11 @@ mod tests {
             "attachmentOpen",
             "attachmentReveal",
             "attachmentPath",
+            "nativePickFiles",
+            "nativeSaveAttachment",
+            "nativeClipboardFiles",
+            "nativeCopyAttachment",
+            "nativePastePlain",
             "todoCommentAddWithFiles",
             "todoCommentEditWithFiles",
             "todoTaskChangeNotesFiles",

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { QueryClientProvider } from '@tanstack/svelte-query';
   import { onMount } from 'svelte';
+  import { startNativeInput } from './lib/attachments/native-input';
   import { startEventBridge } from './lib/ipc/event-bridge';
   import { queryClient } from './lib/ipc/query-client';
   import { installBackButton } from './lib/router';
@@ -20,12 +21,14 @@
     const open = () => (ready = true);
     void Promise.race([stopLinks, new Promise((r) => setTimeout(r, LINK_WAIT_MS))]).then(open, open);
     void installBackButton();
+    const stopNative = startNativeInput();
     return () => {
       // A listener that never registered has nothing to remove; that must not be an unhandled rejection.
       const release = (unlisten: () => void) => unlisten();
       const ignore = () => {};
       void stop.then(release, ignore);
       void stopLinks.then(release, ignore);
+      void stopNative.then(release, ignore);
     };
   });
 </script>

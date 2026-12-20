@@ -5,6 +5,8 @@
  * the clipboard plugin, files copied in Finder, Share and Save); nothing else changes.
  */
 import type { Attachment } from '../ipc/bindings';
+import { inTauriWindow, isMac, isMobileOs } from '../platform';
+import { createDesktopAdapter } from './native';
 import { ATTACHMENTS_MIME, copiedFiles, encodePayload } from './payload';
 import { attachmentUrl } from './url';
 
@@ -25,6 +27,8 @@ export interface Adapter {
   copyWithAttachments(text: string, files: Attachment[]): Promise<void>;
   /** What the clipboard holds as files (⌘⇧V and long-press Paste); text is left to the field. */
   readClipboardFiles(): Promise<FileSource[]>;
+  /** Files the system clipboard holds as paths (copied in Finder, a screenshot), when the webview cannot see them. Desktop only. */
+  readPastedPaths?(): Promise<FileSource[]>;
   /** "Save to…": asks where, then writes a copy. */
   saveAttachment(file: Attachment): Promise<void>;
   /** The phone's Share sheet. Rejects when sharing is not possible here. */
@@ -130,13 +134,16 @@ export const web: Adapter = {
   },
 };
 
-/** What the screens call. F2 replaces this value (or its members) with the native adapter. */
-export const native: Adapter = { ...web };
+/** What the screens call: the desktop shell's version in a desktop window, else the web one. */
+export const native: Adapter =
+  inTauriWindow() && !isMobileOs ? createDesktopAdapter(web, isMac) : { ...web };
 
 export const pickFiles = (kind: PickKind = 'any') => native.pickFiles(kind);
 export const copyAttachment = (file: Attachment) => native.copyAttachment(file);
 export const copyWithAttachments = (text: string, files: Attachment[]) =>
   native.copyWithAttachments(text, files);
 export const readClipboardFiles = () => native.readClipboardFiles();
+export const readPastedPaths = async (): Promise<FileSource[]> =>
+  (await native.readPastedPaths?.()) ?? [];
 export const saveAttachment = (file: Attachment) => native.saveAttachment(file);
 export const shareAttachment = (file: Attachment) => native.shareAttachment(file);

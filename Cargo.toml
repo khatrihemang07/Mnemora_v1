@@ -23,6 +23,12 @@ mnemora-providers = { path = "crates/providers" }
 tauri = { version = "=2.12.4", default-features = false }
 tauri-build = "=2.7.3"
 tauri-plugin-opener = "=2.7.2"
+# Native open and save dialogs (desktop). 2.8.4 is the newest that accepts tauri 2.12.
+tauri-plugin-dialog = "=2.8.4"
+# The macOS pasteboard (Finder file copies, pictures, Copy) and the Paste and Match Style action. Same versions Tauri itself uses.
+objc2 = "=0.6.5"
+objc2-app-kit = { version = "=0.3.2", default-features = false }
+objc2-foundation = { version = "=0.3.2", default-features = false }
 # tauri-specta and specta must be the same rc; specta-typescript is the matching exporter.
 tauri-specta = { version = "=2.0.0-rc.25", features = ["derive", "typescript"] }
 specta = "=2.0.0-rc.25"

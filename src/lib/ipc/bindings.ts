@@ -113,6 +113,25 @@ export const commands = {
 	 *  while the file has not arrived. Read it, never write it: files are named by their content.
 	 */
 	attachmentPath: (sha: string) => __TAURI_INVOKE<string | null>("attachment_path", { sha }),
+	/**  The system "Open" dialog, any number of files. Empty when cancelled. */
+	nativePickFiles: () => __TAURI_INVOKE<PickedFile[]>("native_pick_files"),
+	/**  The system "Save" dialog for a stored file, then a copy of it. False when cancelled. */
+	nativeSaveAttachment: (sha: string) => typedError<boolean, AppError>(__TAURI_INVOKE("native_save_attachment", { sha })),
+	/**
+	 *  What the pasteboard holds as files: files copied in Finder, else a picture (a screenshot) as a
+	 *  file. Empty when it holds neither, or off macOS.
+	 */
+	nativeClipboardFiles: () => typedError<PickedFile[], AppError>(__TAURI_INVOKE("native_clipboard_files")),
+	/**
+	 *  Puts a stored file on the system clipboard: a picture as an image, any other file as a file
+	 *  (it pastes into Finder, Mail and chats as that file, under its own name).
+	 */
+	nativeCopyAttachment: (sha: string, isImage: boolean) => typedError<null, AppError>(__TAURI_INVOKE("native_copy_attachment", { sha, isImage })),
+	/**
+	 *  Paste and Match Style into the focused field (⌘⇧V): the plain text on the clipboard, whatever
+	 *  else it holds. A no-op off macOS, where the webview does this itself.
+	 */
+	nativePastePlain: () => typedError<null, AppError>(__TAURI_INVOKE("native_paste_plain")),
 	/**
 	 *  Writes a new Entry on a Page. Rejects blank text and invalid dates or zones. `source` says
 	 *  where the screen got it from when that is a Reply to a Reflection's Next item (`next:...`);
@@ -2571,6 +2590,19 @@ export type PeriodRef = {
 	kind: ReflectionKind,
 	/**  Its first day, `YYYY-MM-DD`. */
 	start_date: string,
+};
+
+/**
+ *  A file on disk the person chose, pasted or dropped: what `attachment_import_path` takes, with
+ *  what a chip shows before the import finishes.
+ */
+export type PickedFile = {
+	/**  Absolute path. */
+	path: string,
+	/**  The file's name. */
+	name: string,
+	/**  Size in bytes (capped at `u32::MAX`; the 25 MB limit is far below). */
+	size: number,
 };
 
 /**  A run of a sentence; `strong` ones are names. */

@@ -1,6 +1,36 @@
-import { type FileSource, readClipboardFiles } from './adapter';
+import { type FileSource, readClipboardFiles, readPastedPaths } from './adapter';
 import { dragHasFiles, pasteIntent } from './paste';
 import type { PendingFiles } from './pending.svelte';
+
+/** A composer that takes files, as the desktop's drop and ⌘⇧V find it. */
+export interface Composer {
+  el: HTMLElement;
+  pending: () => PendingFiles;
+  mark(on: boolean): void;
+}
+
+const composers = new Set<Composer>();
+
+/**
+ * The innermost composer holding `target` (a Comment's editor inside a card that also takes files
+ * is the one meant), or null.
+ */
+export function composerHolding(
+  target: Element | null,
+  all: Iterable<Composer> = composers,
+): Composer | null {
+  if (!target) return null;
+  const holding = [...all].filter((c) => c.el.contains(target));
+  return holding.find((c) => !holding.some((o) => o !== c && c.el.contains(o.el))) ?? null;
+}
+
+/** The composer under a point (CSS pixels), for a file dropped from Finder. */
+export function composerAt(x: number, y: number): Composer | null {
+  return composerHolding(document.elementFromPoint(x, y));
+}
+
+/** The composer the cursor is in: ⌘⇧V attaches to it. */
+export const focusedComposer = (): Composer | null => composerHolding(document.activeElement);
 
 /**
  * Makes a composer take pasted and dropped files: a Svelte action for its wrapping element.
@@ -14,11 +44,19 @@ export function takesFiles(el: HTMLElement, pending: () => PendingFiles) {
     const intent = pasteIntent(e.clipboardData);
     if (intent.copied.length > 0) pending().addCopied(intent.copied);
     if (intent.files.length === 0) return;
-    pending().add(intent.files.map((file): FileSource => ({ kind: 'file', file })));
-    if (intent.takeOver) {
-      e.preventDefault();
-      e.stopPropagation();
+    const fromWeb = intent.files.map((file): FileSource => ({ kind: 'file', file }));
+    if (!intent.takeOver) {
+      pending().add(fromWeb);
+      return;
     }
+    e.preventDefault();
+    e.stopPropagation();
+    // A file copied in Finder reaches the webview as its icon: the desktop shell reads the real
+    // paths from the pasteboard, and the icon is used only when it has none.
+    const target = pending();
+    void readPastedPaths()
+      .catch((): FileSource[] => [])
+      .then((paths) => target.add(paths.length > 0 ? paths : fromWeb));
   };
   let depth = 0;
   const mark = (on: boolean) => el.toggleAttribute('data-dropping', on);
@@ -45,6 +83,8 @@ export function takesFiles(el: HTMLElement, pending: () => PendingFiles) {
     const files = Array.from(e.dataTransfer.files);
     pending().add(files.map((file): FileSource => ({ kind: 'file', file })));
   };
+  const composer: Composer = { el, pending, mark };
+  composers.add(composer);
   el.addEventListener('paste', onPaste, true);
   el.addEventListener('dragenter', onEnter);
   el.addEventListener('dragover', onOver, true);
@@ -52,6 +92,7 @@ export function takesFiles(el: HTMLElement, pending: () => PendingFiles) {
   el.addEventListener('drop', onDrop, true);
   return {
     destroy() {
+      composers.delete(composer);
       el.removeEventListener('paste', onPaste, true);
       el.removeEventListener('dragenter', onEnter);
       el.removeEventListener('dragover', onOver, true);
@@ -68,4 +109,63 @@ export async function pasteClipboardFiles(pending: PendingFiles): Promise<void> 
   } catch {
     // The clipboard holds no files, or reading it was refused: nothing to attach.
   }
+}
+
+/**
+ * ⌘⇧V (Paste and Match Style): files the clipboard holds go to the composer the cursor is in; with
+ * none, the field gets the plain text (the shell's Paste and Match Style).
+ */
+export async function pastePlain(
+  plainText: () => Promise<unknown>,
+  composer: Composer | null = focusedComposer(),
+): Promise<void> {
+  if (composer) {
+    try {
+      const files = await readClipboardFiles();
+      if (files.length > 0) {
+        composer.pending().add(files);
+        return;
+      }
+    } catch {
+      // Nothing readable as files: it is a text paste.
+    }
+  }
+  await plainText();
+}
+
+/** What a drag from Finder reports to the screen: `over` for hover, `drop` with paths. */
+export type NativeDrag =
+  | { type: 'enter' | 'over'; position: { x: number; y: number } }
+  | { type: 'drop'; paths: string[]; position: { x: number; y: number } }
+  | { type: 'leave' };
+
+/**
+ * Sends a drag from Finder to the composer under the pointer: it is outlined while the drag is
+ * over it and receives the files on drop. `scale` turns the shell's physical pixels into CSS ones.
+ * Nothing under the pointer: the drop is ignored.
+ */
+export function routeNativeDrag(
+  drag: NativeDrag,
+  scale: number,
+  toSource: (path: string) => FileSource,
+  state: { over: Composer | null },
+  at: (x: number, y: number) => Composer | null = composerAt,
+): void {
+  const hover = (next: Composer | null) => {
+    if (state.over === next) return;
+    state.over?.mark(false);
+    next?.mark(true);
+    state.over = next;
+  };
+  if (drag.type === 'leave') {
+    hover(null);
+    return;
+  }
+  const target = at(drag.position.x / scale, drag.position.y / scale);
+  if (drag.type !== 'drop') {
+    hover(target);
+    return;
+  }
+  hover(null);
+  target?.pending().add(drag.paths.map(toSource));
 }
