@@ -152,8 +152,15 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
   {
     title: 'Gestures',
     rows: [
-      { label: `${isMac ? '⌥' : 'Alt+'} + scroll: move between Modules`, keys: 'Scroll' },
-      { label: 'Two-finger swipe: move between views and tabs', keys: 'Swipe' },
+      {
+        label: 'Move to the Module below or above (the page follows the fingers)',
+        keys: [isMac ? '⌥' : 'Alt', 'Scroll'],
+      },
+      {
+        label:
+          'Move between views, tabs, sections, periods and months (the page follows the fingers)',
+        keys: 'Two-finger swipe',
+      },
     ],
   },
 ];

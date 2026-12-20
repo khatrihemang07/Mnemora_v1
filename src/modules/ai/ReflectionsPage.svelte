@@ -6,7 +6,8 @@
   move replaces the history entry, so Back leaves the page and does not walk through dates.
   Keys: ←/→ step, D/W/M switch kind, . the current period, / the picker.
   On the Mac a horizontal two-finger trackpad swipe anywhere on the page steps the period, once per
-  gesture (`lib/trackpad-swipe.ts`; fingers left is the later period, as a drag on the phone strip).
+  gesture (`lib/wheel-pager.ts`): the page follows the fingers and slides to the neighbour past a third or on a
+  flick; fingers left is the later period. Over the Day/Week/Month bar the swipe switches the kind.
   On a phone the kind bar sits at the bottom, just above the tab bar (hidden while the keyboard is
   up), and the pager row at the top is a strip whose swipe steps the period; both are `data-no-pager`,
   a swipe on the document still changes Module. Toasts keep clear of the kind bar while it shows.
@@ -19,9 +20,8 @@
   import type { ReflectionKind } from '../../lib/ipc/bindings';
   import { isTypingTarget, overlayOpenIn } from '../../lib/bare-key';
   import { keyboard } from '../../lib/keyboard.svelte';
-  import { scrollsSideways } from '../../lib/pager-guard';
   import { isMobileOs } from '../../lib/platform';
-  import { createTrackpadSwipe } from '../../lib/trackpad-swipe';
+  import { defaultWheelBlocked, wheelPager } from '../../lib/wheel-pager';
   import { enteringList } from '../../lib/enter-list';
   import { usePageSlot } from '../../lib/router';
   import { revealInScroller } from '../../lib/ui/reveal';
@@ -52,6 +52,7 @@
     canStepForward,
     daysOfWeek,
     KIND_LABEL,
+    KIND_ORDER,
     periodLabel,
     periodStartOf,
     resolveView,
@@ -158,6 +159,7 @@
   let menuButton = $state<HTMLButtonElement | null>(null);
   let items = $state<MenuItem[]>([]);
   let root = $state<HTMLElement | null>(null);
+  let body = $state<HTMLElement | null>(null);
 
   /** The phone's kind bar shows at the bottom, except while the keyboard is up (as the tab bar). */
   const kindBarShown = $derived(viewport.isPhone && !keyboard.open);
@@ -171,36 +173,30 @@
   });
 
   // --- Mac trackpad ----------------------------------------------------------------------------
-  const swipe = createTrackpadSwipe();
-
-  // A two-finger sideways swipe steps the period (fingers left: the later one, whatever the
-  // scroll-direction setting). Not passive: a swipe we take must not also scroll or navigate the
-  // WebView. Left alone: over sideways-scrolling content, text fields, anything open, or at an end.
-  $effect(() => {
-    if (!root || isMobileOs) return;
-    const page = root;
-    const onwheel = (e: WheelEvent) => {
-      const dir = swipe.feed({
-        deltaX: e.deltaX,
-        deltaY: e.deltaY,
-        shiftKey: e.shiftKey,
-        natural: (e as WheelEvent & { webkitDirectionInvertedFromDevice?: boolean })
-          .webkitDirectionInvertedFromDevice,
-        t: e.timeStamp,
-      });
-      if (dir === 0 || !slot.active || pickerOpen || menuOpen || overlayOpenIn(document)) return;
-      if (isTypingTarget(e.target) || isTypingTarget(document.activeElement)) return;
-      if (
-        e.target instanceof Element &&
-        (e.target.closest('[data-no-pager]') || scrollsSideways(e.target, page))
-      )
-        return;
-      if (dir === 1 ? !canForward : !canBack) return;
-      e.preventDefault();
-      step(dir);
-    };
-    page.addEventListener('wheel', onwheel, { passive: false });
-    return () => page.removeEventListener('wheel', onwheel);
+  // A two-finger sideways swipe drags the page with the fingers and steps the period (fingers
+  // left: the later one, whatever the scroll-direction setting); over the Day/Week/Month bar it
+  // switches the kind instead. Left alone: over sideways-scrolling content, text fields, anything
+  // open, or at an end (`wheelPager`, `lib/wheel-pager.ts`).
+  const idle = (e: WheelEvent, page: HTMLElement) =>
+    !slot.active || pickerOpen || menuOpen || overlayOpenIn(document) || defaultWheelBlocked(e, page);
+  const onBar = (e: WheelEvent) => e.target instanceof Element && e.target.closest('[data-kind-swipe]') !== null;
+  const kindAt = () => KIND_ORDER.indexOf(kind);
+  const periodSwipe = wheelPager({
+    axis: 'x',
+    surface: () => body,
+    neighbours: () => ({ prev: canBack, next: canForward }),
+    onstep: step,
+    blocked: (e, page) => onBar(e) || idle(e, page),
+  });
+  const kindSwipe = wheelPager({
+    axis: 'x',
+    surface: () => body,
+    neighbours: () => ({ prev: kindAt() > 0, next: kindAt() < KIND_ORDER.length - 1 }),
+    onstep: (dir) => {
+      const to = KIND_ORDER[kindAt() + dir];
+      if (to) switchKind(to);
+    },
+    blocked: idle,
   });
 
   function ask(text: string) {
@@ -248,7 +244,7 @@
   />
 {/snippet}
 
-<div bind:this={root} class="flex h-full min-h-0 flex-col">
+<div bind:this={root} class="flex h-full min-h-0 flex-col" {@attach isMobileOs ? undefined : periodSwipe}>
   {#if viewport.isPhone}
     <!-- The minimal phone header: a small centred title and the menu. -->
     <div class="grid shrink-0 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-2 px-(--pad) pt-(--pad) pb-2">
@@ -265,7 +261,11 @@
   {/if}
 
   <div class="flex shrink-0 flex-col items-center gap-2 px-(--pad) pt-2 pb-2">
-    {#if !viewport.isPhone}<ReflectionKindBar {kind} onchange={switchKind} />{/if}
+    {#if !viewport.isPhone}
+      <div data-kind-swipe class="contents" {@attach isMobileOs ? undefined : kindSwipe}>
+        <ReflectionKindBar {kind} onchange={switchKind} />
+      </div>
+    {/if}
     <ReflectionPager
       {label}
       {noun}
@@ -280,7 +280,7 @@
 
   <ReflectionBacklog />
 
-  <div class="min-h-0 flex-1 overflow-y-auto px-(--pad) pt-2 pb-10">
+  <div bind:this={body} class="min-h-0 flex-1 overflow-y-auto px-(--pad) pt-2 pb-10">
     <div class="mx-auto flex w-full max-w-(--page-width) flex-col gap-4">
       {#if off}
         <p class="text-center text-sm text-muted" role="status">

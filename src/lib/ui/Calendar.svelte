@@ -13,6 +13,9 @@
   import ChevronDown from '~icons/lucide/chevron-down';
   import ChevronLeft from '~icons/lucide/chevron-left';
   import ChevronRight from '~icons/lucide/chevron-right';
+  import { isMobileOs } from '../platform';
+  import { startsOnEditable } from '../pager-guard';
+  import { wheelPager } from '../wheel-pager';
   import Button from './Button.svelte';
   import {
     canShiftMonth,
@@ -138,6 +141,23 @@
     grid?.querySelector<HTMLElement>(`[data-date="${next}"]`)?.focus();
   }
 
+  // A two-finger sideways swipe drags the grid with the fingers and slides to the next or previous
+  // month (fingers left: the later month). The calendar lives in a popover, so an open layer is no
+  // reason to leave the wheel alone; the month and year picker has no months to walk.
+  const trackpad = wheelPager({
+    axis: 'x',
+    surface: () => grid,
+    neighbours: () => ({
+      prev: view === 'days' && canShiftMonth(month, -1, minMonth, maxMonth),
+      next: view === 'days' && canShiftMonth(month, 1, minMonth, maxMonth),
+    }),
+    onstep: (step) => {
+      month = shiftMonth(month, step);
+      focusDate = null;
+    },
+    blocked: (e) => view !== 'days' || startsOnEditable(e.target),
+  });
+
   function goToday() {
     month = today.slice(0, 7);
     focusDate = today;
@@ -146,7 +166,11 @@
   }
 </script>
 
-<div class="select-none {cls}" style={hue ? `--cal-hue: var(${hue})` : undefined}>
+<div
+  class="select-none {cls}"
+  style={hue ? `--cal-hue: var(${hue})` : undefined}
+  {@attach isMobileOs ? undefined : trackpad}
+>
   <div class="mb-2 flex items-center gap-1">
     {#if view === 'days'}
       <button

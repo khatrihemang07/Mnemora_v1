@@ -24,8 +24,8 @@
   import { addDays } from '../../lib/ui/calendar';
   import { phoneFab, phoneViewBar } from '../../lib/ui/sheet-open.svelte';
   import { interceptBack, usePageSlot } from '../../lib/router';
-  import { scrollsSideways } from '../../lib/pager-guard';
   import { isMobileOs } from '../../lib/platform';
+  import { defaultWheelBlocked, wheelPager } from '../../lib/wheel-pager';
   import { viewport } from '../../lib/viewport.svelte';
   import { clock } from '../../lib/time/clock.svelte';
   import { createQuery } from '@tanstack/svelte-query';
@@ -61,7 +61,6 @@
   import TodoBar from './TodoBar.svelte';
   import TodoSearch from './TodoSearch.svelte';
   import UpcomingPage from './UpcomingPage.svelte';
-  import { createTrackpadSwipe } from '../../lib/trackpad-swipe';
   import ViewBar from './ViewBar.svelte';
   import { macNeighbour } from './view-walk';
   import { addPlaceFor, smartView } from './views';
@@ -101,37 +100,31 @@
   });
 
   // --- Mac trackpad ----------------------------------------------------------------------------
-  let root = $state<HTMLElement | null>(null);
-  const swipe = createTrackpadSwipe();
-
-  // A two-finger sideways swipe moves one view (fingers left: the next view to the right, whatever
-  // the scroll-direction setting). Not passive: a swipe we take must not also scroll or navigate the
-  // WebView. Left alone: over sideways-scrolling content, text fields, anything open, or no neighbour.
-  $effect(() => {
-    if (!root || isMobileOs) return;
-    const page = root;
-    const onwheel = (e: WheelEvent) => {
-      const step = swipe.feed({
-        deltaX: e.deltaX,
-        deltaY: e.deltaY,
-        shiftKey: e.shiftKey,
-        natural: (e as WheelEvent & { webkitDirectionInvertedFromDevice?: boolean })
-          .webkitDirectionInvertedFromDevice,
-        t: e.timeStamp,
-      });
-      if (e.shiftKey || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
-      if (!slot.active || todoSearch.active || taskSheet.id !== null || overlayOpen(false)) return;
-      if (quickEditing.id !== null || document.querySelector('[data-capture-box]')) return;
-      if (isTyping(e.target) || isTyping(document.activeElement)) return;
-      if (e.target instanceof Element && (e.target.closest('[data-no-pager]') || scrollsSideways(e.target, page))) return;
-      if (step === 0) return;
+  // A two-finger sideways swipe drags the list with the fingers and, past a third or on a flick,
+  // slides to the neighbouring view (fingers left: the next view to the right, whatever the
+  // scroll-direction setting). Left alone: over sideways-scrolling content, text fields, anything
+  // open, or while the page is not the active one (`wheelPager`, `lib/wheel-pager.ts`).
+  const trackpad = wheelPager({
+    axis: 'x',
+    surface: () => scroller,
+    neighbours: () => ({
+      prev: macNeighbour(todoNav.view, -1) !== null,
+      next: macNeighbour(todoNav.view, 1) !== null,
+    }),
+    onstep: (step) => {
       const next = macNeighbour(todoNav.view, step);
-      if (!next) return;
-      e.preventDefault();
-      todoNav.go(next);
-    };
-    page.addEventListener('wheel', onwheel, { passive: false });
-    return () => page.removeEventListener('wheel', onwheel);
+      if (next) todoNav.go(next);
+    },
+    blocked: (e, page) =>
+      !slot.active ||
+      todoSearch.active ||
+      taskSheet.id !== null ||
+      overlayOpen(false) ||
+      quickEditing.id !== null ||
+      document.querySelector('[data-capture-box]') !== null ||
+      isTyping(e.target) ||
+      isTyping(document.activeElement) ||
+      defaultWheelBlocked(e, page),
   });
 
   let searchView = $state<ReturnType<typeof TodoSearch> | null>(null);
@@ -321,7 +314,7 @@
 
 <svelte:window {onkeydown} {onkeyup} {onfocusin} {onpointerdown} onmouseup={onmouseback} onauxclick={(e) => e.button === 3 && slot.active && todoNav.origin !== null && e.preventDefault()} />
 
-<div bind:this={root} class="relative flex h-full flex-col">
+<div class="relative flex h-full flex-col" {@attach isMobileOs ? undefined : trackpad}>
   {#if !viewport.isPhone}
     <div class="shrink-0 px-(--pad) pt-(--page-top)" inert={todoSearch.active}>
       <div class="page-column"><TodoBar /></div>

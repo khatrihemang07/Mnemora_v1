@@ -13,7 +13,9 @@
   import Tabs from '../../lib/ui/Tabs.svelte';
   import { moduleContext } from '../../shell/module-context';
   import { attentionQuery, syncQuery } from './queries';
-  import { pathForTab, type SyncTab, tabsWithCounts } from './tabs';
+  import { isMobileOs } from '../../lib/platform';
+  import { defaultWheelBlocked, wheelPager } from '../../lib/wheel-pager';
+  import { neighbourTab, pathForTab, type SyncTab, tabsWithCounts } from './tabs';
 
   let { tab, fill = false, children }: { tab: SyncTab; fill?: boolean; children: Snippet } = $props();
 
@@ -21,11 +23,26 @@
   // The pill on Conflicts: how many wait for the person.
   const attention = createQuery(() => attentionQuery);
   // Nothing to sync with until the first pairing.
+  let panel = $state<HTMLElement | null>(null);
+  // A two-finger sideways swipe drags the panel with the fingers and slides to the next or previous
+  // tab (each tab is a route, so the new page plays the slide-in: `id`).
+  const trackpad = wheelPager({
+    axis: 'x',
+    id: 'sync-tabs',
+    surface: () => panel,
+    neighbours: () => ({ prev: neighbourTab(tab, -1) !== null, next: neighbourTab(tab, 1) !== null }),
+    onstep: (step) => {
+      const to = neighbourTab(tab, step);
+      if (to) moduleContext.navigate(pathForTab(to));
+    },
+    blocked: defaultWheelBlocked,
+  });
   const alone = $derived((sync.data?.paired_devices ?? 0) === 0);
 </script>
 
 <div
   data-sync
+  {@attach isMobileOs ? undefined : trackpad}
   data-page-scroller={fill ? undefined : `sync:${tab}`}
   class="selectable h-full {fill ? 'flex flex-col' : 'overflow-y-auto px-(--pad) pt-(--page-top) pb-(--pad)'}"
 >
@@ -57,7 +74,7 @@
       {fill}
       onchange={(t) => moduleContext.navigate(pathForTab(t))}
     >
-      {@render children()}
+      <div bind:this={panel} class={fill ? 'flex h-full min-h-0 flex-1 flex-col' : ''}>{@render children()}</div>
     </Tabs>
   </div>
 </div>
