@@ -10,7 +10,14 @@ pub(crate) const COLUMNS: &str =
     repeat_days, repeat_mode, priority, state, closed_at, repeat_of, understood, sort_key,
     created_at, updated_at,
     (SELECT COUNT(*) FROM todo_comments c
-      WHERE c.task_id = todo_tasks.id AND c.deleted_at IS NULL)";
+      WHERE c.task_id = todo_tasks.id AND c.deleted_at IS NULL),
+    parent_id, collapsed,
+    (SELECT COUNT(*) FROM todo_tasks k
+      WHERE k.parent_id = todo_tasks.id AND k.deleted_at IS NULL AND k.state <> 'open'),
+    (SELECT COUNT(*) FROM todo_tasks k
+      WHERE k.parent_id = todo_tasks.id AND k.deleted_at IS NULL),
+    (SELECT p.title FROM todo_tasks p
+      WHERE p.id = todo_tasks.parent_id AND p.deleted_at IS NULL)";
 
 pub(crate) fn from_row(r: &Row<'_>) -> rusqlite::Result<Task> {
     let state: String = r.get(11)?;
@@ -40,6 +47,12 @@ pub(crate) fn from_row(r: &Row<'_>) -> rusqlite::Result<Task> {
         created_at: r.get(16)?,
         updated_at: r.get(17)?,
         comment_count: r.get(18)?,
+        parent_id: r.get(19)?,
+        collapsed: r.get::<_, i64>(20)? != 0,
+        depth: 0,
+        child_done: r.get(21)?,
+        child_total: r.get(22)?,
+        parent_title: r.get(23)?,
     })
 }
 
@@ -47,8 +60,9 @@ pub fn insert(conn: &Connection, t: &Task) -> AppResult<()> {
     conn.execute(
         "INSERT INTO todo_tasks(id, list_id, title, notes, due_date, due_time, repeat_freq,
              repeat_every, repeat_days, repeat_mode, priority, state, closed_at, repeat_of,
-             understood, sort_key, created_at, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)",
+             understood, sort_key, created_at, updated_at, parent_id, collapsed)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18,
+                 ?19, ?20)",
         params![
             t.id,
             t.list_id,
@@ -67,7 +81,9 @@ pub fn insert(conn: &Connection, t: &Task) -> AppResult<()> {
             t.understood,
             t.sort_key,
             t.created_at,
-            t.updated_at
+            t.updated_at,
+            t.parent_id,
+            t.collapsed
         ],
     )?;
     Ok(())
@@ -87,8 +103,9 @@ pub fn upsert_occurrence(conn: &Connection, t: &Task) -> AppResult<bool> {
     if existed {
         conn.execute(
             "UPDATE todo_tasks SET list_id = ?2, title = ?3, notes = ?4, due_date = ?5,
-                 due_time = ?6, priority = ?7, state = 'done', closed_at = ?8, sort_key = ?9,
-                 updated_at = MAX(?10, updated_at + 1), deleted_at = NULL
+                 due_time = ?6, priority = ?7, closed_at = ?8, sort_key = ?9,
+                 updated_at = MAX(?10, updated_at + 1), deleted_at = NULL,
+                 state = ?11, parent_id = ?12
              WHERE id = ?1",
             params![
                 t.id,
@@ -100,7 +117,9 @@ pub fn upsert_occurrence(conn: &Connection, t: &Task) -> AppResult<bool> {
                 t.priority,
                 t.closed_at,
                 t.sort_key,
-                t.updated_at
+                t.updated_at,
+                t.state.as_str(),
+                t.parent_id
             ],
         )?;
     } else {
@@ -219,7 +238,7 @@ pub fn every(conn: &Connection) -> AppResult<Vec<(Task, Option<i64>)>> {
     let mut stmt = conn.prepare(&format!(
         "SELECT {COLUMNS}, deleted_at FROM todo_tasks ORDER BY repeat_of IS NOT NULL, id"
     ))?;
-    stmt.query_map([], |r| Ok((from_row(r)?, r.get(19)?)))?
+    stmt.query_map([], |r| Ok((from_row(r)?, r.get(24)?)))?
         .collect::<Result<_, _>>()
         .map_err(corrupt_or_db)
 }
@@ -587,4 +606,130 @@ pub fn chosen_list_is(
     })?
     .collect::<Result<_, _>>()
     .map_err(corrupt_or_db)
+}
+
+/// The live direct Sub-tasks of a Task, in manual order.
+pub fn children(conn: &Connection, id: &str) -> AppResult<Vec<Task>> {
+    let mut stmt = conn.prepare(&format!(
+        "SELECT {COLUMNS} FROM todo_tasks
+         WHERE parent_id = ?1 AND deleted_at IS NULL ORDER BY sort_key, id"
+    ))?;
+    stmt.query_map([id], from_row)?
+        .collect::<Result<_, _>>()
+        .map_err(corrupt_or_db)
+}
+
+/// Every live Sub-task below a Task, at any depth, parents before their children (so a caller
+/// writing them one by one meets each parent first). The walk keeps what it has seen, so a
+/// cycle that sync left cannot loop it.
+pub fn descendants(conn: &Connection, id: &str) -> AppResult<Vec<Task>> {
+    let mut seen = std::collections::HashSet::from([id.to_owned()]);
+    let mut out = Vec::new();
+    let mut next = vec![id.to_owned()];
+    while !next.is_empty() {
+        let mut level = Vec::new();
+        for parent in &next {
+            for child in children(conn, parent)? {
+                if seen.insert(child.id.clone()) {
+                    level.push(child.id.clone());
+                    out.push(child);
+                }
+            }
+        }
+        next = level;
+    }
+    Ok(out)
+}
+
+/// The ids of every Sub-task below a Task that was deleted together with it (the same
+/// `deleted_at` stamp), deleted ones only: what Undo of a delete brings back.
+pub fn deleted_together(conn: &Connection, id: &str, stamp: i64) -> AppResult<Vec<String>> {
+    let mut seen = std::collections::HashSet::from([id.to_owned()]);
+    let mut out = Vec::new();
+    let mut next = vec![id.to_owned()];
+    let mut stmt = conn.prepare(
+        "SELECT id FROM todo_tasks WHERE parent_id = ?1 AND deleted_at = ?2 ORDER BY sort_key, id",
+    )?;
+    while !next.is_empty() {
+        let mut level = Vec::new();
+        for parent in &next {
+            let ids: Vec<String> = stmt
+                .query_map(params![parent, stamp], |r| r.get(0))?
+                .collect::<Result<_, _>>()?;
+            for child in ids {
+                if seen.insert(child.clone()) {
+                    level.push(child.clone());
+                    out.push(child);
+                }
+            }
+        }
+        next = level;
+    }
+    Ok(out)
+}
+
+/// The live Tasks above a Task, nearest first. Stops at a parent that is missing or deleted,
+/// and at a cycle.
+pub fn ancestors(conn: &Connection, id: &str) -> AppResult<Vec<Task>> {
+    let mut seen = std::collections::HashSet::from([id.to_owned()]);
+    let mut out = Vec::new();
+    let mut at = get(conn, id)?.and_then(|t| t.parent_id);
+    while let Some(parent) = at {
+        if !seen.insert(parent.clone()) {
+            break;
+        }
+        let Some(task) = get(conn, &parent)? else {
+            break;
+        };
+        at = task.parent_id.clone();
+        out.push(task);
+    }
+    Ok(out)
+}
+
+/// The closed (done or Won't do) live Tasks that hang below `open`, at any depth through other
+/// closed ones: Done Sub-tasks stay in the tree under an open parent, struck through.
+pub fn closed_under(conn: &Connection, open: &[Task]) -> AppResult<Vec<Task>> {
+    let mut stmt = conn.prepare(&format!(
+        "SELECT {COLUMNS} FROM todo_tasks
+         WHERE parent_id IN (SELECT value FROM json_each(?1))
+           AND state <> 'open' AND deleted_at IS NULL
+         ORDER BY sort_key, id"
+    ))?;
+    let mut seen: std::collections::HashSet<String> = open.iter().map(|t| t.id.clone()).collect();
+    let mut found = Vec::new();
+    let mut level: Vec<String> = open.iter().map(|t| t.id.clone()).collect();
+    while !level.is_empty() {
+        let parents = serde_json::to_string(&level).unwrap_or_else(|_| "[]".to_owned());
+        let rows: Vec<Task> = stmt
+            .query_map([parents], from_row)?
+            .collect::<Result<_, _>>()
+            .map_err(corrupt_or_db)?;
+        level = Vec::new();
+        for task in rows {
+            if seen.insert(task.id.clone()) {
+                level.push(task.id.clone());
+                found.push(task);
+            }
+        }
+    }
+    Ok(found)
+}
+
+/// Sets or clears the parent, and stamps `updated_at`.
+pub fn update_parent(conn: &Connection, t: &Task) -> AppResult<()> {
+    conn.execute(
+        "UPDATE todo_tasks SET parent_id = ?2, updated_at = ?3 WHERE id = ?1",
+        params![t.id, t.parent_id, t.updated_at],
+    )?;
+    Ok(())
+}
+
+/// Writes whether a Task's Sub-tasks are folded away, and stamps `updated_at`.
+pub fn update_collapsed(conn: &Connection, t: &Task) -> AppResult<()> {
+    conn.execute(
+        "UPDATE todo_tasks SET collapsed = ?2, updated_at = ?3 WHERE id = ?1",
+        params![t.id, t.collapsed, t.updated_at],
+    )?;
+    Ok(())
 }

@@ -1,7 +1,7 @@
 //! Lists: rules, persistence and change-log records in one transaction.
 //! List and Task text must never reach a log line.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use mnemora_core::changelog::{self, Change, ChangeOp};
 use mnemora_core::error::AppResult;
@@ -18,7 +18,7 @@ use crate::list::{
     AllView, DeleteChoice, ListDeletion, ListDone, ListEntry, ListView, SidebarView, TodoList,
     name_key, validate_emoji, validate_list_name,
 };
-use crate::service::record_at;
+use crate::service::{nest_groups, record_at};
 use crate::when::LocalNow;
 use crate::{list_repo, repo};
 use mnemora_core::order::key_after;
@@ -112,12 +112,14 @@ pub fn list_view(conn: &Connection, id: &str, local: &LocalNow) -> AppResult<Lis
         lists: &[],
         today: &local.today,
     };
-    let mut groups = group_tasks(
-        repo::open_in_list(conn, id)?,
-        list.group_by,
-        &ctx,
-        &compare(list.task_sort),
-    );
+    // Done Sub-tasks stay in the tree under an open parent, struck through; the rest of the
+    // closed Tasks are the Done section's.
+    let mut shown = repo::open_in_list(conn, id)?;
+    let under = repo::closed_under(conn, &shown)?;
+    let under_ids: HashSet<String> = under.iter().map(|t| t.id.clone()).collect();
+    shown.extend(under);
+    let mut groups = group_tasks(shown, list.group_by, &ctx, &compare(list.task_sort));
+    nest_groups(&mut groups);
     // Adding inside a List group keeps the Task in this List.
     for group in &mut groups {
         group.adopt.insert(
@@ -127,7 +129,7 @@ pub fn list_view(conn: &Connection, id: &str, local: &LocalNow) -> AppResult<Lis
             },
         );
     }
-    let done = list_done(conn, id, prefs.done_in_lists, local)?;
+    let done = list_done(conn, id, prefs.done_in_lists, local, &under_ids)?;
     Ok(ListView { list, groups, done })
 }
 
@@ -137,11 +139,13 @@ fn list_done(
     id: &str,
     mode: DoneInLists,
     local: &LocalNow,
+    in_tree: &HashSet<String>,
 ) -> AppResult<ListDone> {
-    let closed = match mode {
+    let mut closed = match mode {
         DoneInLists::Hidden => Vec::new(),
         _ => repo::closed_in_list(conn, id)?,
     };
+    closed.retain(|t| !in_tree.contains(&t.id));
     let (shown, folded) = match mode {
         DoneInLists::Hidden => (Vec::new(), Vec::new()),
         DoneInLists::Shown => (closed, Vec::new()),
@@ -175,7 +179,9 @@ pub fn all(conn: &Connection, local: &LocalNow) -> AppResult<AllView> {
     };
     let mut tasks = repo::inbox(conn)?;
     tasks.extend(repo::open_in_lists(conn)?);
+    tasks.extend(repo::closed_under(conn, &tasks)?);
     let mut groups = group_tasks(tasks, prefs.group_all, &ctx, &compare(TaskSort::Manual));
+    nest_groups(&mut groups);
     groups.retain(|g| !g.tasks.is_empty());
     Ok(AllView {
         group_by: prefs.group_all,

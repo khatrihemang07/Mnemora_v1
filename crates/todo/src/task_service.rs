@@ -10,7 +10,7 @@ use rusqlite::Connection;
 use crate::error::TodoError;
 use crate::list_repo;
 use crate::repeat::{rule_of, skip_task};
-use crate::repo;
+use crate::{repo, subtask};
 use crate::service::{record, record_at, record_session};
 use crate::task::{Task, TaskState, validate_notes, validate_priority, validate_title};
 use crate::when::LocalNow;
@@ -130,6 +130,8 @@ pub fn wont_do(conn: &mut Connection, id: &str, local: &LocalNow) -> AppResult<T
     task.updated_at = now;
     repo::update_state(&tx, &task)?;
     record(&tx, &task, ChangeOp::Tick)?;
+    // Won't do on a parent closes every open Sub-task below it the same way.
+    subtask::close_open_descendants(&tx, id, TaskState::Wont, now)?;
     tx.commit()?;
     Ok(task)
 }
@@ -165,6 +167,8 @@ pub fn delete_task(conn: &mut Connection, id: &str) -> AppResult<()> {
     let now = now_ms();
     repo::set_deleted(&tx, id, Some(now), now)?;
     record_at(&tx, &task, ChangeOp::Delete, Some(now))?;
+    // The whole tree goes, all with this stamp: restore finds them by it.
+    subtask::delete_below(&tx, id, now)?;
     tx.commit()?;
     Ok(())
 }
@@ -174,14 +178,9 @@ pub fn delete_task(conn: &mut Connection, id: &str) -> AppResult<()> {
 pub fn restore_task(conn: &mut Connection, id: &str) -> AppResult<Task> {
     let tx = mnemora_core::db::Scope::begin(conn)?;
     let mut task = repo::get_any(&tx, id)?.ok_or(TodoError::TaskNotFound)?;
-    let deleted: Option<i64> = tx.query_row(
-        "SELECT deleted_at FROM todo_tasks WHERE id = ?1",
-        [id],
-        |r| r.get(0),
-    )?;
-    if deleted.is_none() {
+    let Some(stamp) = repo::deleted_at(&tx, id)? else {
         return Err(TodoError::Validation("That Task isn't deleted").into());
-    }
+    };
     let now = now_ms();
     repo::set_deleted(&tx, id, None, now)?;
     task.updated_at = now;
@@ -194,6 +193,8 @@ pub fn restore_task(conn: &mut Connection, id: &str) -> AppResult<Task> {
         repo::update_list(&tx, &task)?;
     }
     record(&tx, &task, ChangeOp::Restore)?;
+    // The Sub-tasks deleted with it come back with it (not ones deleted on their own before).
+    subtask::restore_below(&tx, &task, stamp, now)?;
     tx.commit()?;
     Ok(repo::get(conn, id)?.unwrap_or(task))
 }
