@@ -326,6 +326,13 @@ pub fn todo_task_tree_counts(
     mnemora_todo::tree_counts(&lock(&state.db), &id)
 }
 
+/// A Task's direct Sub-tasks in manual order, done ones too: what the Task sheet lists.
+#[tauri::command]
+#[specta::specta]
+pub fn todo_task_children(state: State<'_, AppState>, id: String) -> Result<Vec<Task>, AppError> {
+    mnemora_todo::children(&lock(&state.db), &id)
+}
+
 /// Puts a Task under a parent (none is top level) and between two neighbours of the manual order
 /// (`before` directly above its new place, `after` directly below, either may be none), in one
 /// change: drag-indent. The Task keeps its Sub-tasks, and it and they take the new parent's List.

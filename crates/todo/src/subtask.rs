@@ -3,7 +3,7 @@
 //! opens its own (the public ones), and records a change-log record per Task it writes. Task
 //! text never reaches a log line.
 
-use mnemora_core::changelog::ChangeOp;
+use mnemora_core::changelog::{self, ChangeOp};
 use mnemora_core::error::AppResult;
 use mnemora_core::util::now_ms;
 use rusqlite::Connection;
@@ -13,7 +13,7 @@ use specta::Type;
 use crate::error::TodoError;
 use crate::reorder::place_key;
 use crate::repeat::occurrence_id;
-use crate::service::{record, record_at, reopen_in};
+use crate::service::{ENTITY, record, record_at, reopen_in};
 use crate::task::{Task, TaskState};
 use crate::{list_repo, repo};
 
@@ -35,6 +35,13 @@ pub fn tree_counts(conn: &Connection, id: &str) -> AppResult<TreeCounts> {
         descendants: count(below.len()),
         open: count(below.iter().filter(|t| t.state == TaskState::Open).count()),
     })
+}
+
+/// A Task's direct Sub-tasks in manual order, each with its own counts: what the Task sheet lists.
+/// Closed ones are included (they show struck through).
+pub fn children(conn: &Connection, id: &str) -> AppResult<Vec<Task>> {
+    repo::get(conn, id)?.ok_or(TodoError::TaskNotFound)?;
+    repo::children(conn, id)
 }
 
 /// Closes every open Sub-task below a Task as `state` (done or Won't do), all stamped `now`: what
@@ -278,6 +285,50 @@ pub(crate) fn unroll_below(conn: &Connection, occurrence: &Task, now: i64) -> Ap
         }
         repo::set_deleted(conn, &copy.id, Some(now), now)?;
         record_at(conn, &copy, ChangeOp::Delete, Some(now))?;
+    }
+    Ok(())
+}
+
+/// Takes back a Skip's reset (the Undo of "Skip to ‹date›"): when the Task's newest record is a
+/// skip, each Sub-task the skip reopened goes back to the state and close time it had before.
+/// Anything else (a Task not just skipped) leaves its Sub-tasks alone.
+pub(crate) fn unreset_below(conn: &Connection, task: &Task, now: i64) -> AppResult<()> {
+    let log = changelog::read(conn, ENTITY, &task.id)?;
+    let Some(skip) = log.last().filter(|r| {
+        r.snapshot.get("skipped").and_then(serde_json::Value::as_bool) == Some(true)
+    }) else {
+        return Ok(());
+    };
+    let stamp = skip.snapshot.get("updated_at").and_then(serde_json::Value::as_i64);
+    for mut sub in repo::descendants(conn, &task.id)? {
+        if sub.state != TaskState::Open {
+            continue;
+        }
+        let records = changelog::read(conn, ENTITY, &sub.id)?;
+        let [.., before, last] = records.as_slice() else {
+            continue;
+        };
+        if last.op != ChangeOp::Tick.as_str()
+            || last.snapshot.get("updated_at").and_then(serde_json::Value::as_i64) != stamp
+        {
+            continue;
+        }
+        let state = before
+            .snapshot
+            .get("state")
+            .and_then(serde_json::Value::as_str)
+            .and_then(TaskState::parse);
+        let Some(state) = state.filter(|s| *s != TaskState::Open) else {
+            continue;
+        };
+        sub.state = state;
+        sub.closed_at = before
+            .snapshot
+            .get("closed_at")
+            .and_then(serde_json::Value::as_i64);
+        sub.updated_at = now;
+        repo::update_state(conn, &sub)?;
+        record(conn, &sub, ChangeOp::Tick)?;
     }
     Ok(())
 }

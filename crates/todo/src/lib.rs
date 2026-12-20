@@ -103,7 +103,7 @@ pub use sheet_actions::{
 };
 pub use sheet_edit::{Draft, EditReading, read_edit};
 pub use steps::{open_steps, tick_all_steps};
-pub use subtask::{TreeCounts, reopen_cascade, reparent_task, set_collapsed, tree_counts};
+pub use subtask::{TreeCounts, children, reopen_cascade, reparent_task, set_collapsed, tree_counts};
 pub use task::{InboxView, MAX_TITLE_CHARS, NewTaskDetails, Task, TaskState};
 pub use task_service::{
     add_checklist_step, delete_task, list_named, reschedule_to, restore_task, set_priority,

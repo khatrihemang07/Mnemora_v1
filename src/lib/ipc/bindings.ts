@@ -396,6 +396,8 @@ export const commands = {
 	 *  confirm and the cascade toast name.
 	 */
 	todoTaskTreeCounts: (id: string) => typedError<TreeCounts, AppError>(__TAURI_INVOKE("todo_task_tree_counts", { id })),
+	/**  A Task's direct Sub-tasks in manual order, done ones too: what the Task sheet lists. */
+	todoTaskChildren: (id: string) => typedError<Task[], AppError>(__TAURI_INVOKE("todo_task_children", { id })),
 	/**
 	 *  Puts a Task under a parent (none is top level) and between two neighbours of the manual order
 	 *  (`before` directly above its new place, `after` directly below, either may be none), in one

@@ -102,6 +102,7 @@ macro_rules! specta_builder_for {
                 todo::todo_task_reopen,
                 todo::todo_task_reopen_cascade,
                 todo::todo_task_tree_counts,
+                todo::todo_task_children,
                 todo::todo_task_reparent,
                 todo::todo_task_set_collapsed,
                 todo::todo_task_skip,

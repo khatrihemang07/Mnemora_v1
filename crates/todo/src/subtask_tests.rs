@@ -9,8 +9,9 @@ use crate::task::{NewTaskDetails, TaskState};
 use crate::when::{LocalNow, NewWhen};
 use crate::{
     TodoModule, complete_task, create_list, create_task, delete_task, inbox, list_view, move_task,
-    reopen_task, restore_task, set_when, wont_do,
+    reopen_task, restore_task, set_when, skip_task, wont_do,
 };
+use crate::DueChange;
 use crate::{reorder_task, repo, subtask};
 
 fn migrated() -> Connection {
@@ -496,4 +497,50 @@ fn tree_counts_say_how_many_a_delete_or_close_takes_along() {
     let counts = subtask::tree_counts(&conn, &p).unwrap();
     assert_eq!((counts.descendants, counts.open), (3, 2));
     let _ = a;
+}
+
+#[test]
+fn undoing_a_skip_puts_the_sub_tasks_back_as_they_were() {
+    let mut conn = migrated();
+    let p = daily(&mut conn, "Daily");
+    let a = sub(&mut conn, "A", &p);
+    let b = sub(&mut conn, "B", &p);
+    let before = repo::get(&conn, &p).unwrap().unwrap();
+    complete_task(&mut conn, &a, &local()).unwrap();
+    let closed_at = repo::get(&conn, &a).unwrap().unwrap().closed_at;
+    skip_task(&mut conn, &p, &local()).unwrap();
+    assert_eq!(state(&conn, &a), TaskState::Open, "reset by the skip");
+    let undo = DueChange {
+        id: p.clone(),
+        due_date: before.due_date.clone(),
+        due_time: None,
+        repeat: Some(RepeatRule {
+            freq: "day".into(),
+            every: 1,
+            days: None,
+            mode: "fixed".into(),
+        }),
+    };
+    crate::restore_when(&mut conn, &[undo]).unwrap();
+    let a_now = repo::get(&conn, &a).unwrap().unwrap();
+    assert_eq!(a_now.state, TaskState::Done, "ticked before the skip");
+    assert_eq!(a_now.closed_at, closed_at);
+    assert_eq!(state(&conn, &b), TaskState::Open, "never ticked");
+}
+
+#[test]
+fn a_tasks_children_are_its_direct_sub_tasks_in_order_done_ones_too() {
+    let mut conn = migrated();
+    let p = top(&mut conn, "P", None);
+    let a = sub(&mut conn, "A", &p);
+    let _b = sub(&mut conn, "B", &p);
+    let _deep = sub(&mut conn, "Deep", &a);
+    complete_task(&mut conn, &a, &local()).unwrap();
+    let kids = subtask::children(&conn, &p).unwrap();
+    assert_eq!(
+        kids.iter().map(|k| k.title.as_str()).collect::<Vec<_>>(),
+        ["A", "B"]
+    );
+    assert_eq!((kids[0].child_total, kids[0].state), (1, TaskState::Done));
+    assert!(subtask::children(&conn, "nope").is_err());
 }
