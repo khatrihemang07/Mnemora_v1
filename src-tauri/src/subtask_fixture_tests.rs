@@ -8,6 +8,11 @@ use serde_json::{Value, json};
 
 use crate::test_support::TestApp;
 
+/// A number in a fixture as an index or a count.
+fn index(value: &Value) -> usize {
+    usize::try_from(value.as_u64().unwrap_or(0)).unwrap()
+}
+
 const SUBTASKS: &str = include_str!("../../src/lib/ipc/fixtures/subtasks.json");
 const ATTACHMENTS: &str = include_str!("../../src/lib/ipc/fixtures/attachments.json");
 
@@ -145,8 +150,8 @@ fn the_attachment_rules_in_the_shared_fixture_hold() {
             let result = match step["op"].as_str().unwrap() {
                 "import" => {
                     let bytes = vec![
-                        step["fill"].as_u64().unwrap_or(0) as u8;
-                        step["size"].as_u64().unwrap_or(0) as usize
+                        u8::try_from(step["fill"].as_u64().unwrap_or(0)).unwrap();
+                        index(&step["size"])
                     ];
                     let made = app.import_bytes(step["name"].as_str().unwrap(), None, bytes);
                     if let Ok(file) = &made {
@@ -168,8 +173,8 @@ fn the_attachment_rules_in_the_shared_fixture_hold() {
                     answer(made)
                 }
                 "remove_file" => {
-                    let owner = &comments[step["comment"].as_u64().unwrap_or(0) as usize];
-                    let file = &files_of(&app, "comment", owner)[step["file"].as_u64().unwrap_or(0) as usize];
+                    let owner = &comments[index(&step["comment"])];
+                    let file = &files_of(&app, "comment", owner)[index(&step["file"])];
                     answer(app.invoke::<Value>("attachment_remove", json!({ "id": file["id"] })))
                 }
                 "notes_add" => answer(app.invoke::<Value>(
@@ -178,7 +183,7 @@ fn the_attachment_rules_in_the_shared_fixture_hold() {
                 )),
                 "notes_remove" => {
                     let file = &files_of(&app, "task_notes", &task["id"])
-                        [step["file"].as_u64().unwrap_or(0) as usize];
+                        [index(&step["file"])];
                     answer(app.invoke::<Value>(
                         "todo_task_change_notes_files",
                         json!({ "taskId": task["id"], "add": [], "remove": [file["id"]] }),
@@ -190,7 +195,7 @@ fn the_attachment_rules_in_the_shared_fixture_hold() {
         }
         let expect = &case["expect"];
         assert_eq!(results, strings(&expect["results"]), "{name}: results");
-        let names = |files: Vec<Value>| -> Vec<String> {
+        let file_names = |files: Vec<Value>| -> Vec<String> {
             files
                 .iter()
                 .map(|f| f["name"].as_str().unwrap().to_owned())
@@ -199,7 +204,7 @@ fn the_attachment_rules_in_the_shared_fixture_hold() {
         if expect.get("comment_files").is_some() {
             let got = comments
                 .first()
-                .map_or_else(Vec::new, |c| names(files_of(&app, "comment", c)));
+                .map_or_else(Vec::new, |c| file_names(files_of(&app, "comment", c)));
             assert_eq!(
                 got,
                 strings(&expect["comment_files"]),
@@ -207,7 +212,7 @@ fn the_attachment_rules_in_the_shared_fixture_hold() {
             );
         }
         if expect.get("notes_files").is_some() {
-            let got = names(files_of(&app, "task_notes", &task["id"]));
+            let got = file_names(files_of(&app, "task_notes", &task["id"]));
             assert_eq!(got, strings(&expect["notes_files"]), "{name}: notes files");
         }
     }

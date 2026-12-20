@@ -12,8 +12,7 @@ const LAUNCHABLE: &[&str] = &[
     "png", "jpg", "jpeg", "gif", "webp", "heic", "heif", "tif", "tiff", "bmp", "ico", "avif",
     // audio and video
     "mp3", "m4a", "wav", "aac", "flac", "ogg", "opus", "aiff", "mp4", "m4v", "mov", "webm", "mkv",
-    "avi",
-    // archives (opening one only unpacks it)
+    "avi", // archives (opening one only unpacks it)
     "zip", "gz", "tgz", "tar", "7z", "rar", "bz2", "xz",
 ];
 

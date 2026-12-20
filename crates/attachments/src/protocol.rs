@@ -133,7 +133,9 @@ mod tests {
         let (store, _dir) = store();
         let svg = b"<svg xmlns='http://www.w3.org/2000/svg'><script>alert(1)</script></svg>";
         for name in ["x.svg", "x.html", "x.xhtml"] {
-            let staged = store.import_bytes(name, Some("image/svg+xml"), svg).unwrap();
+            let staged = store
+                .import_bytes(name, Some("image/svg+xml"), svg)
+                .unwrap();
             let served = serve(&store, &format!("/{}", staged.sha256));
             assert_eq!(served.content_type, "application/octet-stream", "{name}");
         }

@@ -376,7 +376,7 @@ fn an_undo_after_the_file_was_freed_keeps_the_row_without_its_file_and_asks_for_
     let blobs = crate::blobs::FileBlobs(Store::new(f.store.dir()));
     assert_eq!(
         blobs.wanted(&f.conn, BlobKind::File).unwrap(),
-        [staged.sha256.clone()]
+        std::slice::from_ref(&staged.sha256)
     );
     // When a peer's copy arrives the row is whole again.
     blobs

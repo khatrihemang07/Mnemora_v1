@@ -651,7 +651,11 @@ fn a_chunk_whose_offset_would_overflow_is_refused_and_drops_the_part() {
         )
         .unwrap();
     assert!(matches!(&reply[0], Message::BlobAck { ok: false, .. }));
-    assert_eq!(b.partial(BlobKind::File, &sha), 0, "the transfer is dropped");
+    assert_eq!(
+        b.partial(BlobKind::File, &sha),
+        0,
+        "the transfer is dropped"
+    );
     assert!(!b.holds(BlobKind::File, &sha));
     drop(a);
 }

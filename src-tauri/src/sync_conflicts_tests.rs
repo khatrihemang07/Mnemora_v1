@@ -963,7 +963,10 @@ fn a_conflict_raised_before_the_entry_was_deleted_is_resolved_on_both_devices() 
 
 fn new_task(app: &TestApp, title: &str) -> Value {
     let task: Value = app
-        .invoke("todo_task_create", json!({ "title": title, "listId": null }))
+        .invoke(
+            "todo_task_create",
+            json!({ "title": title, "listId": null }),
+        )
         .unwrap();
     task["id"].clone()
 }

@@ -212,7 +212,11 @@ pub(crate) fn temp_folder(state: &AppState, which: &str) -> PathBuf {
 /// What the system needs to open a file: its stored copy under the name a person gave it.
 pub(crate) fn named_copy(state: &AppState, sha: &str) -> Result<PathBuf, AppError> {
     let name = mnemora_attachments::name_of(&lock(&state.db), sha)?;
-    Ok(store(state).expose(sha, name.as_deref().unwrap_or("file"), &temp_folder(state, "open"))?)
+    Ok(store(state).expose(
+        sha,
+        name.as_deref().unwrap_or("file"),
+        &temp_folder(state, "open"),
+    )?)
 }
 
 /// What `attachment_open` did.

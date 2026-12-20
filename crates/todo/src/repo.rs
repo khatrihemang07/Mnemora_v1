@@ -726,7 +726,10 @@ pub fn ancestors(conn: &Connection, id: &str) -> AppResult<Vec<Task>> {
             .map(|l| (l.id.as_str(), l.parent_id.as_deref(), l.list_id.as_deref())),
     );
     let mut ids = Vec::new();
-    let mut at = links.iter().position(|l| l.id == id).and_then(|i| parent[i]);
+    let mut at = links
+        .iter()
+        .position(|l| l.id == id)
+        .and_then(|i| parent[i]);
     while let Some(i) = at {
         ids.push(links[i].id.clone());
         at = parent[i];
@@ -743,8 +746,7 @@ pub fn closed_under(conn: &Connection, open: &[Task]) -> AppResult<Vec<Task>> {
             "SELECT id, parent_id, list_id, sort_key, state = 'open' FROM todo_tasks
              WHERE deleted_at IS NULL",
         )?;
-        stmt.query_map([], link_row)?
-            .collect::<Result<_, _>>()?
+        stmt.query_map([], link_row)?.collect::<Result<_, _>>()?
     };
     let roots: Vec<&str> = open.iter().map(|t| t.id.as_str()).collect();
     let ids: Vec<String> = tree::below(&links, &roots, |l| !l.open)

@@ -24,6 +24,14 @@ pub(crate) struct Link {
     pub open: bool,
 }
 
+/// Where a row stands in the cycle search: `Walking` marks the path being followed.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Mark {
+    New,
+    Walking,
+    Settled,
+}
+
 /// Where each row hangs: the index of its parent in the set, or `None` for a row shown at top
 /// level. A link counts only when the parent is in the set (so a missing, deleted or
 /// filtered-out parent is no parent) and in the same List, and when following parents never
@@ -43,14 +51,8 @@ pub(crate) fn valid_parents<'a>(
             (rows[parent].2 == *list).then_some(parent)
         })
         .collect();
-    // Each row is visited once: a walk stops at a row already settled. `Walking` marks the path
-    // being followed, so meeting it again closes a cycle made of exactly the rows from there on.
-    #[derive(Clone, Copy, PartialEq, Eq)]
-    enum Mark {
-        New,
-        Walking,
-        Settled,
-    }
+    // Each row is visited once: a walk stops at a row already settled, and meeting the path being
+    // followed closes a cycle made of exactly the rows from there on.
     let mut mark = vec![Mark::New; rows.len()];
     let mut in_cycle = vec![false; rows.len()];
     for start in 0..rows.len() {
@@ -305,7 +307,10 @@ mod tests {
             link("below_x", Some("x"), None, true),
             link("orphan", Some("deleted"), None, true),
         ];
-        assert_eq!(walk(&links, "a", |_| true), [["b"].to_vec(), ["c"].to_vec()]);
+        assert_eq!(
+            walk(&links, "a", |_| true),
+            [["b"].to_vec(), ["c"].to_vec()]
+        );
         assert_eq!(walk(&links, "b", |l| !l.open), [["c"]]);
         // A cycle's members are not each other's Sub-tasks; what hangs below one is.
         assert_eq!(walk(&links, "x", |_| true), [["below_x"]]);

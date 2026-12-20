@@ -75,7 +75,10 @@ pub async fn native_pick_files<R: Runtime>(app: AppHandle<R>) -> Vec<PickedFile>
         use tauri_plugin_dialog::DialogExt;
         // The dialog waits for the person: on a thread of its own, not the async runtime's.
         let chosen = tauri::async_runtime::spawn_blocking(move || {
-            app.dialog().file().blocking_pick_files().unwrap_or_default()
+            app.dialog()
+                .file()
+                .blocking_pick_files()
+                .unwrap_or_default()
         })
         .await
         .unwrap_or_default();

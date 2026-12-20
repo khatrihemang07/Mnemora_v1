@@ -153,12 +153,18 @@ fn a_path_import_takes_only_regular_files_outside_the_apps_own_folders() {
     let backups = data.join("backups");
     std::fs::create_dir_all(&backups).unwrap();
     std::fs::write(backups.join("b.db"), "backup").unwrap();
-    assert_eq!(import_path_err(&app, &backups.join("b.db"))["code"], "validation");
+    assert_eq!(
+        import_path_err(&app, &backups.join("b.db"))["code"],
+        "validation"
+    );
     let info: Value = app.invoke("app_info", json!({})).unwrap();
     let logs = std::path::PathBuf::from(info["log_dir"].as_str().unwrap());
     std::fs::create_dir_all(&logs).unwrap();
     std::fs::write(logs.join("a.log"), "log").unwrap();
-    assert_eq!(import_path_err(&app, &logs.join("a.log"))["code"], "validation");
+    assert_eq!(
+        import_path_err(&app, &logs.join("a.log"))["code"],
+        "validation"
+    );
 
     // A link that leads there is no way around it.
     #[cfg(unix)]
