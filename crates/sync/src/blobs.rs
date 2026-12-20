@@ -325,7 +325,7 @@ impl Blobs {
                 sha: s.sha.clone(),
                 size: s.size,
                 offset: s.offset,
-                data: base64::encode(&bytes),
+                data: mnemora_core::base64::encode(&bytes),
             }];
         }
     }
@@ -384,10 +384,14 @@ impl Blobs {
         if !self.enabled || !self.wanted.contains(&(kind, sha.clone())) {
             return refuse(0);
         }
-        let Some(bytes) = base64::decode(data) else {
+        let Some(bytes) = mnemora_core::base64::decode(data) else {
             return refuse(0);
         };
-        let end = offset + bytes.len() as u64;
+        let Some(end) = offset.checked_add(bytes.len() as u64) else {
+            // Not an offset an honest peer sends: drop what was kept.
+            store.discard(kind, &sha);
+            return refuse(0);
+        };
         if bytes.is_empty() || bytes.len() > MAX_CHUNK || size > limit || end > size {
             return refuse(0);
         }
@@ -452,86 +456,5 @@ fn kind_of(thumb: bool) -> BlobKind {
         BlobKind::Thumb
     } else {
         BlobKind::File
-    }
-}
-
-/// Standard base64 with padding: what carries a chunk inside a JSON frame.
-mod base64 {
-    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-
-    pub fn encode(bytes: &[u8]) -> String {
-        let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
-        for group in bytes.chunks(3) {
-            let n = group
-                .iter()
-                .enumerate()
-                .fold(0_u32, |n, (i, b)| n | (u32::from(*b) << (16 - 8 * i)));
-            for i in 0..4 {
-                if i <= group.len() {
-                    out.push(char::from(ALPHABET[((n >> (18 - 6 * i)) & 63) as usize]));
-                } else {
-                    out.push('=');
-                }
-            }
-        }
-        out
-    }
-
-    pub fn decode(text: &str) -> Option<Vec<u8>> {
-        let bytes = text.as_bytes();
-        if !bytes.len().is_multiple_of(4) {
-            return None;
-        }
-        let mut out = Vec::with_capacity(bytes.len() / 4 * 3);
-        for (g, group) in bytes.chunks(4).enumerate() {
-            let last = (g + 1) * 4 == bytes.len();
-            let pad = group.iter().rev().take_while(|b| **b == b'=').count();
-            if pad > 2 || (pad > 0 && !last) {
-                return None;
-            }
-            let mut n = 0_u32;
-            for (i, b) in group.iter().enumerate() {
-                let v = if i >= 4 - pad {
-                    0
-                } else {
-                    u32::try_from(ALPHABET.iter().position(|a| a == b)?).ok()?
-                };
-                n |= v << (18 - 6 * i);
-            }
-            for i in 0..3 - pad {
-                out.push(u8::try_from((n >> (16 - 8 * i)) & 255).ok()?);
-            }
-        }
-        Some(out)
-    }
-
-    #[cfg(test)]
-    mod tests {
-        use super::*;
-
-        #[test]
-        fn it_matches_the_standard_vectors_and_round_trips_any_bytes() {
-            for (plain, coded) in [
-                ("", ""),
-                ("f", "Zg=="),
-                ("fo", "Zm8="),
-                ("foo", "Zm9v"),
-                ("foob", "Zm9vYg=="),
-                ("fooba", "Zm9vYmE="),
-                ("foobar", "Zm9vYmFy"),
-            ] {
-                assert_eq!(encode(plain.as_bytes()), coded);
-                assert_eq!(decode(coded).unwrap(), plain.as_bytes());
-            }
-            let all: Vec<u8> = (0..=255).collect();
-            assert_eq!(decode(&encode(&all)).unwrap(), all);
-        }
-
-        #[test]
-        fn garbage_is_not_decoded() {
-            for bad in ["Zg=", "Z!==", "Zg==Zg==", "=Zm9", "Zm9v\n"] {
-                assert_eq!(decode(bad), None, "{bad}");
-            }
-        }
     }
 }

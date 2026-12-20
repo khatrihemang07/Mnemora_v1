@@ -75,12 +75,13 @@ impl BlobStore for FileBlobs {
         } else {
             MAX_FILE_BYTES
         };
-        if offset + bytes.len() as u64 > limit {
+        let Some(end) = offset.checked_add(bytes.len() as u64) else {
             self.discard(kind, sha);
-            return Err(AttachmentError::TooLarge {
-                size: offset + bytes.len() as u64,
-            }
-            .into());
+            return Err(AttachmentError::Validation("That piece is out of range").into());
+        };
+        if end > limit {
+            self.discard(kind, sha);
+            return Err(AttachmentError::TooLarge { size: end }.into());
         }
         if offset != 0 && offset != self.received_len(kind, sha) {
             return Err(AttachmentError::Validation("That piece is out of order").into());
@@ -164,6 +165,15 @@ mod tests {
         assert!(b.receive(BlobKind::File, &sha, 5, b"d").is_err());
         b.receive(BlobKind::File, &sha, 0, b"z").unwrap();
         assert_eq!(b.received_len(BlobKind::File, &sha), 1);
+    }
+
+    #[test]
+    fn a_piece_whose_offset_overflows_is_refused_and_drops_the_part() {
+        let (b, _dir) = blobs();
+        let sha = sha_of(b"x");
+        b.receive(BlobKind::File, &sha, 0, b"abc").unwrap();
+        assert!(b.receive(BlobKind::File, &sha, u64::MAX, b"de").is_err());
+        assert_eq!(b.received_len(BlobKind::File, &sha), 0);
     }
 
     #[test]

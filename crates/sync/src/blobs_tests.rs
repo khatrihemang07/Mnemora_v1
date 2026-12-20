@@ -614,3 +614,44 @@ fn a_record_round_that_starts_stops_the_sending_and_the_exchange_starts_afresh()
     let resumed = from_a.handle(&a.conn, again[0].clone()).unwrap();
     assert!(matches!(resumed[0], Message::BlobData { offset: 10, .. }));
 }
+
+#[test]
+fn a_chunk_whose_offset_would_overflow_is_refused_and_drops_the_part() {
+    let (a, b) = (device("a", true), device("b", true));
+    let bytes = file_bytes(100);
+    let sha = sha_of(&bytes);
+    b.refer(BlobKind::File, &sha);
+    let mut blobs = b.session().blobs();
+    blobs.round_finished(&b.conn, true).unwrap();
+    // A part is already here, then a peer names an offset at the end of the number line.
+    let ok = blobs
+        .handle(
+            &b.conn,
+            Message::BlobData {
+                thumb: false,
+                sha: sha.clone(),
+                size: 100,
+                offset: 0,
+                data: mnemora_core::base64::encode(&bytes[..10]),
+            },
+        )
+        .unwrap();
+    assert!(matches!(&ok[0], Message::BlobAck { ok: true, .. }));
+    assert_eq!(b.partial(BlobKind::File, &sha), 10);
+    let reply = blobs
+        .handle(
+            &b.conn,
+            Message::BlobData {
+                thumb: false,
+                sha: sha.clone(),
+                size: 100,
+                offset: u64::MAX - 1,
+                data: mnemora_core::base64::encode(&bytes[..10]),
+            },
+        )
+        .unwrap();
+    assert!(matches!(&reply[0], Message::BlobAck { ok: false, .. }));
+    assert_eq!(b.partial(BlobKind::File, &sha), 0, "the transfer is dropped");
+    assert!(!b.holds(BlobKind::File, &sha));
+    drop(a);
+}
