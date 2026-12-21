@@ -26,7 +26,7 @@
   let panel = $state<HTMLElement | null>(null);
   // A two-finger sideways swipe drags the panel with the fingers and slides to the next or previous
   // tab (each tab is a route, so the new page plays the slide-in: `id`).
-  const trackpad = strokePager({
+  const tabStroke = strokePager({
     id: 'sync-tabs',
     target: (step) => neighbourTab(tab, step) ?? undefined,
     here: () => tab,
@@ -43,7 +43,7 @@
 
 <div
   data-sync
-  {@attach isMobileOs ? undefined : trackpad}
+  {@attach isMobileOs ? undefined : tabStroke}
   data-page-scroller={fill ? undefined : `sync:${tab}`}
   class="selectable h-full {fill ? 'flex flex-col' : 'overflow-y-auto px-(--pad) pt-(--page-top) pb-(--pad)'}"
 >

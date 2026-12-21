@@ -7,7 +7,7 @@
   Keys: ←/→ step, D/W/M switch kind, . the current period, / the picker.
   On the Mac a horizontal two-finger trackpad swipe anywhere on the page steps the period, one per
   stroke (`lib/stroke-pager.ts`): the page follows the first px and slides to the neighbour once the stroke has
-  travelled 14 px; fingers left is the later period. Over the Day/Week/Month bar the swipe switches the kind.
+  travelled `STROKE_COMMIT_PX`; fingers left is the later period. Over the Day/Week/Month bar the swipe switches the kind.
   On a phone the kind bar sits at the bottom, just above the tab bar (hidden while the keyboard is
   up), and the pager row at the top is a strip; a sideways swipe on either is a fluid pager like the
   Module pager (`lib/swipe-surface.ts`): the document follows the finger with the neighbouring
@@ -147,13 +147,13 @@
     defaultWheelBlocked(e, page, { ownNoPager: own });
   const onBar = (e: WheelEvent) => e.target instanceof Element && e.target.closest('[data-kind-swipe]') !== null;
   const kindAt = () => KIND_ORDER.indexOf(kind);
-  const periodWheel = strokePager({
+  const periodStroke = strokePager({
     surface: () => body,
     neighbours: () => ({ prev: canBack, next: canForward }),
     onstep: step,
     blocked: (e, page) => onBar(e) || idle(e, page),
   });
-  const kindWheel = strokePager({
+  const kindStroke = strokePager({
     surface: () => body,
     neighbours: () => ({ prev: kindAt() > 0, next: kindAt() < KIND_ORDER.length - 1 }),
     onstep: (dir) => {
@@ -264,7 +264,7 @@
   />
 {/snippet}
 
-<div bind:this={root} class="flex h-full min-h-0 flex-col" {@attach isMobileOs ? undefined : periodWheel}>
+<div bind:this={root} class="flex h-full min-h-0 flex-col" {@attach isMobileOs ? undefined : periodStroke}>
   {#if viewport.isPhone}
     <!-- The minimal phone header: a small centred title and the menu. -->
     <div class="grid shrink-0 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-2 px-(--pad) pt-(--pad) pb-2">
@@ -282,7 +282,7 @@
 
   <div class="flex shrink-0 flex-col items-center gap-2 px-(--pad) pt-2 pb-2">
     {#if !viewport.isPhone}
-      <div data-kind-swipe class="contents" {@attach isMobileOs ? undefined : kindWheel}>
+      <div data-kind-swipe class="contents" {@attach isMobileOs ? undefined : kindStroke}>
         <ReflectionKindBar {kind} onchange={switchKind} />
       </div>
     {/if}

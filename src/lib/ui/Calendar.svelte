@@ -153,7 +153,7 @@
   // A two-finger sideways swipe drags the grid with the fingers and slides to the next or previous
   // month (fingers left: the later month). The calendar lives in a popover, so an open layer is no
   // reason to leave the wheel alone; the month and year picker has no months to walk.
-  const trackpad = strokePager({
+  const tabStroke = strokePager({
     surface: () => track,
     neighbours: () => ({
       prev: view === 'days' && canShiftMonth(month, -1, minMonth, maxMonth),
@@ -271,7 +271,7 @@
 <div
   class="select-none {cls}"
   style={hue ? `--cal-hue: var(${hue})` : undefined}
-  {@attach isMobileOs ? undefined : trackpad}
+  {@attach isMobileOs ? undefined : tabStroke}
 >
   <div class="mb-2 flex items-center gap-1">
     {#if view === 'days'}

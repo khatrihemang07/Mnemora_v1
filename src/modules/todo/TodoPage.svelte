@@ -109,10 +109,10 @@
 
   // --- Mac trackpad ----------------------------------------------------------------------------
   // A two-finger sideways stroke moves ONE view: the list follows the first px and, once the stroke
-  // has travelled 14 px, slides to the neighbouring view (fingers left: the next view to the right,
+  // has travelled `STROKE_COMMIT_PX`, slides to the neighbouring view (fingers left: the next view to the right,
   // whatever the scroll-direction setting). Left alone: over sideways-scrolling content, text
   // fields, anything open, or while the page is not the active one (`strokePager`, `lib/stroke-pager.ts`).
-  const trackpad = strokePager({
+  const tabStroke = strokePager({
     surface: () => track,
     neighbours: () => ({
       prev: macNeighbour(todoNav.view, -1) !== null,
@@ -404,7 +404,7 @@
 
 <svelte:window {onkeydown} {onkeyup} {onfocusin} {onpointerdown} onmouseup={onmouseback} onauxclick={(e) => e.button === 3 && slot.active && todoNav.origin !== null && e.preventDefault()} />
 
-<div class="relative flex h-full flex-col" {@attach isMobileOs ? undefined : trackpad}>
+<div class="relative flex h-full flex-col" {@attach isMobileOs ? undefined : tabStroke}>
   {#if !viewport.isPhone}
     <div class="shrink-0 px-(--pad) pt-(--page-top)" inert={todoSearch.active}>
       <div class="page-column"><TodoBar /></div>
