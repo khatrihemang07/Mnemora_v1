@@ -20,7 +20,7 @@ use super::conn::{self, Conn, ConnCmd, RoundDone};
 use super::dial::{candidates, race};
 use super::shared::Shared;
 use super::status::PeerLive;
-use super::tie::replaces;
+use super::tie::Arrival;
 use super::{Host, Pace, blocking};
 use rusqlite::Connection;
 
@@ -340,25 +340,27 @@ struct Supervisor {
 /// Returns whether the new one is taken; when it is, the held one is told to close.
 fn settle_tie(me: &str, id: &str, held: &Held, by_me: bool, race_window: Duration) -> bool {
     let age = held.since.elapsed();
-    if !replaces(me, id, held.by_me, by_me, age, race_window) {
+    let arrival = Arrival {
+        me,
+        peer: id,
+        held_by_me: held.by_me,
+        held_age: age,
+        new_by_me: by_me,
+    };
+    let (peer, held_by_me, held_age_ms) = (short(id), held.by_me, millis(age));
+    if !arrival.replaces(race_window) {
         tracing::info!(
-            target: "sync",
-            peer = short(id),
-            held_by_me = held.by_me,
-            new_by_me = by_me,
-            held_age_ms = millis(age),
+            target: "sync", peer, held_by_me, new_by_me = by_me, held_age_ms,
             "refused a connection: it raced the one held, and the one dialled by the lower id wins"
         );
         return false;
     }
     tracing::info!(
-        target: "sync",
-        peer = short(id),
-        held_by_me = held.by_me,
-        new_by_me = by_me,
-        held_age_ms = millis(age),
+        target: "sync", peer, held_by_me, new_by_me = by_me, held_age_ms,
         "replaced the held connection with a new one"
     );
+    // The connection ends between two messages: a record batch is applied whole (one transaction
+    // with the vector) or not at all, and what arrived of a file stays in `incoming/` to resume.
     let _ = held.tx.send(ConnCmd::Close);
     true
 }
