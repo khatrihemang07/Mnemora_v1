@@ -7,7 +7,8 @@
   long-press on a phone) holds Open, Quick edit (E: the row becomes the capture box), When…, Priority…, Move to list…,
   Won't do (Skip to ‹date› on a repeating Task: it moves on and records no occurrence) and Delete. The
   keys (E, D, T, M, 1 to 4, Space, ⇧Space, ↵, ⌫) act on the focused row only, never on one the
-  pointer merely rests on (see task-keymap.ts). The keyboard selection (taskFocus) gives the
+  pointer merely rests on (see task-keymap.ts); ⌥↵ or ⇧F10 opens the menu. Tab stops once per row
+  (the title); with it focused, Tab steps through the row's buttons. The keyboard selection (taskFocus) gives the
   row it is on the ListRow's active look: the hover tint and the focus outline. In search results `lit` tints the matched words of the title and `snippet` shows the
   note or Comment line that matched, in place of the first line of the notes. A done occurrence shows "↻ occurrence";
   a Won't do Task shows ⊗ and "Won't do" with the time. `hideDate` leaves the date out where the
@@ -35,6 +36,7 @@
   import SkipForward from '~icons/lucide/skip-forward';
   import SquarePen from '~icons/lucide/square-pen';
   import Sun from '~icons/lucide/sun';
+  import Sunrise from '~icons/lucide/sunrise';
   import Trash2 from '~icons/lucide/trash-2';
   import type { SnippetSource, Span, Task, TodoList } from '../../lib/ipc/bindings';
   import IconButton from '../../lib/ui/IconButton.svelte';
@@ -46,7 +48,9 @@
   import { nextDue, repeatLabel } from '../../lib/ui/when-repeat';
   import CaptureBox from './CaptureBox.svelte';
   import { claimGesture } from '../../lib/pager-guard';
+  import { rowStops } from '../../lib/row-stops';
   import { todoClock } from './clock.svelte';
+  import { smartDay } from './smart-day';
   import { closedTime, isOverdue, nextText, taskRepeat, timePassed, WHEN_TONE_TEXT, whenLook } from './dates';
   import ListGlyph from './ListGlyph.svelte';
   import ListPicker from './ListPicker.svelte';
@@ -56,7 +60,7 @@
   import PriorityMenu from './PriorityMenu.svelte';
   import { todoPrefs } from './prefs.svelte';
   import {
-    dateTaskToday,
+    dateTaskSmart,
     deleteTaskWithUndo,
     toggleCollapsed,
     moveTaskTo,
@@ -134,6 +138,7 @@
   const preview = $derived(notePreview(task.notes));
   const steps = $derived(checklistProgress(task.notes));
   const overdue = $derived(isOverdue(task, todoClock.today));
+  const smart = $derived(smartDay(task.due_date, todoClock.today));
   const late = $derived(timePassed(task, todoClock.today, todoClock.hm));
   const tone = $derived(
     isOpen && task.priority < 4 ? priorityTone(task.priority) : overdue ? 'overdue' : 'plain',
@@ -251,7 +256,7 @@
   }
 
   // A finger: hold to lift the row, then lift the finger for the menu or move it to drag the row
-  // into place. A sideways swipe is not the row's: it belongs to the Module pager.
+  // into place. A sideways swipe is not the row's: it belongs to the views swipe or the Module pager.
   const touch = new RowTouch({
     onhold: (e) => {
       // A lifted row's release is the menu or the drop, never a Module swipe: tell the pager.
@@ -262,7 +267,7 @@
   const touchLike = (e: PointerEvent) => e.pointerType === 'touch' || e.pointerType === 'pen';
 
   const hover =
-    'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 phone:hidden -my-0.5';
+    'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 phone:hidden -my-0.5';
 </script>
 
 {#if quickEditOpen}
@@ -281,6 +286,13 @@
   data-task-row={task.id}
   {oncontextmenu}
   {onfocusin}
+  {@attach rowStops({
+    group: 'task',
+    onmenu: () => {
+      const title = row?.querySelector<HTMLElement>('[data-row-home]');
+      if (title) openMenu(title);
+    },
+  })}
   onclickcapture={(e) => {
     if (!touch.swallowsClick) return;
     e.stopPropagation();
@@ -313,6 +325,7 @@
   <div
     class="min-w-0 cursor-pointer pt-px"
     data-bare
+    data-row-home
     role="button"
     tabindex="0"
     aria-label="Open {plainTitle(task.title)}"
@@ -402,11 +415,19 @@
     {/if}
     {#if isOpen}
       <IconButton
-        icon={Sun}
-        label="Today"
+        icon={MessageSquare}
+        label="Comment"
+        shortcut="C"
+        size="sm"
+        onclick={() => taskSheet.openToComment(task.id)}
+        class={hover}
+      />
+      <IconButton
+        icon={smart.label === 'Today' ? Sun : Sunrise}
+        label={smart.label}
         shortcut="T"
         size="sm"
-        onclick={() => void dateTaskToday(task)}
+        onclick={() => void dateTaskSmart(task)}
         class={hover}
       />
       <IconButton

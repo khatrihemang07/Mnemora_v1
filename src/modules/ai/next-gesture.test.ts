@@ -1,27 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { contextOpensMenu, startsGesture } from './next-gesture';
+import { contextOpensMenu, movedBeyondSlop, startsPress } from './next-gesture';
 
 /** An element that matches the selectors given. */
 const el = (...matches: string[]) =>
   ({ closest: (sel: string) => (matches.some((m) => sel.includes(m)) ? {} : null) }) as never;
 
-describe('startsGesture', () => {
+describe('startsPress', () => {
   it('starts on the line', () => {
-    expect(startsGesture(el(), 'swipe')).toBe(true);
-    expect(startsGesture(el(), 'press')).toBe(true);
+    expect(startsPress(el())).toBe(true);
   });
   it('never starts inside the Reply box or a field', () => {
-    expect(startsGesture(el('[data-compose]'), 'swipe')).toBe(false);
-    expect(startsGesture(el('[data-compose]'), 'press')).toBe(false);
-    expect(startsGesture(el('textarea'), 'swipe')).toBe(false);
+    expect(startsPress(el('[data-compose]'))).toBe(false);
+    expect(startsPress(el('textarea'))).toBe(false);
   });
-  it('lets a swipe begin on an action button but not a press', () => {
-    expect(startsGesture(el('[data-actions]'), 'swipe')).toBe(true);
-    expect(startsGesture(el('[data-actions]'), 'press')).toBe(false);
+  it('leaves an action button to its own tap', () => {
+    expect(startsPress(el('[data-actions]'))).toBe(false);
   });
   it('does not press over selected text', () => {
-    expect(startsGesture(el(), 'press', 'some words')).toBe(false);
-    expect(startsGesture(el(), 'swipe', 'some words')).toBe(true);
+    expect(startsPress(el(), 'some words')).toBe(false);
   });
 });
 
@@ -32,5 +28,17 @@ describe('contextOpensMenu', () => {
   it('opens from the line on a phone, and from anywhere on a desktop', () => {
     expect(contextOpensMenu(el(), true)).toBe(true);
     expect(contextOpensMenu(el('[data-actions]'), false)).toBe(true);
+  });
+});
+
+describe('movedBeyondSlop', () => {
+  it('is a tap while the pointer stays within the slop', () => {
+    expect(movedBeyondSlop({ x: 5, y: 5 }, { x: 5, y: 5 })).toBe(false);
+    expect(movedBeyondSlop({ x: 5, y: 5 }, { x: 12, y: 5 })).toBe(false);
+  });
+
+  it('is a drag once it moves past the slop in any direction', () => {
+    expect(movedBeyondSlop({ x: 0, y: 0 }, { x: 40, y: 2 })).toBe(true);
+    expect(movedBeyondSlop({ x: 0, y: 0 }, { x: -3, y: 30 })).toBe(true);
   });
 });

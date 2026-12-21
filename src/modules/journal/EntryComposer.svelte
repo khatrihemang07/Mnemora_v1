@@ -184,6 +184,8 @@
 
   export const focus = () => editor?.focus();
   export const blur = () => editor?.blur();
+  /** Whether the caret is on the box's first line, where ↑ leaves for the feed. */
+  export const caretOnFirstLine = () => editor?.caretOnFirstLine() ?? false;
   /** Whether anything but blanks is written, or a file is waiting. */
   export const hasContent = () => text.trim() !== '' || pending.hasFiles;
 
@@ -295,6 +297,7 @@
     {spellcheck}
     {slashValues}
     maxHeight="12rem"
+    edgeCover={{}}
     bare
     class="min-h-8 flex-1 px-1 py-1"
   />

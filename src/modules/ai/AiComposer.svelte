@@ -41,6 +41,8 @@
     onstop: () => void;
     /** Escape while a Run answers and the box is empty: takes the waiting notes back and returns their text. */
     onrecall: () => Promise<string>;
+    /** Escape with nothing to recall: leaves the box for the thread; what is typed stays. */
+    onleave?: () => void;
     /** Runs a Saved question (one tap). */
     onrunsaved: (text: string) => void;
     /** Opens the AI Settings where Saved questions are kept. */
@@ -67,6 +69,7 @@
     onsend,
     onstop,
     onrecall,
+    onleave,
     onrunsaved,
     onmanage,
     editing,
@@ -141,6 +144,11 @@
     if (event.key === 'Escape' && busy && draft.trim() === '' && !event.isComposing) {
       event.preventDefault();
       void recall();
+      return;
+    }
+    if (event.key === 'Escape' && !event.isComposing) {
+      event.preventDefault();
+      onleave?.();
       return;
     }
     if (event.key !== 'Enter' || event.shiftKey || event.isComposing || viewport.isPhone) return;

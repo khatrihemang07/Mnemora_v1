@@ -1,11 +1,10 @@
+import { CLICK_GUARD_MS } from '../../lib/click-guard';
 import { lightTick } from '../../lib/haptic';
 import { LongPress } from '../../lib/long-press';
 import { lockAxis } from '../../lib/swipe';
 
 /** Controls inside a row that keep their own taps: a touch that starts on one is not a gesture. */
 const OWN_TAPS = 'button:not([role="checkbox"]), a, input, textarea, [data-no-drag]';
-/** The click a finished gesture would leave behind is swallowed for this long. */
-const CLICK_GUARD_MS = 350;
 
 export interface RowTouchOptions {
   /** The finger has rested long enough: pick the row up. `ontap` runs if it is lifted unmoved. */
@@ -15,7 +14,7 @@ export interface RowTouchOptions {
 /**
  * What a finger does on a Task row on a phone: hold it (the row lifts, then a menu on release or
  * a drag on move). Any move before the hold fires cancels it: a vertical one is the page scrolling,
- * a sideways one belongs to the Module pager, which reads the pointer events as they bubble up (the row
+ * a sideways one belongs to the page's swipe (Todo's views, else the Module pager), which read the pointer events as they bubble up (the row
  * neither consumes nor captures it). `lifted` is true from the moment the hold fires until the
  * finger leaves. Only touch and pen are handled.
  */

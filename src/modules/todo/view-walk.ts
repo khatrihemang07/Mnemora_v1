@@ -1,5 +1,11 @@
-import { settleIndex } from '../../lib/segment-bar';
-import { PHONE_SEGMENTS, SMART_VIEWS, type SmartViewId, smartView, type TodoView } from './views';
+import {
+  activeSegment,
+  PHONE_SEGMENTS,
+  SMART_VIEWS,
+  type SmartViewId,
+  smartView,
+  type TodoView,
+} from './views';
 
 /** Where the phone's lit pill can rest: a pinned view, or ☰ (All, Done and the Lists). */
 export type PhoneStop = SmartViewId | 'more';
@@ -21,24 +27,19 @@ export function phoneNeighbour(active: PhoneStop, dir: -1 | 1): PhoneTarget {
   return next === 'more' ? 'lists' : next;
 }
 
+/** What a phone swipe on Todo's views goes to: a page that slides in, the Lists sheet, or nothing (the Module pager keeps the drag). */
+export type PhoneSwipe = { kind: 'view'; view: TodoView } | { kind: 'lists' } | null;
+
 /**
- * What a released swipe on the phone View bar does. The pill sat at `from` and was dragged `dx`
- * (right is positive); `centers` are the stops' centre x (Inbox, Today, Upcoming, ☰) and `stepPx`
- * one segment's width. It lands on the stop nearest to the pill; a drag that stays nearest to where
- * it began still moves one on a flick or a third of a segment (the Module pager's rule).
+ * Where a sideways drag on a phone's Todo goes: `1` is a finger moving left (the next view, as the
+ * Module pager's next Module), `-1` right. Inbox, Today, Upcoming, then the Lists sheet; from All,
+ * Done or a List (☰) back to Upcoming. Before Inbox and after ☰ there is nothing: the drag carries on
+ * as a Module swipe.
  */
-export function phoneSettle(a: {
-  from: PhoneStop;
-  dx: number;
-  velocity: number;
-  centers: readonly number[];
-  stepPx: number;
-}): PhoneTarget {
-  const start = PHONE_STOPS.indexOf(a.from);
-  const landed = settleIndex({ ...a, from: start });
-  if (landed === start) return null;
-  const stop = PHONE_STOPS[landed] as PhoneStop;
-  return stop === 'more' ? 'lists' : stop;
+export function phoneSwipe(view: TodoView, step: -1 | 1): PhoneSwipe {
+  const to = phoneNeighbour(activeSegment(view), step);
+  if (to === null) return null;
+  return to === 'lists' ? { kind: 'lists' } : { kind: 'view', view: smartView(to) };
 }
 
 /**

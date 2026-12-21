@@ -7,6 +7,7 @@ import {
   quickDays,
   weekdayOf,
   weekStartOf,
+  withoutPicked,
 } from './when-grid';
 
 // 21 October 2026 is a Wednesday.
@@ -136,5 +137,28 @@ describe('dates', () => {
   it('writes a day with the year only when it is not this year', () => {
     expect(dayText('2026-10-23', TODAY)).toBe('Fri 23 Oct');
     expect(dayText('2027-01-05', TODAY)).toBe('Tue 5 Jan 2027');
+  });
+});
+
+describe('withoutPicked', () => {
+  it('leaves out the quick day that is the current pick', () => {
+    const days = quickDays(TODAY, 'mon');
+    expect(withoutPicked(days, '2026-10-22').map((d) => d.key)).toEqual([
+      'today',
+      'weekend',
+      'next_week',
+    ]);
+  });
+
+  it('keeps all of them when the pick is none or not a quick day', () => {
+    const days = quickDays(TODAY, 'mon');
+    expect(withoutPicked(days, null)).toEqual(days);
+    expect(withoutPicked(days, '2026-11-30')).toEqual(days);
+  });
+
+  it('drops every quick day that lands on the pick', () => {
+    // On a Saturday Weekend is Today.
+    const days = quickDays('2026-10-24', 'mon');
+    expect(withoutPicked(days, '2026-10-24').map((d) => d.key)).toEqual(['tomorrow', 'next_week']);
   });
 });

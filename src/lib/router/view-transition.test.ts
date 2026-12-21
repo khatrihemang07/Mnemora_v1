@@ -52,6 +52,17 @@ describe('route changes inside a View Transition', () => {
     expect(errors).not.toHaveBeenCalled();
   });
 
+  it('a transition the browser timed out still completes the route change, without an error', async () => {
+    const { started } = fakeDocument();
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const first = withViewTransition(async () => 'slow page');
+    started(0).reject(
+      new DOMException('Transition was aborted because of timeout in DOM update', 'TimeoutError'),
+    );
+    await expect(first).resolves.toBe('slow page');
+    expect(errors).not.toHaveBeenCalled();
+  });
+
   it('a real error from the route change still reaches the caller', async () => {
     const { started } = fakeDocument();
     const failed = withViewTransition(async () => 'unused');

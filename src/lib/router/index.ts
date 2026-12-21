@@ -11,6 +11,7 @@ export type {
   ModuleAction,
   ModuleBadge,
   ModuleContext,
+  ModuleKey,
   ModuleManifest,
   OverlayProps,
   PhoneTabActions,

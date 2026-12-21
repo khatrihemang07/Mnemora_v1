@@ -21,13 +21,6 @@ const GO_KEYS: Record<string, GoTarget> = {
 /** A chord ends when the second key is slower than this. */
 export const CHORD_MS = 1500;
 
-/**
- * Whether the bare T (go to Today, ADR 0011) may fire. On Todo with a Task row ringed, T is the row
- * key that sets the Task due today. The shell's key listener runs before the page's, so the bare
- * key yields here rather than relying on `defaultPrevented`.
- */
-export const bareTodayFires = (onTodo: boolean, ringed: boolean): boolean => !(onTodo && ringed);
-
 export type KeyAction =
   /** ↑ ↓ moves the focus ring to the previous or next Task. */
   | { type: 'ring'; dir: 'up' | 'down' }
@@ -40,10 +33,17 @@ export type KeyAction =
   | { type: 'open' }
   | { type: 'quick-edit' }
   | { type: 'when' }
-  | { type: 'today' }
+  /** T: the Task's smart day (Today, or Tomorrow when it is due today). */
+  | { type: 'day' }
+  /** C: opens the Task sheet with the cursor in the Comment box. */
+  | { type: 'comment' }
   | { type: 'move-list' }
   | { type: 'priority'; value: number }
   | { type: 'reorder'; dir: -1 | 1 }
+  /** → ←: unfold or fold the Task's Sub-tasks, or step the ring into or out of them. */
+  | { type: 'tree'; dir: 'right' | 'left' }
+  /** ⌘] makes it the last Sub-task of the Task above; ⌘[ moves a Sub-task up a level. */
+  | { type: 'indent'; dir: 'in' | 'out' }
   | { type: 'delete' }
   /** In the sheet: ⌘↑ ⌘↓ show the previous or next Task. */
   | { type: 'sheet-step'; dir: -1 | 1 }
@@ -77,6 +77,8 @@ export interface KeyScene {
   target: 'ring' | 'none';
   /** That Task is open (not done and not Won't do). */
   taskOpen: boolean;
+  /** That Task is shown as a Sub-task (under its parent), the only kind ⌘[ outdents. */
+  subtask: boolean;
   /** The key went to a button or link, which presses itself on Space and Enter. */
   onControl: boolean;
 }
@@ -123,6 +125,17 @@ export function reduceKey(
       if (e.key === 'Enter') return act({ type: 'sheet-close' });
       return none();
     }
+    // ⌘] and ⌘[: indent and outdent the Task with the ring. ⌘[ is Back unless the Task is a Sub-task.
+    if (
+      (e.key === ']' || (e.key === '[' && scene.subtask)) &&
+      !e.repeat &&
+      !scene.typing &&
+      !scene.overlay &&
+      scene.target === 'ring' &&
+      scene.taskOpen
+    ) {
+      return act({ type: 'indent', dir: e.key === ']' ? 'in' : 'out' });
+    }
     // ⌘F works even from inside a field: it focuses the search field.
     if (key === 'f' && !scene.overlay) return act({ type: 'search' });
     return none();
@@ -156,6 +169,11 @@ export function reduceKey(
     return e.shiftKey ? none() : act({ type: 'ring', dir: e.key === 'ArrowUp' ? 'up' : 'down' });
   }
 
+  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+    if (e.shiftKey || e.altKey) return none();
+    return taskKey(scene, { type: 'tree', dir: e.key === 'ArrowRight' ? 'right' : 'left' });
+  }
+
   if (e.key === ' ' && e.shiftKey) return taskKey(scene, { type: 'wont' }, true);
   if (e.shiftKey) return none();
 
@@ -175,7 +193,9 @@ export function reduceKey(
     case 'd':
       return taskKey(scene, { type: 'when' }, true);
     case 't':
-      return taskKey(scene, { type: 'today' }, true);
+      return taskKey(scene, { type: 'day' }, true);
+    case 'c':
+      return taskKey(scene, { type: 'comment' });
     case 'm':
       return taskKey(scene, { type: 'move-list' });
     default:
@@ -215,4 +235,36 @@ export function ringAfterRemoval(ids: string[], id: string): string | null {
   const at = ids.indexOf(id);
   if (at < 0) return null;
   return ids[at + 1] ?? ids[at - 1] ?? null;
+}
+
+/** What → or ← does to the Task `id` among the visible rows (top to bottom), or none. */
+export type TreeStep =
+  | { type: 'fold'; id: string; collapsed: boolean }
+  | { type: 'ring'; id: string };
+
+/**
+ * → and ← like a file tree: → unfolds a folded parent, else steps to its first Sub-task; ← folds an
+ * open parent, else steps to its own parent.
+ */
+export function treeStep(
+  rows: readonly { id: string; depth: number; child_total: number; collapsed: boolean }[],
+  id: string,
+  dir: 'right' | 'left',
+): TreeStep | null {
+  const at = rows.findIndex((r) => r.id === id);
+  const me = rows[at];
+  if (!me) return null;
+  const parent = me.child_total > 0;
+  if (dir === 'right') {
+    if (!parent) return null;
+    if (me.collapsed) return { type: 'fold', id, collapsed: false };
+    const next = rows[at + 1];
+    return next && next.depth > me.depth ? { type: 'ring', id: next.id } : null;
+  }
+  if (parent && !me.collapsed) return { type: 'fold', id, collapsed: true };
+  for (let k = at - 1; k >= 0 && me.depth > 0; k--) {
+    const row = rows[k];
+    if (row && row.depth < me.depth) return { type: 'ring', id: row.id };
+  }
+  return null;
 }

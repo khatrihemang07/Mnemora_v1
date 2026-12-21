@@ -27,7 +27,7 @@
   const spellcheck = useSpellcheck();
 </script>
 
-<Menu bind:open={editing.menuOpen} anchor={editing.menu?.anchor ?? null} items={editing.items} label="List actions" beside={menuBeside ? (editing.menu?.beside ?? null) : null} side={menuBeside ? 'right' : 'bottom'} edge={16} />
+<Menu bind:open={editing.menuOpen} anchor={editing.menu?.anchor ?? null} items={editing.items} label="List actions" returnFocus={editing.menu?.beside ?? null} beside={menuBeside ? (editing.menu?.beside ?? null) : null} side={menuBeside ? 'right' : 'bottom'} edge={16} />
 <EmojiPicker
   spellcheck={spellcheck.on}
   bind:open={editing.emojiOpen}

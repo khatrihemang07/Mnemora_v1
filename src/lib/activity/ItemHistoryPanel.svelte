@@ -19,6 +19,7 @@
   import { notifyError } from '../ui/toast';
   import IconButton from '../ui/IconButton.svelte';
   import Sheet from '../ui/Sheet.svelte';
+  import { keyboardWasLastInput, trackPointerType } from '../ui/tooltip-gate';
   import { viewport } from '../viewport.svelte';
   import ItemHistory from './ItemHistory.svelte';
   import { moduleIcon } from './kind-icons';
@@ -79,13 +80,29 @@
   });
   const asSheet = $derived(panelAsSheet(hostWidth, viewport.isPhone));
 
+  // Picked by a key (Enter on a row): focus moves into the panel, and Esc hands it back to the row.
+  trackPointerType();
+  let panel = $state<HTMLElement | null>(null);
+  let opener: HTMLElement | null = null;
+  $effect(() => {
+    if (!panel || viewport.isPhone || !keyboardWasLastInput()) return;
+    const from = document.activeElement;
+    opener = from instanceof HTMLElement && from !== document.body ? from : null;
+    (panel.querySelector<HTMLElement>('button, a[href]') ?? panel).focus({ preventScroll: true });
+    return () => {
+      opener = null;
+    };
+  });
+
   // Escape closes the side panel, as it closes the phone's Sheet: unless something is being typed,
   // a dialog or menu is open, or another handler (a drag, a popover) already took the key (ADR 0011).
   function onkeydown(e: KeyboardEvent) {
     if (asSheet) return;
     if (bareKeyFires(e, 'Escape', { target: e.target, overlayOpen: overlayOpenIn(document) })) {
       e.preventDefault();
+      const back = opener;
       onclose();
+      if (back?.isConnected && panel?.contains(document.activeElement)) back.focus({ preventScroll: true });
     }
   }
 </script>
@@ -101,6 +118,8 @@
   <aside
     class="flex h-full w-80 shrink-0 flex-col overflow-y-auto border-l border-line bg-surface px-4 py-3"
     aria-label="History"
+    tabindex="-1"
+    bind:this={panel}
     data-history-panel
   >
     {@render body()}

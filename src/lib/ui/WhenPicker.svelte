@@ -32,7 +32,7 @@
   import IconButton from './IconButton.svelte';
   import Popover from './Popover.svelte';
   import { type ParsedWhen, simpleWhenParser, type WhenParser } from './when-parse';
-  import { buildGrid, dayText, pageForDate, quickDays } from './when-grid';
+  import { buildGrid, dayText, pageForDate, quickDays, withoutPicked } from './when-grid';
   import { formatHm, timeSuggestions } from './when-time';
   import { datesBetween, type RepeatRule, repeatLabel } from './when-repeat';
   import WhenRepeatPanel from './WhenRepeatPanel.svelte';
@@ -272,8 +272,13 @@
     return true;
   }
 
-  const QUICK_ICONS = [CalendarCheck, Sun, Sofa, CalendarArrowUp];
-  const QUICK_TONES = ['text-success', 'text-warning', 'text-accent', 'text-hue-ai'];
+  // By key, so the icons stay put when the picked day leaves the list.
+  const QUICK_LOOK = {
+    today: { icon: CalendarCheck, tone: 'text-success' },
+    tomorrow: { icon: Sun, tone: 'text-warning' },
+    weekend: { icon: Sofa, tone: 'text-accent' },
+    next_week: { icon: CalendarArrowUp, tone: 'text-hue-ai' },
+  };
   const dotLabel = (n: number) => `${n} ${n === 1 ? 'Task' : 'Tasks'}`;
 </script>
 
@@ -308,8 +313,8 @@
     <div class="relative grid grid-cols-[104px_1fr] desktop:grid-cols-[148px_1fr]">
       <!-- Hidden (not removed) while a panel floats over them: their edges must not peek out beside it. -->
       <div class="flex flex-col border-r border-line p-1 {panel ? 'invisible' : ''}">
-        {#each quick as q, i (q.key)}
-          {@const Icon = QUICK_ICONS[i] ?? CalendarCheck}
+        {#each withoutPicked(quick, value.date) as q (q.key)}
+          {@const Icon = QUICK_LOOK[q.key].icon}
           <button
             type="button"
             onclick={() => pickDay(q.date)}
@@ -317,7 +322,7 @@
             class="grid cursor-pointer grid-cols-[18px_1fr_auto] items-center gap-1.75 rounded-sm px-1.75 py-1.25 text-left text-xs font-medium transition-colors duration-(--dur) ease-out hover:bg-hover phone:py-2
               {value.date === q.date ? 'bg-active' : ''}"
           >
-            <Icon class="size-3.5 {QUICK_TONES[i]}" />
+            <Icon class="size-3.5 {QUICK_LOOK[q.key].tone}" />
             <span class="whitespace-nowrap">{q.label}</span>
             <small class="text-2xs font-normal text-faint phone:hidden">{q.hint}</small>
           </button>

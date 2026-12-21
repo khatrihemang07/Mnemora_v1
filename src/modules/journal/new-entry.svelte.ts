@@ -22,7 +22,7 @@ class NewEntrySheet {
 
 export const newEntry = new NewEntrySheet();
 
-/** J: the Journal; when it is already showing, its composer, focused without moving the feed (so J J from elsewhere is "write"). */
+/** ⌥J: the Journal; when it is already showing, its composer, focused without moving the feed (so ⌥J twice from elsewhere is "write"). */
 export function openJournal(ctx: ModuleContext): void {
   if (ctx.isActive('/journal')) requestFocusComposer();
   else ctx.navigate('/journal');

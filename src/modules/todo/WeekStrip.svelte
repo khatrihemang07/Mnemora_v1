@@ -14,6 +14,7 @@
   import ChevronDown from '~icons/lucide/chevron-down';
   import ChevronLeft from '~icons/lucide/chevron-left';
   import ChevronRight from '~icons/lucide/chevron-right';
+  import { CLICK_GUARD_MS } from '../../lib/click-guard';
   import { cssTimeMs } from '../../lib/css-time';
   import { closeOnBack } from '../../lib/router';
   import { createPagerGesture, type PagerGesture } from '../../lib/swipe';
@@ -41,8 +42,6 @@
 
   /** A release settles over this many `--dur`, as the Module pager does. */
   const SETTLE_DURS = 2;
-  /** A click this soon after a week swipe is its tail and must not pick a day. */
-  const CLICK_GUARD_MS = 350;
 
   /** Weeks after this one. */
   let offset = $state(0);

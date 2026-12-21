@@ -7,14 +7,16 @@
   header is drawn as an overlay instead: rows where `isSticky` holds get `pinned` rendered at the
   top while they are being read, pushed up by the next one. When rows are added or removed above
   the ones being read, the scroll position follows the rows, so the view stays put. `scrollToIndex`,
-  `scrollToOffset`, `offsetOf`, `indexAt` and `totalSize` let a parent jump to, and measure, rows.
+  `scrollToOffset`, `reveal`, `offsetOf`, `indexAt` and `totalSize` let a parent jump to, and measure, rows.
 -->
 <script lang="ts" generics="T">
+  import { rowIndexAt } from './row-at';
   import { createVirtualizer, type SvelteVirtualizer, type VirtualItem } from '@tanstack/svelte-virtual';
   import { get } from 'svelte/store';
   import type { Snippet } from 'svelte';
   import { untrack } from 'svelte';
   import { pinnedRow } from './pinned-row';
+  import { nearestDelta } from './reveal';
   import { prefersReducedMotion } from './reduced-motion';
   import { type ScrollAnchor, anchoredScrollTop } from './scroll-anchor';
 
@@ -227,6 +229,22 @@
   }
 
   /**
+   * Scrolls just far enough to show row `index` in full, below the pinned heading (nothing when it
+   * is in view). Where the row is not drawn yet this brings it into the drawn range; call again once
+   * it is measured to be exact.
+   */
+  export function reveal(index: number) {
+    const m = instance?.measurementsCache[index];
+    if (!m || !scroller) return;
+    const top = scroller.scrollTop;
+    const delta = nearestDelta(
+      { top: m.start, bottom: m.start + m.size },
+      { top: top + pinnedHeight, bottom: top + scroller.clientHeight },
+    );
+    if (delta !== 0) scroller.scrollTop = top + delta;
+  }
+
+  /**
    * Where row `index` starts, in px from the top of the list. Its true start, not clamped to the
    * furthest the list can scroll (a short last row still reports where it is); scrolling there
    * clamps by itself.
@@ -240,10 +258,14 @@
     return total;
   }
 
+  /** The view as it is now (not as of the last scroll event): its scroll offset and height in px. */
+  export function viewport(): { top: number; height: number } {
+    return { top: scroller?.scrollTop ?? 0, height: scroller?.clientHeight ?? 0 };
+  }
+
   /** The row at `offset` px from the top of the list (the nearest rendered one when between). */
   export function indexAt(offset: number): number {
-    const row = rows.find((r) => r.start <= offset && offset < r.start + r.size) ?? rows[0];
-    return row?.index ?? 0;
+    return rowIndexAt(rows, offset);
   }
 </script>
 

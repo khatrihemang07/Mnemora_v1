@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { buildRoutes } from '../../lib/router/routes';
 import { syncManifest } from './manifest';
-import { pathForTab, SYNC_TABS, tabForPath, tabsWithCounts } from './tabs';
+import { neighbourTab, pathForTab, SYNC_TABS, tabForPath, tabsWithCounts } from './tabs';
 
 vi.mock('../../lib/router/url-param', () => ({
   urlParam: { get: () => null, set: () => {}, delete: () => {} },
@@ -48,5 +48,15 @@ describe('tab routing', () => {
     expect(Object.keys(routes).sort()).toEqual(
       [...SYNC_TABS.map((t) => t.path), '/sync/conflicts/:id'].sort(),
     );
+  });
+});
+
+describe('neighbourTab', () => {
+  it('walks Devices, Conflicts, Sync log and stops at both ends', () => {
+    expect(neighbourTab('devices', 1)).toBe('conflicts');
+    expect(neighbourTab('conflicts', 1)).toBe('log');
+    expect(neighbourTab('log', 1)).toBeNull();
+    expect(neighbourTab('devices', -1)).toBeNull();
+    expect(neighbourTab('log', -1)).toBe('conflicts');
   });
 });

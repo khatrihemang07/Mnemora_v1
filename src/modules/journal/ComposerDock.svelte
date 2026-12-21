@@ -2,7 +2,7 @@
   ComposerDock: the writing box docked at the bottom of the Journal, as wide as the text column.
   It is EntryComposer (which holds the writing, saving, finishing and discarding rules) wired to the
   Journal: the date chip is the nav's `composerDate`, a finished Entry slides into its Page (it is
-  hidden from the feed until then), ↑ in an empty box hands the keyboard focus to the newest Entry,
+  hidden from the feed until then), ↑ in an empty box hands the keyboard focus to the newest Entry (so does Esc, which keeps the text),
   and leaving with text that failed to save asks first. On a phone, Back finishes what you are writing instead of leaving the Journal.
 -->
 <script lang="ts">
@@ -56,10 +56,20 @@
     return interceptBack(() => void composer?.finish());
   });
 
-  /** ↑ in an empty box (capture phase, before the editor treats it as a caret move) leaves for the feed. */
+  /** Esc: the draft stays (it is saved as the box loses focus) and the newest Entry on the Page in view takes the focus. */
+  async function leaveToFeed() {
+    if (!(await focus.fromView())) composer?.blur();
+  }
+
+  /**
+   * ↑ with the caret on the box's first line (capture phase, before the editor treats it as a caret
+   * move) leaves for the newest Entry; what is written stays. An open slash menu keeps its ↑.
+   */
   function onkeydowncapture(e: KeyboardEvent) {
-    if (e.key !== 'ArrowUp' || text !== '' || e.isComposing) return;
+    if (e.key !== 'ArrowUp' || e.isComposing) return;
     if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+    if (document.activeElement?.hasAttribute('aria-activedescendant')) return;
+    if (text !== '' && !composer?.caretOnFirstLine()) return;
     e.preventDefault();
     e.stopPropagation();
     void focus.fromComposer();
@@ -80,6 +90,7 @@
       spellcheck={editing.spellcheck}
       slashValues={editing.slashValues}
       {onkeydowncapture}
+      onescape={() => void leaveToFeed()}
       oncreate={(id) => (nav.composingId = id)}
       oninput={() => (editing.arrived = null)}
       onfocuschange={(f, ed) => {

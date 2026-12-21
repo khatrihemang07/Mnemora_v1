@@ -14,6 +14,7 @@
   import { openExternal } from '../open-external';
   import { viewport } from '../viewport.svelte';
   import { formatDate } from '../time/format';
+  import type { EdgeCover } from './markdown/scroll-margins';
   import type { EditorController, SlashState } from './markdown/editor-core';
   import type { EditorCommand } from './markdown/shortcuts';
   import type { SlashValues } from './markdown/slash';
@@ -42,6 +43,11 @@
      * into view there would pan the page, pushing the header under the status bar.
      */
     ownScrollBox?: boolean;
+    /**
+     * Chrome covering the edges of the scroller the editor sits in (a fade, a docked bar), in px. Set,
+     * the caret keeps about three lines of room clear of the edges and of this cover.
+     */
+    edgeCover?: EdgeCover;
     class?: string;
   }
   let {
@@ -58,6 +64,7 @@
     slashValues = defaultSlashValues,
     maxHeight,
     ownScrollBox = false,
+    edgeCover,
     class: cls = '',
   }: Props = $props();
 
@@ -85,6 +92,16 @@
   /** Takes focus away (the Journal composer's Esc). */
   export function blur() {
     ctrl?.blur();
+  }
+
+  /** Whether the caret is on the last line (false until the editor has loaded). */
+  export function caretOnLastLine(): boolean {
+    return ctrl?.caretOnLastLine() ?? false;
+  }
+
+  /** Whether the caret is on the first line as drawn (false until the editor has loaded). */
+  export function caretOnFirstLine(): boolean {
+    return ctrl?.caretOnFirstLine() ?? false;
   }
 
   /** Runs a formatting command, as the phone KeyboardBar does. */
@@ -128,6 +145,7 @@
         },
         slashValues: () => slashValues(),
         onopenlink: (href) => void openExternal(href),
+        edgeCover: edgeCover ? () => edgeCover ?? {} : undefined,
       });
       ctrl = made;
       if (wantsFocus) made.focus();
@@ -149,7 +167,8 @@
     // Re-runs as the keyboard's inset settles.
     if (!keyboard.open || !hasFocus || keyboard.inset < 0) return;
     const frame = requestAnimationFrame(() => {
-      if (ownScrollBox) ctrl?.revealCaret();
+      // CodeMirror ignores CSS scroll margins, so a caret that needs room is revealed by the editor.
+      if (ownScrollBox || edgeCover) ctrl?.revealCaret();
       else host?.scrollIntoView({ block: 'nearest' });
     });
     return () => cancelAnimationFrame(frame);

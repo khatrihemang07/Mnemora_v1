@@ -33,6 +33,7 @@ import {
   updateTask,
   wontDo,
 } from './queries';
+import { smartDay } from './smart-day';
 import { stepsPrompt } from './steps-prompt.svelte';
 import {
   cascadeMessage,
@@ -235,6 +236,10 @@ export async function setTaskWhen(
 /** The ☀ on a row: due today, keeping its time and its Repeat. */
 export const dateTaskToday = (task: Task): Promise<void> =>
   setTaskWhen(task, todoClock.today, task.due_time, taskRepeat(task));
+
+/** The row's quick-day button and T: Tomorrow for a Task due today, else Today; the time and Repeat stay. */
+export const dateTaskSmart = (task: Task): Promise<void> =>
+  setTaskWhen(task, smartDay(task.due_date, todoClock.today).date, task.due_time, taskRepeat(task));
 
 /**
  * "Skip to ‹date›": a repeating Task moves to its next date and records no occurrence. Undo moves

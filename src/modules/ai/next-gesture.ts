@@ -8,23 +8,16 @@ export const ACTIONS_SELECTOR = '[data-actions]';
 type Closest = { closest?: (selector: string) => unknown } | null;
 
 /**
- * Whether a touch that lands on `target` may begin a gesture of the row: a `swipe` (dismiss) or a
- * `press` (the long-press menu). Neither may start inside text a person types or selects (the
- * Reply box, a field, selected text), and a press leaves the action buttons to their own tap.
+ * Whether a touch that lands on `target` may begin the row's long-press menu. It may not start
+ * inside text a person types or selects (the Reply box, a field, selected text) or on an action
+ * button, which keeps its own tap.
  */
-export function startsGesture(
-  target: EventTarget | null,
-  kind: 'swipe' | 'press',
-  selectedText = '',
-): boolean {
+export function startsPress(target: EventTarget | null, selectedText = ''): boolean {
   const el = target as Closest;
   if (!el || typeof el.closest !== 'function') return true;
   if (el.closest(`${EDITABLE_SELECTOR}, ${COMPOSE_SELECTOR}`)) return false;
-  if (kind === 'press') {
-    if (selectedText.trim() !== '') return false;
-    if (el.closest(ACTIONS_SELECTOR)) return false;
-  }
-  return true;
+  if (selectedText.trim() !== '') return false;
+  return !el.closest(ACTIONS_SELECTOR);
 }
 
 /**
@@ -36,4 +29,16 @@ export function contextOpensMenu(target: EventTarget | null, phone: boolean): bo
   const el = target as Closest;
   if (!phone || !el || typeof el.closest !== 'function') return true;
   return !el.closest(ACTIONS_SELECTOR);
+}
+
+/** A press that moves further than this many px before it lifts was a drag, not a tap. */
+export const TAP_SLOP_PX = 10;
+
+/** Whether a pointer that went down at `from` and came up at `to` dragged (so its click is not a tap). Pure. */
+export function movedBeyondSlop(
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+  slop = TAP_SLOP_PX,
+): boolean {
+  return Math.hypot(to.x - from.x, to.y - from.y) > slop;
 }

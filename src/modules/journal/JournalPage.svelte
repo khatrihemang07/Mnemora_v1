@@ -37,6 +37,7 @@
   import NotebookPen from '~icons/lucide/notebook-pen';
   import Search from '~icons/lucide/search';
   import { events, type Hit } from '../../lib/ipc/bindings';
+  import { enteringList } from '../../lib/enter-list';
   import { hasMod, shortcutLabel } from '../../lib/platform';
   import { readCore } from '../../lib/settings/core';
   import { interceptBack, usePageSlot } from '../../lib/router';
@@ -131,6 +132,8 @@
   focus.reveal = revealEntry;
   focus.loadOlder = loadOlderNow;
   focus.toToday = goToToday;
+  focus.pageInView = dateInView;
+  focus.toComposer = () => nav.focusComposer?.();
   provideFocus(focus);
   const search = new JournalSearch();
   let searchView = $state<ReturnType<typeof SearchView> | null>(null);
@@ -326,7 +329,23 @@
     landsFirst = true; // a window re-opened by `goToToday` always lands
     void settle()
       .then(() => (land ? landOnToday() : undefined))
-      .then(() => (landed = true));
+      .then(() => {
+        landed = true;
+        syncView();
+      });
+  });
+
+  /** Reads the view as it is now into `scrolled`: a feed that fits makes no scroll event to do it. */
+  function syncView() {
+    if (!list) return;
+    const { top, height } = list.viewport();
+    if (top !== scrolled.top || height !== scrolled.height) onviewport(top, height);
+  }
+  // Rows arriving or resizing move Today without a scroll event: the pills read the live view.
+  $effect(() => {
+    void feed;
+    void feedEnd;
+    if (landed) untrack(() => void settle().then(syncView));
   });
 
   /**
@@ -567,6 +586,7 @@
     list.scrollToIndex(index);
     if (!entryId) {
       nav.flashPageFor(date);
+      landFocus(date === today ? undefined : feedEntries(loaded).find((e) => e.date === date)?.id);
       return;
     }
     // The Entry's row renders once the jump lands; bring it to mid-screen, clear of the pinned header.
@@ -579,6 +599,26 @@
       }
     }
     nav.flashEntryFor(entryId);
+    landFocus(entryId);
+  }
+
+  /**
+   * After a jump the keyboard is where the view is: on the Entry landed on (a search result, a
+   * link), else the Page's first Entry, else (Today, or a Page with none) the composer. The ring only shows for a keyboard user
+   * (`:focus-visible`), and a phone has no focus to place.
+   */
+  async function landFocus(entryId: string | undefined) {
+    if (viewport.isPhone) return;
+    if (entryId === undefined) return focusComposerSoon();
+    focus.send({ type: 'focus', id: entryId });
+    (await rowOf(entryId))?.focus({ preventScroll: true });
+  }
+
+  /** The Page at the bottom edge of the view (nearest the composer), for the keys that land on its newest Entry. */
+  function dateInView(): string | null {
+    if (!list) return null;
+    const { top, height } = list.viewport(); // live: `scrolled` is only as fresh as the last scroll event
+    return pageAt(feed, list.indexAt(top + Math.max(0, height - 1)));
   }
 
   function openCalendar() {
@@ -588,6 +628,12 @@
   }
 
   function onkeydown(e: KeyboardEvent) {
+    // ↑ or ↓ with nothing focused (after ⌥J, say) lands on the newest Entry on the Page in view.
+    if (slot.active && !search.active && enteringList(e)) {
+      e.preventDefault();
+      void focus.fromView();
+      return;
+    }
     if (!hasMod(e) || e.shiftKey) return;
     if (e.code === 'KeyG' || e.key === 'g') {
       e.preventDefault();

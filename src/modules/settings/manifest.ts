@@ -12,7 +12,17 @@ export const settingsManifest: ModuleManifest = {
   routes: [{ path: '/settings', component: () => import('./SettingsPage.svelte') }],
   nav: { order: 100, placement: 'bottom' },
   required: true,
-  // ? opens Settings on Keyboard shortcuts (desktop only; the section is skipped on a phone).
+  // ⌘, (Ctrl+, off a Mac) opens Settings from anywhere. ? opens Settings on Keyboard shortcuts
+  // (desktop only; the section is skipped on a phone).
+  moduleKeys: [
+    {
+      key: ',',
+      mod: 'primary',
+      navId: 'settings',
+      goto: 'Settings',
+      run: (ctx) => ctx.navigate('/settings'),
+    },
+  ],
   bareKeys: [
     {
       key: '?',

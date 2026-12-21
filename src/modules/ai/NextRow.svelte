@@ -1,8 +1,7 @@
 <!--
   NextRow: one item of Next, as Home's Next card and the Reflection view show it. The line is a
   button that opens its Entry or Task (plain text when it is about neither). Where it can be
-  dismissed, a phone swipes the row sideways (a screen reader on a phone still reaches the button);
-  the row opts out of the Module pager so its swipe is its own.
+  dismissed, × does it (and the menu); a sideways swipe is left to the Module pager.
   With a `context` (which Reflection or So far it is in) an unhandled row can be acted on, and every
   action is visible, never behind hover: one wrapping line under the item with its Proposal chip
   first (a small accent button), then quiet muted icon-and-word buttons (Reply, the kind's own,
@@ -14,6 +13,7 @@
 -->
 <script lang="ts">
   import { tick } from 'svelte';
+  import { CLICK_GUARD_MS } from '../../lib/click-guard';
   import CalendarClock from '~icons/lucide/calendar-clock';
   import Check from '~icons/lucide/check';
   import CircleSlash from '~icons/lucide/circle-slash';
@@ -21,7 +21,7 @@
   import type { NextItem } from '../../lib/ipc/bindings';
   import { LongPress } from '../../lib/long-press';
   import { claimGesture } from '../../lib/pager-guard';
-  import { lockAxis } from '../../lib/swipe';
+  import { rowStops } from '../../lib/row-stops';
   import IconButton from '../../lib/ui/IconButton.svelte';
   import ListRow from '../../lib/ui/ListRow.svelte';
   import type { MenuAnchor, MenuItem } from '../../lib/ui/Menu.svelte';
@@ -42,10 +42,9 @@
   import NextActions from './NextActions.svelte';
   import NextCompose from './NextCompose.svelte';
   import { handledGlyph, handledLine, handledOpens, type NextContext, rowActions } from './next-handled';
-  import { contextOpensMenu, startsGesture } from './next-gesture';
+  import { contextOpensMenu, movedBeyondSlop, startsPress } from './next-gesture';
   import { handledOverlay } from './next-overlay.svelte';
   import NextReschedule from './NextReschedule.svelte';
-  import { dismissOnRelease, swipeOffset } from './swipe-dismiss';
 
   interface Props {
     item: NextItem;
@@ -181,65 +180,46 @@
     if (before !== null && before !== now) landFocus();
   });
 
-  /** The row's sideways offset while a finger drags it, and the finger's start. */
-  let offset = $state(0);
-  let dragging = $state(false);
-  let start: { x: number; y: number } | null = null;
-  let axis: 'x' | 'y' | null = null;
-  /** A swipe was made: the click that follows the lift is not a tap. */
-  let swiped = false;
-  let settleTimer: ReturnType<typeof setTimeout> | undefined;
-
   const touchLike = (e: PointerEvent) => e.pointerType === 'touch' || e.pointerType === 'pen';
 
-  /** Forgets that a swipe or long-press just ended, so no later tap is taken for its lift. */
-  function forgetGesture() {
-    clearTimeout(settleTimer);
-    swiped = false;
-    press.consume();
-  }
+  /** Forgets that a long-press just ended, so no later tap is taken for its lift. */
+  const forgetGesture = () => void press.consume();
 
-  /** The click that ends a gesture comes at once or not at all; whatever is left is dropped. */
+  /** The click that ends a long-press comes at once or not at all; whatever is left is dropped. */
+  let settleTimer: ReturnType<typeof setTimeout> | undefined;
   const settle = () => {
     clearTimeout(settleTimer);
-    settleTimer = setTimeout(forgetGesture, 400);
+    settleTimer = setTimeout(forgetGesture, CLICK_GUARD_MS);
   };
 
+  /** Where the pointer went down, and whether it has just lifted from a drag (its click is then not a tap). */
+  let downAt: { x: number; y: number } | null = null;
+  let dragEnded = false;
+  let dragTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function lifted(e: PointerEvent) {
+    if (!downAt || !movedBeyondSlop(downAt, { x: e.clientX, y: e.clientY })) return;
+    dragEnded = true;
+    clearTimeout(dragTimer);
+    dragTimer = setTimeout(() => (dragEnded = false), CLICK_GUARD_MS); // the click follows at once or not at all
+  }
+
   function down(e: PointerEvent) {
+    downAt = { x: e.clientX, y: e.clientY };
+    dragEnded = false;
     forgetGesture(); // every touch, whatever it lands on, starts clean
-    start = null;
-    axis = null;
     if (!touchLike(e)) return;
     const selected = window.getSelection()?.toString() ?? '';
-    if (dismiss && startsGesture(e.target, 'swipe')) start = { x: e.clientX, y: e.clientY };
-    if (showsActions && startsGesture(e.target, 'press', selected)) press.start(e.clientX, e.clientY);
+    if (showsActions && startsPress(e.target, selected)) press.start(e.clientX, e.clientY);
   }
 
   function move(e: PointerEvent) {
-    if (!touchLike(e)) return;
-    press.move(e.clientX, e.clientY);
-    if (!start) return;
-    const dx = e.clientX - start.x;
-    axis ??= lockAxis(dx, e.clientY - start.y);
-    if (axis !== 'x') return;
-    press.cancel(); // a swipe is not a hold
-    dragging = true;
-    swiped = true;
-    offset = swipeOffset(dx, row?.offsetWidth ?? 300);
-  }
-
-  function up() {
-    if (start && axis === 'x' && dismissOnRelease(offset)) dismiss?.();
-    cancel();
+    if (touchLike(e)) press.move(e.clientX, e.clientY);
   }
 
   function cancel() {
     press.cancel();
-    start = null;
-    axis = null;
-    dragging = false;
-    offset = 0;
-    if (swiped || press.fired) settle();
+    if (press.fired) settle();
   }
 </script>
 
@@ -256,24 +236,42 @@
 {/snippet}
 
 <ListRow padded={false} interactive={false} class="group overflow-x-clip">
+  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -- the row is the keyboard's stop for the item: ↵ opens it -->
   <div
     bind:this={row}
-    role="presentation"
+    role="group"
+    aria-label={item.line}
     data-next-key={item.key}
-    data-no-pager={dismiss ? '' : undefined}
-    class="flex flex-col rounded-md px-2.5 py-2 phone:py-2.5 {dismiss ? 'phone:touch-pan-y' : ''}
-      {dragging ? '' : 'transition-transform duration-(--dur) ease-out'}"
-    style:transform={offset === 0 ? undefined : `translateX(${offset}px)`}
-    style:opacity={offset === 0 ? undefined : String(1 - Math.abs(offset) / 400)}
+    {@attach rowStops({
+      group: 'next',
+      onmenu: () => row && openMenu(row),
+      walk: { scope: '[data-next-scope]' },
+    })}
+    onkeydown={(e) => {
+      if (e.target === e.currentTarget && e.key === 'Enter' && !e.altKey && !e.metaKey && !e.ctrlKey && onopen) {
+        e.preventDefault();
+        onopen();
+      }
+    }}
+    class="flex flex-col rounded-md px-2.5 py-2 phone:py-2.5"
     {oncontextmenu}
     onpointerdown={down}
     onpointermove={move}
-    onpointerup={up}
+    onpointerup={(e) => {
+      lifted(e);
+      cancel();
+    }}
     onpointercancel={cancel}
     onclickcapture={(e) => {
-      // The lift after a long-press or a swipe is not a tap.
-      if (!swiped && !press.consume()) return;
-      forgetGesture();
+      // A drag (a sideways swipe, or a mouse pulled across the line) that lifts on the item is not a tap.
+      if (dragEnded) {
+        dragEnded = false;
+        e.stopPropagation();
+        e.preventDefault();
+        return;
+      }
+      // The lift after a long-press is not a tap.
+      if (!press.consume()) return;
       e.stopPropagation();
       e.preventDefault();
     }}
@@ -299,7 +297,7 @@
     {#if dismiss && !showsActions && !handled}
       <span
         class="shrink-0 transition-opacity duration-(--dur) ease-out {viewport.isPhone
-          ? 'sr-only'
+          ? ''
           : 'opacity-0 group-focus-within:opacity-100 desktop:group-hover:opacity-100'}"
       >
         {@render dismissButton()}

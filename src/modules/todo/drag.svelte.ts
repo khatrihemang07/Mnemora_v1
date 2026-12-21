@@ -1,5 +1,6 @@
 import type { GroupKey, Task, TodoList } from '../../lib/ipc/bindings';
 import { cssPx } from '../../lib/ui/css-px';
+import { notify } from '../../lib/ui/toast';
 import { adoptSummary } from './arrange';
 import {
   autoScrollSpeed,
@@ -12,6 +13,8 @@ import {
 } from './drag-math';
 import {
   type IndentPlace,
+  indentPlace,
+  outdentPlace,
   placeAt,
   samePlace,
   stepAmongSiblings,
@@ -19,9 +22,12 @@ import {
   targetDepth,
 } from './indent-math';
 import { placeList } from './list-actions';
-import { dropTaskOnTarget, placeTask, reparentTo } from './task-actions';
+import { dropTaskOnTarget, placeTask, reparentTo, toggleCollapsed } from './task-actions';
 import { taskRows } from './task-keys.svelte';
 import { subtreeIds } from './tree';
+
+/** How many frames a keyboard move waits for the rows to be drawn again. */
+const REDRAW_FRAMES = 30;
 
 /** How far the pointer travels before a press becomes a drag. */
 const DRAG_SLOP_PX = 5;
@@ -420,6 +426,61 @@ class DragController {
       });
     });
     return true;
+  }
+
+  /**
+   * ⌘] / ⌘[: makes a Task the last Sub-task of the Task above it, or moves a Sub-task up a level,
+   * the same change as dragging it sideways. Manual order only. Returns once the row shows its new
+   * place, so the caller can put the focus ring back on it.
+   */
+  async keyboardIndent(task: Task, dir: 'in' | 'out'): Promise<boolean> {
+    const group = groupOf(task.id);
+    if (!group || group.dataset.indent === 'off') return false;
+    if (group.dataset.drag === 'off') {
+      notify(dir === 'in' ? 'Sort by Manual to indent' : 'Sort by Manual to outdent');
+      return false;
+    }
+    const placeFor = () =>
+      (dir === 'in' ? indentPlace : outdentPlace)(rowBoxes(groupOf(task.id) ?? group), task.id);
+    let place = placeFor();
+    if (!place) return false;
+    // Under a folded Task its Sub-tasks are hidden: unfold it, so the Task lands after the last one.
+    const under = place.parent !== null && dir === 'in' ? taskRows.get(place.parent) : null;
+    if (under?.collapsed && under.child_total > 0) {
+      await toggleCollapsed(under);
+      await rowsAfter(() => nextRowId(under.id) !== task.id);
+      place = placeFor();
+      if (!place) return false;
+    }
+    const { parent, before, after } = place;
+    await reparentTo(task, { parent, before, after });
+    await rowsAfter(() => rowDepth(task.id) === place.depth);
+    return true;
+  }
+}
+
+/** The group (list of rows) a Task's row is in. */
+const groupOf = (id: string): HTMLElement | null =>
+  document
+    .querySelector<HTMLElement>(`[data-task-row="${CSS.escape(id)}"]`)
+    ?.closest<HTMLElement>('[data-task-group]') ?? null;
+
+const rowDepth = (id: string): number | null => {
+  const row = document.querySelector<HTMLElement>(`[data-task-row="${CSS.escape(id)}"]`);
+  return row ? Number(row.dataset.taskDepth ?? 0) : null;
+};
+
+/** The id of the row right below a Task's row in its group. */
+function nextRowId(id: string): string | null {
+  const rows = rowBoxes(groupOf(id) ?? document.body);
+  const at = rows.findIndex((r) => r.id === id);
+  return rows[at + 1]?.id ?? null;
+}
+
+/** Waits (a few frames at most) for the page to draw what a change did. */
+async function rowsAfter(done: () => boolean): Promise<void> {
+  for (let frame = 0; frame < REDRAW_FRAMES && !done(); frame++) {
+    await new Promise((resolve) => requestAnimationFrame(resolve));
   }
 }
 

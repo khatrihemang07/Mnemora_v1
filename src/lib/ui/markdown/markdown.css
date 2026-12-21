@@ -18,6 +18,15 @@
   white-space: break-spaces;
 }
 /*
+ * The theme's scroller rules (`maxHeight` from `--md-max-height`, the scrolling) are inline too, so
+ * on the phone a long Entry in the docked composer would grow past the screen. They live here.
+ */
+.md .cm-scroller {
+  overflow-x: hidden;
+  overflow-y: auto;
+  max-height: var(--md-max-height, none);
+}
+/*
  * The same blocked base theme also styles CodeMirror's widget buffers: the empty <img> it puts beside
  * every widget (a Checklist box). Without this, Tailwind's preflight makes them block images and each
  * box lands on a line of its own, above its text.

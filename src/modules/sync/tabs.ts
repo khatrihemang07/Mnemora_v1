@@ -27,3 +27,9 @@ export function tabsWithCounts(
 ): { value: SyncTab; label: string; path: RoutePath; count?: number }[] {
   return SYNC_TABS.map((t) => (t.value === 'conflicts' ? { ...t, count: conflicts } : t));
 }
+
+/** The tab one step along the strip (`1` to the right), or null at either end. */
+export function neighbourTab(tab: SyncTab, step: -1 | 1): SyncTab | null {
+  const at = SYNC_TABS.findIndex((t) => t.value === tab);
+  return SYNC_TABS[at + step]?.value ?? null;
+}

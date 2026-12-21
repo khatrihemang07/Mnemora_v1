@@ -458,6 +458,24 @@
   /** The phone's Comments sheet, and whether it opens with the cursor in the composer. */
   let commentsOpen = $state(false);
   let commentsFocus = $state(false);
+  let commentsSection = $state<ReturnType<typeof CommentsSection> | null>(null);
+
+  // 💬 / C: once the Task has loaded, the cursor goes to the Comment box (the phone's Comments sheet there).
+  $effect(() => {
+    if (!taskSheet.wantsComment || !stored) return;
+    taskSheet.wantsComment = false;
+    if (viewport.isPhone) openComments(true);
+    // A frame later, so the Dialog's own opening focus does not take it back.
+    else void tick().then(() => requestAnimationFrame(() => commentsSection?.focusComposer()));
+  });
+  // Opened or stepped by the keyboard: the title takes a visible focus (not when 💬 / C wants the Comment box).
+  $effect(() => {
+    if (!taskSheet.focusTitle || !stored || !titleDisplay) return;
+    taskSheet.focusTitle = false;
+    if (viewport.isPhone) return;
+    // A frame later, so the Sheet's own opening focus on its panel does not take it back.
+    void tick().then(() => requestAnimationFrame(() => titleDisplay?.focus({ preventScroll: true })));
+  });
   /** The title card has scrolled off the top: the compact bar shows. */
   let titleGone = $state(false);
   let titleSentinel = $state<HTMLElement | null>(null);
@@ -597,7 +615,7 @@
     const { action } = reduceKey(
       IDLE_KEYS,
       e,
-      { typing: false, overlay: false, sheet: true, target: 'ring', taskOpen: false, onControl: false },
+      { typing: false, overlay: false, sheet: true, target: 'ring', taskOpen: false, onControl: false, subtask: false },
       0,
     );
     if (action?.type === 'sheet-step') step(action.dir);
@@ -1023,7 +1041,7 @@
 
     <div class="flex flex-col gap-3.5 border-t border-line pt-2.5">
       <SubtasksSection parent={stored} />
-      <CommentsSection taskId={id} />
+      <CommentsSection bind:this={commentsSection} taskId={id} />
       <HistorySection taskId={id} />
     </div>
 

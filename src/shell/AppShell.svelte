@@ -4,6 +4,7 @@
 -->
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
+  import { releaseChromeFocus } from '../lib/focus-after-render';
   import { createQuery } from '@tanstack/svelte-query';
   import PanelLeft from '~icons/lucide/panel-left';
   import Search from '~icons/lucide/search';
@@ -16,7 +17,9 @@
     type PressedKey,
     rememberKey,
   } from '../lib/bare-key';
-  import { isMac, shortcutLabel } from '../lib/platform';
+  import { isMac, isMobileOs, shortcutLabel } from '../lib/platform';
+  import { modalOpen } from '../lib/pager-guard';
+  import { wheelPager } from '../lib/wheel-pager';
   import { appInfoQuery } from '../lib/settings/queries';
   import CommandPalette from '../lib/ui/CommandPalette.svelte';
   import ArrowLeft from '~icons/lucide/arrow-left';
@@ -29,7 +32,7 @@
   import { keyboard } from '../lib/keyboard.svelte';
   import { viewport } from '../lib/viewport.svelte';
   import { useAppearance } from './appearance.svelte';
-  import { bareKeyFor, redirectForDisabled, topBarActions } from './enabled-modules';
+  import { bareKeyFor, moduleKeyFor, redirectForDisabled, topBarActions } from './enabled-modules';
   import { useEnabledModules } from './enabled.svelte';
   import ModuleOverlays from './ModuleOverlays.svelte';
   import { modules } from './registry';
@@ -37,11 +40,14 @@
   import { moduleMemory } from './module-memory.svelte';
   import { installContextMenuGuard } from './context-menu';
   import { router } from './router';
+  import { sidebarWalk, walkNeighbour } from './sidebar-walk';
   import { activeModuleId } from './phone-tabs';
   import Sidebar from './Sidebar.svelte';
   import { paletteItemsFor, runShortcut } from './shell-commands';
   import { shell } from './shell-state.svelte';
   import { useSidebarPersistence } from './sidebar-persist.svelte';
+  import { redoLatest, undoLatest } from '../lib/activity/session-undo.svelte';
+  import { sessionKeyAction } from '../lib/activity/session-undo';
   import { resolveShortcut } from './shortcuts';
   import { MAX_WIDTH, RAIL_WIDTH, settleDrag, shownWidth } from './sidebar-layout';
   import TabBar from './TabBar.svelte';
@@ -71,6 +77,26 @@
       moduleMemory.record(id, pathname, search, navEntries(enabled.list).find((e) => e.id === id)?.resumeParams ?? []),
     );
   });
+  // Alt + vertical scroll (the Mac's trackpad or wheel) drags the page area with the fingers and
+  // slides to the Module below or above in the sidebar's order (`wheelPager`, `lib/wheel-pager.ts`).
+  // It takes its own Module's last place, as a tap on the sidebar does.
+  const walk = $derived(sidebarWalk(navEntries(enabled.list)));
+  const below = $derived(walkNeighbour(walk, moduleId, 1));
+  const above = $derived(walkNeighbour(walk, moduleId, -1));
+  let pageArea = $state<HTMLElement | null>(null);
+  const moduleScroll = wheelPager({
+    axis: 'y',
+    surface: () => pageArea,
+    neighbours: () => ({ prev: above !== undefined, next: below !== undefined }),
+    onstep: async (step) => {
+      const to = step === 1 ? below : above;
+      if (!to) return false;
+      await router.navigate(moduleMemory.resume(to), { instant: true });
+      void releaseChromeFocus();
+      return activeModuleId(router.pathname, navEntries(enabled.list)) === to.id;
+    },
+    blocked: () => modalOpen(),
+  });
   const scrollStore = {
     get: (id: string, key: string) => moduleMemory.scrollFor(id, key),
     set: (id: string, key: string, top: number) => moduleMemory.saveScroll(id, key, top),
@@ -93,8 +119,30 @@
       runShortcut(action);
       return;
     }
+    // ⌘Z / ⌘⇧Z undo and redo my own changes, outside text fields (inside, the editor's own).
+    const sessionKey = sessionKeyAction(e, isMac, {
+      target: e.target,
+      overlayOpen: overlayOpenIn(document),
+    });
+    if (sessionKey) {
+      e.preventDefault();
+      void (sessionKey === 'undo' ? undoLatest() : redoLatest());
+      return;
+    }
+    // Module keys (⌥H, ⌥J, ⌘, ...) work while typing, so they come before the typing check. They
+    // are swallowed (no ∆ typed) but only run when no dialog or menu is open, as a sheet may hold
+    // unsaved work.
+    const moduleKey = moduleKeyFor(enabled.list, e, moduleContext, isMac);
+    if (moduleKey) {
+      e.preventDefault();
+      if (!overlayOpenIn(document)) {
+        moduleKey.run(moduleContext);
+        void releaseChromeFocus();
+      }
+      return;
+    }
     // A bare letter (Q) is a shortcut only when nothing is being typed into and nothing is open.
-    // A chord (G then Y) is a bare key that counts right after another one.
+    // A chord is a bare key that counts right after another one (none is claimed now).
     const scene = { target: e.target, overlayOpen: overlayOpenIn(document) };
     const now = Date.now();
     const prior = chordPrefix(previousKey, now);
@@ -115,6 +163,7 @@
   <RouterRoot />
   <div
     class="flex h-full flex-col bg-bg text-ink {viewport.isPhone ? 'pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]' : ''}"
+    {@attach viewport.isPhone || isMobileOs ? undefined : moduleScroll}
     style:padding-bottom={viewport.isPhone && keyboard.open ? `${keyboard.inset}px` : undefined}
   >
     {#if viewport.isPhone}
@@ -194,11 +243,13 @@
               {/snippet}
             </TitleBar>
             <main class="min-h-0 flex-1">
-              {#key router.pathname}
-                <div class="h-full route-fade">
-                  <PageView {moduleId} pathname={router.pathname} search={router.search} active scroll={scrollStore} />
-                </div>
-              {/key}
+              <div bind:this={pageArea} class="h-full">
+                {#key router.pathname}
+                  <div class="h-full route-fade">
+                    <PageView {moduleId} pathname={router.pathname} search={router.search} active scroll={scrollStore} />
+                  </div>
+                {/key}
+              </div>
             </main>
           </div>
         {/snippet}

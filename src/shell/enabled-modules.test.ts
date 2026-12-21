@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import type { ModuleKeyEvent } from '../lib/module-key';
 import type { ModuleContext, ModuleManifest } from '../lib/router';
 import {
   bareKeyFor,
   enabledModules,
   homeCards,
+  moduleKeyFor,
+  moduleKeyLabelFor,
   moduleSettingsSections,
   overlayModules,
   redirectForDisabled,
@@ -229,5 +232,54 @@ describe('default-off Modules', () => {
     expect(
       redirectForDisabled('/sync/log', everything, enabledModules(everything, [], ['sync'])),
     ).toBeNull();
+  });
+});
+
+describe('moduleKeyFor', () => {
+  const ctx = {} as ModuleContext;
+  const run = () => {};
+  const ev = (code: string, mods: Partial<ModuleKeyEvent> = {}): ModuleKeyEvent => ({
+    code,
+    metaKey: false,
+    ctrlKey: false,
+    altKey: true,
+    shiftKey: false,
+    ...mods,
+  });
+  const todo = mod('todo', 30, { moduleKeys: [{ key: 't', run }] });
+  const later = mod('later', 40, { moduleKeys: [{ key: 't', run: () => {} }] });
+  const settings = mod('settings', 100, {
+    moduleKeys: [{ key: ',', mod: 'primary', run }],
+  });
+
+  it('finds the claim for the physical key, whatever character it typed', () => {
+    expect(moduleKeyFor([todo], ev('KeyT'), ctx, true)?.run).toBe(run);
+    expect(moduleKeyFor([todo], ev('KeyH'), ctx, true)).toBeNull();
+  });
+  it('gives a contested key to the first Module by nav order, and forgets one switched off', () => {
+    expect(moduleKeyFor([later, todo], ev('KeyT'), ctx, true)?.run).toBe(run);
+    expect(
+      moduleKeyFor(enabledModules([later, todo], ['todo']), ev('KeyT'), ctx, true)?.run,
+    ).not.toBe(run);
+  });
+  it('skips a claim whose when does not hold', () => {
+    const no = mod('todo', 30, { moduleKeys: [{ key: 't', when: () => false, run }] });
+    expect(moduleKeyFor([no], ev('KeyT'), ctx, true)).toBeNull();
+  });
+  it('matches Settings on Cmd (Mac) or Ctrl (elsewhere) comma', () => {
+    const meta = ev('Comma', { altKey: false, metaKey: true });
+    const ctrl = ev('Comma', { altKey: false, ctrlKey: true });
+    expect(moduleKeyFor([settings], meta, ctx, true)).not.toBeNull();
+    expect(moduleKeyFor([settings], meta, ctx, false)).toBeNull();
+    expect(moduleKeyFor([settings], ctrl, ctx, false)).not.toBeNull();
+  });
+});
+
+describe('moduleKeyLabelFor', () => {
+  const home = mod('home', 10, { moduleKeys: [{ key: 'h', navId: 'home', run: () => {} }] });
+  it('gives the hint for a nav entry, by platform', () => {
+    expect(moduleKeyLabelFor([home], 'home', true)).toBe('⌥H');
+    expect(moduleKeyLabelFor([home], 'home', false)).toBe('Alt+H');
+    expect(moduleKeyLabelFor([home], 'journal', true)).toBeUndefined();
   });
 });

@@ -42,6 +42,24 @@ export interface ModuleContext {
 }
 
 /**
+ * A Module key (ADR 0011, amendment 2026-12-20): ⌥+letter (Alt off a Mac), or ⌘, for Settings. It
+ * works everywhere, typing included, but not while a dialog or menu is open. The first enabled
+ * Module (by nav order) that claims a key and whose `when` holds gets it.
+ */
+export interface ModuleKey {
+  /** A single letter, or `,`. Matched on the physical key. */
+  key: string;
+  /** `alt` (default), or `primary` (Cmd on a Mac, Ctrl elsewhere). */
+  mod?: 'alt' | 'primary';
+  /** The nav entry this key goes to (its id), so the palette shows the key beside "Go to ...". */
+  navId?: string;
+  /** What a jump key goes to, for Settings ▸ Shortcuts' "Go to ..." row ("Todo Inbox"). Absent: no row there. */
+  goto?: string;
+  when?: (ctx: ModuleContext) => boolean;
+  run: (ctx: ModuleContext) => void;
+}
+
+/**
  * A bare single-key shortcut a Module owns across the whole app (ADR 0011): Q for Todo's quick
  * add. It fires only when nothing is being typed into and no dialog or menu is open, with no
  * modifier held. The first enabled Module (by nav order) that claims a key gets it.
@@ -177,6 +195,8 @@ export interface ModuleManifest {
   phoneTab?: PhoneTabActions;
   /** Bare single-key shortcuts that work anywhere in the app. */
   bareKeys?: BareKey[];
+  /** Module keys: ⌥+letter jumps and creates, which also work while typing. */
+  moduleKeys?: ModuleKey[];
   /** A component the shell mounts for as long as the Module is on (a floating box a key opens). */
   overlay?: () => Promise<{ default: Component<OverlayProps> | Component }>;
   /**

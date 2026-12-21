@@ -5,6 +5,14 @@ const PARAM = 'task';
 /** Closes asked for within this long of each other are one close. */
 const CLOSE_DEBOUNCE_MS = 400;
 
+/** Whether what has focus got it from the keyboard (a Task row reached with ↑↓ or Tab), not a click or tap. */
+const openedByKeyboard = (): boolean => {
+  const active = document.activeElement;
+  return (
+    active instanceof HTMLElement && active !== document.body && active.matches(':focus-visible')
+  );
+};
+
 /**
  * Which Task is open in the sheet. It lives in the URL (`/todo?task=‹id›`), so a reload or a link
  * opens it again and Android Back closes it: opening pushes a history entry, closing steps back
@@ -16,6 +24,12 @@ class TaskSheetState {
   readonly id = $derived(urlParam.get(PARAM));
   /** The open Task as the sheet last loaded it. */
   task = $state.raw<Task | null>(null);
+  /** Set by 💬 and C: the sheet puts the cursor in its Comment box once the Task has loaded, then clears it. */
+  wantsComment = $state(false);
+  /** Set when the sheet was opened (or stepped) by the keyboard: it puts a visible focus on the title once loaded. */
+  focusTitle = $state(false);
+  /** The Task the sheet showed last, so closing can hand the Focus ring to it (not to the one first opened). */
+  lastId: string | null = null;
   /** Whether opening pushed the entry that closing should step back over. */
   #pushed = false;
   /** When the last close began: Esc and the editor can both ask for one, and only the first counts. */
@@ -25,12 +39,23 @@ class TaskSheetState {
   open(id: string): void {
     if (this.id === id) return;
     if (this.id === null) this.#pushed = true;
+    this.lastId = id;
+    this.focusTitle = !this.wantsComment && openedByKeyboard();
     urlParam.set(PARAM, id, this.id !== null);
+  }
+
+  /** Opens a Task with the cursor going to its Comment box. */
+  openToComment(id: string): void {
+    this.wantsComment = true;
+    this.open(id);
   }
 
   /** Switches to another Task without adding a history entry. */
   switchTo(id: string): void {
-    if (this.id !== id && !this.#justClosed()) urlParam.set(PARAM, id, true);
+    if (this.id === id || this.#justClosed()) return;
+    this.lastId = id;
+    this.focusTitle = true;
+    urlParam.set(PARAM, id, true);
   }
 
   #justClosed(): boolean {
@@ -41,6 +66,8 @@ class TaskSheetState {
   close(): void {
     if (this.id === null || this.#justClosed()) return;
     this.#closedAt = Date.now();
+    this.wantsComment = false;
+    this.focusTitle = false;
     if (this.#pushed) {
       this.#pushed = false;
       history.back();

@@ -31,6 +31,7 @@
   import { notify, notifyError } from '../../lib/ui/toast';
   import { viewport } from '../../lib/viewport.svelte';
   import { chipLabel } from './dates';
+  import { FEED_FADE_PX } from './feed-layout';
   import { moveEditedEntry } from './entry-actions';
   import { EntryEditing } from './entry-editing';
   import { journalLeaveGuard, useEditing } from './editing.svelte';
@@ -191,6 +192,7 @@
     label="Edit this Entry"
     spellcheck={editing.spellcheck}
     slashValues={editing.slashValues}
+    edgeCover={{ bottom: FEED_FADE_PX }}
     bare
   />
   <AttachmentStrip ownerKind="entry" ownerId={entry.id} hidden={removed} onremove={takeOff} class="mt-2" />
@@ -205,7 +207,19 @@
       />
     </div>
   {/if}
-  <div class="mt-2 flex items-center justify-between gap-2 border-t border-line pt-2">
+  <!-- As the text grows with the caret on its last line, the bar under it follows into view, clear of the fade. -->
+  <div
+    class="mt-2 flex items-center justify-between gap-2 border-t border-line pt-2"
+    style:scroll-margin-bottom="{FEED_FADE_PX}px"
+    {@attach (bar) => {
+      if (!card) return;
+      const ro = new ResizeObserver(() => {
+        if (editor?.caretOnLastLine()) bar.scrollIntoView({ block: 'nearest' });
+      });
+      ro.observe(card);
+      return () => ro.disconnect();
+    }}
+  >
     <div class="flex items-center gap-1">
     <Chip
       bind:ref={dateChip}

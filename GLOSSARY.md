@@ -45,7 +45,7 @@ The record of what was done in every Module, by you or by the app, in the order 
 _Avoid_: Log, feed, Recent changes
 
 **Undo** (in Activity):
-A new change that puts back what one earlier change to an Entry or Task set, whoever made it and on whichever device. Only the fields that change touched go back; when a later change set the same field, the Undo still wins and says what it replaced, with a way to use that instead. Undoing a creation deletes the item; undoing an Undo does the change again.
+A new change that puts back what one earlier change to an Entry or Task set, whoever made it and on whichever device. Only the fields that change touched go back; when a later change set the same field, the Undo still wins and says what it replaced, with a way to use that instead. Undoing a creation deletes the item; undoing an Undo does the change again. ⌘Z undoes your own latest change made on this device since the app opened, one further back each time, and ⌘⇧Z does it again.
 _Avoid_: Revert, rollback, restore (that brings back a deleted item)
 
 ### Journal
@@ -129,7 +129,7 @@ The red link at the end of the Overdue heading of Today and Upcoming (the widget
 _Avoid_: Move all, bulk move, reschedule all
 
 **When picker**:
-The picker that sets a Task's Due date, time and Repeat. On a desktop it is compact: a typed field, quick days, a rolling five-week calendar from this week (days a Repeat lands on are ringed), and a Time and a Repeat chip whose panels float over the calendar. On a phone it is the **Date sheet**: a typed field showing the pick, quick days as rows (the one you already picked is left out; "No date" appears when the Task has a date), and an endless calendar of months from this week. Nothing is applied until Save, and closing any other way changes nothing; a Task with no date opens with Today picked. A time ("Add time") and a Repeat (Every day, Every week on ‹weekday›, Every weekday, Every month on the ‹date›, Every year on ‹date›, or Custom…) sit pinned under the calendar as chips you can remove. Past days cannot be picked.
+The picker that sets a Task's Due date, time and Repeat. On a desktop it is compact: a typed field, quick days (the one you already picked is left out), a rolling five-week calendar from this week (days a Repeat lands on are ringed), and a Time and a Repeat chip whose panels float over the calendar. On a phone it is the **Date sheet**: a typed field showing the pick, quick days as rows (the one you already picked is left out; "No date" appears when the Task has a date), and an endless calendar of months from this week. Nothing is applied until Save, and closing any other way changes nothing; a Task with no date opens with Today picked. A time ("Add time") and a Repeat (Every day, Every week on ‹weekday›, Every weekday, Every month on the ‹date›, Every year on ‹date›, or Custom…) sit pinned under the calendar as chips you can remove. Past days cannot be picked.
 _Avoid_: Date picker (that is the Journal's), scheduler
 
 **Capture box**:
@@ -142,7 +142,7 @@ _Avoid_: Token, entity, tag, kept as text, understood word
 
 **Quick add**:
 Adding a Task (Q) or an Entry (N) without leaving the page. For a Task, inside Todo the Q key opens the capture box in place on the page showing (so the Task inherits Today, a List or an Upcoming day); anywhere else it opens a floating box (on a phone a compact card docked above the keyboard, with a round + for Notes, Time and Repeat) that adds to the Inbox. The desktop box closes after adding and says where the Task went; the phone card stays open and empty for the next Task, with the keyboard still up. When the page behind shows the new Task it scrolls to it and says nothing more; when it does not (another page, or a view that does not hold the Task) the card lifts 64px and shows a bar under it, "Added to “Inbox”" with Show (the Task sheet), which the first keystroke fades away before the card drops back. Putting the keyboard away leaves the card docked at the bottom of the screen. The Add button on Todo's Home card opens the same box with the Task due today.
-For an Entry, N opens the **New entry sheet**: a centred panel (a bottom sheet on a phone) titled "New entry" with the Journal's writing box, its date chip on Today. ✓, Enter or ⌘/Ctrl+Enter adds the Entry and the toast says "Entry added to Today" with Open; Esc or a click outside saves and closes; empty text adds nothing. On the Journal itself N focuses the docked composer instead, and J does the same once you are already there. The top bar shows "New task Q" (teal) on Home, the Journal, Todo and Activity, and "New entry N" (Journal colour) before it on Home, Todo and Activity.
+For an Entry, N opens the **New entry sheet**: a centred panel (a bottom sheet on a phone) titled "New entry" with the Journal's writing box, its date chip on Today. ✓, Enter or ⌘/Ctrl+Enter adds the Entry and the toast says "Entry added to Today" with Open; Esc or a click outside saves and closes; empty text adds nothing. On the Journal itself N focuses the docked composer instead, and ⌥J does the same once you are already there. ⌥N and ⌥Q do what N and Q do and also work while typing. The top bar shows "New task Q" (teal) on Home, the Journal, Todo and Activity, and "New entry N" (Journal colour) before it on Home, Todo and Activity.
 On a phone the teal + button opens the Task box for the view on show, and long-pressing the Todo tab (Task) or the Journal tab (the New entry sheet) opens it from any page.
 _Avoid_: Quick capture, global add
 
@@ -182,7 +182,7 @@ Finding Tasks by words in their title, notes or Comments, with the Journal's mat
 _Avoid_: Filter, find
 
 **Focus ring**:
-The mark (a ring and a tint) on the one Task row the keyboard is on. ↑ ↓ move it, and the Task keys act on the Task it sits on, never on a row the pointer merely rests on.
+The mark (a ring and a tint) on the one Task row the keyboard is on. ↑ ↓ move it, and the Task keys act on the Task it sits on, never on a row the pointer merely rests on. Other lists (Entries, Activity) show the same mark on the row the keyboard is on.
 _Avoid_: Selection, cursor
 
 **G chord**:
@@ -198,7 +198,7 @@ The 1x1 "Add task" icon on the Android home screen that opens Quick add on the I
 _Avoid_: Add task widget, 1x1 widget
 
 **View bar**:
-Todo's row of views: Inbox, Today and Upcoming, then a menu for the rest (All, Done and the Lists). On a phone it sits at the bottom of the page, just above the tab bar, with ☰ as the menu; on the Mac it sits at the top. Swiping along it moves between views.
+Todo's row of views: Inbox, Today and Upcoming, then a menu for the rest (All, Done and the Lists). On a phone it sits at the bottom of the page, just above the tab bar, with ☰ as the menu; on the Mac it sits at the top. Swiping the list or the bar moves between views the same way a swipe moves between Modules.
 _Avoid_: Segments, tab bar, Todo bar
 
 **Todo badge**:

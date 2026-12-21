@@ -9,6 +9,8 @@
   import PanelLeft from '~icons/lucide/panel-left';
   import Palette from '~icons/lucide/palette';
   import SlidersHorizontal from '~icons/lucide/sliders-horizontal';
+  import { enteringList } from '../../lib/enter-list';
+  import { isMac } from '../../lib/platform';
   import { blockNavigation, usePageSlot } from '../../lib/router';
   import { urlParam } from '../../lib/router/url-param';
   import { settingsQuery } from '../../lib/settings/queries';
@@ -23,6 +25,7 @@
   import { useEnabledModules } from '../../shell/enabled.svelte';
   import { leaveGuard } from './leave-guard.svelte';
   import { save } from './save.svelte';
+  import { isSaveKey } from './save-key';
   import { settingsNav } from './settings-nav.svelte';
   import About from './sections/About.svelte';
   import Appearance from './sections/Appearance.svelte';
@@ -72,11 +75,28 @@
   });
 
   const slot = usePageSlot();
+
+  /** ⌘S saves; ↑ or ↓ with nothing focused lands on the current section in the section nav. */
+  function onkeydown(e: KeyboardEvent) {
+    // ⌘S saves while the Save bar is up, even from inside a field.
+    if (slot.active && isSaveKey(e, { mac: isMac, dirty: settingsDraft.dirty, saving: save.saving })) {
+      e.preventDefault();
+      void save.run();
+      return;
+    }
+    if (!slot.active || !enteringList(e)) return;
+    const current = document.querySelector<HTMLElement>('[data-settings-nav] [aria-current="page"]');
+    if (!current) return;
+    e.preventDefault();
+    current.focus();
+  }
   $effect(() => {
     if (!slot.active || !settingsDraft.dirty) return;
     return blockNavigation(() => leaveGuard.ask());
   });
 </script>
+
+<svelte:window {onkeydown} />
 
 {#if settings.isPending}
   <div class="page-column flex flex-col gap-3 px-(--pad) pt-(--page-top) pb-(--pad)">

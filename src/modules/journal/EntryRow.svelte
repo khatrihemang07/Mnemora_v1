@@ -10,7 +10,8 @@
   the feed (a Sheet on a phone). Move opens the DatePicker; a flash tints the
   row when the Entry was just moved here or found through the move toast's Show. On desktop the row
   is also a stop for the keyboard focus ring (↑ ↓ move between Entries across Pages, Enter edits,
-  ⌫ / Delete deletes with Undo, M moves, C copies, Esc returns to the composer).
+  ⌫ / Delete deletes with Undo, M moves, C copies, ⌥↵ or ⇧F10 opens the menu, Esc returns to the
+  composer). Tab stops once per row: the row, then (with the row focused) its ⋯ and links.
 -->
 <script lang="ts">
   import CalendarDays from '~icons/lucide/calendar-days';
@@ -23,6 +24,7 @@
   import AttachmentStrip from '../../lib/ui/AttachmentStrip.svelte';
   import { tick } from 'svelte';
   import { LongPress } from '../../lib/long-press';
+  import { rowStops } from '../../lib/row-stops';
   import { claimGesture } from '../../lib/pager-guard';
   import type { TimeFormat } from '../../lib/time/format';
   import DatePicker from '../../lib/ui/DatePicker.svelte';
@@ -198,7 +200,8 @@
   bind:ref={row}
   tabindex={0}
   aria-label="Entry at {time}"
-  aria-keyshortcuts={viewport.isPhone ? undefined : 'ArrowUp ArrowDown Enter Backspace Delete M C'}
+  aria-keyshortcuts={viewport.isPhone ? undefined : 'ArrowUp ArrowDown Enter Backspace Delete M C Alt+Enter'}
+  {@attach rowStops({ group: 'entry', onmenu: () => row && openMenu(row) })}
   interactive={!open}
   class="group grid scroll-mt-20 scroll-mb-8 gap-0.5 desktop:grid-cols-[4rem_1fr] desktop:gap-x-3.5
     {open ? 'bg-surface shadow-pop' : 'cursor-text'} {dimmed ? 'opacity-35' : ''}
@@ -226,7 +229,7 @@
   </time>
   <div class="min-w-0">
     {#if open}
-      <EntryEditor {entry} />
+      <div data-row-skip><EntryEditor {entry} /></div>
     {:else}
       <MarkdownView
         source={entry.body}
