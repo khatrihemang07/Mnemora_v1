@@ -282,6 +282,10 @@ mod ai_reflections_manual;
 mod ai_reflections_page;
 mod attachments;
 #[cfg(test)]
+mod attachments_cleanup_tests;
+#[cfg(test)]
+mod attachments_rules_tests;
+#[cfg(test)]
 mod attachments_tests;
 #[cfg(test)]
 mod changelog_marks_tests;

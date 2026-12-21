@@ -12,7 +12,7 @@ use crate::test_support::{Cluster, TestApp, history_rows};
 use mnemora_harness::scripted::Reply;
 
 /// A real 1x1 PNG, as a pasted screenshot would be.
-fn png() -> Vec<u8> {
+pub(crate) fn png() -> Vec<u8> {
     vec![
         0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44,
         0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F,
@@ -22,19 +22,24 @@ fn png() -> Vec<u8> {
     ]
 }
 
-fn import(app: &TestApp, name: &str, text: &str) -> Value {
+pub(crate) fn import(app: &TestApp, name: &str, text: &str) -> Value {
     app.import_bytes(name, None, text.as_bytes().to_vec())
         .unwrap()
 }
 
-fn comment_with(app: &TestApp, task: &str, body: &str, files: &[Value]) -> Result<Value, Value> {
+pub(crate) fn comment_with(
+    app: &TestApp,
+    task: &str,
+    body: &str,
+    files: &[Value],
+) -> Result<Value, Value> {
     app.invoke(
         "todo_comment_add_with_files",
         json!({ "taskId": task, "body": body, "files": files }),
     )
 }
 
-fn files_of(app: &TestApp, kind: &str, owner: &Value) -> Vec<Value> {
+pub(crate) fn files_of(app: &TestApp, kind: &str, owner: &Value) -> Vec<Value> {
     app.invoke(
         "attachment_list",
         json!({ "ownerKind": kind, "ownerIds": [owner] }),
@@ -42,14 +47,14 @@ fn files_of(app: &TestApp, kind: &str, owner: &Value) -> Vec<Value> {
     .unwrap()
 }
 
-fn names_of(app: &TestApp, kind: &str, owner: &Value) -> Vec<String> {
+pub(crate) fn names_of(app: &TestApp, kind: &str, owner: &Value) -> Vec<String> {
     files_of(app, kind, owner)
         .iter()
         .map(|f| f["name"].as_str().unwrap().to_owned())
         .collect()
 }
 
-fn entry_with(app: &TestApp, text: &str, files: &[Value]) -> Result<Value, Value> {
+pub(crate) fn entry_with(app: &TestApp, text: &str, files: &[Value]) -> Result<Value, Value> {
     app.invoke(
         "journal_entry_create_with_files",
         json!({ "entry": {
