@@ -13,19 +13,25 @@ export const nothingFocused = (active: unknown, body: unknown, main?: unknown): 
 /** The bits of an element `strandedInChrome` asks about. */
 interface Focusable {
   isConnected: boolean;
+  /** Present on elements: whether one of its ancestors (or itself) matches the selector. */
+  closest?: (selector: string) => unknown;
 }
 
 /**
  * Whether focus was left behind by a navigation: on an element that is gone, or in the shell's
  * chrome (the sidebar, the title bar) outside the `main` region. It should move to the page.
+ * Focus inside an overlay (`overlay`, a selector: the floating Quick add a ⌥Q opened, a menu) was
+ * put there on purpose and is not stranded, though overlays sit outside `main`.
  */
 export function strandedInChrome(
   active: Focusable | null | undefined,
   body: unknown,
   main: { contains(node: never): boolean } | null | undefined,
+  overlay?: string,
 ): boolean {
   if (active === null || active === undefined || active === body) return false;
   if (!active.isConnected) return true;
+  if (overlay !== undefined && active.closest?.(overlay)) return false;
   return !!main && !main.contains(active as never);
 }
 

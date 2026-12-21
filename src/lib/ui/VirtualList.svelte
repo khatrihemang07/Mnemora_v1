@@ -16,6 +16,7 @@
   import type { Snippet } from 'svelte';
   import { untrack } from 'svelte';
   import { pinnedRow } from './pinned-row';
+  import { keepSizes, keptSizes } from './row-sizes';
   import { nearestDelta } from './reveal';
   import { prefersReducedMotion } from './reduced-motion';
   import { type ScrollAnchor, anchoredScrollTop } from './scroll-anchor';
@@ -81,7 +82,11 @@
   /** The first row in view and how far into it the view starts, to hold the view across inserts. */
   let anchor: ScrollAnchor | null = null;
 
+  /** Rows measured on an earlier visit, so a remembered scroll position lands on the same rows. */
+  const initialMeasurementsCache = keptSizes(untrack(() => scrollKey));
+
   const options = () => ({
+    initialMeasurementsCache,
     count: items.length,
     getScrollElement: () => scroller,
     estimateSize: (i: number) => {
@@ -97,6 +102,9 @@
   });
 
   const virtualizer = createVirtualizer<HTMLDivElement, HTMLElement>(untrack(options));
+
+  // Leaving the page: keep what was measured for the next visit (see row-sizes.ts).
+  $effect(() => () => untrack(() => keepSizes(scrollKey, instance?.takeSnapshot() ?? [])));
 
   // Mirror the store into state once mounted (the scroll element exists by then). Untracked: the
   // store's own callbacks read `items`, and re-subscribing on every change would restart it.
