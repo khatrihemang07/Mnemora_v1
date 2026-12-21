@@ -46,7 +46,8 @@ tauri-plugin-drag.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2.workspace = true
-objc2-app-kit = { workspace = true, features = ["std", "NSApplication", "NSAttributedString", "NSBitmapImageRep", "NSImage", "NSImageRep", "NSPasteboard", "NSResponder"] }
+block2.workspace = true
+objc2-app-kit = { workspace = true, features = ["std", "block2", "NSApplication", "NSAttributedString", "NSBitmapImageRep", "NSEvent", "NSImage", "NSImageRep", "NSPasteboard", "NSResponder"] }
 objc2-foundation = { workspace = true, features = ["std", "NSArray", "NSAttributedString", "NSData", "NSDictionary", "NSString", "NSURL", "NSValue", "NSObject"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
