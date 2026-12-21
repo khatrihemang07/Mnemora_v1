@@ -35,6 +35,8 @@ const CANCELLED = 'cancelled';
 interface Answer {
   ok: boolean;
   data: string;
+  /** Why an ok answer holds nothing, when Kotlin knows: `unreadable` for clipboard files it could not copy. */
+  reason?: string;
 }
 
 const waiting = new Map<number, (answer: Answer) => void>();
@@ -124,7 +126,11 @@ export function createAndroidAdapter(web: Adapter, bridge: AttachmentsBridge): A
     },
     async readClipboardFiles() {
       const answer = await ask((id) => bridge.readClipboard(id, ATTACHMENT_MAX_BYTES));
-      return answer.ok ? sourcesOf(answer.data) : [];
+      if (!answer.ok) return { files: [] };
+      const files = sourcesOf(answer.data);
+      return answer.reason === 'unreadable' && files.length === 0
+        ? { files, reason: 'unreadable' }
+        : { files };
     },
     async copyAttachment(file) {
       await run(file, (id, sha) => bridge.copy(id, sha, file.name, file.mime), "Couldn't copy");

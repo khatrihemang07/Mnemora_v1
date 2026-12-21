@@ -1,7 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { notify } from '../ui/toast';
 import type { FileSource } from './adapter';
-import { addNonEmpty, pasteClipboardFiles, pasteFilesOnAndroid } from './dnd';
+import { addNonEmpty, pasteClipboardFiles, pasteFilesOnAndroid, UNREADABLE_COPY } from './dnd';
 import type { PendingFiles } from './pending.svelte';
+
+vi.mock('../ui/toast', () => ({ notify: vi.fn() }));
+beforeEach(() => vi.mocked(notify).mockClear());
 
 const file = (bytes: number): FileSource => ({
   kind: 'file',
@@ -16,13 +20,13 @@ const sink = () => {
 describe('pasteFilesOnAndroid', () => {
   it('goes native when the webview File is empty', async () => {
     const { add, pending } = sink();
-    await pasteFilesOnAndroid(pending, [file(0)], async () => [path]);
+    await pasteFilesOnAndroid(pending, [file(0)], async () => ({ files: [path] }));
     expect(add).toHaveBeenCalledWith([path]);
   });
   it('falls back to non-empty webview bytes when native finds nothing', async () => {
     const { add, pending } = sink();
     const web = file(3);
-    await pasteFilesOnAndroid(pending, [web], async () => []);
+    await pasteFilesOnAndroid(pending, [web], async () => ({ files: [] }));
     expect(add).toHaveBeenCalledWith([web]);
   });
   it('never imports a 0-byte File', async () => {
@@ -34,18 +38,49 @@ describe('pasteFilesOnAndroid', () => {
   });
 });
 
+const unreadable = async () => ({ files: [], reason: 'unreadable' as const });
+
+describe('an unreadable copied file', () => {
+  it('toasts once on a paste the page took over, and adds nothing', async () => {
+    const { add, pending } = sink();
+    await pasteFilesOnAndroid(pending, [file(0)], unreadable);
+    expect(add).not.toHaveBeenCalled();
+    expect(notify).toHaveBeenCalledExactlyOnceWith(UNREADABLE_COPY);
+  });
+  it('still uses webview bytes, with no toast', async () => {
+    const { add, pending } = sink();
+    const web = file(3);
+    await pasteFilesOnAndroid(pending, [web], unreadable);
+    expect(add).toHaveBeenCalledWith([web]);
+    expect(notify).not.toHaveBeenCalled();
+  });
+  it('toasts on a long-press Paste and still puts the text back', async () => {
+    const { add, pending } = sink();
+    const restore = vi.fn();
+    await pasteClipboardFiles(pending, restore, unreadable);
+    expect(add).not.toHaveBeenCalled();
+    expect(notify).toHaveBeenCalledExactlyOnceWith(UNREADABLE_COPY);
+    expect(restore).toHaveBeenCalledOnce();
+  });
+  it('says nothing when the clipboard simply held no files', async () => {
+    const { pending } = sink();
+    await pasteClipboardFiles(pending, vi.fn(), async () => ({ files: [] }));
+    expect(notify).not.toHaveBeenCalled();
+  });
+});
+
 describe('pasteClipboardFiles', () => {
   it('attaches what the phone finds and puts nothing back', async () => {
     const { add, pending } = sink();
     const restore = vi.fn();
-    await pasteClipboardFiles(pending, restore, async () => [path]);
+    await pasteClipboardFiles(pending, restore, async () => ({ files: [path] }));
     expect(add).toHaveBeenCalledWith([path]);
     expect(restore).not.toHaveBeenCalled();
   });
   it('puts the text back when the phone finds no file', async () => {
     const { add, pending } = sink();
     const restore = vi.fn();
-    await pasteClipboardFiles(pending, restore, async () => []);
+    await pasteClipboardFiles(pending, restore, async () => ({ files: [] }));
     expect(add).not.toHaveBeenCalled();
     expect(restore).toHaveBeenCalledOnce();
   });

@@ -1,5 +1,10 @@
 import { notify } from '../ui/toast';
-import { type FileSource, readClipboardFiles, readPastedPaths } from './adapter';
+import {
+  type ClipboardFiles,
+  type FileSource,
+  readClipboardFiles,
+  readPastedPaths,
+} from './adapter';
 import { androidBridge } from './android';
 import { filesForPastedText, insertedText } from './last-copy';
 import { dragHasFiles, pasteIntent, stopsAndroidPaste } from './paste';
@@ -141,6 +146,9 @@ export function takesFiles(el: HTMLElement, pending: () => PendingFiles) {
 export const nonEmpty = (sources: FileSource[]): FileSource[] =>
   sources.filter((s) => s.kind !== 'file' || s.file.size > 0);
 
+/** Said when the clipboard pointed at files and none could be read. */
+export const UNREADABLE_COPY = "Couldn't read the copied file";
+
 /** Adds what holds bytes; a paste of only empty files is ignored with a toast, never imported. */
 export function addNonEmpty(pending: PendingFiles, sources: FileSource[]): void {
   const usable = nonEmpty(sources);
@@ -156,15 +164,18 @@ export function addNonEmpty(pending: PendingFiles, sources: FileSource[]): void 
 export async function pasteFilesOnAndroid(
   pending: PendingFiles,
   fromWeb: FileSource[],
-  read: () => Promise<FileSource[]> = readClipboardFiles,
+  read: () => Promise<ClipboardFiles> = readClipboardFiles,
 ): Promise<void> {
-  let native: FileSource[] = [];
+  let native: ClipboardFiles = { files: [] };
   try {
     native = await read();
   } catch {
     // Fall back to what the webview gave.
   }
-  if (native.length > 0) pending.add(native);
+  if (native.files.length > 0) pending.add(native.files);
+  // The webview's own empty Files would add a second, vaguer toast: this one says what happened.
+  else if (native.reason === 'unreadable' && nonEmpty(fromWeb).length === 0)
+    notify(UNREADABLE_COPY);
   else addNonEmpty(pending, fromWeb);
 }
 
@@ -172,16 +183,20 @@ export async function pasteFilesOnAndroid(
 export async function pasteClipboardFiles(
   pending: PendingFiles,
   restore?: () => void,
-  read: () => Promise<FileSource[]> = readClipboardFiles,
+  read: () => Promise<ClipboardFiles> = readClipboardFiles,
 ): Promise<void> {
-  let files: FileSource[] = [];
+  let found: ClipboardFiles = { files: [] };
   try {
-    files = await read();
+    found = await read();
   } catch {
     // The clipboard holds no files, or reading it was refused: nothing to attach.
   }
-  if (files.length > 0) pending.add(files);
-  else restore?.();
+  if (found.files.length > 0) {
+    pending.add(found.files);
+    return;
+  }
+  if (found.reason === 'unreadable') notify(UNREADABLE_COPY);
+  restore?.();
 }
 
 /** Types `text` into the focused field, as a paste would have. */
@@ -230,7 +245,7 @@ export async function pastePlain(
 ): Promise<void> {
   if (composer) {
     try {
-      const files = await readClipboardFiles();
+      const { files } = await readClipboardFiles();
       if (files.length > 0) {
         composer.pending().add(files);
         return;

@@ -16,8 +16,8 @@ class AttachmentWebBridge(
     private val page: () -> WebView?,
     private val actions: AttachmentActions,
 ) {
-    private fun answer(id: Int, ok: Boolean, data: String) {
-        val text = JSONObject().put("ok", ok).put("data", data).toString()
+    private fun answer(id: Int, ok: Boolean, data: String, reason: String? = null) {
+        val text = JSONObject().put("ok", ok).put("data", data).apply { reason?.let { put("reason", it) } }.toString()
         val script = "window.__mnemoraAttachResult&&window.__mnemoraAttachResult($id,${JSONObject.quote(text)})"
         activity.runOnUiThread { page()?.evaluateJavascript(script, null) }
     }
@@ -40,10 +40,10 @@ class AttachmentWebBridge(
         activity.runOnUiThread { actions.pick(which, limit) { answer(id, true, AttachmentFiles.toJson(it)) } }
     }
 
-    /** The files on the clipboard, as [pick] answers them. */
+    /** The files on the clipboard, as [pick] answers them, plus `reason: "unreadable"` when URIs were found and none could be read. */
     @JavascriptInterface
     fun readClipboard(id: Int, limit: Long) {
-        activity.runOnUiThread { actions.readClipboard(limit) { answer(id, true, AttachmentFiles.toJson(it)) } }
+        activity.runOnUiThread { actions.readClipboard(limit) { answer(id, true, AttachmentFiles.toJson(it.files), it.reason) } }
     }
 
     // A stored file is named by its hash only; Kotlin finds it in the attachments store and refuses
