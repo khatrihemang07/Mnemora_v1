@@ -69,6 +69,27 @@ export interface Entrance {
   at: number;
 }
 
+/**
+ * A stroke in flight when a step remounts the page: the new instance continues it instead of
+ * starting from a blank state (which would take the rest of the same stroke, momentum included,
+ * for a new one and step again). `queued` is a step a fresh stroke committed while the page was
+ * still settling: it is taken once the page is free.
+ */
+export interface InFlight {
+  stroke: StrokeState;
+  queued: -1 | 0 | 1;
+}
+
+/** A remount continues a stroke whose latest wheel event is no older than this. */
+const INHERIT_MS = 200;
+
+/** The stroke `kept` left for a page mounting at `now`, if it is still in flight. */
+export function inherit(kept: InFlight | undefined, now: number): InFlight | null {
+  return kept && now - kept.stroke.lastT < INHERIT_MS ? kept : null;
+}
+
+const inFlight = new Map<string, InFlight>();
+
 const entranceKey = (id: string, destination: string | undefined) => `${id}:${destination ?? ''}`;
 
 let entrance: Entrance | null = null;
@@ -102,7 +123,13 @@ export function strokePager(o: StrokePagerOptions): Attachment<HTMLElement> {
     let ax = 0;
     let ay = 0;
     let busy = false;
+    /** A step a stroke that began while the page settled has committed: taken when it is free. */
+    let queued: -1 | 0 | 1 = 0;
     let timer = 0;
+
+    const save = () => {
+      if (o.id) inFlight.set(o.id, { stroke, queued });
+    };
 
     const el = () => o.surface() ?? null;
     const track = createSlideTrack('x', el);
@@ -162,7 +189,19 @@ export function strokePager(o: StrokePagerOptions): Attachment<HTMLElement> {
       } finally {
         track.clear();
         busy = false;
+        measure();
+        takeQueued();
       }
+    }
+
+    /** The step a fresh stroke committed during the settle, if this page is still here to take it. */
+    function takeQueued() {
+      const q = queued;
+      queued = 0;
+      save();
+      if (q === 0 || track.gone || busy) return;
+      const n = o.neighbours();
+      if (q === 1 ? n.next : n.prev) void settle(q);
     }
 
     /** The wheel went quiet before the stroke travelled far enough: back to where it was. */
@@ -170,6 +209,9 @@ export function strokePager(o: StrokePagerOptions): Attachment<HTMLElement> {
       timer = 0;
       if (!busy && track.active) void settle(0);
     }
+
+    const blockedNow = (e: WheelEvent) =>
+      o.blocked ? o.blocked(e, node) : defaultWheelBlocked(e, node);
 
     const sideways = (e: WheelEvent) =>
       !e.shiftKey && !e.altKey && Math.abs(e.deltaX) > Math.abs(e.deltaY);
@@ -189,19 +231,25 @@ export function strokePager(o: StrokePagerOptions): Attachment<HTMLElement> {
         allow: { neg: n.prev, pos: n.next },
       });
       stroke = r.state;
+      save();
 
       if (r.fresh) {
         axis = null;
         ax = 0;
         ay = 0;
-        ignored = busy || (o.blocked ? o.blocked(e, node) : defaultWheelBlocked(e, node));
-        if (!ignored && !measure()) ignored = true;
+        // A stroke that begins while the page settles is judged when it commits (below).
+        ignored = busy ? false : blockedNow(e) || !measure();
         // A new stroke while the last one still drags: it springs back first.
         if (!busy && track.active) void settle(0);
       }
       // What arrives while the page is moving, and the tail of a stroke that already stepped.
       if (busy) {
-        if (sideways(e) && e.cancelable) e.preventDefault();
+        if (!sideways(e)) return;
+        if (e.cancelable) e.preventDefault();
+        if (r.commit !== 0 && queued === 0 && !blockedNow(e)) {
+          queued = r.commit;
+          save();
+        }
         return;
       }
       if (ignored || e.shiftKey) return;
@@ -232,6 +280,15 @@ export function strokePager(o: StrokePagerOptions): Attachment<HTMLElement> {
       timer = window.setTimeout(quiet, QUIET_MS);
     }
 
+    // A step remounted this page in the middle of a stroke: carry on with it.
+    const kept = o.id ? inherit(inFlight.get(o.id), performance.now()) : null;
+    if (kept) {
+      stroke = kept.stroke;
+      queued = kept.queued;
+      axis = 'x';
+      ignored = !measure();
+    }
+
     node.addEventListener('wheel', onwheel, { passive: false });
     const offPhases = onScrollPhase((m) => {
       stroke = strokeReduce(stroke, { kind: 'phase', ...m }).state;
@@ -249,8 +306,13 @@ export function strokePager(o: StrokePagerOptions): Attachment<HTMLElement> {
         queueMicrotask(() => {
           const s = el();
           if (!s || track.gone) return;
-          void enter(s, owed.from).then(track.clear);
+          void enter(s, owed.from).then(() => {
+            track.clear();
+            takeQueued();
+          });
         });
+      } else if (queued !== 0) {
+        queueMicrotask(takeQueued);
       }
     }
 
