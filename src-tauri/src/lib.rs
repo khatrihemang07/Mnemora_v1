@@ -605,6 +605,19 @@ fn announce_remote_change<R: tauri::Runtime>(handle: &tauri::AppHandle<R>, modul
 /// Turns "Sync changed a Module's data" into that Module's own change event: Todo's and the
 /// Journal's screens refresh in place after every batch, silently. The Todo widget redraws once per sync session,
 /// not per batch, so a big sync does not flood it.
+/// Runs Sync's one-time repair of rows that disagree with the change log, whether Sync is on or not.
+fn repair_out_of_order_rows(conn: &db::Connection, modules: &Modules) {
+    let registry = mnemora_sync::Registry::new(Arc::clone(modules));
+    let repaired = mnemora_core::hlc::device_id(conn)
+        .map_err(|e| e.to_string())
+        .and_then(|me| {
+            mnemora_sync::repair_apply_order(conn, &registry, &me).map_err(|e| e.to_string())
+        });
+    if let Err(e) = repaired {
+        tracing::warn!(error = %e, "could not rebuild rows from the change log");
+    }
+}
+
 fn follow_remote<R: tauri::Runtime>(
     bus: &EventBus,
     handle: tauri::AppHandle<R>,
@@ -796,6 +809,10 @@ fn setup(app: &mut tauri::App, builder: &Builder<tauri::Wry>) -> Result<(), Box<
 
     // No editor survives a restart: merge what a previous run was still holding back for one.
     editing::release_at_start(&mut conn, &modules, &device.device_id());
+
+    // Once per database: rows an older build left out of step with the change log are rebuilt
+    // from it (records delivered out of order). A failure is not the app's: it tries again.
+    repair_out_of_order_rows(&conn, &modules);
 
     let bus = EventBus::new();
     let settings = settings_store(&modules, &bus, &device);
