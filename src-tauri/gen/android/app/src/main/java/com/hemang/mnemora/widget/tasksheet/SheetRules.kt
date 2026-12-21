@@ -60,7 +60,10 @@ object SheetRules {
     fun onBox(x: Float, textLeft: Float, marker: Float): Boolean = x >= textLeft - marker && x < textLeft
 
     fun parting(result: SheetResult<SheetReply>): Parting = when (result) {
-        is SheetResult.Ok -> result.value.toast?.let { Parting(toast = it) } ?: Parting(words = result.value.message)
+        is SheetResult.Ok -> result.value.toast?.let {
+            // Only a toast with an Undo goes on over home; one that just says what happened is a system toast.
+            if (it.undo != null) Parting(toast = it) else Parting(words = it.message)
+        } ?: Parting(words = result.value.message)
         is SheetResult.NotFound -> Parting(words = result.message)
         is SheetResult.Failed -> Parting(words = result.message, failed = true)
         SheetResult.NotSetUp, SheetResult.NeedsUpdate -> Parting(failed = true)

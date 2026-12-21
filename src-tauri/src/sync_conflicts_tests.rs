@@ -958,3 +958,88 @@ fn a_conflict_raised_before_the_entry_was_deleted_is_resolved_on_both_devices() 
         assert_eq!(lines, resolved_lines(&c[1]), "same id (deleter {deleter})");
     }
 }
+
+// ---------------------------------------------------------------- Sub-task cycles (ADR 0029)
+
+fn new_task(app: &TestApp, title: &str) -> Value {
+    let task: Value = app
+        .invoke(
+            "todo_task_create",
+            json!({ "title": title, "listId": null }),
+        )
+        .unwrap();
+    task["id"].clone()
+}
+
+fn state_of(app: &TestApp, id: &Value) -> String {
+    let task: Value = app.invoke("todo_task", json!({ "id": id })).unwrap();
+    task["state"].as_str().unwrap().to_owned()
+}
+
+fn live(app: &TestApp, id: &Value) -> bool {
+    app.invoke::<Option<Value>>("todo_task", json!({ "id": id }))
+        .is_ok_and(|t| t.is_some())
+}
+
+/// Two devices each put one Task under the other, so the merged rows form a cycle; returns the
+/// cluster, the two Tasks in the cycle, one Task hanging below the first, and an unrelated one.
+fn a_cycle_made_by_sync() -> (Cluster, Value, Value, Value, Value) {
+    let c = Cluster::new(2);
+    let (x, y) = (new_task(&c[0], "X"), new_task(&c[0], "Y"));
+    let (tail, other) = (new_task(&c[0], "Tail"), new_task(&c[0], "Other"));
+    c.sync_all();
+    c[0].invoke::<Value>(
+        "todo_task_reparent",
+        json!({ "id": x, "parentId": y, "before": null, "after": null }),
+    )
+    .unwrap();
+    c[1].invoke::<Value>(
+        "todo_task_reparent",
+        json!({ "id": y, "parentId": x, "before": null, "after": null }),
+    )
+    .unwrap();
+    c[1].invoke::<Value>(
+        "todo_task_reparent",
+        json!({ "id": tail, "parentId": x, "before": null, "after": null }),
+    )
+    .unwrap();
+    c.sync_all();
+    (c, x, y, tail, other)
+}
+
+#[test]
+fn completing_a_task_in_a_sync_made_cycle_leaves_its_partner_and_unrelated_tasks_alone() {
+    let (c, x, y, tail, other) = a_cycle_made_by_sync();
+    for d in 0..2 {
+        let local = json!({ "today": "2026-10-22", "now": "14:05", "offset_min": 0 });
+        c[d].invoke::<Value>(
+            "todo_task_complete",
+            json!({ "id": x, "local": local, "source": null }),
+        )
+        .unwrap();
+        // Y is x's cycle partner, not its Sub-task: it stays open. The Task hanging below X is
+        // X's Sub-task and closes with it; an unrelated Task is never touched.
+        assert_eq!(state_of(&c[d], &x), "done", "device {d}");
+        assert_eq!(state_of(&c[d], &y), "open", "device {d}");
+        assert_eq!(state_of(&c[d], &tail), "done", "device {d}");
+        assert_eq!(state_of(&c[d], &other), "open", "device {d}");
+        c[d].invoke::<Value>("todo_task_reopen", json!({ "id": x }))
+            .unwrap();
+    }
+}
+
+#[test]
+fn deleting_a_task_in_a_sync_made_cycle_touches_nothing_else() {
+    let (c, x, y, tail, other) = a_cycle_made_by_sync();
+    c[0].invoke::<Value>("todo_task_delete", json!({ "id": y }))
+        .unwrap();
+    assert!(!live(&c[0], &y));
+    assert!(live(&c[0], &x) && live(&c[0], &tail) && live(&c[0], &other));
+    c[0].invoke::<Value>("todo_task_delete", json!({ "id": x }))
+        .unwrap();
+    // X's own Sub-task goes with it; the unrelated Task stays.
+    assert!(!live(&c[0], &tail));
+    assert!(live(&c[0], &other));
+    c.sync_all();
+    assert!(!live(&c[1], &x) && !live(&c[1], &y) && live(&c[1], &other));
+}

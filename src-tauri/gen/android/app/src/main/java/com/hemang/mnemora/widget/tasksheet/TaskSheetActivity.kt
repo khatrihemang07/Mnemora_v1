@@ -14,6 +14,8 @@ import androidx.activity.OnBackPressedCallback
 import androidx.annotation.RequiresApi
 import androidx.lifecycle.Lifecycle
 import com.hemang.mnemora.R
+import com.hemang.mnemora.attachments.AttachmentActions
+import com.hemang.mnemora.attachments.AttachmentFiles
 import com.hemang.mnemora.widget.WidgetLinks
 import com.hemang.mnemora.widget.DialogWindow
 import com.hemang.mnemora.widget.Look
@@ -21,10 +23,12 @@ import com.hemang.mnemora.widget.Palette
 import com.hemang.mnemora.widget.WidgetConfigStore
 import com.hemang.mnemora.widget.WidgetRenderer
 import com.hemang.mnemora.widget.WidgetTheme
+import com.hemang.mnemora.widget.quickadd.QuickAddActivity
 import com.hemang.mnemora.widget.quickadd.ScreenEdges
 import com.hemang.mnemora.widget.quickadd.Ui
 import com.hemang.mnemora.widget.quickadd.WindowInsetsFollower
 import com.hemang.mnemora.widget.quickadd.datesheet.DateSheet
+import com.hemang.mnemora.widget.startQuietly
 import android.widget.Toast as SystemToast
 
 /**
@@ -33,8 +37,11 @@ import android.widget.Toast as SystemToast
  * Task only through the bridge (`sheet`, ADR 0014); nothing here decides what a change means.
  */
 @RequiresApi(31)
-class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions {
+class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions, ComposerFiles {
     private lateinit var session: SheetSession
+
+    /** The pickers, clipboard and apps the files reach (ADR 0030); made now, as its launchers need. */
+    private val attachments = AttachmentActions(this)
     private var widgetId = AppWidgetManager.INVALID_APPWIDGET_ID
 
     /** Built once the first read says which theme the app is in. */
@@ -63,6 +70,12 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions {
     private var stopped = false
     private val ticks = TickQueue()
 
+    /** The Task whose sheet opened this one (a Sub-task's row, or the parent's crumb): Back goes there. */
+    private var from: String? = null
+
+    /** The Sub-task whose checkbox asked about its open steps; the answer completes it. */
+    private var pendingChild: String? = null
+
     private inner class Screen(val ui: Ui, val light: Boolean) {
         val layers = SheetLayers(ui)
         val main = MainSheet(ui, this@TaskSheetActivity)
@@ -70,7 +83,7 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions {
         val toast = ToastBar(ui)
         val menus = MenuSheets(layers, this@TaskSheetActivity)
         val pickers = PickerSheets(layers)
-        val comments = CommentsSheet(layers, ::sendComment, ::deleteComment)
+        val comments = CommentsSheet(layers, this@TaskSheetActivity, ::sendComment, ::deleteComment)
         val editView = EditTaskView(
             layers,
             session,
@@ -82,17 +95,20 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions {
                 main.sheet.toOpeningHeight()
             },
             store = ::store,
+            attachToNotes = ::attachToNotes,
         )
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        attachments.sweepLeftovers()
         val taskId = intent.getStringExtra(EXTRA_TASK_ID)
         if (taskId == null) {
             finish()
             return
         }
         widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+        from = intent.getStringExtra(EXTRA_FROM)
         session = SheetSession(applicationContext, taskId)
         setFinishOnTouchOutside(false)
         DialogWindow.edgeToEdgeForTyping(window)
@@ -135,6 +151,7 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions {
     override fun onDestroy() {
         screen?.editView?.letGo()
         if (::session.isInitialized) session.close()
+        attachments.close()
         super.onDestroy()
     }
 
@@ -206,12 +223,14 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions {
                 reply.sheet?.let { render(it) }
                 reply.ask?.let { askSteps(it) }
                 val toast = reply.toast
+                val undo = toast?.undo
                 if (reply.close) {
-                    if (toast != null) undoOverHome = toast else reply.message?.let { say(it) }
+                    // Over home only a toast with an Undo stays up; one that just says what happened is said.
+                    if (toast != null && undo != null) undoOverHome = toast else (toast?.message ?: reply.message)?.let { say(it) }
                     dismiss()
                 } else if (toast != null) {
-                    offered = toast
-                    screen?.toast?.show(toast.message) { write(SheetAction.Undo(toast.undo)) }
+                    if (undo != null) offered = toast
+                    screen?.toast?.show(toast.message, undo?.let { { write(SheetAction.Undo(it)) } })
                 }
             }
             is SheetResult.NotFound -> {
@@ -267,19 +286,57 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions {
     private fun complete(action: SheetAction) {
         if (busy) return
         busy = true
+        // Only a Sub-task's own tick can ask about steps on its behalf.
+        pendingChild = (action as? SheetAction.ChildComplete)?.childId
         write(action) { busy = false }
     }
 
     private fun askSteps(ask: Ask) {
+        // The question may be a Sub-task row's: its answer completes that Sub-task.
+        val child = pendingChild
+        pendingChild = null
+        fun answer(tickSteps: Boolean) = if (child != null) SheetAction.ChildComplete(child, tickSteps) else SheetAction.Complete(tickSteps)
         screen?.dialog?.show(
             ask.title,
             ask.message,
             listOf(
                 Choice(getString(R.string.widget_steps_cancel)) {},
-                Choice(getString(R.string.widget_steps_tick_all)) { complete(SheetAction.Complete(true)) },
-                Choice(getString(R.string.widget_steps_complete), primary = true) { complete(SheetAction.Complete(false)) },
+                Choice(getString(R.string.widget_steps_tick_all)) { complete(answer(true)) },
+                Choice(getString(R.string.widget_steps_complete), primary = true) { complete(answer(false)) },
             ),
         )
+    }
+
+    // --- Sub-tasks -----------------------------------------------------------------------------------
+
+    /** A Sub-task's checkbox: ticks or reopens it, through the parent's sheet. */
+    override fun tickSubtask(row: Subtask) {
+        complete(if (row.isOpen) SheetAction.ChildComplete(row.id, null) else SheetAction.ChildReopen(row.id))
+    }
+
+    /** A Sub-task's row: its own sheet opens over this one, and Back comes back here. */
+    override fun openSubtask(id: String) = openSheet(id)
+
+    /** The parent's crumb: its sheet, or Back when it is the sheet this one was opened from. */
+    override fun openParent() {
+        val parent = data?.parent ?: return
+        openSheet(parent.id)
+    }
+
+    private fun openSheet(id: String) {
+        if (closing) return
+        if (id == from) return dismiss()
+        // Like leaving by Home: what is unsaved here stays for when Back returns.
+        keepDraft()
+        startQuietly(stacked(this, id, widgetId, session.taskId))
+    }
+
+    /** "Add sub-task": Quick add opens over the sheet set to this Task, and the sheet lists what was added once it is back. */
+    override fun addSubtask() {
+        val now = data ?: return
+        if (closing) return
+        keepDraft()
+        startQuietly(QuickAddActivity.subtaskIntent(this, now.id, now.title.plain, widgetId))
     }
 
     /** The List name: the sheet closes and the app opens on that List (the Inbox for a loose Task). */
@@ -401,7 +458,20 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions {
 
     override fun wontDo() = write(SheetAction.WontDo)
 
-    override fun delete() = write(SheetAction.Delete)
+    /** A Task with Sub-tasks asks first, naming how many go with it; Undo brings them all back. */
+    override fun delete() {
+        val confirm = data?.menu?.deleteConfirm
+        val shown = screen
+        if (confirm == null || shown == null) return write(SheetAction.Delete)
+        shown.dialog.show(
+            confirm.title,
+            confirm.message,
+            listOf(
+                Choice(getString(R.string.widget_sheet_cancel)) {},
+                Choice(getString(R.string.widget_sheet_delete_confirm), primary = true) { write(SheetAction.Delete) },
+            ),
+        )
+    }
 
     override fun copyLink() {
         val menu = data?.menu ?: return
@@ -412,9 +482,101 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions {
 
     // --- Comments and Save ---------------------------------------------------------------------------
 
-    private fun sendComment(body: String, editing: Comment?, done: (Boolean) -> Unit) {
-        val action = if (editing == null) SheetAction.CommentAdd(body) else SheetAction.CommentEdit(editing.id, body)
+    private fun sendComment(body: String, editing: Comment?, add: List<String>, remove: List<String>, done: (Boolean) -> Unit) {
+        val action = if (editing == null) SheetAction.CommentAdd(body, add) else SheetAction.CommentEdit(editing.id, body, add, remove)
         write(action) { done(it is SheetResult.Ok) }
+    }
+
+    // --- Files (ADR 0030) ----------------------------------------------------------------------------
+
+    private fun stored(file: AttachedFile) = AttachmentFiles.Stored(file.sha256, file.name, file.mime)
+
+    override fun fileLimit(): Long = data?.fileLimitBytes ?: 0L
+
+    private fun said(words: String?) {
+        if (words != null) screen?.toast?.show(words, null)
+    }
+
+    /** The paperclip: Photos · Camera · File, then that picker. */
+    override fun chooseFiles(done: (List<AttachmentFiles.Picked>) -> Unit) {
+        val shown = screen ?: return
+        shown.ui.hideKeyboard(shown.layers.root)
+        shown.layers.fitted { content, close ->
+            fun row(icon: Int, words: Int, kind: AttachmentFiles.PickKind) = SheetKit.menuRow(shown.ui, icon, getString(words)) {
+                close()
+                attachments.pick(kind, fileLimit(), done)
+            }
+            content.addView(row(R.drawable.qa_image, R.string.widget_sheet_photos, AttachmentFiles.PickKind.PHOTOS))
+            content.addView(row(R.drawable.qa_camera, R.string.widget_sheet_camera, AttachmentFiles.PickKind.CAMERA))
+            content.addView(row(R.drawable.qa_file, R.string.widget_sheet_file, AttachmentFiles.PickKind.ANY))
+        }
+    }
+
+    /** The notes' paperclip: each picked file is stored, then all attach at once; a refusal is said. */
+    private fun attachToNotes() {
+        chooseFiles { picked ->
+            val staged = ArrayList<String>()
+            var waiting = 0
+            var asked = false
+            fun finish() {
+                if (asked && waiting == 0 && staged.isNotEmpty()) write(SheetAction.NotesFiles(staged))
+            }
+            picked.forEach { file ->
+                if (file.tooBig) return@forEach said(overLimitWords(this, fileLimit()))
+                if (file.path.isEmpty()) return@forEach said(getString(R.string.widget_sheet_file_failed))
+                waiting++
+                importFile(file.path) { result ->
+                    waiting--
+                    when (result) {
+                        is SheetResult.Ok -> staged.add(result.value.staged)
+                        is SheetResult.Failed -> said(result.message ?: getString(R.string.widget_sheet_file_failed))
+                        else -> said(getString(R.string.widget_sheet_file_failed))
+                    }
+                    finish()
+                }
+            }
+            asked = true
+            finish()
+        }
+    }
+
+    override fun importFile(path: String, done: (SheetResult<Imported>) -> Unit) = session.importFile(path, done)
+
+    /** A tap: the file opens in the system's app; one still on its way says when it arrives. */
+    override fun openFile(file: AttachedFile) {
+        if (!file.filePresent || file.path == null) return said(file.arrives)
+        said(attachments.open(stored(file)))
+    }
+
+    /** A long-press: Copy · Share · Save to… · Remove (only Remove for a file not on this phone yet). */
+    override fun fileMenu(file: AttachedFile, owner: FileOwner) {
+        val shown = screen ?: return
+        shown.ui.hideKeyboard(shown.layers.root)
+        val here = file.filePresent && file.path != null
+        shown.layers.fitted { content, close ->
+            fun row(icon: Int, words: Int, danger: Boolean = false, act: () -> Unit) {
+                val palette = shown.ui.palette
+                val ink = if (danger) palette.danger else palette.ink
+                content.addView(SheetKit.menuRow(shown.ui, icon, getString(words), ink, if (danger) palette.danger else palette.muted) {
+                    close()
+                    act()
+                })
+            }
+            if (here) {
+                row(R.drawable.qa_copy, R.string.widget_sheet_copy_file) {
+                    said(attachments.copy(stored(file)))
+                    // From Android 13 the system confirms a copy itself.
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) said(getString(R.string.widget_sheet_copied))
+                }
+                row(R.drawable.qa_share, R.string.widget_sheet_share_file) { said(attachments.share(stored(file))) }
+                row(R.drawable.qa_download, R.string.widget_sheet_save_file) {
+                    attachments.save(stored(file)) { error -> if (error != AttachmentActions.CANCELLED) said(error) }
+                }
+            }
+            row(R.drawable.qa_trash, R.string.widget_sheet_remove_file, danger = true) {
+                write(SheetAction.FileRemove(owner, file.id, file.name))
+            }
+        }
     }
 
     private fun deleteComment(comment: Comment) = write(SheetAction.CommentDelete(comment.id))
@@ -423,11 +585,26 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions {
 
     companion object {
         private const val EXTRA_TASK_ID = "task_id"
+        private const val EXTRA_FROM = "from"
         private const val DATE = "date"
         private const val MATCH = android.view.ViewGroup.LayoutParams.MATCH_PARENT
 
         /** The share of its height the sheet starts at, fading in, as the reference recordings. */
         private const val ENTER_FROM = 0.7f
+
+        /**
+         * The sheet of [taskId] over the sheet of [from] (a Sub-task over its parent, or back): it joins
+         * the task of the sheet that opens it, so Back returns there.
+         */
+        fun stacked(context: Context, taskId: String, widgetId: Int, from: String): Intent =
+            Intent(context, TaskSheetActivity::class.java)
+                // A different data URI makes this intent unequal to the task's root intent (extras do not
+                // count), so Android pushes a new sheet on that task instead of just bringing it to front.
+                .setData(android.net.Uri.parse("mnemora-sheet://task/$taskId"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra(EXTRA_TASK_ID, taskId)
+                .putExtra(EXTRA_FROM, from)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
 
         /** The sheet of [taskId], in the theme of the widget [widgetId]. A fresh task each time. */
         fun intent(context: Context, taskId: String, widgetId: Int): Intent =

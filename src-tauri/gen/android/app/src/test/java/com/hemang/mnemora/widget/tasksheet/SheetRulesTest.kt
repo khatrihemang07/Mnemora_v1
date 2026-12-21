@@ -79,8 +79,11 @@ class SheetRulesTest {
     @Test
     fun aReplyToAClosingSheetStillHandsOverItsUndoAndItsErrors() {
         val toast = Toast("Deleted", "{}")
+        // A toast with nothing to undo is only said, not kept over home.
+        val said = Toast("Reopened “Trip” too", null)
         fun reply(toast: Toast?, message: String?) = SheetResult.Ok(SheetReply(null, toast, null, false, true, message))
         assertEquals(Parting(toast = toast), SheetRules.parting(reply(toast, "ignored")))
+        assertEquals(Parting(words = "Reopened “Trip” too"), SheetRules.parting(reply(said, null)))
         assertEquals(Parting(words = "Done"), SheetRules.parting(reply(null, "Done")))
         assertEquals(Parting(words = "Gone"), SheetRules.parting(SheetResult.NotFound("Gone")))
         assertEquals(Parting(words = "No", failed = true), SheetRules.parting(SheetResult.Failed("No")))

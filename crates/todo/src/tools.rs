@@ -18,6 +18,7 @@ use crate::repo::{COLUMNS, from_row};
 use crate::steps::checklist_items;
 use crate::task::{Task, TaskState};
 use crate::{comment_repo, list_repo};
+use mnemora_core::attach;
 
 /// The Module's id, as the change log and the AI name it.
 const MODULE_ID: &str = "todo";
@@ -233,7 +234,7 @@ pub(crate) fn list_label(names: &std::collections::HashMap<String, String>, task
 
 /// A Task's row. Each timestamp is epoch milliseconds, with a `_local` reading in the device's zone.
 fn row_json(task: &Task, list: &str, zone: &str) -> Value {
-    json!({
+    let mut row = json!({
         "id": task.id,
         "title": task.title,
         "list": list,
@@ -242,7 +243,12 @@ fn row_json(task: &Task, list: &str, zone: &str) -> Value {
         "priority": task.priority,
         "closed_at": task.closed_at,
         "closed_at_local": task.closed_at.and_then(|ms| local_time::minute(ms, zone)),
-    })
+    });
+    // A Sub-task names its parent (ADR 0029).
+    if let Some(parent) = &task.parent_title {
+        row["parent"] = json!(parent);
+    }
+    row
 }
 
 /// The rows of `tasks` for a list or search, each with its Comment hints (see `with_comment_hints`).
@@ -462,16 +468,25 @@ impl Tool for Read {
                 .collect();
             body["steps"] = json!(steps);
         }
+        if let Ok(Some(line)) = attach::attached_line(conn, attach::TASK_NOTES, &task.id) {
+            body["notes_attached"] = json!(line);
+        }
         if args.flag("comments") == Some(true) {
             let comments: Vec<Value> = match comment_repo::for_task(conn, &task.id) {
                 Ok(list) => list
                     .into_iter()
                     .map(|c| {
-                        json!({
+                        let mut row = json!({
                             "body": c.body,
                             "created_at": c.created_at,
                             "created_at_local": local_time::minute(c.created_at, zone),
-                        })
+                        });
+                        // The AI is told a file is attached (its name and type), never its contents.
+                        if let Ok(Some(line)) = attach::attached_line(conn, attach::COMMENT, &c.id)
+                        {
+                            row["attached"] = json!(line);
+                        }
+                        row
                     })
                     .collect(),
                 Err(_) => return unreadable(),

@@ -10,12 +10,17 @@ object SheetReplies {
     fun sheet(json: String?): SheetResult<SheetReply> = read(json) { ok ->
         SheetReply(
             sheet = ok.optJSONObject("sheet")?.let { data(it) },
-            toast = ok.optJSONObject("toast")?.let { Toast(it.getString("message"), it.getJSONObject("undo").toString()) },
+            toast = ok.optJSONObject("toast")?.let { Toast(it.getString("message"), it.optJSONObject("undo")?.toString()) },
             ask = ok.optJSONObject("ask")?.let { Ask(it.getString("title"), it.getString("message"), it.getInt("count")) },
             stale = ok.optBoolean("stale"),
             close = ok.optBoolean("close"),
             message = text(ok, "message"),
         )
+    }
+
+    /** The answer to `import_file`: the staged file to send with a Comment, and what its chip shows. */
+    fun imported(json: String?): SheetResult<Imported> = read(json) { ok ->
+        Imported(ok.getJSONObject("staged").toString(), ok.getString("size_text"), text(ok, "thumb_path"))
     }
 
     fun reading(json: String?): SheetResult<EditReading> = read(json) { ok ->
@@ -69,6 +74,7 @@ object SheetReplies {
             id = o.getString("id"),
             state = o.getString("state"),
             appTheme = o.getString("app_theme"),
+            fileLimitBytes = o.getLong("file_limit_bytes"),
             list = ListLabel(text(list, "id"), list.getString("name"), text(list, "emoji")),
             title = TitleText(title.getString("raw"), title.getString("plain"), inlines(title.getJSONArray("spans"))),
             checkbox = Checkbox(box.getBoolean("checked"), box.getBoolean("wont"), box.getString("tone")),
@@ -90,7 +96,7 @@ object SheetReplies {
                 },
             ),
             chips = Chips(chips.getBoolean("notes"), chips.getBoolean("priority")),
-            notes = Notes(notes.getString("raw"), notes.getBoolean("empty"), blocks(notes.getJSONArray("blocks"))),
+            notes = Notes(notes.getString("raw"), notes.getBoolean("empty"), blocks(notes.getJSONArray("blocks")), files(notes.optJSONArray("files"))),
             comments = Comments(
                 comments.getInt("count"),
                 comments.getBoolean("show_all"),
@@ -101,6 +107,7 @@ object SheetReplies {
                         inlines(it.getJSONArray("spans")),
                         it.getString("stamp"),
                         it.getString("fold_stamp"),
+                        files(it.optJSONArray("files")),
                     )
                 },
             ),
@@ -112,12 +119,49 @@ object SheetReplies {
                 menu.getBoolean("wont_do"),
                 menu.getString("link"),
                 menu.getString("link_copied"),
+                canMove = menu.optBoolean("can_move", true),
+                deleteConfirm = menu.optJSONObject("delete_confirm")?.let { Confirm(it.getString("title"), it.getString("message")) },
             ),
             history = list(o.getJSONArray("history")) {
                 HistoryLine(it.getString("line"), it.getString("at"), it.getString("kind"), text(it, "device"))
             },
+            parent = o.optJSONObject("parent")?.let { SheetParent(it.getString("id"), it.getString("title")) },
+            subtasks = o.optJSONObject("subtasks")?.let { subtasks(it) } ?: Subtasks(0, 0, emptyList()),
         )
     }
+
+    fun files(array: JSONArray?): List<AttachedFile> =
+        if (array == null) emptyList() else list(array) {
+            AttachedFile(
+                id = it.getString("id"),
+                sha256 = it.getString("sha256"),
+                name = it.getString("name"),
+                mime = it.getString("mime"),
+                size = it.getLong("size"),
+                sizeText = it.getString("size_text"),
+                isImage = it.getBoolean("is_image"),
+                path = text(it, "path"),
+                thumbPath = text(it, "thumb_path"),
+                filePresent = it.getBoolean("file_present"),
+                arrives = it.getString("arrives"),
+            )
+        }
+
+    private fun subtasks(o: JSONObject) = Subtasks(
+        done = o.getInt("done"),
+        total = o.getInt("total"),
+        rows = list(o.getJSONArray("rows")) {
+            val box = it.getJSONObject("checkbox")
+            Subtask(
+                id = it.getString("id"),
+                plain = it.getString("plain"),
+                spans = inlines(it.getJSONArray("spans")),
+                checkbox = Checkbox(box.getBoolean("checked"), box.getBoolean("wont"), box.getString("tone")),
+                state = it.getString("state"),
+                date = it.optJSONObject("date")?.let { d -> SubtaskDate(d.getString("label"), d.getString("tone")) },
+            )
+        },
+    )
 
     private fun blocks(array: JSONArray): List<Block> = list(array) { b ->
         when (b.getString("t")) {

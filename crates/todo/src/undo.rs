@@ -14,7 +14,7 @@ use crate::error::TodoError;
 use crate::repeat::occurrence_id;
 use crate::service::{ENTITY, record_at, reopen_task};
 use crate::task::{TaskState, validate_notes, validate_priority, validate_title};
-use crate::{list_repo, repo, task_service};
+use crate::{list_repo, repo, subtask, task_service};
 
 /// What a Task puts back: its content, not its order key, counts or timestamps. Closing a Task
 /// is its state with the time it closed, put back together.
@@ -22,6 +22,7 @@ const FIELDS: &[FieldRule] = &[
     field("title"),
     text_field("notes"),
     field("list_id"),
+    field("parent_id"),
     field("due_date"),
     field("due_time"),
     field("repeat_freq"),
@@ -36,8 +37,20 @@ const FIELDS: &[FieldRule] = &[
 /// The kinds of Task row that have an Undo. A Skip leaves no copy, so putting its Due date back
 /// is all it needs; a Done on a repeating Task is undone by `withdraw`, which takes the copy away.
 const KINDS: &[&str] = &[
-    "created", "edited", "done", "wont", "skipped", "reopened", "moved", "due", "priority",
-    "repeat", "deleted", "restored",
+    "created",
+    "subtask_added",
+    "subtask_moved",
+    "edited",
+    "done",
+    "wont",
+    "skipped",
+    "reopened",
+    "moved",
+    "due",
+    "priority",
+    "repeat",
+    "deleted",
+    "restored",
 ];
 
 /// Todo's Undo seam.
@@ -124,6 +137,15 @@ impl Reverter for TodoReverter {
             sets.push((column(rule), sql));
         }
         let now = now_ms();
+        // Putting back the state of a parent that closed Sub-tasks with it (a cascade) puts
+        // them back too: one row, one Undo.
+        let reopening = values.get("state").and_then(Value::as_str) == Some("open");
+        if reopening
+            && let Some(task) = repo::get_any(&tx, id)?
+            && let Some(closed_at) = task.closed_at.filter(|_| task.state != TaskState::Open)
+        {
+            subtask::reopen_closed_with(&tx, id, closed_at, now)?;
+        }
         sets.push(("updated_at", Sql::Integer(now)));
         let refs: Vec<(&str, &dyn rusqlite::ToSql)> = sets
             .iter()
@@ -131,6 +153,9 @@ impl Reverter for TodoReverter {
             .collect();
         repo::update_columns(&tx, id, &refs)?;
         let task = repo::get_any(&tx, id)?.ok_or(TodoError::TaskNotFound)?;
+        if values.contains_key("list_id") {
+            subtask::carry_list(&tx, &task, now)?;
+        }
         let op = if values.contains_key("state") {
             ChangeOp::Tick
         } else if values.len() == 1 && values.contains_key("list_id") {

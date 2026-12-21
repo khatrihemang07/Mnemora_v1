@@ -140,10 +140,25 @@ impl Activity {
         conn: &Connection,
         item: &ItemRef,
     ) -> AppResult<Option<Vec<Row>>> {
+        self.describe_as(conn, item, false)
+    }
+
+    /// `describe`, with `history` asking for the item's own History (see
+    /// [`Describer::describe_history`]).
+    fn describe_as(
+        &self,
+        conn: &Connection,
+        item: &ItemRef,
+        history: bool,
+    ) -> AppResult<Option<Vec<Row>>> {
         let Some(owner) = self.describer(&item.module) else {
             return Ok(None);
         };
-        let mut rows = owner.describe(conn, item)?;
+        let mut rows = if history {
+            owner.describe_history(conn, item)?
+        } else {
+            owner.describe(conn, item)?
+        };
         for lender in &self.lenders {
             let mut added = lender.describe_on(conn, item)?;
             if let Some(standing) = rows.last() {
@@ -168,7 +183,8 @@ impl Activity {
     pub fn rows(&self, conn: &Connection, q: &Query) -> AppResult<Vec<Row>> {
         let mut rows = Vec::new();
         for item in self.items(conn, q)? {
-            if let Some(found) = self.describe(conn, &item)? {
+            // One item asked for is its History; the page of everything keeps one row per event.
+            if let Some(found) = self.describe_as(conn, &item, q.item.is_some())? {
                 rows.extend(net_undos(found));
             }
         }

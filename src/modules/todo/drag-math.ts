@@ -70,3 +70,24 @@ export function autoScrollSpeed(
   if (y > bottom - edge) return Math.round(max * Math.min(1, (y - (bottom - edge)) / edge));
   return 0;
 }
+
+/**
+ * Where the floating label sits: down and right of the pointer, but kept inside the viewport (a
+ * label that does not fit on the right goes to the left of the pointer, and it never leaves the edges).
+ */
+export function labelPosition(
+  pointer: { x: number; y: number },
+  label: { width: number; height: number },
+  viewport: { width: number; height: number },
+  gap = { x: 14, y: 10 },
+  margin = 8,
+): { x: number; y: number } {
+  const right = pointer.x + gap.x;
+  const x =
+    right + label.width + margin <= viewport.width ? right : pointer.x - gap.x - label.width;
+  const y = pointer.y + gap.y;
+  return {
+    x: Math.max(margin, Math.min(x, viewport.width - label.width - margin)),
+    y: Math.max(margin, Math.min(y, viewport.height - label.height - margin)),
+  };
+}

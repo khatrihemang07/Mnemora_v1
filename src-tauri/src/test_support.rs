@@ -41,8 +41,8 @@ use crate::{
     JournalEntryDeletedEvent, LinkOpenedEvent, SettingsChangedEvent, SyncConflictsEvent,
     SyncLogEvent, SyncNewConflictsEvent, SyncPairingEvent, SyncPeersEvent, TodoChangedEvent,
     TodoListsMergedEvent, TodoTaskDeletedEvent, activity, ai, ai_next, ai_reflections,
-    ai_reflections_manual, ai_reflections_page, commands, editing, journal, links, modules,
-    settings_store, sync, sync_conflicts, todo,
+    ai_reflections_manual, ai_reflections_page, attachments, commands, editing, journal, links,
+    modules, settings_store, sync, sync_conflicts, todo,
 };
 
 /// The wall clock a [`TestApp`] stamps its change-log records with: the system clock plus a
@@ -133,6 +133,8 @@ impl TestApp {
         let modules: Modules = Arc::new(modules());
         let module_refs: Vec<&dyn Module> = modules.iter().map(AsRef::as_ref).collect();
         let mut conn = db::open_in_memory().unwrap();
+        // The files sit in the app's data folder, as they do beside the real database.
+        db::set_attachments_dir(&conn, paths.attachments_dir.clone()).unwrap();
         let clock = Arc::new(TestClock::default());
         let source = Arc::clone(&clock);
         db::set_time_source(&conn, Arc::new(move || source.now())).unwrap();
@@ -168,7 +170,7 @@ impl TestApp {
         state.sync.reconcile(state.device.get().sync.enabled);
 
         let app = mock_builder()
-            .invoke_handler(specta_builder_for!(MockRuntime).invoke_handler())
+            .invoke_handler(invoke_handler_for!(MockRuntime))
             .manage(state)
             .manage(crate::links::PendingLinks::default())
             .build(mock_context(noop_assets()))
@@ -217,6 +219,47 @@ impl TestApp {
             invoke_key: INVOKE_KEY.to_string(),
         };
         get_ipc_response(&self.window, request).map(|body| body.deserialize().unwrap())
+    }
+
+    /// Calls a raw-body command as the screen does: `bytes` is the body, `headers` are pairs.
+    #[allow(clippy::unwrap_used)]
+    pub fn invoke_raw<T: DeserializeOwned>(
+        &self,
+        command: &str,
+        bytes: Vec<u8>,
+        headers: &[(&str, &str)],
+    ) -> Result<T, Value> {
+        let mut map = HeaderMap::default();
+        for (key, value) in headers {
+            map.insert(
+                tauri::http::header::HeaderName::from_bytes(key.as_bytes()).unwrap(),
+                value.parse().unwrap(),
+            );
+        }
+        let request = InvokeRequest {
+            cmd: command.into(),
+            callback: CallbackFn(0),
+            error: CallbackFn(1),
+            url: "tauri://localhost".parse().unwrap(),
+            body: InvokeBody::Raw(bytes),
+            headers: map,
+            invoke_key: INVOKE_KEY.to_string(),
+        };
+        get_ipc_response(&self.window, request).map(|body| body.deserialize().unwrap())
+    }
+
+    /// Imports pasted bytes the way the screen does (`attachment_import_bytes`).
+    pub fn import_bytes(
+        &self,
+        name: &str,
+        mime: Option<&str>,
+        bytes: Vec<u8>,
+    ) -> Result<Value, Value> {
+        self.invoke_raw(
+            "attachment_import_bytes",
+            bytes,
+            &[("x-name", name), ("x-mime", mime.unwrap_or(""))],
+        )
     }
 
     /// Saves one Setting, as the Settings screen would: `key` is the full `module.key`.
@@ -334,6 +377,8 @@ impl TestApp {
 /// the same millisecond are ordered by the clock's counter, then by device id.
 pub struct Cluster {
     devices: Vec<TestApp>,
+    /// Bytes of a file in one chunk, when a test wants them small.
+    blob_chunk: std::cell::Cell<Option<usize>>,
 }
 
 impl Cluster {
@@ -346,7 +391,10 @@ impl Cluster {
         for d in &devices {
             d.clock().freeze(Self::START);
         }
-        Self { devices }
+        Self {
+            devices,
+            blob_chunk: std::cell::Cell::default(),
+        }
     }
 
     /// A cluster of devices built by the caller (some with Sync off, for instance). Their clocks
@@ -355,7 +403,10 @@ impl Cluster {
         for d in &devices {
             d.clock().freeze(Self::START);
         }
-        Self { devices }
+        Self {
+            devices,
+            blob_chunk: std::cell::Cell::default(),
+        }
     }
 
     /// Runs one exchange between devices `a` and `b`, each end over its own database. The line
@@ -391,8 +442,17 @@ impl Cluster {
             link.cut_after(n);
         }
         let (mut ea, mut eb) = (Endpoint::new(session_a, ta), Endpoint::new(session_b, tb));
+        if let Some(bytes) = self.blob_chunk.get() {
+            ea = ea.with_blob_chunk(bytes);
+            eb = eb.with_blob_chunk(bytes);
+        }
         let done = pump((&mut ea, &db_a), (&mut eb, &db_b));
         done.map(|()| (ea.session().stats().clone(), eb.session().stats().clone()))
+    }
+
+    /// Makes files travel in chunks of `bytes` (so a small test file takes several).
+    pub fn blob_chunk(&self, bytes: usize) {
+        self.blob_chunk.set(Some(bytes));
     }
 
     /// Runs one exchange between `a` and `b`; panics if it fails.

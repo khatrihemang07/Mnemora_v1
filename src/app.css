@@ -120,6 +120,13 @@ textarea,
   background: color-mix(in oklch, var(--accent) 25%, transparent);
 }
 
+/* A composer while files are dragged over it (set by `takesFiles`, and by the shell for a drag from Finder). */
+[data-dropping] {
+  outline: 2px dashed var(--accent);
+  outline-offset: 2px;
+  background-color: color-mix(in oklch, var(--accent) 8%, transparent);
+}
+
 /* N1-B: soft halo, keyboard focus only. */
 :focus {
   outline: none;
@@ -133,6 +140,18 @@ textarea,
 [data-bare]:focus-visible {
   outline: none;
   box-shadow: none;
+}
+
+/* A touch screen has no Tab key: a text field keeps no halo there, since the browser matches
+   :focus-visible on every focused text field, even after a tap or a programmatic .focus(). The
+   field's frame (or its own border) shows focus instead. */
+@media (pointer: coarse) {
+  input:focus-visible,
+  textarea:focus-visible,
+  [contenteditable="true"]:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
 }
 
 /* N11-A: thin scrollbars that appear on hover. */

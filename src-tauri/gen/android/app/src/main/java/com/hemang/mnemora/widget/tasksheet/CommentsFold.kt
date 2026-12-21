@@ -12,7 +12,7 @@ import com.hemang.mnemora.widget.quickadd.Ui
  * "Comments N", folded at first. Unfolded: the newest one (three lines) and "Show all". [onOpen]
  * asks for the Comments sheet, with the cursor in the composer when true.
  */
-class CommentsFold(private val ui: Ui, private val onOpen: (focus: Boolean) -> Unit) {
+class CommentsFold(private val ui: Ui, private val files: FileActions, private val onOpen: (focus: Boolean) -> Unit) {
     /** Told when the newest Comment has just unfolded. */
     var onUnfold: () -> Unit = {}
 
@@ -25,12 +25,15 @@ class CommentsFold(private val ui: Ui, private val onOpen: (focus: Boolean) -> U
         onElsewhere = { onOpen(false) }
         clamp(3)
     }
+    /** The newest Comment's thumbnails (the first few, "+N" for the rest), under its words. */
+    private val strip = FileStrip(ui, files, limit = THUMBS)
     private val stamp = ui.text("", 12f, ui.palette.muted).apply { setPadding(0, ui.dp(6), 0, 0) }
     private val newest = SheetKit.pressableCard(ui) { onOpen(false) }.apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.NO_GRAVITY
         setPadding(ui.dp(16), ui.dp(16), ui.dp(16), ui.dp(14))
         addView(words, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        addView(strip.view, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = ui.dp(8) })
         addView(stamp, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
     }
     private val all = SheetKit.pressableCard(ui) { onOpen(false) }.apply {
@@ -81,7 +84,15 @@ class CommentsFold(private val ui: Ui, private val onOpen: (focus: Boolean) -> U
         all.visibility = if (open && comments.showAll) View.VISIBLE else View.GONE
         if (last != null) {
             words.show(MarkdownRuns.inline(last.spans))
+            // A Comment of files alone has no words: the card is its thumbnails.
+            words.visibility = if (last.raw.isBlank()) View.GONE else View.VISIBLE
+            strip.bind(last.files, FileOwner.OnComment(last.id))
             stamp.text = last.foldStamp
         }
+    }
+
+    private companion object {
+        /** How many thumbnails the fold shows before "+N". */
+        const val THUMBS = 3
     }
 }

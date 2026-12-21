@@ -2,13 +2,17 @@
 //! as the app's command, and answers with what the app says afterwards: the toast and how to undo
 //! it, or the open-steps question. Task text must never reach a log line.
 
+use mnemora_core::attach::{self, StagedFile};
 use mnemora_core::error::AppResult;
 use mnemora_core::util::new_id;
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 
-use crate::comment_service::{add_comment, delete_comment, edit_comment, restore_comment};
-use crate::list_repo;
+use crate::attachments::change_notes_files;
+use crate::comment_service::{
+    add_comment_with, comments, delete_comment, edit_comment_with, restore_comment,
+};
+use crate::error::TodoError;
 use crate::recurrence::{RepeatRule, Rule};
 use crate::repeat::{Completion, rule_of, skip_task};
 use crate::schedule::{DueChange, restore_when, set_when};
@@ -16,11 +20,13 @@ use crate::service::{complete_task, move_task, reopen_task};
 use crate::sheet_edit::{Draft, save_edit, tick_step};
 use crate::sheet_text;
 use crate::steps::{open_steps, tick_all_steps};
+use crate::subtask::{reopen_cascade, tree_counts};
 use crate::task::{Task, TaskState};
 use crate::task_service::{delete_task, restore_task, set_priority, task, update_task, wont_do};
 use crate::when::LocalNow;
 use crate::when_sheet::Pick;
 use crate::widget_text::plain_title;
+use crate::{list_repo, repo};
 
 /// The part of the Edit task view a hold covers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -53,7 +59,12 @@ pub enum Undo {
         /// The notes before they were all ticked.
         notes: Option<String>,
     },
-    /// Brings a deleted Task back.
+    /// Reopens a Task and the Sub-tasks closed together with it: the Undo of a cascade.
+    ReopenCascade {
+        /// The parent.
+        id: String,
+    },
+    /// Brings a deleted Task back, with the Sub-tasks deleted with it.
     RestoreTask {
         /// The Task.
         id: String,
@@ -76,6 +87,11 @@ pub enum Undo {
         /// Repeat before.
         repeat: Option<RepeatRule>,
     },
+    /// Brings back a file taken off a Comment or the notes.
+    RestoreFile {
+        /// The Attachment.
+        id: String,
+    },
     /// Brings a deleted Comment back.
     RestoreComment {
         /// The Comment.
@@ -93,8 +109,21 @@ pub enum SheetWrite {
         #[serde(default)]
         tick_steps: Option<bool>,
     },
-    /// The ticked checkbox of a closed Task.
+    /// The ticked checkbox of a closed Task. A Sub-task's brings its closed parents back.
     Reopen,
+    /// The checkbox of a Sub-task row in the Sub-tasks section: as `Complete`, on that Sub-task.
+    ChildComplete {
+        /// The Sub-task, a direct child of the sheet's Task.
+        child_id: String,
+        /// True ticks every step first; false completes as it is.
+        #[serde(default)]
+        tick_steps: Option<bool>,
+    },
+    /// The ticked checkbox of a closed Sub-task row: as `Reopen`, on that Sub-task.
+    ChildReopen {
+        /// The Sub-task, a direct child of the sheet's Task.
+        child_id: String,
+    },
     /// The Edit task view's Save.
     Save {
         /// What the view holds.
@@ -139,10 +168,13 @@ pub enum SheetWrite {
     StopRepeating,
     /// "Delete task".
     Delete,
-    /// Send in the Comments composer.
+    /// Send in the Comments composer. The text may be blank when there are files.
     CommentAdd {
         /// The text.
         body: String,
+        /// Files already imported into the store, attached with it.
+        #[serde(default)]
+        files: Vec<StagedFile>,
     },
     /// Send while editing a Comment.
     CommentEdit {
@@ -150,6 +182,29 @@ pub enum SheetWrite {
         comment_id: String,
         /// Its new text.
         body: String,
+        /// Files already imported into the store, added to it.
+        #[serde(default)]
+        add: Vec<StagedFile>,
+        /// Attachment ids taken off it.
+        #[serde(default)]
+        remove: Vec<String>,
+    },
+    /// The notes' paperclip: files already imported, attached at once.
+    NotesFiles {
+        /// The staged files.
+        add: Vec<StagedFile>,
+    },
+    /// One file's long-press Remove, on a Comment or on the notes: with Undo.
+    FileRemove {
+        /// Whose file it is: a Comment or the Task's notes.
+        owner: FileOwner,
+        /// The Comment's id (ignored for the notes: the Task's own).
+        #[serde(default)]
+        comment_id: Option<String>,
+        /// The Attachment's id.
+        attachment_id: String,
+        /// Its name, for the toast.
+        name: String,
     },
     /// A Comment's Delete.
     CommentDelete {
@@ -163,13 +218,23 @@ pub enum SheetWrite {
     },
 }
 
+/// What a file is attached to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FileOwner {
+    /// One of the Task's Comments.
+    Comment,
+    /// The Task's notes.
+    Notes,
+}
+
 /// A toast with Undo.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Toast {
     /// `Deleted “Pay rent”`.
     pub message: String,
-    /// What Undo sends back.
-    pub undo: Undo,
+    /// What Undo sends back; none for a toast that only says what happened.
+    pub undo: Option<Undo>,
 }
 
 /// The question before completing a Task with open steps.
@@ -204,7 +269,21 @@ impl Outcome {
 
     fn toast(message: String, undo: Undo) -> Self {
         Self {
-            toast: Some(Toast { message, undo }),
+            toast: Some(Toast {
+                message,
+                undo: Some(undo),
+            }),
+            ..Self::default()
+        }
+    }
+
+    /// A toast with nothing to undo.
+    fn said(message: String) -> Self {
+        Self {
+            toast: Some(Toast {
+                message,
+                undo: None,
+            }),
             ..Self::default()
         }
     }
@@ -255,6 +334,13 @@ fn complete(
         });
     }
     let done = complete_steps(conn, id, tick_steps == Some(true), local)?;
+    // A parent takes its open Sub-tasks with it: the toast says how many, and Undo reopens all.
+    if done.occurrence.is_none() && done.cascaded > 0 {
+        return Ok(Outcome::toast(
+            sheet_text::cascaded("Completed", &before.title, done.cascaded),
+            Undo::ReopenCascade { id: id.to_owned() },
+        ));
+    }
     let next = done.occurrence.as_ref().and(done.task.due_date.as_deref());
     let notes = (tick_steps == Some(true) && count > 0 && done.occurrence.is_none())
         .then(|| before.notes.clone());
@@ -295,6 +381,9 @@ fn run_undo(conn: &mut Connection, undo: Undo) -> AppResult<()> {
                 update_task(conn, &reopened.id, &reopened.title, &notes, &new_id())?;
             }
         }
+        Undo::ReopenCascade { id } => {
+            reopen_cascade(conn, &id)?;
+        }
         Undo::RestoreTask { id } => {
             restore_task(conn, &id)?;
         }
@@ -320,8 +409,37 @@ fn run_undo(conn: &mut Connection, undo: Undo) -> AppResult<()> {
         Undo::RestoreComment { id } => {
             restore_comment(conn, &id)?;
         }
+        Undo::RestoreFile { id } => attach::restore(conn, &id)?,
     }
     Ok(())
+}
+
+/// Takes one file off a Comment or the notes. A Comment that is only files keeps its last one
+/// (Rust refuses the edit, so the Comment is never left empty).
+fn remove_file(
+    conn: &mut Connection,
+    task_id: &str,
+    owner: FileOwner,
+    comment_id: Option<&str>,
+    attachment_id: String,
+    name: &str,
+) -> AppResult<Outcome> {
+    let remove = [attachment_id.clone()];
+    match owner {
+        FileOwner::Notes => change_notes_files(conn, task_id, &[], &remove)?,
+        FileOwner::Comment => {
+            let comment_id = comment_id.ok_or(TodoError::Validation("Which comment?"))?;
+            let comment = comments(conn, task_id)?
+                .into_iter()
+                .find(|c| c.id == comment_id)
+                .ok_or(TodoError::CommentNotFound)?;
+            edit_comment_with(conn, comment_id, &comment.body, &[], &remove)?;
+        }
+    }
+    Ok(Outcome::toast(
+        sheet_text::file_removed(name),
+        Undo::RestoreFile { id: attachment_id },
+    ))
 }
 
 /// A row of the List picker: nothing when the Task is already there.
@@ -350,9 +468,17 @@ fn wont(conn: &mut Connection, id: &str, local: &LocalNow) -> AppResult<Outcome>
     if before.state != TaskState::Open {
         return Ok(Outcome::default());
     }
+    // Read before: Won't do returns the Task, not what it took along.
+    let taken = tree_counts(conn, id)?.open;
     let after = wont_do(conn, id, local)?;
     if before.repeat_freq.is_some() {
         return skipped(&before, &after, local);
+    }
+    if taken > 0 {
+        return Ok(Outcome::toast(
+            sheet_text::cascaded("Won’t do", &before.title, taken),
+            Undo::ReopenCascade { id: id.to_owned() },
+        ));
     }
     Ok(Outcome::toast(
         sheet_text::wont(&before.title),
@@ -361,6 +487,35 @@ fn wont(conn: &mut Connection, id: &str, local: &LocalNow) -> AppResult<Outcome>
             notes: None,
         },
     ))
+}
+
+/// The ticked checkbox: a Sub-task's brings its closed parents back, and the app says so.
+fn reopen(conn: &mut Connection, id: &str) -> AppResult<Outcome> {
+    let before = task(conn, id)?;
+    let closed = closed_above(conn, &before)?;
+    reopen_task(conn, id)?;
+    Ok(sheet_text::reopened_too(&closed).map_or_else(Outcome::default, Outcome::said))
+}
+
+/// The titles of the closed Tasks above a Sub-task, nearest first: what reopening it reopens.
+fn closed_above(conn: &Connection, task: &Task) -> AppResult<Vec<String>> {
+    if task.parent_id.is_none() || task.repeat_of.is_some() {
+        return Ok(Vec::new());
+    }
+    Ok(repo::ancestors(conn, &task.id)?
+        .into_iter()
+        .filter(|t| t.state != TaskState::Open)
+        .map(|t| t.title)
+        .collect())
+}
+
+/// A Sub-task row acts only on a direct child of the sheet's Task.
+fn check_child(conn: &Connection, id: &str, child_id: &str) -> AppResult<()> {
+    if task(conn, child_id)?.parent_id.as_deref() == Some(id) {
+        Ok(())
+    } else {
+        Err(TodoError::Validation("That is not a Sub-task of this Task").into())
+    }
 }
 
 /// Does `write` to the Task `id`. The caller marks the change log with where it came from.
@@ -373,8 +528,17 @@ pub fn sheet_write(
     local.check()?;
     match write {
         SheetWrite::Complete { tick_steps } => return complete(conn, id, tick_steps, local),
-        SheetWrite::Reopen => {
-            reopen_task(conn, id)?;
+        SheetWrite::Reopen => return reopen(conn, id),
+        SheetWrite::ChildComplete {
+            child_id,
+            tick_steps,
+        } => {
+            check_child(conn, id, &child_id)?;
+            return complete(conn, &child_id, tick_steps, local);
+        }
+        SheetWrite::ChildReopen { child_id } => {
+            check_child(conn, id, &child_id)?;
+            return reopen(conn, &child_id);
         }
         SheetWrite::Save { draft, session_id } => {
             save_edit(conn, id, &draft, &session_id, local)?;
@@ -424,18 +588,32 @@ pub fn sheet_write(
         }
         SheetWrite::Delete => {
             let before = task(conn, id)?;
+            // Its Sub-tasks go with it: the toast names how many.
+            let below = tree_counts(conn, id)?.descendants;
             delete_task(conn, id)?;
             return Ok(Outcome::toast(
-                sheet_text::deleted(&before.title),
+                sheet_text::deleted(&before.title, below),
                 Undo::RestoreTask { id: id.to_owned() },
             ));
         }
-        SheetWrite::CommentAdd { body } => {
-            add_comment(conn, id, &body)?;
+        SheetWrite::CommentAdd { body, files } => {
+            add_comment_with(conn, id, &body, &files)?;
         }
-        SheetWrite::CommentEdit { comment_id, body } => {
-            edit_comment(conn, &comment_id, &body)?;
+        SheetWrite::CommentEdit {
+            comment_id,
+            body,
+            add,
+            remove,
+        } => {
+            edit_comment_with(conn, &comment_id, &body, &add, &remove)?;
         }
+        SheetWrite::NotesFiles { add } => change_notes_files(conn, id, &add, &[])?,
+        SheetWrite::FileRemove {
+            owner,
+            comment_id,
+            attachment_id,
+            name,
+        } => return remove_file(conn, id, owner, comment_id.as_deref(), attachment_id, &name),
         SheetWrite::CommentDelete { comment_id } => {
             delete_comment(conn, &comment_id)?;
             return Ok(Outcome::toast(

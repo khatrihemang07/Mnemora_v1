@@ -12,7 +12,13 @@ import {
   stampLabel,
 } from './dates';
 import { movedMessage } from './lists';
-import { completedMessage, deletedMessage, wontMessage } from './tasks';
+import {
+  cascadeMessage,
+  completedMessage,
+  deletedMessage,
+  reopenedTooMessage,
+  wontMessage,
+} from './tasks';
 
 process.env.TZ = fixture.zone;
 
@@ -31,6 +37,11 @@ describe('task sheet fixture', () => {
     expect(skippedMessage(c.title, c.next, c.today)).toBe(c.skipped);
     expect(wontMessage(c.title)).toBe(c.wont);
     expect(deletedMessage(c.title)).toBe(c.deleted);
+    expect(cascadeMessage('Completed', c.title, 3)).toBe(c.cascade_completed);
+    expect(cascadeMessage('Won’t do', c.title, 1)).toBe(c.cascade_wont);
+    expect(deletedMessage(c.title, 4)).toBe(c.deleted_with);
+    expect(reopenedTooMessage(['Parent'])).toBe(c.reopened_too);
+    expect(reopenedTooMessage(['Parent', 'A', 'B'])).toBe(c.reopened_above);
     expect(movedMessage(c.list === null ? null : ({ name: c.list } as never))).toBe(c.moved);
   });
 

@@ -1,0 +1,196 @@
+{
+  "about": "Attachment rules shared by the Rust commands (src-tauri/src/subtask_fixture_tests.rs) and the browser mock (src/lib/ipc/mock-subtasks.fixture.test.ts). See ADR 0030. Each case runs on a fresh app with one Task. ops: import{name,size,fill} (a file of `size` bytes all equal to `fill`, so two files with different fills are different files; imported files are referred to by name), comment{body,files} (adds a Comment to the Task with those imported files), remove_file{comment,file} (removes the file-th live file of the comment-th Comment), notes_add{files}, notes_remove{file} (the file-th live file of the Task's notes). results: 'ok' or the error code of each step, with ':' and the details when there are some (a file over 25 MB: 'validation:too_large'). comment_files: the names of the first Comment's live files, in order. notes_files: the same for the Task's notes.",
+  "cases": [
+    {
+      "name": "a file of exactly 25 MB is accepted",
+      "steps": [
+        {
+          "op": "import",
+          "name": "a",
+          "size": 26214400,
+          "fill": 1
+        }
+      ],
+      "expect": {
+        "results": ["ok"]
+      }
+    },
+    {
+      "name": "a file one byte over 25 MB is refused as too_large",
+      "steps": [
+        {
+          "op": "import",
+          "name": "a",
+          "size": 26214401,
+          "fill": 1
+        }
+      ],
+      "expect": {
+        "results": ["validation:too_large"]
+      }
+    },
+    {
+      "name": "a Comment with neither text nor a file is refused",
+      "steps": [
+        {
+          "op": "comment",
+          "body": "  ",
+          "files": []
+        }
+      ],
+      "expect": {
+        "results": ["validation"],
+        "comment_files": []
+      }
+    },
+    {
+      "name": "a Comment of files alone is made",
+      "steps": [
+        {
+          "op": "import",
+          "name": "a",
+          "size": 3,
+          "fill": 1
+        },
+        {
+          "op": "import",
+          "name": "b",
+          "size": 3,
+          "fill": 2
+        },
+        {
+          "op": "comment",
+          "body": "",
+          "files": ["a", "b"]
+        }
+      ],
+      "expect": {
+        "results": ["ok", "ok", "ok"],
+        "comment_files": ["a", "b"]
+      }
+    },
+    {
+      "name": "the last file of a Comment with no text cannot be removed",
+      "steps": [
+        {
+          "op": "import",
+          "name": "a",
+          "size": 3,
+          "fill": 1
+        },
+        {
+          "op": "comment",
+          "body": "",
+          "files": ["a"]
+        },
+        {
+          "op": "remove_file",
+          "comment": 0,
+          "file": 0
+        }
+      ],
+      "expect": {
+        "results": ["ok", "ok", "validation"],
+        "comment_files": ["a"]
+      }
+    },
+    {
+      "name": "the last file of a Comment with text can be removed",
+      "steps": [
+        {
+          "op": "import",
+          "name": "a",
+          "size": 3,
+          "fill": 1
+        },
+        {
+          "op": "comment",
+          "body": "hi",
+          "files": ["a"]
+        },
+        {
+          "op": "remove_file",
+          "comment": 0,
+          "file": 0
+        }
+      ],
+      "expect": {
+        "results": ["ok", "ok", "ok"],
+        "comment_files": []
+      }
+    },
+    {
+      "name": "a file can go from a text-less Comment while another stays",
+      "steps": [
+        {
+          "op": "import",
+          "name": "a",
+          "size": 3,
+          "fill": 1
+        },
+        {
+          "op": "import",
+          "name": "b",
+          "size": 3,
+          "fill": 2
+        },
+        {
+          "op": "comment",
+          "body": "",
+          "files": ["a", "b"]
+        },
+        {
+          "op": "remove_file",
+          "comment": 0,
+          "file": 0
+        }
+      ],
+      "expect": {
+        "results": ["ok", "ok", "ok", "ok"],
+        "comment_files": ["b"]
+      }
+    },
+    {
+      "name": "Task notes take and lose files with no text rule",
+      "steps": [
+        {
+          "op": "import",
+          "name": "a",
+          "size": 3,
+          "fill": 1
+        },
+        {
+          "op": "notes_add",
+          "files": ["a"]
+        },
+        {
+          "op": "notes_remove",
+          "file": 0
+        }
+      ],
+      "expect": {
+        "results": ["ok", "ok", "ok"],
+        "notes_files": []
+      }
+    },
+    {
+      "name": "Task notes keep a file added",
+      "steps": [
+        {
+          "op": "import",
+          "name": "a",
+          "size": 3,
+          "fill": 1
+        },
+        {
+          "op": "notes_add",
+          "files": ["a"]
+        }
+      ],
+      "expect": {
+        "results": ["ok", "ok"],
+        "notes_files": ["a"]
+      }
+    }
+  ]
+}

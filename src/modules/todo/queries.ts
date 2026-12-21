@@ -17,11 +17,13 @@ import {
   type QuickEdit,
   type RepeatRule,
   type Rescheduled,
+  type StagedFile,
   type Task,
   type TaskSort,
   type TextRange,
   type TodayView,
   type TodoList,
+  type TreeCounts,
   type UpcomingView,
 } from '../../lib/ipc/bindings';
 import { queryClient } from '../../lib/ipc/query-client';
@@ -50,6 +52,7 @@ export const todoKeys = {
   dayCounts: (from: string, to: string, exclude: string | null) =>
     ['todo', 'day-counts', from, to, exclude] as const,
   task: (id: string) => ['todo', 'task', id] as const,
+  children: (id: string) => ['todo', 'children', id] as const,
   comments: (id: string) => ['todo', 'comments', id] as const,
   history: (id: string) => ['todo', 'history', id] as const,
   search: (query: string) => ['todo', 'search', query] as const,
@@ -134,6 +137,14 @@ export const taskQuery = (id: string) =>
     retry: false,
   });
 
+/** A Task's direct Sub-tasks in order, done ones too: the Task sheet's Sub-tasks section. */
+export const childrenQuery = (id: string) =>
+  queryOptions({
+    queryKey: todoKeys.children(id),
+    queryFn: () => unwrap(commands.todoTaskChildren(id)),
+    retry: false,
+  });
+
 /** A Task's Comments, oldest first. */
 export const commentsQuery = (taskId: string) =>
   queryOptions({
@@ -190,6 +201,8 @@ export interface NewTask {
    * Module's source (`next:reflection/day/2026-12-16`); none when typed in the app.
    */
   source?: string | null;
+  /** Make it a Sub-task of this Task: it then takes the parent's List. */
+  parentId?: string | null;
 }
 
 /**
@@ -211,6 +224,7 @@ export function createTask(task: NewTask): Promise<Task> {
     priority: priority !== null && priority < 4 ? priority : null,
     repeat,
     understood: null,
+    parent_id: task.parentId ?? null,
   };
   return unwrap(
     commands.todoTaskCreate(task.title, task.listId ?? null, when, details, task.source ?? null),
@@ -295,6 +309,37 @@ export function reopenTask(id: string, undo = false): Promise<Task> {
   return unwrap(commands.todoTaskReopen(id, undo));
 }
 
+/** Undoes a cascade: reopens a Task and the Sub-tasks closed together with it. */
+export function reopenCascade(id: string, undo = false): Promise<Task> {
+  return unwrap(commands.todoTaskReopenCascade(id, undo));
+}
+
+/** How many Sub-tasks a Task has below it, and how many of those are open. */
+export function treeCounts(id: string): Promise<TreeCounts> {
+  return unwrap(commands.todoTaskTreeCounts(id));
+}
+
+/** Folds a Task's Sub-tasks away or shows them (synced). */
+export function setCollapsed(id: string, collapsed: boolean): Promise<Task> {
+  return unwrap(commands.todoTaskSetCollapsed(id, collapsed));
+}
+
+/** Puts a Task under a parent (none: top level) between two siblings, as one change. */
+export function reparentTask(
+  id: string,
+  parentId: string | null,
+  before: string | null,
+  after: string | null,
+  undo = false,
+): Promise<Task> {
+  return unwrap(commands.todoTaskReparent(id, parentId, before, after, undo));
+}
+
+/** One Task in any state, fresh from Rust (not the cache): to read a closed ancestor. */
+export function fetchTask(id: string): Promise<Task> {
+  return unwrap(commands.todoTask(id));
+}
+
 /** Puts a Task in a List, or in the Inbox when `listId` is null. */
 export function moveTask(id: string, listId: string | null, undo = false): Promise<Task> {
   return unwrap(commands.todoTaskMove(id, listId, undo));
@@ -330,12 +375,39 @@ export function updateTask(
   return unwrap(commands.todoTaskUpdate(id, title, notes, sessionId, undo));
 }
 
-export function addComment(taskId: string, body: string): Promise<Comment> {
-  return unwrap(commands.todoCommentAdd(taskId, body));
+export function addComment(
+  taskId: string,
+  body: string,
+  files: StagedFile[] = [],
+): Promise<Comment> {
+  return unwrap(
+    files.length > 0
+      ? commands.todoCommentAddWithFiles(taskId, body, files)
+      : commands.todoCommentAdd(taskId, body),
+  );
 }
 
-export function editComment(id: string, body: string): Promise<Comment> {
-  return unwrap(commands.todoCommentEdit(id, body));
+/** Saves a Comment's text and the files added to it and taken off it, in one step. */
+export function editComment(
+  id: string,
+  body: string,
+  add: StagedFile[] = [],
+  remove: string[] = [],
+): Promise<Comment> {
+  return unwrap(
+    add.length > 0 || remove.length > 0
+      ? commands.todoCommentEditWithFiles(id, body, add, remove)
+      : commands.todoCommentEdit(id, body),
+  );
+}
+
+/** Adds and removes files on a Task's notes. */
+export function changeNotesFiles(
+  taskId: string,
+  add: StagedFile[],
+  remove: string[],
+): Promise<null> {
+  return unwrap(commands.todoTaskChangeNotesFiles(taskId, add, remove));
 }
 
 export function deleteComment(id: string): Promise<null> {

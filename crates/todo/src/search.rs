@@ -2,6 +2,7 @@
 //! accents ignored, quoted phrases, and a "similar" fallback that allows typos. It reads Task
 //! titles, notes and Comments. The text of a query never reaches a log line.
 
+use mnemora_core::attach;
 use mnemora_core::error::AppResult;
 use mnemora_core::search::plain::plain_text;
 use mnemora_core::search::query::{self, Term};
@@ -10,6 +11,7 @@ use rusqlite::Connection;
 use serde::Serialize;
 use specta::Type;
 
+use crate::comment::Comment;
 use crate::task::Task;
 use crate::{comment_repo, search_repo};
 
@@ -29,6 +31,8 @@ pub enum SnippetSource {
     Notes,
     /// A Comment.
     Comment,
+    /// The name of a file attached to the notes or a Comment.
+    Attachment,
 }
 
 /// One Task found by a search.
@@ -69,11 +73,19 @@ fn hit(conn: &Connection, task: Task, matcher: &Matcher) -> AppResult<TaskHit> {
     let (line, snippet_source) = if let Some(line) = from_notes {
         (Some(line), Some(SnippetSource::Notes))
     } else {
-        let comment = comment_repo::for_task(conn, &task.id)?
-            .into_iter()
+        let comments = comment_repo::for_task(conn, &task.id)?;
+        let comment = comments
+            .iter()
             .map(|c| plain_text(&c.body))
             .find(|body| matcher.matches(body));
-        (comment, Some(SnippetSource::Comment))
+        if comment.is_some() {
+            (comment, Some(SnippetSource::Comment))
+        } else {
+            (
+                file_name_matching(conn, &task.id, &comments, matcher)?,
+                Some(SnippetSource::Attachment),
+            )
+        }
     };
     let (snippet, snippet_source) = match line {
         Some(line) => (window(&line, matcher), snippet_source),
@@ -85,6 +97,27 @@ fn hit(conn: &Connection, task: Task, matcher: &Matcher) -> AppResult<TaskHit> {
         snippet,
         snippet_source,
     })
+}
+
+/// The first file name on the Task's notes or Comments that matches: a Task found only through a
+/// file shows it as its snippet.
+fn file_name_matching(
+    conn: &Connection,
+    task_id: &str,
+    comments: &[Comment],
+    matcher: &Matcher,
+) -> AppResult<Option<String>> {
+    let Some(hooks) = attach::hooks() else {
+        return Ok(None);
+    };
+    let mut names = hooks.names(conn, attach::TASK_NOTES, task_id)?;
+    for comment in comments {
+        names.extend(hooks.names(conn, attach::COMMENT, &comment.id)?);
+    }
+    Ok(names
+        .into_iter()
+        .map(|n| n.name)
+        .find(|name| matcher.matches(name)))
 }
 
 fn hits(conn: &Connection, tasks: Vec<Task>, matcher: &Matcher) -> AppResult<Vec<TaskHit>> {

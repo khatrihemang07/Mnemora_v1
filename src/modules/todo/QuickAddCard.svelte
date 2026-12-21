@@ -95,6 +95,9 @@
     }
   }
 
+  /** Closes the card as Esc or Back would, asking first about a draft; true once closed. */
+  export const close = (): Promise<boolean> => requestClose();
+
   closeOnBack(() => true, () => void requestClose());
 
   interface Added {

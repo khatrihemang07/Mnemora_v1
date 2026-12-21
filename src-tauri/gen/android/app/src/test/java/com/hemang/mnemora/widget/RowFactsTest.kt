@@ -21,6 +21,14 @@ class RowFactsTest {
         assertTrue(RowFacts.hasSecondLine(bare.copy(hasNotes = true)))
         assertTrue(RowFacts.hasSecondLine(bare.copy(comments = 1)))
         assertTrue(RowFacts.hasSecondLine(bare.copy(list = RowList("Home", null, false))))
+        assertTrue(RowFacts.hasSecondLine(bare.copy(childTotal = 2)))
+        assertTrue(RowFacts.hasSecondLine(bare.copy(parentTitle = "Trip")))
+    }
+
+    @Test
+    fun aParentShowsItsDoneOverTotalAndATaskWithoutSubtasksShowsNone() {
+        assertEquals("1/3", RowFacts.childCount(bare.copy(childDone = 1, childTotal = 3)))
+        assertNull(RowFacts.childCount(bare))
     }
 
     @Test

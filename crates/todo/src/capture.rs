@@ -16,7 +16,7 @@ use crate::schedule::{assign_when, settle_when};
 use crate::service::record_at;
 use crate::task::{Task, TaskState, validate_priority, validate_title, validate_understood};
 use crate::when::{LocalNow, validate_date, validate_time};
-use crate::{list_repo, repo};
+use crate::{list_repo, repo, subtask};
 
 /// Reads typed text. `#Name` is matched against the live Lists, in their order.
 pub fn parse_text(conn: &Connection, request: &ParseRequest) -> AppResult<Parsed> {
@@ -77,6 +77,9 @@ pub fn quick_edit(
     if let Some(list_id) = edit.list_id.as_deref() {
         list_repo::get(&tx, list_id)?.ok_or(TodoError::ListNotFound)?;
     }
+    if task.list_id != edit.list_id {
+        subtask::check_list_change(&tx, &task)?;
+    }
     let before = task.clone();
     title.clone_into(&mut task.title);
     task.priority = priority;
@@ -105,6 +108,9 @@ pub fn quick_edit(
     task.updated_at = now_ms();
     repo::update_quick(&tx, &task)?;
     record_at(&tx, &task, ChangeOp::Update, None)?;
+    if task.list_id != before.list_id {
+        subtask::carry_list(&tx, &task, task.updated_at)?;
+    }
     tx.commit()?;
     Ok(task)
 }

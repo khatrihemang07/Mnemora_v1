@@ -5,10 +5,14 @@ use std::path::{Path, PathBuf};
 use rusqlite::Connection;
 
 use crate::error::AppResult;
+use crate::paths::{staging_dir, temp_dir};
 use crate::util::{compact_utc, now_ms};
 
 /// How many backups are kept.
 pub const KEEP_BACKUPS: usize = 5;
+
+/// Added to a backup's file name for the folder that holds its attachment files.
+const ATTACHMENTS_SUFFIX: &str = ".attachments";
 
 /// Marks the name of a backup taken before pairing with another device. These rotate on their
 /// own, so frequent pairings never push out the backups taken before a migration (ADR 0004).
@@ -40,8 +44,61 @@ fn write_backup(conn: &Connection, dir: &Path, name: &str) -> AppResult<PathBuf>
         return Err(e.into());
     }
     std::fs::rename(&partial, &dest)?;
+    // The files are what the database's Attachment rows refer to. They never change once stored
+    // (a name is a hash), so a hard link is a whole copy for the price of a directory entry; a
+    // failure is not the database backup's (it is safe by now) and is only noted.
+    if let Some(files) = super::attachments_dir(conn)
+        && files.is_dir()
+        && let Err(e) = mirror(&files, &attachments_of(&dest))
+    {
+        tracing::warn!(error = %e, "could not include the attachment files in the backup");
+    }
     rotate(dir, KEEP_BACKUPS)?;
     Ok(dest)
+}
+
+/// The folder beside a backup that holds the attachment files it was taken with.
+pub fn attachments_of(backup: &Path) -> PathBuf {
+    let mut name = backup.as_os_str().to_owned();
+    name.push(ATTACHMENTS_SUFFIX);
+    PathBuf::from(name)
+}
+
+/// Brings back the attachment files a backup holds that `attachments_dir` lacks. Returns how
+/// many files it restored. Files already there are left alone (the same name is the same bytes).
+pub fn restore_attachments(backup: &Path, attachments_dir: &Path) -> AppResult<usize> {
+    let from = attachments_of(backup);
+    if !from.is_dir() {
+        return Ok(0);
+    }
+    mirror(&from, attachments_dir)
+}
+
+/// Makes every file under `from` exist under `to` (hard link, or a copy when the two are on
+/// different volumes), skipping what is already there, the half-written imports in `tmp` and the copies in `temp`.
+fn mirror(from: &Path, to: &Path) -> AppResult<usize> {
+    let skip = [staging_dir(from), temp_dir(from)];
+    let mut made = 0;
+    let mut pending = vec![from.to_path_buf()];
+    while let Some(dir) = pending.pop() {
+        for entry in std::fs::read_dir(&dir)? {
+            let path = entry?.path();
+            if skip.contains(&path) {
+                continue;
+            }
+            let dest = to.join(path.strip_prefix(from).unwrap_or(&path));
+            if path.is_dir() {
+                std::fs::create_dir_all(&dest)?;
+                pending.push(path);
+            } else if !dest.exists() {
+                if std::fs::hard_link(&path, &dest).is_err() {
+                    std::fs::copy(&path, &dest)?;
+                }
+                made += 1;
+            }
+        }
+    }
+    Ok(made)
 }
 
 /// A user-requested backup, named with the current total migration version on both sides.
@@ -95,6 +152,11 @@ pub fn rotate(dir: &Path, keep: usize) -> AppResult<usize> {
         let excess = kind.len().saturating_sub(keep);
         for old in &kind[..excess] {
             std::fs::remove_file(old)?;
+            // Its attachment files go with it (the links; a file others link to stays).
+            let files = attachments_of(old);
+            if files.is_dir() {
+                std::fs::remove_dir_all(files)?;
+            }
         }
         removed += excess;
     }
@@ -131,6 +193,81 @@ mod tests {
             .query_row("SELECT x FROM t", [], |r| r.get(0))
             .unwrap();
         assert_eq!(x, "kept");
+    }
+
+    fn data_dir_with_files() -> (tempfile::TempDir, Connection, PathBuf) {
+        let dir = tempfile::tempdir().unwrap();
+        let conn = crate::db::open(&dir.path().join("mnemora.db")).unwrap();
+        conn.execute_batch("CREATE TABLE t(x TEXT); INSERT INTO t VALUES ('kept');")
+            .unwrap();
+        let files = dir.path().join("attachments");
+        std::fs::create_dir_all(files.join("ab")).unwrap();
+        std::fs::write(files.join("ab").join("ab12"), b"photo").unwrap();
+        std::fs::create_dir_all(files.join("tmp")).unwrap();
+        std::fs::write(files.join("tmp").join("half.part"), b"half").unwrap();
+        (dir, conn, files)
+    }
+
+    #[test]
+    fn a_backup_holds_the_attachment_files_and_restore_brings_them_back() {
+        let (dir, conn, files) = data_dir_with_files();
+        let backup = create_backup(&conn, &dir.path().join("backups"), 1, 2, 0).unwrap();
+        let held = attachments_of(&backup);
+        assert_eq!(
+            std::fs::read(held.join("ab").join("ab12")).unwrap(),
+            b"photo"
+        );
+        assert!(
+            !held.join("tmp").exists(),
+            "half-written imports are not backed up"
+        );
+
+        // The files are lost; the backup brings them back, and a second restore changes nothing.
+        std::fs::remove_dir_all(&files).unwrap();
+        assert_eq!(restore_attachments(&backup, &files).unwrap(), 1);
+        assert_eq!(
+            std::fs::read(files.join("ab").join("ab12")).unwrap(),
+            b"photo"
+        );
+        assert_eq!(restore_attachments(&backup, &files).unwrap(), 0);
+        // A backup without a files folder restores nothing.
+        assert_eq!(
+            restore_attachments(&dir.path().join("none.db"), &files).unwrap(),
+            0
+        );
+    }
+
+    #[test]
+    fn a_database_with_no_attachments_folder_backs_up_as_before() {
+        let dir = tempfile::tempdir().unwrap();
+        let conn = crate::db::open(&dir.path().join("mnemora.db")).unwrap();
+        let backup = create_backup(&conn, &dir.path().join("backups"), 1, 2, 0).unwrap();
+        assert!(backup.is_file());
+        assert!(!attachments_of(&backup).exists());
+    }
+
+    #[test]
+    fn rotation_takes_a_backups_attachment_folder_with_it() {
+        let (dir, conn, _files) = data_dir_with_files();
+        let backups = dir.path().join("backups");
+        for i in 0..7 {
+            create_backup(&conn, &backups, i, i + 1, i64::try_from(i).unwrap() * 1000).unwrap();
+        }
+        let left = names(&backups);
+        assert_eq!(
+            left.iter()
+                .filter(|n| n.contains("-to-") && !n.ends_with(ATTACHMENTS_SUFFIX))
+                .count(),
+            KEEP_BACKUPS
+        );
+        assert_eq!(
+            left.iter()
+                .filter(|n| n.ends_with(".db.attachments"))
+                .count(),
+            KEEP_BACKUPS
+        );
+        // The live files are untouched by removing old links.
+        assert!(dir.path().join("attachments/ab/ab12").exists());
     }
 
     #[test]

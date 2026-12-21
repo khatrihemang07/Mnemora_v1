@@ -1,5 +1,7 @@
 import type { Component } from 'svelte';
+import FileMinus from '~icons/lucide/file-minus';
 import FolderInput from '~icons/lucide/folder-input';
+import Paperclip from '~icons/lucide/paperclip';
 import PenLine from '~icons/lucide/pen-line';
 import Pencil from '~icons/lucide/pencil';
 import Trash2 from '~icons/lucide/trash-2';
@@ -17,6 +19,9 @@ export const journalActivityKinds: Record<string, Icon> = {
   moved: FolderInput,
   deleted: Trash2,
   restored: Undo2,
+  // Attachments' rows on an Entry: "Attached photo.jpg", "Removed photo.jpg".
+  attached: Paperclip,
+  attachment_removed: FileMinus,
 };
 
 /** A deleted Entry comes back through the Journal's own restore command. */

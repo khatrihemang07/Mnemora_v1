@@ -20,6 +20,7 @@
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
+  import { useOwnerAttachments } from '../../lib/attachments/load';
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import ArrowLeft from '~icons/lucide/arrow-left';
   import Calendar from '~icons/lucide/calendar';
@@ -64,7 +65,9 @@
   import CaptureBox from './CaptureBox.svelte';
   import CommentsSection from './CommentsSection.svelte';
   import CommentsSheet from './CommentsSheet.svelte';
+  import SubtasksSection from './SubtasksSection.svelte';
   import TaskCommentsFold from './TaskCommentsFold.svelte';
+  import NotesFiles from './NotesFiles.svelte';
   import TaskNotesCard from './TaskNotesCard.svelte';
   import { createdStamp, isOverdue, stampLabel, taskRepeat, WHEN_TONE_TEXT, whenChipLabel, whenLook } from './dates';
   import HistorySection from './HistorySection.svelte';
@@ -110,6 +113,7 @@
   let { id, setFull }: { id: string; setFull?: (full: boolean) => void } = $props();
 
   const query = createQuery(() => taskQuery(id));
+  const noteFiles = useOwnerAttachments(() => ({ kind: 'task_notes', id }));
   const sidebar = createQuery(() => listsQuery());
   const stored = $derived(query.data);
   const list = $derived(
@@ -270,6 +274,17 @@
   /** Closes the sheet, after asking about a title being edited. */
   async function closeSheet() {
     if (await requestLeave()) taskSheet.close();
+  }
+
+  /** A Sub-task's header names its parent: the crumb after the List opens the parent's own sheet. */
+  const parentCrumb = $derived(
+    stored?.parent_id && stored.parent_title !== null
+      ? { id: stored.parent_id, title: plainTitle(stored.parent_title) }
+      : null,
+  );
+  async function openParent() {
+    if (!parentCrumb || !(await requestLeave())) return;
+    taskSheet.open(parentCrumb.id);
   }
 
   /** The List chip: closes the sheet and shows that List (the Inbox for a loose Task), with ← back. */
@@ -470,12 +485,16 @@
   let menuOpen = $state(false);
 
   const items = $derived<MenuItem[]>([
-    {
-      label: 'Move to…',
-      icon: FolderInput,
-      // The menu is closing as this runs; open the picker once it has let go of focus.
-      onselect: () => queueMicrotask(() => (listOpen = true)),
-    },
+    ...(parentCrumb
+      ? []
+      : [
+          {
+            label: 'Move to…',
+            icon: FolderInput,
+            // The menu is closing as this runs; open the picker once it has let go of focus.
+            onselect: () => queueMicrotask(() => (listOpen = true)),
+          },
+        ]),
     ...(skipTo
       ? [
           {
@@ -676,25 +695,27 @@
     class="cursor-text border-t border-line pt-2.5 [--md-cb-hue:var(--hue-todo)]"
     onclick={(e) => e.target === e.currentTarget && editor?.focus()}
   >
-    <MarkdownEditor
-      bind:this={editor}
-      spellcheck={spellcheck.on}
-      value={notes}
-      onchange={(text) => {
-        hold.take('notes');
-        notes = text;
-        editing?.setNotes(text);
-      }}
-      onfocuschange={(focused) => {
-        if (!focused) void letGo('notes');
-      }}
-      onfinish={() => void closeSheet()}
-      label="Notes"
-      placeholder="Notes (Markdown). - [ ] adds a checklist item"
-      bare
-      checklist
-      class="min-h-20 text-[0.95rem] leading-[1.6]"
-    />
+    <NotesFiles taskId={id}>
+      <MarkdownEditor
+        bind:this={editor}
+        spellcheck={spellcheck.on}
+        value={notes}
+        onchange={(text) => {
+          hold.take('notes');
+          notes = text;
+          editing?.setNotes(text);
+        }}
+        onfocuschange={(focused) => {
+          if (!focused) void letGo('notes');
+        }}
+        onfinish={() => void closeSheet()}
+        label="Notes"
+        placeholder="Notes (Markdown). - [ ] adds a checklist item"
+        bare
+        checklist
+        class="min-h-20 text-[0.95rem] leading-[1.6]"
+      />
+    </NotesFiles>
   </div>
 {/snippet}
 
@@ -716,20 +737,22 @@
     }}
   >
     <AlignLeft class="absolute top-[1.1rem] left-4 size-5 text-muted" />
-    <MarkdownEditor
-      bind:this={editor}
-      spellcheck={spellcheck.on}
-      value={notesDraft}
-      onchange={(text) => (notesDraft = text)}
-      onescape={() => void leaveEdit()}
-      onfinish={() => void saveEdit()}
-      ownScrollBox
-      label="Notes"
-      placeholder="Notes (Markdown). - [ ] adds a checklist item"
-      bare
-      checklist
-      class="min-h-20 font-content text-md leading-[1.55]"
-    />
+    <NotesFiles taskId={id}>
+      <MarkdownEditor
+        bind:this={editor}
+        spellcheck={spellcheck.on}
+        value={notesDraft}
+        onchange={(text) => (notesDraft = text)}
+        onescape={() => void leaveEdit()}
+        onfinish={() => void saveEdit()}
+        ownScrollBox
+        label="Notes"
+        placeholder="Notes (Markdown). - [ ] adds a checklist item"
+        bare
+        checklist
+        class="min-h-20 font-content text-md leading-[1.55]"
+      />
+    </NotesFiles>
   </div>
 {/snippet}
 
@@ -786,6 +809,7 @@
 {:else if viewport.isPhone}
   <div bind:this={sheetRoot} data-task-sheet class="flex min-h-[64dvh] flex-col gap-0.5 bg-pop px-2 pt-5 pb-2">
     <div class="flex min-h-13 items-center justify-between pr-0.5 pl-1">
+      <div class="flex min-w-0 items-center">
       <button
         bind:this={listChip}
         type="button"
@@ -797,6 +821,18 @@
         <span class="truncate font-content">{list?.name ?? 'Inbox'}</span>
         <ChevronRight class="size-4 shrink-0 text-muted" />
       </button>
+      {#if parentCrumb}
+        <button
+          type="button"
+          aria-label="Parent task: {parentCrumb.title}. Open it"
+          onclick={() => void openParent()}
+          class="-ml-1.5 flex min-h-11 min-w-0 cursor-pointer items-center gap-3.5 rounded-md px-2.5 text-md font-medium text-ink transition-colors duration-(--dur) ease-out active:bg-active"
+        >
+          <span class="truncate font-content">{parentCrumb.title}</span>
+          <ChevronRight class="size-4 shrink-0 text-muted" />
+        </button>
+      {/if}
+      </div>
       <IconButton
         icon={Ellipsis}
         label="Task actions"
@@ -827,8 +863,8 @@
     </div>
     <i bind:this={titleSentinel} aria-hidden="true" class="-mt-px block h-px"></i>
 
-    {#if notes.trim() !== ''}
-      <TaskNotesCard {notes} ontoggle={(line) => tickNote(line)} onedit={() => void openEdit('notes')} />
+    {#if notes.trim() !== '' || (noteFiles.data?.length ?? 0) > 0}
+      <TaskNotesCard taskId={stored.id} {notes} ontoggle={(line) => tickNote(line)} onedit={() => void openEdit('notes')} />
     {/if}
 
     <button
@@ -900,10 +936,33 @@
       />
     {/if}
 
+    <SubtasksSection parent={stored} />
+
     <TaskCommentsFold taskId={id} bind:mode={commentsMode} onopen={openComments} />
   </div>
 {:else}
   <div bind:this={sheetRoot} data-task-sheet class="flex flex-col gap-3 px-4 pt-3 pb-3.5">
+    {#if parentCrumb}
+      <nav aria-label="Breadcrumb" class="-mb-1.5 flex min-w-0 items-center gap-0.5 text-xs text-muted">
+        <button
+          type="button"
+          onclick={() => void openList()}
+          class="max-w-40 cursor-pointer truncate rounded-sm px-1 hover:text-ink"
+        >
+          {list?.name ?? 'Inbox'}
+        </button>
+        <ChevronRight class="size-3 shrink-0" />
+        <button
+          type="button"
+          aria-label="Parent task: {parentCrumb.title}. Open it"
+          onclick={() => void openParent()}
+          class="min-w-0 cursor-pointer truncate rounded-sm px-1 hover:text-ink"
+        >
+          {parentCrumb.title}
+        </button>
+        <ChevronRight class="size-3 shrink-0" />
+      </nav>
+    {/if}
     <div class="flex items-start gap-2.5">
       <TaskCheckbox
         checked={!isOpen}
@@ -981,6 +1040,7 @@
     {/if}
 
     <div class="flex flex-col gap-3.5 border-t border-line pt-2.5">
+      <SubtasksSection parent={stored} />
       <CommentsSection bind:this={commentsSection} taskId={id} />
       <HistorySection taskId={id} />
     </div>
@@ -1020,6 +1080,7 @@
       onclose={() => (phoneMenuOpen = false)}
       onedit={() => void openEdit('title')}
       onmove={() => queueMicrotask(() => (listOpen = true))}
+      subtask={parentCrumb !== null}
       oncompleteone={() => void toggleDone()}
       onskip={() => void skipRepeating(current)}
       onstop={() => void setTaskWhen(current, stored.due_date, stored.due_time, null)}

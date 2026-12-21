@@ -127,6 +127,14 @@ pub trait Describer: Send + Sync {
     /// reads as it did then; title and status are the item's current.
     fn describe(&self, conn: &Connection, item: &ItemRef) -> AppResult<Vec<Row>>;
 
+    /// The rows of the item's own History (one item asked for), which may hold rows the page of
+    /// all Activity leaves out because another item already shows them (a Task's History says when
+    /// each Sub-task was added to it; the page keeps the Sub-task's own row alone). By default the
+    /// same as [`Describer::describe`].
+    fn describe_history(&self, conn: &Connection, item: &ItemRef) -> AppResult<Vec<Row>> {
+        self.describe(conn, item)
+    }
+
     /// Whether the Module's records are logged under its own id (`change_log.module`). Settings'
     /// are not: a Preference is logged under the Module that owns the key. The engine reads the
     /// whole log, not only the Modules named, when one named is not logged under its own id.

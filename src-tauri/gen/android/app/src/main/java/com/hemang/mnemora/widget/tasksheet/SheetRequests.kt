@@ -26,6 +26,11 @@ sealed interface SheetAction {
 
     data object Reopen : SheetAction
 
+    /** The checkbox of a Sub-task row: [tickSteps] answers its open steps. */
+    data class ChildComplete(val childId: String, val tickSteps: Boolean?) : SheetAction
+
+    data class ChildReopen(val childId: String) : SheetAction
+
     data class ReadEdit(val fields: EditFields) : SheetAction
 
     /** [sessionId] is one per opening of the sheet. */
@@ -49,9 +54,22 @@ sealed interface SheetAction {
 
     data object Delete : SheetAction
 
-    data class CommentAdd(val body: String) : SheetAction
+    /** [files] are staged files (`import_file`'s `staged`, as JSON), sent back as they came. */
+    data class CommentAdd(val body: String, val files: List<String> = emptyList()) : SheetAction
 
-    data class CommentEdit(val commentId: String, val body: String) : SheetAction
+    data class CommentEdit(
+        val commentId: String,
+        val body: String,
+        val add: List<String> = emptyList(),
+        /** Attachment ids taken off the Comment. */
+        val remove: List<String> = emptyList(),
+    ) : SheetAction
+
+    /** The notes' paperclip: staged files (`import_file`'s `staged`, as JSON), attached at once. */
+    data class NotesFiles(val files: List<String>) : SheetAction
+
+    /** One file's long-press Remove, with Undo. */
+    data class FileRemove(val owner: FileOwner, val attachmentId: String, val name: String) : SheetAction
 
     data class CommentDelete(val commentId: String) : SheetAction
 
@@ -64,6 +82,11 @@ sealed interface SheetAction {
 }
 
 object SheetRequests {
+    private fun staged(files: List<String>) = JSONArray().also { out -> files.forEach { out.put(JSONObject(it)) } }
+
+    /** `import_file`: brings a picked file (a copy in the cache) into the store. */
+    fun importFile(path: String): String = JSONObject().put("method", "import_file").put("path", path).toString()
+
     fun request(taskId: String, action: SheetAction, epochMs: Long, zone: ZoneId): String =
         JSONObject()
             .put("method", "sheet")
@@ -85,6 +108,10 @@ object SheetRequests {
             SheetAction.Read -> of("read")
             is SheetAction.Complete -> of("complete").put("tick_steps", a.tickSteps ?: JSONObject.NULL)
             SheetAction.Reopen -> of("reopen")
+            is SheetAction.ChildComplete -> of("child_complete")
+                .put("child_id", a.childId)
+                .put("tick_steps", a.tickSteps ?: JSONObject.NULL)
+            is SheetAction.ChildReopen -> of("child_reopen").put("child_id", a.childId)
             is SheetAction.ReadEdit -> fields("read_edit", a.fields)
             is SheetAction.Save -> fields("save", a.fields).put("session_id", a.sessionId)
             is SheetAction.TickStep -> of("tick_step")
@@ -100,8 +127,18 @@ object SheetRequests {
             SheetAction.Skip -> of("skip")
             SheetAction.StopRepeating -> of("stop_repeating")
             SheetAction.Delete -> of("delete")
-            is SheetAction.CommentAdd -> of("comment_add").put("body", a.body)
-            is SheetAction.CommentEdit -> of("comment_edit").put("comment_id", a.commentId).put("body", a.body)
+            is SheetAction.CommentAdd -> of("comment_add").put("body", a.body).put("files", staged(a.files))
+            is SheetAction.CommentEdit -> of("comment_edit")
+                .put("comment_id", a.commentId)
+                .put("body", a.body)
+                .put("add", staged(a.add))
+                .put("remove", JSONArray(a.remove))
+            is SheetAction.NotesFiles -> of("notes_files").put("add", staged(a.files))
+            is SheetAction.FileRemove -> of("file_remove")
+                .put("owner", if (a.owner is FileOwner.Notes) "notes" else "comment")
+                .put("comment_id", (a.owner as? FileOwner.OnComment)?.id ?: JSONObject.NULL)
+                .put("attachment_id", a.attachmentId)
+                .put("name", a.name)
             is SheetAction.CommentDelete -> of("comment_delete").put("comment_id", a.commentId)
             is SheetAction.Hold -> of("hold").put("scope", a.scope.key)
             is SheetAction.Release -> of("release").put("scope", a.scope.key)

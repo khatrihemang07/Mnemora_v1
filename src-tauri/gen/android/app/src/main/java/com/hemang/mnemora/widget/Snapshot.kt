@@ -39,6 +39,11 @@ data class TaskRow(
     val hasNotes: Boolean = false,
     val comments: Int = 0,
     val list: RowList? = null,
+    /** How many of its direct Sub-tasks are closed, and how many it has: the `⤷ done/total` count (ADR 0029). */
+    val childDone: Int = 0,
+    val childTotal: Int = 0,
+    /** The parent of a Sub-task shown as a flat row (Today, Upcoming): the "↳ Parent" word. */
+    val parentTitle: String? = null,
     /** Just ticked on the Todo widget and still shown struck through ([TickedRows]); never from the bridge. */
     val ticked: Boolean = false,
 )
@@ -177,11 +182,14 @@ object ReplyParser {
         list = o.optJSONObject("list")?.let {
             RowList(it.getString("name"), text(it, "emoji"), it.getBoolean("inbox"))
         },
+        childDone = o.optInt("child_done"),
+        childTotal = o.optInt("child_total"),
+        parentTitle = text(o, "parent_title"),
     )
 
     /** A string field that may be null in the JSON. */
     private fun text(o: JSONObject, key: String): String? =
-        if (o.isNull(key)) null else o.getString(key)
+        if (o.isNull(key) || !o.has(key)) null else o.getString(key)
 
     private fun tone(name: String) = if (name == "overdue") Tone.OVERDUE else Tone.NORMAL
 

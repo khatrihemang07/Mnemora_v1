@@ -270,6 +270,10 @@ pub struct QuickRequest {
     pub view: String,
     /// The device's clock.
     pub local: LocalNow,
+    /// Add it as a Sub-task of this Task (the Task sheet's "+ Add sub-task"): it takes the
+    /// parent's List.
+    #[serde(default)]
+    pub parent_id: Option<String>,
 }
 
 /// A recognised word with what it means, ready for a chip.
@@ -459,7 +463,9 @@ pub fn add_quick(conn: &mut Connection, req: &QuickRequest) -> AppResult<Added> 
     let (parsed, fields) = read_text(conn, req, &base)?;
     // Before a `#Name` makes its List: a refused title must leave nothing behind.
     let title = validate_title(parsed.as_ref().map_or(&req.text, |p| &p.title))?;
+    // A Sub-task lives in its parent's List: no `#Name` makes a List for it.
     let list_id = match &fields.new_list {
+        _ if req.parent_id.is_some() => None,
         Some(name) => Some(create_list(conn, name)?.id),
         None => fields.list_id.clone(),
     };
@@ -476,6 +482,7 @@ pub fn add_quick(conn: &mut Connection, req: &QuickRequest) -> AppResult<Added> 
         priority: validate_priority(fields.priority).ok().filter(|p| *p < 4),
         repeat: fields.repeat.clone(),
         understood: None,
+        parent_id: req.parent_id.clone(),
     };
     let task = create_task(
         conn,
@@ -489,11 +496,19 @@ pub fn add_quick(conn: &mut Connection, req: &QuickRequest) -> AppResult<Added> 
         (None, Some(id)) => list_repo::get(conn, id)?.map(|l| l.name),
         (None, None) => None,
     };
-    let place = landed_in(
-        task.due_date.as_deref(),
-        list_name.as_deref(),
-        &req.local.today,
-    );
+    // A Sub-task landed under its parent: the bar says "Added to “Parent”".
+    let parent = match req.parent_id.as_deref() {
+        Some(id) => crate::repo::get(conn, id)?,
+        None => None,
+    };
+    let place = match parent {
+        Some(parent) => crate::widget_text::plain_title(&parent.title),
+        None => landed_in(
+            task.due_date.as_deref(),
+            list_name.as_deref(),
+            &req.local.today,
+        ),
+    };
     Ok(Added {
         message: quick_added_message(&task.title, &place),
         place,

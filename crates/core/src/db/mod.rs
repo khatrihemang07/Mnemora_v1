@@ -30,6 +30,35 @@ pub fn set_time_source(conn: &Connection, source: TimeSource) -> AppResult<()> {
     Ok(())
 }
 
+/// The SQL function that says where this connection's attachment files are, when it was told.
+const ATTACHMENTS_FUNCTION: &str = "mnemora_attachments_dir";
+
+/// Tells the connection where the attachment files that belong to its database are. Only for a
+/// database with no file beside which they could live (an in-memory one in a test): a file
+/// database finds them on its own (see [`attachments_dir`]).
+pub fn set_attachments_dir(conn: &Connection, dir: std::path::PathBuf) -> AppResult<()> {
+    let dir = dir.to_string_lossy().into_owned();
+    conn.create_scalar_function(
+        ATTACHMENTS_FUNCTION,
+        0,
+        FunctionFlags::SQLITE_UTF8,
+        move |_| Ok(dir.clone()),
+    )?;
+    Ok(())
+}
+
+/// Where the attachment files of the database `conn` is open on are: the folder it was told of,
+/// else the one beside its file. `None` for an in-memory database that was told nothing.
+pub fn attachments_dir(conn: &Connection) -> Option<std::path::PathBuf> {
+    if let Ok(told) = conn.query_row(&format!("SELECT {ATTACHMENTS_FUNCTION}()"), [], |r| {
+        r.get::<_, String>(0)
+    }) {
+        return Some(told.into());
+    }
+    conn.path()
+        .and_then(|p| crate::paths::attachments_dir_beside(Path::new(p)))
+}
+
 /// Calls `notify` whenever a row of the change log is written (or rewritten) through this
 /// connection. It fires before the transaction commits, so a listener should wait a moment
 /// before reading. Replaces any earlier hook on the connection.
@@ -103,6 +132,23 @@ fn configure(conn: &Connection) -> AppResult<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_attachments_folder_is_told_or_found_beside_the_file() {
+        let memory = open_in_memory().unwrap();
+        assert_eq!(attachments_dir(&memory), None);
+        set_attachments_dir(&memory, "/x/attachments".into()).unwrap();
+        assert_eq!(attachments_dir(&memory), Some("/x/attachments".into()));
+        let dir = tempfile::tempdir().unwrap();
+        let file = open(&dir.path().join("mnemora.db")).unwrap();
+        // SQLite reports the real path (/private/var on macOS), so compare real paths.
+        let found = attachments_dir(&file).unwrap();
+        assert_eq!(found.file_name().unwrap(), "attachments");
+        assert_eq!(
+            found.parent().unwrap().canonicalize().unwrap(),
+            dir.path().canonicalize().unwrap()
+        );
+    }
 
     fn pragma_string(conn: &Connection, name: &str) -> String {
         conn.query_row(&format!("PRAGMA {name}"), [], |r| {

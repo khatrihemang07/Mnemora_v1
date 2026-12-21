@@ -2,12 +2,13 @@
   TaskCommentsFold: the phone Task sheet's Comments. A plain "Comments N" row with a chevron folds
   and unfolds; it starts folded. Unfolded it shows the newest comment as a card (three lines, its
   time) and a centred teal "Show all". "Show all" and a tap on the card ask the host (`onopen`) for
-  the Comments sheet; with no comments the heading opens it too, with the cursor in the composer.
+  the Comments sheet (the card also shows the Comment's thumbnails, up to four); with no comments the heading opens it too, with the cursor in the composer.
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
   import ChevronDown from '~icons/lucide/chevron-down';
   import ChevronUp from '~icons/lucide/chevron-up';
+  import AttachmentStrip from '../../lib/ui/AttachmentStrip.svelte';
   import MarkdownInline from '../../lib/ui/MarkdownInline.svelte';
   import { todoClock } from './clock.svelte';
   import { stampLabel } from './dates';
@@ -45,18 +46,23 @@
     {#if mode === 'folded'}<ChevronDown class="size-4 text-muted" />{:else}<ChevronUp class="size-4 text-muted" />{/if}
   </button>
   {#if mode === 'newest' && summary.newest}
-    <button
-      type="button"
-      onclick={() => onopen(false)}
-      class="mb-0.5 block min-h-14 w-full cursor-pointer rounded-md border border-line bg-surface-2 p-4 text-left shadow-card"
-    >
-      <span class="line-clamp-3 block font-content text-base [overflow-wrap:anywhere] whitespace-pre-wrap">
-        <MarkdownInline source={summary.newest.body} />
-      </span>
-      <span class="mt-1 block text-xs text-muted tabular-nums">
-        {stampLabel(summary.newest.created_at, todoClock.today, todoPrefs.timeFormat)}{summary.newest.edited ? ' · edited' : ''}
-      </span>
-    </button>
+    <div class="mb-0.5 rounded-md border border-line bg-surface-2 shadow-card">
+      <button
+        type="button"
+        onclick={() => onopen(false)}
+        class="block min-h-14 w-full cursor-pointer p-4 text-left"
+      >
+        {#if summary.newest.body}
+          <span class="line-clamp-3 block font-content text-base [overflow-wrap:anywhere] whitespace-pre-wrap">
+            <MarkdownInline source={summary.newest.body} />
+          </span>
+        {/if}
+        <span class="mt-1 block text-xs text-muted tabular-nums">
+          {stampLabel(summary.newest.created_at, todoClock.today, todoPrefs.timeFormat)}{summary.newest.edited ? ' · edited' : ''}
+        </span>
+      </button>
+      <AttachmentStrip ownerKind="comment" ownerId={summary.newest.id} limit={4} class="px-4 pb-4" />
+    </div>
     {#if summary.showAll}
       <button
         type="button"

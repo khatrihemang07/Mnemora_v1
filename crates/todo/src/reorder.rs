@@ -15,7 +15,7 @@ use crate::schedule::assign_when;
 use crate::service::record_at;
 use crate::task::{Task, TaskState, validate_priority};
 use crate::when::{LocalNow, validate_pickable};
-use crate::{list_repo, repo};
+use crate::{list_repo, repo, subtask};
 use mnemora_core::order::key_between;
 
 /// The sort key that puts something between its neighbours, or none to leave it where it is
@@ -107,6 +107,7 @@ pub fn reorder_task(
                 if let Some(list_id) = list_id {
                     list_repo::get(&tx, list_id)?.ok_or(TodoError::ListNotFound)?;
                 }
+                subtask::check_list_change(&tx, &task)?;
                 task.list_id.clone_from(list_id);
                 list_changed = true;
             }
@@ -114,7 +115,8 @@ pub fn reorder_task(
         }
     }
     if key_changed || when_changed || priority_changed || list_changed {
-        task.updated_at = now_ms();
+        let now = now_ms();
+        task.updated_at = now;
         if key_changed {
             repo::update_sort_key(&tx, &task)?;
         }
@@ -133,6 +135,9 @@ pub fn reorder_task(
             ChangeOp::Update
         };
         record_at(&tx, &task, op, None)?;
+        if list_changed {
+            subtask::carry_list(&tx, &task, now)?;
+        }
     }
     tx.commit()?;
     Ok(task)

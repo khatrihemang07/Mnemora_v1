@@ -18,6 +18,7 @@ use crate::recurrence::{RepeatRule, Rule};
 use crate::repeat::rule_of;
 use crate::repo;
 use crate::service::record_at;
+use crate::subtask;
 use crate::task::{Task, TaskState};
 use crate::when::{LocalNow, add_days, resolve_when, validate_date, validate_time};
 
@@ -237,6 +238,7 @@ pub fn restore_when(conn: &mut Connection, changes: &[DueChange]) -> AppResult<V
         let Some(mut task) = repo::get(&tx, &c.id)? else {
             continue;
         };
+        subtask::unreset_below(&tx, &task, now_ms())?;
         apply(
             &tx,
             &mut task,

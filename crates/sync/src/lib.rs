@@ -9,6 +9,9 @@ mod address;
 mod addresses;
 mod apply;
 mod attention;
+mod blobs;
+#[cfg(test)]
+mod blobs_tests;
 mod check;
 mod clocks;
 mod conflict_view;
@@ -60,6 +63,7 @@ use rusqlite_migration::Migrations;
 pub use address::{Address, AddressError};
 pub use addresses::{is_tailscale, local as local_addresses, shareable as shareable_address};
 pub use attention::{Attention, LastSynced, UNSEEN_DAYS, UnseenDevice, attention};
+pub use blobs::{BlobStats, Blobs};
 pub use check::{CheckKind, CheckResult, Expect as CheckExpect, check as check_address};
 pub use conflict_view::{
     ClashChoice, ClashPiece, ConflictChoice, ConflictList, ConflictRow, ConflictSide,

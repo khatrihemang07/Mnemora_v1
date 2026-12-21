@@ -19,6 +19,11 @@ data class SheetData(
     val comments: Comments,
     val menu: Menu,
     val history: List<HistoryLine>,
+    /** The Task this is a Sub-task of: the header's second crumb. */
+    val parent: SheetParent? = null,
+    val subtasks: Subtasks = Subtasks(0, 0, emptyList()),
+    /** The most a file may weigh, in bytes: Rust's limit, as the snapshot says. */
+    val fileLimitBytes: Long = 0,
 ) {
     val isOpen: Boolean get() = state == "open"
 }
@@ -41,9 +46,62 @@ data class PriorityCard(val value: Int, val name: String, val showCard: Boolean,
 /** Which chips show, for what is unset. */
 data class Chips(val notes: Boolean, val priority: Boolean)
 
-data class Notes(val raw: String, val empty: Boolean, val blocks: List<Block>)
+/**
+ * One file attached to a Comment or the notes (ADR 0030). [path] and [thumbPath] are on this phone
+ * (none while the file has not arrived by sync, shown with a cloud badge); [arrives] is what a tap
+ * says then. Rust words [sizeText].
+ */
+data class AttachedFile(
+    val id: String,
+    val sha256: String,
+    val name: String,
+    val mime: String,
+    val size: Long,
+    val sizeText: String,
+    val isImage: Boolean,
+    val path: String?,
+    val thumbPath: String?,
+    val filePresent: Boolean,
+    val arrives: String,
+)
 
-data class Comment(val id: String, val raw: String, val spans: List<Inline>, val stamp: String, val foldStamp: String)
+data class Notes(val raw: String, val empty: Boolean, val blocks: List<Block>, val files: List<AttachedFile> = emptyList())
+
+data class Comment(
+    val id: String,
+    val raw: String,
+    val spans: List<Inline>,
+    val stamp: String,
+    val foldStamp: String,
+    val files: List<AttachedFile> = emptyList(),
+)
+
+/** What a file is attached to, for Remove. */
+sealed interface FileOwner {
+    data object Notes : FileOwner
+
+    data class OnComment(val id: String) : FileOwner
+}
+
+/** A file brought into the store by `import_file`: [staged] is sent back verbatim with the Comment. */
+data class Imported(val staged: String, val sizeText: String, val thumbPath: String?)
+
+/** The Task a Sub-task hangs below; tapping its crumb opens its sheet. */
+data class SheetParent(val id: String, val title: String)
+
+/** [tone] is `today`, `tomorrow`, `week`, `far` or `overdue`. */
+data class SubtaskDate(val label: String, val tone: String)
+
+/** One row of the Sub-tasks section. [state] is `open`, `done` or `wont`. */
+data class Subtask(val id: String, val plain: String, val spans: List<Inline>, val checkbox: Checkbox, val state: String, val date: SubtaskDate?) {
+    val isOpen: Boolean get() = state == "open"
+}
+
+/** The "Sub-tasks done/total" section: its direct Sub-tasks, closed ones too. */
+data class Subtasks(val done: Int, val total: Int, val rows: List<Subtask>)
+
+/** The question before deleting a Task that has Sub-tasks. */
+data class Confirm(val title: String, val message: String)
 
 /** Oldest first. */
 data class Comments(val count: Int, val showAll: Boolean, val list: List<Comment>)
@@ -56,6 +114,10 @@ data class Menu(
     val wontDo: Boolean,
     val link: String,
     val linkCopied: String,
+    /** "Move to…" shows: a Sub-task stays in its parent's List. */
+    val canMove: Boolean = true,
+    /** Delete asks first, naming the Sub-tasks that go with the Task. */
+    val deleteConfirm: Confirm? = null,
 )
 
 data class HistoryLine(val line: String, val at: String, val kind: String, val device: String?)
@@ -96,8 +158,8 @@ sealed interface Inline {
     data class Link(val href: String, val c: List<Inline>) : Inline
 }
 
-/** A toast with Undo; [undo] is its JSON, sent back unread. */
-data class Toast(val message: String, val undo: String)
+/** A toast; [undo] is its Undo's JSON, sent back unread, or null when there is nothing to undo. */
+data class Toast(val message: String, val undo: String?)
 
 /** The question before completing a Task with open steps. */
 data class Ask(val title: String, val message: String, val count: Int)

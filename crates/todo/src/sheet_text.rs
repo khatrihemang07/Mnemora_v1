@@ -88,9 +88,38 @@ pub fn wont(title: &str) -> String {
     format!("Won’t do {}", quoted_title(title))
 }
 
-/// `Deleted “Pay rent”`.
-pub fn deleted(title: &str) -> String {
-    format!("Deleted {}", quoted_title(title))
+/// `Deleted “Pay rent”`, and `and 3 sub-tasks` when the Task had Sub-tasks (they go with it).
+pub fn deleted(title: &str, subtasks: u32) -> String {
+    if subtasks == 0 {
+        format!("Deleted {}", quoted_title(title))
+    } else {
+        format!(
+            "Deleted {} and {}",
+            quoted_title(title),
+            subtask_count(subtasks)
+        )
+    }
+}
+
+/// `1 sub-task`, `4 sub-tasks`.
+pub fn subtask_count(n: u32) -> String {
+    format!("{n} sub-task{}", if n == 1 { "" } else { "s" })
+}
+
+/// The toast after a tick or Won't do that took Sub-tasks along: `Completed “Trip” and 3
+/// sub-tasks`. `verb` is `Completed` or `Won’t do`.
+pub fn cascaded(verb: &str, title: &str, n: u32) -> String {
+    format!("{verb} {} and {}", quoted_title(title), subtask_count(n))
+}
+
+/// The toast after unticking a Sub-task whose parents were closed, nearest first: `Reopened
+/// “Parent” too`, or `Reopened “Parent” and 1 above it`.
+pub fn reopened_too(titles: &[String]) -> Option<String> {
+    let nearest = quoted_title(titles.first()?);
+    Some(match titles.len() - 1 {
+        0 => format!("Reopened {nearest} too"),
+        above => format!("Reopened {nearest} and {above} above it"),
+    })
 }
 
 /// `Moved to “Home”`, or `Moved to the Inbox`.
@@ -99,4 +128,9 @@ pub fn moved(list: Option<&str>) -> String {
         Some(name) => format!("Moved to {}", quoted(name)),
         None => "Moved to the Inbox".to_owned(),
     }
+}
+
+/// `Removed photo.jpg`: the toast after a file is taken off a Comment or the notes.
+pub fn file_removed(name: &str) -> String {
+    format!("Removed {name}")
 }

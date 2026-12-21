@@ -10,6 +10,7 @@
 
 #[cfg(target_os = "android")]
 mod android;
+mod files;
 mod sheet;
 pub mod signal;
 pub mod source;
@@ -59,6 +60,9 @@ enum Request {
     },
     /// The native Task sheet: one Task, read or changed.
     Sheet(sheet::SheetRequest),
+    /// A file the person picked for a Comment (Kotlin copied it to `path`): brought into the
+    /// store and answered as a staged file. Nothing is attached yet.
+    ImportFile { path: String },
     /// The Date sheet's "Add time" sheet, for the text typed in it.
     WhenTimes {
         #[serde(default)]
@@ -141,6 +145,7 @@ pub fn handle(source: &dyn Source, request: &str) -> String {
             local,
         } => tick::complete(source, &id, tick_steps, &local),
         Request::Sheet(request) => sheet::handle(source, request),
+        Request::ImportFile { path } => reply(files::import(source, &path)),
         Request::CaptureContext { view, local } => reply(source.run(&mut |conn| {
             let view = WidgetView::parse(&view)?;
             encode(&mnemora_todo::capture_context(conn, &view, &local)?)

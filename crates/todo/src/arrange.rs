@@ -519,6 +519,12 @@ mod tests {
             created_at: 0,
             updated_at: 0,
             comment_count: 0,
+            parent_id: None,
+            collapsed: false,
+            depth: 0,
+            child_done: 0,
+            child_total: 0,
+            parent_title: None,
         }
     }
 

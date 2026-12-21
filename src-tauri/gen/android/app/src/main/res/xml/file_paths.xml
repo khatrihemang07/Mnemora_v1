@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- What the FileProvider may hand to other apps (ADR 0030): only the Attachment copies in the
+     cache, never the whole cache or external storage. attach-out holds a stored file under its own
+     name (open, copy, share); attach-in is where the Camera writes its photo. The last entry is
+     the folder the WebView's own camera capture writes to. -->
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
-  <external-path name="my_images" path="." />
-  <cache-path name="my_cache_images" path="." />
+  <cache-path name="attachment_out" path="attach-out/" />
+  <cache-path name="attachment_in" path="attach-in/" />
+  <external-files-path name="webview_capture" path="Pictures/" />
 </paths>

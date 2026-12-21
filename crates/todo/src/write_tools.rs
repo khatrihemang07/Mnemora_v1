@@ -275,6 +275,7 @@ impl Tool for Create {
             priority: args.int("priority").and_then(|p| u32::try_from(p).ok()),
             repeat,
             understood: None,
+            parent_id: None,
         };
         match create_task(
             conn,

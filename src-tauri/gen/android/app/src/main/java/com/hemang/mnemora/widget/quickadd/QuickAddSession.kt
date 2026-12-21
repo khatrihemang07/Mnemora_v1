@@ -13,7 +13,13 @@ import java.util.concurrent.atomic.AtomicInteger
  * What the card has been told and what Rust made of it: the words dismissed by a tap, the picks
  * made by hand, the last reading, and the calls to the bridge (one thread, in order).
  */
-class QuickAddSession(private val app: Context, val view: String, private val text: () -> String) :
+class QuickAddSession(
+    private val app: Context,
+    val view: String,
+    /** Set when the card adds Sub-tasks of this Task (the Task sheet's "Add sub-task"). */
+    val parentId: String? = null,
+    private val text: () -> String,
+) :
     BridgeThread,
     TitleSource {
     private val main = Handler(Looper.getMainLooper())
@@ -58,7 +64,7 @@ class QuickAddSession(private val app: Context, val view: String, private val te
     /** Asks Rust what the text means; a newer ask makes the answer to an older one irrelevant. */
     override fun read() {
         val asked = text()
-        val draft = QuickDraft(view, asked, words = words, hand = hand)
+        val draft = QuickDraft(view, asked, words = words, hand = hand, parentId = parentId)
         val mine = sequence.incrementAndGet()
         ask({
             if (mine != sequence.get()) {
@@ -99,7 +105,7 @@ class QuickAddSession(private val app: Context, val view: String, private val te
 
     /** Adds the Task. The Todo widgets redraw even if the card is gone by then. */
     fun add(title: String, notes: String, then: (QuickResult<Added>) -> Unit) {
-        val draft = QuickDraft(view, title, notes, words, hand)
+        val draft = QuickDraft(view, title, notes, words, hand, parentId)
         ask({
             val reply = QuickAddReplies.added(bridge(QuickAddRequests.add(draft, System.currentTimeMillis(), ZoneId.systemDefault())))
             // The row appears in every Todo widget; a running app is told by the bridge.

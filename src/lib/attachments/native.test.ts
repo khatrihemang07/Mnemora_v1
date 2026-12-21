@@ -1,0 +1,158 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Attachment } from '../ipc/bindings';
+import { type Adapter, native, web } from './adapter';
+import { type Composer, composerHolding, pastePlain, routeNativeDrag } from './dnd';
+import { createDesktopAdapter, dropSource } from './native';
+
+const commands = vi.hoisted(() => ({
+  nativePickFiles: vi.fn(),
+  nativeClipboardFiles: vi.fn(),
+  nativeCopyAttachment: vi.fn(),
+  nativeSaveAttachment: vi.fn(),
+}));
+vi.mock('../ipc/bindings', () => ({ commands }));
+
+const ok = <T>(data: T) => Promise.resolve({ status: 'ok' as const, data });
+const picked = { path: '/a/b.txt', name: 'b.txt', size: 3 };
+const file = { sha256: 'ab'.repeat(32), name: 'x.png', mime: 'image/png' } as Attachment;
+
+beforeEach(() => vi.clearAllMocks());
+
+describe('the desktop adapter', () => {
+  it('picks files as path sources through the shell dialog', async () => {
+    commands.nativePickFiles.mockResolvedValue([picked]);
+    const adapter = createDesktopAdapter(web, true);
+    expect(await adapter.pickFiles('any')).toEqual([{ kind: 'path', ...picked }]);
+  });
+
+  it('leaves the phone entries to the web version', async () => {
+    const stub = { ...web, pickFiles: vi.fn(async () => []) } as Adapter;
+    await createDesktopAdapter(stub, true).pickFiles('photos');
+    expect(stub.pickFiles).toHaveBeenCalledWith('photos');
+    expect(commands.nativePickFiles).not.toHaveBeenCalled();
+  });
+
+  it('copies an image as an image and any other file as a file', async () => {
+    commands.nativeCopyAttachment.mockReturnValue(ok(null));
+    const adapter = createDesktopAdapter(web, true);
+    await adapter.copyAttachment(file);
+    await adapter.copyAttachment({ ...file, mime: 'application/pdf' });
+    expect(commands.nativeCopyAttachment.mock.calls.map((c) => c[1])).toEqual([true, false]);
+  });
+
+  it('reads files copied in Finder from the pasteboard, never the web clipboard', async () => {
+    commands.nativeClipboardFiles.mockReturnValue(ok([picked]));
+    const adapter = createDesktopAdapter({ ...web, readClipboardFiles: vi.fn() }, true);
+    expect(await adapter.readClipboardFiles()).toHaveLength(1);
+    expect(await adapter.readPastedPaths?.()).toHaveLength(1);
+    expect(adapter.readPastedPaths).toBeDefined();
+    expect(createDesktopAdapter(web, false).readPastedPaths).toBeUndefined();
+  });
+
+  it('saves through the shell and has no Share', async () => {
+    commands.nativeSaveAttachment.mockReturnValue(ok(true));
+    const adapter = createDesktopAdapter(web, true);
+    await adapter.saveAttachment(file);
+    expect(commands.nativeSaveAttachment).toHaveBeenCalledWith(file.sha256);
+    await expect(adapter.shareAttachment(file)).rejects.toThrow();
+  });
+
+  it('names a dropped path and leaves its size to the import', () => {
+    expect(dropSource('/Users/me/Pictures/a b.png')).toEqual({
+      kind: 'path',
+      path: '/Users/me/Pictures/a b.png',
+      name: 'a b.png',
+      size: null,
+    });
+    expect(dropSource('C:\\docs\\r.pdf')).toMatchObject({ name: 'r.pdf' });
+  });
+});
+
+function composer(el: Element, add = vi.fn()): Composer & { add: typeof add; marks: boolean[] } {
+  const marks: boolean[] = [];
+  return {
+    el: el as HTMLElement,
+    pending: () => ({ add }) as never,
+    mark: (on) => marks.push(on),
+    add,
+    marks,
+  };
+}
+
+describe('routing a drop from Finder', () => {
+  const target = {} as Element;
+  const innerC = composer({ contains: (t: unknown) => t === target } as never);
+  const outerC = composer({ contains: (t: unknown) => t === target || t === innerC.el } as never);
+
+  it('picks the innermost composer holding the element', () => {
+    expect(composerHolding(target, [outerC, innerC])).toBe(innerC);
+    expect(composerHolding({} as Element, [outerC, innerC])).toBeNull();
+    expect(composerHolding(null, [outerC])).toBeNull();
+  });
+
+  it('outlines the composer under the pointer, then attaches the paths on drop', () => {
+    const state: { over: Composer | null } = { over: null };
+    const at = () => innerC;
+    routeNativeDrag({ type: 'enter', position: { x: 200, y: 100 } }, 2, dropSource, state, at);
+    expect(innerC.marks).toEqual([true]);
+    routeNativeDrag({ type: 'over', position: { x: 202, y: 100 } }, 2, dropSource, state, at);
+    expect(innerC.marks).toEqual([true]);
+    routeNativeDrag(
+      { type: 'drop', paths: ['/x/a.png'], position: { x: 200, y: 100 } },
+      2,
+      dropSource,
+      state,
+      at,
+    );
+    expect(innerC.marks).toEqual([true, false]);
+    expect(innerC.add).toHaveBeenCalledWith([
+      { kind: 'path', path: '/x/a.png', name: 'a.png', size: null },
+    ]);
+  });
+
+  it('turns physical pixels into CSS ones and ignores a drop over nothing', () => {
+    const state: { over: Composer | null } = { over: null };
+    const at = vi.fn(() => null);
+    routeNativeDrag(
+      { type: 'drop', paths: ['/x/a.png'], position: { x: 300, y: 150 } },
+      3,
+      dropSource,
+      state,
+      at,
+    );
+    expect(at).toHaveBeenCalledWith(100, 50);
+  });
+
+  it('clears the outline when the drag leaves', () => {
+    const c = composer({} as never);
+    const state = { over: c as Composer | null };
+    routeNativeDrag({ type: 'leave' }, 1, dropSource, state);
+    expect(c.marks).toEqual([false]);
+    expect(state.over).toBeNull();
+  });
+});
+
+describe('adapter selection', () => {
+  it('is the web adapter outside a Tauri window', () => {
+    expect(native.pickFiles).toBe(web.pickFiles);
+    expect(native.readPastedPaths).toBeUndefined();
+  });
+});
+
+describe('⌘⇧V', () => {
+  it('pastes plain text when no composer has the cursor', async () => {
+    const plain = vi.fn(async () => {});
+    await pastePlain(plain, null);
+    expect(plain).toHaveBeenCalledOnce();
+  });
+
+  it('attaches the clipboard files to the composer with the cursor and pastes no text', async () => {
+    commands.nativeClipboardFiles.mockReturnValue(ok([picked]));
+    const plain = vi.fn(async () => {});
+    const c = composer({} as never);
+    vi.spyOn(native, 'readClipboardFiles').mockResolvedValue([{ kind: 'path', ...picked }]);
+    await pastePlain(plain, c);
+    expect(c.add).toHaveBeenCalledOnce();
+    expect(plain).not.toHaveBeenCalled();
+  });
+});

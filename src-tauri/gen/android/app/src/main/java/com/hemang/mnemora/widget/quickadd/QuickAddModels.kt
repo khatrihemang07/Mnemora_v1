@@ -107,6 +107,8 @@ data class QuickDraft(
     val notes: String = "",
     val words: CaptureWords = CaptureWords(),
     val hand: QuickHand = QuickHand(),
+    /** The Task this one is a Sub-task of (the Task sheet's "Add sub-task"): it takes the parent's List. */
+    val parentId: String? = null,
 )
 
 object QuickAddRequests {
@@ -127,7 +129,7 @@ object QuickAddRequests {
         if (d.hand.listTouched) hand.put("list_id", d.hand.listId ?: JSONObject.NULL)
         d.hand.priority?.let { hand.put("priority", it) }
         d.hand.picked?.json()?.let { picked -> picked.keys().forEach { hand.put(it, picked.get(it)) } }
-        return JSONObject()
+        val request = JSONObject()
             .put("method", method)
             .put("view", d.view)
             .put("text", d.text)
@@ -135,7 +137,8 @@ object QuickAddRequests {
             .put("ignored", JSONArray(d.words.ignored))
             .put("hand", hand)
             .put("local", WidgetRequests.local(epochMs, zone))
-            .toString()
+        d.parentId?.let { request.put("parent_id", it) }
+        return request.toString()
     }
 }
 

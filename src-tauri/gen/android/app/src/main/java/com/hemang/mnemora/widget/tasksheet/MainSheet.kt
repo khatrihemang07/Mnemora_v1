@@ -16,9 +16,10 @@ import com.hemang.mnemora.widget.quickadd.Ui
 import com.hemang.mnemora.widget.quickadd.datesheet.DragSheet
 
 /** What a tap on the main sheet asks for. */
-interface MainActions {
+interface MainActions : SubtaskActions, FileActions {
     fun toggle()
     fun openList()
+    fun openParent()
     fun moreMenu()
     fun edit(inNotes: Boolean)
     fun tick(line: Int, checked: Boolean)
@@ -40,7 +41,7 @@ class MainSheet(private val ui: Ui, private val actions: MainActions) {
     private val box = DiamondView(ui).apply { setOnClickListener { actions.toggle() } }
     private val title = RichTextView(ui, 20f, 1.15f).apply { onElsewhere = { actions.edit(false) } }
     private val titleCard = SheetKit.pressableCard(ui) { actions.edit(false) }
-    private val notes = NotesCard(ui, actions::tick) { actions.edit(true) }
+    private val notes = NotesCard(ui, actions, actions::tick) { actions.edit(true) }
     private val whenIcon = SheetKit.icon(ui, R.drawable.qa_calendar, palette.muted)
     private val whenLabel = ui.text("", 15f, palette.ink)
     private val whenTime = ui.text("", 15f, palette.ink)
@@ -52,7 +53,10 @@ class MainSheet(private val ui: Ui, private val actions: MainActions) {
     private val notesChip = chip(R.drawable.qa_note, R.string.widget_quick_add_notes) { actions.edit(true) }
     private val priorityChip = chip(R.drawable.qa_flag, R.string.widget_quick_add_priority) { actions.priority() }
     private val chips = SheetKit.card(ui)
-    private val fold = CommentsFold(ui, actions::comments)
+    private val subtasks = SubtasksSection(ui, actions)
+    private val fold = CommentsFold(ui, actions, actions::comments)
+    private val parentName = ui.oneLine(ui.text("", 15f, palette.ink, bold = true)).apply { maxWidth = ui.dp(PARENT_MAX_DP) }
+    private val parentCrumb = LinearLayout(ui.context)
     private val compact = CompactBar(ui, actions::toggle, actions::moreMenu)
 
     val sheet = DragSheet(ui, footer(), dimmed = true) { actions.dismiss() }
@@ -90,6 +94,7 @@ class MainSheet(private val ui: Ui, private val actions: MainActions) {
         }
         chips.addView(strip, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         content.addView(chips, SheetKit.cardParams(ui))
+        content.addView(subtasks.view, SheetKit.cardParams(ui))
         content.addView(fold.view, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
 
         sheet.pinned.addView(compact.view)
@@ -122,6 +127,18 @@ class MainSheet(private val ui: Ui, private val actions: MainActions) {
             setOnClickListener { actions.openList() }
         }
         addView(list, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+        // A Sub-task's header goes on: "List › Parent ›"; the parent's crumb opens its sheet.
+        parentCrumb.apply {
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = ui.dp(48)
+            setPadding(ui.dp(8), 0, ui.dp(8), 0)
+            background = ui.pressable(ui.round(0, 12), 12)
+            visibility = View.GONE
+            addView(parentName)
+            addView(SheetKit.icon(ui, R.drawable.qa_chevron_right, palette.muted), SheetKit.sized(ui, 16, start = 6))
+            setOnClickListener { actions.openParent() }
+        }
+        addView(parentCrumb, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = ui.dp(-2) })
         addView(View(ui.context), LinearLayout.LayoutParams(0, 1, 1f))
         val more = SheetKit.iconButton(ui, R.drawable.qa_ellipsis, palette.muted, ui.context.getString(R.string.widget_sheet_actions)) { actions.moreMenu() }
         addView(more, SheetKit.sized(ui, 44))
@@ -176,6 +193,9 @@ class MainSheet(private val ui: Ui, private val actions: MainActions) {
         glyph.removeAllViews()
         glyph.addView(SheetKit.listGlyph(ui, data.list.id, data.list.emoji), SheetKit.sized(ui, 20))
         listName.text = data.list.name
+        parentCrumb.visibility = if (data.parent == null) View.GONE else View.VISIBLE
+        parentName.text = data.parent?.title.orEmpty()
+        parentCrumb.contentDescription = data.parent?.let { ui.context.getString(R.string.widget_sheet_parent_crumb, it.title) }
         val label = ui.context.getString(if (data.isOpen) R.string.widget_sheet_complete else R.string.widget_sheet_reopen)
         box.bind(data.checkbox, label)
         title.setTextColor(if (data.isOpen) palette.ink else palette.muted)
@@ -204,6 +224,7 @@ class MainSheet(private val ui: Ui, private val actions: MainActions) {
         enable(priorityChip, data.priority.enabled)
         chips.visibility = if (data.chips.notes || data.chips.priority) View.VISIBLE else View.GONE
 
+        subtasks.bind(data.subtasks)
         fold.bind(data.comments)
         compact.bind(data, label)
         sheet.post { followScroll() }
@@ -211,5 +232,8 @@ class MainSheet(private val ui: Ui, private val actions: MainActions) {
 
     private companion object {
         const val DISABLED = 0.6f
+
+        /** A parent's title in the header takes at most this much. */
+        const val PARENT_MAX_DP = 180
     }
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { StagedFile } from '../../lib/ipc/bindings';
 import { Composer, SAVE_PAUSE_MS } from './composer';
 
 function setup(
@@ -7,6 +8,7 @@ function setup(
     failUpdate?: boolean;
     failMove?: boolean;
     failDiscard?: boolean;
+    failAttach?: boolean;
   } = {},
 ) {
   const calls: string[] = [];
@@ -22,6 +24,13 @@ function setup(
     update: async (id, text, session) => {
       calls.push(`update:${id}:${text}:${session}`);
       if (opts.failUpdate) throw new Error('nope');
+    },
+    attach: async (id, text, session, pageDate, files) => {
+      calls.push(
+        `attach:${id ?? 'new'}:${text}:${session}${pageDate ? `@${pageDate}` : ''}:${files.map((f) => f.name).join('+')}`,
+      );
+      if (opts.failAttach) throw new Error('nope');
+      return { id: id ?? 'e9' };
     },
     move: async (id, date) => {
       calls.push(`move:${id}:${date}`);
@@ -44,6 +53,58 @@ function setup(
   const settle = () => new Promise((r) => setTimeout(r, 0));
   return { c, calls, errors, fire: () => timer?.(), settle, hasTimer: () => timer !== null };
 }
+
+const staged = (name: string): StagedFile => ({
+  sha256: 'a'.repeat(64),
+  name,
+  mime: 'image/png',
+  size: 3,
+  width: 1,
+  height: 1,
+  thumb: true,
+});
+
+describe('Composer with files', () => {
+  it('creates an Entry of files alone when finished, with blank text', async () => {
+    const { c, calls, settle } = setup();
+    c.files = [staged('a.png')];
+    expect(await c.finish()).toBe(true);
+    await settle();
+    expect(calls).toEqual(['attach:new::s1:a.png']);
+    expect(c.lastFinishedId).toBe('e9');
+    expect(c.files).toEqual([]);
+  });
+
+  it('attaches the files to the Entry already created from the text', async () => {
+    const { c, calls, settle } = setup();
+    c.input('hello');
+    await settle();
+    c.files = [staged('b.png')];
+    expect(await c.finish()).toBe(true);
+    expect(calls).toEqual(['create:hello:s1', 'attach:e1:hello:s1:b.png']);
+  });
+
+  it('keeps an Entry whose text was cleared when it has files', async () => {
+    const { c, calls, settle } = setup();
+    c.input('hello');
+    await settle();
+    c.files = [staged('b.png')];
+    c.input('');
+    expect(c.cleared).toBe(false);
+    expect(await c.finish()).toBe(true);
+    expect(calls).toEqual(['create:hello:s1', 'attach:e1::s1:b.png']);
+  });
+
+  it('keeps the files and the text when attaching fails', async () => {
+    const { c, errors } = setup({ failAttach: true });
+    c.input('x');
+    c.files = [staged('b.png')];
+    expect(await c.finish()).toBe(false);
+    expect(errors).toHaveLength(1);
+    expect(c.files).toHaveLength(1);
+    expect(c.unsaved).toBe(true);
+  });
+});
 
 describe('Composer', () => {
   it('never creates from blank text', async () => {

@@ -138,6 +138,9 @@ object TickedRows {
                     .put("repeats", row.repeats)
                     .put("has_notes", row.hasNotes)
                     .put("comments", row.comments)
+                    .put("child_done", row.childDone)
+                    .put("child_total", row.childTotal)
+                    .put("parent_title", row.parentTitle ?: JSONObject.NULL)
                     .put(
                         "list",
                         row.list?.let {
@@ -180,6 +183,9 @@ object TickedRows {
                 list = o.optJSONObject("list")?.let {
                     RowList(it.getString("name"), if (it.has("emoji")) it.getString("emoji") else null, it.getBoolean("inbox"))
                 },
+                childDone = o.optInt("child_done"),
+                childTotal = o.optInt("child_total"),
+                parentTitle = if (o.isNull("parent_title")) null else o.getString("parent_title"),
             ),
             until = o.getLong("until"),
             done = o.optBoolean("done"),

@@ -89,6 +89,7 @@
     </DayHeading>
 
     <TaskGroups
+      nested={false}
       groups={view.groups}
       today={todoClock.today}
       {lists}

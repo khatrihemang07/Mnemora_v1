@@ -55,6 +55,10 @@ pub(crate) const TASK: SyncEntity = SyncEntity {
         SyncField::value("state").in_group(STATE),
         SyncField::value("closed_at").in_group(STATE),
         SyncField::value("repeat_of"),
+        // Sub-tasks (ADR 0029): newest wins. A merge can leave a parent that is deleted, in
+        // another List or a cycle; readers and writers cope (`tree::valid_parents`), so nothing is checked here.
+        SyncField::value("parent_id"),
+        SyncField::value("collapsed"),
         SyncField::value("created_at"),
         SyncField::order("sort_key"),
         SyncField::value("deleted_at"),
@@ -103,6 +107,8 @@ struct Patch {
     priority: Option<u32>,
     state: Option<(TaskState, Option<i64>)>,
     repeat_of: Option<Set<String>>,
+    parent_id: Option<Set<String>>,
+    collapsed: Option<bool>,
     created_at: Option<i64>,
     sort_key: Option<String>,
     deleted_at: Option<Set<i64>>,
@@ -125,6 +131,11 @@ impl Patch {
                 .filter(|p| validate_priority(*p).is_ok()),
             state: state_group(fields),
             repeat_of: get("repeat_of").and_then(text),
+            parent_id: get("parent_id").and_then(text),
+            collapsed: get("collapsed").and_then(|v| match v {
+                Value::Bool(b) => Some(*b),
+                other => other.as_i64().map(|n| n != 0),
+            }),
             created_at: get("created_at").and_then(Value::as_i64),
             sort_key: get("sort_key")
                 .and_then(Value::as_str)
@@ -319,6 +330,12 @@ fn write(conn: &Connection, id: &str, patch: Patch, events: &mut Vec<SyncEvent>)
     }
     if let Some(repeat_of) = &repeat_of {
         sets.push(("repeat_of", &repeat_of.0));
+    }
+    if let Some(parent_id) = &patch.parent_id {
+        sets.push(("parent_id", &parent_id.0));
+    }
+    if let Some(collapsed) = &patch.collapsed {
+        sets.push(("collapsed", collapsed));
     }
     if let Some(created_at) = &patch.created_at {
         sets.push(("created_at", created_at));

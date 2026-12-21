@@ -79,6 +79,10 @@ pub enum Message {
         device: String,
         /// Sender's version vector.
         vector: Vector,
+        /// Sender can move files after the records (ADR 0030). Absent from older versions,
+        /// which read as "cannot": they then sync records exactly as before.
+        #[serde(default, skip_serializing_if = "is_false")]
+        blobs: bool,
     },
     /// A run of records the receiver lacks, oldest first by clock. The receiver applies it in
     /// one transaction and answers with [`Message::Ack`].
@@ -93,6 +97,62 @@ pub enum Message {
     },
     /// The batch before was applied and stored.
     Ack,
+    /// What the sender still lacks of the files its records refer to, said once the record
+    /// stream is done in both directions. Thumbnails are sent before files.
+    BlobWant {
+        /// Thumbnails wanted.
+        thumbs: Vec<BlobRef>,
+        /// Files wanted.
+        files: Vec<BlobRef>,
+    },
+    /// A chunk of a file or thumbnail, from byte `offset` of `size`. The last chunk ends at
+    /// `size`.
+    BlobData {
+        /// A thumbnail rather than a file.
+        thumb: bool,
+        /// SHA-256 of the file (a thumbnail is named by the file it is of).
+        sha: String,
+        /// Size of the whole thing.
+        size: u64,
+        /// Where this chunk starts.
+        offset: u64,
+        /// The bytes, base64.
+        data: String,
+    },
+    /// The chunk before was kept (`ok`), or refused. `next` is how many bytes of it the
+    /// receiver now holds.
+    BlobAck {
+        /// A thumbnail rather than a file.
+        thumb: bool,
+        /// SHA-256 of the file.
+        sha: String,
+        /// Kept, and for the last chunk, checked and stored.
+        ok: bool,
+        /// Bytes of it held now.
+        next: u64,
+    },
+    /// The sender has nothing more to send in this exchange.
+    BlobDone,
+}
+
+impl Message {
+    /// Whether this belongs to the file exchange that follows the records.
+    pub fn is_blob(&self) -> bool {
+        matches!(
+            self,
+            Self::BlobWant { .. } | Self::BlobData { .. } | Self::BlobAck { .. } | Self::BlobDone
+        )
+    }
+}
+
+/// A file or thumbnail wanted: its hash, and how much of it is already here (to continue from).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BlobRef {
+    /// SHA-256, lowercase hex.
+    pub sha: String,
+    /// Bytes already received and kept.
+    #[serde(default)]
+    pub have: u64,
 }
 
 #[cfg(test)]
@@ -125,6 +185,7 @@ mod tests {
         let hello = Message::Hello {
             device: "a".into(),
             vector: Vector::from([("task".into(), BTreeMap::from([("b".into(), 4)]))]),
+            blobs: false,
         };
         assert_eq!(
             serde_json::to_value(&hello).unwrap(),
@@ -134,6 +195,18 @@ mod tests {
             serde_json::to_value(Message::Ack).unwrap(),
             json!({"type": "ack"})
         );
+        let can = Message::Hello {
+            device: "a".into(),
+            vector: Vector::new(),
+            blobs: true,
+        };
+        assert_eq!(
+            serde_json::to_value(&can).unwrap(),
+            json!({"type": "hello", "device": "a", "vector": {}, "blobs": true})
+        );
+        let old: Message =
+            serde_json::from_value(json!({"type": "hello", "device": "a", "vector": {}})).unwrap();
+        assert!(matches!(old, Message::Hello { blobs: false, .. }));
         let back: Message = serde_json::from_value(serde_json::to_value(&hello).unwrap()).unwrap();
         assert_eq!(back, hello);
     }
