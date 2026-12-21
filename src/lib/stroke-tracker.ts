@@ -11,6 +11,9 @@ import { initialStroke, type PhaseMessage, type StrokeState, strokeReduce } from
 
 /** The wheel going quiet for this long ends a stroke that has not travelled far enough: it springs back. */
 export const QUIET_MS = 120;
+/** A step waits at most this long for the page that remounts for it to register, polling this often. */
+export const REMOUNT_MS = 1500;
+const REMOUNT_POLL_MS = 16;
 /** A wheel in lines (a notched mouse) counts this many px per line. */
 const LINE_PX = 16;
 /** The stroke's first px decide its axis: below this much travel it is undecided. */
@@ -138,7 +141,8 @@ export function createStrokeTracker<E = unknown>(opts: TrackerOptions = {}): Str
     dragging = false;
     try {
       await live()?.step(dir);
-      await live()?.whenIdle?.();
+      // The old page may be gone before the one that replaces it has registered: wait for it.
+      await (await whenRegistered())?.whenIdle?.();
     } finally {
       busy = false;
     }
@@ -148,6 +152,21 @@ export function createStrokeTracker<E = unknown>(opts: TrackerOptions = {}): Str
     const t = live();
     const n = t?.neighbours();
     if (t && n && (q === 1 ? n.next : n.prev)) void run(q);
+  }
+
+  /**
+   * The chosen target, or, when it has left and a page of the same `id` is on its way (a remount),
+   * that page once it has registered; null if none does within `REMOUNT_MS`.
+   */
+  async function whenRegistered(): Promise<StrokeTarget<E> | null> {
+    const first = live();
+    if (first || chosen?.id === undefined) return first;
+    for (let waited = 0; waited < REMOUNT_MS; waited += REMOUNT_POLL_MS) {
+      await new Promise<void>((done) => setTimer(done, REMOUNT_POLL_MS));
+      const t = live();
+      if (t) return t;
+    }
+    return null;
   }
 
   return {

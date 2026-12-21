@@ -220,4 +220,51 @@ describe('stroke tracker: a remount in the middle of a stroke', () => {
     await flush();
     expect(second.steps()).toEqual(['step 1']);
   });
+
+  it('a step queued during the settle waits for the remounted page, which registers a few frames after the old one left', async () => {
+    const timers: (() => void)[] = [];
+    const tracker = createStrokeTracker({
+      setTimer: (fn) => timers.push(fn),
+      clearTimer: () => {},
+    });
+    const a = fakeTarget({ id: 'sync-tabs' });
+    const unregister = tracker.register(a.target);
+    stroke(tracker, 0, 8, 15);
+    stroke(tracker, 200, 8, 15); // B's stroke, queued while A settles
+    // The old page settles and leaves; nothing is registered yet.
+    unregister();
+    await a.settle();
+    expect(a.steps()).toEqual(['step 1']);
+    // Three frames later the remounted page registers; the step reaches it.
+    const b = fakeTarget({ id: 'sync-tabs' });
+    for (let frame = 0; frame < 3; frame++) {
+      for (const fn of timers.splice(0)) fn();
+      await flush();
+    }
+    tracker.register(b.target);
+    for (const fn of timers.splice(0)) fn();
+    await flush();
+    expect(b.steps()).toEqual(['step 1']);
+  });
+
+  it('gives up on a page that never comes back, and a later stroke still works', async () => {
+    const timers: (() => void)[] = [];
+    const tracker = createStrokeTracker({
+      setTimer: (fn) => timers.push(fn),
+      clearTimer: () => {},
+    });
+    const a = fakeTarget({ id: 'sync-tabs' });
+    const unregister = tracker.register(a.target);
+    stroke(tracker, 0, 8, 15);
+    unregister();
+    await a.settle();
+    for (let i = 0; i < 200; i++) {
+      for (const fn of timers.splice(0)) fn();
+      await flush();
+    }
+    const later = fakeTarget({ id: 'sync-tabs' });
+    tracker.register(later.target);
+    stroke(tracker, 5000, 8, 15);
+    expect(later.steps()).toEqual(['step 1']);
+  });
 });
