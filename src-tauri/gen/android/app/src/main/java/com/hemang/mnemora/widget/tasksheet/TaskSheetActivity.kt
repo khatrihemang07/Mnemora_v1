@@ -14,7 +14,6 @@ import androidx.activity.OnBackPressedCallback
 import androidx.annotation.RequiresApi
 import androidx.lifecycle.Lifecycle
 import com.hemang.mnemora.R
-import com.hemang.mnemora.attachments.AttachmentActions
 import com.hemang.mnemora.attachments.AttachmentFiles
 import com.hemang.mnemora.widget.WidgetLinks
 import com.hemang.mnemora.widget.DialogWindow
@@ -40,8 +39,14 @@ import android.widget.Toast as SystemToast
 class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions, ComposerFiles {
     private lateinit var session: SheetSession
 
-    /** The pickers, clipboard and apps the files reach (ADR 0030); made now, as its launchers need. */
-    private val attachments = AttachmentActions(this)
+    /** The files' pickers, menus and notes (ADR 0030); made now, as the pickers' launchers need. */
+    private val sheetFiles = SheetAttachments(
+        this,
+        surface = { screen?.let { SheetAttachments.Surface(it.ui, it.layers, it.toast) } },
+        limit = { data?.fileLimitBytes ?: 0L },
+        importer = { path, done -> session.importFile(path, done) },
+        write = { action -> write(action) },
+    )
     private var widgetId = AppWidgetManager.INVALID_APPWIDGET_ID
 
     /** Built once the first read says which theme the app is in. */
@@ -95,13 +100,13 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions, Compose
                 main.sheet.toOpeningHeight()
             },
             store = ::store,
-            attachToNotes = ::attachToNotes,
+            attachToNotes = sheetFiles::attachToNotes,
         )
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        attachments.sweepLeftovers()
+        sheetFiles.sweepLeftovers()
         val taskId = intent.getStringExtra(EXTRA_TASK_ID)
         if (taskId == null) {
             finish()
@@ -151,7 +156,7 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions, Compose
     override fun onDestroy() {
         screen?.editView?.letGo()
         if (::session.isInitialized) session.close()
-        attachments.close()
+        sheetFiles.close()
         super.onDestroy()
     }
 
@@ -487,97 +492,17 @@ class TaskSheetActivity : ComponentActivity(), MainActions, MenuActions, Compose
         write(action) { done(it is SheetResult.Ok) }
     }
 
-    // --- Files (ADR 0030) ----------------------------------------------------------------------------
+    // --- Files (ADR 0030): `SheetAttachments` does the work -----------------------------------------
 
-    private fun stored(file: AttachedFile) = AttachmentFiles.Stored(file.sha256, file.name, file.mime)
+    override fun fileLimit(): Long = sheetFiles.fileLimit()
 
-    override fun fileLimit(): Long = data?.fileLimitBytes ?: 0L
-
-    private fun said(words: String?) {
-        if (words != null) screen?.toast?.show(words, null)
-    }
-
-    /** The paperclip: Photos · Camera · File, then that picker. */
-    override fun chooseFiles(done: (List<AttachmentFiles.Picked>) -> Unit) {
-        val shown = screen ?: return
-        shown.ui.hideKeyboard(shown.layers.root)
-        shown.layers.fitted { content, close ->
-            fun row(icon: Int, words: Int, kind: AttachmentFiles.PickKind) = SheetKit.menuRow(shown.ui, icon, getString(words)) {
-                close()
-                attachments.pick(kind, fileLimit(), done)
-            }
-            content.addView(row(R.drawable.qa_image, R.string.widget_sheet_photos, AttachmentFiles.PickKind.PHOTOS))
-            content.addView(row(R.drawable.qa_camera, R.string.widget_sheet_camera, AttachmentFiles.PickKind.CAMERA))
-            content.addView(row(R.drawable.qa_file, R.string.widget_sheet_file, AttachmentFiles.PickKind.ANY))
-        }
-    }
-
-    /** The notes' paperclip: each picked file is stored, then all attach at once; a refusal is said. */
-    private fun attachToNotes() {
-        chooseFiles { picked ->
-            val staged = ArrayList<String>()
-            var waiting = 0
-            var asked = false
-            fun finish() {
-                if (asked && waiting == 0 && staged.isNotEmpty()) write(SheetAction.NotesFiles(staged))
-            }
-            picked.forEach { file ->
-                if (file.tooBig) return@forEach said(overLimitWords(this, fileLimit()))
-                if (file.path.isEmpty()) return@forEach said(getString(R.string.widget_sheet_file_failed))
-                waiting++
-                importFile(file.path) { result ->
-                    waiting--
-                    when (result) {
-                        is SheetResult.Ok -> staged.add(result.value.staged)
-                        is SheetResult.Failed -> said(result.message ?: getString(R.string.widget_sheet_file_failed))
-                        else -> said(getString(R.string.widget_sheet_file_failed))
-                    }
-                    finish()
-                }
-            }
-            asked = true
-            finish()
-        }
-    }
+    override fun chooseFiles(done: (List<AttachmentFiles.Picked>) -> Unit) = sheetFiles.chooseFiles(done)
 
     override fun importFile(path: String, done: (SheetResult<Imported>) -> Unit) = session.importFile(path, done)
 
-    /** A tap: the file opens in the system's app; one still on its way says when it arrives. */
-    override fun openFile(file: AttachedFile) {
-        if (!file.filePresent || file.path == null) return said(file.arrives)
-        said(attachments.open(stored(file)))
-    }
+    override fun openFile(file: AttachedFile) = sheetFiles.openFile(file)
 
-    /** A long-press: Copy · Share · Save to… · Remove (only Remove for a file not on this phone yet). */
-    override fun fileMenu(file: AttachedFile, owner: FileOwner) {
-        val shown = screen ?: return
-        shown.ui.hideKeyboard(shown.layers.root)
-        val here = file.filePresent && file.path != null
-        shown.layers.fitted { content, close ->
-            fun row(icon: Int, words: Int, danger: Boolean = false, act: () -> Unit) {
-                val palette = shown.ui.palette
-                val ink = if (danger) palette.danger else palette.ink
-                content.addView(SheetKit.menuRow(shown.ui, icon, getString(words), ink, if (danger) palette.danger else palette.muted) {
-                    close()
-                    act()
-                })
-            }
-            if (here) {
-                row(R.drawable.qa_copy, R.string.widget_sheet_copy_file) {
-                    said(attachments.copy(stored(file)))
-                    // From Android 13 the system confirms a copy itself.
-                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) said(getString(R.string.widget_sheet_copied))
-                }
-                row(R.drawable.qa_share, R.string.widget_sheet_share_file) { said(attachments.share(stored(file))) }
-                row(R.drawable.qa_download, R.string.widget_sheet_save_file) {
-                    attachments.save(stored(file)) { error -> if (error != AttachmentActions.CANCELLED) said(error) }
-                }
-            }
-            row(R.drawable.qa_trash, R.string.widget_sheet_remove_file, danger = true) {
-                write(SheetAction.FileRemove(owner, file.id, file.name))
-            }
-        }
-    }
+    override fun fileMenu(file: AttachedFile, owner: FileOwner) = sheetFiles.fileMenu(file, owner)
 
     private fun deleteComment(comment: Comment) = write(SheetAction.CommentDelete(comment.id))
 
