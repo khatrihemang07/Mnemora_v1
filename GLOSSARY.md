@@ -86,7 +86,7 @@ A Task closed without being done. It is kept with the done Tasks, shown with a �
 _Avoid_: Cancelled, dismissed, archived
 
 **Comment**:
-A short, dated remark added to a Task, kept apart from its notes. On a repeating Task, comments belong to the current occurrence and stay with that occurrence once it is done. On a phone the Comments sheet lists them as cards (each with its time and a ⋯ for Edit and Delete) above a composer where Enter adds a new line and Send posts.
+A short, dated remark added to a Task, kept apart from its notes. On a repeating Task, comments belong to the current occurrence and stay with that occurrence once it is done. On a phone the Comments sheet lists them as cards (each with its time and a ⋯ for Edit and Delete) above a composer where Enter adds a new line and Send posts. In the desktop Task modal Comments are a fold "▾ Comments n" of plain rows (a muted time, the text, image Attachments as inline thumbnails, other files as chips, a hover ⋯ with Edit, Copy and Delete) and the composer is a one-line "Comment" pill with 📎 that grows into a box (📎, × and a filled ↑; Enter posts, Shift+Enter adds a line, Esc collapses). With Comments it stays pinned at the bottom of the modal's main column.
 _Avoid_: Note, reply, message
 
 **Attachment**:

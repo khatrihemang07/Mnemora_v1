@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import { canSendComment, composerKey, leaveDecision, pinsComposer } from './comment-composer';
+
+const key = (k: string, o: { shift?: boolean; composing?: boolean } = {}) =>
+  composerKey({ key: k, shift: o.shift ?? false, composing: o.composing ?? false });
+
+describe('pinsComposer', () => {
+  it('pins only while the Task has comments', () => {
+    expect(pinsComposer(0)).toBe(false);
+    expect(pinsComposer(1)).toBe(true);
+    expect(pinsComposer(12)).toBe(true);
+  });
+});
+
+describe('canSendComment', () => {
+  it('needs text or files', () => {
+    expect(canSendComment('', false)).toBe(false);
+    expect(canSendComment('  \n ', false)).toBe(false);
+    expect(canSendComment('hi', false)).toBe(true);
+    expect(canSendComment('', true)).toBe(true);
+  });
+});
+
+describe('composerKey', () => {
+  it('posts on Enter, breaks the line on Shift+Enter, collapses on Esc', () => {
+    expect(key('Enter')).toBe('send');
+    expect(key('Enter', { shift: true })).toBe(null);
+    expect(key('Escape')).toBe('collapse');
+    expect(key('a')).toBe(null);
+  });
+
+  it('leaves Enter alone while an input method is composing', () => {
+    expect(key('Enter', { composing: true })).toBe(null);
+  });
+});
+
+describe('leaveDecision', () => {
+  it('collapses at once when nothing is typed, asks otherwise', () => {
+    expect(leaveDecision('', false)).toBe('collapse');
+    expect(leaveDecision('   ', false)).toBe('collapse');
+    expect(leaveDecision('half a thought', false)).toBe('ask');
+    expect(leaveDecision('', true)).toBe('ask');
+  });
+});

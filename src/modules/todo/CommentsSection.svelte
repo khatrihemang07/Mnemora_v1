@@ -1,47 +1,67 @@
 <!--
-  CommentsSection: a Task's Comments in the sheet, oldest first, with a composer under them.
-  Comments take inline Markdown marks (bold, italic, code, links). Hover (always on a phone) shows
-  edit and delete (Tab stops once per Comment, then steps through them; ↵ on the Comment edits it); Enter posts or saves and Shift+Enter adds a line break; Esc cancels an edit; clicking away or closing the Task saves it, files included, an edited comment says "edited".
-  Deleting is at once with Undo. Comments belong to the current occurrence of a repeating Task.
-  The list reloads from Rust after every change. `hideHeading` leaves out the "Comments N" heading (the phone
-  Task sheet draws its own); `focusComposer()` puts the cursor in the composer.
+  CommentsSection: a Task's Comments in the desktop Task modal (the phone has CommentsSheet), oldest
+  first. With Comments, a fold header "▾ Comments n" (like Sub-tasks'); each Comment is a muted time
+  ("Today 8:11 AM", "12 Dec 12:30 PM", then "· edited"), its text (inline Markdown), image Attachments as
+  inline thumbnails (up to about 220px wide) and other files as chips. No avatar, no name. Hover (or
+  focus) shows a ⋯ at the top right: Edit, Copy, Delete (at once, with Undo). Tab stops once per Comment,
+  then steps through its buttons; ↵ on the Comment edits it. Editing is in place: ↵ saves, ⇧↵ adds a line,
+  Esc cancels, clicking away or closing the Task saves it, files included; an edited Comment says "edited".
+  Comments belong to the current occurrence of a repeating Task. The list reloads from Rust after every change.
+
+  The composer is one line, a rounded pill "Comment" with 📎 at its right, until it is clicked or C is
+  pressed (`focusComposer()`); then it is a bordered box: a multi-line "Comment" field and, under it, 📎 at
+  the left, × (cancel) and a filled ↑ (send, off while empty) at the right. ↵ posts and keeps the box
+  open with the cursor in it, ⇧↵ adds a line, Esc or × collapses it, asking Post / Discard / Keep editing
+  first when something is typed or attached. Files pasted, dropped or picked join the new Comment.
+  With Comments the composer is pinned to the bottom of the scrolling main column (`pinsComposer`),
+  over a surface with a fade above it; a posted Comment scrolls into view above it.
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
   import { onDestroy, tick } from 'svelte';
-  import MessageSquare from '~icons/lucide/message-square';
+  import ArrowUp from '~icons/lucide/arrow-up';
+  import ChevronDown from '~icons/lucide/chevron-down';
+  import ChevronRight from '~icons/lucide/chevron-right';
   import Copy from '~icons/lucide/copy';
+  import Ellipsis from '~icons/lucide/ellipsis';
   import Pencil from '~icons/lucide/pencil';
   import Trash2 from '~icons/lucide/trash-2';
+  import X from '~icons/lucide/x';
   import { takesFiles } from '../../lib/attachments/dnd';
   import { PendingFiles as PendingState } from '../../lib/attachments/pending.svelte';
   import type { Attachment, Comment } from '../../lib/ipc/bindings';
   import { rowStops } from '../../lib/row-stops';
   import AttachButton from '../../lib/ui/AttachButton.svelte';
   import AttachmentStrip from '../../lib/ui/AttachmentStrip.svelte';
-  import PendingFiles from '../../lib/ui/PendingFiles.svelte';
-  import IconButton from '../../lib/ui/IconButton.svelte';
   import AutoTextarea from '../../lib/ui/AutoTextarea.svelte';
+  import IconButton from '../../lib/ui/IconButton.svelte';
   import MarkdownInline from '../../lib/ui/MarkdownInline.svelte';
-  import { stampLabel } from './dates';
+  import Menu, { type MenuAnchor, type MenuItem } from '../../lib/ui/Menu.svelte';
+  import PendingFiles from '../../lib/ui/PendingFiles.svelte';
+  import { prefersReducedMotion } from '../../lib/ui/reduced-motion';
+  import UnsavedDialog from '../../lib/ui/UnsavedDialog.svelte';
   import { todoClock } from './clock.svelte';
-  import { todoPrefs } from './prefs.svelte';
+  import { canSendComment, composerKey, leaveDecision, pinsComposer } from './comment-composer';
   import { copyComment, deleteCommentWithUndo, postComment, saveCommentEdit } from './comment-actions';
+  import { stampLabel } from './dates';
+  import { todoPrefs } from './prefs.svelte';
   import { commentsQuery } from './queries';
 
-  let { taskId, hideHeading = false }: { taskId: string; hideHeading?: boolean } = $props();
+  let { taskId }: { taskId: string } = $props();
 
   const comments = createQuery(() => commentsQuery(taskId));
   const list = $derived(comments.data ?? []);
+  const pinned = $derived(pinsComposer(list.length));
 
+  let folded = $state(false);
   let draft = $state('');
   let composer = $state<HTMLTextAreaElement | null>(null);
+  let pill = $state<HTMLButtonElement | null>(null);
+  let root = $state<HTMLElement | null>(null);
+  let open = $state(false);
+  let asking = $state(false);
+  let scrollToNew = false;
 
-  /** Scrolls the composer into view and puts the cursor in it. */
-  export function focusComposer() {
-    composer?.focus({ preventScroll: true });
-    composer?.scrollIntoView({ block: 'nearest' });
-  }
   let editingId = $state<string | null>(null);
   let editText = $state('');
   let editField = $state<HTMLTextAreaElement | null>(null);
@@ -52,16 +72,69 @@
   /** Files of the Comment being edited that were taken off (nothing is removed until it is saved). */
   let removed = $state<ReadonlySet<string>>(new Set());
 
-  async function post() {
+  /** Picking a file from the pill's 📎 opens the box too: the files are shown there. */
+  const expanded = $derived(open || pending.items.length > 0);
+  const canSend = $derived(canSendComment(draft, pending.hasFiles));
+
+  /** Opens the box and puts the cursor in it (C, and a click on the pill). */
+  export async function focusComposer() {
+    open = true;
+    await tick();
+    composer?.focus({ preventScroll: true });
+    composer?.scrollIntoView({ block: 'nearest' });
+  }
+
+  function collapse(returnFocus: boolean) {
+    open = false;
+    draft = '';
+    pending.clear();
+    if (returnFocus) void tick().then(() => pill?.focus({ preventScroll: true }));
+  }
+
+  /** × and Esc: collapse at once, or ask first about what was typed. */
+  function leave() {
+    if (leaveDecision(draft, pending.hasFiles) === 'ask') asking = true;
+    else collapse(true);
+  }
+
+  async function post(): Promise<boolean> {
     const body = draft.trim();
     await pending.settled();
     const files = pending.ready;
-    if (!body && files.length === 0) return;
+    if (!body && files.length === 0) return false;
+    scrollToNew = true;
     if (await postComment(taskId, body, files)) {
       draft = '';
       pending.clear();
+      return true;
     }
+    scrollToNew = false;
+    return false;
   }
+
+  async function send() {
+    await post();
+    composer?.focus({ preventScroll: true });
+  }
+
+  async function answerPost() {
+    asking = false;
+    if (await post()) collapse(true);
+  }
+
+  // A Comment just posted: once the list has it, bring it into view above the pinned composer.
+  $effect(() => {
+    void list.length;
+    if (!scrollToNew) return;
+    scrollToNew = false;
+    void tick().then(() => {
+      const rows = root?.querySelectorAll('[data-comment]');
+      rows?.[rows.length - 1]?.scrollIntoView({
+        block: 'nearest',
+        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+      });
+    });
+  });
 
   async function startEdit(c: Comment) {
     editingId = c.id;
@@ -118,99 +191,215 @@
   const takeOff = (file: Attachment) => (removed = new Set([...removed, file.id]));
   const keepFocus = (e: Event) => e.preventDefault();
 
-  /** The frame of a comment field, which grows with its text. */
+  // The ⋯ menu of one Comment.
+  let menuFor = $state.raw<Comment | null>(null);
+  let menuAnchor = $state.raw<MenuAnchor | null>(null);
+  let menuOpen = $state(false);
+  function openMenu(c: Comment, anchor: MenuAnchor) {
+    menuFor = c;
+    menuAnchor = anchor;
+    menuOpen = true;
+  }
+  const actions: MenuItem[] = $derived.by(() => {
+    const c = menuFor;
+    if (!c) return [];
+    return [
+      { label: 'Edit', icon: Pencil, onselect: () => void startEdit(c) },
+      { label: 'Copy', icon: Copy, onselect: () => void copyComment(c) },
+      {
+        label: 'Delete',
+        icon: Trash2,
+        danger: true,
+        separatorBefore: true,
+        onselect: () => void deleteCommentWithUndo(c),
+      },
+    ];
+  });
+
+  /** The frame of the edit field, which grows with its text. */
   const frame =
     'rounded-sm border border-line bg-surface px-3 py-1.5 text-sm leading-normal focus:border-accent';
-  const reveal =
-    'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 phone:opacity-100';
+  /** Image thumbnails read as pictures here, not as the 64px tiles: styled from outside the strip. */
+  const inlineThumbs =
+    '[&_button:has(img)]:size-auto [&_button:has(img)]:max-w-[220px] [&_img]:size-auto [&_img]:max-h-56 [&_img]:max-w-[220px]';
+  const reveal = 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100';
 </script>
 
-<section aria-label="Comments" class="flex flex-col gap-1.5">
-  {#if !hideHeading}
-    <h3 class="flex items-center gap-1.5 text-[0.69rem] font-semibold tracking-[0.07em] text-faint uppercase">
-      <MessageSquare class="size-3.5" />Comments{#if list.length > 0}<span class="tabular-nums">{list.length}</span>{/if}
-    </h3>
+<section bind:this={root} aria-label="Comments" class="flex flex-col">
+  {#if list.length > 0}
+    <div class="flex min-h-8 items-center">
+      <button
+        type="button"
+        aria-expanded={!folded}
+        onclick={() => (folded = !folded)}
+        class="-ml-1 flex min-h-8 cursor-pointer items-center gap-1 rounded-sm pr-1 pl-0.5 text-sm font-medium text-ink"
+      >
+        {#if folded}<ChevronRight class="size-4 text-muted" />{:else}<ChevronDown class="size-4 text-muted" />{/if}
+        <span class="font-content">Comments</span>
+        <span class="font-normal text-muted tabular-nums">{list.length}</span>
+      </button>
+    </div>
   {/if}
-  {#each list as c (c.id)}
-    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -- the row is the keyboard's stop for the Comment: ↵ edits it -->
-    <div
-      role="group"
-      aria-label="Comment"
-      class="group grid grid-cols-[1fr_auto] gap-x-2 rounded-sm bg-surface-2 px-2.5 py-1.5 text-[0.84rem] leading-normal"
-      {@attach rowStops({ group: 'comment' })}
-      onkeydown={(e) => {
-        if (e.target === e.currentTarget && e.key === 'Enter' && !e.altKey && !e.metaKey && !e.ctrlKey && editingId === null) {
-          e.preventDefault();
-          void startEdit(c);
-        }
-      }}
-    >
-      {#if editingId === c.id}
-        <div class="col-span-2 flex flex-col gap-1.5" use:takesFiles={() => editPending}>
-          <!-- Chips and the paperclip keep the field's focus, so reaching for them does not save the edit. -->
-          <div class="flex flex-col gap-1.5 empty:hidden" onmousedown={keepFocus} role="presentation">
-            <AttachmentStrip ownerKind="comment" ownerId={c.id} hidden={removed} onremove={takeOff} />
-            <PendingFiles pending={editPending} />
+  {#if !folded}
+    {#each list as c (c.id)}
+      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -- the row is the keyboard's stop for the Comment: ↵ edits it -->
+      <div
+        data-comment
+        role="group"
+        aria-label="Comment"
+        class="group relative scroll-mb-24 rounded-sm py-1.5 pr-8 text-[0.9rem] leading-normal"
+        {@attach rowStops({ group: 'comment', onmenu: () => root && openMenu(c, (document.activeElement as HTMLElement | null) ?? root) })}
+        onkeydown={(e) => {
+          if (e.target === e.currentTarget && e.key === 'Enter' && !e.altKey && !e.metaKey && !e.ctrlKey && editingId === null) {
+            e.preventDefault();
+            void startEdit(c);
+          }
+        }}
+      >
+        {#if editingId === c.id}
+          <div class="flex flex-col gap-1.5 pr-0" use:takesFiles={() => editPending}>
+            <!-- Chips and the paperclip keep the field's focus, so reaching for them does not save the edit. -->
+            <div class="flex flex-col gap-1.5 empty:hidden" onmousedown={keepFocus} role="presentation">
+              <AttachmentStrip ownerKind="comment" ownerId={c.id} hidden={removed} onremove={takeOff} />
+              <PendingFiles pending={editPending} />
+            </div>
+            <div class="flex items-start gap-1">
+              <AutoTextarea
+                bind:ref={editField}
+                bind:value={editText}
+                label="Edit comment"
+                maxlength={5000}
+                multiline
+                class="{frame} min-w-0 flex-1"
+                onkeydown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+                    e.preventDefault();
+                    void saveEdit();
+                  } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    endEdit();
+                  }
+                }}
+                onblur={() => {
+                  // The window losing focus (a file dialog opening) is not clicking away.
+                  if (document.hasFocus()) void saveEdit();
+                }}
+              />
+              <span onmousedown={keepFocus} role="presentation"><AttachButton pending={editPending} size="sm" /></span>
+            </div>
           </div>
-          <div class="flex items-start gap-1">
-            <AutoTextarea
-              bind:ref={editField}
-              bind:value={editText}
-              label="Edit comment"
-              maxlength={5000}
-              multiline
-              class="{frame} min-w-0 flex-1"
-              onkeydown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
-                  e.preventDefault();
-                  void saveEdit();
-                } else if (e.key === 'Escape') {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  endEdit();
-                }
-              }}
-              onblur={() => {
-                // The window losing focus (a file dialog opening) is not clicking away.
-                if (document.hasFocus()) void saveEdit();
-              }}
-            />
-            <span onmousedown={keepFocus} role="presentation"><AttachButton pending={editPending} size="sm" /></span>
+        {:else}
+          <small class="block text-xs text-muted tabular-nums">
+            {stampLabel(c.created_at, todoClock.today, todoPrefs.timeFormat)}{c.edited ? ' · edited' : ''}
+          </small>
+          <div class="mt-0.5 min-w-0 [overflow-wrap:anywhere] whitespace-pre-wrap empty:hidden">{#if c.body}<MarkdownInline source={c.body} />{/if}</div>
+          <AttachmentStrip ownerKind="comment" ownerId={c.id} class="mt-1.5 {inlineThumbs}" />
+          <IconButton
+            icon={Ellipsis}
+            label="Comment actions"
+            size="xs"
+            aria-haspopup="menu"
+            onclick={(e) => openMenu(c, e.currentTarget)}
+            class="absolute top-1.5 right-0 {reveal}"
+          />
+        {/if}
+      </div>
+    {/each}
+  {/if}
+
+  <div
+    class="z-10 mt-1.5 bg-pop {pinned
+      ? 'sticky bottom-0 -mx-6 -mb-6 px-6 pt-1.5 pb-6 before:pointer-events-none before:absolute before:inset-x-0 before:-top-4 before:h-4 before:bg-linear-to-t before:from-pop before:to-transparent'
+      : ''}"
+  >
+    <div use:takesFiles={() => pending} class="rounded-md data-dropping:outline-2 data-dropping:outline-accent">
+      {#if expanded}
+        <div class="flex flex-col rounded-md border border-line bg-surface focus-within:border-accent">
+          <PendingFiles {pending} class="px-3 pt-2.5" />
+          <AutoTextarea
+            bind:ref={composer}
+            bind:value={draft}
+            label="Comment"
+            placeholder="Comment"
+            maxlength={5000}
+            multiline
+            data-bare
+            maxHeight={160}
+            class="min-h-12 min-w-0 px-3 pt-2.5 pb-1 text-sm leading-normal"
+            onkeydown={(e) => {
+              const act = composerKey({ key: e.key, shift: e.shiftKey, composing: e.isComposing });
+              if (act === 'send') {
+                e.preventDefault();
+                void send();
+              } else if (act === 'collapse') {
+                e.preventDefault();
+                e.stopPropagation();
+                leave();
+              }
+            }}
+          />
+          <div class="flex items-center justify-between px-1.5 pb-1.5">
+            <AttachButton {pending} size="sm" />
+            <div class="flex items-center gap-1.5">
+              <IconButton
+                icon={X}
+                label="Cancel"
+                shortcut="Esc"
+                variant="secondary"
+                class="size-8! rounded-[11px]!"
+                onpointerdown={keepFocus}
+                onclick={leave}
+              />
+              <IconButton
+                icon={ArrowUp}
+                label="Send"
+                shortcut="↵"
+                variant="solid"
+                hue="--hue-todo"
+                disabled={!canSend}
+                class="size-8! rounded-[11px]!"
+                onpointerdown={keepFocus}
+                onclick={() => void send()}
+              />
+            </div>
           </div>
         </div>
       {:else}
-        <div class="min-w-0 [overflow-wrap:anywhere] whitespace-pre-wrap empty:hidden">{#if c.body}<MarkdownInline source={c.body} />{/if}</div>
-        <div class="row-span-3 col-start-2 row-start-1 flex items-start gap-0.5">
-          <IconButton icon={Copy} label="Copy comment" size="xs" onclick={() => void copyComment(c)} class="{reveal} -mt-0.5" />
-          <IconButton icon={Pencil} label="Edit comment" size="xs" onclick={() => void startEdit(c)} class="{reveal} -mt-0.5" />
-          <IconButton icon={Trash2} label="Delete comment" size="xs" onclick={() => void deleteCommentWithUndo(c)} class="{reveal} -mt-0.5" />
+        <div class="flex min-h-9 items-center rounded-full border border-line bg-surface-2 pr-1 pl-4">
+          <button
+            bind:this={pill}
+            type="button"
+            aria-label="Add a comment"
+            onclick={() => void focusComposer()}
+            class="min-h-9 flex-1 cursor-text text-left text-sm text-faint transition-colors duration-(--dur) ease-out hover:text-muted"
+          >
+            Comment
+          </button>
+          <AttachButton {pending} size="sm" />
         </div>
-        <AttachmentStrip ownerKind="comment" ownerId={c.id} class="mt-1.5" />
-        <small class="text-[0.72rem] text-faint">
-          {stampLabel(c.created_at, todoClock.today, todoPrefs.timeFormat)}{c.edited ? ' · edited' : ''}
-        </small>
       {/if}
-    </div>
-  {/each}
-  <div use:takesFiles={() => pending} class="flex flex-col gap-1.5 rounded-sm data-dropping:outline-2 data-dropping:outline-accent">
-    <PendingFiles {pending} />
-    <div class="flex items-start gap-1">
-      <AutoTextarea
-        bind:ref={composer}
-        bind:value={draft}
-        label="Add a comment"
-        placeholder="Add a comment…  (↵ to post, ⇧↵ for a new line)"
-        maxlength={5000}
-        multiline
-        class="{frame} min-w-0 flex-1"
-        onkeydown={(e) => {
-          if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
-            e.preventDefault();
-            void post();
-          }
-        }}
-      />
-      <AttachButton {pending} size="sm" />
     </div>
   </div>
 </section>
+
+<Menu bind:open={menuOpen} anchor={menuAnchor} items={actions} label="Comment actions" returnFocus={root} />
+
+<UnsavedDialog
+  todo
+  open={asking}
+  overSheet
+  title="Post this comment?"
+  body="This comment hasn't been posted yet."
+  saveLabel="Post"
+  cancelLabel="Keep editing"
+  onsave={() => void answerPost()}
+  ondiscard={() => {
+    asking = false;
+    collapse(true);
+  }}
+  oncancel={() => {
+    asking = false;
+    void tick().then(() => composer?.focus({ preventScroll: true }));
+  }}
+/>
