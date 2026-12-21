@@ -2,7 +2,7 @@
   ModuleSwitcher (Mac and web): the panel ⌥ + scroll or swipe opens, ⌘Tab style. It appears on the
   first ⌥ + wheel event (⌥ alone shows nothing, so the ⌥ + letter Module keys stay quiet), centred
   over the window on a blurred translucent panel: one tile per Module, its sidebar icon and name, in
-  the sidebar's order. Each stroke of 14 px, vertical or sideways (down or left is next), moves the
+  the sidebar's order. Each stroke of `STROKE_COMMIT_PX`, vertical or sideways (down or left is next), moves the
   highlight one Module and it stops at both ends; a notched mouse wheel moves one Module per notch.
   Letting go of ⌥ opens the highlighted Module (`onopen`, which takes its last place as a sidebar
   tap does); Esc cancels; the window losing focus commits. With a dialog or menu open, or focus in a
@@ -15,15 +15,16 @@
   import { modalOpen, startsOnEditable } from '../lib/pager-guard';
   import { onScrollPhase } from '../lib/scroll-phases';
   import { slideMs } from '../lib/slide-track';
-  import { initialStroke, strokeReduce } from '../lib/stroke';
   import { prefersReducedMotion } from '../lib/ui/reduced-motion';
   import {
-    endSwitcher,
-    openSwitcher,
+    endModel,
+    initialModel,
+    modelKeyup,
+    modelPhase,
+    modelWheel,
     type Switcher,
     type SwitcherEnd,
-    switcherWheel,
-    walkSwitcher,
+    type SwitcherModel,
   } from './module-switcher';
 
   let {
@@ -38,44 +39,44 @@
     onopen: (entry: NavEntry) => void;
   } = $props();
 
+  // The model is fed every wheel event and phase, open or not (`module-switcher.ts`).
+  let model = initialModel();
   let sw = $state.raw<Switcher | null>(null);
-  let stroke = initialStroke();
 
-  function end(how: SwitcherEnd) {
-    const s = sw;
-    if (!s) return;
-    sw = null;
-    const to = endSwitcher(s, how);
+  function apply(next: SwitcherModel, to: number | null) {
+    model = next;
+    sw = next.open;
     const entry = to === null ? undefined : entries[to];
     if (entry) onopen(entry);
   }
 
+  function end(how: SwitcherEnd) {
+    const r = endModel(model, how);
+    apply(r.model, r.to);
+  }
+
   function onwheel(e: WheelEvent) {
     if (e.ctrlKey) return;
-    // ⌥ went up without us seeing it: the switcher ends as a release.
-    if (!e.altKey) return end('release');
-    if (!sw) {
-      if (modalOpen() || startsOnEditable(e.target) || startsOnEditable(document.activeElement)) return;
-      const at = entries.findIndex((x) => x.id === currentId);
-      if (at < 0) return;
-      sw = openSwitcher(at, entries.length);
-      stroke = initialStroke();
-    }
-    e.preventDefault();
-    const r = switcherWheel(stroke, {
+    const r = modelWheel(model, {
       t: e.timeStamp,
       deltaX: e.deltaX,
       deltaY: e.deltaY,
       deltaMode: e.deltaMode,
       natural: (e as WheelEvent & { webkitDirectionInvertedFromDevice?: boolean })
         .webkitDirectionInvertedFromDevice,
+      alt: e.altKey,
+      at: entries.findIndex((x) => x.id === currentId),
+      size: entries.length,
+      allowed: !modalOpen() && !startsOnEditable(e.target) && !startsOnEditable(document.activeElement),
     });
-    stroke = r.stroke;
-    if (r.move !== 0) sw = walkSwitcher(sw, r.move);
+    apply(r.model, r.to);
+    if (r.claim) e.preventDefault();
   }
 
   function onkeyup(e: KeyboardEvent) {
-    if (e.key === 'Alt') end('release');
+    if (e.key !== 'Alt') return;
+    const r = modelKeyup(model);
+    apply(r.model, r.to);
   }
 
   const onblur = () => end('blur');
@@ -94,7 +95,7 @@
     window.addEventListener('keyup', onkeyup);
     window.addEventListener('blur', onblur);
     const off = onScrollPhase((m) => {
-      stroke = strokeReduce(stroke, { kind: 'phase', t: m.t, phase: m.phase, momentum: m.momentum }).state;
+      model = modelPhase(model, m);
     });
     return () => {
       window.removeEventListener('wheel', onwheel, { capture: true });

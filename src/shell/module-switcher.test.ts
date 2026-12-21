@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { initialStroke } from '../lib/stroke';
 import {
+  endModel,
   endSwitcher,
+  initialModel,
+  type ModelWheel,
+  modelKeyup,
+  modelPhase,
+  modelWheel,
   openSwitcher,
+  type SwitcherModel,
   type SwitcherWheel,
   switcherWheel,
   walkSwitcher,
@@ -109,5 +116,122 @@ describe('switcherWheel', () => {
       moves += Math.abs(r.move);
     }
     expect(moves).toBe(0);
+  });
+});
+
+describe('the switcher model: opening', () => {
+  const w = (t: number, deltaY: number, extra: Partial<ModelWheel> = {}): ModelWheel => ({
+    t,
+    deltaX: 0,
+    deltaY,
+    deltaMode: 0,
+    alt: true,
+    at: 2,
+    size: 7,
+    allowed: true,
+    ...extra,
+  });
+  const feed = (m: SwitcherModel, events: ModelWheel[]) => {
+    let model = m;
+    let last = modelWheel(model, events[0] as ModelWheel);
+    for (const e of events) {
+      last = modelWheel(model, e);
+      model = last.model;
+    }
+    return { model, last };
+  };
+
+  it('opens on the first ⌥ + wheel and claims it; ⌥ alone shows nothing', () => {
+    const r = modelWheel(initialModel(), w(0, 3));
+    expect(r.model.open).toEqual({ at: 2, origin: 2, size: 7 });
+    expect(r.claim).toBe(true);
+    expect(modelKeyup(initialModel()).model.open).toBeNull();
+  });
+
+  it('keeps a native began that arrived just before the opening event', () => {
+    // An old stroke that has already stepped, then a native began, then the first ⌥ wheel events.
+    let m = modelWheel(initialModel(), w(300, 20, { alt: false })).model;
+    m = modelWheel(m, w(396, 1, { alt: false })).model;
+    m = modelPhase(m, { t: 400, phase: 'began', momentum: 'none' });
+    const { model } = feed(m, [w(402, 8), w(418, 8)]);
+    expect(model.open?.at).toBe(3);
+  });
+
+  it('does not open on momentum: native momentum active', () => {
+    let m = modelPhase(initialModel(), { t: 0, phase: 'ended', momentum: 'none' });
+    m = modelPhase(m, { t: 1, phase: 'none', momentum: 'began' });
+    const r = modelWheel(m, w(20, 20));
+    expect(r.model.open).toBeNull();
+    expect(r.claim).toBe(false);
+  });
+
+  it('does not open on momentum: a heuristic tail coasting when ⌥ goes down', () => {
+    let m = initialModel();
+    let d = 30;
+    for (let i = 0; i < 12; i++) {
+      m = modelWheel(m, w(i * 16, d, { alt: false })).model;
+      d *= 0.7;
+    }
+    const r = modelWheel(m, w(12 * 16, d));
+    expect(r.model.open).toBeNull();
+    expect(r.claim).toBe(false);
+  });
+
+  it('does not open while something modal is open or a field has the focus', () => {
+    expect(modelWheel(initialModel(), w(0, 30, { allowed: false })).model.open).toBeNull();
+  });
+
+  it('does not open when the current Module is unknown', () => {
+    expect(modelWheel(initialModel(), w(0, 30, { at: -1 })).model.open).toBeNull();
+  });
+});
+
+describe('the switcher model: spent until ⌥ is released', () => {
+  const w = (t: number, deltaY: number, alt = true): ModelWheel => ({
+    t,
+    deltaX: 0,
+    deltaY,
+    deltaMode: 0,
+    alt,
+    at: 2,
+    size: 7,
+    allowed: true,
+  });
+  const open = () => modelWheel(initialModel(), w(0, 3)).model;
+
+  it('Esc cancels, opens nothing, and the next ⌥ + wheel does not reopen it', () => {
+    const ended = endModel(open(), 'cancel');
+    expect(ended.to).toBeNull();
+    expect(ended.model.open).toBeNull();
+    const again = modelWheel(ended.model, w(500, 30));
+    expect(again.model.open).toBeNull();
+    expect(again.claim).toBe(false);
+  });
+
+  it('a blur commits, and it stays shut until ⌥ goes up', () => {
+    const moved = modelWheel(open(), w(16, 30)).model;
+    const ended = endModel(moved, 'blur');
+    expect(ended.to).toBe(3);
+    expect(modelWheel(ended.model, w(900, 30)).model.open).toBeNull();
+  });
+
+  it('⌥ released and pressed again opens it afresh', () => {
+    const ended = endModel(open(), 'cancel');
+    const released = modelKeyup(ended.model).model;
+    expect(modelWheel(released, w(900, 30)).model.open).not.toBeNull();
+  });
+
+  it('an event without ⌥ clears it too (the keyup was missed)', () => {
+    const ended = endModel(open(), 'blur');
+    const plain = modelWheel(ended.model, w(900, 2, false)).model;
+    expect(modelWheel(plain, w(1500, 30)).model.open).not.toBeNull();
+  });
+
+  it('releasing ⌥ opens the highlighted Module, a wheel without ⌥ does the same', () => {
+    const moved = modelWheel(open(), w(16, 30)).model;
+    expect(modelKeyup(moved).to).toBe(3);
+    const lost = modelWheel(moved, w(40, 0, false));
+    expect(lost.to).toBe(3);
+    expect(lost.model.open).toBeNull();
   });
 });

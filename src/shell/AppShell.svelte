@@ -79,7 +79,7 @@
   // ⌥ + scroll or swipe opens the Module switcher (`ModuleSwitcher`): the Modules in the sidebar's
   // order, one step per stroke; letting go of ⌥ opens the highlighted one, taking its own last
   // place, as a tap on the sidebar does.
-  const walk = $derived(sidebarWalk(navEntries(enabled.list)));
+  const switcherEntries = $derived(sidebarWalk(navEntries(enabled.list)));
   async function openModule(to: NavEntry) {
     await router.navigate(moduleMemory.resume(to), { instant: true });
     void releaseChromeFocus();
@@ -252,7 +252,7 @@
   <CommandPalette open={shell.paletteOpen} items={paletteItems} onclose={() => (shell.paletteOpen = false)} />
   <ModuleOverlays enabled={enabled.list} />
   {#if !viewport.isPhone && !isMobileOs}
-    <ModuleSwitcher entries={walk} currentId={moduleId} onopen={(to) => void openModule(to)} />
+    <ModuleSwitcher entries={switcherEntries} currentId={moduleId} onopen={(to) => void openModule(to)} />
   {/if}
   <Toaster />
 </TooltipProvider>
