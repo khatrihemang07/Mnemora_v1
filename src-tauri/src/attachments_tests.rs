@@ -564,6 +564,8 @@ fn the_ai_is_told_a_file_is_attached_but_never_what_is_in_it() {
         &[import(&app, "passport.pdf", "%PDF-SECRET-CONTENT")],
     )
     .unwrap();
+    let plain = seed_task(&app, "Buy milk", None);
+    comment_with(&app, &plain, "just words", &[]).unwrap();
     let entry = seed_entry(&app, "2026-10-22", "Went out.");
     app.invoke::<Value>(
         "journal_entry_update_with_files",
@@ -576,21 +578,31 @@ fn the_ai_is_told_a_file_is_attached_but_never_what_is_in_it() {
         vec![
             Reply::calls(&[(
                 "todo_read",
+                &format!(r#"{{"id":"{plain}","comments":true}}"#),
+            )]),
+            Reply::calls(&[(
+                "todo_read",
                 &format!(r#"{{"id":"{task}","comments":true}}"#),
             )]),
             Reply::calls(&[("journal_read", &format!(r#"{{"id":"{entry}"}}"#))]),
             Reply::text(&["Done."]),
         ],
     );
+    // A Comment with no files has no such line.
     assert!(
-        results[0].contains("Attached: passport.pdf (application/pdf)"),
+        results[0].contains("just words") && !results[0].contains("Attached"),
         "{}",
         results[0]
     );
     assert!(
-        results[1].contains("Attached: map.png (image/png)"),
+        results[1].contains("Attached: passport.pdf (application/pdf)"),
         "{}",
         results[1]
+    );
+    assert!(
+        results[2].contains("Attached: map.png (image/png)"),
+        "{}",
+        results[2]
     );
     assert!(!results.iter().any(|r| r.contains("SECRET")));
 }

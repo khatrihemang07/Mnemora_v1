@@ -1,7 +1,8 @@
 //! What a peer's records do to the Attachment rows, against a real database file with the store
 //! beside it. These apply a record straight to the table (no command takes one), so they stay in
 //! the crate; the service and clean-up rules run through the commands in `src-tauri`
-//! (`attachments_rules_tests.rs`, `attachments_cleanup_tests.rs`).
+//! (`attachments_rules_tests.rs`, `attachments_cleanup_tests.rs`). Two rules that no command
+//! reaches stay here too: what the removal guard is handed, and an owner's restore at another stamp.
 
 use mnemora_core::attach::{self, StagedFile};
 use mnemora_core::changelog::ChangeOp;
@@ -53,6 +54,46 @@ impl Fixture {
             .map(|r| r.op)
             .collect()
     }
+}
+
+/// The live file names of a Comment, in order.
+fn names(f: &Fixture, owner: &str) -> Vec<String> {
+    service::list(&f.conn, attach::COMMENT, &[owner.to_owned()])
+        .unwrap()
+        .into_iter()
+        .map(|a| a.name)
+        .collect()
+}
+
+#[test]
+fn a_guard_that_refuses_undoes_the_removal_and_is_told_how_many_files_are_left() {
+    let mut f = fixture();
+    let made = f.attach("c1", &[f.file("a", b"a")]);
+    let refuse = |_: &Connection, kind: &str, owner: &str, left: u32| {
+        assert_eq!((kind, owner, left), (attach::COMMENT, "c1", 0));
+        Err(mnemora_core::error::AppError::new(
+            mnemora_core::error::ErrorCode::Validation,
+            "needs a file",
+        ))
+    };
+    assert!(service::remove(&mut f.conn, &made[0].id, &refuse).is_err());
+    assert_eq!(names(&f, "c1"), ["a"]);
+    assert_eq!(f.log(&made[0].id), ["create"], "nothing was logged");
+}
+
+#[test]
+fn an_owners_restore_brings_back_only_what_its_own_delete_took() {
+    let mut f = fixture();
+    let files = [f.file("a", b"a"), f.file("b", b"b")];
+    let made = f.attach("c1", &files);
+    service::remove(&mut f.conn, &made[0].id, &|_, _, _, _| Ok(())).unwrap();
+    let owners = vec!["c1".to_owned()];
+    attach::delete_owned(&f.conn, attach::COMMENT, &owners, 5_000).unwrap();
+    // A restore at any other stamp finds nothing of that delete.
+    attach::restore_owned(&f.conn, attach::COMMENT, &owners, 1, 6_000).unwrap();
+    assert!(names(&f, "c1").is_empty());
+    attach::restore_owned(&f.conn, attach::COMMENT, &owners, 5_000, 7_000).unwrap();
+    assert_eq!(names(&f, "c1"), ["b"]);
 }
 
 fn receive(
