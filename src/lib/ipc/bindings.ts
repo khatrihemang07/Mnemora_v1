@@ -147,6 +147,11 @@ export const commands = {
 	 */
 	nativePastePlain: () => typedError<null, AppError>(__TAURI_INVOKE("native_paste_plain")),
 	/**
+	 *  The clipboard's text as plain text, empty when it has none or off macOS: what ⌘⇧V inserts when
+	 *  the webview's own paste would give the field nothing.
+	 */
+	nativeClipboardText: () => typedError<string, AppError>(__TAURI_INVOKE("native_clipboard_text")),
+	/**
 	 *  Writes a new Entry on a Page. Rejects blank text and invalid dates or zones. `source` says
 	 *  where the screen got it from when that is a Reply to a Reflection's Next item (`next:...`);
 	 *  any other source is ignored (see `from_screen`).

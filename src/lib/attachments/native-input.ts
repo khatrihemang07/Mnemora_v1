@@ -33,7 +33,11 @@ export async function startNativeInput(): Promise<() => void> {
   if (!isMac) return stopDrag;
   try {
     const stopPaste = await listen(PASTE_PLAIN_EVENT, () => {
-      void pastePlain(() => unwrap(commands.nativePastePlain())).catch(() => {});
+      void pastePlain(
+        () => unwrap(commands.nativePastePlain()),
+        undefined,
+        () => unwrap(commands.nativeClipboardText()),
+      ).catch(() => {});
     });
     return () => {
       stopDrag();

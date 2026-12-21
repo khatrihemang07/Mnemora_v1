@@ -9,10 +9,11 @@ use std::path::{Path, PathBuf};
 use objc2::runtime::ProtocolObject;
 use objc2::{AnyThread, ClassType, MainThreadMarker, sel};
 use objc2_app_kit::{
-    NSApplication, NSBitmapImageFileType, NSBitmapImageRep, NSImage, NSPasteboard,
-    NSPasteboardTypePNG, NSPasteboardTypeString, NSPasteboardTypeTIFF, NSPasteboardWriting,
+    NSApplication, NSAttributedStringAppKitDocumentFormats, NSBitmapImageFileType,
+    NSBitmapImageRep, NSImage, NSPasteboard, NSPasteboardTypePNG, NSPasteboardTypeRTF,
+    NSPasteboardTypeString, NSPasteboardTypeTIFF, NSPasteboardWriting,
 };
-use objc2_foundation::{NSArray, NSDictionary, NSString, NSURL};
+use objc2_foundation::{NSArray, NSAttributedString, NSDictionary, NSString, NSURL};
 
 /// Where the pasteboard's file URLs point (files and folders; web links are left out).
 pub fn file_paths() -> Vec<PathBuf> {
@@ -37,6 +38,26 @@ pub fn has_text() -> bool {
     // SAFETY: a constant `AppKit` defines.
     pb.stringForType(unsafe { NSPasteboardTypeString })
         .is_some_and(|s| s.length() > 0)
+}
+
+/// The pasteboard's plain string type, when it has one.
+pub fn string() -> Option<String> {
+    let pb = NSPasteboard::generalPasteboard();
+    // SAFETY: a constant `AppKit` defines.
+    pb.stringForType(unsafe { NSPasteboardTypeString })
+        .map(|s| s.to_string())
+}
+
+/// The text of the pasteboard's RTF, with the formatting dropped; `None` when it holds no RTF.
+pub fn rtf_text() -> Option<String> {
+    let pb = NSPasteboard::generalPasteboard();
+    // SAFETY: a constant `AppKit` defines.
+    let data = pb.dataForType(unsafe { NSPasteboardTypeRTF })?;
+    // SAFETY: no document attributes are asked for, so the dictionary's type is never read.
+    let text = unsafe {
+        NSAttributedString::initWithRTF_documentAttributes(NSAttributedString::alloc(), &data, None)
+    }?;
+    Some(text.string().to_string())
 }
 
 /// A picture on the pasteboard (a screenshot) as PNG bytes; TIFF, the other common type, is converted.

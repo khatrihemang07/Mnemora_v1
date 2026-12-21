@@ -210,4 +210,19 @@ describe('⌘⇧V', () => {
     expect(c.add).toHaveBeenCalledOnce();
     expect(plain).not.toHaveBeenCalled();
   });
+
+  it('types the clipboard text in when the native paste adds nothing (RTF-only)', async () => {
+    commands.nativeClipboardFiles.mockReturnValue(ok([]));
+    vi.spyOn(native, 'readClipboardFiles').mockResolvedValue([]);
+    const exec = vi.fn(() => true);
+    vi.stubGlobal('document', { activeElement: { value: '' }, execCommand: exec });
+    const c = composer({} as never);
+    await pastePlain(
+      async () => {},
+      c,
+      async () => 'plain',
+    );
+    expect(exec).toHaveBeenCalledWith('insertText', false, 'plain');
+    vi.unstubAllGlobals();
+  });
 });

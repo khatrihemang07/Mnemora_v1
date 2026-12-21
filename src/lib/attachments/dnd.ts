@@ -191,11 +191,13 @@ function insertText(text: string): void {
 
 /**
  * ⌘⇧V (Paste and Match Style): files the clipboard holds go to the composer the cursor is in; with
- * none, the field gets the plain text (the shell's Paste and Match Style).
+ * none, the field gets the plain text (the shell's Paste and Match Style), or `clipboardText` typed
+ * in when that paste added nothing.
  */
 export async function pastePlain(
   plainText: () => Promise<unknown>,
   composer: Composer | null = focusedComposer(),
+  clipboardText: () => Promise<string> = async () => '',
 ): Promise<void> {
   if (composer) {
     try {
@@ -218,6 +220,12 @@ export async function pastePlain(
   await plainText();
   // The native paste gives the screen no text: what it added to the field says if it was a copy.
   await new Promise((resolve) => setTimeout(resolve, 60));
+  if (textOf() === before) {
+    // The webview's paste gave the field nothing (a clipboard of only RTF): type the text in.
+    const text = await clipboardText().catch(() => '');
+    if (text) insertText(text);
+    return;
+  }
   const files = filesForPastedText(insertedText(before, textOf()));
   if (files.length > 0) composer.pending().addCopied(files);
 }
