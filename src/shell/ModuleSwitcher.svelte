@@ -2,7 +2,7 @@
   ModuleSwitcher (Mac and web): the panel ⌥ + scroll or swipe opens, ⌘Tab style. It appears on the
   first ⌥ + wheel event (⌥ alone shows nothing, so the ⌥ + letter Module keys stay quiet), centred
   over the window on a blurred translucent panel: one tile per Module, its sidebar icon and name, in
-  the sidebar's order. Each stroke of `STROKE_COMMIT_PX`, vertical or sideways (down or left is next), moves the
+  the sidebar's order, always on one row (the tiles shrink, and the names get smaller in a narrow window). Each stroke of `STROKE_COMMIT_PX`, vertical or sideways (down or left is next), moves the
   highlight one Module and it stops at both ends; a notched mouse wheel moves one Module per notch.
   Letting go of ⌥ opens the highlighted Module (`onopen`, which takes its last place as a sidebar
   tap does); Esc cancels; the window losing focus commits. With a dialog or menu open, or focus in a
@@ -122,7 +122,7 @@
       transition:pop
       role="listbox"
       aria-label="Switch Module"
-      class="flex max-w-[min(92vw,52rem)] flex-wrap justify-center gap-1 rounded-lg border border-line bg-pop/80 p-2 shadow-pop backdrop-blur-md"
+      class="flex max-w-[92vw] flex-nowrap justify-center gap-1 rounded-lg border border-line bg-pop/80 p-2 shadow-pop backdrop-blur-md"
     >
       {#each entries as entry, i (entry.id)}
         {@const Icon = entry.icon}
@@ -130,12 +130,12 @@
         <div
           role="option"
           aria-selected={on}
-          class="flex w-28 flex-col items-center gap-1.5 rounded-md px-1.5 py-3 transition-colors duration-(--dur) ease-out {on ? 'bg-active font-semibold text-ink' : 'text-muted'}"
+          class="flex w-28 min-w-0 flex-col items-center gap-1.5 rounded-md px-1 py-3 transition-colors duration-(--dur) ease-out {on ? 'bg-active font-semibold text-ink' : 'text-muted'}"
         >
           <span style:color={on ? `var(${entry.accentVar})` : undefined} class="grid place-items-center">
             <Icon class="size-6" />
           </span>
-          <span class="max-w-full truncate font-content text-sm">{entry.name}</span>
+          <span class="max-w-full truncate font-content text-xs min-[1100px]:text-sm">{entry.name}</span>
         </div>
       {/each}
     </div>
