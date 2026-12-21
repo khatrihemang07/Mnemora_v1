@@ -69,6 +69,7 @@ macro_rules! specta_builder_for {
                 attachments::attachment_open::<$runtime>,
                 attachments::attachment_reveal::<$runtime>,
                 attachments::attachment_path,
+                attachments::attachment_drag_path,
                 $crate::native_files::native_pick_files::<$runtime>,
                 $crate::native_files::native_save_attachment::<$runtime>,
                 $crate::native_files::native_clipboard_files::<$runtime>,
@@ -891,6 +892,9 @@ pub fn run() {
     // The file dialogs are opened from our own commands (`native_files`), never from the webview.
     #[cfg(desktop)]
     let app_builder = app_builder.plugin(tauri_plugin_dialog::init());
+    // Dragging an Attachment out to Finder: the screen asks for the path, the plugin runs the drag.
+    #[cfg(desktop)]
+    let app_builder = app_builder.plugin(tauri_plugin_drag::init());
     #[cfg(target_os = "macos")]
     let app_builder = app_builder
         .menu(native_files::build_menu)

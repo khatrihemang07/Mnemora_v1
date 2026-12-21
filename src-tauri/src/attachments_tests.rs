@@ -978,3 +978,44 @@ fn undo_of_a_tree_delete_restores_a_parent_with_a_comment_file_a_date_and_a_clos
     }
     assert_eq!(names_of(&app, "comment", &c["id"]), ["visa.txt"]);
 }
+
+#[test]
+fn the_drag_out_path_is_the_named_copy_with_the_thumbnail_and_a_bad_or_missing_sha_is_refused() {
+    let app = TestApp::new();
+    let task = seed_task(&app, "Plan", None);
+    let staged = import(&app, "my note.txt", "hello");
+    let image: Value = app
+        .import_bytes("shot.png", Some("image/png"), png())
+        .unwrap();
+    comment_with(&app, &task, "words", &[staged.clone(), image.clone()]).unwrap();
+    let got: Value = app
+        .invoke("attachment_drag_path", json!({ "sha": staged["sha256"] }))
+        .unwrap();
+    let path = std::path::PathBuf::from(got["path"].as_str().unwrap());
+    assert_eq!(path.file_name().unwrap(), "my note.txt");
+    assert_eq!(std::fs::read(&path).unwrap(), b"hello");
+    // The copy, not the stored blob (which is named by its hash).
+    let blob: Option<String> = app
+        .invoke("attachment_path", json!({ "sha": staged["sha256"] }))
+        .unwrap();
+    assert_ne!(Some(path.display().to_string()), blob);
+    assert!(got["icon"].is_null());
+
+    let got: Value = app
+        .invoke("attachment_drag_path", json!({ "sha": image["sha256"] }))
+        .unwrap();
+    assert_eq!(
+        std::path::Path::new(got["path"].as_str().unwrap())
+            .file_name()
+            .unwrap(),
+        "shot.png"
+    );
+    assert!(std::path::Path::new(got["icon"].as_str().unwrap()).is_file());
+
+    for sha in ["nope", "../../etc/passwd", &"0".repeat(64)] {
+        let err = app
+            .invoke::<Value>("attachment_drag_path", json!({ "sha": sha }))
+            .unwrap_err();
+        assert!(err["code"].is_string(), "{sha}: {err}");
+    }
+}

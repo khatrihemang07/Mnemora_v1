@@ -3,9 +3,11 @@
  * image or a file, and Save to… . Each call is a Rust command (`src-tauri/src/native_files.rs`);
  * what a command cannot do (Copy of text with files) stays on the web version, which is passed in.
  */
+import { startDrag } from '@crabnebula/tauri-plugin-drag';
 import { commands, type PickedFile } from '../ipc/bindings';
 import { unwrap } from '../ipc/unwrap';
 import type { Adapter, FileSource } from './adapter';
+import { FILE_ICON } from './drag-out';
 import { isImage } from './format';
 
 const pathSource = (f: PickedFile): FileSource => ({
@@ -48,6 +50,11 @@ export function createDesktopAdapter(web: Adapter, mac: boolean): Adapter {
     readPastedPaths: mac ? clipboardPaths : undefined,
     async saveAttachment(file) {
       await unwrap(commands.nativeSaveAttachment(file.sha256));
+    },
+    async dragOut(file) {
+      if (!file.file_present) return;
+      const source = await unwrap(commands.attachmentDragPath(file.sha256));
+      await startDrag({ item: [source.path], icon: source.icon ?? FILE_ICON, mode: 'copy' });
     },
     shareAttachment: () => Promise.reject(new Error('Sharing is not available here')),
   };

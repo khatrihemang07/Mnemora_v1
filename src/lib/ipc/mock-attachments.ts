@@ -304,6 +304,11 @@ export function createAttachmentsMock(owners: OwnersOfFiles) {
         case 'attachment_reveal':
           console.info('[mock] reveal', a.sha);
           return null;
+        case 'attachment_drag_path': {
+          if (!files.get(String(a.sha))?.present)
+            throw fail('not_found', 'That file has not arrived yet');
+          return { path: `/mock/open/${String(a.sha)}`, icon: null };
+        }
         case 'attachment_path':
           return files.get(String(a.sha))?.present ? `/mock/attachments/${String(a.sha)}` : null;
 
