@@ -229,8 +229,16 @@ export type NativeDrag =
   | { type: 'leave' };
 
 /**
+ * The divisor that turns a drag position from the shell into CSS pixels. Tauri types it as
+ * physical, but on macOS wry reports AppKit points (`draggingLocation`), which already are CSS
+ * pixels; Windows reports physical pixels.
+ */
+export const dragScale = (mac: boolean, devicePixelRatio: number): number =>
+  mac ? 1 : devicePixelRatio || 1;
+
+/**
  * Sends a drag from Finder to the composer under the pointer: it is outlined while the drag is
- * over it and receives the files on drop. `scale` turns the shell's physical pixels into CSS ones.
+ * over it and receives the files on drop. `scale` turns the shell's pixels into CSS ones (see `dragScale`).
  * Nothing under the pointer: the drop is ignored.
  */
 export function routeNativeDrag(
