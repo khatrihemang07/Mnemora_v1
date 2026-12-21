@@ -130,7 +130,7 @@
         <div
           role="option"
           aria-selected={on}
-          class="flex w-24 flex-col items-center gap-1.5 rounded-md px-2 py-3 transition-colors duration-(--dur) ease-out {on ? 'bg-active font-semibold text-ink' : 'text-muted'}"
+          class="flex w-28 flex-col items-center gap-1.5 rounded-md px-1.5 py-3 transition-colors duration-(--dur) ease-out {on ? 'bg-active font-semibold text-ink' : 'text-muted'}"
         >
           <span style:color={on ? `var(${entry.accentVar})` : undefined} class="grid place-items-center">
             <Icon class="size-6" />
