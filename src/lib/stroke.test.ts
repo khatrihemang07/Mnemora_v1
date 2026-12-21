@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  COMMITTED_GAP_MS,
   initialStroke,
   NATIVE_RACE_MS,
   type NativePhase,
@@ -50,7 +51,7 @@ describe('stroke reducer: heuristic (the browser, a mouse)', () => {
   });
 
   it('starts a new stroke after a gap of more than 60 ms', () => {
-    const { out, state } = run([wheel(0, 20), wheel(16, 5), wheel(200, 20)]);
+    const { out, state } = run([wheel(0, 20), wheel(16, 5), wheel(400, 20)]);
     expect(out[2]?.fresh).toBe(true);
     expect(out[2]?.commit).toBe(1);
     expect(state.committed).toBe(true);
@@ -94,6 +95,30 @@ describe('stroke reducer: heuristic (the browser, a mouse)', () => {
     const { out } = run(inputs);
     expect(out[1]?.momentum).toBe(false);
     expect(out[12]?.momentum).toBe(true);
+  });
+});
+
+describe('stroke reducer: a stall after the commit (heuristic)', () => {
+  it('a 69 ms stall inside a stroke that already stepped is not a new stroke', () => {
+    const { out } = run([wheel(0, 10), wheel(16, 10), wheel(32, 8), wheel(101, 6), wheel(117, 5)]);
+    expect(out[1]?.commit).toBe(1);
+    expect(out[3]?.fresh).toBe(false);
+    expect(out.filter((r) => r.commit !== 0)).toHaveLength(1);
+  });
+
+  it('a stroke that has not committed keeps the 60 ms rule', () => {
+    const { out } = run([wheel(0, 3), wheel(16, 3), wheel(85, 3)]);
+    expect(out[2]?.fresh).toBe(true);
+  });
+
+  it('after the commit a longer quiet does start a new stroke', () => {
+    const { out } = run([wheel(0, 10), wheel(16, 10), wheel(16 + COMMITTED_GAP_MS + 1, 10)]);
+    expect(out[2]?.fresh).toBe(true);
+  });
+
+  it('a renewed push after the commit still starts one at once', () => {
+    const { out } = run([wheel(0, 20), wheel(16, 12), wheel(32, 8), wheel(48, 6), wheel(64, 30)]);
+    expect(out[4]?.fresh).toBe(true);
   });
 });
 

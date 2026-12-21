@@ -2,7 +2,7 @@ import type { Attachment } from 'svelte/attachments';
 import { modalOpen, scrollsSideways, startsOnEditable } from './pager-guard';
 import { onScrollPhase } from './scroll-phases';
 import { createSlideTrack, nextFrame, SETTLE_DURS, slideMs, translate } from './slide-track';
-import { initialStroke, type StrokeState, strokeReduce } from './stroke';
+import { COMMITTED_GAP_MS, initialStroke, type StrokeState, strokeReduce } from './stroke';
 import { pagerOffset } from './swipe';
 
 /** A page that remounted for the step claims its entrance this soon after the commit, no later. */
@@ -81,7 +81,7 @@ export interface InFlight {
 }
 
 /** A remount continues a stroke whose latest wheel event is no older than this. */
-const INHERIT_MS = 200;
+const INHERIT_MS = COMMITTED_GAP_MS;
 
 /** The stroke `kept` left for a page mounting at `now`, if it is still in flight. */
 export function inherit(kept: InFlight | undefined, now: number): InFlight | null {

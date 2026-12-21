@@ -30,6 +30,8 @@ export interface PhaseMessage {
 }
 /** Heuristic: this long without a wheel event ends the stroke. */
 export const STROKE_GAP_MS = 60;
+/** Heuristic: once a stroke has stepped, only this long without a wheel event ends it (a page busy with the step can stall wheel delivery for 60 ms or more). */
+export const COMMITTED_GAP_MS = 200;
 /** A native `began` this soon after the stroke's first wheel event is that same stroke (the event raced it). */
 export const NATIVE_RACE_MS = 50;
 /** Phases are authoritative while the latest one is no older than this. */
@@ -121,7 +123,7 @@ export function strokeReduce(s: StrokeState, input: StrokeInput): StrokeResult {
   const native = input.t - s.nativeAt <= NATIVE_LIVE_MS;
   let fresh = s.began;
   if (!native) {
-    fresh ||= input.t - s.lastT > STROKE_GAP_MS;
+    fresh ||= input.t - s.lastT > (s.committed ? COMMITTED_GAP_MS : STROKE_GAP_MS);
     fresh ||= s.falling >= 2 && mag > s.prev * RENEWED_PUSH && mag > RENEWED_MIN_PX;
   }
 
