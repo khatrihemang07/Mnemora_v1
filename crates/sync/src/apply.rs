@@ -482,6 +482,8 @@ mod tests {
                 SyncField::order("sort_key"),
                 SyncField::value("created_at"),
                 SyncField::value("deleted_at"),
+                SyncField::value("due").in_group("when"),
+                SyncField::value("time").in_group("when"),
             ],
         },
     ];
@@ -495,7 +497,7 @@ mod tests {
                 "CREATE TABLE fake_things(id TEXT PRIMARY KEY NOT NULL, name TEXT, n INTEGER) STRICT;
                  CREATE TABLE fake_stricts(id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL,
                      state TEXT NOT NULL DEFAULT 'open', sort_key TEXT NOT NULL,
-                     created_at INTEGER NOT NULL, deleted_at INTEGER) STRICT",
+                     created_at INTEGER NOT NULL, deleted_at INTEGER, due TEXT, time TEXT) STRICT",
             )])
         }
         fn register_settings(&self, _: &mut SettingsRegistry) {}
@@ -573,6 +575,14 @@ mod tests {
                     "UPDATE fake_stricts SET sort_key = ?2 WHERE id = ?1",
                     rusqlite::params![id, v],
                 )?;
+            }
+            for column in ["due", "time"] {
+                if let Some(v) = f.get(column) {
+                    conn.execute(
+                        &format!("UPDATE fake_stricts SET {column} = ?2 WHERE id = ?1"),
+                        rusqlite::params![id, v.as_str()],
+                    )?;
+                }
             }
             if let Some(v) = f.get("deleted_at") {
                 conn.execute(
@@ -844,6 +854,31 @@ mod tests {
         )
         .unwrap();
         assert_eq!(strict_row(&conn).map(|r| r.0), Some("new".into()));
+    }
+
+    #[test]
+    fn a_group_the_newest_record_names_only_in_part_takes_the_rest_from_older_ones() {
+        let (conn, registry) = device("me");
+        let mut create = create_fields("t");
+        create["due"] = json!("2026-12-12");
+        create["time"] = json!("09:00");
+        let edit = strict("x", 1, 2_000, "update", json!({"due": "2026-12-13"}));
+        apply_batch(&conn, &registry, "me", vec![edit]).unwrap();
+        apply_batch(
+            &conn,
+            &registry,
+            "me",
+            vec![strict("y", 1, 1_000, "create", create)],
+        )
+        .unwrap();
+        let (due, time): (String, String) = conn
+            .query_row(
+                "SELECT due, time FROM fake_stricts WHERE id = 's1'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!((due.as_str(), time.as_str()), ("2026-12-13", "09:00"));
     }
 
     #[test]

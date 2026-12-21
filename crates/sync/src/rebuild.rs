@@ -72,6 +72,9 @@ pub(crate) fn merged_fields(
         };
         records.push((stamp, record.fields.clone()));
     }
+    // Newest first, for the members a record of the unit does not carry (a record from an old
+    // device id can name one member of a group): they come from the newest record that does.
+    records.sort_by(|a, b| b.0.cmp(&a.0));
     // The newest record per unit, then its members.
     let mut newest: BTreeMap<&str, &Stamp> = BTreeMap::new();
     for (stamp, wire) in &records {
@@ -90,11 +93,12 @@ pub(crate) fn merged_fields(
         let Some(top) = newest.get(unit) else {
             continue;
         };
-        if let Some(value) = records
+        let from_top = records
             .iter()
             .filter(|(stamp, _)| stamp == *top)
-            .find_map(|(_, wire)| wire.get(field.name))
-        {
+            .find_map(|(_, wire)| wire.get(field.name));
+        let value = from_top.or_else(|| records.iter().find_map(|(_, wire)| wire.get(field.name)));
+        if let Some(value) = value {
             out.insert(field.name.to_owned(), value.clone());
         }
     }
