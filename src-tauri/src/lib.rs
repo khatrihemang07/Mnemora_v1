@@ -292,6 +292,8 @@ mod changelog_marks_tests;
 mod native_files;
 #[cfg(target_os = "macos")]
 mod pasteboard;
+#[cfg(test)]
+mod thread_leak_tests;
 // The headless QA harness: real Runs over a copy of the Sandbox, for `examples/ai_qa.rs`.
 #[cfg(any(test, feature = "seed"))]
 #[doc(hidden)]

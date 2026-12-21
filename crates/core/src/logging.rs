@@ -24,7 +24,8 @@ static INSTALLED: Mutex<Option<reload::Handle<EnvFilter, Registry>>> = Mutex::ne
 /// Keeps the file writer alive and allows changing the level at runtime.
 /// Dropping it flushes pending log lines.
 pub struct LogHandle {
-    _guard: WorkerGuard,
+    /// None on a [detached](Self::detached) handle: it has no file to write.
+    _guard: Option<WorkerGuard>,
     filter: reload::Handle<EnvFilter, Registry>,
 }
 
@@ -42,10 +43,12 @@ impl LogHandle {
     /// A handle connected to no subscriber, for tests that need an `AppState` without installing
     /// the process-global subscriber. `set_level` on it fails.
     pub fn detached() -> Self {
-        let (_writer, guard) = tracing_appender::non_blocking(std::io::sink());
+        // No `tracing_appender::non_blocking` here: it starts a worker thread that lives as long
+        // as the guard, and a mock Tauri app never drops its state, so every test app would keep
+        // one for the rest of the process (macOS allows a process 2048 threads).
         let (_layer, filter) = reload::Layer::new(EnvFilter::new("info"));
         Self {
-            _guard: guard,
+            _guard: None,
             filter,
         }
     }
@@ -72,7 +75,7 @@ pub fn init(log_dir: &Path, level: &str) -> AppResult<LogHandle> {
     if let Some(filter) = installed.as_ref() {
         let (_writer, guard) = tracing_appender::non_blocking(std::io::sink());
         return Ok(LogHandle {
-            _guard: guard,
+            _guard: Some(guard),
             filter: filter.clone(),
         });
     }
@@ -117,7 +120,7 @@ pub fn init(log_dir: &Path, level: &str) -> AppResult<LogHandle> {
     })?;
     *installed = Some(filter_handle.clone());
     Ok(LogHandle {
-        _guard: guard,
+        _guard: Some(guard),
         filter: filter_handle,
     })
 }
