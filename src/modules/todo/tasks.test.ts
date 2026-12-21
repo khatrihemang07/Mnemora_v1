@@ -10,6 +10,7 @@ import {
   quoted,
   reopenedTooMessage,
   subtaskCount,
+  taskAddedMessage,
   withoutTaskInGroups,
   wontMessage,
 } from './tasks';
@@ -116,5 +117,12 @@ describe('Sub-task toasts', () => {
   it('names the count in a delete', () => {
     expect(deletedMessage('Plan trip', 4)).toBe('Deleted “Plan trip” and 4 sub-tasks');
     expect(deletedMessage('Plan trip', 0)).toBe('Deleted “Plan trip”');
+  });
+});
+
+describe('taskAddedMessage', () => {
+  it('says where the Task went, plainly', () => {
+    expect(taskAddedMessage('Inbox')).toBe('Task added to Inbox');
+    expect(taskAddedMessage('Home')).toBe('Task added to Home');
   });
 });

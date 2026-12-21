@@ -7,9 +7,13 @@
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
+  import type { Task } from '../../lib/ipc/bindings';
   import type { WhenValue } from '../../lib/ui/WhenPicker.svelte';
   import { rescheduleOverdue } from './task-actions';
   import WhenHost from './WhenHost.svelte';
+
+  /** The Overdue Tasks on show, so the desktop's Undo can put their dates back. */
+  let { tasks = [] }: { tasks?: Task[] } = $props();
 
   const EMPTY: WhenValue = { date: null, time: null, repeat: null };
   let open = $state(false);
@@ -22,7 +26,7 @@
   function commit(next: WhenValue) {
     if (sent) return;
     sent = true;
-    void rescheduleOverdue(next);
+    void rescheduleOverdue(next, tasks);
   }
 
   $effect(() => {

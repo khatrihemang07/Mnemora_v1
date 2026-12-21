@@ -1,6 +1,7 @@
 <!--
-  Toaster: the single toast host (N5-A). Bottom-right, one toast at a time (a new one replaces it, same-kind Undo toasts merge: see toast.ts), up to two lines with an ellipsis, pauses on hover.
+  Toaster: the single toast host (N5-A). Bottom-left on desktop, one toast at a time (a new one replaces it, same-kind Undo toasts merge: see toast.ts), up to two lines with an ellipsis, pauses on hover.
   Lifetimes come from toast.ts: 5s with a button or an error, 2s for a plain confirmation.
+  On desktop it is one compact line, as in the reference: the text, the action as an accent text button, then a × to close it.
   On the phone it sits above the tab bar (above a page's bottom bar, the + button or the AI composer too, when one is shown), and moves to the top of the screen while a bottom sheet is
   open: the sheet covers the bottom, and a toast there would sit on its content (a picker's summary
   line, a comment box). The top is the scrim, which the toast and its Undo can use freely.
@@ -69,8 +70,9 @@
 </script>
 
 <Toaster
-  position={atTop ? 'top-center' : 'bottom-right'}
+  position={atTop ? 'top-center' : viewport.isPhone ? 'bottom-right' : 'bottom-left'}
   visibleToasts={1}
+  closeButton={!viewport.isPhone}
   hotkey={NO_HOTKEY}
   swipeDirections={toastSwipeDirections(viewport.isPhone, atTop)}
   duration={MINOR_MS}
@@ -118,8 +120,49 @@
     height: auto;
     padding-inline: 12px;
   }
-  :global(html [data-sonner-toast][data-styled='true'] [data-button]) {
+  :global(html[data-phone] [data-sonner-toast][data-styled='true'] [data-button]) {
     background: var(--accent);
     color: var(--on-accent);
+  }
+  /* Desktop: one compact line. The action is an accent text button and the × sits at the end, inline. */
+  :global(html:not([data-phone]) [data-sonner-toast][data-styled='true']) {
+    padding: 8px 8px 8px 14px;
+    align-items: center;
+    font-size: 13px;
+  }
+  :global(html:not([data-phone]) [data-sonner-toast][data-styled='true'] [data-title]) {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-clamp: 1;
+    font-weight: 400;
+  }
+  :global(html:not([data-phone]) [data-sonner-toast][data-styled='true'] [data-button]) {
+    background: transparent;
+    color: var(--accent);
+    font-weight: 600;
+    font-size: 13px;
+    margin-left: 6px;
+    margin-right: 0;
+    transition: background var(--dur) ease-out;
+  }
+  :global(html:not([data-phone]) [data-sonner-toast][data-styled='true'] [data-button]:hover) {
+    background: var(--hover);
+  }
+  :global(html:not([data-phone]) [data-sonner-toast][data-styled='true'] [data-close-button]) {
+    position: static;
+    order: 99;
+    flex-shrink: 0;
+    transform: none;
+    border: none;
+    border-radius: var(--r1, 4px);
+    background: transparent;
+    color: var(--muted);
+    margin-left: 2px;
+  }
+  :global(html:not([data-phone]) [data-sonner-toast][data-styled='true'] [data-close-button]:hover) {
+    background: var(--hover);
+    color: var(--ink);
   }
 </style>

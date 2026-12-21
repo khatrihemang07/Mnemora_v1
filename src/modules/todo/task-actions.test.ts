@@ -9,6 +9,7 @@ const groups: string[] = [];
 let reopened: Partial<Task> = {};
 let cascaded = 0;
 const messages: string[] = [];
+let manyOf: ((n: number, where: string | null) => string) | undefined;
 
 vi.mock('./queries', () => ({
   completeTask: vi.fn(async (id: string) => ({ task: { id }, occurrence: null, cascaded })),
@@ -37,28 +38,48 @@ vi.mock('./queries', () => ({
   moveTask: vi.fn(async () => {}),
   reorderTask: vi.fn(),
   restoreTask: vi.fn(),
-  restoreWhen: vi.fn(),
+  restoreWhen: vi.fn(async (changes: unknown) => {
+    calls.push(`restore ${JSON.stringify(changes)}`);
+    return [];
+  }),
   setPriority: vi.fn(),
-  setWhen: vi.fn(),
+  setWhen: vi.fn(async (id: string, date: string | null, time: string | null) => ({
+    id,
+    due_date: date,
+    due_time: time,
+    repeat_freq: null,
+    repeat_every: null,
+    repeat_days: null,
+    repeat_mode: null,
+  })),
   skipTask: vi.fn(),
   wontDo: vi.fn(),
 }));
 vi.mock('../../lib/ui/toast', () => ({
   notify: vi.fn((m: string) => calls.push(`notify ${m}`)),
   notifyError: vi.fn((m: string) => calls.push(`error ${m}`)),
-  notifyUndo: vi.fn((m: string, undo: () => void, opts?: { group?: string }) => {
-    messages.push(m);
-    undos.push(undo);
-    if (opts?.group) groups.push(opts.group);
-  }),
+  notifyUndo: vi.fn(
+    (
+      m: string,
+      undo: () => void,
+      opts?: { group?: string; many?: (n: number, w: string | null) => string; where?: string },
+    ) => {
+      messages.push(m);
+      undos.push(undo);
+      if (opts?.group) groups.push(opts.group);
+      manyOf = opts?.many;
+    },
+  ),
 }));
-vi.mock('../../lib/viewport.svelte', () => ({ viewport: { isPhone: false } }));
+const viewport = vi.hoisted(() => ({ isPhone: false }));
+vi.mock('../../lib/viewport.svelte', () => ({ viewport }));
 vi.mock('../../lib/haptic', () => ({ lightTick: vi.fn() }));
 vi.mock('./clock.svelte', () => ({ todoClock: { today: '2026-10-21' } }));
 vi.mock('./prefs.svelte', () => ({ todoPrefs: {} }));
+vi.mock('./task-sheet.svelte', () => ({ taskSheet: { open: vi.fn() } }));
 vi.mock('./steps-prompt.svelte', () => ({ stepsPrompt: { ask: vi.fn() } }));
 
-import { completeNow, rescheduleOverdue, tickAllAndComplete } from './task-actions';
+import { completeNow, rescheduleOverdue, setTaskWhen, tickAllAndComplete } from './task-actions';
 
 const task = (notes: string): Task =>
   ({ id: 't1', title: 'Pack', notes, state: 'open', repeat_freq: null }) as Task;
@@ -69,6 +90,8 @@ beforeEach(() => {
   groups.length = 0;
   messages.length = 0;
   cascaded = 0;
+  viewport.isPhone = false;
+  manyOf = undefined;
 });
 
 describe('Undo after "Tick all and complete"', () => {
@@ -85,16 +108,48 @@ describe('Undo after "Tick all and complete"', () => {
   });
 });
 
+const late = (id: string): Task =>
+  ({
+    id,
+    title: id,
+    state: 'open',
+    due_date: '2026-10-10',
+    due_time: '08:00',
+    repeat_freq: null,
+    repeat_every: null,
+    repeat_days: null,
+    repeat_mode: null,
+  }) as Task;
+
 describe('Reschedule', () => {
-  it('moves the Overdue Tasks and says where, with no Undo', async () => {
-    await rescheduleOverdue({ date: '2026-12-15', time: '09:30', repeat: null });
+  it('on the phone moves the Overdue Tasks and says where, with no Undo', async () => {
+    viewport.isPhone = true;
+    await rescheduleOverdue({ date: '2026-12-15', time: '09:30', repeat: null }, [late('a')]);
     expect(calls).toEqual(['overdue 2026-12-15 09:30 null', 'notify Scheduled for Tue 15 Dec.']);
     expect(undos).toHaveLength(0);
   });
 
-  it('says the date was removed for No date', async () => {
+  it('on the phone says the date was removed for No date', async () => {
+    viewport.isPhone = true;
     await rescheduleOverdue({ date: null, time: null, repeat: null });
     expect(calls).toEqual(['overdue null null null', 'notify Date removed.']);
+  });
+
+  it('on the desktop offers Undo that puts every Task back', async () => {
+    await rescheduleOverdue({ date: '2026-10-21', time: null, repeat: null }, [
+      late('a'),
+      late('b'),
+    ]);
+    expect(messages).toEqual(['2 tasks rescheduled to Today']);
+    expect(calls).toEqual(['overdue 2026-10-21 null null']);
+    calls.length = 0;
+    undos[0]?.();
+    await vi.waitFor(() => expect(calls).toHaveLength(1));
+    const [back] = calls;
+    expect(JSON.parse((back as string).slice('restore '.length))).toEqual([
+      { id: 'a', due_date: '2026-10-10', due_time: '08:00', repeat: null },
+      { id: 'b', due_date: '2026-10-10', due_time: '08:00', repeat: null },
+    ]);
   });
 
   it('passes a picked Repeat on', async () => {
@@ -104,6 +159,7 @@ describe('Reschedule', () => {
   });
 
   it('says the day Rust settled on when only a time or Repeat was picked', async () => {
+    viewport.isPhone = true;
     await rescheduleOverdue({ date: null, time: '18:00', repeat: null });
     expect(calls.at(-1)).toBe('notify Scheduled for Wed 21 Oct.');
   });
@@ -136,5 +192,59 @@ describe('Completing a parent', () => {
     await completeNow(task(''));
     expect(messages).toEqual(['Completed “Pack”']);
     expect(groups).toEqual(['complete']);
+  });
+});
+
+describe('setTaskWhen', () => {
+  const dated = (over: Partial<Task> = {}): Task =>
+    ({
+      ...late('t1'),
+      repeat_freq: 'week',
+      repeat_every: 1,
+      repeat_days: null,
+      repeat_mode: 'fixed',
+      ...over,
+    }) as Task;
+
+  it('on the desktop says the new day and offers a mergeable Undo', async () => {
+    await setTaskWhen(dated(), '2026-10-22', '08:00', null);
+    expect(messages).toEqual(['Date updated to Tomorrow']);
+    expect(groups).toEqual(['when']);
+    expect(manyOf?.(3, null)).toBe('3 dates updated');
+    expect(manyOf?.(3, 'Tomorrow')).toBe('3 dates updated to Tomorrow');
+  });
+
+  it('says Date removed when the date is cleared', async () => {
+    await setTaskWhen(dated(), null, null, null);
+    expect(messages).toEqual(['Date removed']);
+  });
+
+  it('Undo restores the old date, time and Repeat exactly', async () => {
+    const before = dated();
+    await setTaskWhen(before, '2026-10-22', null, null);
+    calls.length = 0;
+    undos[0]?.();
+    await vi.waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]).toBe(
+      `restore ${JSON.stringify([
+        {
+          id: 't1',
+          due_date: '2026-10-10',
+          due_time: '08:00',
+          repeat: { freq: 'week', every: 1, days: null, mode: 'fixed' },
+        },
+      ])}`,
+    );
+  });
+
+  it('shows nothing on the phone, as before', async () => {
+    viewport.isPhone = true;
+    await setTaskWhen(dated(), '2026-10-22', '08:00', null);
+    expect(messages).toEqual([]);
+  });
+
+  it('shows nothing when the date did not change', async () => {
+    await setTaskWhen(dated({ repeat_freq: null }), '2026-10-10', '08:00', null);
+    expect(messages).toEqual([]);
   });
 });

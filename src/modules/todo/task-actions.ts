@@ -1,12 +1,20 @@
 import { lightTick } from '../../lib/haptic';
 import type { Completion, DueChange, GroupKey, Task, TodoList } from '../../lib/ipc/bindings';
 import { IpcError } from '../../lib/ipc/unwrap';
-import { notify, notifyError, notifyUndo } from '../../lib/ui/toast';
+import { notify, notifyAction, notifyError, notifyUndo } from '../../lib/ui/toast';
 import type { WhenValue } from '../../lib/ui/WhenPicker.svelte';
 import type { RepeatRule } from '../../lib/ui/when-repeat';
 import { viewport } from '../../lib/viewport.svelte';
 import { todoClock } from './clock.svelte';
-import { completedRepeatMessage, rescheduledMessage, skippedMessage, taskRepeat } from './dates';
+import {
+  completedRepeatMessage,
+  dateUpdatedMessage,
+  rescheduledMessage,
+  rescheduledToMessage,
+  skippedMessage,
+  taskRepeat,
+  whenLook,
+} from './dates';
 import { deletePrompt } from './delete-prompt.svelte';
 import type { Neighbours } from './drag-math';
 import { movedMessage } from './lists';
@@ -35,11 +43,13 @@ import {
 } from './queries';
 import { smartDay } from './smart-day';
 import { stepsPrompt } from './steps-prompt.svelte';
+import { taskSheet } from './task-sheet.svelte';
 import {
   cascadeMessage,
   completedMessage,
   deletedMessage,
   reopenedTooMessage,
+  taskAddedMessage,
   wontMessage,
 } from './tasks';
 
@@ -198,9 +208,11 @@ function undoWhen(changes: DueChange[], failure: string): void {
 }
 
 /**
- * Gives a Task a new date, time and Repeat, or none. "“Pay rent” → Tomorrow · 09:00" offers Undo,
- * which puts the old date and Repeat back even when the date is in the past. Rust refuses a past
- * date; the reason shows. `repeat` is the Repeat after the change: pass `taskRepeat(task)` to keep it.
+ * Gives a Task a new date, time and Repeat, or none. On the desktop "Date updated to Tomorrow"
+ * (or "Date removed") offers Undo, which puts the old date, time and Repeat back even when the date
+ * is in the past; a burst of changes merges into one toast. The phone shows no toast. Rust refuses
+ * a past date; the reason shows. `repeat` is the Repeat after the change: pass `taskRepeat(task)`
+ * to keep it.
  */
 export async function setTaskWhen(
   task: Task,
@@ -231,6 +243,31 @@ export async function setTaskWhen(
   ) {
     return;
   }
+  if (viewport.isPhone) return;
+  const label =
+    after.due_date === null ? undefined : whenLook(after.due_date, todoClock.today).label;
+  notifyUndo(
+    dateUpdatedMessage(after.due_date, todoClock.today),
+    () => undoWhen([before], "Couldn't undo the date change"),
+    {
+      ...tasksGroup('when', (n) => `${n} dates updated`),
+      many: (n, where) => (where ? `${n} dates updated to ${where}` : `${n} dates updated`),
+      where: label,
+    },
+  );
+}
+
+/**
+ * The desktop toast after a Task is added: "Task added to <List>" with Open, which opens the new
+ * Task's modal (`open` says how, when the page may not be Todo's). Sub-tasks, the list and day
+ * composers, Quick add and the palette all use it.
+ */
+export function announceTaskAdded(
+  task: Pick<Task, 'id'>,
+  where: string,
+  open: (id: string) => void = (id) => taskSheet.open(id),
+): void {
+  notifyAction(taskAddedMessage(where), 'Open', () => open(task.id));
 }
 
 /** The ☀ on a row: due today, keeping its time and its Repeat. */
@@ -275,9 +312,16 @@ export async function skipRepeating(
 
 /**
  * Reschedule: moves every Overdue Task to the picked When (no date clears them), then says where.
- * No Undo: the toast is a plain one.
+ * On the desktop the toast is "3 tasks rescheduled to Today" with Undo, which puts each of
+ * `overdue` (the Tasks as the page shows them) back; the phone's toast is plain, with no Undo.
  */
-export async function rescheduleOverdue(when: WhenValue): Promise<void> {
+export async function rescheduleOverdue(when: WhenValue, overdue: Task[] = []): Promise<void> {
+  const before: DueChange[] = overdue.map((t) => ({
+    id: t.id,
+    due_date: t.due_date,
+    due_time: t.due_time,
+    repeat: taskRepeat(t),
+  }));
   let done: Awaited<ReturnType<typeof moveOverdue>>;
   try {
     done = await moveOverdue(when.date, when.time, when.repeat ?? null);
@@ -288,7 +332,13 @@ export async function rescheduleOverdue(when: WhenValue): Promise<void> {
     void invalidateTodo();
   }
   // Nothing was Overdue any more: nothing to say. The day is Rust's, as a time alone is dated there.
-  if (done.moved > 0) notify(rescheduledMessage(done.date));
+  if (done.moved === 0) return;
+  if (viewport.isPhone) notify(rescheduledMessage(done.date));
+  else {
+    notifyUndo(rescheduledToMessage(done.moved, done.date, todoClock.today), () =>
+      undoWhen(before, "Couldn't undo the reschedule"),
+    );
+  }
 }
 
 /**

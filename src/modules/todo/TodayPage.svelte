@@ -124,7 +124,7 @@
       hideDate={(g) => g.key.kind !== 'overdue'}
     >
       {#snippet overdueActions()}
-        <RescheduleLink />
+        <RescheduleLink tasks={overdue?.tasks ?? []} />
       {/snippet}
     </TaskGroups>
     {#if !view.groups.some(groupTakesTasks)}

@@ -266,7 +266,7 @@
       addLabel={(g) => upcomingAddLabel(g, viewport.isPhone)}
     >
       {#snippet overdueActions()}
-        <RescheduleLink />
+        <RescheduleLink tasks={groups.find((g) => g.key.kind === 'overdue')?.tasks ?? []} />
       {/snippet}
     </TaskGroups>
     <div bind:this={sentinel} aria-hidden="true"></div>

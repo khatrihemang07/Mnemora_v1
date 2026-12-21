@@ -11,6 +11,7 @@ import { addTaskFromPalette, previewAddTask } from './palette-add';
 import { quickAdd } from './quick-add.svelte';
 import { todoSearch } from './search.svelte';
 import type { GoTarget } from './task-keymap';
+import { taskSheet } from './task-sheet.svelte';
 import { VIEW_ICONS } from './view-icons';
 import { SMART_VIEWS, smartView } from './views';
 
@@ -89,7 +90,12 @@ export const todoManifest: ModuleManifest = {
       icon: Plus,
       queryLabel: (query) => `Add task: “${query}”`,
       queryPreview: previewAddTask,
-      run: (_ctx, query) => void addTaskFromPalette(query),
+      run: (ctx, query) =>
+        void addTaskFromPalette(query, (id) =>
+          ctx.isActive('/todo')
+            ? taskSheet.open(id)
+            : ctx.navigate(`/todo?task=${encodeURIComponent(id)}`),
+        ),
     },
   ],
   settingsSection: {

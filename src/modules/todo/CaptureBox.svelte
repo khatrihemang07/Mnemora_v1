@@ -64,6 +64,7 @@
   import { notify, notifyError } from '../../lib/ui/toast';
   import { viewport } from '../../lib/viewport.svelte';
   import { todoClock } from './clock.svelte';
+  import { announceTaskAdded } from './task-actions';
   import {
     applySuggestion,
     captureLeave,
@@ -446,7 +447,8 @@
       onadded?.(added, where);
       // A Task the typed words sent elsewhere (a later day, another List) would just vanish from
       // this page: say where it went. The floating box (`onadded`) has its own toast.
-      if (!onadded && !visibleOn(todoNav.view, added, todoClock.today)) {
+      if (!onadded && !viewport.isPhone) announceTaskAdded(added, where);
+      else if (!onadded && !visibleOn(todoNav.view, added, todoClock.today)) {
         const list = target === null ? null : where;
         notify(quickAddedMessage(added.title, landedIn(added, list, todoClock.today)));
       }

@@ -28,7 +28,6 @@
   import IconButton from '../../lib/ui/IconButton.svelte';
   import MarkdownInline from '../../lib/ui/MarkdownInline.svelte';
   import TaskCheckbox from '../../lib/ui/TaskCheckbox.svelte';
-  import { notifyAction } from '../../lib/ui/toast';
   import { viewport } from '../../lib/viewport.svelte';
   import { todoClock } from './clock.svelte';
   import { WHEN_TONE_TEXT, whenLook } from './dates';
@@ -39,6 +38,7 @@
   import { hideCompletedLabel, progressRing, visibleSubtasks } from './subtask-block';
   import { subtaskPrefs } from './subtask-prefs.svelte';
   import { tickTask, untickTask } from './task-actions';
+  import { announceTaskAdded } from './task-actions';
   import { taskSheet } from './task-sheet.svelte';
   import TaskRow from './TaskRow.svelte';
   import { priorityTone } from './tasks';
@@ -73,7 +73,7 @@
     flashId = task.id;
     clearTimeout(flashTimer);
     flashTimer = setTimeout(() => (flashId = null), 700);
-    notifyAction(`Task added to ${where}`, 'Open', () => taskSheet.open(task.id));
+    announceTaskAdded(task, where);
   }
 </script>
 
