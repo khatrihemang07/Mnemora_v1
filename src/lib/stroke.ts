@@ -5,12 +5,29 @@
  *
  * The Mac app gets the real boundaries from the trackpad's scroll phases (`scroll-phases.ts`): a
  * `began` starts a stroke. Without them (the browser, a mouse wheel) it reads the boundaries from
- * the deltas: a gap, or a renewed push during momentum. A stroke commits once, at 14 px of travel
+ * the deltas: a gap, or a renewed push during momentum. A stroke commits once, at `STROKE_COMMIT_PX` of travel
  * (momentum included); the rest of the stroke does nothing.
  */
 
 /** A stroke commits one step once its travel reaches this many px. */
 export const STROKE_COMMIT_PX = 14;
+
+/** An `NSEventPhase` by name, as `src-tauri/src/scroll_phases.rs` sends it (`none` when the event is not in that phase). */
+export type NativePhase =
+  | 'none'
+  | 'began'
+  | 'stationary'
+  | 'changed'
+  | 'ended'
+  | 'cancelled'
+  | 'mayBegin'
+  | 'other';
+
+/** The payload of the Mac app's `scroll-phase` event: the fingers' phase and the momentum tail's. */
+export interface PhaseMessage {
+  phase: NativePhase;
+  momentum: NativePhase;
+}
 /** Heuristic: this long without a wheel event ends the stroke. */
 export const STROKE_GAP_MS = 60;
 /** A native `began` this soon after the stroke's first wheel event is that same stroke (the event raced it). */
@@ -55,13 +72,11 @@ export type StrokeInput =
       /** Only the fingers' own travel counts: the momentum tail adds nothing and never commits (the Module switcher; tabs count it). */
       skipMomentum?: boolean;
     }
-  | {
-      /** A native scroll phase message (`phase` and `momentum` as `scroll_phases.rs` names them). */
+  | ({
+      /** A native scroll phase message, stamped with when it arrived. */
       kind: 'phase';
       t: number;
-      phase: string;
-      momentum: string;
-    };
+    } & PhaseMessage);
 
 export interface StrokeResult {
   state: StrokeState;

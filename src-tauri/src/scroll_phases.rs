@@ -26,16 +26,25 @@ pub struct Payload {
     pub momentum: &'static str,
 }
 
-/// An `NSEventPhase` value by name (the values are exclusive in a scroll event).
+// The `NSEventPhase` option bits (exclusive in a scroll event).
+const NONE: usize = 0;
+const BEGAN: usize = 1 << 0;
+const STATIONARY: usize = 1 << 1;
+const CHANGED: usize = 1 << 2;
+const ENDED: usize = 1 << 3;
+const CANCELLED: usize = 1 << 4;
+const MAY_BEGIN: usize = 1 << 5;
+
+/// An `NSEventPhase` value by name, as `NativePhase` in `src/lib/stroke.ts` spells it.
 fn name(bits: usize) -> &'static str {
     match bits {
-        0 => "none",
-        1 => "began",
-        2 => "stationary",
-        4 => "changed",
-        8 => "ended",
-        16 => "cancelled",
-        32 => "mayBegin",
+        NONE => "none",
+        BEGAN => "began",
+        STATIONARY => "stationary",
+        CHANGED => "changed",
+        ENDED => "ended",
+        CANCELLED => "cancelled",
+        MAY_BEGIN => "mayBegin",
         _ => "other",
     }
 }
@@ -55,7 +64,7 @@ impl Tracker {
             return None;
         }
         self.last.set((phase, momentum));
-        if phase == 0 && momentum == 0 {
+        if phase == NONE && momentum == NONE {
             return None;
         }
         Some(Payload {
@@ -98,23 +107,23 @@ mod tests {
     fn a_stroke_forwards_only_its_transitions() {
         let t = Tracker::default();
         assert_eq!(
-            t.step(1, 0),
+            t.step(BEGAN, NONE),
             Some(Payload {
                 phase: "began",
                 momentum: "none"
             })
         );
-        assert_eq!(t.step(1, 0), None, "same phases again");
+        assert_eq!(t.step(BEGAN, NONE), None, "same phases again");
         assert_eq!(
-            t.step(4, 0),
+            t.step(CHANGED, NONE),
             Some(Payload {
                 phase: "changed",
                 momentum: "none"
             })
         );
-        assert_eq!(t.step(4, 0), None);
+        assert_eq!(t.step(CHANGED, NONE), None);
         assert_eq!(
-            t.step(8, 0),
+            t.step(ENDED, NONE),
             Some(Payload {
                 phase: "ended",
                 momentum: "none"
@@ -125,23 +134,23 @@ mod tests {
     #[test]
     fn momentum_is_its_own_run_after_the_fingers_lift() {
         let t = Tracker::default();
-        t.step(8, 0);
+        t.step(ENDED, NONE);
         assert_eq!(
-            t.step(0, 1),
+            t.step(NONE, BEGAN),
             Some(Payload {
                 phase: "none",
                 momentum: "began"
             })
         );
         assert_eq!(
-            t.step(0, 4),
+            t.step(NONE, CHANGED),
             Some(Payload {
                 phase: "none",
                 momentum: "changed"
             })
         );
         assert_eq!(
-            t.step(0, 8),
+            t.step(NONE, ENDED),
             Some(Payload {
                 phase: "none",
                 momentum: "ended"
@@ -152,8 +161,8 @@ mod tests {
     #[test]
     fn a_mouse_wheel_has_no_phase_and_says_nothing() {
         let t = Tracker::default();
-        assert_eq!(t.step(0, 0), None);
-        assert_eq!(t.step(0, 0), None);
+        assert_eq!(t.step(NONE, NONE), None);
+        assert_eq!(t.step(NONE, NONE), None);
     }
 
     #[test]

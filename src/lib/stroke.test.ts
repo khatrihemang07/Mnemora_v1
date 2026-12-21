@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   initialStroke,
   NATIVE_RACE_MS,
+  type NativePhase,
   STROKE_COMMIT_PX,
   type StrokeInput,
   type StrokeState,
@@ -9,7 +10,7 @@ import {
 } from './stroke';
 
 const wheel = (t: number, delta: number): StrokeInput => ({ kind: 'wheel', t, delta });
-const phase = (t: number, p: string, momentum = 'none'): StrokeInput => ({
+const phase = (t: number, p: NativePhase, momentum: NativePhase = 'none'): StrokeInput => ({
   kind: 'phase',
   t,
   phase: p,

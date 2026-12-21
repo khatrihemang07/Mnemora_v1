@@ -85,9 +85,9 @@ export function claimEntrance(
 
 /**
  * The tabs of a page on the Mac (and the web) as an attachment: a two-finger sideways stroke moves
- * ONE tab. The page follows the first px; the moment the stroke's travel reaches 14 px (momentum
+ * ONE tab. The page follows the first px; the moment the stroke's travel reaches `STROKE_COMMIT_PX` (momentum
  * included, no waiting for the lift) it slides out, takes the step and slides the new content in
- * from the other side; the rest of that stroke does nothing. A stroke that stays under 14 px
+ * from the other side; the rest of that stroke does nothing. A stroke that stays under it
  * springs back, and past either end the page rubber-bands (no wrap). Where one stroke ends and
  * the next begins is `stroke.ts`'s. The content has no transform while idle; under Reduce motion
  * (`--dur` is 0) it still follows the fingers and the settle is instant.
@@ -194,11 +194,7 @@ export function strokePager(o: StrokePagerOptions): Attachment<HTMLElement> {
         axis = null;
         ax = 0;
         ay = 0;
-        ignored =
-          busy ||
-          (o.blocked
-            ? o.blocked(e, node)
-            : defaultWheelBlocked(e, node));
+        ignored = busy || (o.blocked ? o.blocked(e, node) : defaultWheelBlocked(e, node));
         if (!ignored && !measure()) ignored = true;
         // A new stroke while the last one still drags: it springs back first.
         if (!busy && track.active) void settle(0);
@@ -238,12 +234,7 @@ export function strokePager(o: StrokePagerOptions): Attachment<HTMLElement> {
 
     node.addEventListener('wheel', onwheel, { passive: false });
     const offPhases = onScrollPhase((m) => {
-      stroke = strokeReduce(stroke, {
-        kind: 'phase',
-        t: m.t,
-        phase: m.phase,
-        momentum: m.momentum,
-      }).state;
+      stroke = strokeReduce(stroke, { kind: 'phase', ...m }).state;
     });
 
     // A page that remounted for the last step plays the entrance its predecessor owed it.

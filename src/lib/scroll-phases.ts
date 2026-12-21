@@ -1,13 +1,12 @@
 import { listen } from '@tauri-apps/api/event';
 import { inTauriWindow, isMac } from './platform';
+import type { PhaseMessage } from './stroke';
 
-/** One native scroll phase message: `phase` is the fingers' (`began`, `changed`, `ended`...), `momentum` the tail's, `none` when not in it. */
-export interface ScrollPhase {
+/** One native scroll phase message: `phase` is the fingers' (`began`, `changed`, `ended`...), `momentum` the tail's. */
+export type ScrollPhase = PhaseMessage & {
   /** When it arrived here (`performance.now()`, the clock of a wheel event's `timeStamp`). */
   t: number;
-  phase: string;
-  momentum: string;
-}
+};
 
 type Listener = (m: ScrollPhase) => void;
 
@@ -17,8 +16,8 @@ let started = false;
 function start() {
   if (started || !isMac || !inTauriWindow()) return;
   started = true;
-  void listen<{ phase: string; momentum: string }>('scroll-phase', (e) => {
-    const m = { t: performance.now(), phase: e.payload.phase, momentum: e.payload.momentum };
+  void listen<PhaseMessage>('scroll-phase', (e) => {
+    const m = { ...e.payload, t: performance.now() };
     for (const l of listeners) l(m);
   });
 }
