@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Swipe feel prototype v2 (picked behaviours only)</title>
+<style>
+  :root { color-scheme: dark light; --bg:#141416; --panel:#1d1d21; --line:#2c2c33; --ink:#e9e9ee; --mute:#8b8b96; --accent:#d9603b; --pill:#2a2a31; }
+  @media (prefers-color-scheme: light) { :root { --bg:#f6f5f2; --panel:#fff; --line:#e2e0da; --ink:#1d1d21; --mute:#6c6c76; --accent:#c4502c; --pill:#ecebe6; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 -apple-system, system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+  h1 { font-size:18px; margin:0 0 4px; } h2 { font-size:15px; margin:18px 0 6px; }
+  .wrap { display:grid; grid-template-columns:1fr 280px; gap:16px; padding:16px; }
+  .note { color:var(--mute); font-size:12.5px; max-width:900px; }
+  .scenario { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin:8px 0; font-size:13px; }
+  .scenario b { color:var(--accent); }
+  .mac { position:relative; display:grid; grid-template-columns:170px 1fr; height:440px; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:var(--panel); }
+  .side { border-right:1px solid var(--line); padding:10px 6px; }
+  .side div { padding:6px 10px; border-radius:6px; color:var(--mute); }
+  .side div.on { background:var(--pill); color:var(--ink); }
+  .stage { position:relative; overflow:hidden; overscroll-behavior:contain; }
+  .page { position:absolute; inset:0; padding:14px 18px; display:none; }
+  .page.on { display:block; }
+  .page h3 { margin:0 0 8px; font-size:22px; }
+  .tabs { display:flex; gap:4px; margin-bottom:10px; position:relative; }
+  .tabs span { padding:4px 12px; border-radius:999px; color:var(--mute); position:relative; z-index:1; }
+  .tabs span.on { color:var(--ink); }
+  .tabs .ind { position:absolute; top:0; bottom:0; border-radius:999px; background:var(--pill); }
+  .tabview { position:relative; height:320px; overflow:hidden; }
+  .tabstrip { position:absolute; inset:0; will-change:transform; }
+  .tabpage { position:absolute; inset:0; }
+  .row { border-bottom:1px solid var(--line); padding:8px 2px; }
+  .row small { color:var(--mute); }
+  .enter { animation:enter .2s cubic-bezier(.2,.8,.2,1); }
+  @keyframes enter { from { opacity:.0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+  .hud { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%) scale(.96); opacity:0; pointer-events:none; transition:opacity .12s, transform .12s;
+    background:color-mix(in srgb, var(--panel) 80%, transparent); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);
+    border:1px solid var(--line); border-radius:18px; padding:14px; display:flex; gap:8px; z-index:5; box-shadow:0 20px 60px rgba(0,0,0,.35); }
+  .hud.on { opacity:1; transform:translate(-50%,-50%) scale(1); }
+  .hud .tile { width:78px; height:78px; border-radius:12px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; color:var(--mute); font-size:11.5px; position:relative; z-index:1; }
+  .hud .tile b { width:34px; height:34px; border-radius:9px; background:var(--pill); display:flex; align-items:center; justify-content:center; color:var(--ink); font-size:15px; }
+  .hud .tile.on { color:var(--ink); }
+  .hud .sel { position:absolute; top:14px; left:14px; width:78px; height:78px; border-radius:12px; background:var(--pill); outline:2px solid var(--accent); transition:transform .16s cubic-bezier(.2,.8,.2,1); }
+  .phone { width:360px; height:640px; border:1px solid var(--line); border-radius:28px; overflow:hidden; position:relative; background:var(--panel); touch-action:none; user-select:none; }
+  .phone .stage { position:absolute; inset:0 0 104px 0; }
+  .phone .strip { position:absolute; inset:0; will-change:transform; }
+  .phone .ppage { position:absolute; inset:0; padding:14px 18px; }
+  .vbar { position:absolute; left:10px; right:10px; bottom:58px; height:40px; border-radius:999px; background:var(--bg); display:flex; align-items:center; padding:3px; }
+  .vbar span { flex:1; text-align:center; color:var(--mute); position:relative; z-index:1; font-size:13px; }
+  .vbar span.on { color:var(--ink); }
+  .vbar .ind { position:absolute; top:3px; bottom:3px; left:3px; border-radius:999px; background:var(--pill); will-change:transform; }
+  .tabbar { position:absolute; left:0; right:0; bottom:0; height:52px; border-top:1px solid var(--line); display:flex; }
+  .tabbar span { flex:1; text-align:center; padding-top:16px; color:var(--mute); font-size:11px; }
+  .tabbar span.on { color:var(--accent); }
+  .ctl { position:sticky; top:16px; align-self:start; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px; }
+  .ctl label { display:block; margin:10px 0 2px; font-size:12.5px; }
+  .ctl label output { float:right; color:var(--accent); }
+  .ctl input[type=range] { width:100%; }
+  .log { font:11.5px ui-monospace, monospace; color:var(--mute); white-space:pre-wrap; margin-top:8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<main>
+  <h1>Swipe feel prototype v2</h1>
+  <p class="note">Only the behaviours you picked. A browser can't see when your fingers lift, so the Mac part here guesses it (the Mac app will know exactly). If something still feels wrong, tell me which scenario letter and what happened.</p>
+
+  <h2>Mac / web</h2>
+  <div class="scenario"><b>A · Tabs</b>: on Todo, two-finger swipe sideways (no ⌥). Any stroke of about 14 px (a slight flick) moves one tab right away; the list follows your first px, then slides. One tab per stroke, however long. A stroke under 14 px springs back.<br>
+  <b>B · ⌥ Switcher</b>: hold ⌥, then swipe or scroll. A panel of Modules appears. <b>Each swipe stroke moves the highlight one Module</b>, however long the stroke (down or left = next). Let go of ⌥ to open it; Esc cancels. One mouse-wheel notch = one Module.</div>
+  <div class="mac" id="mac">
+    <div class="side" id="macSide"></div>
+    <div class="stage" id="macStage"></div>
+  </div>
+
+  <h2>Phone</h2>
+  <div class="scenario"><b>C · Module pager</b>: drag sideways on the page (mouse drag works). It commits at 20% of the width or on a flick; one Module per swipe.<br>
+  <b>D · View bar</b> (on Todo): drag along the pill bar. Finger left = next view, as the Module pager: the list follows your finger and the pill slides along. Same commit rule.</div>
+  <div class="phone" id="phone">
+    <div class="stage" id="phStage"><div class="strip" id="phStrip"></div></div>
+    <div class="vbar" id="vbar"></div>
+    <div class="tabbar" id="phTabs"></div>
+  </div>
+</main>
+
+<aside class="ctl">
+  <b>Knobs</b>
+  <label>Phone flick speed (px/ms) <output id="flickO"></output><input id="flick" type="range" min="0.1" max="2" step="0.05" value="0.35"></label>
+  <label>Stroke to commit, tabs and Switcher (px) <output id="strokeO"></output><input id="stroke" type="range" min="4" max="60" step="2" value="14"></label>
+  <label>Phone commit (% of width) <output id="phpctO"></output><input id="phpct" type="range" min="5" max="40" step="1" value="20"></label>
+  <label>Settle (ms) <output id="settleO"></output><input id="settle" type="range" min="100" max="450" step="10" value="240"></label>
+  <div class="log" id="picks"></div>
+  <h2>Last gesture</h2>
+  <div class="log" id="gest">—</div>
+</aside>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const KN = ['flick','stroke','phpct','settle'];
+const K = () => Object.fromEntries(KN.map(k => [k, +$(k).value]));
+function showK() { KN.forEach(k => $(k+'O').textContent = $(k).value); const k = K();
+  $('picks').textContent = `stroke ${k.stroke}px · phone flick ${k.flick} · phone ${k.phpct}% · settle ${k.settle}ms`; }
+KN.forEach(k => $(k).addEventListener('input', showK)); showK();
+const gest = (s) => $('gest').textContent = s;
+const ease = (f) => 1 - Math.pow(1 - f, 3);
+function tween(from, to, ms, draw, done) {
+  const t0 = performance.now();
+  const step = (t) => { const f = Math.min(1, (t - t0) / ms); draw(from + (to - from) * ease(f)); if (f < 1) requestAnimationFrame(step); else done && done(); };
+  requestAnimationFrame(step);
+}
+const rubber = (x, w) => Math.sign(x) * Math.min(w * 0.12, Math.abs(x) * 0.3);
+
+// ---------- Mac ----------
+const MODULES = ['Home','Journal','Todo','AI','Activity','Sync','Settings'];
+const TABS = { Todo:['Inbox','Today','Upcoming','Done'], AI:['Next','Reflections','Ask'], Sync:['Devices','Log'], Settings:['General','AI','Shortcuts'] };
+const side = $('macSide'), stage = $('macStage');
+let mod = 2;
+const pages = MODULES.map((m) => {
+  const p = document.createElement('div'); p.className = 'page';
+  const tabs = TABS[m];
+  p.innerHTML = `<h3>${m}</h3>` + (tabs
+    ? `<div class="tabs"><div class="ind"></div>${tabs.map(t => `<span>${t}</span>`).join('')}</div><div class="tabview"><div class="tabstrip">${
+      tabs.map((t, j) => `<div class="tabpage" style="transform:translateX(${j * 100}%)">${Array.from({length:6}, (_, r) => `<div class="row">${t} item ${r + 1}<br><small>${m} · ${t}</small></div>`).join('')}</div>`).join('')}</div></div>`
+    : Array.from({length:7}, (_, r) => `<div class="row">${m} row ${r + 1}<br><small>No tabs: a plain sideways swipe does nothing here.</small></div>`).join(''));
+  stage.appendChild(p);
+  const d = document.createElement('div'); d.textContent = m; side.appendChild(d);
+  return { el: p, tabs, tab: 0 };
+});
+function showModule(n, animate) {
+  mod = n;
+  pages.forEach((p, i) => p.el.classList.toggle('on', i === n));
+  [...side.children].forEach((d, i) => d.classList.toggle('on', i === n));
+  if (animate) { pages[n].el.classList.remove('enter'); void pages[n].el.offsetWidth; pages[n].el.classList.add('enter'); }
+  if (pages[n].tabs) drawTabs(pages[n], pages[n].tab, 0);
+}
+function drawTabs(p, idx, px) {
+  const w = p.el.querySelector('.tabview').clientWidth || 1;
+  const pos = idx - px / w;
+  p.el.querySelector('.tabstrip').style.transform = `translateX(${-pos * 100}%)`;
+  const spans = p.el.querySelectorAll('.tabs span'), ind = p.el.querySelector('.tabs .ind');
+  const lo = Math.max(0, Math.min(spans.length - 1, Math.floor(pos))), hi = Math.min(spans.length - 1, lo + 1), f = Math.max(0, Math.min(1, pos - lo));
+  ind.style.left = (spans[lo].offsetLeft + (spans[hi].offsetLeft - spans[lo].offsetLeft) * f) + 'px';
+  ind.style.width = (spans[lo].offsetWidth + (spans[hi].offsetWidth - spans[lo].offsetWidth) * f) + 'px';
+  spans.forEach((s, j) => s.classList.toggle('on', j === Math.round(Math.max(0, Math.min(spans.length - 1, pos)))));
+}
+showModule(2, false);
+
+/**
+ * Stroke detector for wheel events (the browser's stand-in for the trackpad's real phases):
+ * a stroke starts after a gap or when deltas grow again after shrinking; momentum is the run of
+ * shrinking deltas after the peak with no new growth.
+ */
+function strokeTracker() {
+  let lastT = -1e9, prev = 0, falling = 0, peak = 0;
+  return (e, d) => {
+    const mag = Math.abs(d), gap = e.timeStamp - lastT;
+    lastT = e.timeStamp;
+    let fresh = gap > 60;
+    if (!fresh && falling >= 2 && mag > prev * 1.3 && mag > 4) fresh = true; // a new push during momentum
+    if (fresh) { falling = 0; peak = mag; }
+    falling = mag < prev ? falling + 1 : (mag > prev ? 0 : falling);
+    peak = Math.max(peak, mag);
+    const momentum = !fresh && falling >= 5 && mag < peak * 0.45;
+    prev = mag;
+    return { fresh, momentum };
+  };
+}
+
+// A · Tabs: one tab per stroke, as the Switcher. The page follows the first px; once the stroke
+// (momentum included) passes the threshold it slides straight to the next tab without waiting for
+// the lift. A stroke that stays under the threshold springs back.
+const tabStroke = strokeTracker();
+let tg = null;
+function tabSettle(step) {
+  const p = pages[mod], k = K(), w = p.el.querySelector('.tabview').clientWidth, x = tg.x;
+  tg.done = true;
+  const to = Math.max(0, Math.min(p.tabs.length - 1, p.tab + step));
+  const fromPx = x + (to - p.tab) * w;
+  gest(`tabs · stroke ${Math.round(Math.abs(x))} px → ${to === p.tab ? 'spring back' : p.tabs[to]}`);
+  p.tab = to;
+  tween(fromPx, 0, k.settle, (px) => drawTabs(p, to, px));
+}
+stage.addEventListener('wheel', (e) => {
+  if (e.altKey || e.ctrlKey) return;
+  const p = pages[mod];
+  const { fresh } = tabStroke(e, Math.abs(e.deltaX) >= Math.abs(e.deltaY) ? e.deltaX : e.deltaY);
+  if (fresh) {
+    if (tg && !tg.done && tg.axis === 'x') tabSettle(0);
+    tg = p.tabs ? { x: 0, done: false, ax: 0, ay: 0, axis: null } : null;
+  }
+  if (!tg) return;
+  if (!tg.axis) {
+    tg.ax += Math.abs(e.deltaX); tg.ay += Math.abs(e.deltaY);
+    if (tg.ax + tg.ay < 4) { if (tg.ax >= tg.ay) e.preventDefault(); return; }
+    tg.axis = tg.ax >= tg.ay ? 'x' : 'y';
+  }
+  if (tg.axis !== 'x') return;
+  e.preventDefault();
+  if (tg.done) return;                       // the rest of this stroke, momentum included
+  const w = p.el.querySelector('.tabview').clientWidth;
+  tg.x -= e.deltaX;
+  const dir = -Math.sign(tg.x);
+  const blocked = (dir < 0 && p.tab === 0) || (dir > 0 && p.tab === p.tabs.length - 1);
+  if (Math.abs(tg.x) >= K().stroke && !blocked) { tabSettle(dir); return; }
+  drawTabs(p, p.tab, blocked ? rubber(tg.x, w) : tg.x);
+  clearTimeout(tg.timer); tg.timer = setTimeout(() => { if (tg && !tg.done) tabSettle(0); }, 120);
+}, { passive: false });
+
+// B · ⌥ Switcher: one Module per stroke; let go of ⌥ to open.
+const mac = $('mac');
+const hud = document.createElement('div'); hud.className = 'hud';
+hud.innerHTML = '<div class="sel"></div>' + MODULES.map(m => `<div class="tile"><b>${m[0]}</b>${m}</div>`).join('');
+mac.appendChild(hud);
+const swStroke = strokeTracker();
+let sw = null;
+function swDraw() {
+  hud.querySelector('.sel').style.transform = `translateX(${sw.at * 86}px)`;
+  hud.querySelectorAll('.tile').forEach((t, i) => t.classList.toggle('on', i === sw.at));
+}
+function swMove(dir) { if (!sw) return; sw.at = Math.max(0, Math.min(MODULES.length - 1, sw.at + dir)); sw.steps++; swDraw(); }
+function swEnd(cancel) {
+  if (!sw) return;
+  const to = cancel ? mod : sw.at;
+  gest(`switcher · ${sw.steps} stroke(s) → ${cancel ? 'cancelled' : MODULES[to]}`);
+  sw = null; hud.classList.remove('on');
+  if (to !== mod) showModule(to, true);
+}
+mac.addEventListener('wheel', (e) => {
+  if (!e.altKey || e.ctrlKey) return;
+  e.preventDefault();
+  const sideways = Math.abs(e.deltaX) > Math.abs(e.deltaY);
+  const d = sideways ? e.deltaX : e.deltaY;
+  if (!sw) {
+    sw = { at: mod, steps: 0, acc: 0, counted: false };
+    const sel = hud.querySelector('.sel'); sel.style.transition = 'none'; swDraw(); void sel.offsetWidth; sel.style.transition = '';
+    hud.classList.add('on');
+  }
+  if (e.deltaMode === 1) { swMove(Math.sign(d)); return; }        // a notched wheel in lines
+  const { fresh, momentum } = swStroke(e, d);
+  if (fresh) { sw.acc = 0; sw.counted = false; }
+  if (momentum || sw.counted) return;
+  sw.acc += d;
+  if (Math.abs(sw.acc) >= K().stroke) { sw.counted = true; swMove(Math.sign(sw.acc)); }
+}, { passive: false, capture: true });
+window.addEventListener('keyup', (e) => { if (e.key === 'Alt') swEnd(false); });
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && sw) { e.preventDefault(); swEnd(true); } });
+window.addEventListener('blur', () => swEnd(false));
+
+// ---------- Phone ----------
+const PH = ['Home','Journal','Todo','AI','Activity'], VIEWS = ['Inbox','Today','Upcoming','Done'];
+const phStrip = $('phStrip'), phStage = $('phStage'), vbar = $('vbar'), phTabs = $('phTabs');
+let phMod = 2, phView = 0;
+PH.forEach((m, n) => {
+  const p = document.createElement('div'); p.className = 'ppage'; p.style.transform = `translateX(${n * 100}%)`;
+  p.innerHTML = `<h3>${m}</h3>` + (m === 'Todo'
+    ? `<div class="tabview" style="height:430px"><div class="tabstrip" id="phViews">${VIEWS.map((v, j) => `<div class="tabpage" style="transform:translateX(${j * 100}%)">${Array.from({length:7}, (_, r) => `<div class="row">${v} task ${r + 1}<br><small>A drag here moves Modules</small></div>`).join('')}</div>`).join('')}</div></div>`
+    : Array.from({length:8}, (_, r) => `<div class="row">${m} row ${r + 1}</div>`).join(''));
+  phStrip.appendChild(p);
+  const t = document.createElement('span'); t.textContent = m; phTabs.appendChild(t);
+});
+vbar.innerHTML = `<div class="ind"></div>${VIEWS.map(v => `<span>${v}</span>`).join('')}`;
+function phDraw(px) {
+  phStrip.style.transform = `translateX(${-phMod * 100}%) translateX(${px}px)`;
+  [...phTabs.children].forEach((t, i) => t.classList.toggle('on', i === phMod));
+  vbar.style.visibility = phMod === 2 ? 'visible' : 'hidden';
+}
+function vDraw(pillPx) {
+  const w = vbar.querySelector('span').offsetWidth;
+  vbar.querySelector('.ind').style.width = w + 'px';
+  const pos = phView + pillPx / w;
+  vbar.querySelector('.ind').style.transform = `translateX(${pos * w}px)`;
+  $('phViews').style.transform = `translateX(${-pos * 100}%)`;
+  vbar.querySelectorAll('span').forEach((s, j) => s.classList.toggle('on', j === Math.round(Math.max(0, Math.min(VIEWS.length - 1, pos)))));
+}
+phDraw(0); vDraw(0);
+let dr = null;
+$('phone').addEventListener('pointerdown', (e) => {
+  if (e.target.closest('.tabbar')) return;
+  dr = { x0: e.clientX, y0: e.clientY, x: e.clientX, t: e.timeStamp, v: 0, bar: !!e.target.closest('#vbar'), lock: null };
+  $('phone').setPointerCapture(e.pointerId);
+});
+$('phone').addEventListener('pointermove', (e) => {
+  if (!dr) return;
+  const dx = e.clientX - dr.x0, dy = e.clientY - dr.y0;
+  if (!dr.lock) { if (Math.hypot(dx, dy) < 8) return; dr.lock = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'; }
+  if (dr.lock !== 'x') return;
+  dr.v = (e.clientX - dr.x) / Math.max(8, e.timeStamp - dr.t); dr.x = e.clientX; dr.t = e.timeStamp;
+  if (dr.bar) {
+    const w = vbar.querySelector('span').offsetWidth, W = phStage.clientWidth, edge = (phView === 0 && dx > 0) || (phView === VIEWS.length - 1 && dx < 0);
+    vDraw(-(edge ? rubber(dx, W) : Math.max(-W * 3, Math.min(W * 3, dx))) * w / W);
+  } else {
+    const W = phStage.clientWidth, edge = (phMod === 0 && dx > 0) || (phMod === PH.length - 1 && dx < 0);
+    phDraw(edge ? rubber(dx, W) : dx);
+  }
+});
+function phEnd() {
+  if (!dr || dr.lock !== 'x') { dr = null; return; }
+  const k = K(), dx = dr.x - dr.x0;
+  if (dr.bar) {
+    const w = vbar.querySelector('span').offsetWidth, W = phStage.clientWidth, barW = vbar.clientWidth;
+    const step = (Math.abs(dx) > barW * k.phpct / 100 || Math.abs(dr.v) > k.flick) ? -Math.sign(dx || dr.v) : 0;
+    const to = Math.max(0, Math.min(VIEWS.length - 1, phView + step));
+    const from = -dx * w / W - (to - phView) * w;
+    gest(`phone bar · ${Math.round(dx)} px · ${dr.v.toFixed(2)} px/ms → ${VIEWS[to]}`);
+    phView = to; tween(from, 0, k.settle, vDraw);
+  } else {
+    const W = phStage.clientWidth;
+    const step = (Math.abs(dx) > W * k.phpct / 100 || Math.abs(dr.v) > k.flick) ? -Math.sign(dx || dr.v) : 0;
+    const to = Math.max(0, Math.min(PH.length - 1, phMod + step));
+    const from = dx + (to - phMod) * W;
+    gest(`phone pager · ${Math.round(dx)} px · ${dr.v.toFixed(2)} px/ms → ${PH[to]}`);
+    phMod = to; tween(from, 0, k.settle, phDraw);
+  }
+  dr = null;
+}
+$('phone').addEventListener('pointerup', phEnd);
+$('phone').addEventListener('pointercancel', phEnd);
+</script>
+</body>
+</html>
