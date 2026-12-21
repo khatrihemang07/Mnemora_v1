@@ -155,14 +155,34 @@ describe('stepOrder', () => {
     expect(stepOrder(list, ['x', 'y'], false)).toEqual(list);
   });
 
-  it('steps between siblings inside a Sub-task', () => {
-    const order = stepOrder(list, ['x', 'y', 'z'], true);
+  it('steps between siblings inside a Sub-task entered through the modal', () => {
+    const order = stepOrder(list, ['x', 'y', 'z'], true, 'modal');
     expect(stepTargets(order, 'y')).toEqual({ prev: 'x', next: 'z' });
     expect(stepTargets(order, 'x')).toEqual({ prev: null, next: 'y' });
   });
 
   it('has nowhere to step until the siblings have loaded', () => {
-    expect(stepTargets(stepOrder(list, null, true), 'a')).toEqual({ prev: null, next: null });
+    expect(stepTargets(stepOrder(list, null, true, 'modal'), 'a')).toEqual({
+      prev: null,
+      next: null,
+    });
+  });
+});
+
+describe('stepOrder from a list row', () => {
+  const visible = ['parent', 'child1', 'child2', 'next'];
+
+  it('walks Sub-tasks in the list order, down and back up', () => {
+    const order = stepOrder(visible, ['child1', 'child2'], false, 'list');
+    expect(stepTargets(order, 'parent').next).toBe('child1');
+    const inChild = stepOrder(visible, ['child1', 'child2'], true, 'list');
+    expect(stepTargets(inChild, 'child1')).toEqual({ prev: 'parent', next: 'child2' });
+    expect(stepTargets(inChild, 'child2')).toEqual({ prev: 'child1', next: 'next' });
+  });
+
+  it('is the siblings only once the Sub-task was entered through the modal', () => {
+    const order = stepOrder(visible, ['child1', 'child2'], true, 'modal');
+    expect(stepTargets(order, 'child1')).toEqual({ prev: null, next: 'child2' });
   });
 });
 

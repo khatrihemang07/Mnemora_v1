@@ -108,14 +108,17 @@ export function stepTargets(
 }
 
 /**
- * What the ↑ ↓ buttons and ⌘↑ ⌘↓ walk: the list behind the modal for a Task, the Task's siblings (the
- * parent's Sub-tasks, in order) inside a Sub-task. Siblings not loaded yet leave nowhere to step.
+ * What the ↑ ↓ buttons and ⌘↑ ⌘↓ walk. Opened from a list row (`via` 'list'), the list's visible
+ * order, Sub-tasks included, in both directions, so a step down into a Sub-task can be undone with
+ * a step up. A Sub-task entered through the modal (`via` 'modal': its row, the parent pill) walks
+ * its siblings (the parent's Sub-tasks, in order); siblings not loaded yet leave nowhere to step.
  */
 export const stepOrder = (
   listOrder: string[],
   siblings: string[] | null,
   subtask: boolean,
-): string[] => (subtask ? (siblings ?? []) : listOrder);
+  via: 'list' | 'modal' = 'list',
+): string[] => (subtask && via === 'modal' ? (siblings ?? []) : listOrder);
 
 /** The parts of a key event the delete chord reads. */
 export interface DeleteKeyEvent {

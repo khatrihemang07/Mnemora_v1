@@ -319,7 +319,7 @@
   }));
   async function openParent() {
     if (!parentCrumb || !(await requestLeave())) return;
-    taskSheet.open(parentCrumb.id);
+    taskSheet.open(parentCrumb.id, 'modal');
   }
 
   /** The List chip: closes the sheet and shows that List (the Inbox for a loose Task), with ← back. */
@@ -493,6 +493,8 @@
   /** The phone's Comments sheet, and whether it opens with the cursor in the composer. */
   let commentsOpen = $state(false);
   let commentsFocus = $state(false);
+  /** The strip under the modal's scroller, where the Comment composer pins. */
+  let dock = $state<HTMLElement | null>(null);
   let commentsSection = $state<ReturnType<typeof CommentsSection> | null>(null);
 
   // 💬 / C: once the Task has loaded, the cursor goes to the Comment box (the phone's Comments sheet there).
@@ -510,6 +512,17 @@
     if (viewport.isPhone) return;
     // A frame later, so the Sheet's own opening focus on its panel does not take it back.
     void tick().then(() => requestAnimationFrame(() => titleDisplay?.focus({ preventScroll: true })));
+  });
+  // Stepped to another Task: focus rests on the modal itself, not the title, so Esc closes it.
+  $effect(() => {
+    if (!taskSheet.focusPanel || !stored) return;
+    taskSheet.focusPanel = false;
+    if (viewport.isPhone) return;
+    void tick().then(() =>
+      requestAnimationFrame(() =>
+        document.querySelector<HTMLElement>('[data-editor-popup][role="dialog"]')?.focus({ preventScroll: true }),
+      ),
+    );
   });
   /** The title card has scrolled off the top: the compact bar shows. */
   let titleGone = $state(false);
@@ -601,11 +614,11 @@
     if (!rows || !stored?.parent_id) return null;
     return visibleSubtasks(rows, subtaskPrefs.hidden(stored.parent_id), id).map((t) => t.id);
   });
-  const steps = $derived(stepTargets(stepOrder(order, siblings, parentCrumb !== null), id));
+  const steps = $derived(stepTargets(stepOrder(order, siblings, parentCrumb !== null, taskSheet.via), id));
 
   function step(delta: number) {
-    if (parentCrumb === null && !order.includes(id)) order = domOrder();
-    const next = stepTargets(stepOrder(order, siblings, parentCrumb !== null), id)[
+    if (!order.includes(id) && !(parentCrumb !== null && taskSheet.via === 'modal')) order = domOrder();
+    const next = stepTargets(stepOrder(order, siblings, parentCrumb !== null, taskSheet.via), id)[
       delta < 0 ? 'prev' : 'next'
     ];
     if (next) taskSheet.switchTo(next);
@@ -745,7 +758,6 @@
             onescape={() => {
               /* Esc reaches the sheet next, whose `escapeEdit` leaves the notes (so the modal stays). */
             }}
-            onfinish={() => void closeSheet()}
             label="Notes"
             placeholder="Notes (Markdown). - [ ] adds a checklist item"
             bare
@@ -991,6 +1003,7 @@
   </div>
 {:else}
   <TaskModal
+    bind:dock
     list={list ? { name: list.name, emoji: list.emoji } : null}
     title={plainTitle(title)}
     stuck={titleGone}
@@ -1079,7 +1092,7 @@
 
       <div class="flex flex-col gap-3.5 border-t border-line pt-2.5">
         <SubtasksSection parent={stored} />
-        <CommentsSection bind:this={commentsSection} taskId={id} />
+        <CommentsSection bind:this={commentsSection} taskId={id} {dock} />
       </div>
     </div>
     {#snippet history()}

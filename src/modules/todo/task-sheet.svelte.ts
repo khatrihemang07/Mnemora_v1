@@ -28,6 +28,13 @@ class TaskSheetState {
   wantsComment = $state(false);
   /** Set when the sheet was opened (or stepped) by the keyboard: it puts a visible focus on the title once loaded. */
   focusTitle = $state(false);
+  /** Set when the sheet stepped to another Task (↑ ↓, ⌘↑ ⌘↓): focus stays on the modal itself, so Esc closes it. */
+  focusPanel = $state(false);
+  /**
+   * How the open Task was reached. 'modal': from inside the sheet (a Sub-task row, the parent pill),
+   * so ↑ ↓ walk its siblings. 'list': from a list row, so ↑ ↓ walk the list's visible order.
+   */
+  via = $state<'list' | 'modal'>('list');
   /** The Task the sheet showed last, so closing can hand the Focus ring to it (not to the one first opened). */
   lastId: string | null = null;
   /** Whether opening pushed the entry that closing should step back over. */
@@ -35,10 +42,11 @@ class TaskSheetState {
   /** When the last close began: Esc and the editor can both ask for one, and only the first counts. */
   #closedAt = 0;
 
-  /** Opens a Task. Opening another while one is open swaps it. */
-  open(id: string): void {
+  /** Opens a Task. Opening another while one is open swaps it; `via` says whether the sheet itself did. */
+  open(id: string, via: 'list' | 'modal' = 'list'): void {
     if (this.id === id) return;
     if (this.id === null) this.#pushed = true;
+    this.via = via;
     this.lastId = id;
     this.focusTitle = !this.wantsComment && openedByKeyboard();
     urlParam.set(PARAM, id, this.id !== null);
@@ -54,7 +62,8 @@ class TaskSheetState {
   switchTo(id: string): void {
     if (this.id === id || this.#justClosed()) return;
     this.lastId = id;
-    this.focusTitle = true;
+    this.focusTitle = false;
+    this.focusPanel = true;
     urlParam.set(PARAM, id, true);
   }
 
@@ -68,6 +77,8 @@ class TaskSheetState {
     this.#closedAt = Date.now();
     this.wantsComment = false;
     this.focusTitle = false;
+    this.focusPanel = false;
+    this.via = 'list';
     if (this.#pushed) {
       this.#pushed = false;
       history.back();

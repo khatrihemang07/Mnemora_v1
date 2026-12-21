@@ -190,7 +190,7 @@
 <Dialog.Root bind:open={() => open, (o) => !o && void requestClose()}>
   <Dialog.Portal>
     {#if !phone}
-      <Dialog.Overlay data-editor-popup class="fixed inset-0 z-40 bg-scrim" />
+      <Dialog.Overlay data-editor-popup class="fixed inset-0 z-40 {fixedSize ? 'bg-scrim/55' : 'bg-scrim'}" />
     {/if}
     <Dialog.Content
       bind:ref={panel}

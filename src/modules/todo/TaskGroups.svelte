@@ -9,6 +9,7 @@
   import type { Snippet } from 'svelte';
   import { countLabel } from '../../lib/count-label';
   import type { TaskGroup, TodoList } from '../../lib/ipc/bindings';
+  import { dayLine } from './today-header';
   import DayHeading from '../../lib/ui/DayHeading.svelte';
   import { dayLabel } from '../../lib/time/day-heading';
   import { addDefaults, groupHeading, groupTakesTasks } from './arrange';
@@ -108,6 +109,10 @@
         sentence={heading.sentence}
         actions={group.key.kind === 'overdue' ? overdueActions : undefined}
       />
+    {:else if heading.kind === 'day' && !viewport.isPhone}
+      <GroupLabel underlined data-day-heading={heading.date} class={dimEmpty && group.tasks.length === 0 ? 'opacity-45' : ''}>
+        <h2 class="inline">{dayLine(heading.date, today)}</h2>
+      </GroupLabel>
     {:else if heading.kind === 'day'}
       <DayHeading
         date={heading.date}

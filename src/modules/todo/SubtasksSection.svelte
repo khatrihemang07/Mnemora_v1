@@ -176,7 +176,7 @@
             <button
               type="button"
               aria-label="Open {plainTitle(t.title)}"
-              onclick={() => taskSheet.open(t.id)}
+              onclick={() => taskSheet.open(t.id, 'modal')}
               class="flex min-w-0 flex-1 cursor-pointer items-baseline gap-2 text-left"
             >
               <span

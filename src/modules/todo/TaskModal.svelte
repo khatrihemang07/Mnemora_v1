@@ -4,7 +4,7 @@
   bar with a hairline under it: at the left the List breadcrumb (the List's glyph and name; it opens
   that List), once the title has scrolled out of the main column "◇ Title" with a muted "in List"
   under it; at the right ↑ ↓ (previous and next Task, off at the ends), ⋯ and ×. Under it two columns:
-  the main column (`children`, scrolls on its own, or the History list with a "← Back" bar while
+  the main column (`children`, scrolls on its own, with a `dock` strip under it for the pinned comment composer, or the History list with a "← Back" bar while
   `showHistory`) and the side panel (`panel`, a different surface, 220 to 260px, fixed while the main
   column scrolls). From 720px to 900px windows the panel keeps its 220px and the main column shrinks.
   The phone has its own layout in TaskSheetBody.
@@ -39,6 +39,8 @@
     /** The main column shows the History list (View history) with a Back bar. */
     showHistory: boolean;
     onback: () => void;
+    /** Bind to get the strip under the main column's scroller, where Comments pin their composer. */
+    dock?: HTMLElement | null;
     /** The Task's checkbox, small, for the sticky header. */
     mark: Snippet;
     /** The main column's content. */
@@ -60,6 +62,7 @@
     onclose,
     onmore,
     moreRef = $bindable(null),
+    dock = $bindable(null),
     showHistory,
     onback,
     mark,
@@ -101,7 +104,8 @@
   </header>
 
   <div class="flex min-h-0 flex-1">
-    <div data-sheet-scroll class="min-w-0 flex-1 overflow-y-auto overscroll-contain px-6 pt-4 pb-6">
+    <div class="flex min-w-0 flex-1 flex-col">
+    <div data-sheet-scroll class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pt-4 pb-6">
       <!-- The Task stays mounted under the History list, so a title being edited keeps its text. -->
       <div class:hidden={showHistory}>{@render children()}</div>
       {#if showHistory}
@@ -116,6 +120,9 @@
           {@render history()}
         </div>
       {/if}
+    </div>
+    <!-- Under the scroller, not in it: a pinned composer never covers the last Comment. -->
+    <div bind:this={dock} class="relative flex-none empty:hidden" class:hidden={showHistory}></div>
     </div>
     <aside aria-label="Task fields" class="w-[clamp(220px,30%,260px)] flex-none overflow-y-auto border-l border-line bg-surface-2 px-4 py-4">
       {@render panel()}

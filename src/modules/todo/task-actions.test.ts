@@ -36,7 +36,12 @@ vi.mock('./queries', () => ({
     return { moved: 2, date: date ?? (time ? '2026-10-21' : null) };
   }),
   moveTask: vi.fn(async () => {}),
-  reorderTask: vi.fn(),
+  reorderTask: vi.fn(async (id: string) => ({
+    id,
+    due_date: '2026-10-22',
+    due_time: null,
+    repeat_freq: null,
+  })),
   restoreTask: vi.fn(),
   restoreWhen: vi.fn(async (changes: unknown) => {
     calls.push(`restore ${JSON.stringify(changes)}`);
@@ -79,7 +84,14 @@ vi.mock('./prefs.svelte', () => ({ todoPrefs: {} }));
 vi.mock('./task-sheet.svelte', () => ({ taskSheet: { open: vi.fn() } }));
 vi.mock('./steps-prompt.svelte', () => ({ stepsPrompt: { ask: vi.fn() } }));
 
-import { completeNow, rescheduleOverdue, setTaskWhen, tickAllAndComplete } from './task-actions';
+import {
+  announceWhenChange,
+  completeNow,
+  placeTask,
+  rescheduleOverdue,
+  setTaskWhen,
+  tickAllAndComplete,
+} from './task-actions';
 
 const task = (notes: string): Task =>
   ({ id: 't1', title: 'Pack', notes, state: 'open', repeat_freq: null }) as Task;
@@ -246,5 +258,28 @@ describe('setTaskWhen', () => {
   it('shows nothing when the date did not change', async () => {
     await setTaskWhen(dated({ repeat_freq: null }), '2026-10-10', '08:00', null);
     expect(messages).toEqual([]);
+  });
+});
+
+describe('announceWhenChange', () => {
+  const t = (over: Partial<Task>): Task =>
+    ({ id: 't1', due_date: '2026-10-10', due_time: null, repeat_freq: null, ...over }) as Task;
+
+  it('says the new day when Quick edit moved the date', () => {
+    announceWhenChange(t({}), t({ due_date: '2026-10-22' }));
+    expect(messages).toEqual(['Date updated to Tomorrow']);
+  });
+
+  it('stays quiet when only the title changed', () => {
+    announceWhenChange(t({}), t({}));
+    expect(messages).toEqual([]);
+  });
+});
+
+describe('placeTask', () => {
+  it('says "Date updated" when a drop into a day group moved the date', async () => {
+    const t = { id: 't1', due_date: '2026-10-10', due_time: null, repeat_freq: null } as Task;
+    await placeTask(t, { before: null, after: null, adopt: [] });
+    expect(messages).toEqual(['Date updated to Tomorrow']);
   });
 });

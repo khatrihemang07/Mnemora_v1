@@ -220,12 +220,6 @@ export async function setTaskWhen(
   time: string | null,
   repeat: RepeatRule | null,
 ): Promise<void> {
-  const before: DueChange = {
-    id: task.id,
-    due_date: task.due_date,
-    due_time: task.due_time,
-    repeat: taskRepeat(task),
-  };
   let after: Task;
   try {
     after = await setWhen(task.id, date, time, repeat);
@@ -235,6 +229,21 @@ export async function setTaskWhen(
   } finally {
     void invalidateTodo();
   }
+  announceWhenChange(task, after);
+}
+
+/**
+ * The desktop "Date updated to …" toast with Undo, when `after` has a different date, time or
+ * Repeat than `task` had. Everything that changes a date (the When picker, Quick edit, a drop on a
+ * day) says it through here. The phone shows nothing.
+ */
+export function announceWhenChange(task: Task, after: Task): void {
+  const before: DueChange = {
+    id: task.id,
+    due_date: task.due_date,
+    due_time: task.due_time,
+    repeat: taskRepeat(task),
+  };
   const now = taskRepeat(after);
   if (
     after.due_date === before.due_date &&
@@ -443,13 +452,17 @@ export interface Placement extends Neighbours {
  * group's day, Priority or List becomes the Task's. Says nothing on success.
  */
 export async function placeTask(task: Task, to: Placement): Promise<void> {
+  let after: Task;
   try {
-    await reorderTask(task.id, to.before, to.after, to.adopt);
+    after = await reorderTask(task.id, to.before, to.after, to.adopt);
   } catch (e) {
     notifyError(e instanceof IpcError ? e.message : "Couldn't move the Task");
+    return;
   } finally {
     void invalidateTodo();
   }
+  // Dropped in another day's group: the date changed, so it says so (and offers Undo) like any date change.
+  announceWhenChange(task, after);
 }
 
 /** Folds a Task's Sub-tasks away, or shows them again (synced). */

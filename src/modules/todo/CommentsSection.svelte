@@ -13,8 +13,8 @@
   the left, × (cancel) and a filled ↑ (send, off while empty) at the right. ↵ posts and keeps the box
   open with the cursor in it, ⇧↵ adds a line, Esc or × collapses it, asking Post / Discard / Keep editing
   first when something is typed or attached. Files pasted, dropped or picked join the new Comment.
-  With Comments the composer is pinned to the bottom of the scrolling main column (`pinsComposer`),
-  over a surface with a fade above it; a posted Comment scrolls into view above it.
+  With Comments the composer is pinned to the bottom of the main column (`pinsComposer`),
+  in a strip under it (`dock`, outside the scroller, so it never covers the last Comment) with a fade above it; a posted Comment scrolls into view above it.
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
@@ -47,7 +47,8 @@
   import { todoPrefs } from './prefs.svelte';
   import { commentsQuery } from './queries';
 
-  let { taskId }: { taskId: string } = $props();
+  /** `dock` is the strip under the modal's scroller: with Comments the composer moves into it. */
+  let { taskId, dock = null }: { taskId: string; dock?: HTMLElement | null } = $props();
 
   const comments = createQuery(() => commentsQuery(taskId));
   const list = $derived(comments.data ?? []);
@@ -222,6 +223,14 @@
   /** Image thumbnails read as pictures here, not as the 64px tiles: styled from outside the strip. */
   const inlineThumbs =
     '[&_button:has(img)]:size-auto [&_button:has(img)]:max-w-[220px] [&_img]:size-auto [&_img]:max-h-56 [&_img]:max-w-[220px]';
+  /** Moves the composer into `target` (the strip under the scroller) and back when it lets go. */
+  const dockWhen = (target: HTMLElement | null) => (node: HTMLElement) => {
+    if (!target) return;
+    const home = document.createComment('');
+    node.before(home);
+    target.append(node);
+    return () => home.replaceWith(node);
+  };
   const reveal = 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100';
 </script>
 
@@ -309,9 +318,10 @@
   {/if}
 
   <div
-    class="z-10 mt-1.5 bg-pop {pinned
-      ? 'sticky bottom-0 -mx-6 -mb-6 px-6 pt-1.5 pb-6 before:pointer-events-none before:absolute before:inset-x-0 before:-top-4 before:h-4 before:bg-linear-to-t before:from-pop before:to-transparent'
-      : ''}"
+    {@attach dockWhen(pinned ? dock : null)}
+    class={pinned
+      ? 'bg-pop px-6 pt-1.5 pb-4 before:pointer-events-none before:absolute before:inset-x-0 before:-top-4 before:h-4 before:bg-linear-to-t before:from-pop before:to-transparent'
+      : 'mt-1.5'}
   >
     <div use:takesFiles={() => pending} class="rounded-md data-dropping:outline-2 data-dropping:outline-accent">
       {#if expanded}

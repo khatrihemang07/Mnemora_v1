@@ -64,7 +64,7 @@
   import { notify, notifyError } from '../../lib/ui/toast';
   import { viewport } from '../../lib/viewport.svelte';
   import { todoClock } from './clock.svelte';
-  import { announceTaskAdded } from './task-actions';
+  import { announceTaskAdded, announceWhenChange } from './task-actions';
   import {
     applySuggestion,
     captureLeave,
@@ -501,7 +501,7 @@
         onsaved?.();
         return true;
       }
-      await quickEdit(old.id, next);
+      announceWhenChange(old, await quickEdit(old.id, next));
       void invalidateTodo();
       onsaved?.();
       return true;
@@ -733,6 +733,8 @@
 
   onMount(() => {
     if (!focusOnMount) return;
+    // At once, so a key typed right after the box opens lands in it; again a tick later for the caret.
+    input?.focus();
     void tick().then(() => {
       input?.focus();
       input?.setSelectionRange(text.length, text.length);
