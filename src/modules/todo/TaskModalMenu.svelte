@@ -1,6 +1,6 @@
 <!--
   TaskModalMenu: the desktop Task modal's ⋯ menu, the phone's items (`taskMenuGroups`) in a `Menu`: a
-  muted "Created 12 Dec, 12:30" heading that cannot be clicked, then the Repeating task group (for a
+  muted "Created 12 Dec · 12:30" heading that cannot be clicked, then the Repeating task group (for a
   repeating Task), Won't do, Copy link, Move to…, View history, and after a hairline Delete in the
   danger colour with ⌘⌫. Each group is cut off by a hairline from the one above.
 -->
@@ -20,7 +20,7 @@
   interface Props extends MenuInput {
     open: boolean;
     anchor: HTMLElement | null;
-    /** "12 Dec, 12:30". */
+    /** "12 Dec · 12:30". */
     created: string;
     /** What each action does; the menu closes first. */
     actions: Partial<Record<Exclude<MenuActionId, 'edit'>, () => void>>;

@@ -122,6 +122,7 @@ describe('createdStamp', () => {
   it('is the date, never Today, then the time', () => {
     expect(createdStamp(at(2026, 10, 21, 12, 31), TODAY, '24h')).toBe('21 Oct, 12:31');
     expect(createdStamp(at(2025, 12, 11, 17, 5), TODAY, '12h')).toBe('11 Dec 2025, 5:05 PM');
+    expect(createdStamp(at(2026, 10, 21, 12, 31), TODAY, '24h', ' · ')).toBe('21 Oct · 12:31');
   });
 });
 

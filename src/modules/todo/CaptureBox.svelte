@@ -733,8 +733,9 @@
 
   onMount(() => {
     if (!focusOnMount) return;
-    // At once, so a key typed right after the box opens lands in it; again a tick later for the caret.
-    input?.focus();
+    // Desktop: at once, so a key typed right after the box opens lands in it. The phone keeps its
+    // timing (a tick later only); both focus again a tick later for the caret.
+    if (!viewport.isPhone) input?.focus();
     void tick().then(() => {
       input?.focus();
       input?.setSelectionRange(text.length, text.length);
@@ -805,7 +806,7 @@
     </div>
   </div>
 
-  <div class={titleOnly || docked || composer ? '' : 'ml-[34px] phone:ml-[38px]'}>
+  <div class={titleOnly || docked || composer ? '' : 'ml-8.5 phone:ml-9.5'}>
     <div role="status" aria-live="polite">
       {#if limit.over}
         <p class="pt-1 text-xs text-danger">Title limit: {limit.count} / {MAX_TITLE}</p>

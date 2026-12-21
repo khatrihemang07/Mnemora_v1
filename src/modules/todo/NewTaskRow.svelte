@@ -72,13 +72,13 @@
     type="button"
     data-new-task
     onclick={() => (open = true)}
-    class="group grid w-full cursor-text grid-cols-[26px_1fr] items-center gap-x-2 rounded-sm px-2 py-[7px] text-left text-faint
+    class="group grid w-full cursor-text grid-cols-[26px_1fr] items-center gap-x-2 rounded-sm px-2 py-1.75 text-left text-faint
       transition-colors duration-(--dur) ease-out hover:bg-hover hover:text-muted phone:grid-cols-[30px_1fr] phone:px-1.5 phone:py-2.5
       desktop:hover:bg-transparent desktop:hover:text-ink"
   >
     <span
       class="grid size-4 place-items-center justify-self-center rounded-full transition-colors duration-(--dur) ease-out
-        desktop:size-[18px] desktop:group-hover:bg-accent desktop:group-hover:text-on-accent"
+        desktop:size-4.5 desktop:group-hover:bg-accent desktop:group-hover:text-on-accent"
     >
       <Plus class="size-4 desktop:size-3.5" />
     </span>

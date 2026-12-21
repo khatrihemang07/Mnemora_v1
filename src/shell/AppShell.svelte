@@ -219,7 +219,7 @@
                       class="ml-2 shrink-0"
                       style={pageHeader.current?.hue ? `color: var(${pageHeader.current.hue})` : undefined}
                     >
-                      <Icon class="size-[18px]" />
+                      <Icon class="size-4.5" />
                     </span>
                   {/if}
                   <h1

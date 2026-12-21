@@ -1,5 +1,7 @@
 <!--
-  TaskSheetBody: one Task, open for reading and editing. On a desktop it fills TaskModal (header, main
+  TaskSheetBody: one Task, open for reading and editing: it owns the editing session (the query, title and
+  notes autosave, the title box, the pickers) and draws the phone's sheet. On a desktop it hands the
+  Task to TaskModalBody, which fills TaskModal (header, main
   column, side panel with List · Date · Priority, ⋯ menu and History; see TaskModal): the main column
   has the diamond and the title (a CaptureBox quick edit: words are read as you type; Enter or leaving
   saves; a Sub-task has the bordered parent pill above it, "◇ Parent │ ⤷ n ›", which goes back to the parent),
@@ -29,8 +31,6 @@
   import Calendar from '~icons/lucide/calendar';
   import AlignLeft from '~icons/lucide/align-left';
   import ChevronRight from '~icons/lucide/chevron-right';
-  import CornerDownRight from '~icons/lucide/corner-down-right';
-  import Diamond from '~icons/lucide/diamond';
   import Ellipsis from '~icons/lucide/ellipsis';
   import Flag from '~icons/lucide/flag';
   import Inbox from '~icons/lucide/inbox';
@@ -54,7 +54,6 @@
   import MarkdownInline from '../../lib/ui/MarkdownInline.svelte';
   import { useSpellcheck } from '../../lib/settings/spellcheck';
   import MarkdownEditor from '../../lib/ui/MarkdownEditor.svelte';
-  import MarkdownView from '../../lib/ui/MarkdownView.svelte';
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import TaskCheckbox from '../../lib/ui/TaskCheckbox.svelte';
   import { notify, notifyError } from '../../lib/ui/toast';
@@ -62,20 +61,17 @@
   import { plainTitle } from './notes';
   import { titleMaxHeight, titleSavable } from './capture';
   import CaptureBox from './CaptureBox.svelte';
-  import CommentsSection from './CommentsSection.svelte';
   import CommentsSheet from './CommentsSheet.svelte';
   import SubtasksSection from './SubtasksSection.svelte';
   import TaskCommentsFold from './TaskCommentsFold.svelte';
   import NotesFiles from './NotesFiles.svelte';
   import TaskNotesCard from './TaskNotesCard.svelte';
   import { createdStamp, isOverdue, stampLabel, taskRepeat, WHEN_TONE_TEXT, whenChipLabel, whenLook } from './dates';
-  import HistorySection from './HistorySection.svelte';
   import { taskLink } from './deep-link';
   import TaskMenuSheet from './TaskMenuSheet.svelte';
   import ListGlyph from './ListGlyph.svelte';
   import ListPicker from './ListPicker.svelte';
   import { todoNav } from './nav.svelte';
-  import { childrenQuery } from './queries';
   import { listView, smartView } from './views';
   import { nextDue } from '../../lib/ui/when-repeat';
   import PriorityMenu from './PriorityMenu.svelte';
@@ -97,7 +93,6 @@
     untickTask,
     wontDoTask,
   } from './task-actions';
-  import { taskFocus } from './task-focus.svelte';
   import { editingHold } from '../../lib/editing-hold';
   import { TaskEditing } from './task-editing';
   import { type CommentsMode, editDecision } from './task-edit-view';
@@ -105,12 +100,9 @@
   import { inSheetScope } from './task-keys.svelte';
   import { remoteDeletes } from './remote-delete';
   import { taskSheet } from './task-sheet.svelte';
-  import { visibleSubtasks } from './subtask-block';
-  import { subtaskPrefs } from './subtask-prefs.svelte';
-  import { deleteShortcutApplies, panelRows, stepOrder, stepTargets, titleScrolledOut } from './task-modal';
-  import TaskModal from './TaskModal.svelte';
-  import TaskModalMenu from './TaskModalMenu.svelte';
-  import TaskModalPanel from './TaskModalPanel.svelte';
+  import { titleScrolledOut } from './task-modal';
+  import TaskModalBody from './TaskModalBody.svelte';
+  import { TaskStepper } from './task-stepping.svelte';
   import { nextText } from './dates';
   import { priorityTone, PRIORITY_NAMES } from './tasks';
   import WhenHost from './WhenHost.svelte';
@@ -206,20 +198,6 @@
     }
   }
   let titleDisplay = $state<HTMLElement | null>(null);
-  /** The desktop's notes editor is open (it shows as rendered text, or a quiet "Notes" line, otherwise). */
-  let notesEditing = $state(false);
-  async function startNotes() {
-    void hold.take('notes');
-    notesEditing = true;
-    await tick();
-    editor?.focus();
-  }
-  /** Leaving the notes (blur or Esc): what was typed saves as it always has, and the editor gives way to the text. */
-  function endNotes() {
-    if (!notesEditing) return;
-    notesEditing = false;
-    void letGo('notes');
-  }
   /** The last pointer press was on the sheet's scrim (set while editing, read when the edit ends). */
   let scrimClose = false;
   function noteScrimPress(e: PointerEvent) {
@@ -287,16 +265,8 @@
   }
   /** For the sheet around, on Esc: on a phone the Edit task view takes it (returns true). */
   export function escapeEdit(): boolean {
-    // On a desktop the History list takes Esc first: it goes back to the Task.
-    if (historyOpen) {
-      historyOpen = false;
-      return true;
-    }
-    // The notes editor takes the next Esc: it closes back to the text, the modal stays.
-    if (notesEditing && !viewport.isPhone) {
-      endNotes();
-      return true;
-    }
+    // On a desktop the History list takes Esc first, then the notes editor: the modal stays.
+    if (!viewport.isPhone && modal?.escapeEdit()) return true;
     if (!editView) return false;
     void leaveEdit();
     return true;
@@ -312,11 +282,12 @@
       ? { id: stored.parent_id, title: plainTitle(stored.parent_title) }
       : null,
   );
-  /** The parent's Sub-tasks: the siblings ↑ ↓ step between, and the "⤷ n" count on the parent pill. */
-  const siblingsQuery = createQuery(() => ({
-    ...childrenQuery(stored?.parent_id ?? ''),
-    enabled: !!stored?.parent_id,
-  }));
+  /** ⌘↑ ⌘↓ and the modal's ↑ ↓ buttons: which Task is before and after (see `TaskStepper`). */
+  const stepper = new TaskStepper({
+    id: () => id,
+    parentId: () => stored?.parent_id ?? null,
+    subtask: () => parentCrumb !== null,
+  });
   async function openParent() {
     if (!parentCrumb || !(await requestLeave())) return;
     taskSheet.open(parentCrumb.id, 'modal');
@@ -486,24 +457,20 @@
   let listChip = $state<HTMLButtonElement | null>(null);
   let whenChip = $state<HTMLButtonElement | null>(null);
   let priorityChip = $state<HTMLButtonElement | null>(null);
-  let moreButton = $state<HTMLButtonElement | null>(null);
+  let modal = $state<ReturnType<typeof TaskModalBody> | null>(null);
   /** The phone's ⋯ menu sheet (from the header's ⋯ and the compact bar's). */
   let phoneMenuOpen = $state(false);
   let commentsMode = $state<CommentsMode>('folded');
   /** The phone's Comments sheet, and whether it opens with the cursor in the composer. */
   let commentsOpen = $state(false);
   let commentsFocus = $state(false);
-  /** The strip under the modal's scroller, where the Comment composer pins. */
-  let dock = $state<HTMLElement | null>(null);
-  let commentsSection = $state<ReturnType<typeof CommentsSection> | null>(null);
 
-  // 💬 / C: once the Task has loaded, the cursor goes to the Comment box (the phone's Comments sheet there).
+  // 💬 / C on the phone: once the Task has loaded, the Comments sheet opens with the cursor in the composer
+  // (on a desktop TaskModalBody puts the cursor in the Comment box).
   $effect(() => {
-    if (!taskSheet.wantsComment || !stored) return;
+    if (!viewport.isPhone || !taskSheet.wantsComment || !stored) return;
     taskSheet.wantsComment = false;
-    if (viewport.isPhone) openComments(true);
-    // A frame later, so the Dialog's own opening focus does not take it back.
-    else void tick().then(() => requestAnimationFrame(() => commentsSection?.focusComposer()));
+    openComments(true);
   });
   // Opened or stepped by the keyboard: the title takes a visible focus (not when 💬 / C wants the Comment box).
   $effect(() => {
@@ -530,9 +497,6 @@
   let listOpen = $state(false);
   let whenOpen = $state(false);
   let priorityOpen = $state(false);
-  let menuOpen = $state(false);
-  /** The desktop modal's main column shows the History list (⋯ › View history); Esc or Back returns. */
-  let historyOpen = $state(false);
 
   // --- The phone's compact bar and pinned comment box, drawn by TaskSheet through Sheet's slots -------
   /** What the compact bar shows, or null while the Task has not loaded. */
@@ -604,40 +568,11 @@
   }
 
   // --- Keys: ⌘↑ ⌘↓ move through the list behind the sheet, ⌘↵ closes -----------------------------
-  /** The Tasks in the list behind the sheet, as they were when it opened. */
-  let order = $state.raw<string[]>([]);
-  const domOrder = () => taskFocus.ids();
-  /** The Tasks the ↑ ↓ buttons and ⌘↑ ⌘↓ lead to (none past the ends). */
-  /** Inside a Sub-task ↑ ↓ walk its siblings (its parent's Sub-tasks, minus completed ones while they are hidden), not the list behind. */
-  const siblings = $derived.by(() => {
-    const rows = siblingsQuery.data;
-    if (!rows || !stored?.parent_id) return null;
-    return visibleSubtasks(rows, subtaskPrefs.hidden(stored.parent_id), id).map((t) => t.id);
-  });
-  const steps = $derived(stepTargets(stepOrder(order, siblings, parentCrumb !== null, taskSheet.via), id));
-
-  function step(delta: number) {
-    if (!order.includes(id) && !(parentCrumb !== null && taskSheet.via === 'modal')) order = domOrder();
-    const next = stepTargets(stepOrder(order, siblings, parentCrumb !== null, taskSheet.via), id)[
-      delta < 0 ? 'prev' : 'next'
-    ];
-    if (next) taskSheet.switchTo(next);
-  }
-
-  onMount(() => {
-    order = domOrder();
-  });
+  onMount(() => stepper.start());
 
   /** The sheet owns ⌘↑ ⌘↓ ⌘↵ even from inside its editor, so it listens before the editor does. */
   function onkeydown(e: KeyboardEvent) {
     if (!inSheetScope(e.target)) return;
-    // ⌘⌫ deletes the Task (with Undo), as the ⋯ menu does, unless a field or the notes editor has the focus.
-    if (!viewport.isPhone && stored && deleteShortcutApplies(e, e.target instanceof Element ? e.target : null)) {
-      e.preventDefault();
-      e.stopPropagation();
-      void remove();
-      return;
-    }
     // The title box keeps its own ⌘↵ (it saves first); closing or switching now would drop the title.
     if (e.target instanceof Element && e.target.closest('[data-capture-box]')) return;
     const { action } = reduceKey(
@@ -646,7 +581,7 @@
       { typing: false, overlay: false, sheet: true, target: 'ring', taskOpen: false, onControl: false, subtask: false },
       0,
     );
-    if (action?.type === 'sheet-step') step(action.dir);
+    if (action?.type === 'sheet-step') stepper.step(action.dir);
     else if (action?.type === 'sheet-close') void closeSheet();
     else return;
     e.preventDefault();
@@ -668,8 +603,6 @@
     // Only an open Task is Overdue; a closed one's old date is just a date.
     return !isOpen && look.tone === 'overdue' ? { ...look, tone: 'far' as const } : look;
   });
-  /** The desktop side panel's rows. */
-  const rows = $derived(stored ? panelRows(stored, todoClock.today, todoPrefs.timeFormat, list?.name ?? null) : null);
   /** Buttons beside the title box must not take its focus: that would count as clicking away. */
   const keepFocus = (e: Event) => e.preventDefault();
 </script>
@@ -714,69 +647,6 @@
         </div>
       </div>
     {/if}
-  {/if}
-{/snippet}
-
-<!--
-  The desktop's Notes (autosave on a pause). With nothing written: one quiet "Notes" line. Clicking it, or
-  filled notes, mounts the Markdown editor in place (it grows with its text; no empty box); leaving it (blur or Esc)
-  shows the notes as rendered text again, and clicking that edits. The files strip and the paperclip stay with it.
--->
-{#snippet notesBlock()}
-  {@const hasFiles = (noteFiles.data?.length ?? 0) > 0}
-  {#snippet line()}
-    <button
-      type="button"
-      onclick={() => void startNotes()}
-      class="-ml-1 flex min-h-8 w-fit cursor-text items-center gap-2 rounded-sm px-1 text-sm text-muted transition-colors duration-(--dur) ease-out hover:text-ink"
-    >
-      <AlignLeft class="size-4" />Notes
-    </button>
-  {/snippet}
-  {#if !notesEditing && notes.trim() === '' && !hasFiles}
-    {@render line()}
-  {:else}
-    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -- a bigger target for the editor; it has its own keyboard handling -->
-    <div
-      class="cursor-text [--md-cb-hue:var(--hue-todo)]"
-      onclick={(e) => e.target === e.currentTarget && (notesEditing ? editor?.focus() : void startNotes())}
-    >
-      <NotesFiles taskId={id}>
-        {#if notesEditing}
-          <MarkdownEditor
-            bind:this={editor}
-            spellcheck={spellcheck.on}
-            value={notes}
-            onchange={(text) => {
-              hold.take('notes');
-              notes = text;
-              editing?.setNotes(text);
-            }}
-            onfocuschange={(focused) => {
-              if (!focused) endNotes();
-            }}
-            onescape={() => {
-              /* Esc reaches the sheet next, whose `escapeEdit` leaves the notes (so the modal stays). */
-            }}
-            label="Notes"
-            placeholder="Notes (Markdown). - [ ] adds a checklist item"
-            bare
-            checklist
-            class="text-[0.95rem] leading-[1.6]"
-          />
-        {:else if notes.trim() !== ''}
-          <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -- the line below it is the keyboard way in -->
-          <div
-            class="selectable text-[0.95rem] leading-[1.6] [overflow-wrap:anywhere]"
-            onclick={(e) => !(e.target as Element).closest('a, [role="checkbox"], input, label, button') && void startNotes()}
-          >
-            <MarkdownView source={notes} ontoggle={(lineNo) => tickNote(lineNo)} />
-          </div>
-        {:else}
-          {@render line()}
-        {/if}
-      </NotesFiles>
-    </div>
   {/if}
 {/snippet}
 
@@ -1001,124 +871,45 @@
 
     <TaskCommentsFold taskId={id} bind:mode={commentsMode} onopen={openComments} />
   </div>
-{:else}
-  <TaskModal
-    bind:dock
-    list={list ? { name: list.name, emoji: list.emoji } : null}
-    title={plainTitle(title)}
+{:else if current}
+  <TaskModalBody
+    bind:this={modal}
+    {stored}
+    {current}
+    {list}
+    {title}
+    bind:notes
+    {isOpen}
+    {checkboxTone}
+    {footerDone}
+    {repeat}
+    {skipTo}
+    {parentCrumb}
+    {stepper}
+    {editing}
+    {hold}
+    {letGo}
+    {saveError}
+    {titleEditing}
+    {titleBox}
     stuck={titleGone}
-    canPrev={steps.prev !== null}
-    canNext={steps.next !== null}
-    onprev={() => step(-1)}
-    onnext={() => step(1)}
-    onlist={() => void openList()}
+    bind:titleDisplay
+    bind:titleSentinel
+    bind:listChip
+    bind:whenChip
+    bind:priorityChip
+    onedittitle={() => void editTitle()}
+    ontoggle={() => void toggleDone()}
+    onremove={() => void remove()}
+    oncopy={() => void copyLink()}
     onclose={() => void closeSheet()}
-    onmore={() => (menuOpen = true)}
-    bind:moreRef={moreButton}
-    showHistory={historyOpen}
-    onback={() => (historyOpen = false)}
-  >
-    {#snippet mark()}
-      <TaskCheckbox
-        checked={!isOpen}
-        wont={stored.state === 'wont'}
-        label={isOpen ? 'Complete this Task' : 'Reopen this Task'}
-        tone={checkboxTone}
-        onchange={() => void toggleDone()}
-      />
-    {/snippet}
-    <div bind:this={sheetRoot} class="flex flex-col gap-3">
-      {#if parentCrumb}
-        <!-- D31: the direct parent only, as a bordered pill; it goes back to the parent. -->
-        <button
-          type="button"
-          aria-label="Parent task: {parentCrumb.title}. Open it"
-          onclick={() => void openParent()}
-          class="-mb-1 flex min-h-7 w-fit max-w-full cursor-pointer items-center gap-1.5 rounded-full border border-line-strong px-2.5 text-xs text-muted
-            transition-colors duration-(--dur) ease-out hover:bg-hover hover:text-ink"
-        >
-          <Diamond class="size-3 shrink-0" />
-          <span class="min-w-0 truncate font-content">{parentCrumb.title}</span>
-          {#if siblingsQuery.data}
-            <span aria-hidden="true" class="h-3.5 w-px shrink-0 bg-line-strong"></span>
-            <span class="inline-flex shrink-0 items-center gap-0.5 tabular-nums">
-              <CornerDownRight class="size-3" />{siblingsQuery.data.length}
-            </span>
-          {/if}
-          <ChevronRight class="size-3.5 shrink-0" />
-        </button>
-      {/if}
-      <div class="flex items-start gap-2.5">
-        <TaskCheckbox
-          checked={!isOpen}
-          wont={stored.state === 'wont'}
-          label={isOpen ? 'Complete this Task' : 'Reopen this Task'}
-          tone={checkboxTone}
-          onchange={() => void toggleDone()}
-          class="mt-0.5"
-        />
-        {#if titleEditing}
-          {@render titleBox()}
-        {:else}
-          <!-- svelte-ignore a11y_click_events_have_key_events -- Enter and Space are handled below -->
-          <div
-            bind:this={titleDisplay}
-            role="button"
-            tabindex="0"
-            aria-label="Title: {plainTitle(title)}. Edit"
-            class="{titleLook} cursor-text [overflow-wrap:anywhere] {isOpen ? '' : 'text-muted'}"
-            onclick={(e) => !(e.target as Element).closest('a') && void editTitle()}
-            onkeydown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                void editTitle();
-              }
-            }}
-          >
-            <MarkdownInline source={title} />
-          </div>
-        {/if}
-      </div>
-      <i bind:this={titleSentinel} aria-hidden="true" class="-mt-px block h-px"></i>
-
-      {@render notesBlock()}
-      {#if saveError !== null}
-        <ErrorBanner
-          error={saveError}
-          message="Couldn't save this Task. Your text is safe here."
-          onretry={() => void editing?.flush()}
-        />
-      {/if}
-
-      <div class="flex flex-col gap-3.5 border-t border-line pt-2.5">
-        <SubtasksSection parent={stored} />
-        <CommentsSection bind:this={commentsSection} taskId={id} {dock} />
-      </div>
-    </div>
-    {#snippet history()}
-      <h2 class="text-base font-semibold text-ink">History</h2>
-      <div class="flex flex-col gap-3 text-base text-muted">
-        <p>Created {createdStamp(stored.created_at, todoClock.today, todoPrefs.timeFormat)}</p>
-        {#if footerDone}<p>{footerDone}</p>{/if}
-        <HistorySection taskId={id} plain />
-      </div>
-    {/snippet}
-    {#snippet panel()}
-      {#if rows}
-        <TaskModalPanel
-          {rows}
-          list={list ? { emoji: list.emoji } : null}
-          editable={isOpen}
-          bind:listRef={listChip}
-          bind:dateRef={whenChip}
-          bind:priorityRef={priorityChip}
-          onlist={() => (listOpen = true)}
-          ondate={() => (whenOpen = true)}
-          onpriority={() => (priorityOpen = true)}
-        />
-      {/if}
-    {/snippet}
-  </TaskModal>
+    onopenparent={() => void openParent()}
+    onopenlist={() => void openList()}
+    ontick={tickNote}
+    onlist={() => (listOpen = true)}
+    ondate={() => (whenOpen = true)}
+    onpriority={() => (priorityOpen = true)}
+  />
 {/if}
 
 {#if stored && current}
@@ -1160,26 +951,6 @@
       taskTitle={plainTitle(title)}
       focus={commentsFocus}
       onclose={() => (commentsOpen = false)}
-    />
-  {:else}
-    <TaskModalMenu
-      bind:open={menuOpen}
-      anchor={moreButton}
-      created={createdStamp(stored.created_at, todoClock.today, todoPrefs.timeFormat)}
-      {isOpen}
-      repeating={repeat !== null}
-      skipTo={skipTo ? nextText(skipTo, todoClock.today) : null}
-      subtask={parentCrumb !== null}
-      actions={{
-        'complete-one': () => void toggleDone(),
-        skip: () => void skipRepeating(current),
-        stop: () => void setTaskWhen(current, stored.due_date, stored.due_time, null),
-        wont: () => void wontDoTask(current),
-        copy: () => void copyLink(),
-        move: () => (listOpen = true),
-        history: () => (historyOpen = true),
-        delete: () => void remove(),
-      }}
     />
   {/if}
   <ListPicker

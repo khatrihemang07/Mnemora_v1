@@ -270,6 +270,29 @@ describe('in the Task sheet', () => {
   });
 });
 
+describe('on a Sub-task row inside the Task sheet', () => {
+  const row = scene({ sheet: true, subRow: true });
+
+  it('↵ opens that row and Space ticks it', () => {
+    expect(action(key('Enter'), row)).toEqual({ type: 'open' });
+    expect(action(key(' '), row)).toEqual({ type: 'complete' });
+  });
+
+  it('a button inside the row presses itself', () => {
+    expect(action(key('Enter'), scene({ sheet: true, subRow: true, onControl: true }))).toBeNull();
+    expect(action(key(' '), scene({ sheet: true, subRow: true, onControl: true }))).toBeNull();
+  });
+
+  it('keeps nothing else the page has', () => {
+    for (const k of ['e', 'd', 'Backspace', 'ArrowDown', 'g'])
+      expect(action(key(k), row), k).toBeNull();
+  });
+
+  it('is not the sheet Task: without subRow ↵ and Space do nothing', () => {
+    expect(action(key('Enter'), scene({ sheet: true }))).toBeNull();
+  });
+});
+
 describe('the focus ring', () => {
   const ids = ['a', 'b', 'c'];
 

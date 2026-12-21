@@ -166,12 +166,15 @@ export function stampLabel(at: number, today: string, format: TimeFormat, time =
 export const commentStamp = (at: number, today: string, format: TimeFormat): string =>
   `${stampLabel(at, today, format, false)}, ${closedTime(at, format)}`;
 
-/** When a Task was made, for the ⋯ menu: `11 Dec, 12:31` (with the year when it is not this year's). */
-export function createdStamp(at: number, today: string, format: TimeFormat): string {
+/**
+ * When a Task was made, for the ⋯ menu: `11 Dec, 12:31` (with the year when it is not this year's).
+ * The desktop menu's heading passes ` · ` as `sep` ("11 Dec · 12:31").
+ */
+export function createdStamp(at: number, today: string, format: TimeFormat, sep = ', '): string {
   const date = localDate(new Date(at));
   const [y = 0, , d = 1] = date.split('-').map(Number);
   const year = y === Number(today.slice(0, 4)) ? '' : ` ${y}`;
-  return `${d} ${monthShort(date)}${year}, ${closedTime(at, format)}`;
+  return `${d} ${monthShort(date)}${year}${sep}${closedTime(at, format)}`;
 }
 
 /** The When chip in the sheet: `Tomorrow · 09:00 · Every month`, or `When` while the Task has none. */

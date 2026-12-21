@@ -30,7 +30,6 @@
   import ChevronRight from '~icons/lucide/chevron-right';
   import Clock from '~icons/lucide/clock';
   import CornerDownRight from '~icons/lucide/corner-down-right';
-  import Ellipsis from '~icons/lucide/ellipsis';
   import Flag from '~icons/lucide/flag';
   import GripVertical from '~icons/lucide/grip-vertical';
   import FolderInput from '~icons/lucide/folder-input';
@@ -41,15 +40,13 @@
   import Repeat from '~icons/lucide/repeat';
   import SkipForward from '~icons/lucide/skip-forward';
   import SquarePen from '~icons/lucide/square-pen';
-  import Sun from '~icons/lucide/sun';
-  import Sunrise from '~icons/lucide/sunrise';
   import Trash2 from '~icons/lucide/trash-2';
   import type { SnippetSource, Span, Task, TodoList } from '../../lib/ipc/bindings';
-  import IconButton from '../../lib/ui/IconButton.svelte';
   import ListRow from '../../lib/ui/ListRow.svelte';
   import MarkdownInline from '../../lib/ui/MarkdownInline.svelte';
   import Menu, { type MenuAnchor, type MenuItem } from '../../lib/ui/Menu.svelte';
   import TaskCheckbox from '../../lib/ui/TaskCheckbox.svelte';
+  import TaskRowHoverActions from './TaskRowHoverActions.svelte';
   import { formatHm } from '../../lib/ui/when-time';
   import { nextDue, repeatLabel } from '../../lib/ui/when-repeat';
   import CaptureBox from './CaptureBox.svelte';
@@ -70,7 +67,6 @@
   import PriorityMenu from './PriorityMenu.svelte';
   import { todoPrefs } from './prefs.svelte';
   import {
-    dateTaskSmart,
     deleteTaskWithUndo,
     toggleCollapsed,
     moveTaskTo,
@@ -304,8 +300,6 @@
   });
   const touchLike = (e: PointerEvent) => e.pointerType === 'touch' || e.pointerType === 'pen';
 
-  const hover =
-    'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 phone:hidden -my-0.5';
 </script>
 
 {#if quickEditOpen}
@@ -325,7 +319,9 @@
   {oncontextmenu}
   {onfocusin}
   {@attach rowStops({
-    group: 'task',
+    // The modal's Sub-tasks are a list of their own: one Tab stop, and ↑ ↓ walk its rows.
+    group: via === 'modal' ? 'task-modal' : 'task',
+    walk: via === 'modal' ? { scope: '[data-task-group]' } : undefined,
     onmenu: () => {
       const title = row?.querySelector<HTMLElement>('[data-row-home]');
       if (title) openMenu(title);
@@ -497,57 +493,19 @@
       </div>
     {/if}
   </div>
-  <div class="flex items-start gap-0.5 desktop:absolute desktop:top-0.5 desktop:right-0 desktop:rounded-md desktop:group-hover:bg-bg desktop:group-focus-within:bg-bg">
-    {#if list && viewport.isPhone}
-      <span class="mt-px mr-1.5 flex max-w-36 items-center gap-1 truncate pt-px text-xs text-faint phone:max-w-24">
-        <ListGlyph emoji={list.emoji} class="[&_span]:text-xs [&_svg]:size-3.5" />
-        <span class="truncate">{list.name}</span>
-      </span>
-    {/if}
-    {#if isOpen}
-      <IconButton
-        icon={smart.label === 'Today' ? Sun : Sunrise}
-        label={smart.label}
-        shortcut="T"
-        size="sm"
-        onclick={() => void dateTaskSmart(task)}
-        class={hover}
-      />
-      <IconButton
-        icon={PencilLine}
-        label="Quick edit"
-        shortcut="E"
-        size="sm"
-        onclick={() => quickEditing.start(task.id)}
-        class={hover}
-      />
-      <IconButton
-        bind:ref={whenButton}
-        icon={Calendar}
-        label="When…"
-        shortcut="D"
-        size="sm"
-        onclick={() => (whenOpen = true)}
-        class="{hover} {whenOpen ? 'opacity-100' : ''}"
-      />
-      <IconButton
-        icon={MessageSquare}
-        label="Comment"
-        shortcut="C"
-        size="sm"
-        onclick={() => taskSheet.openToComment(task.id, via)}
-        class={hover}
-      />
-    {/if}
-    <IconButton
-      bind:ref={more}
-      icon={Ellipsis}
-      label="Task actions"
-      size="sm"
-      onclick={() => openMenu(more as HTMLElement)}
-      class="{hover} {menuOpen ? 'opacity-100' : ''}"
-    />
-  </div>
+  <TaskRowHoverActions
+    {task}
+    {isOpen}
+    smartLabel={smart.label}
+    {list}
+    {via}
+    {whenOpen}
+    {menuOpen}
+    onwhen={() => (whenOpen = true)}
+    onmenu={openMenu}
+    bind:whenButton
+    bind:more
+  />
 </div>
 </ListRow>
 {#if expanded && countAction === 'inline'}

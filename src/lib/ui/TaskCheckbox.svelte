@@ -44,6 +44,7 @@
   };
 </script>
 
+<!-- The diamond carries the focus ring: its 1.5px outline and 4px halo repeat the global :focus-visible look (app.css, N1-B), which has no scale step. -->
 <button
   type="button"
   role="checkbox"

@@ -11,16 +11,25 @@ export const pinsComposer = (commentCount: number, overflows: boolean): boolean 
 /** The dock is this much taller than the composer inline (its bottom padding), in px. */
 export const DOCK_EXTRA = 16;
 
+/** While docked, the content may be this much over the room before the composer goes back inline (px). */
+export const RELEASE_MARGIN = 8;
+
 /**
- * Whether the main column's content outgrows it, from the scroller's own sizes. While the composer
- * is docked it is out of the scroller and the dock is `DOCK_EXTRA` taller than it was inline, so the
- * column must have that much to spare before the composer may come back inline (no flip-flop).
+ * Whether the main column's content outgrows it. `content` is the content's natural height (the
+ * composer excluded while docked), `client` the scroller's visible height, `dockHeight` the strip
+ * under it while the composer is docked in it. Docked, the scroller is `dockHeight` shorter than it
+ * will be inline, and the composer is `DOCK_EXTRA` shorter inline than docked; it goes back inline
+ * only with `RELEASE_MARGIN` to spare, so a pixel of rounding never flip-flops it.
  */
 export const columnOverflows = (
-  scrollHeight: number,
-  clientHeight: number,
+  content: number,
+  client: number,
   docked: boolean,
-): boolean => (docked ? clientHeight - scrollHeight < DOCK_EXTRA : scrollHeight > clientHeight);
+  dockHeight = 0,
+): boolean =>
+  docked
+    ? content + (dockHeight - DOCK_EXTRA) + RELEASE_MARGIN > client + dockHeight
+    : content > client;
 
 /** A Comment is text or files; blank text with no files is not sent. */
 export const canSendComment = (draft: string, hasFiles: boolean): boolean =>

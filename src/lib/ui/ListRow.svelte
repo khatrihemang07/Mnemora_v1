@@ -45,6 +45,7 @@
     '[&+&]:before:absolute [&+&]:before:inset-x-2.5 [&+&]:before:top-0 [&+&]:before:h-px [&+&]:before:bg-line';
   const FLAT =
     'relative rounded-sm after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-line';
+  // The ring's outline and halo are the global :focus-visible look (app.css, N1-B): 1.5px and 4px have no scale step, so they are written out to match it exactly.
   const FLAT_ACTIVE = 'bg-[color-mix(in_oklch,var(--hue-todo)_8%,transparent)]';
   const OWN_RULE = 'before:absolute before:inset-x-2.5 before:top-0 before:h-px before:bg-line';
 </script>

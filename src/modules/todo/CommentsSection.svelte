@@ -224,7 +224,7 @@
     'rounded-sm border border-line bg-surface px-3 py-1.5 text-sm leading-normal focus:border-accent';
   /** Image thumbnails read as pictures here, not as the 64px tiles: styled from outside the strip. */
   const inlineThumbs =
-    '[&_button:has(img)]:size-auto [&_button:has(img)]:max-w-[220px] [&_img]:size-auto [&_img]:max-h-56 [&_img]:max-w-[220px]';
+    '[&_button:has(img)]:size-auto [&_button:has(img)]:max-w-55 [&_img]:size-auto [&_img]:max-h-56 [&_img]:max-w-55';
   /** Moves the composer into `target` (the strip under the scroller) and back when it lets go. */
   const dockWhen = (target: HTMLElement | null) => (node: HTMLElement) => {
     if (!target) return;
@@ -256,11 +256,21 @@
       return;
     }
     const measure = () => {
-      overflows = columnOverflows(scroller.scrollHeight, scroller.clientHeight, pinned);
+      // The content's natural height: down to the last thing in the scroller (the composer is not in
+      // it while docked), whatever the scroller's own height; scrollHeight can't say how short it is.
+      const last = scroller.lastElementChild;
+      const content = last
+        ? last.getBoundingClientRect().bottom -
+          scroller.getBoundingClientRect().top +
+          scroller.scrollTop +
+          parseFloat(getComputedStyle(scroller).paddingBottom)
+        : 0;
+      overflows = columnOverflows(content, scroller.clientHeight, pinned, dock?.offsetHeight ?? 0);
     };
     const watcher = new ResizeObserver(measure);
     watcher.observe(scroller);
     if (scroller.firstElementChild) watcher.observe(scroller.firstElementChild);
+    if (dock) watcher.observe(dock);
     measure();
     return () => watcher.disconnect();
   });
@@ -289,7 +299,7 @@
         data-comment
         role="group"
         aria-label="Comment"
-        class="group relative scroll-mb-24 rounded-sm py-1.5 pr-8 text-[0.9rem] leading-normal"
+        class="group relative scroll-mb-24 rounded-sm py-1.5 pr-8 text-sm leading-normal"
         {@attach rowStops({ group: 'comment', onmenu: () => root && openMenu(c, (document.activeElement as HTMLElement | null) ?? root) })}
         onkeydown={(e) => {
           if (e.target === e.currentTarget && e.key === 'Enter' && !e.altKey && !e.metaKey && !e.ctrlKey && editingId === null) {
@@ -390,7 +400,7 @@
                 label="Cancel"
                 shortcut="Esc"
                 variant="secondary"
-                class="size-8! rounded-[11px]!"
+                class="size-8! rounded-md!"
                 onpointerdown={keepFocus}
                 onclick={leave}
               />
@@ -401,7 +411,7 @@
                 variant="solid"
                 hue="--hue-todo"
                 disabled={!canSend}
-                class="size-8! rounded-[11px]!"
+                class="size-8! rounded-md!"
                 onpointerdown={keepFocus}
                 onclick={() => void send()}
               />

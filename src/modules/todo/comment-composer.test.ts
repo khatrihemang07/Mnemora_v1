@@ -6,6 +6,7 @@ import {
   DOCK_EXTRA,
   leaveDecision,
   pinsComposer,
+  RELEASE_MARGIN,
 } from './comment-composer';
 
 const key = (k: string, o: { shift?: boolean; composing?: boolean } = {}) =>
@@ -26,11 +27,21 @@ describe('columnOverflows', () => {
     expect(columnOverflows(500, 500, false)).toBe(false);
     expect(columnOverflows(501, 500, false)).toBe(true);
   });
-  it('docked: lets go only with the dock padding to spare', () => {
-    expect(columnOverflows(400, 500, true)).toBe(false);
-    expect(columnOverflows(500 - DOCK_EXTRA, 500, true)).toBe(false);
-    expect(columnOverflows(500 - DOCK_EXTRA + 1, 500, true)).toBe(true);
-    expect(columnOverflows(500, 500, true)).toBe(true);
+  it('docked: goes back inline when the content is short, however short the scroller reads', () => {
+    // 4 comments deleted down to 1: the content is far below the column.
+    expect(columnOverflows(200, 400, true, 80)).toBe(false);
+    expect(columnOverflows(0, 400, true, 80)).toBe(false);
+  });
+  it('docked: stays docked while the content fills the column', () => {
+    expect(columnOverflows(420, 400, true, 80)).toBe(true);
+    expect(columnOverflows(900, 400, true, 80)).toBe(true);
+  });
+  it('docked: lets go only with the release margin to spare (no flip-flop)', () => {
+    const limit = 400 + DOCK_EXTRA - RELEASE_MARGIN;
+    expect(columnOverflows(limit, 400, true, 80)).toBe(false);
+    expect(columnOverflows(limit + 1, 400, true, 80)).toBe(true);
+    // Inline it would pin at content > client + DOCK_EXTRA: the docked limit is below that.
+    expect(limit).toBeLessThan(400 + DOCK_EXTRA);
   });
 });
 

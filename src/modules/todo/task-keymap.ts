@@ -79,6 +79,8 @@ export interface KeyScene {
   taskOpen: boolean;
   /** That Task is shown as a Sub-task (under its parent), the only kind ⌘[ outdents. */
   subtask: boolean;
+  /** In the sheet: focus is on one of its Sub-task rows, so ↵ and Space mean that row (`target` is its Task). */
+  subRow?: boolean;
   /** The key went to a button or link, which presses itself on Space and Enter. */
   onControl: boolean;
 }
@@ -217,6 +219,10 @@ function sheetKey(e: KeyEventLike, key: string, scene: KeyScene): KeyResult {
   if (e.altKey || e.repeat) return none();
   if (e.key === ' ' && e.shiftKey) return scene.taskOpen ? act({ type: 'wont' }) : none();
   if (e.shiftKey) return none();
+  if (scene.subRow && !scene.onControl) {
+    if (e.key === 'Enter') return act({ type: 'open' });
+    if (e.key === ' ') return act({ type: 'complete' });
+  }
   if (/^[1-4]$/.test(key) && scene.taskOpen) return act({ type: 'priority', value: Number(key) });
   return none();
 }

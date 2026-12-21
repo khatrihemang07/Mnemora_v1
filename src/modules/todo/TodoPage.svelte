@@ -230,11 +230,21 @@
 
   let keys = IDLE_KEYS;
 
+  /** The Task of a Sub-task row inside the open sheet that `el` is in, else null. */
+  function subRowOf(el: Element | null): Task | null {
+    if (taskSheet.id === null || !el?.closest('[data-task-sheet]')) return null;
+    const task = taskRows.get(el.closest<HTMLElement>('[data-task-row]')?.dataset.taskRow);
+    return task && task.id !== taskSheet.id ? task : null;
+  }
+
   /** The Task a key means: the one with the focus ring or focus, else none. */
   function keyTarget(e: KeyboardEvent): { task: Task | null; reach: KeyScene['target'] } {
+    const el = e.target instanceof Element ? e.target : null;
+    // A Sub-task row in the modal's list is its own target; any other key there means the sheet's Task.
+    const subRow = subRowOf(el);
+    if (subRow) return { task: subRow, reach: 'ring' };
     // The sheet's own Task, unless focus is in a picker or Dialog opened over it.
     if (taskSheet.id !== null) return { task: taskSheet.task, reach: 'ring' };
-    const el = e.target instanceof Element ? e.target : null;
     const fromFocus = taskRows.get(el?.closest<HTMLElement>('[data-task-row]')?.dataset.taskRow);
     if (fromFocus) return { task: fromFocus, reach: 'ring' };
     // The ring counts while focus is on the page itself, not in the sidebar or a field.
@@ -258,6 +268,7 @@
         sheet: sheetOpen,
         target: reach,
         taskOpen: task?.state === 'open',
+        subRow: sheetOpen && subRowOf(el) !== null,
         onControl: el?.closest('button, a, [role="checkbox"], summary') != null,
         subtask: task !== null && task.parent_id !== null && task.depth > 0,
       },
@@ -318,7 +329,7 @@
         void wontDoTask(task).then(settle);
         break;
       case 'open':
-        taskSheet.open(task.id);
+        taskSheet.open(task.id, taskSheet.id !== null ? 'modal' : 'list');
         break;
       case 'quick-edit':
         quickEditing.start(task.id);
