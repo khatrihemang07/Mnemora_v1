@@ -9,6 +9,8 @@ export interface ModuleKeyEvent {
   code: string;
   /** Read only when `code` is empty, as Android's WebView leaves it for some keyboards. */
   key?: string;
+  /** The legacy key number, read before `key` when `code` is empty: Alt can turn `key` into "Dead". */
+  keyCode?: number;
   metaKey: boolean;
   ctrlKey: boolean;
   altKey: boolean;
@@ -30,11 +32,24 @@ const CODES: Record<string, string> = { ',': 'Comma' };
 /** The `KeyboardEvent.code` of a claim's key: `h` is `KeyH`. */
 export const codeFor = (key: string): string => CODES[key] ?? `Key${key.toUpperCase()}`;
 
+/** `keyCode` of a claim's key: the upper-case letter's code, 188 for the comma. */
+const keyCodeFor = (key: string): number => (key === ',' ? 188 : key.toUpperCase().charCodeAt(0));
+/** The IME's placeholder `keyCode`, which names no key. */
+const IME_KEY_CODE = 229;
+
+/**
+ * Whether `e` is the claim's key. Android's WebView can leave `code` empty, and there Alt+I or
+ * Alt+U arrive as dead keys, so the legacy `keyCode` is tried before the character.
+ */
+function sameKey(e: ModuleKeyEvent, key: string): boolean {
+  if (e.code) return e.code === codeFor(key);
+  if (e.keyCode && e.keyCode !== IME_KEY_CODE) return e.keyCode === keyCodeFor(key);
+  return e.key?.toLowerCase() === key;
+}
+
 /** Whether `e` is exactly this claim's chord: its key with its modifier alone, not held down, not IME. */
 export function moduleKeyMatches(e: ModuleKeyEvent, claim: ModuleKeyClaim, mac: boolean): boolean {
-  // No `code` (Android WebView): the character is safe to use there, as Alt does not change it.
-  const same = e.code ? e.code === codeFor(claim.key) : e.key?.toLowerCase() === claim.key;
-  if (e.repeat || e.isComposing || !same || e.shiftKey) return false;
+  if (e.repeat || e.isComposing || !sameKey(e, claim.key) || e.shiftKey) return false;
   if (claim.mod === 'primary') {
     return (mac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey) && !e.altKey;
   }

@@ -36,6 +36,19 @@ describe('moduleKeyMatches, an Alt claim', () => {
     expect(moduleKeyMatches(ev('', { key: 'j', altKey: true }), claim, false)).toBe(false);
     expect(moduleKeyMatches(ev('', { altKey: true }), claim, false)).toBe(false);
   });
+  it('prefers the legacy keyCode when Alt makes the character a dead key (Android Alt+I, Alt+U)', () => {
+    const inbox = { key: 'i' };
+    expect(moduleKeyMatches(ev('', { key: 'Dead', keyCode: 73, altKey: true }), inbox, false)).toBe(
+      true,
+    );
+    expect(moduleKeyMatches(ev('', { key: 'Dead', keyCode: 85, altKey: true }), inbox, false)).toBe(
+      false,
+    );
+    // 229 is the IME's placeholder, never a key.
+    expect(moduleKeyMatches(ev('', { key: 'i', keyCode: 229, altKey: true }), inbox, false)).toBe(
+      true,
+    );
+  });
 });
 
 describe('moduleKeyMatches, a primary-modifier claim', () => {
