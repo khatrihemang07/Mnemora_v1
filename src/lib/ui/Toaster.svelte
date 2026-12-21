@@ -17,6 +17,11 @@
   const VIEW_BAR = 56;
   /** The phone tab bar's height, which `phoneBottom` counts and the keyboard covers. */
   const TAB_BAR = 72;
+  /**
+   * Turns off sonner's focus-the-toasts hotkey (default ⌥T, which is the Todo Module key). Not `[]`:
+   * sonner tests `hotkey.every(...)`, which is true for an empty list, so every key would focus it.
+   */
+  const NO_HOTKEY = ['mnemora-no-hotkey'];
 
   const atTop = $derived(viewport.isPhone && openSheets.count > 0);
   /** How far up from the bottom a phone's toasts sit: above a page's own bottom when it has one. */
@@ -66,7 +71,7 @@
 <Toaster
   position={atTop ? 'top-center' : 'bottom-right'}
   visibleToasts={1}
-  hotkey={[]}
+  hotkey={NO_HOTKEY}
   swipeDirections={toastSwipeDirections(viewport.isPhone, atTop)}
   duration={MINOR_MS}
   offset={16}
