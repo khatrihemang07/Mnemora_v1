@@ -2354,7 +2354,7 @@ dependencies = [
 
 [[package]]
 name = "mnemora-ai"
-version = "0.2.39"
+version = "0.2.40"
 dependencies = [
  "jiff",
  "mnemora-core",
@@ -2372,7 +2372,7 @@ dependencies = [
 
 [[package]]
 name = "mnemora-app"
-version = "0.2.39"
+version = "0.2.40"
 dependencies = [
  "jni",
  "mnemora-ai",
@@ -2405,7 +2405,7 @@ dependencies = [
 
 [[package]]
 name = "mnemora-attachments"
-version = "0.2.39"
+version = "0.2.40"
 dependencies = [
  "image",
  "mnemora-core",
@@ -2422,7 +2422,7 @@ dependencies = [
 
 [[package]]
 name = "mnemora-core"
-version = "0.2.39"
+version = "0.2.40"
 dependencies = [
  "diffy",
  "jiff",
@@ -2442,7 +2442,7 @@ dependencies = [
 
 [[package]]
 name = "mnemora-harness"
-version = "0.2.39"
+version = "0.2.40"
 dependencies = [
  "serde",
  "specta",
@@ -2450,7 +2450,7 @@ dependencies = [
 
 [[package]]
 name = "mnemora-journal"
-version = "0.2.39"
+version = "0.2.40"
 dependencies = [
  "mnemora-core",
  "rusqlite",
@@ -2465,7 +2465,7 @@ dependencies = [
 
 [[package]]
 name = "mnemora-next"
-version = "0.2.39"
+version = "0.2.40"
 dependencies = [
  "mnemora-ai",
  "mnemora-core",
@@ -2476,7 +2476,7 @@ dependencies = [
 
 [[package]]
 name = "mnemora-providers"
-version = "0.2.39"
+version = "0.2.40"
 dependencies = [
  "mnemora-harness",
  "rcgen",
@@ -2487,7 +2487,7 @@ dependencies = [
 
 [[package]]
 name = "mnemora-sync"
-version = "0.2.39"
+version = "0.2.40"
 dependencies = [
  "if-addrs",
  "mdns-sd",
@@ -2514,7 +2514,7 @@ dependencies = [
 
 [[package]]
 name = "mnemora-todo"
-version = "0.2.39"
+version = "0.2.40"
 dependencies = [
  "mnemora-core",
  "pulldown-cmark",
