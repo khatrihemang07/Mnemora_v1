@@ -2,7 +2,7 @@ import { notify } from '../ui/toast';
 import { type FileSource, readClipboardFiles, readPastedPaths } from './adapter';
 import { androidBridge } from './android';
 import { filesForPastedText, insertedText } from './last-copy';
-import { dragHasFiles, pasteIntent } from './paste';
+import { androidPasteIntent, dragHasFiles, pasteIntent } from './paste';
 import type { PendingFiles } from './pending.svelte';
 
 /** A composer that takes files, as the desktop's drop and ⌘⇧V find it. */
@@ -35,10 +35,6 @@ export function composerAt(x: number, y: number): Composer | null {
 /** The composer the cursor is in: ⌘⇧V attaches to it. */
 export const focusedComposer = (): Composer | null => composerHolding(document.activeElement);
 
-/** Whether a paste carries nothing the field can insert: no text of any kind. */
-const holdsNoText = (dt: Pick<DataTransfer, 'types'>): boolean =>
-  !Array.from(dt.types ?? []).some((t) => t === 'text/plain' || t === 'text/html');
-
 /**
  * Makes a composer take pasted and dropped files: a Svelte action for its wrapping element.
  * The paste listener runs in the capture phase, ahead of the field's own handler (the Markdown
@@ -57,8 +53,16 @@ export function takesFiles(el: HTMLElement, pending: () => PendingFiles) {
         : filesForPastedText(e.clipboardData.getData('text/plain'));
     if (copied.length > 0) pending().addCopied(copied);
     if (intent.files.length === 0) {
-      if (copied.length === 0 && holdsNoText(e.clipboardData) && androidBridge())
+      if (copied.length === 0 && androidBridge()) {
+        // Photos and other apps copy a content:// URI the webview shows as text, never as a File:
+        // Kotlin reads the clipboard itself, on every paste.
+        console.debug('paste: no web files, asking the phone', Array.from(e.clipboardData.types));
+        if (androidPasteIntent(e.clipboardData).takeOver) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
         void pasteClipboardFiles(pending());
+      }
       return;
     }
     const fromWeb = intent.files.map((file): FileSource => ({ kind: 'file', file }));

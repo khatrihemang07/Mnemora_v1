@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { dragHasFiles, pasteIntent, type TransferLike, transferFiles } from './paste';
+import {
+  androidPasteIntent,
+  dragHasFiles,
+  pasteIntent,
+  type TransferLike,
+  transferFiles,
+} from './paste';
 import { ATTACHMENTS_MIME, encodePayload } from './payload';
 
 const png = new File([new Uint8Array(3)], 'image.png', { type: 'image/png' });
@@ -95,5 +101,34 @@ describe('dragHasFiles', () => {
     expect(dragHasFiles({ types: ['Files', 'text/uri-list'] })).toBe(true);
     expect(dragHasFiles({ types: ['text/plain'] })).toBe(false);
     expect(dragHasFiles({ types: null })).toBe(false);
+  });
+});
+
+describe('androidPasteIntent', () => {
+  const dt = (data: Record<string, string>): TransferLike => ({
+    types: Object.keys(data),
+    getData: (t) => data[t] ?? '',
+  });
+  it('takes over a paste with no text at all', () => {
+    expect(androidPasteIntent(dt({})).takeOver).toBe(true);
+  });
+  it('takes over a bare content URI as text', () => {
+    expect(
+      androidPasteIntent(
+        dt({ 'text/plain': 'content://com.google.android.apps.photos.contentprovider/x/1' }),
+      ).takeOver,
+    ).toBe(true);
+  });
+  it('takes over image-only HTML', () => {
+    expect(
+      androidPasteIntent(dt({ 'text/html': '<img src="content://photos/1">', 'text/plain': '' }))
+        .takeOver,
+    ).toBe(true);
+  });
+  it('leaves real text and HTML text to the field', () => {
+    expect(androidPasteIntent(dt({ 'text/plain': 'hello' })).takeOver).toBe(false);
+    expect(androidPasteIntent(dt({ 'text/html': '<p>hi</p><img src="a.png">' })).takeOver).toBe(
+      false,
+    );
   });
 });

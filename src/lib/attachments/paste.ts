@@ -60,6 +60,23 @@ export function pasteIntent(dt: TransferLike): PasteIntent {
   return { files, copied: [], takeOver: true };
 }
 
+const CONTENT_URI = /^(content|file):\/\/\S+$/;
+
+/**
+ * What a paste on Android means when the webview gave no files. Google Photos (and other apps that
+ * copy a `content://` URI) reach the webview as the URI's text or as `<img src="content://…">`
+ * HTML, never as a File. Kotlin is asked about the clipboard on every such paste; `takeOver` says
+ * the text would only be noise (a bare URI, an image-only fragment, nothing at all), so the field's
+ * own paste is stopped at once, before Kotlin answers. Any other text pastes as usual.
+ */
+export function androidPasteIntent(dt: TransferLike): { takeOver: boolean } {
+  const types = Array.from(dt.types ?? []);
+  if (!types.some((t) => t === 'text/plain' || t === 'text/html')) return { takeOver: true };
+  const html = types.includes('text/html') ? dt.getData('text/html') : '';
+  if (html) return { takeOver: visibleText(html) === '' && /<img\b/i.test(html) };
+  return { takeOver: CONTENT_URI.test(dt.getData('text/plain').trim()) };
+}
+
 /** Whether a drag carries files (the drop target highlights only for those). */
 export function dragHasFiles(dt: Pick<TransferLike, 'types'>): boolean {
   return Array.from(dt.types ?? []).includes('Files');
