@@ -17,6 +17,16 @@ export type FileSource =
   | { kind: 'file'; file: File }
   | { kind: 'path'; path: string; name: string; size: number | null };
 
+/**
+ * What reading the clipboard as files found. `reason` is set only when the clipboard pointed at
+ * files and none could be read (Android: a `content://` URI the app has no grant for), so the page
+ * can say so instead of failing silently.
+ */
+export interface ClipboardFiles {
+  files: FileSource[];
+  reason?: 'unreadable';
+}
+
 /** What to ask the person for. `photos` and `camera` are the phone's Photos and Camera entries. */
 export type PickKind = 'any' | 'photos' | 'camera';
 
@@ -28,7 +38,7 @@ export interface Adapter {
   /** Puts text on the clipboard together with the files of a whole Comment or Entry. */
   copyWithAttachments(text: string, files: Attachment[]): Promise<void>;
   /** What the clipboard holds as files (⌘⇧V and long-press Paste); text is left to the field. */
-  readClipboardFiles(): Promise<FileSource[]>;
+  readClipboardFiles(): Promise<ClipboardFiles>;
   /** Files the system clipboard holds as paths (copied in Finder, a screenshot), when the webview cannot see them. Desktop only. */
   readPastedPaths?(): Promise<FileSource[]>;
   /** "Save to…": asks where, then writes a copy. */
@@ -123,7 +133,7 @@ export const web: Adapter = {
         out.push({ kind: 'file', file: new File([blob], `pasted.${ext}`, { type }) });
       }
     }
-    return out;
+    return { files: out };
   },
 
   async saveAttachment(file) {

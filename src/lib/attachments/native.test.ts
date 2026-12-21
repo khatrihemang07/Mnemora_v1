@@ -47,7 +47,7 @@ describe('the desktop adapter', () => {
   it('reads files copied in Finder from the pasteboard, never the web clipboard', async () => {
     commands.nativeClipboardFiles.mockReturnValue(ok([picked]));
     const adapter = createDesktopAdapter({ ...web, readClipboardFiles: vi.fn() }, true);
-    expect(await adapter.readClipboardFiles()).toHaveLength(1);
+    expect((await adapter.readClipboardFiles()).files).toHaveLength(1);
     expect(await adapter.readPastedPaths?.()).toHaveLength(1);
     expect(adapter.readPastedPaths).toBeDefined();
     expect(createDesktopAdapter(web, false).readPastedPaths).toBeUndefined();
@@ -205,7 +205,9 @@ describe('⌘⇧V', () => {
     commands.nativeClipboardFiles.mockReturnValue(ok([picked]));
     const plain = vi.fn(async () => {});
     const c = composer({} as never);
-    vi.spyOn(native, 'readClipboardFiles').mockResolvedValue([{ kind: 'path', ...picked }]);
+    vi.spyOn(native, 'readClipboardFiles').mockResolvedValue({
+      files: [{ kind: 'path', ...picked }],
+    });
     await pastePlain(plain, c);
     expect(c.add).toHaveBeenCalledOnce();
     expect(plain).not.toHaveBeenCalled();
@@ -253,7 +255,7 @@ describe('⌘⇧V', () => {
   }
 
   it('types the clipboard text in when the native paste changes nothing (RTF-only)', async () => {
-    vi.spyOn(native, 'readClipboardFiles').mockResolvedValue([]);
+    vi.spyOn(native, 'readClipboardFiles').mockResolvedValue({ files: [] });
     const { exec, send } = pasteDoc({});
     await pastePlain(send, composer({} as never), async () => 'plain');
     expect(exec).toHaveBeenCalledOnce();
@@ -262,7 +264,7 @@ describe('⌘⇧V', () => {
   });
 
   it('does not insert twice when a selection identical to the clipboard is pasted', async () => {
-    vi.spyOn(native, 'readClipboardFiles').mockResolvedValue([]);
+    vi.spyOn(native, 'readClipboardFiles').mockResolvedValue({ files: [] });
     // The paste landed (the field mutated) though its text is the same as before.
     const { exec, send } = pasteDoc({ landed: true });
     await pastePlain(send, composer({} as never), async () => 'word');
@@ -271,7 +273,7 @@ describe('⌘⇧V', () => {
   });
 
   it('does not insert when the paste event carried plain text', async () => {
-    vi.spyOn(native, 'readClipboardFiles').mockResolvedValue([]);
+    vi.spyOn(native, 'readClipboardFiles').mockResolvedValue({ files: [] });
     const { exec, send } = pasteDoc({ plain: 'word' });
     await pastePlain(send, composer({} as never), async () => 'word');
     expect(exec).not.toHaveBeenCalled();

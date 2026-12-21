@@ -7,7 +7,7 @@ import { collectShare, parseShare, shareInbox } from './share.svelte';
 const file = { sha256: 'ab'.repeat(32), name: 'x.png', mime: 'image/png' } as Attachment;
 
 /** A bridge whose every screen answers at once with `answer`, as Kotlin does through the page. */
-function bridgeAnswering(answer: (id: number) => { ok: boolean; data: string }) {
+function bridgeAnswering(answer: (id: number) => { ok: boolean; data: string; reason?: string }) {
   const reply = (id: number) => {
     queueMicrotask(() => globalThis.window.__mnemoraAttachResult?.(id, JSON.stringify(answer(id))));
   };
@@ -26,6 +26,19 @@ function bridgeAnswering(answer: (id: number) => { ok: boolean; data: string }) 
 
 beforeEach(() => {
   vi.stubGlobal('window', {});
+});
+
+describe('the Android adapter, reading the clipboard', () => {
+  it('passes on the reason when Kotlin found files and none were readable', async () => {
+    const bridge = bridgeAnswering(() => ({ ok: true, data: '[]', reason: 'unreadable' }));
+    const adapter = createAndroidAdapter(web, bridge);
+    expect(await adapter.readClipboardFiles()).toEqual({ files: [], reason: 'unreadable' });
+  });
+  it('gives no reason when the clipboard held no files', async () => {
+    const bridge = bridgeAnswering(() => ({ ok: true, data: '[]' }));
+    const adapter = createAndroidAdapter(web, bridge);
+    expect(await adapter.readClipboardFiles()).toEqual({ files: [] });
+  });
 });
 
 describe('the Android adapter', () => {

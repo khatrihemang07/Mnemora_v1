@@ -45,7 +45,7 @@ export function createDesktopAdapter(web: Adapter, mac: boolean): Adapter {
       if (!mac) return web.readClipboardFiles();
       // Finder files and pictures are all the pasteboard can hold as files; the web read would
       // only raise WebKit's own Paste prompt.
-      return clipboardPaths();
+      return { files: await clipboardPaths() };
     },
     readPastedPaths: mac ? clipboardPaths : undefined,
     async saveAttachment(file) {

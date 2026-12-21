@@ -114,9 +114,9 @@ class AttachmentActions(private val activity: ComponentActivity) {
     /**
      * What the clipboard holds as files (a copied picture, a file from Gallery or Files, a Photos
      * copy), as picks. Looks at each item's URI, then its text and HTML for a `content://` URL.
-     * Logs the MIME types only.
+     * Says "unreadable" when it found URIs and none could be copied. Logs the MIME types only.
      */
-    fun readClipboard(maxBytes: Long, done: (List<AttachmentFiles.Picked>) -> Unit) {
+    fun readClipboard(maxBytes: Long, done: (ClipboardRead) -> Unit) {
         val clip = (activity.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager)?.primaryClip
         val mimes = clip?.description?.let { d -> (0 until d.mimeTypeCount).map { d.getMimeType(it) } }.orEmpty()
         val uris = (0 until (clip?.itemCount ?: 0)).flatMap { i ->
@@ -125,10 +125,10 @@ class AttachmentActions(private val activity: ComponentActivity) {
         }.map { Uri.parse(it) }
         Log.d(TAG, "clipboard: mime=$mimes items=${clip?.itemCount ?: 0} uris=${uris.size}")
         if (uris.isEmpty()) {
-            done(emptyList())
+            done(ClipboardRead(emptyList()))
             return
         }
-        onPicked = done
+        onPicked = { done(ClipboardRead.of(uris.size, it)) }
         limit = maxBytes
         copyAll(uris)
     }
