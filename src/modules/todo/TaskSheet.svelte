@@ -1,5 +1,6 @@
 <!--
-  TaskSheet: the open Task in a centred sheet (a bottom sheet on a phone), at `/todo?task=‹id›`.
+  TaskSheet: the open Task in a centred sheet (a bottom sheet on a phone), at `/todo?task=‹id›`. On a desktop
+  the sheet is the fixed-size Task modal (TaskModal).
   Esc, a click outside, ✕ and ⌘↵ close it; Android Back too, each asking first when the title is
   being edited with changes. On a phone it opens at 64% of the screen and can be pulled to full (see
   Sheet's `openHeight`); the Edit task view pins it full (`pinFull`). Its compact bar (`cap`, the Task's
@@ -62,6 +63,7 @@
   title="Task"
   centered
   bare
+  fixedSize={!viewport.isPhone}
   openHeight={0.64}
   pinFull={editing}
   stretch

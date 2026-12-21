@@ -1,9 +1,9 @@
 <!--
-  TaskSheetBody: one Task, open for reading and editing. From the top: the diamond and the title
-  (a CaptureBox quick edit: words are read as you type; Enter or leaving saves), the chips List ·
-  When · Priority, the notes in the live Markdown editor (in the app Font), Comments
-  with a composer, a History fold (latest line and "Show all"), and a footer with "Created … · Done …"
-  and the ⋯ menu (this is the desktop layout; the phone has its own, below). Everything autosaves: title and notes 600 ms after the last keystroke, as one
+  TaskSheetBody: one Task, open for reading and editing. On a desktop it fills TaskModal (header, main
+  column, side panel with List · Date · Priority, ⋯ menu and History; see TaskModal): the main column
+  has the diamond and the title (a CaptureBox quick edit: words are read as you type; Enter or leaving
+  saves), the notes in the live Markdown editor (in the app Font), Sub-tasks and Comments (the phone
+  has its own layout, below). Everything autosaves: title and notes 600 ms after the last keystroke, as one
   editing session per opening, and when the sheet closes. ⌘↑ / ⌘↓ switch to the previous or next Task
   of the list behind it, ⌘↵ and Esc close (so does Enter in the notes on desktop; Shift+Enter is a new line). A failed save keeps the text and says so.
   The title is the exception to autosave: clicking it opens a CaptureBox that saves with Save or Enter, and
@@ -26,16 +26,11 @@
   import Calendar from '~icons/lucide/calendar';
   import AlignLeft from '~icons/lucide/align-left';
   import ChevronRight from '~icons/lucide/chevron-right';
-  import CircleX from '~icons/lucide/circle-x';
   import Ellipsis from '~icons/lucide/ellipsis';
   import Flag from '~icons/lucide/flag';
-  import FolderInput from '~icons/lucide/folder-input';
   import Inbox from '~icons/lucide/inbox';
   import Repeat from '~icons/lucide/repeat';
   import StickyNote from '~icons/lucide/sticky-note';
-  import SkipForward from '~icons/lucide/skip-forward';
-  import Trash2 from '~icons/lucide/trash-2';
-  import X from '~icons/lucide/x';
   import type { Task } from '../../lib/ipc/bindings';
   import { queryClient } from '../../lib/ipc/query-client';
   import { IpcError } from '../../lib/ipc/unwrap';
@@ -49,13 +44,11 @@
   import UnsavedDialog from '../../lib/ui/UnsavedDialog.svelte';
   import { formatHm } from '../../lib/ui/when-time';
   import Button from '../../lib/ui/Button.svelte';
-  import Chip from '../../lib/ui/Chip.svelte';
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
   import IconButton from '../../lib/ui/IconButton.svelte';
   import MarkdownInline from '../../lib/ui/MarkdownInline.svelte';
   import { useSpellcheck } from '../../lib/settings/spellcheck';
   import MarkdownEditor from '../../lib/ui/MarkdownEditor.svelte';
-  import Menu, { type MenuItem } from '../../lib/ui/Menu.svelte';
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import TaskCheckbox from '../../lib/ui/TaskCheckbox.svelte';
   import { notify, notifyError } from '../../lib/ui/toast';
@@ -105,6 +98,10 @@
   import { inSheetScope } from './task-keys.svelte';
   import { remoteDeletes } from './remote-delete';
   import { taskSheet } from './task-sheet.svelte';
+  import { panelRows, stepTargets, titleScrolledOut } from './task-modal';
+  import TaskModal from './TaskModal.svelte';
+  import TaskModalMenu from './TaskModalMenu.svelte';
+  import TaskModalPanel from './TaskModalPanel.svelte';
   import { nextText } from './dates';
   import { priorityTone, PRIORITY_NAMES } from './tasks';
   import WhenHost from './WhenHost.svelte';
@@ -267,6 +264,11 @@
   }
   /** For the sheet around, on Esc: on a phone the Edit task view takes it (returns true). */
   export function escapeEdit(): boolean {
+    // On a desktop the History list takes Esc first: it goes back to the Task.
+    if (historyOpen) {
+      historyOpen = false;
+      return true;
+    }
     if (!editView) return false;
     void leaveEdit();
     return true;
@@ -483,45 +485,8 @@
   let whenOpen = $state(false);
   let priorityOpen = $state(false);
   let menuOpen = $state(false);
-
-  const items = $derived<MenuItem[]>([
-    ...(parentCrumb
-      ? []
-      : [
-          {
-            label: 'Move to…',
-            icon: FolderInput,
-            // The menu is closing as this runs; open the picker once it has let go of focus.
-            onselect: () => queueMicrotask(() => (listOpen = true)),
-          },
-        ]),
-    ...(skipTo
-      ? [
-          {
-            label: `Skip to ${nextText(skipTo, todoClock.today)}`,
-            icon: SkipForward,
-            shortcut: '⇧Space',
-            onselect: () => current && void skipRepeating(current),
-          },
-        ]
-      : isOpen
-        ? [
-            {
-              label: 'Won’t do',
-              icon: CircleX,
-              shortcut: '⇧Space',
-              onselect: () => current && void wontDoTask(current),
-            },
-          ]
-        : []),
-    {
-      label: 'Delete',
-      icon: Trash2,
-      danger: true,
-      separatorBefore: true,
-      onselect: () => void remove(),
-    },
-  ]);
+  /** The desktop modal's main column shows the History list (⋯ › View history); Esc or Back returns. */
+  let historyOpen = $state(false);
 
   // --- The phone's compact bar and pinned comment box, drawn by TaskSheet through Sheet's slots -------
   /** What the compact bar shows, or null while the Task has not loaded. */
@@ -565,11 +530,12 @@
       titleGone = false;
       return;
     }
-    const barH = 52;
+    // The phone's bar covers the top 52px of the scroller; the desktop header sits above it.
+    const barH = viewport.isPhone ? 52 : 0;
     const io = new IntersectionObserver(
       (entries) => {
         const e = entries[entries.length - 1];
-        titleGone = !!e && !e.isIntersecting && e.boundingClientRect.bottom <= (e.rootBounds?.top ?? 0) + 1;
+        titleGone = !!e && titleScrolledOut({ isIntersecting: e.isIntersecting, bottom: e.boundingClientRect.bottom }, e.rootBounds?.top ?? 0);
       },
       { root, rootMargin: `-${barH}px 0px 0px 0px` },
     );
@@ -593,13 +559,14 @@
 
   // --- Keys: ⌘↑ ⌘↓ move through the list behind the sheet, ⌘↵ closes -----------------------------
   /** The Tasks in the list behind the sheet, as they were when it opened. */
-  let order: string[] = [];
+  let order = $state.raw<string[]>([]);
   const domOrder = () => taskFocus.ids();
+  /** The Tasks the ↑ ↓ buttons and ⌘↑ ⌘↓ lead to (none past the ends). */
+  const steps = $derived(stepTargets(order, id));
 
   function step(delta: number) {
     if (!order.includes(id)) order = domOrder();
-    const at = order.indexOf(id);
-    const next = at === -1 ? undefined : order[at + delta];
+    const next = stepTargets(order, id)[delta < 0 ? 'prev' : 'next'];
     if (next) taskSheet.switchTo(next);
   }
 
@@ -630,7 +597,6 @@
       ? `${stored.state === 'wont' ? 'Won’t do' : 'Done'} ${stampLabel(stored.closed_at, todoClock.today, todoPrefs.timeFormat)}`
       : null,
   );
-  const PRIORITY_HUE = ['--danger', '--warning', '--accent'];
   const PRIORITY_TEXT = ['text-danger', 'text-warning', 'text-accent'];
   const checkboxTone = $derived<'plain' | 'p1' | 'p2' | 'p3' | 'overdue'>(
     stored && isOpen && stored.priority < 4 ? priorityTone(stored.priority) : overdue ? 'overdue' : 'plain',
@@ -641,6 +607,8 @@
     // Only an open Task is Overdue; a closed one's old date is just a date.
     return !isOpen && look.tone === 'overdue' ? { ...look, tone: 'far' as const } : look;
   });
+  /** The desktop side panel's rows. */
+  const rows = $derived(stored ? panelRows(stored, todoClock.today, todoPrefs.timeFormat, list?.name ?? null) : null);
   /** Buttons beside the title box must not take its focus: that would count as clicking away. */
   const keepFocus = (e: Event) => e.preventDefault();
 </script>
@@ -692,7 +660,7 @@
 {#snippet notesBlock()}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -- a bigger target for the editor; it has its own keyboard handling -->
   <div
-    class="cursor-text border-t border-line pt-2.5 [--md-cb-hue:var(--hue-todo)]"
+    class="cursor-text [--md-cb-hue:var(--hue-todo)]"
     onclick={(e) => e.target === e.currentTarget && editor?.focus()}
   >
     <NotesFiles taskId={id}>
@@ -941,118 +909,123 @@
     <TaskCommentsFold taskId={id} bind:mode={commentsMode} onopen={openComments} />
   </div>
 {:else}
-  <div bind:this={sheetRoot} data-task-sheet class="flex flex-col gap-3 px-4 pt-3 pb-3.5">
-    {#if parentCrumb}
-      <nav aria-label="Breadcrumb" class="-mb-1.5 flex min-w-0 items-center gap-0.5 text-xs text-muted">
-        <button
-          type="button"
-          onclick={() => void openList()}
-          class="max-w-40 cursor-pointer truncate rounded-sm px-1 hover:text-ink"
-        >
-          {list?.name ?? 'Inbox'}
-        </button>
-        <ChevronRight class="size-3 shrink-0" />
-        <button
-          type="button"
-          aria-label="Parent task: {parentCrumb.title}. Open it"
-          onclick={() => void openParent()}
-          class="min-w-0 cursor-pointer truncate rounded-sm px-1 hover:text-ink"
-        >
-          {parentCrumb.title}
-        </button>
-        <ChevronRight class="size-3 shrink-0" />
-      </nav>
-    {/if}
-    <div class="flex items-start gap-2.5">
+  <TaskModal
+    list={list ? { name: list.name, emoji: list.emoji } : null}
+    title={plainTitle(title)}
+    stuck={titleGone}
+    canPrev={steps.prev !== null}
+    canNext={steps.next !== null}
+    onprev={() => step(-1)}
+    onnext={() => step(1)}
+    onlist={() => void openList()}
+    onclose={() => void closeSheet()}
+    onmore={() => (menuOpen = true)}
+    bind:moreRef={moreButton}
+    showHistory={historyOpen}
+    onback={() => (historyOpen = false)}
+  >
+    {#snippet mark()}
       <TaskCheckbox
         checked={!isOpen}
         wont={stored.state === 'wont'}
         label={isOpen ? 'Complete this Task' : 'Reopen this Task'}
-        tone={isOpen && stored.priority < 4 ? priorityTone(stored.priority) : overdue ? 'overdue' : 'plain'}
+        tone={checkboxTone}
         onchange={() => void toggleDone()}
-        class="mt-0.5"
       />
-      {#if titleEditing}
-        {@render titleBox()}
-      {:else}
-        <!-- svelte-ignore a11y_click_events_have_key_events -- Enter and Space are handled below -->
-        <div
-          bind:this={titleDisplay}
-          role="button"
-          tabindex="0"
-          aria-label="Title: {plainTitle(title)}. Edit"
-          class="{titleLook} cursor-text [overflow-wrap:anywhere] {isOpen ? '' : 'text-muted'}"
-          onclick={(e) => !(e.target as Element).closest('a') && void editTitle()}
-          onkeydown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              void editTitle();
-            }
-          }}
-        >
-          <MarkdownInline source={title} />
-        </div>
+    {/snippet}
+    <div bind:this={sheetRoot} class="flex flex-col gap-3">
+      {#if parentCrumb}
+        <nav aria-label="Breadcrumb" class="-mb-1.5 flex min-w-0 items-center gap-0.5 text-xs text-muted">
+          <button
+            type="button"
+            onclick={() => void openList()}
+            class="max-w-40 cursor-pointer truncate rounded-sm px-1 hover:text-ink"
+          >
+            {list?.name ?? 'Inbox'}
+          </button>
+          <ChevronRight class="size-3 shrink-0" />
+          <button
+            type="button"
+            aria-label="Parent task: {parentCrumb.title}. Open it"
+            onclick={() => void openParent()}
+            class="min-w-0 cursor-pointer truncate rounded-sm px-1 hover:text-ink"
+          >
+            {parentCrumb.title}
+          </button>
+          <ChevronRight class="size-3 shrink-0" />
+        </nav>
       {/if}
-      <IconButton icon={X} label="Close" size="sm" onclick={() => void closeSheet()} class="-mr-1 phone:-my-2 phone:size-11" />
-    </div>
+      <div class="flex items-start gap-2.5">
+        <TaskCheckbox
+          checked={!isOpen}
+          wont={stored.state === 'wont'}
+          label={isOpen ? 'Complete this Task' : 'Reopen this Task'}
+          tone={checkboxTone}
+          onchange={() => void toggleDone()}
+          class="mt-0.5"
+        />
+        {#if titleEditing}
+          {@render titleBox()}
+        {:else}
+          <!-- svelte-ignore a11y_click_events_have_key_events -- Enter and Space are handled below -->
+          <div
+            bind:this={titleDisplay}
+            role="button"
+            tabindex="0"
+            aria-label="Title: {plainTitle(title)}. Edit"
+            class="{titleLook} cursor-text [overflow-wrap:anywhere] {isOpen ? '' : 'text-muted'}"
+            onclick={(e) => !(e.target as Element).closest('a') && void editTitle()}
+            onkeydown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                void editTitle();
+              }
+            }}
+          >
+            <MarkdownInline source={title} />
+          </div>
+        {/if}
+      </div>
+      <i bind:this={titleSentinel} aria-hidden="true" class="-mt-px block h-px"></i>
 
-    <div class="flex flex-wrap gap-1.5">
-      <Chip
-        bind:ref={listChip}
-        aria-label="List: {list?.name ?? 'Inbox'}. Open this list"
-        onclick={() => void openList()}
-      >
-        {#if list}<ListGlyph emoji={list.emoji} class="[&_span]:text-sm [&_svg]:size-3.5" />{:else}<Inbox class="size-3.5" />{/if}
-        <span class="max-w-40 truncate">{list?.name ?? 'Inbox'}</span>
-      </Chip>
-      <Chip
-        bind:ref={whenChip}
-        tone={stored.due_date ? 'warm' : 'plain'}
-        hue={overdue ? '--danger' : '--hue-todo'}
-        disabled={!isOpen}
-        aria-label="When: {whenChipLabel(stored, todoClock.today, todoPrefs.timeFormat)}"
-        aria-haspopup="dialog"
-        onclick={() => (whenOpen = true)}
-      >
-        {whenChipLabel(stored, todoClock.today, todoPrefs.timeFormat)}
-      </Chip>
-      <Chip
-        bind:ref={priorityChip}
-        icon={Flag}
-        tone={stored.priority < 4 ? 'warm' : 'plain'}
-        hue={PRIORITY_HUE[stored.priority - 1] ?? '--accent'}
-        disabled={!isOpen}
-        aria-label="Priority: {PRIORITY_NAMES[stored.priority]}"
-        aria-haspopup="menu"
-        onclick={() => (priorityOpen = true)}
-      >
-        {stored.priority < 4 ? `P${stored.priority}` : 'Priority'}
-      </Chip>
-    </div>
+      {@render notesBlock()}
+      {#if saveError !== null}
+        <ErrorBanner
+          error={saveError}
+          message="Couldn't save this Task. Your text is safe here."
+          onretry={() => void editing?.flush()}
+        />
+      {/if}
 
-    {@render notesBlock()}
-    {#if saveError !== null}
-      <ErrorBanner
-        error={saveError}
-        message="Couldn't save this Task. Your text is safe here."
-        onretry={() => void editing?.flush()}
-      />
-    {/if}
-
-    <div class="flex flex-col gap-3.5 border-t border-line pt-2.5">
-      <SubtasksSection parent={stored} />
-      <CommentsSection bind:this={commentsSection} taskId={id} />
-      <HistorySection taskId={id} />
+      <div class="flex flex-col gap-3.5 border-t border-line pt-2.5">
+        <SubtasksSection parent={stored} />
+        <CommentsSection bind:this={commentsSection} taskId={id} />
+      </div>
     </div>
-
-    <div class="flex items-center gap-2.5 border-t border-line pt-2 text-[0.72rem] text-faint phone:mt-auto">
-      <span>
-        Created {stampLabel(stored.created_at, todoClock.today, todoPrefs.timeFormat, false)}{#if footerDone}{' · '}{footerDone}{/if}
-      </span>
-      <span class="flex-1"></span>
-      <IconButton bind:ref={moreButton} icon={Ellipsis} label="Task actions" size="sm" onclick={() => (menuOpen = true)} />
-    </div>
-  </div>
+    {#snippet history()}
+      <h2 class="text-base font-semibold text-ink">History</h2>
+      <div class="flex flex-col gap-3 text-base text-muted">
+        <p>Created {createdStamp(stored.created_at, todoClock.today, todoPrefs.timeFormat)}</p>
+        {#if footerDone}<p>{footerDone}</p>{/if}
+        <HistorySection taskId={id} plain />
+      </div>
+    {/snippet}
+    {#snippet panel()}
+      {#if rows}
+        <TaskModalPanel
+          {rows}
+          list={list ? { emoji: list.emoji } : null}
+          editable={isOpen}
+          bind:listRef={listChip}
+          bind:dateRef={whenChip}
+          bind:priorityRef={priorityChip}
+          onlist={() => (listOpen = true)}
+          ondate={() => (whenOpen = true)}
+          onpriority={() => (priorityOpen = true)}
+        />
+      {/if}
+    {/snippet}
+  </TaskModal>
 {/if}
 
 {#if stored && current}
@@ -1096,11 +1069,29 @@
       onclose={() => (commentsOpen = false)}
     />
   {:else}
-    <Menu bind:open={menuOpen} anchor={moreButton} {items} label="Task actions" side="top" />
+    <TaskModalMenu
+      bind:open={menuOpen}
+      anchor={moreButton}
+      created={createdStamp(stored.created_at, todoClock.today, todoPrefs.timeFormat)}
+      {isOpen}
+      repeating={repeat !== null}
+      skipTo={skipTo ? nextText(skipTo, todoClock.today) : null}
+      subtask={parentCrumb !== null}
+      actions={{
+        'complete-one': () => void toggleDone(),
+        skip: () => void skipRepeating(current),
+        stop: () => void setTaskWhen(current, stored.due_date, stored.due_time, null),
+        wont: () => void wontDoTask(current),
+        copy: () => void copyLink(),
+        move: () => (listOpen = true),
+        history: () => (historyOpen = true),
+        delete: () => void remove(),
+      }}
+    />
   {/if}
   <ListPicker
     bind:open={listOpen}
-    anchor={viewport.isPhone ? listChip : moreButton}
+    anchor={listChip}
     current={stored.list_id}
     onpick={(picked) => void moveTaskTo(current, picked)}
   />

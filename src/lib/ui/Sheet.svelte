@@ -63,6 +63,8 @@
     footer?: Snippet;
     /** Asked before the sheet closes, by every way of closing; false keeps it open. */
     canClose?: () => boolean | Promise<boolean>;
+    /** Desktop only, with `centered` and `bare`: a fixed panel (min(860px, 92vw) by min(760px, 88vh)) that never resizes to its content; the content lays itself out inside and scrolls its own parts. */
+    fixedSize?: boolean;
     /** On a desktop, hand focus back to the element that had it when the sheet opened. */
     returnFocus?: boolean;
     children: Snippet;
@@ -85,6 +87,7 @@
     footer,
     canClose,
     returnFocus = false,
+    fixedSize = false,
     children,
   }: Props = $props();
 
@@ -223,13 +226,17 @@
         e.preventDefault();
         restoreFocus();
       }}
-      style={phone ? `--kb: ${kb}px;` : `padding-bottom: ${desktopPadBottom};`}
+      style={phone ? `--kb: ${kb}px;` : fixedSize ? undefined : `padding-bottom: ${desktopPadBottom};`}
       class={phone
         ? 'fixed inset-0 z-50 touch-pan-x touch-pan-y overflow-hidden overscroll-none outline-none'
         : `fixed inset-x-0 bottom-0 z-50 max-h-[90dvh] overflow-y-auto overscroll-contain rounded-t-lg bg-pop shadow-pop outline-none
           ${bare ? '' : `pt-3 ${sidePad}`}
           ${centered
-            ? 'desktop:inset-x-auto desktop:top-1/2 desktop:bottom-auto desktop:left-1/2 desktop:max-h-[86dvh] desktop:w-[min(36rem,92vw)] desktop:-translate-x-1/2 desktop:-translate-y-1/2 desktop:rounded-lg'
+            ? `desktop:inset-x-auto desktop:top-1/2 desktop:bottom-auto desktop:left-1/2 desktop:-translate-x-1/2 desktop:-translate-y-1/2 desktop:rounded-lg ${
+                fixedSize
+                  ? 'desktop:h-[min(760px,88vh)] desktop:max-h-none desktop:w-[min(860px,92vw)] desktop:overflow-hidden'
+                  : 'desktop:max-h-[86dvh] desktop:w-[min(36rem,92vw)]'
+              }`
             : ''}`}
     >
       {#if phone}
