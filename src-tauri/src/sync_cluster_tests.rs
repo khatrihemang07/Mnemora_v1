@@ -1579,3 +1579,29 @@ fn three_devices_with_random_edits_end_identical() {
         "devices did not converge for seeds {failed:?}"
     );
 }
+
+#[test]
+fn records_written_under_another_device_id_reach_every_device_through_a_relay() {
+    let c = Cluster::new(3);
+    let t = create(&c[0], "Written under an old id");
+    // A's identity changed after this was written: the rows carry an id that is not A's.
+    c[0].with_db(|conn| {
+        conn.execute("UPDATE change_log SET origin_device = 'old-device-id'", [])
+            .unwrap();
+    });
+    c.sync(0, 1);
+    assert_eq!(seen(&c[1], &t["id"]), seen(&c[0], &t["id"]));
+    // C only ever talks to B.
+    c.sync(1, 2);
+    assert_eq!(seen(&c[2], &t["id"]), seen(&c[0], &t["id"]));
+    c[2].with_db(|conn| {
+        let held: i64 = conn
+            .query_row(
+                "SELECT seq FROM sync_seen WHERE entity = 'todo_task' AND device = 'old-device-id'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert!(held > 0);
+    });
+}

@@ -127,7 +127,7 @@ impl Session {
         self.blobs.here = self.registry.blobs(conn).is_some();
         Ok(Message::Hello {
             device: self.me.clone(),
-            vector: vector::all(conn, &self.registry, &self.me)?,
+            vector: vector::all(conn, &self.registry)?,
             blobs: self.blobs.here,
         })
     }
@@ -242,7 +242,7 @@ impl Session {
                         "this device is talking to itself".into(),
                     ));
                 }
-                self.out_total = pending(conn, &self.registry, &self.me, &vector)?;
+                self.out_total = pending(conn, &self.registry, &vector)?;
                 self.peer = Some((device, vector));
                 self.blobs.there = blobs;
                 Ok(vec![self.next_outbound(conn)?])
