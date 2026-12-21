@@ -52,6 +52,8 @@ export type StrokeInput =
       delta: number;
       /** Which directions have somewhere to go (default both): a stroke never commits towards a missing one. */
       allow?: { neg: boolean; pos: boolean };
+      /** Only the fingers' own travel counts: the momentum tail adds nothing and never commits (the Module switcher; tabs count it). */
+      skipMomentum?: boolean;
     }
   | {
       /** A native scroll phase message (`phase` and `momentum` as `scroll_phases.rs` names them). */
@@ -120,7 +122,7 @@ export function strokeReduce(s: StrokeState, input: StrokeInput): StrokeResult {
   next = { ...next, falling, peak, prev: mag };
 
   let commit: -1 | 0 | 1 = 0;
-  if (!next.committed) {
+  if (!next.committed && !(input.skipMomentum && momentum)) {
     const travel = next.travel + input.delta;
     next = { ...next, travel };
     const dir = travel > 0 ? 1 : -1;

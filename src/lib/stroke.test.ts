@@ -159,3 +159,53 @@ describe('stroke reducer: native phases (the Mac app)', () => {
     expect(out[2]?.fresh).toBe(true);
   });
 });
+
+describe('stroke reducer: leaving momentum out (the Module switcher)', () => {
+  const skip = (t: number, delta: number): StrokeInput => ({
+    kind: 'wheel',
+    t,
+    delta,
+    skipMomentum: true,
+  });
+
+  it('native: events after the momentum began add no travel and never commit', () => {
+    const { out, state } = run([
+      phase(0, 'began'),
+      skip(1, 5),
+      phase(30, 'ended'),
+      phase(31, 'none', 'began'),
+      skip(40, 5),
+      skip(56, 5),
+      skip(72, 5),
+    ]);
+    expect(out.every((r) => r.commit === 0)).toBe(true);
+    expect(state.travel).toBe(5);
+  });
+
+  it('heuristic: the shrinking tail of a short stroke does not reach 14 px', () => {
+    const inputs: StrokeInput[] = [skip(0, 4)];
+    let d = 3.9;
+    for (let i = 1; i <= 14; i++) {
+      d *= 0.8;
+      inputs.push(skip(i * 16, d));
+    }
+    const { out, state } = run(inputs);
+    expect(out.every((r) => r.commit === 0)).toBe(true);
+    expect(state.travel).toBeLessThan(STROKE_COMMIT_PX);
+  });
+
+  it('still commits on finger travel before any momentum', () => {
+    expect(run([skip(0, 8), skip(16, 8)]).out[1]?.commit).toBe(1);
+  });
+
+  it('without the option momentum still counts (tabs)', () => {
+    const { out } = run([
+      phase(0, 'began'),
+      wheel(1, 5),
+      phase(31, 'none', 'began'),
+      wheel(40, 5),
+      wheel(56, 5),
+    ]);
+    expect(out[4]?.commit).toBe(1);
+  });
+});

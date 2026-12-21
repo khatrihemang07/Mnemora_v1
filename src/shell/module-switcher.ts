@@ -52,6 +52,6 @@ export function switcherWheel(
   const sideways = Math.abs(e.deltaX) > Math.abs(e.deltaY);
   const d = sideways ? (e.natural === false ? -e.deltaX : e.deltaX) : e.deltaY;
   if (e.deltaMode === 1) return { stroke, move: d > 0 ? 1 : d < 0 ? -1 : 0 };
-  const r = strokeReduce(stroke, { kind: 'wheel', t: e.t, delta: d });
+  const r = strokeReduce(stroke, { kind: 'wheel', t: e.t, delta: d, skipMomentum: true });
   return { stroke: r.state, move: r.commit };
 }

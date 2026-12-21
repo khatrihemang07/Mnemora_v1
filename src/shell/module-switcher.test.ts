@@ -91,4 +91,23 @@ describe('switcherWheel', () => {
   it('under 14 px a stroke moves nothing', () => {
     expect(switcherWheel(initialStroke(), ev(0, 6)).move).toBe(0);
   });
+
+  it('momentum after the lift never moves the highlight', () => {
+    let stroke = initialStroke();
+    let moves = 0;
+    // A short push of 6 px, then a long shrinking tail that would add up to far more over time.
+    for (let i = 0; i < 3; i++) {
+      const r = switcherWheel(stroke, ev(i * 16, 2));
+      stroke = r.stroke;
+      moves += Math.abs(r.move);
+    }
+    let d = 2.7;
+    for (let i = 3; i < 30; i++) {
+      d *= 0.7;
+      const r = switcherWheel(stroke, ev(i * 16, d));
+      stroke = r.stroke;
+      moves += Math.abs(r.move);
+    }
+    expect(moves).toBe(0);
+  });
 });
