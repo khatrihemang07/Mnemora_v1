@@ -167,7 +167,12 @@ impl Device {
         dial_each: Duration,
         local_network: Arc<LocalNetwork>,
     ) -> Self {
-        Self::build_with(id, dial_each, local_network, None).await
+        Self::build_with(id, dial_each, local_network, None, |_| {}).await
+    }
+
+    /// A device whose pace is adjusted by `tune`.
+    async fn tuned(id: &'static str, tune: impl FnOnce(&mut Pace)) -> Self {
+        Self::build_with(id, Duration::from_secs(3), LocalNetwork::off(), None, tune).await
     }
 
     /// A device that moves files, and gives up a connection silent for `silence`.
@@ -177,6 +182,7 @@ impl Device {
             Duration::from_secs(3),
             LocalNetwork::off(),
             Some(silence),
+            |_| {},
         )
         .await
     }
@@ -186,6 +192,7 @@ impl Device {
         dial_each: Duration,
         local_network: Arc<LocalNetwork>,
         files: Option<Duration>,
+        tune: impl FnOnce(&mut Pace),
     ) -> Self {
         let mut conn = db::open_in_memory().unwrap();
         let dir = tempfile::tempdir().unwrap();
@@ -210,7 +217,7 @@ impl Device {
             local,
         };
         let listener = Listener::bind(config.clone(), LOCALHOST, 0).await.unwrap();
-        let pace = Pace {
+        let mut pace = Pace {
             dial_each,
             // No retries during the test.
             retry: Schedule {
@@ -220,6 +227,7 @@ impl Device {
             silence: files.unwrap_or(Pace::default().silence),
             ..Pace::default()
         };
+        tune(&mut pace);
         let live = Live::start(
             host,
             config.clone(),
@@ -655,6 +663,114 @@ async fn a_connection_that_goes_silent_in_the_file_exchange_is_let_go() {
 
     until("the silent connection to be let go", || {
         a.live.dialled_by_me("dev-b").is_none()
+    })
+    .await;
+    drop(end);
+}
+
+/// b finishes the records of the first session over `at_b` by hand, then stops answering with
+/// its end of the line left open: a phone force-stopped, a Wi-Fi that dropped. The returned end
+/// keeps the socket open for as long as it lives.
+async fn go_silent_after_first_session(
+    b: &Device,
+    at_b: crate::net::Established,
+) -> Endpoint<crate::net::NetTransport> {
+    let session = Session::new(
+        b.id.to_owned(),
+        b.live.host().registry(),
+        b.live.host().bus(),
+    );
+    let mut end = Endpoint::new(session, at_b.transport);
+    for _ in 0..300 {
+        b.live
+            .host()
+            .with_db(&mut |conn| {
+                end.poll(conn)?;
+                Ok(())
+            })
+            .unwrap();
+        if end.is_done() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert!(end.is_done(), "the records did not finish");
+    end
+}
+
+/// The Mac held a connection to a phone that then died without a word (no FIN). The phone
+/// restarts and dials again. Whoever dialled the held one, and whichever id is lower, the new
+/// connection must be taken: refusing it (the old tie rule, "the lower id's connection is kept")
+/// left both sides unable to sync until "Sync now" dialled the other way.
+#[tokio::test]
+async fn a_restarted_device_that_dials_again_replaces_the_dead_connection_held() {
+    let (mut a, mut b) = (
+        Device::tuned("dev-a", |p| p.race_window = Duration::from_millis(100)).await,
+        Device::new("dev-b").await,
+    );
+    a.pair_with(&b);
+    b.pair_with(&a);
+    // a (the lower id, whose connection the old rule kept against b's) dialled the held one.
+    let a_to_b = dial(&a.config, b.addr()).await.unwrap();
+    let Some(Incoming::Peer(at_b)) = b.listener.accept().await else {
+        panic!("b did not get a's connection");
+    };
+    a.live.adopt(a_to_b);
+    let silent_end = go_silent_after_first_session(&b, *at_b).await;
+    until("a to hold its own connection", || {
+        a.live.dialled_by_me("dev-b") == Some(true)
+    })
+    .await;
+    // Long enough that it is no longer a race.
+    tokio::time::sleep(Duration::from_millis(250)).await;
+
+    // b comes back and dials again.
+    let again = dial(&b.config, a.addr()).await.unwrap();
+    let Some(Incoming::Peer(at_a)) = a.listener.accept().await else {
+        panic!("a did not get b's second connection");
+    };
+    a.live.accept(*at_a);
+    until("a to hold b's new connection", || {
+        a.live.dialled_by_me("dev-b") == Some(false)
+    })
+    .await;
+    drop((silent_end, again));
+}
+
+/// The control: two connections made together are still a race, and the lower id's is kept.
+#[tokio::test]
+async fn a_simultaneous_dial_is_still_a_race_with_the_default_window() {
+    both_dial(true).await;
+}
+
+/// A held connection whose other end went away while it was idle must not stay "reachable" for
+/// ever: the heartbeat starts a session, nothing answers, and the connection is given up (which
+/// is what the Devices tab reads, so it stops saying "Up to date").
+#[tokio::test]
+async fn an_idle_connection_whose_other_end_vanished_is_noticed_and_shown_as_away() {
+    let (a, mut b) = (
+        Device::tuned("dev-a", |p| {
+            p.heartbeat = Duration::from_millis(100);
+            p.silence = Duration::from_millis(300);
+        })
+        .await,
+        Device::new("dev-b").await,
+    );
+    a.pair_with(&b);
+    b.pair_with(&a);
+    let a_to_b = dial(&a.config, b.addr()).await.unwrap();
+    let Some(Incoming::Peer(at_b)) = b.listener.accept().await else {
+        panic!("b did not get a's connection");
+    };
+    a.live.adopt(a_to_b);
+    let end = go_silent_after_first_session(&b, *at_b).await;
+    until("a to show b reachable", || {
+        a.live.snapshot().get("dev-b").is_some_and(|l| l.reachable)
+    })
+    .await;
+
+    until("a to notice b is gone", || {
+        a.live.snapshot().get("dev-b").is_some_and(|l| !l.reachable)
     })
     .await;
     drop(end);

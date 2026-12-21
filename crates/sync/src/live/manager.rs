@@ -303,6 +303,8 @@ enum Doing {
 struct Held {
     id: u64,
     by_me: bool,
+    /// When it was adopted: a young one may be half of a simultaneous-dial race, an old one is not.
+    since: Instant,
     tx: UnboundedSender<ConnCmd>,
 }
 
@@ -332,6 +334,42 @@ struct Supervisor {
     push_at: Option<Instant>,
     done_tx: UnboundedSender<RoundDone>,
     next_id: u64,
+}
+
+/// Decides between the connection held with `id` and a new one, and logs what it decided.
+/// Returns whether the new one is taken; when it is, the held one is told to close.
+fn settle_tie(me: &str, id: &str, held: &Held, by_me: bool, race_window: Duration) -> bool {
+    let age = held.since.elapsed();
+    if !replaces(me, id, held.by_me, by_me, age, race_window) {
+        tracing::info!(
+            target: "sync",
+            peer = short(id),
+            held_by_me = held.by_me,
+            new_by_me = by_me,
+            held_age_ms = millis(age),
+            "refused a connection: it raced the one held, and the one dialled by the lower id wins"
+        );
+        return false;
+    }
+    tracing::info!(
+        target: "sync",
+        peer = short(id),
+        held_by_me = held.by_me,
+        new_by_me = by_me,
+        held_age_ms = millis(age),
+        "replaced the held connection with a new one"
+    );
+    let _ = held.tx.send(ConnCmd::Close);
+    true
+}
+
+/// The first characters of a device id: enough to tell devices apart in the log, no more.
+fn short(id: &str) -> &str {
+    id.char_indices().nth(8).map_or(id, |(at, _)| &id[..at])
+}
+
+fn millis(d: Duration) -> u64 {
+    u64::try_from(d.as_millis()).unwrap_or(u64::MAX)
 }
 
 /// How much longer the wall clock must have run than the monotonic one, between two wakes of the loop, to
@@ -829,12 +867,10 @@ impl Supervisor {
             tracing::debug!(target: "sync", "Sync automatically is off, an incoming connection was closed");
             return;
         }
-        if let Some(held) = &peer.conn {
-            if !replaces(&me, &id, held.by_me, by_me) {
-                tracing::debug!(target: "sync", "keeping the connection dialled by the lower id");
-                return;
-            }
-            let _ = held.tx.send(ConnCmd::Close);
+        if let Some(held) = &peer.conn
+            && !settle_tie(&me, &id, held, by_me, self.pace.race_window)
+        {
+            return;
         }
         self.next_id += 1;
         let conn_id = self.next_id;
@@ -842,6 +878,7 @@ impl Supervisor {
         peer.conn = Some(Held {
             id: conn_id,
             by_me,
+            since: Instant::now(),
             tx,
         });
         peer.retry_at = None;
@@ -895,6 +932,7 @@ impl Supervisor {
             backed_up: false,
             blobs: None,
             silence: self.pace.silence,
+            heartbeat: self.pace.heartbeat,
         };
         let peer_id = id.clone();
         let handle = self.set.spawn(async move {
