@@ -73,12 +73,12 @@ describe('releaseVelocity', () => {
 describe('pagerRelease', () => {
   const rel = (dx: number, v: number, hasPrev = true, hasNext = true) =>
     pagerRelease({ dx, velocity: v, width: W, hasPrev, hasNext });
-  it('commits past a third of the width: left is next, right is previous', () => {
-    expect(rel(-121, 0)).toBe(1);
-    expect(rel(121, 0)).toBe(-1);
+  it('commits past a fifth of the width: left is next, right is previous', () => {
+    expect(rel(-73, 0)).toBe(1);
+    expect(rel(73, 0)).toBe(-1);
   });
-  it('springs back short of a third', () => {
-    expect(rel(-119, 0)).toBe(0);
+  it('springs back short of a fifth', () => {
+    expect(rel(-71, 0)).toBe(0);
   });
   it('commits on a flick of more than 30px', () => {
     expect(rel(-(PAGER_FLICK_MIN_PX + 1), -0.5)).toBe(1);
@@ -89,7 +89,7 @@ describe('pagerRelease', () => {
     expect(rel(-60, -0.1)).toBe(0);
   });
   it('springs back on a flick against the drag', () => {
-    expect(rel(-100, 0.6)).toBe(0);
+    expect(rel(-60, 0.6)).toBe(0);
   });
   it('stays at the ends', () => {
     expect(rel(200, 0, false, true)).toBe(0);

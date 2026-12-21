@@ -3,7 +3,7 @@ export const AXIS_LOCK_PX = 8;
 /** A drag that starts this close to either screen edge is left to the system (Android's back gesture). */
 export const PAGER_EDGE_PX = 24;
 /** A Module drag commits once it has passed this fraction of the width... */
-export const PAGER_COMMIT_FRACTION = 1 / 3;
+export const PAGER_COMMIT_FRACTION = 0.2;
 /** ...or on a flick that travelled at least this far... */
 export const PAGER_FLICK_MIN_PX = 30;
 /** ...at at least this speed. */
@@ -66,7 +66,7 @@ export function releaseVelocity(samples: readonly PagerSample[]): number {
 
 /**
  * What a released Module drag does: 1 goes to the next Module (dragged left), -1 to the previous
- * (dragged right), 0 springs back. It commits past a third of the width, or on a flick of at least
+ * (dragged right), 0 springs back. It commits past a fifth of the width, or on a flick of at least
  * 30px in the drag's own direction. Never towards a missing neighbour.
  */
 export function pagerRelease(a: {
