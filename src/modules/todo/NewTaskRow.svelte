@@ -4,12 +4,15 @@
   (what was typed is dropped). With a `listId` the Task is added to that List instead of the Inbox;
   with a `date` it is due that day (Today and each Upcoming day add this way). `label` renames the
   row. On desktop the row is muted with a filled accent circle behind the + on hover, and the box
-  is the bordered composer (CaptureBox `composer`); the phone keeps its own look. The box reads dates, Lists, Priorities and Repeats out of what is typed (see CaptureBox). Q
+  is the bordered composer (CaptureBox `composer`); the phone keeps its own look. With a `parentId` it
+  adds Sub-tasks (the Task modal's "+ Add sub-task"): `listId` is the parent's List, shown on a locked chip,
+  and `onadded` hears each Task added (the box stays open for the next). The box reads dates, Lists, Priorities and Repeats out of what is typed (see CaptureBox). Q
   and the top bar's "New task" open the first of these rows on the page.
 -->
 <script lang="ts">
   import { tick } from 'svelte';
   import Plus from '~icons/lucide/plus';
+  import type { Task } from '../../lib/ipc/bindings';
   import { viewport } from '../../lib/viewport.svelte';
   import CaptureBox from './CaptureBox.svelte';
   import { addRowLabel } from './row-meta';
@@ -19,8 +22,12 @@
     /** `YYYY-MM-DD`: the day a Task added here is due. */
     date?: string | null;
     label?: string;
+    /** Adds Sub-tasks of this Task (desktop): the List chip is locked to `listId`. */
+    parentId?: string | null;
+    /** A Task was added (the box stays open); `where` names its List, or the Inbox. */
+    onadded?: (task: Task, where: string) => void;
   }
-  let { listId = null, date = null, label = 'New task' }: Props = $props();
+  let { listId = null, date = null, label = 'New task', parentId = null, onadded }: Props = $props();
 
   let open = $state(false);
   const phone = $derived(viewport.isPhone);
@@ -53,6 +60,9 @@
       placeholder={phone ? 'New task' : 'Task name'}
       {listId}
       {date}
+      {parentId}
+      listLocked={parentId !== null}
+      {onadded}
       onclose={(reason) => close(reason === 'escape')}
     />
   </div>

@@ -2,8 +2,11 @@
   TaskSheetBody: one Task, open for reading and editing. On a desktop it fills TaskModal (header, main
   column, side panel with List · Date · Priority, ⋯ menu and History; see TaskModal): the main column
   has the diamond and the title (a CaptureBox quick edit: words are read as you type; Enter or leaving
-  saves), the notes in the live Markdown editor (in the app Font), Sub-tasks and Comments (the phone
-  has its own layout, below). Everything autosaves: title and notes 600 ms after the last keystroke, as one
+  saves; a Sub-task has the bordered parent pill above it, "◇ Parent │ ⤷ n ›", which goes back to the parent),
+  the notes (a quiet "Notes" line, or the rendered text; clicking opens the live Markdown editor in the app
+  Font, blur or Esc leaves it), Sub-tasks and Comments (the phone has its own layout, below). Inside a
+  Sub-task ↑ ↓ and ⌘↑ ⌘↓ step between its siblings; ⌘⌫ deletes the Task (with Undo) unless a field or
+  the notes editor has the focus. Everything autosaves: title and notes 600 ms after the last keystroke, as one
   editing session per opening, and when the sheet closes. ⌘↑ / ⌘↓ switch to the previous or next Task
   of the list behind it, ⌘↵ and Esc close (so does Enter in the notes on desktop; Shift+Enter is a new line). A failed save keeps the text and says so.
   The title is the exception to autosave: clicking it opens a CaptureBox that saves with Save or Enter, and
@@ -26,6 +29,8 @@
   import Calendar from '~icons/lucide/calendar';
   import AlignLeft from '~icons/lucide/align-left';
   import ChevronRight from '~icons/lucide/chevron-right';
+  import CornerDownRight from '~icons/lucide/corner-down-right';
+  import Diamond from '~icons/lucide/diamond';
   import Ellipsis from '~icons/lucide/ellipsis';
   import Flag from '~icons/lucide/flag';
   import Inbox from '~icons/lucide/inbox';
@@ -49,6 +54,7 @@
   import MarkdownInline from '../../lib/ui/MarkdownInline.svelte';
   import { useSpellcheck } from '../../lib/settings/spellcheck';
   import MarkdownEditor from '../../lib/ui/MarkdownEditor.svelte';
+  import MarkdownView from '../../lib/ui/MarkdownView.svelte';
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import TaskCheckbox from '../../lib/ui/TaskCheckbox.svelte';
   import { notify, notifyError } from '../../lib/ui/toast';
@@ -69,6 +75,7 @@
   import ListGlyph from './ListGlyph.svelte';
   import ListPicker from './ListPicker.svelte';
   import { todoNav } from './nav.svelte';
+  import { childrenQuery } from './queries';
   import { listView, smartView } from './views';
   import { nextDue } from '../../lib/ui/when-repeat';
   import PriorityMenu from './PriorityMenu.svelte';
@@ -98,7 +105,9 @@
   import { inSheetScope } from './task-keys.svelte';
   import { remoteDeletes } from './remote-delete';
   import { taskSheet } from './task-sheet.svelte';
-  import { panelRows, stepTargets, titleScrolledOut } from './task-modal';
+  import { visibleSubtasks } from './subtask-block';
+  import { subtaskPrefs } from './subtask-prefs.svelte';
+  import { deleteShortcutApplies, panelRows, stepOrder, stepTargets, titleScrolledOut } from './task-modal';
   import TaskModal from './TaskModal.svelte';
   import TaskModalMenu from './TaskModalMenu.svelte';
   import TaskModalPanel from './TaskModalPanel.svelte';
@@ -197,6 +206,20 @@
     }
   }
   let titleDisplay = $state<HTMLElement | null>(null);
+  /** The desktop's notes editor is open (it shows as rendered text, or a quiet "Notes" line, otherwise). */
+  let notesEditing = $state(false);
+  async function startNotes() {
+    void hold.take('notes');
+    notesEditing = true;
+    await tick();
+    editor?.focus();
+  }
+  /** Leaving the notes (blur or Esc): what was typed saves as it always has, and the editor gives way to the text. */
+  function endNotes() {
+    if (!notesEditing) return;
+    notesEditing = false;
+    void letGo('notes');
+  }
   /** The last pointer press was on the sheet's scrim (set while editing, read when the edit ends). */
   let scrimClose = false;
   function noteScrimPress(e: PointerEvent) {
@@ -269,6 +292,11 @@
       historyOpen = false;
       return true;
     }
+    // The notes editor takes the next Esc: it closes back to the text, the modal stays.
+    if (notesEditing && !viewport.isPhone) {
+      endNotes();
+      return true;
+    }
     if (!editView) return false;
     void leaveEdit();
     return true;
@@ -284,6 +312,11 @@
       ? { id: stored.parent_id, title: plainTitle(stored.parent_title) }
       : null,
   );
+  /** The parent's Sub-tasks: the siblings ↑ ↓ step between, and the "⤷ n" count on the parent pill. */
+  const siblingsQuery = createQuery(() => ({
+    ...childrenQuery(stored?.parent_id ?? ''),
+    enabled: !!stored?.parent_id,
+  }));
   async function openParent() {
     if (!parentCrumb || !(await requestLeave())) return;
     taskSheet.open(parentCrumb.id);
@@ -562,11 +595,19 @@
   let order = $state.raw<string[]>([]);
   const domOrder = () => taskFocus.ids();
   /** The Tasks the ↑ ↓ buttons and ⌘↑ ⌘↓ lead to (none past the ends). */
-  const steps = $derived(stepTargets(order, id));
+  /** Inside a Sub-task ↑ ↓ walk its siblings (its parent's Sub-tasks, minus completed ones while they are hidden), not the list behind. */
+  const siblings = $derived.by(() => {
+    const rows = siblingsQuery.data;
+    if (!rows || !stored?.parent_id) return null;
+    return visibleSubtasks(rows, subtaskPrefs.hidden(stored.parent_id), id).map((t) => t.id);
+  });
+  const steps = $derived(stepTargets(stepOrder(order, siblings, parentCrumb !== null), id));
 
   function step(delta: number) {
-    if (!order.includes(id)) order = domOrder();
-    const next = stepTargets(order, id)[delta < 0 ? 'prev' : 'next'];
+    if (parentCrumb === null && !order.includes(id)) order = domOrder();
+    const next = stepTargets(stepOrder(order, siblings, parentCrumb !== null), id)[
+      delta < 0 ? 'prev' : 'next'
+    ];
     if (next) taskSheet.switchTo(next);
   }
 
@@ -577,6 +618,13 @@
   /** The sheet owns ⌘↑ ⌘↓ ⌘↵ even from inside its editor, so it listens before the editor does. */
   function onkeydown(e: KeyboardEvent) {
     if (!inSheetScope(e.target)) return;
+    // ⌘⌫ deletes the Task (with Undo), as the ⋯ menu does, unless a field or the notes editor has the focus.
+    if (!viewport.isPhone && stored && deleteShortcutApplies(e, e.target instanceof Element ? e.target : null)) {
+      e.preventDefault();
+      e.stopPropagation();
+      void remove();
+      return;
+    }
     // The title box keeps its own ⌘↵ (it saves first); closing or switching now would drop the title.
     if (e.target instanceof Element && e.target.closest('[data-capture-box]')) return;
     const { action } = reduceKey(
@@ -656,35 +704,68 @@
   {/if}
 {/snippet}
 
-<!-- The desktop's Notes editor (autosaves on a pause). -->
+<!--
+  The desktop's Notes (autosave on a pause). With nothing written: one quiet "Notes" line. Clicking it, or
+  filled notes, mounts the Markdown editor in place (it grows with its text; no empty box); leaving it (blur or Esc)
+  shows the notes as rendered text again, and clicking that edits. The files strip and the paperclip stay with it.
+-->
 {#snippet notesBlock()}
-  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -- a bigger target for the editor; it has its own keyboard handling -->
-  <div
-    class="cursor-text [--md-cb-hue:var(--hue-todo)]"
-    onclick={(e) => e.target === e.currentTarget && editor?.focus()}
-  >
-    <NotesFiles taskId={id}>
-      <MarkdownEditor
-        bind:this={editor}
-        spellcheck={spellcheck.on}
-        value={notes}
-        onchange={(text) => {
-          hold.take('notes');
-          notes = text;
-          editing?.setNotes(text);
-        }}
-        onfocuschange={(focused) => {
-          if (!focused) void letGo('notes');
-        }}
-        onfinish={() => void closeSheet()}
-        label="Notes"
-        placeholder="Notes (Markdown). - [ ] adds a checklist item"
-        bare
-        checklist
-        class="min-h-20 text-[0.95rem] leading-[1.6]"
-      />
-    </NotesFiles>
-  </div>
+  {@const hasFiles = (noteFiles.data?.length ?? 0) > 0}
+  {#snippet line()}
+    <button
+      type="button"
+      onclick={() => void startNotes()}
+      class="-ml-1 flex min-h-8 w-fit cursor-text items-center gap-2 rounded-sm px-1 text-sm text-muted transition-colors duration-(--dur) ease-out hover:text-ink"
+    >
+      <AlignLeft class="size-4" />Notes
+    </button>
+  {/snippet}
+  {#if !notesEditing && notes.trim() === '' && !hasFiles}
+    {@render line()}
+  {:else}
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -- a bigger target for the editor; it has its own keyboard handling -->
+    <div
+      class="cursor-text [--md-cb-hue:var(--hue-todo)]"
+      onclick={(e) => e.target === e.currentTarget && (notesEditing ? editor?.focus() : void startNotes())}
+    >
+      <NotesFiles taskId={id}>
+        {#if notesEditing}
+          <MarkdownEditor
+            bind:this={editor}
+            spellcheck={spellcheck.on}
+            value={notes}
+            onchange={(text) => {
+              hold.take('notes');
+              notes = text;
+              editing?.setNotes(text);
+            }}
+            onfocuschange={(focused) => {
+              if (!focused) endNotes();
+            }}
+            onescape={() => {
+              /* Esc reaches the sheet next, whose `escapeEdit` leaves the notes (so the modal stays). */
+            }}
+            onfinish={() => void closeSheet()}
+            label="Notes"
+            placeholder="Notes (Markdown). - [ ] adds a checklist item"
+            bare
+            checklist
+            class="text-[0.95rem] leading-[1.6]"
+          />
+        {:else if notes.trim() !== ''}
+          <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -- the line below it is the keyboard way in -->
+          <div
+            class="selectable text-[0.95rem] leading-[1.6] [overflow-wrap:anywhere]"
+            onclick={(e) => !(e.target as Element).closest('a, [role="checkbox"], input, label, button') && void startNotes()}
+          >
+            <MarkdownView source={notes} ontoggle={(lineNo) => tickNote(lineNo)} />
+          </div>
+        {:else}
+          {@render line()}
+        {/if}
+      </NotesFiles>
+    </div>
+  {/if}
 {/snippet}
 
 <!--
@@ -935,25 +1016,24 @@
     {/snippet}
     <div bind:this={sheetRoot} class="flex flex-col gap-3">
       {#if parentCrumb}
-        <nav aria-label="Breadcrumb" class="-mb-1.5 flex min-w-0 items-center gap-0.5 text-xs text-muted">
-          <button
-            type="button"
-            onclick={() => void openList()}
-            class="max-w-40 cursor-pointer truncate rounded-sm px-1 hover:text-ink"
-          >
-            {list?.name ?? 'Inbox'}
-          </button>
-          <ChevronRight class="size-3 shrink-0" />
-          <button
-            type="button"
-            aria-label="Parent task: {parentCrumb.title}. Open it"
-            onclick={() => void openParent()}
-            class="min-w-0 cursor-pointer truncate rounded-sm px-1 hover:text-ink"
-          >
-            {parentCrumb.title}
-          </button>
-          <ChevronRight class="size-3 shrink-0" />
-        </nav>
+        <!-- D31: the direct parent only, as a bordered pill; it goes back to the parent. -->
+        <button
+          type="button"
+          aria-label="Parent task: {parentCrumb.title}. Open it"
+          onclick={() => void openParent()}
+          class="-mb-1 flex min-h-7 w-fit max-w-full cursor-pointer items-center gap-1.5 rounded-full border border-line-strong px-2.5 text-xs text-muted
+            transition-colors duration-(--dur) ease-out hover:bg-hover hover:text-ink"
+        >
+          <Diamond class="size-3 shrink-0" />
+          <span class="min-w-0 truncate font-content">{parentCrumb.title}</span>
+          {#if siblingsQuery.data}
+            <span aria-hidden="true" class="h-3.5 w-px shrink-0 bg-line-strong"></span>
+            <span class="inline-flex shrink-0 items-center gap-0.5 tabular-nums">
+              <CornerDownRight class="size-3" />{siblingsQuery.data.length}
+            </span>
+          {/if}
+          <ChevronRight class="size-3.5 shrink-0" />
+        </button>
       {/if}
       <div class="flex items-start gap-2.5">
         <TaskCheckbox

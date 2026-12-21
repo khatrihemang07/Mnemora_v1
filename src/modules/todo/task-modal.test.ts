@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { panelRows, stepTargets, taskMenuGroups, titleScrolledOut } from './task-modal';
+import {
+  deleteShortcutApplies,
+  panelRows,
+  stepOrder,
+  stepTargets,
+  taskMenuGroups,
+  titleScrolledOut,
+} from './task-modal';
 
 const base = { isOpen: true, repeating: false, skipTo: null, subtask: false };
 const ids = (groups: ReturnType<typeof taskMenuGroups>) =>
@@ -139,5 +146,45 @@ describe('panelRows', () => {
   it('locks the List of a Sub-task', () => {
     expect(rows({}).list).toEqual({ name: 'Inbox', locked: false });
     expect(rows({ parent_id: 'p' }, 'Home').list).toEqual({ name: 'Home', locked: true });
+  });
+});
+
+describe('stepOrder', () => {
+  const list = ['a', 'b', 'c'];
+  it('steps through the list behind the modal for a Task', () => {
+    expect(stepOrder(list, ['x', 'y'], false)).toEqual(list);
+  });
+
+  it('steps between siblings inside a Sub-task', () => {
+    const order = stepOrder(list, ['x', 'y', 'z'], true);
+    expect(stepTargets(order, 'y')).toEqual({ prev: 'x', next: 'z' });
+    expect(stepTargets(order, 'x')).toEqual({ prev: null, next: 'y' });
+  });
+
+  it('has nowhere to step until the siblings have loaded', () => {
+    expect(stepTargets(stepOrder(list, null, true), 'a')).toEqual({ prev: null, next: null });
+  });
+});
+
+describe('deleteShortcutApplies', () => {
+  const chord = { key: 'Backspace', metaKey: true, ctrlKey: false, altKey: false, shiftKey: false };
+  const field = { closest: (sel: string) => (sel.includes('textarea') ? {} : null) };
+  const plain = { closest: () => null };
+
+  it('applies to ⌘⌫ when focus is not in a text field', () => {
+    expect(deleteShortcutApplies(chord, plain)).toBe(true);
+    expect(deleteShortcutApplies(chord, null)).toBe(true);
+  });
+
+  it('leaves ⌘⌫ to a text field or editor', () => {
+    expect(deleteShortcutApplies(chord, field)).toBe(false);
+  });
+
+  it('needs ⌘ and nothing else', () => {
+    expect(deleteShortcutApplies({ ...chord, metaKey: false }, plain)).toBe(false);
+    expect(deleteShortcutApplies({ ...chord, shiftKey: true }, plain)).toBe(false);
+    expect(deleteShortcutApplies({ ...chord, altKey: true }, plain)).toBe(false);
+    expect(deleteShortcutApplies({ ...chord, key: 'Delete' }, plain)).toBe(true);
+    expect(deleteShortcutApplies({ ...chord, key: 'a' }, plain)).toBe(false);
   });
 });

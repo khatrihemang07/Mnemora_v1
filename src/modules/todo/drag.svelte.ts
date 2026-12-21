@@ -114,6 +114,8 @@ class DragController {
   #pending: Item | null = null;
   #drop: Drop | null = null;
   #scroller: HTMLElement | null = null;
+  /** The Dialog the press was inside (the Task modal's Sub-tasks): only things inside it take the drop. */
+  #dialog: Element | null = null;
   #frame = 0;
 
   get active(): boolean {
@@ -164,6 +166,7 @@ class DragController {
     this.x = e.clientX;
     this.y = e.clientY;
     this.#scroller = e.target instanceof Element ? scrollerOf(e.target) : null;
+    this.#dialog = e.target instanceof Element ? e.target.closest('[role="dialog"]') : null;
     window.addEventListener('pointermove', this.#move);
     window.addEventListener('pointerup', this.#up);
     window.addEventListener('pointercancel', this.#cancel);
@@ -233,7 +236,11 @@ class DragController {
 
   #resolve(): void {
     if (!this.item) return;
-    const hits = document.elementsFromPoint(this.x, this.y);
+    // A drag that began in a Dialog cannot land on the page behind its scrim.
+    const dialog = this.#dialog;
+    const hits = document
+      .elementsFromPoint(this.x, this.y)
+      .filter((el) => !dialog || dialog.contains(el));
     this.nav = null;
     // Only a held Task rests on things (a List being reordered does not open the menu again).
     this.hover =
@@ -262,7 +269,7 @@ class DragController {
 
   #resolveTask(task: Task): void {
     const groups = [...document.querySelectorAll<HTMLElement>('[data-task-group]')].filter(
-      (g) => g.dataset.drag !== 'off',
+      (g) => g.dataset.drag !== 'off' && (!this.#dialog || this.#dialog.contains(g)),
     );
     let best: { el: HTMLElement; gap: number } | null = null;
     for (const el of groups) {
@@ -403,6 +410,7 @@ class DragController {
     this.#drop = null;
     this.#pending = null;
     this.#origin = null;
+    this.#dialog = null;
   }
 
   /**

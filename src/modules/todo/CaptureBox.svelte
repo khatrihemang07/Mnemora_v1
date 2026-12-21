@@ -28,6 +28,7 @@
   round Add button; `isPickerOpen()` tells the host the Date sheet or the draft question is up.
   On a phone the List, Priority and + choices are PhoneMenus above the card (the keyboard stays up, the
   tapped chip stays lit); Date is the full Date sheet.
+  `listLocked` (the desktop Sub-task composer, with `composer` and `parentId`): the List chip shows `listId`, the parent's, and cannot be used (tooltip "Sub-tasks stay in their parent's List"); #List is left as text.
   At the end of the chip row, × does what Esc does and the round button (↑ add, ✓ save) does what
   Enter does. It is dimmed, not disabled, while the title is empty, so a tap never blurs the title.
 -->
@@ -54,6 +55,7 @@
   import Menu, { type MenuItem } from '../../lib/ui/Menu.svelte';
   import PhoneMenu from '../../lib/ui/PhoneMenu.svelte';
   import PhoneMenuRow from '../../lib/ui/PhoneMenuRow.svelte';
+  import Tooltip from '../../lib/ui/Tooltip.svelte';
   import type { WhenValue } from '../../lib/ui/WhenPicker.svelte';
   import AutoTextarea from '../../lib/ui/AutoTextarea.svelte';
   import UnsavedDialog from '../../lib/ui/UnsavedDialog.svelte';
@@ -157,6 +159,11 @@
     docked?: boolean;
     /** The desktop end-of-group composer: a bordered box without the checkbox, Notes chip or dashed rule (D25). */
     composer?: boolean;
+    /**
+     * The desktop Sub-task composer: the List chip shows `listId` (the parent's) and cannot be used
+     * ("Sub-tasks stay in their parent's List"), and #List is not read from the text.
+     */
+    listLocked?: boolean;
   }
   let {
     mode = 'add',
@@ -181,6 +188,7 @@
     focusOnMount = true,
     docked = false,
     composer = false,
+    listLocked = false,
   }: Props = $props();
 
   const spellcheck = useSpellcheck();
@@ -280,7 +288,10 @@
         const all = [...p.spans, ...p.alternatives, ...p.ignored];
         parsed = p;
         parsedFor = typed;
-        words = pruneWords(decided, all);
+        const kept = pruneWords(decided, all);
+        // A Sub-task keeps its parent's List: a typed #List stays plain text.
+        const next = listLocked ? ignoreKinds(kept, p, ['list']) : kept;
+        words = next.ignored.length === kept.ignored.length ? kept : next;
       })
       .catch(() => {
         if (mine === sequence) parsed = null;
@@ -304,7 +315,7 @@
   // --- #List suggestions -------------------------------------------------------------------------
   const hash = $derived(hashQuery(text, caret));
   const suggestions = $derived<Suggestion[]>(
-    hash && todoPrefs.parseDates && dismissedAt !== hash.start ? listSuggestions(hash.query, lists) : [],
+    hash && todoPrefs.parseDates && !listLocked && dismissedAt !== hash.start ? listSuggestions(hash.query, lists) : [],
   );
   $effect(() => {
     void hash?.query;
@@ -842,7 +853,28 @@
 
     {#snippet propertyChips(c: string)}
       <!-- A Sub-task always lives in its parent's List: nothing to choose. -->
-      {#if !parentId}
+      {#if listLocked}
+        <Tooltip label="Sub-tasks stay in their parent’s List">
+          {#snippet trigger({ props })}
+            <Chip
+              {...props}
+              class="{c} cursor-default! hover:border-line-strong!"
+              chevron={false}
+              aria-disabled="true"
+              aria-label="List: {chosenList?.name ?? 'Inbox'}. Sub-tasks stay in their parent’s List"
+              onpointerdown={keepFocus}
+            >
+              {#if chosenList}
+                <ListGlyph emoji={chosenList.emoji} class="[&_span]:text-sm [&_svg]:size-3.5" />
+                <span class="max-w-40 truncate">{chosenList.name}</span>
+              {:else}
+                <Inbox class="size-3.5" />
+                Inbox
+              {/if}
+            </Chip>
+          {/snippet}
+        </Tooltip>
+      {:else if !parentId}
       <Chip
         class={c}
         square={docked}

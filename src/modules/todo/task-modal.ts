@@ -107,6 +107,39 @@ export function stepTargets(
   return { prev: order[at - 1] ?? null, next: order[at + 1] ?? null };
 }
 
+/**
+ * What the ↑ ↓ buttons and ⌘↑ ⌘↓ walk: the list behind the modal for a Task, the Task's siblings (the
+ * parent's Sub-tasks, in order) inside a Sub-task. Siblings not loaded yet leave nowhere to step.
+ */
+export const stepOrder = (
+  listOrder: string[],
+  siblings: string[] | null,
+  subtask: boolean,
+): string[] => (subtask ? (siblings ?? []) : listOrder);
+
+/** The parts of a key event the delete chord reads. */
+export interface DeleteKeyEvent {
+  key: string;
+  metaKey: boolean;
+  ctrlKey: boolean;
+  altKey: boolean;
+  shiftKey: boolean;
+}
+
+/** Elements ⌘⌫ belongs to (delete a word or line): fields, the Markdown editor and the Capture box. */
+const TEXT_AREAS =
+  'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"], .cm-editor, [data-capture-box]';
+
+/** ⌘⌫ (or ⌘Delete) deletes the Task, except where focus is in a text field or editor, which keep their own. */
+export function deleteShortcutApplies(
+  e: DeleteKeyEvent,
+  target: { closest: (selector: string) => unknown } | null,
+): boolean {
+  if (!e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return false;
+  if (e.key !== 'Backspace' && e.key !== 'Delete') return false;
+  return !(typeof target?.closest === 'function' && target.closest(TEXT_AREAS) !== null);
+}
+
 /** The title's marker has scrolled off the top of its scroller: the header shows the title instead of the List. */
 export const titleScrolledOut = (
   entry: { isIntersecting: boolean; bottom: number },

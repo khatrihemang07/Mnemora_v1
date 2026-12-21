@@ -7,7 +7,7 @@
   smart day (Today, or Tomorrow when it is due today), ✎ Quick edit, 📅 When… and 💬 Comment, in that order. The meta
   line reads date · ⤷ n/m Sub-tasks · 💬 count, then our extras (time, Repeat, checklist; see row-meta.ts) on desktop.
   In Today and Upcoming on desktop (`dateView`) a Sub-task is a plain row, with no "↳ Parent" line; a parent's count is a ⌄ toggle that lists
-  all its Sub-tasks under it (any date, `InlineSubtasks`; view-local, the stored fold is untouched) and a Sub-task with children of its own shows "⤷ n/m ›", which opens it. A done Sub-task under an open parent stays in the tree, greyed and struck through, with its filled tick. The menu (⋯, right-click,
+  all its Sub-tasks under it (any date, `InlineSubtasks`; view-local, the stored fold is untouched) and a Sub-task with children of its own shows "⤷ n/m ›", which opens it. A done Sub-task under an open parent stays in the tree, greyed and struck through, with its filled tick (`nested`: the Task modal's rows, whose `depth` is 0). The menu (⋯, right-click,
   long-press on a phone) holds Open, Quick edit (E: the row becomes the capture box), When…, Priority…, Move to list…,
   Won't do (Skip to ‹date› on a repeating Task: it moves on and records no occurrence) and Delete. The
   keys (E, D, T, M, 1 to 4, Space, ⇧Space, ↵, ⌫) act on the focused row only, never on one the
@@ -97,6 +97,8 @@
     dateView?: boolean;
     /** This row is shown inline under its parent in a date view. */
     inline?: boolean;
+    /** The row is a Sub-task listed under its parent whatever its `depth` (the Task modal): a done one is greyed. */
+    nested?: boolean;
     list?: TodoList | null;
     /** Desktop Today and Upcoming: a Task with no List shows "Inbox" where the others show theirs. */
     listed?: boolean;
@@ -114,6 +116,7 @@
     hideDate = false,
     dateView = false,
     inline = false,
+    nested = false,
     list = null,
     listed = false,
     draggable = false,
@@ -150,7 +153,7 @@
   const quickEditOpen = $derived(quickEditing.id === task.id && task.state === 'open');
   const wont = $derived(task.state === 'wont');
   /** A done Sub-task kept under its parent: greyed on desktop. */
-  const greyed = $derived(task.state === 'done' && task.depth > 0);
+  const greyed = $derived(task.state === 'done' && (task.depth > 0 || nested));
   /** What the "⤷ 1/3" count does here: fold the stored way, toggle Sub-tasks inline, or open the Sub-task. */
   const countAction = $derived(
     childrenAction(task, { dateView, phone: viewport.isPhone, inline }),
