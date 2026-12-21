@@ -33,6 +33,7 @@ pub mod pair;
 mod pause;
 mod peer_state;
 mod peers;
+mod rebuild;
 mod registry;
 mod rename;
 mod resolutions;
@@ -94,6 +95,7 @@ pub use peers::{
     PeerRow, PeerState, forget_all, group, list as list_peers, members, name_of as peer_name,
     paired_count, pinned, store_paired,
 };
+pub use rebuild::repair_apply_order;
 pub use registry::{Modules, Registry};
 pub use rename::{
     adopt_local_addresses, check_own_name, record_own as record_own_name, rename_peer,

@@ -251,5 +251,12 @@ pub fn all() -> Migrations<'static> {
         M::up("ALTER TABLE sync_text_replay ADD COLUMN seqs INTEGER NOT NULL DEFAULT -1;"),
         // Activity (#116) reads the decisions about one item: by the record they are about.
         M::up("CREATE INDEX sync_resolutions_target ON sync_resolutions(target_id);"),
+        // One-time repairs of local data that have run (`rebuild::repair_apply_order`); local.
+        M::up(
+            "CREATE TABLE sync_repairs(
+             name TEXT PRIMARY KEY NOT NULL,
+             at INTEGER NOT NULL
+         ) STRICT;",
+        ),
     ])
 }

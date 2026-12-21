@@ -23,6 +23,7 @@ use crate::error::SyncError;
 use crate::held::{self, HeldUnit};
 use crate::merge::{Verdict, decide};
 use crate::pause::MAX_AHEAD_MS;
+use crate::rebuild;
 use crate::registry::Registry;
 use crate::resolutions::{self, Folded, Unit};
 use crate::sync_log;
@@ -79,6 +80,7 @@ pub fn apply_batch(
     applied.events.extend(released.events);
     let mut seen_before: BTreeMap<(String, String), i64> = BTreeMap::new();
     let mut taken: BTreeSet<(String, String, i64)> = BTreeSet::new();
+    let mut retry = false;
     for record in &records {
         let (module, schema) = registry
             .find(&record.entity)
@@ -118,7 +120,16 @@ pub fn apply_batch(
         if folded.insert(&record.entity) {
             clocks::fold(&tx, schema, me)?;
         }
-        let decided = decide_fields(&tx, schema, record, op)?;
+        let mut decided = decide_fields(&tx, schema, record, op)?;
+        // A record that makes a row is applied with what every stored record says, not only
+        // with what it wins by clock: records for the row that came before it (and were kept
+        // for relay, there being no row) hold the newer values, and the row needs them all.
+        let rebuilds = rebuild::rebuilds(&record.entity, module.id());
+        if op == ChangeOp::Create && rebuilds {
+            decided.winners =
+                rebuild::merged_fields(&tx, schema, me, &record.entity_id, Some(record))?;
+        }
+        retry |= op == ChangeOp::Create && rebuilds;
         let change = RemoteChange {
             entity: &record.entity,
             entity_id: &record.entity_id,
@@ -128,6 +139,9 @@ pub fn apply_batch(
             settings: registry.settings(),
         };
         let outcome = module.apply_remote(&tx, &change)?;
+        // A record the Module could not attach to a row (no snapshot of one) is looked at again
+        // once the batch is in: what it waits for may be in it.
+        retry |= rebuilds && outcome.snapshot.get("id").is_none();
         changelog::record_remote(
             &tx,
             &Remote {
@@ -248,6 +262,10 @@ pub fn apply_batch(
         for key in decided.text_units {
             texts_to_settle.insert((record.entity.clone(), record.entity_id.clone(), key));
         }
+    }
+    // A row made now may be what a stored record was waiting for (a Comment's Task).
+    if retry {
+        rebuild::heal(&tx, registry, me, true)?;
     }
     // Text last, once every record of the batch is stored: the text of a record is the replay of
     // all of them, so it is worked out once with all of them in hand (and a clash is only
@@ -449,10 +467,24 @@ mod tests {
     /// A Module with one syncable entity whose text "boom" its repository refuses.
     struct Fake;
 
-    const ENTITIES: &[SyncEntity] = &[SyncEntity {
-        name: "thing",
-        fields: &[SyncField::text("name"), SyncField::value("n")],
-    }];
+    const ENTITIES: &[SyncEntity] = &[
+        SyncEntity {
+            name: "thing",
+            fields: &[SyncField::text("name"), SyncField::value("n")],
+        },
+        // Like a Task: a row is only made from a record that carries `name`, `sort_key` and
+        // `created_at`; any other record for an unknown row is kept for relay only.
+        SyncEntity {
+            name: "strict",
+            fields: &[
+                SyncField::text("name"),
+                SyncField::value("state"),
+                SyncField::order("sort_key"),
+                SyncField::value("created_at"),
+                SyncField::value("deleted_at"),
+            ],
+        },
+    ];
 
     impl Module for Fake {
         fn id(&self) -> &'static str {
@@ -460,7 +492,10 @@ mod tests {
         }
         fn migrations(&self) -> Migrations<'static> {
             Migrations::new(vec![M::up(
-                "CREATE TABLE fake_things(id TEXT PRIMARY KEY NOT NULL, name TEXT, n INTEGER) STRICT",
+                "CREATE TABLE fake_things(id TEXT PRIMARY KEY NOT NULL, name TEXT, n INTEGER) STRICT;
+                 CREATE TABLE fake_stricts(id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL,
+                     state TEXT NOT NULL DEFAULT 'open', sort_key TEXT NOT NULL,
+                     created_at INTEGER NOT NULL, deleted_at INTEGER) STRICT",
             )])
         }
         fn register_settings(&self, _: &mut SettingsRegistry) {}
@@ -475,6 +510,9 @@ mod tests {
             if change.fields.get("name") == Some(&json!("boom")) {
                 return Err(AppError::new(ErrorCode::Validation, "refused"));
             }
+            if change.entity == "strict" {
+                return Self::apply_strict(conn, change);
+            }
             conn.execute(
                 "INSERT INTO fake_things(id, name, n) VALUES (?1, ?2, ?3)
                  ON CONFLICT(id) DO UPDATE SET name = COALESCE(?2, name), n = COALESCE(?3, n)",
@@ -486,6 +524,69 @@ mod tests {
             )?;
             Ok(ModuleApplied {
                 snapshot: json!({"id": change.entity_id, "name": change.fields.get("name")}),
+                changed: true,
+                events: Vec::new(),
+            })
+        }
+    }
+
+    impl Fake {
+        fn apply_strict(conn: &Connection, change: &RemoteChange<'_>) -> AppResult<ModuleApplied> {
+            let id = change.entity_id;
+            let f = change.fields;
+            let exists: bool = conn.query_row(
+                "SELECT COUNT(*) > 0 FROM fake_stricts WHERE id = ?1",
+                [id],
+                |r| r.get(0),
+            )?;
+            if !exists {
+                let (Some(name), Some(key), Some(created)) = (
+                    f.get("name").and_then(Value::as_str),
+                    f.get("sort_key").and_then(Value::as_str),
+                    f.get("created_at").and_then(Value::as_i64),
+                ) else {
+                    return Ok(ModuleApplied {
+                        snapshot: Value::Object(f.clone()),
+                        changed: false,
+                        events: Vec::new(),
+                    });
+                };
+                conn.execute(
+                    "INSERT INTO fake_stricts(id, name, sort_key, created_at) VALUES (?1, ?2, ?3, ?4)",
+                    rusqlite::params![id, name, key, created],
+                )?;
+            }
+            if let Some(v) = f.get("name").and_then(Value::as_str) {
+                conn.execute(
+                    "UPDATE fake_stricts SET name = ?2 WHERE id = ?1",
+                    rusqlite::params![id, v],
+                )?;
+            }
+            if let Some(v) = f.get("state").and_then(Value::as_str) {
+                conn.execute(
+                    "UPDATE fake_stricts SET state = ?2 WHERE id = ?1",
+                    rusqlite::params![id, v],
+                )?;
+            }
+            if let Some(v) = f.get("sort_key").and_then(Value::as_str) {
+                conn.execute(
+                    "UPDATE fake_stricts SET sort_key = ?2 WHERE id = ?1",
+                    rusqlite::params![id, v],
+                )?;
+            }
+            if let Some(v) = f.get("deleted_at") {
+                conn.execute(
+                    "UPDATE fake_stricts SET deleted_at = ?2 WHERE id = ?1",
+                    rusqlite::params![id, v.as_i64()],
+                )?;
+            }
+            let (name, state, deleted): (String, String, Option<i64>) = conn.query_row(
+                "SELECT name, state, deleted_at FROM fake_stricts WHERE id = ?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )?;
+            Ok(ModuleApplied {
+                snapshot: json!({"id": id, "name": name, "state": state, "deleted_at": deleted}),
                 changed: true,
                 events: Vec::new(),
             })
@@ -612,6 +713,208 @@ mod tests {
             2,
             "still held, for relaying"
         );
+    }
+
+    /// A record of the `strict` entity.
+    fn strict(device: &str, seq: i64, ms: i64, op: &str, fields: Value) -> WireRecord {
+        let mut r = record(device, seq, "s1", fields);
+        r.entity = "strict".into();
+        r.op = op.into();
+        r.hlc_ms = ms;
+        r
+    }
+
+    fn create_fields(name: &str) -> Value {
+        json!({"name": name, "state": "open", "sort_key": "a0", "created_at": 5, "deleted_at": null})
+    }
+
+    fn strict_row(conn: &Connection) -> Option<(String, String, Option<i64>)> {
+        conn.query_row(
+            "SELECT name, state, deleted_at FROM fake_stricts WHERE id = 's1'",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .ok()
+    }
+
+    #[test]
+    fn an_update_that_arrives_before_the_create_keeps_its_newer_values() {
+        let (conn, registry) = device("me");
+        // The tick from device X, newest on the clock, comes first; the create from Y is older.
+        apply_batch(
+            &conn,
+            &registry,
+            "me",
+            vec![strict("x", 2, 3_000, "tick", json!({"state": "done"}))],
+        )
+        .unwrap();
+        assert_eq!(strict_row(&conn), None, "nothing to attach it to yet");
+        apply_batch(
+            &conn,
+            &registry,
+            "me",
+            vec![strict("y", 1, 1_000, "create", create_fields("t"))],
+        )
+        .unwrap();
+        assert_eq!(strict_row(&conn), Some(("t".into(), "done".into(), None)));
+    }
+
+    #[test]
+    fn a_create_older_than_every_other_field_still_makes_the_row() {
+        let (conn, registry) = device("me");
+        let moved = strict("x", 2, 3_000, "move", json!({"sort_key": "b0"}));
+        apply_batch(&conn, &registry, "me", vec![moved]).unwrap();
+        apply_batch(
+            &conn,
+            &registry,
+            "me",
+            vec![strict("y", 1, 1_000, "create", create_fields("t"))],
+        )
+        .unwrap();
+        let key: String = conn
+            .query_row(
+                "SELECT sort_key FROM fake_stricts WHERE id = 's1'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(key, "b0");
+    }
+
+    #[test]
+    fn a_delete_that_arrives_before_the_create_leaves_a_deleted_row() {
+        let (conn, registry) = device("me");
+        let gone = strict("x", 2, 3_000, "delete", json!({"deleted_at": 3_000}));
+        apply_batch(&conn, &registry, "me", vec![gone]).unwrap();
+        apply_batch(
+            &conn,
+            &registry,
+            "me",
+            vec![strict("y", 1, 1_000, "create", create_fields("t"))],
+        )
+        .unwrap();
+        assert_eq!(
+            strict_row(&conn),
+            Some(("t".into(), "open".into(), Some(3_000)))
+        );
+    }
+
+    #[test]
+    fn every_delivery_order_ends_with_the_same_row() {
+        let make = || {
+            vec![
+                strict("y", 1, 1_000, "create", create_fields("t")),
+                strict("x", 1, 2_000, "tick", json!({"state": "done"})),
+                strict("w", 1, 3_000, "move", json!({"sort_key": "b0"})),
+                strict("v", 1, 4_000, "delete", json!({"deleted_at": 4_000})),
+            ]
+        };
+        let orders: [[usize; 4]; 4] = [[0, 1, 2, 3], [3, 2, 1, 0], [1, 0, 3, 2], [2, 3, 0, 1]];
+        for order in orders {
+            let (conn, registry) = device("me");
+            let all = make();
+            for i in order {
+                apply_batch(&conn, &registry, "me", vec![all[i].clone()]).unwrap();
+            }
+            assert_eq!(
+                strict_row(&conn),
+                Some(("t".into(), "done".into(), Some(4_000))),
+                "order {order:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_row_whose_parent_arrives_late_is_made_once_the_parent_is_there() {
+        // The create reaches the device only after later records, in separate sessions.
+        let (conn, registry) = device("me");
+        apply_batch(
+            &conn,
+            &registry,
+            "me",
+            vec![strict("x", 1, 2_000, "update", json!({"name": "new"}))],
+        )
+        .unwrap();
+        assert_eq!(strict_row(&conn), None);
+        apply_batch(
+            &conn,
+            &registry,
+            "me",
+            vec![strict("y", 1, 1_000, "create", create_fields("t"))],
+        )
+        .unwrap();
+        assert_eq!(strict_row(&conn).map(|r| r.0), Some("new".into()));
+    }
+
+    #[test]
+    fn a_row_a_later_record_completes_is_made_when_that_record_arrives() {
+        let (conn, registry) = device("me");
+        // The create lacks what a row needs; the record that brings it comes after.
+        let mut create = create_fields("t");
+        create.as_object_mut().unwrap().remove("sort_key");
+        apply_batch(
+            &conn,
+            &registry,
+            "me",
+            vec![strict("y", 1, 1_000, "create", create)],
+        )
+        .unwrap();
+        assert_eq!(strict_row(&conn), None);
+        let order = strict("x", 1, 2_000, "move", json!({"sort_key": "b0"}));
+        apply_batch(&conn, &registry, "me", vec![order]).unwrap();
+        assert_eq!(strict_row(&conn), Some(("t".into(), "open".into(), None)));
+    }
+
+    #[test]
+    fn rows_applied_out_of_order_before_the_fix_are_rebuilt_from_the_log_once() {
+        let (conn, registry) = device("me");
+        let all = [
+            strict("x", 1, 3_000, "tick", json!({"state": "done"})),
+            strict("y", 1, 1_000, "create", create_fields("t")),
+        ];
+        for r in &all {
+            apply_batch(&conn, &registry, "me", vec![r.clone()]).unwrap();
+        }
+        // The state an old build left behind: the row never took the newer tick.
+        conn.execute("UPDATE fake_stricts SET state = 'open'", [])
+            .unwrap();
+        assert_eq!(strict_row(&conn).map(|r| r.1), Some("open".into()));
+        assert_eq!(
+            crate::rebuild::repair_apply_order(&conn, &registry, "me").unwrap(),
+            1
+        );
+        assert_eq!(strict_row(&conn).map(|r| r.1), Some("done".into()));
+        conn.execute("UPDATE fake_stricts SET state = 'open'", [])
+            .unwrap();
+        assert_eq!(
+            crate::rebuild::repair_apply_order(&conn, &registry, "me").unwrap(),
+            0,
+            "done once, whatever the data says afterwards"
+        );
+    }
+
+    #[test]
+    fn a_row_that_was_never_made_is_made_by_the_repair() {
+        let (conn, registry) = device("me");
+        // What an old build left: records stored, no row, because the create was refused.
+        let all = [
+            strict("x", 1, 3_000, "tick", json!({"state": "done"})),
+            strict("y", 1, 1_000, "create", create_fields("t")),
+        ];
+        for r in &all {
+            apply_batch(&conn, &registry, "me", vec![r.clone()]).unwrap();
+        }
+        conn.execute("DELETE FROM fake_stricts", []).unwrap();
+        conn.execute(
+            "UPDATE change_log SET snapshot = fields WHERE entity = 'strict'",
+            [],
+        )
+        .unwrap();
+        assert_eq!(
+            crate::rebuild::repair_apply_order(&conn, &registry, "me").unwrap(),
+            1
+        );
+        assert_eq!(strict_row(&conn), Some(("t".into(), "done".into(), None)));
     }
 
     #[test]
