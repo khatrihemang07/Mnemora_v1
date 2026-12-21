@@ -113,7 +113,7 @@ A `- [ ]` line inside Markdown text (an Entry, or a Task's notes) that can be ti
 _Avoid_: Task, Sub-task, todo
 
 **Sub-task**:
-A Task that sits under another Task, its parent, and can have Sub-tasks of its own, to any depth. It has its own Due date, Priority, reminders and Comments, but always belongs to its parent's List. Closing a parent (done or Won't do) closes its open Sub-tasks with it; reopening the parent does not reopen them, while reopening a Sub-task reopens its closed parents. Deleting a parent deletes everything under it.
+A Task that sits under another Task, its parent, and can have Sub-tasks of its own, to any depth. It has its own Due date, Priority, reminders and Comments, but always belongs to its parent's List. Closing a parent (done or Won't do) closes its open Sub-tasks with it; reopening the parent does not reopen them, while reopening a Sub-task reopens its closed parents. Deleting a parent deletes everything under it. In Today and Upcoming on Mac and web a Sub-task is a plain row (no parent line); its parent's "⤷ n/m" count toggles all its Sub-tasks, of any date, under it, and a Sub-task with Sub-tasks of its own shows "⤷ n/m ›", which opens it. The same Sub-task may show on its own day and under its parent. The phone keeps the "↳ Parent" line.
 _Avoid_: Subtask, child task, step, Checklist item
 
 **Due date**:

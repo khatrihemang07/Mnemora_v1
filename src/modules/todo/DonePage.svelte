@@ -14,6 +14,7 @@
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
   import EmptyState from '../../lib/ui/EmptyState.svelte';
   import PageHeader from '../../lib/ui/PageHeader.svelte';
+  import PageTitle from '../../lib/ui/PageTitle.svelte';
   import TodoActions from './TodoActions.svelte';
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import { todoClock } from './clock.svelte';
@@ -45,12 +46,15 @@
     watch.observe(sentinel);
     return () => watch.disconnect();
   });
+  /** The big title has scrolled out: the top bar's small one fades in. */
+  let titleOut = $state(false);
 </script>
 
-<PageHeader title="Done" icon={VIEW_ICONS.done} hue="--hue-todo" moduleActions>
+<PageHeader title="Done" icon={VIEW_ICONS.done} hue="--hue-todo" moduleActions {titleOut}>
   {#snippet actions()}<TodoActions />{/snippet}
 </PageHeader>
 <div class="page-column">
+  <PageTitle title="Done" bind:out={titleOut} />
   {#if done.isPending}
     <div class="flex flex-col gap-3 py-2">
       <Skeleton class="h-5 w-64" />

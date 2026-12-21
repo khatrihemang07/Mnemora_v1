@@ -6,6 +6,8 @@ import {
   INITIAL_DAYS,
   lastPickable,
   MAX_DAYS,
+  upcomingAddLabel,
+  upcomingAddShown,
   weekOffset,
   withEmptyDays,
 } from './upcoming-days';
@@ -68,5 +70,30 @@ describe('extraToReach', () => {
   it('never goes back, and stops at the cap', () => {
     expect(extraToReach('2026-12-14', '2026-12-15', 90)).toBe(90);
     expect(extraToReach('2026-12-14', '2028-12-12', 0)).toBeLessThanOrEqual(MAX_DAYS);
+  });
+});
+
+describe('upcomingAddShown', () => {
+  const empty = day('2026-12-22');
+  const busy = day('2026-12-23', 2);
+  it('shows the add row under every day on desktop, empty days too', () => {
+    expect(upcomingAddShown(empty, null, false)).toBe(true);
+    expect(upcomingAddShown(busy, null, false)).toBe(true);
+  });
+  it('keeps the phone rule: busy days and the picked day only', () => {
+    expect(upcomingAddShown(empty, null, true)).toBe(false);
+    expect(upcomingAddShown(empty, '2026-12-22', true)).toBe(true);
+    expect(upcomingAddShown(busy, null, true)).toBe(true);
+    expect(upcomingAddShown(overdue, null, true)).toBe(true);
+  });
+});
+
+describe('upcomingAddLabel', () => {
+  it('says "Add task" on desktop and "Add to this day" on a phone, for a day', () => {
+    expect(upcomingAddLabel(day('2026-12-22'), false)).toBe('Add task');
+    expect(upcomingAddLabel(day('2026-12-22'), true)).toBe('Add to this day');
+  });
+  it('leaves other groups to "New task"', () => {
+    expect(upcomingAddLabel(overdue, true)).toBe('New task');
   });
 });

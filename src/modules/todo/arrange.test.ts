@@ -175,4 +175,16 @@ describe('adding and dropping in a group', () => {
       ),
     ).toBeNull();
   });
+
+  it("heads today's own group with the written day on desktop Today, Overdue or not", () => {
+    const heading = groupHeading(
+      { kind: 'day', date: TODAY },
+      { today: TODAY, lists, showToday: false, todayLabel: '21 Dec · Today · Monday' },
+    );
+    expect(heading).toMatchObject({
+      kind: 'label',
+      label: '21 Dec · Today · Monday',
+      sentence: true,
+    });
+  });
 });

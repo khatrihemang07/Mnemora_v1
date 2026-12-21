@@ -6,7 +6,8 @@
   Task sheet. On hover (not on a phone) a ⠿ handle shows in the left gutter (it is the mouse drag's grip) and, beside ⋯, the
   smart day (Today, or Tomorrow when it is due today), ✎ Quick edit, 📅 When… and 💬 Comment, in that order. The meta
   line reads date · ⤷ n/m Sub-tasks · 💬 count, then our extras (time, Repeat, checklist; see row-meta.ts) on desktop.
-  A done Sub-task under an open parent stays in the tree, greyed and struck through, with its filled tick. The menu (⋯, right-click,
+  In Today and Upcoming on desktop (`dateView`) a Sub-task is a plain row, with no "↳ Parent" line; a parent's count is a ⌄ toggle that lists
+  all its Sub-tasks under it (any date, `InlineSubtasks`; view-local, the stored fold is untouched) and a Sub-task with children of its own shows "⤷ n/m ›", which opens it. A done Sub-task under an open parent stays in the tree, greyed and struck through, with its filled tick. The menu (⋯, right-click,
   long-press on a phone) holds Open, Quick edit (E: the row becomes the capture box), When…, Priority…, Move to list…,
   Won't do (Skip to ‹date› on a repeating Task: it moves on and records no occurrence) and Delete. The
   keys (E, D, T, M, 1 to 4, Space, ⇧Space, ↵, ⌫) act on the focused row only, never on one the
@@ -25,6 +26,7 @@
   import Check from '~icons/lucide/check';
   import CircleX from '~icons/lucide/circle-x';
   import ChevronDown from '~icons/lucide/chevron-down';
+  import ChevronUp from '~icons/lucide/chevron-up';
   import ChevronRight from '~icons/lucide/chevron-right';
   import Clock from '~icons/lucide/clock';
   import CornerDownRight from '~icons/lucide/corner-down-right';
@@ -59,9 +61,10 @@
   import ListGlyph from './ListGlyph.svelte';
   import ListPicker from './ListPicker.svelte';
   import { drag } from './drag.svelte';
-  import { metaOrder } from './row-meta';
+  import { childrenAction, metaOrder } from './row-meta';
+  import InlineSubtasks from './InlineSubtasks.svelte';
   import { viewport } from '../../lib/viewport.svelte';
-  import { hasChildren, showsParentLine } from './tree';
+  import { showsParentLine } from './tree';
   import { checklistProgress, notePreview, plainTitle } from './notes';
   import PriorityMenu from './PriorityMenu.svelte';
   import { todoPrefs } from './prefs.svelte';
@@ -89,6 +92,10 @@
     /** Ticking a done Task's diamond. */
     onuntick?: (task: Task) => void;
     hideDate?: boolean;
+    /** Today or Upcoming on desktop: a parent's count toggles all its Sub-tasks inline (view-local), a Sub-task's opens it. */
+    dateView?: boolean;
+    /** This row is shown inline under its parent in a date view. */
+    inline?: boolean;
     list?: TodoList | null;
     /** The mouse can pick the row up (an open Task in a view that can be arranged). */
     draggable?: boolean;
@@ -102,6 +109,8 @@
     ontick,
     onuntick,
     hideDate = false,
+    dateView = false,
+    inline = false,
     list = null,
     draggable = false,
     lit,
@@ -138,10 +147,15 @@
   const wont = $derived(task.state === 'wont');
   /** A done Sub-task kept under its parent: greyed on desktop. */
   const greyed = $derived(task.state === 'done' && task.depth > 0);
-  /** Its Sub-tasks: the "⤷ 1/3" count that also folds them. */
-  const parentOfRows = $derived(hasChildren(task));
+  /** What the "⤷ 1/3" count does here: fold the stored way, toggle Sub-tasks inline, or open the Sub-task. */
+  const countAction = $derived(
+    childrenAction(task, { dateView, phone: viewport.isPhone, inline }),
+  );
+  const parentOfRows = $derived(countAction !== null);
+  /** Date views: all this parent's Sub-tasks shown under it. Not the stored fold. */
+  let expanded = $state(false);
   /** A Sub-task shown without its parent above it: Today, Upcoming, another group. */
-  const parentLine = $derived(showsParentLine(task));
+  const parentLine = $derived(showsParentLine(task, viewport.isPhone));
   /** A Sub-task cannot change List on its own: it follows its parent. */
   const followsParent = $derived(task.parent_title !== null);
   const preview = $derived(notePreview(task.notes));
@@ -396,7 +410,7 @@
           {#if part === 'occurrence' && occurrence}
             <span class="inline-flex items-center gap-1"><Repeat class="size-3" />occurrence</span>
           {/if}
-          {#if part === 'children' && parentOfRows}
+          {#if part === 'children' && countAction === 'fold'}
             <button
               type="button"
               aria-expanded={!task.collapsed}
@@ -410,6 +424,24 @@
             >
               {#if task.collapsed}<ChevronRight class="size-3.5" />{:else}<ChevronDown class="size-3.5" />{/if}
               <CornerDownRight class="size-3" />{task.child_done}/{task.child_total}
+            </button>
+          {:else if part === 'children' && countAction}
+            <button
+              type="button"
+              aria-expanded={countAction === 'inline' ? expanded : undefined}
+              aria-label="{countAction === 'inline'
+                ? `${expanded ? 'Hide' : 'Show'} sub-tasks of`
+                : 'Open'} {plainTitle(task.title)}, {task.child_done} of {task.child_total} sub-tasks done"
+              title={countAction === 'inline' ? (expanded ? 'Hide sub-tasks' : 'Show sub-tasks') : 'Open sub-tasks'}
+              onclick={(e) => {
+                e.stopPropagation();
+                if (countAction === 'inline') expanded = !expanded;
+                else openSheet();
+              }}
+              class="relative -my-0.5 inline-flex cursor-pointer items-center gap-0.5 rounded-sm py-0.5 pr-1 tabular-nums transition-colors duration-(--dur) ease-out hover:text-ink before:absolute before:-inset-x-1 before:top-0 before:-bottom-2.5 before:content-['']"
+            >
+              <CornerDownRight class="size-3" />{task.child_done}/{task.child_total}
+              {#if countAction === 'open'}<ChevronRight class="size-3.5" />{:else if expanded}<ChevronUp class="size-3.5" />{:else}<ChevronDown class="size-3.5" />{/if}
             </button>
           {/if}
           {#if part === 'steps' && steps}
@@ -479,6 +511,9 @@
   </div>
 </div>
 </ListRow>
+{#if expanded && countAction === 'inline'}
+  <InlineSubtasks parentId={task.id} />
+{/if}
 {/if}
 
 <Menu bind:open={menuOpen} anchor={menuAnchor} {items} label="Task actions" returnFocus={row} />

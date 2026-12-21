@@ -34,9 +34,13 @@ describe('row facts', () => {
   });
 
   it('shows the parent line for a top-level row that has a parent', () => {
-    expect(showsParentLine({ parent_title: 'Trip', depth: 0 })).toBe(true);
-    expect(showsParentLine({ parent_title: 'Trip', depth: 1 })).toBe(false);
-    expect(showsParentLine({ parent_title: null, depth: 0 })).toBe(false);
+    expect(showsParentLine({ parent_title: 'Trip', depth: 0 }, true)).toBe(true);
+    expect(showsParentLine({ parent_title: 'Trip', depth: 1 }, true)).toBe(false);
+    expect(showsParentLine({ parent_title: null, depth: 0 }, true)).toBe(false);
+  });
+
+  it('never shows the parent line on desktop', () => {
+    expect(showsParentLine({ parent_title: 'Trip', depth: 0 }, false)).toBe(false);
   });
 });
 

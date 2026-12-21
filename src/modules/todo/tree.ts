@@ -22,9 +22,14 @@ export function visibleRows<T extends Pick<Task, 'depth' | 'collapsed'>>(rows: r
 /** Whether a row has Sub-tasks to fold (the chevron shows). */
 export const hasChildren = (task: Pick<Task, 'child_total'>): boolean => task.child_total > 0;
 
-/** The "↳ Parent" line: a row that shows without its parent above it (Today, Upcoming, another group). */
-export const showsParentLine = (task: Pick<Task, 'parent_title' | 'depth'>): boolean =>
-  task.parent_title !== null && task.depth === 0;
+/**
+ * The "↳ Parent" line: a row that shows without its parent above it (Today, Upcoming, another
+ * group). Desktop leaves it out: a Sub-task there is a plain row.
+ */
+export const showsParentLine = (
+  task: Pick<Task, 'parent_title' | 'depth'>,
+  phone: boolean,
+): boolean => phone && task.parent_title !== null && task.depth === 0;
 
 /** The Task's whole subtree from rows in tree order: its id and every row below it, deeper than it. */
 export function subtreeIds(rows: readonly Pick<Task, 'id' | 'depth'>[], id: string): string[] {

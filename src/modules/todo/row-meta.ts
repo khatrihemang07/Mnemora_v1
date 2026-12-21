@@ -41,3 +41,19 @@ export const metaOrder = (phone: boolean): readonly MetaPart[] =>
 /** The words of an add row: desktop says "Add task" where the phone says "New task". */
 export const addRowLabel = (label: string, phone: boolean): string =>
   !phone && label === 'New task' ? 'Add task' : label;
+
+/**
+ * What a row's "⤷ n/m" count does: `fold` the stored fold (everywhere but desktop date views),
+ * `inline` toggle all the Sub-tasks under a parent in Today or Upcoming (view-local, never stored),
+ * `open` open a Sub-task that has children of its own, or null when there are none.
+ */
+export type ChildrenAction = 'fold' | 'inline' | 'open';
+
+export function childrenAction(
+  task: { parent_title: string | null; child_total: number },
+  ctx: { dateView: boolean; phone: boolean; inline: boolean },
+): ChildrenAction | null {
+  if (task.child_total === 0) return null;
+  if (!ctx.dateView || ctx.phone) return 'fold';
+  return task.parent_title !== null || ctx.inline ? 'open' : 'inline';
+}

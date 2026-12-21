@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pageHeader } from './page-header.svelte';
+import { pageHeader, topBarTitleShown } from './page-header.svelte';
 
 describe('pageHeader', () => {
   it('shows the latest page and clears on release', () => {
@@ -25,5 +25,15 @@ describe('pageHeader.env', () => {
     pageHeader.env = 'sandbox';
     expect(pageHeader.env).toBe('sandbox');
     pageHeader.env = null;
+  });
+});
+
+describe('topBarTitleShown', () => {
+  it('always shows the title of a page with no big title of its own', () => {
+    expect(topBarTitleShown(undefined)).toBe(true);
+  });
+  it("shows it only once the page's big title has scrolled out", () => {
+    expect(topBarTitleShown(false)).toBe(false);
+    expect(topBarTitleShown(true)).toBe(true);
   });
 });

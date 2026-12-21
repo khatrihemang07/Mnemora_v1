@@ -25,7 +25,7 @@
   import ArrowLeft from '~icons/lucide/arrow-left';
   import IconButton from '../lib/ui/IconButton.svelte';
   import Kbd from '../lib/ui/Kbd.svelte';
-  import { pageHeader } from '../lib/ui/page-header.svelte';
+  import { pageHeader, topBarTitleShown } from '../lib/ui/page-header.svelte';
   import ResizablePanes from '../lib/ui/ResizablePanes.svelte';
   import Toaster from '../lib/ui/Toaster.svelte';
   import TooltipProvider from '../lib/ui/TooltipProvider.svelte';
@@ -208,20 +208,27 @@
                 <div class="ml-2 flex min-w-0 items-center gap-2">{@render pageHeader.current?.heading?.()}</div>
               {:else if pageHeader.current}
                 {@const Icon = pageHeader.current?.icon}
-                {#if Icon}
-                  <span
-                    class="ml-2 shrink-0"
-                    style={pageHeader.current?.hue ? `color: var(${pageHeader.current.hue})` : undefined}
-                  >
-                    <Icon class="size-[18px]" />
-                  </span>
-                {/if}
-                <h1
-                  class="ml-2 truncate font-content text-lg"
-                  style="font-weight: var(--display-weight); letter-spacing: var(--display-track)"
+                {@const shown = topBarTitleShown(pageHeader.current?.titleOut)}
+                <!-- A page with its own big title keeps this one hidden until the big one has scrolled out. -->
+                <div
+                  class="flex min-w-0 items-center transition-opacity duration-(--dur) ease-out {shown ? '' : 'pointer-events-none opacity-0'}"
+                  aria-hidden={shown ? undefined : true}
                 >
-                  {pageHeader.current?.title}
-                </h1>
+                  {#if Icon}
+                    <span
+                      class="ml-2 shrink-0"
+                      style={pageHeader.current?.hue ? `color: var(${pageHeader.current.hue})` : undefined}
+                    >
+                      <Icon class="size-[18px]" />
+                    </span>
+                  {/if}
+                  <h1
+                    class="ml-2 truncate font-content text-lg"
+                    style="font-weight: var(--display-weight); letter-spacing: var(--display-track)"
+                  >
+                    {pageHeader.current?.title}
+                  </h1>
+                </div>
               {/if}
               {#snippet trailing()}
                 <div class="flex items-center gap-2 pr-3">

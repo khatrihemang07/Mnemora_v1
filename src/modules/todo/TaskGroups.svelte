@@ -33,6 +33,10 @@
     showList?: boolean;
     /** Today's own group is headed "Today" (under an Overdue group). */
     showToday?: boolean;
+    /** Desktop Today: today's group is headed with this written day ("21 Dec · Today · Monday"). */
+    todayLabel?: string;
+    /** Today and Upcoming on desktop: a parent's count toggles its Sub-tasks inline (see TaskRow). */
+    dateView?: boolean;
     /** Rows leave their date out where the group already says it. */
     hideDate?: (group: TaskGroup) => boolean;
     /** The words of "+ New task" at the end of a group. */
@@ -58,6 +62,8 @@
     arrangeable = true,
     showList = false,
     showToday = false,
+    todayLabel,
+    dateView = false,
     hideDate = () => false,
     addLabel = () => 'New task',
     overdueActions,
@@ -74,7 +80,7 @@
 </script>
 
 {#each groups as group (idOf(group))}
-  {@const heading = groupHeading(group.key, { today, lists, showToday, todayAsDay })}
+  {@const heading = groupHeading(group.key, { today, lists, showToday, todayAsDay, todayLabel })}
   {@const day = dateOf(group)}
   <section
     id={day ? `upcoming-${day}` : undefined}
@@ -98,6 +104,7 @@
         tone={heading.tone}
         priority={heading.priority}
         icon={heading.icon}
+        sentence={heading.sentence}
         actions={group.key.kind === 'overdue' ? overdueActions : undefined}
       />
     {:else if heading.kind === 'day'}
@@ -133,6 +140,7 @@
         onuntick={untickTask}
         draggable={arrangeable}
         hideDate={hideDate(group)}
+        {dateView}
         list={showList && group.key.kind !== 'list' ? listOf(task.list_id) : null}
       />
     {/each}

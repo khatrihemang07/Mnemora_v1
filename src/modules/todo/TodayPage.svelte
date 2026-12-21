@@ -14,7 +14,11 @@
   import EmptyState from '../../lib/ui/EmptyState.svelte';
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
   import Kbd from '../../lib/ui/Kbd.svelte';
+  import CircleCheck from '~icons/lucide/circle-check';
+  import { countLabel } from '../../lib/count-label';
   import PageHeader from '../../lib/ui/PageHeader.svelte';
+  import PageTitle from '../../lib/ui/PageTitle.svelte';
+  import { viewport } from '../../lib/viewport.svelte';
   import TodayEmptyArt from './TodayEmptyArt.svelte';
   import TodoActions from './TodoActions.svelte';
   import Skeleton from '../../lib/ui/Skeleton.svelte';
@@ -30,6 +34,7 @@
   import ViewOptions from './ViewOptions.svelte';
   import { VIEW_ICONS } from './view-icons';
   import RescheduleLink from './RescheduleLink.svelte';
+  import { openCount, progressPercent, todayHeading } from './today-header';
 
   const today = createQuery(() => todayQuery(todoClock.today));
   // Whether any Task exists at all: with none, the empty page hints at how to start.
@@ -45,14 +50,53 @@
     view?.groups.filter((g) => g.key.kind !== 'overdue').reduce((n, g) => n + g.tasks.length, 0) ?? 0,
   );
   const done = $derived(view?.done.length ?? 0);
-  const percent = $derived(view && view.total > 0 ? Math.round((done / view.total) * 100) : 0);
+  const percent = $derived(progressPercent(done, view?.total ?? 0));
+  const open = $derived(openCount(view?.groups ?? []));
+  /** The big title has scrolled out: the top bar's small one fades in. */
+  let titleOut = $state(false);
 
 </script>
 
-<PageHeader title="Today" icon={VIEW_ICONS.today} hue="--hue-todo" moduleActions>
+{#snippet progress()}
+  {#if view && view.total > 0}
+    <span class="flex items-center gap-2 text-muted">
+      <span
+        class="h-1.5 w-24 overflow-hidden rounded-full bg-line"
+        role="progressbar"
+        aria-label="Done today"
+        aria-valuemin={0}
+        aria-valuemax={view.total}
+        aria-valuenow={done}
+      >
+        <span class="block h-full rounded-full bg-hue-todo transition-[width] duration-(--dur) ease-out" style="width: {percent}%"></span>
+      </span>
+      <span>{done} of {view.total} done</span>
+    </span>
+  {/if}
+{/snippet}
+{#snippet options()}
+  {#if view}
+    <ViewOptions
+      groupBy={view.group_by}
+      groupOptions={GROUP_OPTIONS.today}
+      ongroup={(next) => void savePreference(GROUP_PREF_KEYS.today, next)}
+    />
+  {/if}
+{/snippet}
+
+<PageHeader title="Today" icon={VIEW_ICONS.today} hue="--hue-todo" moduleActions {titleOut}>
   {#snippet actions()}<TodoActions />{/snippet}
 </PageHeader>
 <div class="page-column">
+  <PageTitle title="Today" bind:out={titleOut}>
+    {#snippet sub()}
+      {#if view}<span class="inline-flex items-center gap-1.5"><CircleCheck class="size-3.5" />{countLabel(open, 'task')}</span>{/if}
+    {/snippet}
+    {#snippet aside()}
+      {@render progress()}
+      {@render options()}
+    {/snippet}
+  </PageTitle>
   {#if today.isPending}
     <div class="flex flex-col gap-3 py-2">
       <Skeleton class="h-5 w-64" />
@@ -61,32 +105,12 @@
   {:else if today.isError}
     <ErrorBanner message="Today couldn't load." error={today.error} onretry={() => today.refetch()} />
   {:else if view}
-    <DayHeading date={todoClock.today} today={todoClock.today}>
-      {#snippet summary()}
-        {#if view.total > 0}
-          <span class="flex items-center gap-2 text-muted">
-            <span
-              class="h-1.5 w-24 overflow-hidden rounded-full bg-line"
-              role="progressbar"
-              aria-label="Done today"
-              aria-valuemin={0}
-              aria-valuemax={view.total}
-              aria-valuenow={done}
-            >
-              <span class="block h-full rounded-full bg-hue-todo transition-[width] duration-(--dur) ease-out" style="width: {percent}%"></span>
-            </span>
-            <span>{done} of {view.total} done</span>
-          </span>
-        {/if}
-      {/snippet}
-      {#snippet actions()}
-        <ViewOptions
-          groupBy={view.group_by}
-          groupOptions={GROUP_OPTIONS.today}
-          ongroup={(next) => void savePreference(GROUP_PREF_KEYS.today, next)}
-        />
-      {/snippet}
-    </DayHeading>
+    {#if viewport.isPhone}
+      <DayHeading date={todoClock.today} today={todoClock.today}>
+        {#snippet summary()}{@render progress()}{/snippet}
+        {#snippet actions()}{@render options()}{/snippet}
+      </DayHeading>
+    {/if}
 
     <TaskGroups
       nested={false}
@@ -95,6 +119,8 @@
       {lists}
       showList
       showToday={overdue !== null}
+      todayLabel={viewport.isPhone ? undefined : todayHeading(todoClock.today)}
+      dateView={!viewport.isPhone}
       hideDate={(g) => g.key.kind !== 'overdue'}
     >
       {#snippet overdueActions()}
