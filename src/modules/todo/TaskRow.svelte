@@ -3,7 +3,10 @@
   (inline Markdown, wrapping, never cut) and, under it, the first line of its notes, then a meta line
   with its date and time (Today green, Tomorrow amber, the week ahead violet, Overdue red, as the Task sheet's When row; a time already behind us red), its Repeat, the
   Checklist progress "1/3" and the number of comments. Clicking the title (or Enter on it) opens the
-  Task sheet. On hover (not on a phone) ☀ Today and 📅 When… sit beside ⋯. The menu (⋯, right-click,
+  Task sheet. On hover (not on a phone) a ⠿ handle shows in the left gutter (it is the mouse drag's grip) and, beside ⋯, the
+  smart day (Today, or Tomorrow when it is due today), ✎ Quick edit, 📅 When… and 💬 Comment, in that order. The meta
+  line reads date · ⤷ n/m Sub-tasks · 💬 count, then our extras (time, Repeat, checklist; see row-meta.ts) on desktop.
+  A done Sub-task under an open parent stays in the tree, greyed and struck through, with its filled tick. The menu (⋯, right-click,
   long-press on a phone) holds Open, Quick edit (E: the row becomes the capture box), When…, Priority…, Move to list…,
   Won't do (Skip to ‹date› on a repeating Task: it moves on and records no occurrence) and Delete. The
   keys (E, D, T, M, 1 to 4, Space, ⇧Space, ↵, ⌫) act on the focused row only, never on one the
@@ -27,6 +30,7 @@
   import CornerDownRight from '~icons/lucide/corner-down-right';
   import Ellipsis from '~icons/lucide/ellipsis';
   import Flag from '~icons/lucide/flag';
+  import GripVertical from '~icons/lucide/grip-vertical';
   import FolderInput from '~icons/lucide/folder-input';
   import ListChecks from '~icons/lucide/list-checks';
   import MessageSquare from '~icons/lucide/message-square';
@@ -55,6 +59,8 @@
   import ListGlyph from './ListGlyph.svelte';
   import ListPicker from './ListPicker.svelte';
   import { drag } from './drag.svelte';
+  import { metaOrder } from './row-meta';
+  import { viewport } from '../../lib/viewport.svelte';
   import { hasChildren, showsParentLine } from './tree';
   import { checklistProgress, notePreview, plainTitle } from './notes';
   import PriorityMenu from './PriorityMenu.svelte';
@@ -118,6 +124,7 @@
       moveToList: () => (pickerOpen = true),
     }),
   );
+  const order = $derived(metaOrder(viewport.isPhone));
   const ringed = $derived(taskFocus.id === task.id);
 
   /** Focus that arrived by keyboard puts the ring on this row; a click does not. */
@@ -129,6 +136,8 @@
   const isOpen = $derived(task.state === 'open');
   const quickEditOpen = $derived(quickEditing.id === task.id && task.state === 'open');
   const wont = $derived(task.state === 'wont');
+  /** A done Sub-task kept under its parent: greyed on desktop. */
+  const greyed = $derived(task.state === 'done' && task.depth > 0);
   /** Its Sub-tasks: the "⤷ 1/3" count that also folds them. */
   const parentOfRows = $derived(hasChildren(task));
   /** A Sub-task shown without its parent above it: Today, Upcoming, another group. */
@@ -306,12 +315,21 @@
   onpointermove={(e) => touchLike(e) && touch.move(e)}
   onpointerup={(e) => touchLike(e) && touch.up(e)}
   onpointercancel={() => touch.cancel()}
-  class="group grid grid-cols-[26px_1fr_auto] items-start gap-x-2 rounded-md px-2.5 py-2 transition-[background-color] duration-(--dur) ease-out
+  class="group grid grid-cols-[26px_1fr_auto] items-start gap-x-2 rounded-md px-2.5 py-2 desktop:py-1.5 transition-[background-color] duration-(--dur) ease-out
     phone:grid-cols-[30px_1fr_auto] phone:py-2.5 phone:touch-pan-y phone:select-none phone:[-webkit-touch-callout:none]
     {touch.lifted ? 'bg-hover shadow-card' : ''} {drag.isDragged(task.id) ? 'opacity-40' : ''}"
   style:margin-left={task.depth > 0 ? `calc(var(--indent-step) * ${task.depth})` : undefined}
   data-task-depth={task.depth}
 >
+  {#if draggable && isOpen}
+    <!-- The grip is only a sign: a press on it reaches the row, whose drag does the work. -->
+    <span
+      aria-hidden="true"
+      class="absolute top-2 -left-5 grid h-5 w-4 cursor-grab place-items-center text-faint opacity-0 transition-opacity duration-(--dur) ease-out group-hover:opacity-100 phone:hidden"
+    >
+      <GripVertical class="size-4" />
+    </span>
+  {/if}
   <TaskCheckbox
     checked={!isOpen}
     {wont}
@@ -319,11 +337,11 @@
     {tone}
     strong={ringed}
     onchange={() => (isOpen ? ontick(task) : onuntick?.(task))}
-    class="mt-px"
+    class="mt-px {greyed ? 'desktop:opacity-60' : ''}"
   />
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_tabindex -- Enter is handled by the key map; the title may hold links, so it is not a button element -->
   <div
-    class="min-w-0 cursor-pointer pt-px"
+    class="min-w-0 cursor-pointer pt-px {greyed ? 'desktop:opacity-60' : ''}"
     data-bare
     data-row-home
     role="button"
@@ -354,55 +372,57 @@
     {/if}
     {#if showDate || showTime || closed || repeat || occurrence || steps || parentOfRows || task.comment_count > 0}
       <div class="mt-px flex flex-wrap items-center gap-x-2.5 text-xs text-faint">
-        {#if showDate && task.due_date}
-          {@const look = whenLook(task.due_date, todoClock.today)}
-          <!-- The same words and colours as the Task sheet's When row. -->
-          <span class="inline-flex items-center gap-1 {look.tone === 'far' ? '' : WHEN_TONE_TEXT[look.tone]}">
-            <Calendar class="size-3" />{look.label}
-          </span>
-        {/if}
-        {#if showTime && task.due_time}
-          <span class="inline-flex items-center gap-1 {overdue || late ? 'text-danger' : ''}">
-            <Clock class="size-3" />{formatHm(task.due_time, todoPrefs.timeFormat)}
-          </span>
-        {/if}
-        {#if repeat}
-          <span class="inline-flex items-center gap-1"><Repeat class="size-3" />{repeatLabel(repeat)}</span>
-        {/if}
-        {#if closed}
-          <span class="inline-flex items-center gap-1">
-            {#if wont}<CircleX class="size-3" />Won’t do · {closed}{:else}<Check class="size-3" />{closed}{/if}
-          </span>
-        {/if}
-        {#if occurrence}
-          <span class="inline-flex items-center gap-1"><Repeat class="size-3" />occurrence</span>
-        {/if}
-        {#if parentOfRows}
-          <button
-            type="button"
-            aria-expanded={!task.collapsed}
-            aria-label="{task.collapsed ? 'Show' : 'Hide'} sub-tasks of {plainTitle(task.title)}, {task.child_done} of {task.child_total} done"
-            title={task.collapsed ? 'Show sub-tasks' : 'Hide sub-tasks'}
-            onclick={(e) => {
-              e.stopPropagation();
-              void toggleCollapsed(task);
-            }}
-            class="relative -my-0.5 inline-flex cursor-pointer items-center gap-0.5 rounded-sm py-0.5 pr-1 tabular-nums transition-colors duration-(--dur) ease-out hover:text-ink before:absolute before:-inset-x-1 before:top-0 before:-bottom-2.5 before:content-['']"
-          >
-            {#if task.collapsed}<ChevronRight class="size-3.5" />{:else}<ChevronDown class="size-3.5" />{/if}
-            <CornerDownRight class="size-3" />{task.child_done}/{task.child_total}
-          </button>
-        {/if}
-        {#if steps}
-          <span class="inline-flex items-center gap-1 tabular-nums" title="Checklist">
-            <ListChecks class="size-3" />{steps.done}/{steps.total}
-          </span>
-        {/if}
-        {#if task.comment_count > 0}
-          <span class="inline-flex items-center gap-1 tabular-nums" title="Comments">
-            <MessageSquare class="size-3" />{task.comment_count}
-          </span>
-        {/if}
+        {#each order as part (part)}
+          {#if part === 'date' && showDate && task.due_date}
+            {@const look = whenLook(task.due_date, todoClock.today)}
+            <!-- The same words and colours as the Task sheet's When row. -->
+            <span class="inline-flex items-center gap-1 {look.tone === 'far' ? '' : WHEN_TONE_TEXT[look.tone]}">
+              <Calendar class="size-3" />{look.label}
+            </span>
+          {/if}
+          {#if part === 'time' && showTime && task.due_time}
+            <span class="inline-flex items-center gap-1 {overdue || late ? 'text-danger' : ''}">
+              <Clock class="size-3" />{formatHm(task.due_time, todoPrefs.timeFormat)}
+            </span>
+          {/if}
+          {#if part === 'repeat' && repeat}
+            <span class="inline-flex items-center gap-1"><Repeat class="size-3" />{repeatLabel(repeat)}</span>
+          {/if}
+          {#if part === 'closed' && closed}
+            <span class="inline-flex items-center gap-1">
+              {#if wont}<CircleX class="size-3" />Won’t do · {closed}{:else}<Check class="size-3" />{closed}{/if}
+            </span>
+          {/if}
+          {#if part === 'occurrence' && occurrence}
+            <span class="inline-flex items-center gap-1"><Repeat class="size-3" />occurrence</span>
+          {/if}
+          {#if part === 'children' && parentOfRows}
+            <button
+              type="button"
+              aria-expanded={!task.collapsed}
+              aria-label="{task.collapsed ? 'Show' : 'Hide'} sub-tasks of {plainTitle(task.title)}, {task.child_done} of {task.child_total} done"
+              title={task.collapsed ? 'Show sub-tasks' : 'Hide sub-tasks'}
+              onclick={(e) => {
+                e.stopPropagation();
+                void toggleCollapsed(task);
+              }}
+              class="relative -my-0.5 inline-flex cursor-pointer items-center gap-0.5 rounded-sm py-0.5 pr-1 tabular-nums transition-colors duration-(--dur) ease-out hover:text-ink before:absolute before:-inset-x-1 before:top-0 before:-bottom-2.5 before:content-['']"
+            >
+              {#if task.collapsed}<ChevronRight class="size-3.5" />{:else}<ChevronDown class="size-3.5" />{/if}
+              <CornerDownRight class="size-3" />{task.child_done}/{task.child_total}
+            </button>
+          {/if}
+          {#if part === 'steps' && steps}
+            <span class="inline-flex items-center gap-1 tabular-nums" title="Checklist">
+              <ListChecks class="size-3" />{steps.done}/{steps.total}
+            </span>
+          {/if}
+          {#if part === 'comments' && task.comment_count > 0}
+            <span class="inline-flex items-center gap-1 tabular-nums" title="Comments">
+              <MessageSquare class="size-3" />{task.comment_count}
+            </span>
+          {/if}
+        {/each}
       </div>
     {/if}
   </div>
@@ -415,19 +435,19 @@
     {/if}
     {#if isOpen}
       <IconButton
-        icon={MessageSquare}
-        label="Comment"
-        shortcut="C"
-        size="sm"
-        onclick={() => taskSheet.openToComment(task.id)}
-        class={hover}
-      />
-      <IconButton
         icon={smart.label === 'Today' ? Sun : Sunrise}
         label={smart.label}
         shortcut="T"
         size="sm"
         onclick={() => void dateTaskSmart(task)}
+        class={hover}
+      />
+      <IconButton
+        icon={PencilLine}
+        label="Quick edit"
+        shortcut="E"
+        size="sm"
+        onclick={() => quickEditing.start(task.id)}
         class={hover}
       />
       <IconButton
@@ -438,6 +458,14 @@
         size="sm"
         onclick={() => (whenOpen = true)}
         class="{hover} {whenOpen ? 'opacity-100' : ''}"
+      />
+      <IconButton
+        icon={MessageSquare}
+        label="Comment"
+        shortcut="C"
+        size="sm"
+        onclick={() => taskSheet.openToComment(task.id)}
+        class={hover}
       />
     {/if}
     <IconButton

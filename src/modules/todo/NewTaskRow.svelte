@@ -1,15 +1,18 @@
 <!--
-  NewTaskRow: "+ New task" at the end of the list. Click (or Enter) turns it into the capture box in
+  NewTaskRow: "+ New task" (on desktop "+ Add task") at the end of the list. Click (or Enter) turns it into the capture box in
   place; Enter adds the Task and keeps the box open for the next, Esc or clicking away closes it
   (what was typed is dropped). With a `listId` the Task is added to that List instead of the Inbox;
   with a `date` it is due that day (Today and each Upcoming day add this way). `label` renames the
-  row. The box reads dates, Lists, Priorities and Repeats out of what is typed (see CaptureBox). Q
+  row. On desktop the row is muted with a filled accent circle behind the + on hover, and the box
+  is the bordered composer (CaptureBox `composer`); the phone keeps its own look. The box reads dates, Lists, Priorities and Repeats out of what is typed (see CaptureBox). Q
   and the top bar's "New task" open the first of these rows on the page.
 -->
 <script lang="ts">
   import { tick } from 'svelte';
   import Plus from '~icons/lucide/plus';
+  import { viewport } from '../../lib/viewport.svelte';
   import CaptureBox from './CaptureBox.svelte';
+  import { addRowLabel } from './row-meta';
 
   interface Props {
     listId?: string | null;
@@ -20,6 +23,7 @@
   let { listId = null, date = null, label = 'New task' }: Props = $props();
 
   let open = $state(false);
+  const phone = $derived(viewport.isPhone);
   let opener = $state<HTMLButtonElement | null>(null);
 
   function close(returnFocus: boolean) {
@@ -29,17 +33,30 @@
 </script>
 
 {#if open}
-  <CaptureBox class="-mx-0.5 my-1.5 phone:mx-0" {listId} {date} onclose={(reason) => close(reason === 'escape')} />
+  <CaptureBox
+    class="-mx-0.5 my-1.5 phone:mx-0"
+    composer={!phone}
+    placeholder={phone ? 'New task' : 'Task name'}
+    {listId}
+    {date}
+    onclose={(reason) => close(reason === 'escape')}
+  />
 {:else}
   <button
     bind:this={opener}
     type="button"
     data-new-task
     onclick={() => (open = true)}
-    class="grid w-full cursor-text grid-cols-[26px_1fr] items-center gap-x-2 rounded-sm px-2 py-[7px] text-left text-faint
-      transition-colors duration-(--dur) ease-out hover:bg-hover hover:text-muted phone:grid-cols-[30px_1fr] phone:px-1.5 phone:py-2.5"
+    class="group grid w-full cursor-text grid-cols-[26px_1fr] items-center gap-x-2 rounded-sm px-2 py-[7px] text-left text-faint
+      transition-colors duration-(--dur) ease-out hover:bg-hover hover:text-muted phone:grid-cols-[30px_1fr] phone:px-1.5 phone:py-2.5
+      desktop:hover:bg-transparent desktop:hover:text-ink"
   >
-    <Plus class="size-4 justify-self-center" />
-    <span>{label}</span>
+    <span
+      class="grid size-4 place-items-center justify-self-center rounded-full transition-colors duration-(--dur) ease-out
+        desktop:size-[18px] desktop:group-hover:bg-accent desktop:group-hover:text-on-accent"
+    >
+      <Plus class="size-4 desktop:size-3.5" />
+    </span>
+    <span>{addRowLabel(label, phone)}</span>
   </button>
 {/if}

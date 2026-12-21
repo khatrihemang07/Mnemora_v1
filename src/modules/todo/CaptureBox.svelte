@@ -155,6 +155,8 @@
     focusOnMount?: boolean;
     /** The phone's docked Quick add: no checkbox, a round + menu and round Add button in the bottom row. */
     docked?: boolean;
+    /** The desktop end-of-group composer: a bordered box without the checkbox, Notes chip or dashed rule (D25). */
+    composer?: boolean;
   }
   let {
     mode = 'add',
@@ -178,6 +180,7 @@
     keys,
     focusOnMount = true,
     docked = false,
+    composer = false,
   }: Props = $props();
 
   const spellcheck = useSpellcheck();
@@ -732,14 +735,20 @@
   aria-label={editing ? 'Quick edit' : 'New task'}
   data-capture-box
   {onfocusout}
-  class={titleOnly ? 'min-w-0 flex-1' : docked ? cls : 'rounded-md bg-surface px-2.5 py-2 shadow-pop ' + cls}
+  class={titleOnly
+    ? 'min-w-0 flex-1'
+    : docked
+      ? cls
+      : composer
+        ? 'rounded-md border border-line bg-surface px-3 py-2.5 ' + cls
+        : 'rounded-md bg-surface px-2.5 py-2 shadow-pop ' + cls}
 >
   <div
-    class="grid gap-x-2 {titleOnly ? 'items-center' : 'items-start'} {titleOnly || docked
+    class="grid gap-x-2 {titleOnly ? 'items-center' : 'items-start'} {titleOnly || docked || composer
       ? 'grid-cols-[1fr]'
       : 'grid-cols-[26px_1fr] phone:grid-cols-[30px_1fr]'}"
   >
-    {#if !titleOnly && !docked}
+    {#if !titleOnly && !docked && !composer}
       <span aria-hidden="true" class="pointer-events-none grid h-[calc(1lh+6px)] place-items-center leading-[1.45]">
         <TaskCheckbox checked={false} label="New task" disabled />
       </span>
@@ -781,7 +790,7 @@
     </div>
   </div>
 
-  <div class={titleOnly || docked ? '' : 'ml-[34px] phone:ml-[38px]'}>
+  <div class={titleOnly || docked || composer ? '' : 'ml-[34px] phone:ml-[38px]'}>
     <div role="status" aria-live="polite">
       {#if limit.over}
         <p class="pt-1 text-xs text-danger">Title limit: {limit.count} / {MAX_TITLE}</p>
@@ -927,9 +936,9 @@
         />
       </div>
     {:else if !titleOnly}
-    <div class="mt-1.5 flex flex-wrap items-center gap-1.5 border-t border-dashed border-line pt-1.5">
+    <div class="flex flex-wrap items-center gap-1.5 {composer ? 'mt-2' : 'mt-1.5 border-t border-dashed border-line pt-1.5'}">
       {@render propertyChips('')}
-      {#if !editing && !notesOpen}
+      {#if !editing && !notesOpen && !composer}
         <Chip icon={StickyNote} aria-label="Add notes" onpointerdown={keepFocus} onclick={() => void openNotes()}>
           Notes
         </Chip>
