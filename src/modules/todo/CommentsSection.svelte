@@ -41,7 +41,7 @@
   import { prefersReducedMotion } from '../../lib/ui/reduced-motion';
   import UnsavedDialog from '../../lib/ui/UnsavedDialog.svelte';
   import { todoClock } from './clock.svelte';
-  import { canSendComment, composerKey, leaveDecision, pinsComposer } from './comment-composer';
+  import { canSendComment, columnOverflows, composerKey, leaveDecision, pinsComposer } from './comment-composer';
   import { copyComment, deleteCommentWithUndo, postComment, saveCommentEdit } from './comment-actions';
   import { stampLabel } from './dates';
   import { todoPrefs } from './prefs.svelte';
@@ -52,7 +52,9 @@
 
   const comments = createQuery(() => commentsQuery(taskId));
   const list = $derived(comments.data ?? []);
-  const pinned = $derived(pinsComposer(list.length));
+  /** The main column's content is taller than the column (it scrolls); watched while a `dock` exists. */
+  let overflows = $state(false);
+  const pinned = $derived(pinsComposer(list.length, overflows));
 
   let folded = $state(false);
   let draft = $state('');
@@ -228,9 +230,40 @@
     if (!target) return;
     const home = document.createComment('');
     node.before(home);
-    target.append(node);
-    return () => home.replaceWith(node);
+    moveKeepingFocus(node, () => target.append(node));
+    return () => moveKeepingFocus(node, () => home.replaceWith(node));
   };
+  /** Moving a node blurs what it holds: the field that had focus (and its cursor) gets it back. */
+  function moveKeepingFocus(node: HTMLElement, move: () => void) {
+    const active = document.activeElement;
+    const had = active instanceof HTMLElement && node.contains(active) ? active : null;
+    const range =
+      had instanceof HTMLTextAreaElement || had instanceof HTMLInputElement
+        ? ([had.selectionStart, had.selectionEnd, had.selectionDirection] as const)
+        : null;
+    move();
+    if (!had) return;
+    had.focus({ preventScroll: true });
+    if (range && (had instanceof HTMLTextAreaElement || had instanceof HTMLInputElement) && range[0] !== null && range[1] !== null)
+      had.setSelectionRange(range[0], range[1], range[2] ?? undefined);
+  }
+
+  // With a dock, watch whether the main column scrolls: only then do Comments pin the composer.
+  $effect(() => {
+    const scroller = dock && root ? root.closest<HTMLElement>('[data-sheet-scroll]') : null;
+    if (!scroller) {
+      overflows = false;
+      return;
+    }
+    const measure = () => {
+      overflows = columnOverflows(scroller.scrollHeight, scroller.clientHeight, pinned);
+    };
+    const watcher = new ResizeObserver(measure);
+    watcher.observe(scroller);
+    if (scroller.firstElementChild) watcher.observe(scroller.firstElementChild);
+    measure();
+    return () => watcher.disconnect();
+  });
   const reveal = 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100';
 </script>
 

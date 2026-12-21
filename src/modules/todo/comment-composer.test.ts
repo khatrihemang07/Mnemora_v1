@@ -1,14 +1,36 @@
 import { describe, expect, it } from 'vitest';
-import { canSendComment, composerKey, leaveDecision, pinsComposer } from './comment-composer';
+import {
+  canSendComment,
+  columnOverflows,
+  composerKey,
+  DOCK_EXTRA,
+  leaveDecision,
+  pinsComposer,
+} from './comment-composer';
 
 const key = (k: string, o: { shift?: boolean; composing?: boolean } = {}) =>
   composerKey({ key: k, shift: o.shift ?? false, composing: o.composing ?? false });
 
 describe('pinsComposer', () => {
-  it('pins only while the Task has comments', () => {
-    expect(pinsComposer(0)).toBe(false);
-    expect(pinsComposer(1)).toBe(true);
-    expect(pinsComposer(12)).toBe(true);
+  it('pins only with comments and a column that scrolls', () => {
+    expect(pinsComposer(0, true)).toBe(false);
+    expect(pinsComposer(1, false)).toBe(false);
+    expect(pinsComposer(1, true)).toBe(true);
+    expect(pinsComposer(12, true)).toBe(true);
+    expect(pinsComposer(12, false)).toBe(false);
+  });
+});
+
+describe('columnOverflows', () => {
+  it('inline: overflows when the content is taller than the column', () => {
+    expect(columnOverflows(500, 500, false)).toBe(false);
+    expect(columnOverflows(501, 500, false)).toBe(true);
+  });
+  it('docked: lets go only with the dock padding to spare', () => {
+    expect(columnOverflows(400, 500, true)).toBe(false);
+    expect(columnOverflows(500 - DOCK_EXTRA, 500, true)).toBe(false);
+    expect(columnOverflows(500 - DOCK_EXTRA + 1, 500, true)).toBe(true);
+    expect(columnOverflows(500, 500, true)).toBe(true);
   });
 });
 

@@ -73,7 +73,7 @@
     flashId = task.id;
     clearTimeout(flashTimer);
     flashTimer = setTimeout(() => (flashId = null), 700);
-    announceTaskAdded(task, where);
+    announceTaskAdded(task, where, (id) => taskSheet.open(id, 'modal'));
   }
 </script>
 
@@ -124,7 +124,7 @@
         <div data-task-group data-adopt="[]" data-indent="off" class="flex flex-col [&_.cursor-grab]:-left-5!">
           {#each shown as t (t.id)}
             <div class="rounded-sm {flashId === t.id ? 'flash-todo' : ''}">
-              <TaskRow task={t} ontick={tickTask} onuntick={untickTask} draggable dateView inline nested />
+              <TaskRow task={t} ontick={tickTask} onuntick={untickTask} draggable dateView inline nested via="modal" />
             </div>
           {/each}
           <div data-group-end>

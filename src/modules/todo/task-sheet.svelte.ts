@@ -53,9 +53,9 @@ class TaskSheetState {
   }
 
   /** Opens a Task with the cursor going to its Comment box. */
-  openToComment(id: string): void {
+  openToComment(id: string, via: 'list' | 'modal' = 'list'): void {
     this.wantsComment = true;
-    this.open(id);
+    this.open(id, via);
   }
 
   /** Switches to another Task without adding a history entry. */

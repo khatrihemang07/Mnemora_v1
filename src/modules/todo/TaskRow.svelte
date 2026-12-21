@@ -108,6 +108,8 @@
     lit?: ReadonlySet<string>;
     /** Search results: the note or Comment line that matched, under the title. */
     snippet?: { spans: Span[]; source: SnippetSource };
+    /** Where the row sits: in a list, or in the Task modal's Sub-tasks (opening from it steps among siblings). */
+    via?: 'list' | 'modal';
   }
   let {
     task,
@@ -122,6 +124,7 @@
     draggable = false,
     lit,
     snippet,
+    via = 'list',
   }: Props = $props();
 
   let row = $state<HTMLElement | null>(null);
@@ -200,7 +203,7 @@
       label: 'Open',
       icon: SquarePen,
       shortcut: '↵',
-      onselect: () => taskSheet.open(task.id),
+      onselect: () => taskSheet.open(task.id, via),
     },
     ...(isOpen
       ? [
@@ -269,7 +272,7 @@
     },
   ]);
 
-  const openSheet = () => taskSheet.open(task.id);
+  const openSheet = () => taskSheet.open(task.id, via);
 
   /** Deleting hands the ring to the next row, as the Journal does. */
   async function deleteTask() {
@@ -532,7 +535,7 @@
         label="Comment"
         shortcut="C"
         size="sm"
-        onclick={() => taskSheet.openToComment(task.id)}
+        onclick={() => taskSheet.openToComment(task.id, via)}
         class={hover}
       />
     {/if}
