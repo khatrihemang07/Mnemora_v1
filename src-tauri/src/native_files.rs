@@ -213,6 +213,31 @@ pub async fn native_paste_plain<R: Runtime>(app: AppHandle<R>) -> Result<(), App
     Ok(())
 }
 
+/// The clipboard as plain text: its string type, else the text of its RTF (a copy from a rich
+/// editor can hold only RTF, which the webview's own plain paste then drops).
+pub(crate) fn plain_text(string: Option<String>, rtf: impl FnOnce() -> Option<String>) -> String {
+    string
+        .filter(|s| !s.is_empty())
+        .or_else(rtf)
+        .unwrap_or_default()
+}
+
+/// The clipboard's text as plain text, empty when it has none or off macOS: what ⌘⇧V inserts when
+/// the webview's own paste would give the field nothing.
+#[tauri::command]
+#[specta::specta]
+pub async fn native_clipboard_text<R: Runtime>(_app: AppHandle<R>) -> Result<String, AppError> {
+    #[cfg(target_os = "macos")]
+    {
+        Ok(plain_text(
+            crate::pasteboard::string(),
+            crate::pasteboard::rtf_text,
+        ))
+    }
+    #[cfg(not(target_os = "macos"))]
+    Ok(String::new())
+}
+
 /// The id of the "Paste and Match Style" menu item, and the event it sends the screen.
 pub(crate) const PASTE_PLAIN_ID: &str = "paste-plain";
 /// Sent to the window when ⌘⇧V is chosen from the menu or the keyboard.
@@ -272,6 +297,14 @@ mod tests {
                 size: 5
             }]
         );
+    }
+
+    #[test]
+    fn plain_text_prefers_the_string_and_falls_back_to_the_rtf() {
+        assert_eq!(plain_text(Some("a".into()), || Some("b".into())), "a");
+        assert_eq!(plain_text(None, || Some("b".into())), "b");
+        assert_eq!(plain_text(Some(String::new()), || Some("b".into())), "b");
+        assert_eq!(plain_text(None, || None), "");
     }
 
     #[test]
