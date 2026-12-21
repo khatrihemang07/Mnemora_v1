@@ -46,7 +46,7 @@ impl Default for Rhythm {
             grace: Duration::from_secs(30),
             fast: Duration::from_secs(3),
             slow: Duration::from_secs(10),
-            steady: Duration::from_secs(60),
+            steady: Duration::from_mins(1),
         }
     }
 }

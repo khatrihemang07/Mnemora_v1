@@ -1079,7 +1079,7 @@ mod tests {
     fn a_wall_clock_far_ahead_of_the_monotonic_one_means_the_machine_slept() {
         let secs = Duration::from_secs;
         assert!(slept(secs(40), secs(10)));
-        assert!(slept(Duration::from_secs(3600), secs(10)));
+        assert!(slept(Duration::from_hours(1), secs(10)));
         assert!(!slept(Duration::from_millis(10_500), secs(10)));
         assert!(!slept(secs(40), secs(40)));
         assert!(!slept(Duration::from_millis(39_900), secs(10)));

@@ -14,7 +14,7 @@ use crate::error::{AppError, AppResult, ErrorCode};
 /// File-name prefix of rolling logs; pruning only ever touches files with it.
 pub const LOG_PREFIX: &str = "mnemora";
 /// Log files older than this are deleted at startup.
-pub const RETENTION: Duration = Duration::from_secs(7 * 24 * 60 * 60);
+pub const RETENTION: Duration = Duration::from_hours(7 * 24);
 
 const LEVELS: [&str; 5] = ["error", "warn", "info", "debug", "trace"];
 
@@ -159,7 +159,7 @@ mod tests {
         f.set_modified(now - age).unwrap();
     }
 
-    const DAY: Duration = Duration::from_secs(86_400);
+    const DAY: Duration = Duration::from_hours(24);
 
     #[test]
     fn prunes_only_old_log_files() {

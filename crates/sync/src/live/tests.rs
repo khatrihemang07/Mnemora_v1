@@ -221,8 +221,8 @@ impl Device {
             dial_each,
             // No retries during the test.
             retry: Schedule {
-                steps: vec![Duration::from_secs(600)],
-                steady: Duration::from_secs(600),
+                steps: vec![Duration::from_mins(10)],
+                steady: Duration::from_mins(10),
             },
             silence: files.unwrap_or(Pace::default().silence),
             ..Pace::default()
@@ -627,7 +627,7 @@ async fn reachable_over(two_routes: bool) {
 async fn a_connection_that_goes_silent_in_the_file_exchange_is_let_go() {
     let (a, mut b) = (
         Device::with_files("dev-a", Duration::from_millis(300)).await,
-        Device::with_files("dev-b", Duration::from_secs(60)).await,
+        Device::with_files("dev-b", Duration::from_mins(1)).await,
     );
     a.pair_with(&b);
     b.pair_with(&a);

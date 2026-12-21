@@ -116,7 +116,7 @@ impl Default for Pace {
             debounce: Duration::from_secs(3),
             dial_each: Duration::from_secs(3),
             retry: Schedule::default(),
-            silence: Duration::from_secs(60),
+            silence: Duration::from_mins(1),
             heartbeat: Duration::from_secs(30),
             race_window: tie::RACE_WINDOW,
         }
@@ -133,7 +133,7 @@ mod pace_tests {
         assert_eq!(pace.debounce, Duration::from_secs(3));
         assert_eq!(pace.dial_each, Duration::from_secs(3));
         assert_eq!(pace.retry, Schedule::default());
-        assert_eq!(pace.silence, Duration::from_secs(60));
+        assert_eq!(pace.silence, Duration::from_mins(1));
         assert_eq!(pace.heartbeat, Duration::from_secs(30));
         assert_eq!(pace.race_window, Duration::from_secs(10));
     }

@@ -40,7 +40,7 @@ mod tests {
     use super::*;
 
     const YOUNG: Duration = Duration::from_secs(1);
-    const OLD: Duration = Duration::from_secs(60);
+    const OLD: Duration = Duration::from_mins(1);
     const WINDOW: Duration = Duration::from_secs(10);
 
     fn young(me: &str, peer: &str, existing_by_me: bool, new_by_me: bool) -> bool {
