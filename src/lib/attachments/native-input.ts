@@ -3,7 +3,7 @@ import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { commands } from '../ipc/bindings';
 import { unwrap } from '../ipc/unwrap';
 import { inTauriWindow, isMac, isMobileOs } from '../platform';
-import { type Composer, pastePlain, routeNativeDrag } from './dnd';
+import { type Composer, dragScale, pastePlain, routeNativeDrag } from './dnd';
 import { dropSource } from './native';
 
 /** Sent by the app menu's Paste and Match Style (⇧⌘V); see `native_files.rs`. */
@@ -19,7 +19,7 @@ export async function startNativeInput(): Promise<() => void> {
   const state: { over: Composer | null } = { over: null };
   const stopDrag = await getCurrentWebview().onDragDropEvent((e) => {
     const p = e.payload;
-    const scale = window.devicePixelRatio || 1;
+    const scale = dragScale(isMac, window.devicePixelRatio);
     if (p.type === 'leave') routeNativeDrag({ type: 'leave' }, scale, dropSource, state);
     else if (p.type === 'drop')
       routeNativeDrag(

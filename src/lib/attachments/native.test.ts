@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Attachment } from '../ipc/bindings';
 import { type Adapter, native, web } from './adapter';
-import { type Composer, composerHolding, pastePlain, routeNativeDrag } from './dnd';
+import { type Composer, composerHolding, dragScale, pastePlain, routeNativeDrag } from './dnd';
 import { createDesktopAdapter, dropSource } from './native';
 
 const startDrag = vi.hoisted(() => vi.fn());
@@ -154,6 +154,28 @@ describe('routing a drop from Finder', () => {
       at,
     );
     expect(at).toHaveBeenCalledWith(100, 50);
+  });
+
+  // Real payload from the macOS Sandbox on a Retina display (devicePixelRatio 2, window 880x800):
+  // the pointer was over the Journal composer at CSS (453, 759), and wry reported exactly that.
+  it('finds the composer from a real macOS payload, which is already in CSS pixels', () => {
+    const state: { over: Composer | null } = { over: null };
+    const c = composer({} as never);
+    const at = vi.fn((x: number, y: number) => (x === 453 && y === 759 ? c : null));
+    routeNativeDrag(
+      { type: 'over', position: { x: 453, y: 759 } },
+      dragScale(true, 2),
+      dropSource,
+      state,
+      at,
+    );
+    expect(c.marks).toEqual([true]);
+  });
+
+  it('scales by devicePixelRatio only where the shell reports physical pixels', () => {
+    expect(dragScale(true, 2)).toBe(1);
+    expect(dragScale(false, 1.5)).toBe(1.5);
+    expect(dragScale(false, 0)).toBe(1);
   });
 
   it('clears the outline when the drag leaves', () => {
