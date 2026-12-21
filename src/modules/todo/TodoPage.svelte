@@ -9,17 +9,17 @@
   drag.svelte.ts); the layer that floats above the page while one is held lives here.
   On the desktop the bar under the title (`TodoBar`: the segments and the "Lists ▾" menu) sits above
   the scroller, so it stays put and can take a dragged Task from anywhere in a long view. A
-  vertical wheel only scrolls; a horizontal two-finger trackpad swipe anywhere on the page moves one
-  view along Inbox, Today, Upcoming, All, Done (`lib/trackpad-swipe.ts`, `macNeighbour`), once per swipe.
+  vertical wheel only scrolls; a horizontal two-finger trackpad stroke anywhere on the page moves one
+  view along Inbox, Today, Upcoming, All, Done (`lib/stroke-pager.ts`, `macNeighbour`): one view per stroke.
   On a phone this is also where the chrome lives: the View bar (`ViewBar`) at the bottom, just above
   the tab bar (hidden while the keyboard is up or search is open), the Lists sheet behind its ☰, the
   teal + button above it, and scrolling to the top when the Todo tab is tapped again.
-  A sideways swipe on the phone, on the list or on the View bar, moves between views like the Module
-  pager moves between Modules (`lib/swipe-surface.ts`): the list follows the finger with the
-  neighbouring view's real page beside it (Inbox, Today, Upcoming; past Upcoming the Lists sheet
-  opens), a third of the width or a flick commits, the View bar's pill travels with it. Where there
-  is no view in that direction (left of Inbox, right of All, Done and a List) the surface does not
-  take the drag and the Module pager keeps it from the start (`handOver`).
+  A sideways swipe on the phone's View bar (only there; a drag on the list is the Module pager)
+  moves between views like the Module pager moves between Modules (`lib/swipe-surface.ts`): finger
+  left is the next view, the list follows the finger with the neighbouring view's real page beside
+  it (Inbox, Today, Upcoming; past Upcoming the Lists sheet opens), a fifth of the width or a flick
+  commits, and the View bar's pill travels with it. It rubber-bands left of Inbox and right of All,
+  Done and a List.
 -->
 <script lang="ts">
   import { flushSync, onDestroy, untrack } from 'svelte';
@@ -31,7 +31,7 @@
   import { interceptBack, usePageSlot } from '../../lib/router';
   import { isMobileOs } from '../../lib/platform';
   import { type SwipeProgress, swipeSurface } from '../../lib/swipe-surface';
-  import { defaultWheelBlocked, wheelPager } from '../../lib/wheel-pager';
+  import { defaultWheelBlocked, strokePager } from '../../lib/stroke-pager';
   import { viewport } from '../../lib/viewport.svelte';
   import { clock } from '../../lib/time/clock.svelte';
   import { createQuery } from '@tanstack/svelte-query';
@@ -108,12 +108,11 @@
   });
 
   // --- Mac trackpad ----------------------------------------------------------------------------
-  // A two-finger sideways swipe drags the list with the fingers and, past a third or on a flick,
-  // slides to the neighbouring view (fingers left: the next view to the right, whatever the
-  // scroll-direction setting). Left alone: over sideways-scrolling content, text fields, anything
-  // open, or while the page is not the active one (`wheelPager`, `lib/wheel-pager.ts`).
-  const trackpad = wheelPager({
-    axis: 'x',
+  // A two-finger sideways stroke moves ONE view: the list follows the first px and, once the stroke
+  // has travelled 14 px, slides to the neighbouring view (fingers left: the next view to the right,
+  // whatever the scroll-direction setting). Left alone: over sideways-scrolling content, text
+  // fields, anything open, or while the page is not the active one (`strokePager`, `lib/stroke-pager.ts`).
+  const trackpad = strokePager({
     surface: () => track,
     neighbours: () => ({
       prev: macNeighbour(todoNav.view, -1) !== null,
@@ -145,7 +144,7 @@
   const currentScroller = () => track?.querySelector<HTMLElement>('[data-task-scope="view"]') ?? null;
 
   // --- Phone swipe -----------------------------------------------------------------------------
-  // A sideways drag on the page or the View bar moves between views like the Module pager moves
+  // A sideways drag on the View bar moves between views like the Module pager moves
   // between Modules. While it runs, the pages in the track are frozen at their sides (`frozen`), as
   // the Module pager's `shown`, so the step swaps the current view without a page moving.
   interface Pane {
@@ -168,7 +167,6 @@
     }),
     // Past Upcoming the Lists sheet opens: no page slides in, but the release may still step there.
     reach: () => ({ prev: phoneSwipe(todoNav.view, -1) !== null, next: phoneSwipe(todoNav.view, 1) !== null }),
-    handOver: true,
     enabled: () => viewport.isPhone && slot.active && !todoSearch.active,
     show: (step) => {
       const base = frozen ?? [{ view: todoNav.view, side: 0 as const }];
@@ -406,7 +404,7 @@
 
 <svelte:window {onkeydown} {onkeyup} {onfocusin} {onpointerdown} onmouseup={onmouseback} onauxclick={(e) => e.button === 3 && slot.active && todoNav.origin !== null && e.preventDefault()} />
 
-<div class="relative flex h-full flex-col" {@attach isMobileOs ? undefined : trackpad} {@attach touchSwipe}>
+<div class="relative flex h-full flex-col" {@attach isMobileOs ? undefined : trackpad}>
   {#if !viewport.isPhone}
     <div class="shrink-0 px-(--pad) pt-(--page-top)" inert={todoSearch.active}>
       <div class="page-column"><TodoBar /></div>
@@ -462,7 +460,10 @@
     </button>
   {/if}
   {#if viewBarShown}
-    <ViewBar onmore={() => (listsOpen = true)} moreOpen={listsOpen} {progress} />
+    <!-- The only surface of the phone's view swipe: a drag on the list is the Module pager's. -->
+    <div class="shrink-0" {@attach touchSwipe}>
+      <ViewBar onmore={() => (listsOpen = true)} moreOpen={listsOpen} {progress} />
+    </div>
   {/if}
 </div>
 

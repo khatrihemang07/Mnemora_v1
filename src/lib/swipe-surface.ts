@@ -53,12 +53,12 @@ export interface SwipeSurfaceOptions {
  * A fluid touch pager inside a page as an attachment: a sideways drag moves `track` with the finger
  * (1:1 towards a neighbour, rubber-banded where there is none), and on release either slides the
  * page out, takes the step and ends with the neighbour as the current page, or springs back. The same
- * rule as the Module pager (`createPagerGesture`: a third of the width or a flick; the settle takes
+ * rule as the Module pager (`createPagerGesture`: a fifth of the width or a flick; the settle takes
  * two `--dur` on the compositor; a light tick on a commit; Reduce motion: it still follows the finger
  * and the settle is instant). A vertical start stays a native scroll, a touch during a settle catches
  * it, and a drag lifted by a held row (`GESTURE_CLAIMED`) is dropped. The surface takes the drag from
  * the Module pager (by `claimGesture`) the moment its axis locks; the track has no transform at rest.
- * Its mouse twin is `wheelPager`.
+ * Its mouse twin is `strokePager`.
  */
 export function swipeSurface(o: SwipeSurfaceOptions): Attachment<HTMLElement> {
   return (node) => {

@@ -98,7 +98,13 @@ describe('stroke reducer: heuristic (the browser, a mouse)', () => {
 
 describe('stroke reducer: native phases (the Mac app)', () => {
   it('a native began starts a new stroke on the next wheel event, however small the gap', () => {
-    const { out } = run([wheel(0, 20), wheel(16, 4), wheel(60, 4), phase(80, 'began'), wheel(84, 20)]);
+    const { out } = run([
+      wheel(0, 20),
+      wheel(16, 4),
+      wheel(60, 4),
+      phase(80, 'began'),
+      wheel(84, 20),
+    ]);
     expect(out[4]?.fresh).toBe(true);
     expect(out[4]?.commit).toBe(1);
   });

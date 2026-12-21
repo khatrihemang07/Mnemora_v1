@@ -10,7 +10,7 @@
   import { viewport } from '../viewport.svelte';
   import { isMobileOs } from '../platform';
   import { rovingIndex } from '../roving';
-  import { defaultWheelBlocked, wheelPager } from '../wheel-pager';
+  import { defaultWheelBlocked, strokePager } from '../stroke-pager';
 
   interface Section {
     id: string;
@@ -32,8 +32,7 @@
   const at = () => sections.findIndex((s) => s.id === active);
   // A two-finger sideways swipe on the panel drags it with the fingers and slides to the next or
   // previous section (the order of the nav).
-  const trackpad = wheelPager({
-    axis: 'x',
+  const trackpad = strokePager({
     surface: () => column,
     neighbours: () => ({ prev: at() > 0, next: at() >= 0 && at() < sections.length - 1 }),
     onstep: (step) => {

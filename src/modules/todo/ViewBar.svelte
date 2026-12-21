@@ -2,12 +2,13 @@
   ViewBar (phone): Todo's row of views at the bottom of the page, full width and just above the tab
   bar: Inbox · Today · Upcoming and ☰, which opens the Lists sheet (All, Done and every List). The lit
   pill sits under the segment of the current view; on All, Done or a List it is under ☰. A tap
-  switches view. A sideways swipe on the bar is the same gesture as one on the list (`TodoPage`
-  attaches it to the whole page, `lib/swipe-surface.ts`): the list slides with the finger like a
-  Module, and this bar only shows it: the pill travels to the neighbouring segment in step with the
-  page (`progress`, `pillPullFor` in lib/segment-bar.ts) and settles with it. Past Inbox and past ☰
-  the drag is a Module swipe (the bar is not `data-no-pager`); past Upcoming it opens the Lists
-  sheet. The click that ends a swipe is swallowed by the page. Touch sized: each segment a full-height target. Arrow keys, Home and End move focus (roving tabindex). The page
+  switches view. A sideways swipe on the bar, and only there (`TodoPage` attaches the swipe surface,
+  `lib/swipe-surface.ts`, to this bar: a drag on the list is the Module pager's), walks the views
+  like the Module pager walks Modules: finger left is the next view, the list slides with the finger,
+  and this bar only shows it: the pill travels to the neighbouring segment in step with the page
+  (`progress`, `pillPullFor` in lib/segment-bar.ts) and settles with it. A fifth of the width or a
+  flick commits, one view per swipe; past Upcoming it opens the Lists sheet; before Inbox and after
+  ☰ it rubber-bands. The click that ends a swipe is swallowed by the surface. Touch sized: each segment a full-height target. Arrow keys, Home and End move focus (roving tabindex). The page
   hides the bar while the keyboard is up or Todo search is open.
 -->
 <script lang="ts">

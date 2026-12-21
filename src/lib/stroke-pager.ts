@@ -1,7 +1,7 @@
 import type { Attachment } from 'svelte/attachments';
 import { modalOpen, scrollsSideways, startsOnEditable } from './pager-guard';
-import { createSlideTrack, nextFrame, SETTLE_DURS, slideMs, translate } from './slide-track';
 import { onScrollPhase } from './scroll-phases';
+import { createSlideTrack, nextFrame, SETTLE_DURS, slideMs, translate } from './slide-track';
 import { initialStroke, type StrokeState, strokeReduce } from './stroke';
 import { pagerOffset } from './swipe';
 
@@ -196,7 +196,11 @@ export function strokePager(o: StrokePagerOptions): Attachment<HTMLElement> {
         axis = null;
         ax = 0;
         ay = 0;
-        ignored = busy || (o.blocked ? o.blocked(e, node) : defaultWheelBlocked(e, node, { ownNoPager: o.ownNoPager }));
+        ignored =
+          busy ||
+          (o.blocked
+            ? o.blocked(e, node)
+            : defaultWheelBlocked(e, node, { ownNoPager: o.ownNoPager }));
         if (!ignored && !measure()) ignored = true;
         // A new stroke while the last one still drags: it springs back first.
         if (!busy && track.active) void settle(0);
@@ -236,7 +240,12 @@ export function strokePager(o: StrokePagerOptions): Attachment<HTMLElement> {
 
     node.addEventListener('wheel', onwheel, { passive: false });
     const offPhases = onScrollPhase((m) => {
-      stroke = strokeReduce(stroke, { kind: 'phase', t: m.t, phase: m.phase, momentum: m.momentum }).state;
+      stroke = strokeReduce(stroke, {
+        kind: 'phase',
+        t: m.t,
+        phase: m.phase,
+        momentum: m.momentum,
+      }).state;
     });
 
     // A page that remounted for the last step plays the entrance its predecessor owed it.

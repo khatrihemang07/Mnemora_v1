@@ -9,8 +9,8 @@
   name (e.g. `--hue-journal`) for the today ring and dots; the brand accent by default.
   On a phone a sideways touch swipe on the grid changes month like the Module pager changes Module
   (`lib/swipe-surface.ts`): the grid follows the finger with the neighbouring month's real grid
-  beside it, a third of the width or a flick commits, and it rubber-bands at `minMonth` and
-  `maxMonth`. A vertical drag stays the sheet's; on a Mac the trackpad does the same (`wheelPager`).
+  beside it, a fifth of the width or a flick commits, and it rubber-bands at `minMonth` and
+  `maxMonth`. A vertical drag stays the sheet's; on a Mac the trackpad does the same (`strokePager`).
 -->
 <script lang="ts">
   import { flushSync, tick } from 'svelte';
@@ -21,7 +21,7 @@
   import { startsOnEditable } from '../pager-guard';
   import { swipeSurface } from '../swipe-surface';
   import { viewport } from '../viewport.svelte';
-  import { wheelPager } from '../wheel-pager';
+  import { strokePager } from '../stroke-pager';
   import Button from './Button.svelte';
   import {
     canShiftMonth,
@@ -153,8 +153,7 @@
   // A two-finger sideways swipe drags the grid with the fingers and slides to the next or previous
   // month (fingers left: the later month). The calendar lives in a popover, so an open layer is no
   // reason to leave the wheel alone; the month and year picker has no months to walk.
-  const trackpad = wheelPager({
-    axis: 'x',
+  const trackpad = strokePager({
     surface: () => track,
     neighbours: () => ({
       prev: view === 'days' && canShiftMonth(month, -1, minMonth, maxMonth),

@@ -14,7 +14,7 @@
   import { moduleContext } from '../../shell/module-context';
   import { attentionQuery, syncQuery } from './queries';
   import { isMobileOs } from '../../lib/platform';
-  import { defaultWheelBlocked, wheelPager } from '../../lib/wheel-pager';
+  import { defaultWheelBlocked, strokePager } from '../../lib/stroke-pager';
   import { neighbourTab, pathForTab, type SyncTab, tabsWithCounts } from './tabs';
 
   let { tab, fill = false, children }: { tab: SyncTab; fill?: boolean; children: Snippet } = $props();
@@ -26,8 +26,7 @@
   let panel = $state<HTMLElement | null>(null);
   // A two-finger sideways swipe drags the panel with the fingers and slides to the next or previous
   // tab (each tab is a route, so the new page plays the slide-in: `id`).
-  const trackpad = wheelPager({
-    axis: 'x',
+  const trackpad = strokePager({
     id: 'sync-tabs',
     target: (step) => neighbourTab(tab, step) ?? undefined,
     here: () => tab,
