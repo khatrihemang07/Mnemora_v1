@@ -138,7 +138,7 @@
   // A two-finger sideways swipe drags the page with the fingers and steps the period (fingers
   // left: the later one, whatever the scroll-direction setting); over the Day/Week/Month bar it
   // switches the kind instead. Left alone: over sideways-scrolling content, text fields, anything
-  // open, or at an end (`strokePager`, `lib/wheel-pager.ts`).
+  // open, or at an end (`strokePager`, `lib/stroke-pager.ts`).
   const idle = (e: WheelEvent, page: HTMLElement, own = false) =>
     !slot.active ||
     pickerOpen ||
