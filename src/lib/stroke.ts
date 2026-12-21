@@ -55,6 +55,8 @@ export interface StrokeState {
   travel: number;
   /** The stroke has taken its step: the rest of it is ignored. */
   committed: boolean;
+  /** The native phases say the stroke is over (it ended, or its momentum began): the next `began` is always a new stroke. */
+  ended: boolean;
   /** A native `began` is waiting for the next wheel event to start a stroke. */
   began: boolean;
   /** When the latest native phase message arrived. */
@@ -98,6 +100,7 @@ export const initialStroke = (): StrokeState => ({
   peak: 0,
   travel: 0,
   committed: false,
+  ended: false,
   began: false,
   nativeAt: Number.NEGATIVE_INFINITY,
   nativeMomentum: false,
@@ -105,12 +108,20 @@ export const initialStroke = (): StrokeState => ({
 
 export function strokeReduce(s: StrokeState, input: StrokeInput): StrokeResult {
   if (input.kind === 'phase') {
-    const racing = input.phase === 'began' && input.t - s.startT <= NATIVE_RACE_MS;
+    // A `began` that races the stroke's own first wheel event is that stroke, unless the phases
+    // have said the stroke is over: then it is a new one, whatever the gap.
+    const racing = input.phase === 'began' && !s.ended && input.t - s.startT <= NATIVE_RACE_MS;
+    const over =
+      input.phase === 'ended' ||
+      input.phase === 'cancelled' ||
+      input.momentum === 'began' ||
+      input.momentum === 'changed';
     return {
       state: {
         ...s,
         nativeAt: input.t,
         began: input.phase === 'began' ? !racing : s.began,
+        ended: input.phase === 'began' ? false : s.ended || over,
         nativeMomentum: input.momentum === 'began' || input.momentum === 'changed',
       },
       fresh: false,
@@ -129,7 +140,15 @@ export function strokeReduce(s: StrokeState, input: StrokeInput): StrokeResult {
 
   let next: StrokeState = { ...s, began: false, lastT: input.t };
   if (fresh) {
-    next = { ...next, startT: input.t, travel: 0, committed: false, falling: 0, peak: mag };
+    next = {
+      ...next,
+      startT: input.t,
+      travel: 0,
+      committed: false,
+      ended: false,
+      falling: 0,
+      peak: mag,
+    };
   }
   const falling = mag < s.prev ? next.falling + 1 : mag > s.prev ? 0 : next.falling;
   const peak = Math.max(next.peak, mag);

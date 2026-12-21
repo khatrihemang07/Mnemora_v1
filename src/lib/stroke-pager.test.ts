@@ -66,4 +66,15 @@ describe('a stroke in flight across a remount (Sync tabs: a step remounts the pa
     expect(inherit({ stroke: first.state, queued: 0 }, 1000)).toBeNull();
     expect(inherit(undefined, 0)).toBeNull();
   });
+
+  it('a step a fresh stroke queued survives the remount however long ago its last event was', () => {
+    const stale = stream(initialStroke(), 3, 0, 10).state;
+    expect(inherit({ stroke: stale, queued: 1 }, 900)?.queued).toBe(1);
+    expect(inherit({ stroke: stale, queued: 0 }, 900)).toBeNull();
+  });
+
+  it('but not for ever', () => {
+    const stale = stream(initialStroke(), 3, 0, 10).state;
+    expect(inherit({ stroke: stale, queued: 1 }, 60_000)).toBeNull();
+  });
 });

@@ -122,6 +122,46 @@ describe('stroke reducer: a stall after the commit (heuristic)', () => {
   });
 });
 
+describe('stroke reducer: a native began after the previous stroke ended', () => {
+  it('always starts a new stroke, even within the race window of the first stroke’s start', () => {
+    const { out } = run([
+      phase(0, 'began'),
+      wheel(1, 10),
+      wheel(5, 10),
+      phase(20, 'ended'),
+      phase(21, 'none', 'began'),
+      phase(40, 'began'),
+      wheel(45, 10),
+      wheel(50, 10),
+    ]);
+    expect(out[2]?.commit).toBe(1);
+    expect(out[6]?.fresh).toBe(true);
+    expect(out[7]?.commit).toBe(1);
+  });
+
+  it('still treats a began right after a DOM-first stroke start as the same stroke', () => {
+    const { out } = run([wheel(0, 8), phase(10, 'began'), wheel(20, 8)]);
+    expect(out[2]?.fresh).toBe(false);
+    expect(out[2]?.commit).toBe(1);
+  });
+
+  it('a stroke commits in each of two back-to-back strokes at 50, 150 and 220 ms gaps', () => {
+    for (const gap of [50, 150, 220]) {
+      const events: StrokeInput[] = [phase(0, 'began')];
+      for (let i = 0; i < 8; i++) events.push(wheel(1 + i * 4, 15));
+      events.push(phase(40, 'ended'));
+      const t = 33 + gap;
+      events.push(phase(t, 'began'));
+      for (let i = 0; i < 8; i++) events.push(wheel(t + 1 + i * 4, 15));
+      const { out } = run(events);
+      expect(
+        out.filter((r) => r.commit !== 0),
+        `gap ${gap}`,
+      ).toHaveLength(2);
+    }
+  });
+});
+
 describe('stroke reducer: native phases (the Mac app)', () => {
   it('a native began starts a new stroke on the next wheel event, however small the gap', () => {
     const { out } = run([

@@ -83,9 +83,14 @@ export interface InFlight {
 /** A remount continues a stroke whose latest wheel event is no older than this. */
 const INHERIT_MS = COMMITTED_GAP_MS;
 
-/** The stroke `kept` left for a page mounting at `now`, if it is still in flight. */
+/** A queued step is carried over a remount for this long, whenever the stroke's last event was. */
+const QUEUED_MS = 1500;
+
+/** The stroke `kept` left for a page mounting at `now`: still in flight, or a step it queued that is yet to be taken. */
 export function inherit(kept: InFlight | undefined, now: number): InFlight | null {
-  return kept && now - kept.stroke.lastT < INHERIT_MS ? kept : null;
+  if (!kept) return null;
+  const age = now - kept.stroke.lastT;
+  return age < INHERIT_MS || (kept.queued !== 0 && age < QUEUED_MS) ? kept : null;
 }
 
 const inFlight = new Map<string, InFlight>();
@@ -128,7 +133,8 @@ export function strokePager(o: StrokePagerOptions): Attachment<HTMLElement> {
     let timer = 0;
 
     const save = () => {
-      if (o.id) inFlight.set(o.id, { stroke, queued });
+      // A page that has gone leaves the record to the one that replaced it.
+      if (o.id && !track.gone) inFlight.set(o.id, { stroke, queued });
     };
 
     const el = () => o.surface() ?? null;
@@ -196,10 +202,11 @@ export function strokePager(o: StrokePagerOptions): Attachment<HTMLElement> {
 
     /** The step a fresh stroke committed during the settle, if this page is still here to take it. */
     function takeQueued() {
+      if (track.gone) return;
       const q = queued;
       queued = 0;
       save();
-      if (q === 0 || track.gone || busy) return;
+      if (q === 0 || busy) return;
       const n = o.neighbours();
       if (q === 1 ? n.next : n.prev) void settle(q);
     }
@@ -292,6 +299,8 @@ export function strokePager(o: StrokePagerOptions): Attachment<HTMLElement> {
     node.addEventListener('wheel', onwheel, { passive: false });
     const offPhases = onScrollPhase((m) => {
       stroke = strokeReduce(stroke, { kind: 'phase', ...m }).state;
+      // A `began` between two wheel events must reach the page a step is about to mount.
+      save();
     });
 
     // A page that remounted for the last step plays the entrance its predecessor owed it.
