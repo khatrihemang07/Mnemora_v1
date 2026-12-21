@@ -52,7 +52,7 @@ impl Default for Timing {
             search: Duration::from_secs(5),
             dial: Duration::from_secs(3),
             step: Duration::from_secs(10),
-            confirm: Duration::from_secs(300),
+            confirm: Duration::from_mins(5),
             grace: Duration::from_secs(5),
         }
     }

@@ -466,7 +466,7 @@ mod tests {
         let (store, _dir) = store();
         store.import_bytes("a", None, b"hello").unwrap();
         let path = store.blob_path(HELLO_SHA).unwrap();
-        let old = SystemTime::now() - std::time::Duration::from_secs(40 * 86_400);
+        let old = SystemTime::now() - std::time::Duration::from_hours(960);
         std::fs::File::options()
             .write(true)
             .open(&path)
@@ -482,7 +482,7 @@ mod tests {
             use std::os::unix::fs::MetadataExt;
             assert_eq!(inode.ino(), after.ino());
         }
-        assert!(after.modified().unwrap() > old + std::time::Duration::from_secs(86_400));
+        assert!(after.modified().unwrap() > old + std::time::Duration::from_hours(24));
     }
 
     #[test]

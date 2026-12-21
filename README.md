@@ -6,7 +6,7 @@ Your data stays on your device in a single SQLite file.
 
 ## Requirements
 
-- Rust (stable, 1.90+) and `cargo install tauri-cli` (used as `cargo tauri`)
+- Rust (stable, 1.95+) and `cargo install tauri-cli` (used as `cargo tauri`)
 - Node (current LTS) and pnpm
 - macOS, Windows or Linux for desktop. Android builds also need Homebrew OpenJDK 21 and the Android command-line tools.
 

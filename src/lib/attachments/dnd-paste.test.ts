@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { FileSource } from './adapter';
-import { addNonEmpty, pasteFilesOnAndroid } from './dnd';
+import { addNonEmpty, pasteClipboardFiles, pasteFilesOnAndroid } from './dnd';
 import type { PendingFiles } from './pending.svelte';
 
 const file = (bytes: number): FileSource => ({
@@ -31,6 +31,31 @@ describe('pasteFilesOnAndroid', () => {
       throw new Error('no');
     });
     expect(add).not.toHaveBeenCalled();
+  });
+});
+
+describe('pasteClipboardFiles', () => {
+  it('attaches what the phone finds and puts nothing back', async () => {
+    const { add, pending } = sink();
+    const restore = vi.fn();
+    await pasteClipboardFiles(pending, restore, async () => [path]);
+    expect(add).toHaveBeenCalledWith([path]);
+    expect(restore).not.toHaveBeenCalled();
+  });
+  it('puts the text back when the phone finds no file', async () => {
+    const { add, pending } = sink();
+    const restore = vi.fn();
+    await pasteClipboardFiles(pending, restore, async () => []);
+    expect(add).not.toHaveBeenCalled();
+    expect(restore).toHaveBeenCalledOnce();
+  });
+  it('puts the text back when reading the clipboard fails', async () => {
+    const { pending } = sink();
+    const restore = vi.fn();
+    await pasteClipboardFiles(pending, restore, async () => {
+      throw new Error('refused');
+    });
+    expect(restore).toHaveBeenCalledOnce();
   });
 });
 

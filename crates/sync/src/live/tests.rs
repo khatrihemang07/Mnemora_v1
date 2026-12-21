@@ -1,6 +1,7 @@
 //! The session manager over real loopback sockets, between two in-memory devices with nothing to
 //! sync: what is tested here is which connection survives and that a session runs over it.
 
+use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -38,12 +39,13 @@ struct TestHost {
     fault: Arc<AtomicBool>,
     /// How often the Devices tab was told to read again.
     announced: Arc<AtomicUsize>,
-    /// This device keeps files (it says so in its Hello), and has none it lacks.
+    /// This device keeps files (it says so in its Hello).
     files: bool,
+    store: Shared,
 }
 
-/// A Module that keeps files and refers to none: enough to take part in the file exchange.
-struct Files;
+/// A Module that keeps files, in memory: enough to take part in the file exchange.
+struct Files(Shared);
 
 impl Module for Files {
     fn id(&self) -> &'static str {
@@ -56,32 +58,103 @@ impl Module for Files {
     }
     fn register_settings(&self, _: &mut SettingsRegistry) {}
     fn blobs(&self, _: &Connection) -> Option<Box<dyn BlobStore>> {
-        Some(Box::new(NoFiles))
+        Some(Box::new(MemBlobs(Arc::clone(&self.0))))
     }
 }
 
-struct NoFiles;
+/// One device's files: what it holds, the parts it is still receiving and the hashes it lacks.
+#[derive(Default)]
+struct MemFiles {
+    held: HashMap<String, Vec<u8>>,
+    parts: HashMap<String, Vec<u8>>,
+    wanted: Vec<String>,
+    /// The offset of every chunk received, in order.
+    offsets: Vec<u64>,
+    /// How long taking in a chunk takes, so a test can cut in while a transfer runs.
+    receive_delay: Duration,
+}
 
-impl BlobStore for NoFiles {
-    fn wanted(&self, _: &Connection, _: BlobKind) -> AppResult<Vec<String>> {
-        Ok(Vec::new())
+type Shared = Arc<Mutex<MemFiles>>;
+
+fn mem(shared: &Shared) -> std::sync::MutexGuard<'_, MemFiles> {
+    shared.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn sha_of(bytes: &[u8]) -> String {
+    use std::fmt::Write as _;
+    ring::digest::digest(&ring::digest::SHA256, bytes)
+        .as_ref()
+        .iter()
+        .fold(String::new(), |mut hex, b| {
+            let _ = write!(hex, "{b:02x}");
+            hex
+        })
+}
+
+struct MemBlobs(Shared);
+
+impl BlobStore for MemBlobs {
+    fn wanted(&self, _: &Connection, kind: BlobKind) -> AppResult<Vec<String>> {
+        let f = mem(&self.0);
+        Ok(if kind == BlobKind::File {
+            f.wanted
+                .iter()
+                .filter(|sha| !f.held.contains_key(*sha))
+                .cloned()
+                .collect()
+        } else {
+            Vec::new()
+        })
     }
-    fn held_len(&self, _: BlobKind, _: &str) -> Option<u64> {
-        None
+    fn held_len(&self, kind: BlobKind, sha: &str) -> Option<u64> {
+        if kind != BlobKind::File {
+            return None;
+        }
+        mem(&self.0).held.get(sha).map(|b| b.len() as u64)
     }
-    fn read(&self, _: BlobKind, _: &str, _: u64, _: usize) -> AppResult<Vec<u8>> {
-        Ok(Vec::new())
+    fn read(&self, _: BlobKind, sha: &str, offset: u64, max: usize) -> AppResult<Vec<u8>> {
+        let f = mem(&self.0);
+        let bytes = f.held.get(sha).map_or(&[][..], Vec::as_slice);
+        let start = usize::try_from(offset)
+            .unwrap_or(usize::MAX)
+            .min(bytes.len());
+        Ok(bytes[start..(start + max).min(bytes.len())].to_vec())
     }
-    fn received_len(&self, _: BlobKind, _: &str) -> u64 {
-        0
+    fn received_len(&self, _: BlobKind, sha: &str) -> u64 {
+        mem(&self.0).parts.get(sha).map_or(0, |p| p.len() as u64)
     }
-    fn receive(&self, _: BlobKind, _: &str, _: u64, _: &[u8]) -> AppResult<()> {
+    fn receive(&self, _: BlobKind, sha: &str, offset: u64, bytes: &[u8]) -> AppResult<()> {
+        let delay = mem(&self.0).receive_delay;
+        std::thread::sleep(delay);
+        let mut f = mem(&self.0);
+        f.offsets.push(offset);
+        let part = f.parts.entry(sha.to_owned()).or_default();
+        if offset == 0 {
+            part.clear();
+        } else if offset != part.len() as u64 {
+            return Err(mnemora_core::error::AppError::new(
+                mnemora_core::error::ErrorCode::Validation,
+                "out of order",
+            ));
+        }
+        part.extend_from_slice(bytes);
         Ok(())
     }
-    fn finish(&self, _: BlobKind, _: &str) -> AppResult<()> {
+    fn finish(&self, _: BlobKind, sha: &str) -> AppResult<()> {
+        let mut f = mem(&self.0);
+        let part = f.parts.remove(sha).unwrap_or_default();
+        if sha_of(&part) != sha {
+            return Err(mnemora_core::error::AppError::new(
+                mnemora_core::error::ErrorCode::Validation,
+                "not intact",
+            ));
+        }
+        f.held.insert(sha.to_owned(), part);
         Ok(())
     }
-    fn discard(&self, _: BlobKind, _: &str) {}
+    fn discard(&self, _: BlobKind, sha: &str) {
+        mem(&self.0).parts.remove(sha);
+    }
 }
 
 impl PairingHost for TestHost {
@@ -120,7 +193,7 @@ impl Host for TestHost {
     fn registry(&self) -> Registry {
         assert!(!self.fault.swap(false, Ordering::SeqCst), "test fault");
         let modules: Vec<Box<dyn Module>> = if self.files {
-            vec![Box::new(Files)]
+            vec![Box::new(Files(Arc::clone(&self.store)))]
         } else {
             Vec::new()
         };
@@ -151,6 +224,8 @@ struct Device {
     live: Live,
     fault: Arc<AtomicBool>,
     announced: Arc<AtomicUsize>,
+    /// The files this device keeps, when it moves files.
+    store: Shared,
 }
 
 impl Device {
@@ -167,7 +242,12 @@ impl Device {
         dial_each: Duration,
         local_network: Arc<LocalNetwork>,
     ) -> Self {
-        Self::build_with(id, dial_each, local_network, None).await
+        Self::build_with(id, dial_each, local_network, None, |_| {}).await
+    }
+
+    /// A device whose pace is adjusted by `tune`.
+    async fn tuned(id: &'static str, tune: impl FnOnce(&mut Pace)) -> Self {
+        Self::build_with(id, Duration::from_secs(3), LocalNetwork::off(), None, tune).await
     }
 
     /// A device that moves files, and gives up a connection silent for `silence`.
@@ -177,6 +257,7 @@ impl Device {
             Duration::from_secs(3),
             LocalNetwork::off(),
             Some(silence),
+            |_| {},
         )
         .await
     }
@@ -186,6 +267,7 @@ impl Device {
         dial_each: Duration,
         local_network: Arc<LocalNetwork>,
         files: Option<Duration>,
+        tune: impl FnOnce(&mut Pace),
     ) -> Self {
         let mut conn = db::open_in_memory().unwrap();
         let dir = tempfile::tempdir().unwrap();
@@ -193,12 +275,14 @@ impl Device {
         hlc::set_device_id(&conn, id).unwrap();
         let fault = Arc::new(AtomicBool::new(false));
         let announced = Arc::new(AtomicUsize::new(0));
+        let store = Shared::default();
         let host = Arc::new(TestHost {
             device: id.to_owned(),
             conn: Mutex::new(conn),
             fault: Arc::clone(&fault),
             announced: Arc::clone(&announced),
             files: files.is_some(),
+            store: Arc::clone(&store),
         });
         let local = LocalHandshake::new({
             let host = Arc::clone(&host);
@@ -210,16 +294,17 @@ impl Device {
             local,
         };
         let listener = Listener::bind(config.clone(), LOCALHOST, 0).await.unwrap();
-        let pace = Pace {
+        let mut pace = Pace {
             dial_each,
             // No retries during the test.
             retry: Schedule {
-                steps: vec![Duration::from_secs(600)],
-                steady: Duration::from_secs(600),
+                steps: vec![Duration::from_mins(10)],
+                steady: Duration::from_mins(10),
             },
             silence: files.unwrap_or(Pace::default().silence),
             ..Pace::default()
         };
+        tune(&mut pace);
         let live = Live::start(
             host,
             config.clone(),
@@ -236,6 +321,7 @@ impl Device {
             live,
             fault,
             announced,
+            store,
         }
     }
 
@@ -619,7 +705,7 @@ async fn reachable_over(two_routes: bool) {
 async fn a_connection_that_goes_silent_in_the_file_exchange_is_let_go() {
     let (a, mut b) = (
         Device::with_files("dev-a", Duration::from_millis(300)).await,
-        Device::with_files("dev-b", Duration::from_secs(60)).await,
+        Device::with_files("dev-b", Duration::from_mins(1)).await,
     );
     a.pair_with(&b);
     b.pair_with(&a);
@@ -655,6 +741,170 @@ async fn a_connection_that_goes_silent_in_the_file_exchange_is_let_go() {
 
     until("the silent connection to be let go", || {
         a.live.dialled_by_me("dev-b").is_none()
+    })
+    .await;
+    drop(end);
+}
+
+/// A connection replaced in the middle of a file transfer: what arrived of the file is kept, the
+/// new connection goes on from there (not from 0) and the file arrives whole and intact.
+#[tokio::test]
+async fn a_connection_replaced_in_the_middle_of_a_file_transfer_resumes_on_the_new_one() {
+    let (a, mut b) = (
+        Device::with_files("dev-a", Duration::from_mins(1)).await,
+        Device::with_files("dev-b", Duration::from_mins(1)).await,
+    );
+    a.pair_with(&b);
+    b.pair_with(&a);
+    // a holds a file of five chunks; b lacks it and takes a while over each chunk.
+    let bytes: Vec<u8> = (0..5 * crate::blobs::CHUNK)
+        .map(|i| u8::try_from(i % 251).unwrap())
+        .collect();
+    let sha = sha_of(&bytes);
+    mem(&a.store).held.insert(sha.clone(), bytes);
+    {
+        let mut f = mem(&b.store);
+        f.wanted.push(sha.clone());
+        f.receive_delay = Duration::from_millis(150);
+    }
+    let a_to_b = dial(&a.config, b.addr()).await.unwrap();
+    let Some(Incoming::Peer(at_b)) = b.listener.accept().await else {
+        panic!("b did not get a's connection");
+    };
+    a.live.adopt(a_to_b);
+    b.live.accept(*at_b);
+    until("part of the file to arrive", || {
+        mem(&b.store).parts.get(&sha).is_some_and(|p| !p.is_empty())
+    })
+    .await;
+    assert!(!mem(&b.store).held.contains_key(&sha), "still in flight");
+
+    // a dials again, as a restarted device would: both ends replace the connection they hold.
+    let kept_before = mem(&b.store).offsets.len();
+    let again = dial(&a.config, b.addr()).await.unwrap();
+    let Some(Incoming::Peer(at_b)) = b.listener.accept().await else {
+        panic!("b did not get a's second connection");
+    };
+    a.live.adopt(again);
+    b.live.accept(*at_b);
+
+    until("the whole file on b", || {
+        mem(&b.store).held.contains_key(&sha)
+    })
+    .await;
+    let f = mem(&b.store);
+    assert_eq!(sha_of(&f.held[&sha]), sha, "the same bytes");
+    assert!(
+        f.offsets[kept_before..].iter().all(|o| *o != 0),
+        "the new connection went on from what was kept: {:?}",
+        f.offsets
+    );
+    assert!(f.parts.is_empty(), "no part left");
+}
+
+/// b finishes the records of the first session over `at_b` by hand, then stops answering with
+/// its end of the line left open: a phone force-stopped, a Wi-Fi that dropped. The returned end
+/// keeps the socket open for as long as it lives.
+async fn go_silent_after_first_session(
+    b: &Device,
+    at_b: crate::net::Established,
+) -> Endpoint<crate::net::NetTransport> {
+    let session = Session::new(
+        b.id.to_owned(),
+        b.live.host().registry(),
+        b.live.host().bus(),
+    );
+    let mut end = Endpoint::new(session, at_b.transport);
+    for _ in 0..300 {
+        b.live
+            .host()
+            .with_db(&mut |conn| {
+                end.poll(conn)?;
+                Ok(())
+            })
+            .unwrap();
+        if end.is_done() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert!(end.is_done(), "the records did not finish");
+    end
+}
+
+/// The Mac held a connection to a phone that then died without a word (no FIN). The phone
+/// restarts and dials again. Whoever dialled the held one, and whichever id is lower, the new
+/// connection must be taken: refusing it (the old tie rule, "the lower id's connection is kept")
+/// left both sides unable to sync until "Sync now" dialled the other way.
+#[tokio::test]
+async fn a_restarted_device_that_dials_again_replaces_the_dead_connection_held() {
+    let (mut a, mut b) = (
+        Device::tuned("dev-a", |p| p.race_window = Duration::from_millis(100)).await,
+        Device::new("dev-b").await,
+    );
+    a.pair_with(&b);
+    b.pair_with(&a);
+    // a (the lower id, whose connection the old rule kept against b's) dialled the held one.
+    let a_to_b = dial(&a.config, b.addr()).await.unwrap();
+    let Some(Incoming::Peer(at_b)) = b.listener.accept().await else {
+        panic!("b did not get a's connection");
+    };
+    a.live.adopt(a_to_b);
+    let silent_end = go_silent_after_first_session(&b, *at_b).await;
+    until("a to hold its own connection", || {
+        a.live.dialled_by_me("dev-b") == Some(true)
+    })
+    .await;
+    // Long enough that it is no longer a race.
+    tokio::time::sleep(Duration::from_millis(250)).await;
+
+    // b comes back and dials again.
+    let again = dial(&b.config, a.addr()).await.unwrap();
+    let Some(Incoming::Peer(at_a)) = a.listener.accept().await else {
+        panic!("a did not get b's second connection");
+    };
+    a.live.accept(*at_a);
+    until("a to hold b's new connection", || {
+        a.live.dialled_by_me("dev-b") == Some(false)
+    })
+    .await;
+    drop((silent_end, again));
+}
+
+/// The control: two connections made together are still a race, and the lower id's is kept.
+#[tokio::test]
+async fn a_simultaneous_dial_is_still_a_race_with_the_default_window() {
+    both_dial(true).await;
+}
+
+/// A held connection whose other end went away while it was idle must not stay "reachable" for
+/// ever: the heartbeat starts a session, nothing answers, and the connection is given up (which
+/// is what the Devices tab reads, so it stops saying "Up to date").
+#[tokio::test]
+async fn an_idle_connection_whose_other_end_vanished_is_noticed_and_shown_as_away() {
+    let (a, mut b) = (
+        Device::tuned("dev-a", |p| {
+            p.heartbeat = Duration::from_millis(100);
+            p.silence = Duration::from_millis(300);
+        })
+        .await,
+        Device::new("dev-b").await,
+    );
+    a.pair_with(&b);
+    b.pair_with(&a);
+    let a_to_b = dial(&a.config, b.addr()).await.unwrap();
+    let Some(Incoming::Peer(at_b)) = b.listener.accept().await else {
+        panic!("b did not get a's connection");
+    };
+    a.live.adopt(a_to_b);
+    let end = go_silent_after_first_session(&b, *at_b).await;
+    until("a to show b reachable", || {
+        a.live.snapshot().get("dev-b").is_some_and(|l| l.reachable)
+    })
+    .await;
+
+    until("a to notice b is gone", || {
+        a.live.snapshot().get("dev-b").is_some_and(|l| !l.reachable)
     })
     .await;
     drop(end);

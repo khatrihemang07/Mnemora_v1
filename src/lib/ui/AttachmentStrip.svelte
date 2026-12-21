@@ -18,12 +18,14 @@
   import Trash2 from '~icons/lucide/trash-2';
   import {
     copyOne,
+    dragOutOne,
     openAttachment,
     removeWithUndo,
     revealAttachment,
     saveOne,
     shareOne,
   } from '../attachments/actions';
+  import { createDragGesture } from '../attachments/drag-out';
   import { isImage } from '../attachments/format';
   import { type OwnerKind, useOwnerAttachments } from '../attachments/load';
   import { attachmentUrl } from '../attachments/url';
@@ -73,7 +75,14 @@
       if (pressed) openMenu(pressed, { x, y });
     },
   });
+  const dragGesture = createDragGesture();
   const touchLike = (e: PointerEvent) => e.pointerType === 'touch' || e.pointerType === 'pen';
+
+  /** A press ended or was cancelled: the long-press timer and the drag gesture both stop. */
+  function endPress() {
+    press.cancel();
+    dragGesture.end();
+  }
 
   /** The handlers every file shares: right-click, long-press, and a click that a long-press does not count. */
   function gestures(file: Attachment) {
@@ -88,15 +97,21 @@
         openMenu(file, e.clientX === 0 && e.clientY === 0 ? (e.currentTarget as HTMLElement) : { x: e.clientX, y: e.clientY });
       },
       onpointerdown: (e: PointerEvent) => {
-        if (!touchLike(e)) return;
+        if (!touchLike(e)) {
+          if (file.file_present) dragGesture.down(e);
+          return;
+        }
         // The row around the strip has a long-press menu of its own: this one is for the file.
         e.stopPropagation();
         pressed = file;
         press.start(e.clientX, e.clientY);
       },
-      onpointermove: (e: PointerEvent) => touchLike(e) && press.move(e.clientX, e.clientY),
-      onpointerup: () => press.cancel(),
-      onpointercancel: () => press.cancel(),
+      onpointermove: (e: PointerEvent) => {
+        if (touchLike(e)) press.move(e.clientX, e.clientY);
+        else if (dragGesture.move(e)) void dragOutOne(file);
+      },
+      onpointerup: endPress,
+      onpointercancel: endPress,
     };
   }
 

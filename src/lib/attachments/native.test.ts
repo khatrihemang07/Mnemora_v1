@@ -4,7 +4,11 @@ import { type Adapter, native, web } from './adapter';
 import { type Composer, composerHolding, pastePlain, routeNativeDrag } from './dnd';
 import { createDesktopAdapter, dropSource } from './native';
 
+const startDrag = vi.hoisted(() => vi.fn());
+vi.mock('@crabnebula/tauri-plugin-drag', () => ({ startDrag }));
+
 const commands = vi.hoisted(() => ({
+  attachmentDragPath: vi.fn(),
   nativePickFiles: vi.fn(),
   nativeClipboardFiles: vi.fn(),
   nativeCopyAttachment: vi.fn(),
@@ -47,6 +51,35 @@ describe('the desktop adapter', () => {
     expect(await adapter.readPastedPaths?.()).toHaveLength(1);
     expect(adapter.readPastedPaths).toBeDefined();
     expect(createDesktopAdapter(web, false).readPastedPaths).toBeUndefined();
+  });
+
+  it('drags a present file out under the exposed copy, with its thumbnail as the drag image', async () => {
+    commands.attachmentDragPath.mockReturnValue(
+      ok({ path: '/t/open/ab/x.png', icon: '/t/thumb.jpg' }),
+    );
+    await createDesktopAdapter(web, true).dragOut?.({ ...file, file_present: true });
+    expect(commands.attachmentDragPath).toHaveBeenCalledWith(file.sha256);
+    expect(startDrag).toHaveBeenCalledWith({
+      item: ['/t/open/ab/x.png'],
+      icon: '/t/thumb.jpg',
+      mode: 'copy',
+    });
+  });
+
+  it('drags a file with no thumbnail under the generic icon', async () => {
+    commands.attachmentDragPath.mockReturnValue(ok({ path: '/t/a.pdf', icon: null }));
+    await createDesktopAdapter(web, true).dragOut?.({ ...file, file_present: true });
+    expect(startDrag.mock.calls[0]?.[0].icon).toMatch(/^data:image\/png;base64,/);
+  });
+
+  it('does not start a drag for a file that has not arrived', async () => {
+    await createDesktopAdapter(web, true).dragOut?.({ ...file, file_present: false });
+    expect(commands.attachmentDragPath).not.toHaveBeenCalled();
+    expect(startDrag).not.toHaveBeenCalled();
+  });
+
+  it('has no drag out on the web', () => {
+    expect(web.dragOut).toBeUndefined();
   });
 
   it('saves through the shell and has no Share', async () => {

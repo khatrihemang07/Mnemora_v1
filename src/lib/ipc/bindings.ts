@@ -122,6 +122,11 @@ export const commands = {
 	 *  while the file has not arrived. Read it, never write it: files are named by their content.
 	 */
 	attachmentPath: (sha: string) => __TAURI_INVOKE<string | null>("attachment_path", { sha }),
+	/**
+	 *  The copy of a file to drag out of the window to Finder, and its thumbnail for the drag image.
+	 *  Fails with `not_found` while the file has not arrived, so a cloud-badged file cannot be dragged.
+	 */
+	attachmentDragPath: (sha: string) => typedError<DragSource, AppError>(__TAURI_INVOKE("attachment_drag_path", { sha })),
 	/**  The system "Open" dialog, any number of files. Empty when cancelled. */
 	nativePickFiles: () => __TAURI_INVOKE<PickedFile[]>("native_pick_files"),
 	/**  The system "Save" dialog for a stored file, then a copy of it. False when cancelled. */
@@ -1583,6 +1588,14 @@ export type DoneView = {
 	days: DoneDay[],
 	/**  Hand it back as the cursor for the next page; none when this was the last. */
 	next_cursor: string | null,
+};
+
+/**  What the desktop needs to start a drag of a file out to Finder. */
+export type DragSource = {
+	/**  The copy to drag, under the file's own name (never the stored blob, which is named by hash). */
+	path: string,
+	/**  The thumbnail to show under the pointer, when the file has one. */
+	icon: string | null,
 };
 
 /**  A slice of time by Due date, for grouping by Due date. */

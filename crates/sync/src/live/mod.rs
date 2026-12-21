@@ -100,6 +100,14 @@ pub struct Pace {
     /// How long a connection may hear nothing, in the middle of a session or of the file
     /// exchange, before it is given up on and closed.
     pub silence: Duration,
+    /// How long an open connection may stay idle before it starts a session just to check the
+    /// line is alive. A line whose other end vanished (a phone force-stopped, Wi-Fi dropped)
+    /// gives no sign while nothing is sent, so without this it would be held, and shown as "Up to
+    /// date", until the next change. The empty session either answers or ends in `silence`.
+    pub heartbeat: Duration,
+    /// How young a held connection must be for a new one from the same device to count as a
+    /// simultaneous-dial race (see `tie::RACE_WINDOW`); against an older one the new always wins.
+    pub race_window: Duration,
 }
 
 impl Default for Pace {
@@ -108,7 +116,9 @@ impl Default for Pace {
             debounce: Duration::from_secs(3),
             dial_each: Duration::from_secs(3),
             retry: Schedule::default(),
-            silence: Duration::from_secs(60),
+            silence: Duration::from_mins(1),
+            heartbeat: Duration::from_secs(30),
+            race_window: tie::RACE_WINDOW,
         }
     }
 }
@@ -123,6 +133,8 @@ mod pace_tests {
         assert_eq!(pace.debounce, Duration::from_secs(3));
         assert_eq!(pace.dial_each, Duration::from_secs(3));
         assert_eq!(pace.retry, Schedule::default());
-        assert_eq!(pace.silence, Duration::from_secs(60));
+        assert_eq!(pace.silence, Duration::from_mins(1));
+        assert_eq!(pace.heartbeat, Duration::from_secs(30));
+        assert_eq!(pace.race_window, Duration::from_secs(10));
     }
 }

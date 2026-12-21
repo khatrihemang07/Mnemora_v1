@@ -12,13 +12,13 @@ use crate::run::failure_message;
 use crate::types::{Backlog, BacklogState, PeriodRef};
 
 /// How long the loop waits before trying again after a Provider or Model could not be used.
-pub const RETRY: Duration = Duration::from_secs(15 * 60);
+pub const RETRY: Duration = Duration::from_mins(15);
 /// How long the loop waits before trying the Backlog again while it waits for a Provider that could
 /// not be reached: short, so it goes on by itself soon after the Provider is back.
-pub const BACKLOG_RETRY: Duration = Duration::from_secs(60);
+pub const BACKLOG_RETRY: Duration = Duration::from_mins(1);
 /// The longest the loop sleeps: it looks again at least this often, so a changed clock or zone
 /// is noticed.
-pub const LONGEST_SLEEP: Duration = Duration::from_secs(6 * 60 * 60);
+pub const LONGEST_SLEEP: Duration = Duration::from_hours(6);
 /// A moment past the cut-over, so the clock has certainly passed it when the loop wakes.
 pub const SLACK: Duration = Duration::from_secs(5);
 
@@ -199,7 +199,7 @@ mod tests {
 
     #[test]
     fn the_loop_sleeps_to_the_cut_over_but_never_past_the_longest_sleep() {
-        let hour = Duration::from_secs(3600);
+        let hour = Duration::from_hours(1);
         assert_eq!(sleep_for(Some(hour), Retry::No), hour);
         assert_eq!(sleep_for(None, Retry::No), LONGEST_SLEEP);
         assert_eq!(sleep_for(Some(hour * 24), Retry::No), LONGEST_SLEEP);
@@ -207,14 +207,11 @@ mod tests {
 
     #[test]
     fn a_later_retry_comes_in_fifteen_minutes_and_a_waiting_backlog_in_one() {
-        let hour = Duration::from_secs(3600);
-        assert_eq!(
-            sleep_for(Some(hour), Retry::Later),
-            Duration::from_secs(900)
-        );
+        let hour = Duration::from_hours(1);
+        assert_eq!(sleep_for(Some(hour), Retry::Later), Duration::from_mins(15));
         assert_eq!(
             sleep_for(Some(hour), Retry::BacklogWaiting),
-            Duration::from_secs(60)
+            Duration::from_mins(1)
         );
         assert_eq!(sleep_for(None, Retry::BacklogWaiting), BACKLOG_RETRY);
     }
@@ -223,7 +220,7 @@ mod tests {
     fn the_cut_over_wait_adds_the_slack_and_is_none_when_it_is_past() {
         assert_eq!(
             cut_over_wait(1_000, 61_000),
-            Some(Duration::from_secs(60) + SLACK)
+            Some(Duration::from_mins(1) + SLACK)
         );
         assert_eq!(cut_over_wait(1_000, 1_000), Some(SLACK));
         assert_eq!(cut_over_wait(2_000, 1_000), None);

@@ -8,7 +8,7 @@ use ring::rand::{SecureRandom, SystemRandom};
 /// Digits in a code.
 pub const DIGITS: usize = 8;
 /// How long a code, and the Allow question after it, may take.
-pub const LIFE: Duration = Duration::from_secs(120);
+pub const LIFE: Duration = Duration::from_mins(2);
 /// Wrong tries after which a code is dead.
 pub const MAX_TRIES: u8 = 3;
 
