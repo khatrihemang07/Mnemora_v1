@@ -111,10 +111,19 @@ class AttachmentActions(private val activity: ComponentActivity) {
         }
     }
 
-    /** What the clipboard holds as files (a copied picture, a file from Gallery or Files), as picks. */
+    /**
+     * What the clipboard holds as files (a copied picture, a file from Gallery or Files, a Photos
+     * copy), as picks. Looks at each item's URI, then its text and HTML for a `content://` URL.
+     * Logs the MIME types only.
+     */
     fun readClipboard(maxBytes: Long, done: (List<AttachmentFiles.Picked>) -> Unit) {
         val clip = (activity.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager)?.primaryClip
-        val uris = (0 until (clip?.itemCount ?: 0)).mapNotNull { clip?.getItemAt(it)?.uri }
+        val mimes = clip?.description?.let { d -> (0 until d.mimeTypeCount).map { d.getMimeType(it) } }.orEmpty()
+        val uris = (0 until (clip?.itemCount ?: 0)).flatMap { i ->
+            val item = clip?.getItemAt(i) ?: return@flatMap emptyList()
+            ClipboardUris.collect(item.uri?.toString(), item.text?.toString(), item.htmlText)
+        }.map { Uri.parse(it) }
+        Log.d(TAG, "clipboard: mime=$mimes items=${clip?.itemCount ?: 0} uris=${uris.size}")
         if (uris.isEmpty()) {
             done(emptyList())
             return

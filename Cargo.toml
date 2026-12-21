@@ -5,7 +5,7 @@ members = ["crates/core", "crates/attachments", "crates/journal", "crates/todo",
 [workspace.package]
 version = "0.2.34"
 edition = "2024"
-rust-version = "1.90"
+rust-version = "1.95"
 license = "UNLICENSED"
 publish = false
 
@@ -20,11 +20,13 @@ mnemora-ai = { path = "crates/ai" }
 mnemora-next = { path = "crates/next" }
 mnemora-providers = { path = "crates/providers" }
 # Tauri 2.x stable. Crates.io "latest" is 3.0 alpha; we deliberately stay on 2.x.
-tauri = { version = "=2.12.4", default-features = false }
-tauri-build = "=2.7.3"
-tauri-plugin-opener = "=2.7.2"
-# Native open and save dialogs (desktop). 2.8.4 is the newest that accepts tauri 2.12.
-tauri-plugin-dialog = "=2.8.4"
+tauri = { version = "=2.13.1", default-features = false }
+tauri-build = "=2.8.1"
+tauri-plugin-opener = "=2.7.3"
+# Native open and save dialogs (desktop). Matches tauri 2.13.
+tauri-plugin-dialog = "=2.9.0"
+# Drag an Attachment out of the window to Finder (desktop only). Needs tauri 2.13.
+tauri-plugin-drag = "=2.2.0"
 # The macOS pasteboard (Finder file copies, pictures, Copy) and the Paste and Match Style action. Same versions Tauri itself uses.
 objc2 = "=0.6.5"
 objc2-app-kit = { version = "=0.3.2", default-features = false }

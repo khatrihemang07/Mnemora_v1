@@ -13,7 +13,7 @@ use ureq::tls::{Certificate, RootCerts, TlsConfig};
 /// How long a connection may take to open.
 pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 /// How long a Provider may take to answer, from the request to the last byte of the reply.
-pub const REPLY_TIMEOUT: Duration = Duration::from_secs(120);
+pub const REPLY_TIMEOUT: Duration = Duration::from_mins(2);
 
 /// Largest reply read in one go (a whole answer, or a model list).
 const MAX_REPLY_BYTES: u64 = 16 * 1024 * 1024;

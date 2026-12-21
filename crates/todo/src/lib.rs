@@ -39,8 +39,6 @@ mod sheet_fixture_tests;
 mod sheet_text;
 mod steps;
 mod subtask;
-#[cfg(test)]
-mod subtask_tests;
 mod sync;
 mod task;
 mod task_service;

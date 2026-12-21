@@ -274,6 +274,34 @@ pub fn attachment_reveal<R: Runtime>(
         .map_err(|e| AppError::new(ErrorCode::Io, "Could not show the file").with_details(e))
 }
 
+/// What the desktop needs to start a drag of a file out to Finder.
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct DragSource {
+    /// The copy to drag, under the file's own name (never the stored blob, which is named by hash).
+    pub path: String,
+    /// The thumbnail to show under the pointer, when the file has one.
+    pub icon: Option<String>,
+}
+
+/// The copy of a file to drag out of the window to Finder, and its thumbnail for the drag image.
+/// Fails with `not_found` while the file has not arrived, so a cloud-badged file cannot be dragged.
+#[tauri::command]
+#[specta::specta]
+pub fn attachment_drag_path(
+    state: State<'_, AppState>,
+    sha: String,
+) -> Result<DragSource, AppError> {
+    let path = named_copy(&state, &sha)?;
+    let icon = store(&state)
+        .thumb_path(&sha)
+        .filter(|p| p.is_file())
+        .map(|p| p.display().to_string());
+    Ok(DragSource {
+        path: path.display().to_string(),
+        icon,
+    })
+}
+
 /// The absolute path of a file's stored copy, to hand to a native share or save dialog. `None`
 /// while the file has not arrived. Read it, never write it: files are named by their content.
 #[tauri::command]

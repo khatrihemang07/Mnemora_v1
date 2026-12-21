@@ -12,7 +12,7 @@ use crate::test_support::{Cluster, TestApp, history_rows};
 use mnemora_harness::scripted::Reply;
 
 /// A real 1x1 PNG, as a pasted screenshot would be.
-fn png() -> Vec<u8> {
+pub(crate) fn png() -> Vec<u8> {
     vec![
         0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44,
         0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F,
@@ -22,19 +22,24 @@ fn png() -> Vec<u8> {
     ]
 }
 
-fn import(app: &TestApp, name: &str, text: &str) -> Value {
+pub(crate) fn import(app: &TestApp, name: &str, text: &str) -> Value {
     app.import_bytes(name, None, text.as_bytes().to_vec())
         .unwrap()
 }
 
-fn comment_with(app: &TestApp, task: &str, body: &str, files: &[Value]) -> Result<Value, Value> {
+pub(crate) fn comment_with(
+    app: &TestApp,
+    task: &str,
+    body: &str,
+    files: &[Value],
+) -> Result<Value, Value> {
     app.invoke(
         "todo_comment_add_with_files",
         json!({ "taskId": task, "body": body, "files": files }),
     )
 }
 
-fn files_of(app: &TestApp, kind: &str, owner: &Value) -> Vec<Value> {
+pub(crate) fn files_of(app: &TestApp, kind: &str, owner: &Value) -> Vec<Value> {
     app.invoke(
         "attachment_list",
         json!({ "ownerKind": kind, "ownerIds": [owner] }),
@@ -42,14 +47,14 @@ fn files_of(app: &TestApp, kind: &str, owner: &Value) -> Vec<Value> {
     .unwrap()
 }
 
-fn names_of(app: &TestApp, kind: &str, owner: &Value) -> Vec<String> {
+pub(crate) fn names_of(app: &TestApp, kind: &str, owner: &Value) -> Vec<String> {
     files_of(app, kind, owner)
         .iter()
         .map(|f| f["name"].as_str().unwrap().to_owned())
         .collect()
 }
 
-fn entry_with(app: &TestApp, text: &str, files: &[Value]) -> Result<Value, Value> {
+pub(crate) fn entry_with(app: &TestApp, text: &str, files: &[Value]) -> Result<Value, Value> {
     app.invoke(
         "journal_entry_create_with_files",
         json!({ "entry": {
@@ -559,6 +564,8 @@ fn the_ai_is_told_a_file_is_attached_but_never_what_is_in_it() {
         &[import(&app, "passport.pdf", "%PDF-SECRET-CONTENT")],
     )
     .unwrap();
+    let plain = seed_task(&app, "Buy milk", None);
+    comment_with(&app, &plain, "just words", &[]).unwrap();
     let entry = seed_entry(&app, "2026-10-22", "Went out.");
     app.invoke::<Value>(
         "journal_entry_update_with_files",
@@ -571,21 +578,31 @@ fn the_ai_is_told_a_file_is_attached_but_never_what_is_in_it() {
         vec![
             Reply::calls(&[(
                 "todo_read",
+                &format!(r#"{{"id":"{plain}","comments":true}}"#),
+            )]),
+            Reply::calls(&[(
+                "todo_read",
                 &format!(r#"{{"id":"{task}","comments":true}}"#),
             )]),
             Reply::calls(&[("journal_read", &format!(r#"{{"id":"{entry}"}}"#))]),
             Reply::text(&["Done."]),
         ],
     );
+    // A Comment with no files has no such line.
     assert!(
-        results[0].contains("Attached: passport.pdf (application/pdf)"),
+        results[0].contains("just words") && !results[0].contains("Attached"),
         "{}",
         results[0]
     );
     assert!(
-        results[1].contains("Attached: map.png (image/png)"),
+        results[1].contains("Attached: passport.pdf (application/pdf)"),
         "{}",
         results[1]
+    );
+    assert!(
+        results[2].contains("Attached: map.png (image/png)"),
+        "{}",
+        results[2]
     );
     assert!(!results.iter().any(|r| r.contains("SECRET")));
 }
@@ -977,4 +994,45 @@ fn undo_of_a_tree_delete_restores_a_parent_with_a_comment_file_a_date_and_a_clos
         assert_eq!(t["id"], id);
     }
     assert_eq!(names_of(&app, "comment", &c["id"]), ["visa.txt"]);
+}
+
+#[test]
+fn the_drag_out_path_is_the_named_copy_with_the_thumbnail_and_a_bad_or_missing_sha_is_refused() {
+    let app = TestApp::new();
+    let task = seed_task(&app, "Plan", None);
+    let staged = import(&app, "my note.txt", "hello");
+    let image: Value = app
+        .import_bytes("shot.png", Some("image/png"), png())
+        .unwrap();
+    comment_with(&app, &task, "words", &[staged.clone(), image.clone()]).unwrap();
+    let got: Value = app
+        .invoke("attachment_drag_path", json!({ "sha": staged["sha256"] }))
+        .unwrap();
+    let path = std::path::PathBuf::from(got["path"].as_str().unwrap());
+    assert_eq!(path.file_name().unwrap(), "my note.txt");
+    assert_eq!(std::fs::read(&path).unwrap(), b"hello");
+    // The copy, not the stored blob (which is named by its hash).
+    let blob: Option<String> = app
+        .invoke("attachment_path", json!({ "sha": staged["sha256"] }))
+        .unwrap();
+    assert_ne!(Some(path.display().to_string()), blob);
+    assert!(got["icon"].is_null());
+
+    let got: Value = app
+        .invoke("attachment_drag_path", json!({ "sha": image["sha256"] }))
+        .unwrap();
+    assert_eq!(
+        std::path::Path::new(got["path"].as_str().unwrap())
+            .file_name()
+            .unwrap(),
+        "shot.png"
+    );
+    assert!(std::path::Path::new(got["icon"].as_str().unwrap()).is_file());
+
+    for sha in ["nope", "../../etc/passwd", &"0".repeat(64)] {
+        let err = app
+            .invoke::<Value>("attachment_drag_path", json!({ "sha": sha }))
+            .unwrap_err();
+        assert!(err["code"].is_string(), "{sha}: {err}");
+    }
 }

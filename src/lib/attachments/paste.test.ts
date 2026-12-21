@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { dragHasFiles, pasteIntent, type TransferLike, transferFiles } from './paste';
+import {
+  dragHasFiles,
+  pasteIntent,
+  stopsAndroidPaste,
+  type TransferLike,
+  transferFiles,
+} from './paste';
 import { ATTACHMENTS_MIME, encodePayload } from './payload';
 
 const png = new File([new Uint8Array(3)], 'image.png', { type: 'image/png' });
@@ -95,5 +101,34 @@ describe('dragHasFiles', () => {
     expect(dragHasFiles({ types: ['Files', 'text/uri-list'] })).toBe(true);
     expect(dragHasFiles({ types: ['text/plain'] })).toBe(false);
     expect(dragHasFiles({ types: null })).toBe(false);
+  });
+});
+
+describe('stopsAndroidPaste', () => {
+  const dt = (data: Record<string, string>): TransferLike => ({
+    types: Object.keys(data),
+    getData: (t) => data[t] ?? '',
+  });
+  it('stops a paste with no text at all', () => {
+    expect(stopsAndroidPaste(dt({}))).toBe(true);
+  });
+  it('stops a bare content URI as text', () => {
+    expect(
+      stopsAndroidPaste(
+        dt({ 'text/plain': 'content://com.google.android.apps.photos.contentprovider/x/1' }),
+      ),
+    ).toBe(true);
+  });
+  it('stops image-only HTML', () => {
+    expect(
+      stopsAndroidPaste(dt({ 'text/html': '<img src="content://photos/1">', 'text/plain': '' })),
+    ).toBe(true);
+  });
+  it('leaves a typed file:// path to the field, as Kotlin reads only content://', () => {
+    expect(stopsAndroidPaste(dt({ 'text/plain': 'file:///sdcard/a.png' }))).toBe(false);
+  });
+  it('leaves real text and HTML text to the field', () => {
+    expect(stopsAndroidPaste(dt({ 'text/plain': 'hello' }))).toBe(false);
+    expect(stopsAndroidPaste(dt({ 'text/html': '<p>hi</p><img src="a.png">' }))).toBe(false);
   });
 });

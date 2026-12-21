@@ -37,6 +37,11 @@ export interface Adapter {
   shareAttachment(file: Attachment): Promise<void>;
   /** Opens a stored file in the system's app, where the `attachment_open` command cannot (Android). */
   openAttachment?(file: Attachment): Promise<void>;
+  /**
+   * Starts a native drag of the stored file out of the window (to Finder) under its own name. Does
+   * nothing for a file that is not on this device. Desktop only.
+   */
+  dragOut?(file: Attachment): Promise<void>;
   /** Deletes the cache copy of a picked file once it is imported (Android hands files over as copies). */
   discardPicked?(path: string): void;
 }
@@ -166,6 +171,12 @@ export const shareAttachment = (file: Attachment) => native.shareAttachment(file
 export const openInSystemApp = async (file: Attachment): Promise<boolean> => {
   if (!native.openAttachment) return false;
   await native.openAttachment(file);
+  return true;
+};
+/** Starts a native drag of a file out of the window; false where the shell cannot (web, Android) or the file is not here. */
+export const dragOut = async (file: Attachment): Promise<boolean> => {
+  if (!native.dragOut || !file.file_present) return false;
+  await native.dragOut(file);
   return true;
 };
 export const discardPicked = (path: string) => native.discardPicked?.(path);

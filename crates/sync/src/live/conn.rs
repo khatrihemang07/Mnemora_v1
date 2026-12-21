@@ -35,6 +35,16 @@ pub(super) enum ConnCmd {
     Farewell(tokio::sync::oneshot::Sender<()>),
 }
 
+/// Why a session starts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum RoundKind {
+    /// Something asked for it, or the other device did: the Devices tab shows "Syncing".
+    Real,
+    /// Only a check that the line is alive: it does not announce itself to the Devices tab (it
+    /// would flicker "Syncing" every half minute); [`Conn::finish`] speaks up if it moved anything.
+    Heartbeat,
+}
+
 /// What a connection tells the supervisor.
 #[derive(Debug)]
 pub(super) struct RoundDone {
@@ -68,6 +78,8 @@ pub(super) struct Conn {
     /// A session or file exchange that hears nothing for this long is given up on and the
     /// connection is closed.
     pub silence: Duration,
+    /// Idle this long, the connection starts a session to check the line is alive.
+    pub heartbeat: Duration,
 }
 
 impl Conn {
@@ -109,7 +121,16 @@ impl Conn {
         self.blobs.as_ref().is_none_or(Blobs::is_done)
     }
 
-    async fn start_round(&mut self) -> Result<Session, SyncError> {
+    /// Whether the Devices tab shows a session running with this device.
+    fn showing_syncing(&self) -> bool {
+        self.shared
+            .snapshot()
+            .get(&self.peer)
+            .is_some_and(|l| l.syncing)
+    }
+
+    /// Starts a session of `kind` by sending our Hello.
+    async fn start_round(&mut self, kind: RoundKind) -> Result<Session, SyncError> {
         // Records first: no file chunk is sent while a round runs.
         if let Some(blobs) = self.blobs.as_mut() {
             blobs.round_started();
@@ -131,10 +152,12 @@ impl Conn {
         })
         .await?;
         self.transport.send(hello)?;
-        self.shared.update(&self.peer, true, |l| {
-            l.syncing = true;
-            l.progress = None;
-        });
+        if kind == RoundKind::Real {
+            self.shared.update(&self.peer, true, |l| {
+                l.syncing = true;
+                l.progress = None;
+            });
+        }
         Ok(session)
     }
 
@@ -169,6 +192,12 @@ impl Conn {
             && matches!(&message, Message::Batch { records, .. } if !records.is_empty())
         {
             self.back_up_before_first_records().await?;
+        }
+        if matches!(&message, Message::Batch { records, .. } if !records.is_empty())
+            && !self.showing_syncing()
+        {
+            // A quiet session (a heartbeat) that turned out to carry records.
+            self.shared.update(&self.peer, true, |l| l.syncing = true);
         }
         let (session, replies) = blocking(self.host(), move |conn| {
             let mut session = session;
@@ -205,10 +234,14 @@ impl Conn {
         })
         .await?;
         tracing::info!(target: "sync", received, sent, "session finished");
-        self.shared.update(&self.peer, true, |l| {
-            l.syncing = false;
-            l.progress = None;
-        });
+        // An empty session over a connection that showed nothing running changes nothing visible.
+        let unchanged = !self.showing_syncing() && received + sent == 0;
+        if !unchanged {
+            self.shared.update(&self.peer, true, |l| {
+                l.syncing = false;
+                l.progress = None;
+            });
+        }
         let _ = self.done.send(RoundDone {
             peer: self.peer.clone(),
             received: news(&stats),
@@ -221,8 +254,10 @@ impl Conn {
 /// line was lost or the other device sent something unusable.
 pub(super) async fn run(mut conn: Conn) -> Result<(), SyncError> {
     conn.blobs = Some(Blobs::new(conn.host().registry(), conn.host().bus()));
-    let mut round = Some(conn.start_round().await?);
-    let mut again = false;
+    let mut round = Some(conn.start_round(RoundKind::Real).await?);
+    // The session to start once the running one ends, and whether it is only a heartbeat (when
+    // anything else wants one, it is a real one).
+    let mut next: Option<RoundKind> = None;
     // A farewell asked for: waiting for the next session to start, and the session it started.
     let mut farewell = None;
     let mut farewell_round: Option<tokio::sync::oneshot::Sender<()>> = None;
@@ -238,7 +273,8 @@ pub(super) async fn run(mut conn: Conn) -> Result<(), SyncError> {
                         Some(session) => session,
                         // Idle and spoken to: answer with our own Hello, then deal with theirs.
                         None if matches!(message, Message::Hello { .. }) => {
-                            conn.start_round().await?
+                            // Perhaps only a heartbeat: `feed` marks it syncing once records come.
+                            conn.start_round(RoundKind::Heartbeat).await?
                         }
                         None => {
                             return Err(SyncError::Protocol("a message out of turn".into()));
@@ -248,13 +284,21 @@ pub(super) async fn run(mut conn: Conn) -> Result<(), SyncError> {
                 }
             }
             cmd = conn.cmds.recv() => match cmd {
-                Some(ConnCmd::Round) => again = true,
+                Some(ConnCmd::Round) => next = Some(RoundKind::Real),
                 Some(ConnCmd::Farewell(tx)) => {
-                    again = true;
+                    next = Some(RoundKind::Real);
                     farewell = Some(tx);
                 }
+                // Between two messages: a record batch is applied whole or not at all, and what
+                // arrived of a file stays on disk (`incoming/`) for the next connection to resume.
                 Some(ConnCmd::Close) | None => return Ok(()),
             },
+            // Nothing heard or said for a while: ask for a session. If the other end is gone it
+            // never answers and the branch below gives the connection up, so the device is shown
+            // as away and its next connection is accepted.
+            () = tokio::time::sleep(conn.heartbeat), if round.is_none() && conn.keep_open && conn.blobs_idle() => {
+                next.get_or_insert(RoundKind::Heartbeat);
+            }
             () = tokio::time::sleep(conn.silence), if round.is_some() => {
                 return Err(SyncError::Disconnected);
             }
@@ -277,10 +321,9 @@ pub(super) async fn run(mut conn: Conn) -> Result<(), SyncError> {
             if !conn.keep_open && farewell.is_none() && conn.blobs_idle() {
                 return Ok(());
             }
-            if again {
-                again = false;
+            if let Some(kind) = next.take() {
                 // Only a session that starts now carries what was written before the farewell.
-                round = Some(conn.start_round().await?);
+                round = Some(conn.start_round(kind).await?);
                 farewell_round = farewell.take();
             }
         }

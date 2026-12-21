@@ -2,6 +2,8 @@
 //! what each device shows afterwards (ADR 0009). Discovery is simulated by telling each device
 //! where the other announced itself.
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use mnemora_sync::discovery::Discovery;
@@ -176,6 +178,109 @@ async fn a_change_reaches_the_other_device_only_after_the_quiet_period() {
     let row = peer_of(&mac);
     assert_eq!(row["last_out"], 2, "{row}");
     until("the phone's count", || peer_of(&phone)["last_in"] == 2).await;
+}
+
+/// Whichever device dialled, a change made on either one reaches the other within the quiet
+/// period, with nobody clicking "Sync now": the connection pushes in both directions, not only
+/// from the side that dialled it.
+#[tokio::test]
+async fn a_change_on_either_device_reaches_the_other_without_sync_now() {
+    let (mac, phone) = paired_pair(quick()).await;
+    meet(&mac, &phone);
+    until("connected", || {
+        peer_of(&mac)["state"] == "up_to_date" && peer_of(&phone)["state"] == "up_to_date"
+    })
+    .await;
+    tokio::time::sleep(Duration::from_secs(1)).await;
+
+    let from_phone = create(&phone, "Written on the phone");
+    until("the phone's Task on the Mac", || has(&mac, &from_phone)).await;
+    let from_mac = create(&mac, "Written on the Mac");
+    until("the Mac's Task on the phone", || has(&phone, &from_mac)).await;
+    // And again, the other way round, so each side has been the one that spoke second.
+    let second_from_phone = create(&phone, "Written on the phone again");
+    until("the second Task on the Mac", || {
+        has(&mac, &second_from_phone)
+    })
+    .await;
+}
+
+/// Copies `from` to `to` until either closes, holding what it read while `frozen` is set.
+async fn pump(
+    mut from: tokio::net::tcp::OwnedReadHalf,
+    mut to: tokio::net::tcp::OwnedWriteHalf,
+    frozen: Arc<AtomicBool>,
+) {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let mut buf = [0u8; 8192];
+    while let Ok(n) = from.read(&mut buf).await {
+        if n == 0 {
+            break;
+        }
+        while frozen.load(Ordering::SeqCst) {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        if to.write_all(&buf[..n]).await.is_err() {
+            break;
+        }
+    }
+}
+
+/// A relay in front of `target` that can be frozen: from then on it passes nothing on and keeps
+/// both sockets open, like a Wi-Fi that dropped (no FIN, no RST).
+async fn freezable_relay(target: std::net::SocketAddr) -> (std::net::SocketAddr, Arc<AtomicBool>) {
+    let front = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+        .await
+        .unwrap();
+    let addr = front.local_addr().unwrap();
+    let frozen = Arc::new(AtomicBool::new(false));
+    let flag = Arc::clone(&frozen);
+    tokio::spawn(async move {
+        while let Ok((near, _)) = front.accept().await {
+            let Ok(far) = tokio::net::TcpStream::connect(target).await else {
+                continue;
+            };
+            let (near_r, near_w) = near.into_split();
+            let (far_r, far_w) = far.into_split();
+            tokio::spawn(pump(near_r, far_w, Arc::clone(&flag)));
+            tokio::spawn(pump(far_r, near_w, Arc::clone(&flag)));
+        }
+    });
+    (addr, frozen)
+}
+
+/// The line to a device dies without a word while both sit idle (the Mac asleep, a Wi-Fi
+/// dropped). The Devices tab must stop saying "Up to date" for it, without anything being clicked.
+#[tokio::test]
+async fn a_device_whose_line_died_silently_stops_reading_up_to_date() {
+    let mac = Device::with_pace("Mac", quick()).await;
+    let phone = Device::with_pace(
+        "Pixel 8",
+        Pace {
+            heartbeat: Duration::from_millis(200),
+            silence: Duration::from_millis(600),
+            ..quick()
+        },
+    )
+    .await;
+    pair(&mac, &phone).await;
+    // Only the phone is told where the Mac is, and only through the relay.
+    let (relay, frozen) = freezable_relay(mac.address()).await;
+    phone.found.announce(&mac.app.device_id(), relay);
+    until("the phone to read up to date", || {
+        peer_of(&phone)["state"] == "up_to_date"
+    })
+    .await;
+
+    // Let the first session and the round that its Activity line starts finish: the line must die
+    // while both sit idle, or the round's own silence limit would notice it, not the heartbeat.
+    tokio::time::sleep(Duration::from_millis(1_500)).await;
+    assert_eq!(peer_of(&phone)["state"], "up_to_date");
+    frozen.store(true, Ordering::SeqCst);
+    until("the phone to stop reading up to date", || {
+        peer_of(&phone)["state"] == "not_nearby"
+    })
+    .await;
 }
 
 #[tokio::test]

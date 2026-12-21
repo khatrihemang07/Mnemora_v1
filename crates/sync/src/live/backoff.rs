@@ -16,7 +16,7 @@ impl Default for Schedule {
     fn default() -> Self {
         Self {
             steps: [5, 15, 60].map(Duration::from_secs).to_vec(),
-            steady: Duration::from_secs(300),
+            steady: Duration::from_mins(5),
         }
     }
 }

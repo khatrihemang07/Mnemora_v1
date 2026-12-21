@@ -69,6 +69,7 @@ macro_rules! specta_builder_for {
                 attachments::attachment_open::<$runtime>,
                 attachments::attachment_reveal::<$runtime>,
                 attachments::attachment_path,
+                attachments::attachment_drag_path,
                 $crate::native_files::native_pick_files::<$runtime>,
                 $crate::native_files::native_save_attachment::<$runtime>,
                 $crate::native_files::native_clipboard_files::<$runtime>,
@@ -281,12 +282,18 @@ mod ai_reflections_manual;
 mod ai_reflections_page;
 mod attachments;
 #[cfg(test)]
+mod attachments_cleanup_tests;
+#[cfg(test)]
+mod attachments_rules_tests;
+#[cfg(test)]
 mod attachments_tests;
 #[cfg(test)]
 mod changelog_marks_tests;
 mod native_files;
 #[cfg(target_os = "macos")]
 mod pasteboard;
+#[cfg(test)]
+mod thread_leak_tests;
 // The headless QA harness: real Runs over a copy of the Sandbox, for `examples/ai_qa.rs`.
 #[cfg(any(test, feature = "seed"))]
 #[doc(hidden)]
@@ -334,6 +341,8 @@ mod qa_cli;
 mod state;
 #[cfg(test)]
 mod subtask_fixture_tests;
+#[cfg(test)]
+mod subtask_tests;
 mod sync;
 #[cfg(test)]
 mod sync_activity_tests;
@@ -891,6 +900,9 @@ pub fn run() {
     // The file dialogs are opened from our own commands (`native_files`), never from the webview.
     #[cfg(desktop)]
     let app_builder = app_builder.plugin(tauri_plugin_dialog::init());
+    // Dragging an Attachment out to Finder: the screen asks for the path, the plugin runs the drag.
+    #[cfg(desktop)]
+    let app_builder = app_builder.plugin(tauri_plugin_drag::init());
     #[cfg(target_os = "macos")]
     let app_builder = app_builder
         .menu(native_files::build_menu)

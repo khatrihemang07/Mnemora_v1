@@ -2,7 +2,7 @@ import { notify } from '../ui/toast';
 import { type FileSource, readClipboardFiles, readPastedPaths } from './adapter';
 import { androidBridge } from './android';
 import { filesForPastedText, insertedText } from './last-copy';
-import { dragHasFiles, pasteIntent } from './paste';
+import { dragHasFiles, pasteIntent, stopsAndroidPaste } from './paste';
 import type { PendingFiles } from './pending.svelte';
 
 /** A composer that takes files, as the desktop's drop and ⌘⇧V find it. */
@@ -35,10 +35,6 @@ export function composerAt(x: number, y: number): Composer | null {
 /** The composer the cursor is in: ⌘⇧V attaches to it. */
 export const focusedComposer = (): Composer | null => composerHolding(document.activeElement);
 
-/** Whether a paste carries nothing the field can insert: no text of any kind. */
-const holdsNoText = (dt: Pick<DataTransfer, 'types'>): boolean =>
-  !Array.from(dt.types ?? []).some((t) => t === 'text/plain' || t === 'text/html');
-
 /**
  * Makes a composer take pasted and dropped files: a Svelte action for its wrapping element.
  * The paste listener runs in the capture phase, ahead of the field's own handler (the Markdown
@@ -57,8 +53,19 @@ export function takesFiles(el: HTMLElement, pending: () => PendingFiles) {
         : filesForPastedText(e.clipboardData.getData('text/plain'));
     if (copied.length > 0) pending().addCopied(copied);
     if (intent.files.length === 0) {
-      if (copied.length === 0 && holdsNoText(e.clipboardData) && androidBridge())
-        void pasteClipboardFiles(pending());
+      if (copied.length === 0 && androidBridge()) {
+        // Photos and other apps copy a content:// URI the webview shows as text, never as a File:
+        // Kotlin reads the clipboard itself, on every paste.
+        console.debug('paste: no web files, asking the phone', Array.from(e.clipboardData.types));
+        const text = e.clipboardData.getData('text/plain');
+        const stopped = stopsAndroidPaste(e.clipboardData);
+        if (stopped) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+        // The page took the paste from the field: if the phone finds no file, the text goes back.
+        void pasteClipboardFiles(pending(), stopped && text ? () => insertText(text) : undefined);
+      }
       return;
     }
     const fromWeb = intent.files.map((file): FileSource => ({ kind: 'file', file }));
@@ -162,12 +169,24 @@ export async function pasteFilesOnAndroid(
 }
 
 /** The long-press Paste on a phone, and ⌘⇧V's files: whatever the clipboard holds as files joins the chips. */
-export async function pasteClipboardFiles(pending: PendingFiles): Promise<void> {
+export async function pasteClipboardFiles(
+  pending: PendingFiles,
+  restore?: () => void,
+  read: () => Promise<FileSource[]> = readClipboardFiles,
+): Promise<void> {
+  let files: FileSource[] = [];
   try {
-    pending.add(await readClipboardFiles());
+    files = await read();
   } catch {
     // The clipboard holds no files, or reading it was refused: nothing to attach.
   }
+  if (files.length > 0) pending.add(files);
+  else restore?.();
+}
+
+/** Types `text` into the focused field, as a paste would have. */
+function insertText(text: string): void {
+  document.execCommand('insertText', false, text);
 }
 
 /**
