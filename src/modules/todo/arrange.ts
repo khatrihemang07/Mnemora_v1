@@ -126,6 +126,8 @@ export type GroupHeading =
       /** 1 to 3 for a Priority group: the heading wears the flag of that Priority. */
       priority?: number;
       icon?: 'calendar-off';
+      /** Written as a sentence ("21 Dec · Today · Monday"), not as a small uppercase label. */
+      sentence?: boolean;
     }
   | { kind: 'day'; date: string }
   | { kind: 'list'; list: TodoList | null };
@@ -151,6 +153,8 @@ export function groupHeading(
     showToday: boolean;
     /** Today's group is headed like any other day (Upcoming starts with it). */
     todayAsDay?: boolean;
+    /** Desktop Today: today's own group always carries this written heading ("21 Dec · Today · Monday"). */
+    todayLabel?: string;
   },
 ): GroupHeading {
   switch (key.kind) {
@@ -172,6 +176,8 @@ export function groupHeading(
       };
     case 'day':
       if (key.date === ctx.today && !ctx.todayAsDay) {
+        if (ctx.todayLabel)
+          return { kind: 'label', label: ctx.todayLabel, tone: 'plain', sentence: true };
         return ctx.showToday ? { kind: 'label', label: 'Today', tone: 'plain' } : { kind: 'none' };
       }
       return { kind: 'day', date: key.date };

@@ -2,11 +2,14 @@ import type { Parsed } from '../../lib/ipc/bindings';
 import { queryClient } from '../../lib/ipc/query-client';
 import { IpcError } from '../../lib/ipc/unwrap';
 import { notify, notifyError } from '../../lib/ui/toast';
+import { viewport } from '../../lib/viewport.svelte';
 import { type CaptureFields, NO_WORDS, resolveFields } from './capture';
 import { todoClock } from './clock.svelte';
 import { captureSummary } from './counts';
 import { todoPrefs } from './prefs.svelte';
 import { createList, createTask, invalidateTodo, listsQuery, parseCapture } from './queries';
+import { announceTaskAdded } from './task-actions';
+import { taskSheet } from './task-sheet.svelte';
 import { quickAddedMessage } from './tasks';
 
 /** What ⌘K's "Add task" would do with the text: read like the capture box reads it. */
@@ -49,7 +52,10 @@ export async function previewAddTask(text: string): Promise<string | null> {
 }
 
 /** Adds the Task the text describes, exactly as the capture box would, and says where it went. */
-export async function addTaskFromPalette(text: string): Promise<void> {
+export async function addTaskFromPalette(
+  text: string,
+  open: (id: string) => void = (id) => taskSheet.open(id),
+): Promise<void> {
   try {
     const reading = await read(text);
     if (!reading) return;
@@ -65,7 +71,8 @@ export async function addTaskFromPalette(text: string): Promise<void> {
     });
     await invalidateTodo();
     const where = fields.newList ?? (await listNameOf(target)) ?? 'Inbox';
-    notify(quickAddedMessage(task.title, where));
+    if (viewport.isPhone) notify(quickAddedMessage(task.title, where));
+    else announceTaskAdded(task, where, open);
   } catch (e) {
     notifyError(e instanceof IpcError ? e.message : "Couldn't add the Task");
   }

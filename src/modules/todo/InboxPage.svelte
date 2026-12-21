@@ -11,6 +11,7 @@
   import EmptyLine from '../../lib/ui/EmptyLine.svelte';
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
   import PageHeader from '../../lib/ui/PageHeader.svelte';
+  import PageTitle from '../../lib/ui/PageTitle.svelte';
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import { canDrag, GROUP_OPTIONS, GROUP_PREF_KEYS, INBOX_SORT_PREF } from './arrange';
   import { todoClock } from './clock.svelte';
@@ -31,12 +32,15 @@
       .filter((g) => g.key.kind !== 'no_date_in_list')
       .reduce((n, g) => n + g.tasks.length, 0) ?? 0,
   );
+  /** The big title has scrolled out: the top bar's small one fades in. */
+  let titleOut = $state(false);
 </script>
 
-<PageHeader title="Inbox" icon={VIEW_ICONS.inbox} hue="--hue-todo" moduleActions back={todoNav.backControl}>
+<PageHeader title="Inbox" icon={VIEW_ICONS.inbox} hue="--hue-todo" moduleActions back={todoNav.backControl} {titleOut}>
   {#snippet actions()}<TodoActions />{/snippet}
 </PageHeader>
 <div class="page-column">
+  <PageTitle title="Inbox" bind:out={titleOut} />
   {#if inbox.isPending}
     <div class="flex flex-col gap-3 py-2">
       <Skeleton class="h-5 w-64" />

@@ -128,6 +128,18 @@ export const rescheduledMessage = (date: string | null): string =>
     ? 'Date removed.'
     : `Scheduled for ${weekdayShort(date)} ${Number(date.slice(8, 10))} ${monthShort(date)}.`;
 
+/** The desktop toast after a When change: the day as the row words it, or `Date removed`. */
+export const dateUpdatedMessage = (date: string | null, today: string): string =>
+  date === null ? 'Date removed' : `Date updated to ${whenLook(date, today).label}`;
+
+/** The desktop toast after Reschedule: `3 tasks rescheduled to Today`, or `Date removed from 2 tasks`. */
+export function rescheduledToMessage(n: number, date: string | null, today: string): string {
+  const tasks = `${n} task${n === 1 ? '' : 's'}`;
+  return date === null
+    ? `Date removed from ${tasks}`
+    : `${tasks} rescheduled to ${whenLook(date, today).label}`;
+}
+
 /**
  * When something happened, for the sheet's footer and History: `Today 09:12`, `Yesterday 18:40`,
  * a weekday inside the last week (`Mon 08:00`), then `14 Oct 08:00`, with the year when it is not
@@ -154,12 +166,15 @@ export function stampLabel(at: number, today: string, format: TimeFormat, time =
 export const commentStamp = (at: number, today: string, format: TimeFormat): string =>
   `${stampLabel(at, today, format, false)}, ${closedTime(at, format)}`;
 
-/** When a Task was made, for the ⋯ menu: `11 Dec, 12:31` (with the year when it is not this year's). */
-export function createdStamp(at: number, today: string, format: TimeFormat): string {
+/**
+ * When a Task was made, for the ⋯ menu: `11 Dec, 12:31` (with the year when it is not this year's).
+ * The desktop menu's heading passes ` · ` as `sep` ("11 Dec · 12:31").
+ */
+export function createdStamp(at: number, today: string, format: TimeFormat, sep = ', '): string {
   const date = localDate(new Date(at));
   const [y = 0, , d = 1] = date.split('-').map(Number);
   const year = y === Number(today.slice(0, 4)) ? '' : ` ${y}`;
-  return `${d} ${monthShort(date)}${year}, ${closedTime(at, format)}`;
+  return `${d} ${monthShort(date)}${year}${sep}${closedTime(at, format)}`;
 }
 
 /** The When chip in the sheet: `Tomorrow · 09:00 · Every month`, or `When` while the Task has none. */

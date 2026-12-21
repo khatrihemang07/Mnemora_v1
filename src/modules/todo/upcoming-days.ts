@@ -64,3 +64,18 @@ export function weekOffset(today: string, date: string, weekStart: WeekStart): n
   const days = daysBetween(weekStartOf(today, weekStart), weekStartOf(date, weekStart));
   return Math.max(0, Math.round(days / 7));
 }
+
+/**
+ * Whether a group shows its add row. Desktop: under every day, empty ones too. A phone: days with
+ * Tasks and the day last picked in the strip (and every group that is not a day).
+ */
+export const upcomingAddShown = (
+  group: TaskGroup,
+  picked: string | null,
+  phone: boolean,
+): boolean =>
+  !phone || group.key.kind !== 'day' || group.tasks.length > 0 || group.key.date === picked;
+
+/** The words of a group's add row: a day says "Add task" on desktop, "Add to this day" on a phone. */
+export const upcomingAddLabel = (group: TaskGroup, phone: boolean): string =>
+  group.key.kind === 'day' ? (phone ? 'Add to this day' : 'Add task') : 'New task';

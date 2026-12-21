@@ -414,6 +414,28 @@ body[data-dragging] * {
   }
 }
 
+/* A Sub-task just added in the desktop Task modal: a short Todo-hue tint, then gone. No flash under reduced motion. */
+.flash-todo {
+  animation: flash-todo 600ms var(--ease);
+}
+@keyframes flash-todo {
+  0%,
+  35% {
+    background-color: color-mix(in oklch, var(--hue-todo) 18%, transparent);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+:root[data-reduce-motion="true"] .flash-todo {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .flash-todo {
+    animation: none;
+  }
+}
+
 /*
  * The Module pager (PagePager) reads horizontal drags itself, so the browser must only take the
  * vertical ones: on the page slots and on their vertical scrollers (the nearest scroller decides).

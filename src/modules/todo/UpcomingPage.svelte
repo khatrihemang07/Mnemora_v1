@@ -6,7 +6,7 @@
   MAX_DAYS (a busy day further out is still listed). A sticky strip above (month label, week, month
   grid) follows the list: the day at the top of the screen is the highlighted one and its week is
   shown. Picking a day in the strip or grid scrolls the list to it, and the highlight stays on it until you scroll
-  or press a key yourself (the clamp at the list's end cannot pull it back). "Add to this day" is shown on days with Tasks and on the picked day,
+  or press a key yourself (the clamp at the list's end cannot pull it back). "Add to this day" on a phone is shown on days with Tasks and on the picked day (a Mac shows "Add task" under every day, empty ones too),
   and dragging a Task onto a day sets its date. Midnight rolls the page over by itself.
 -->
 <script lang="ts">
@@ -15,6 +15,7 @@
   import EmptyLine from '../../lib/ui/EmptyLine.svelte';
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
   import PageHeader from '../../lib/ui/PageHeader.svelte';
+  import PageTitle from '../../lib/ui/PageTitle.svelte';
   import { prefersReducedMotion } from '../../lib/ui/reduced-motion';
   import { viewport } from '../../lib/viewport.svelte';
   import TodoActions from './TodoActions.svelte';
@@ -32,6 +33,8 @@
     INITIAL_DAYS,
     lastPickable,
     MAX_DAYS,
+    upcomingAddLabel,
+    upcomingAddShown,
     withEmptyDays,
   } from './upcoming-days';
   import ViewOptions from './ViewOptions.svelte';
@@ -42,6 +45,9 @@
   /** Frames to wait for a scroll to stop (about two seconds), and the error left alone. */
   const SETTLE_FRAMES = 120;
   const RESTING_SLOP_PX = 3;
+
+  /** The big title has scrolled out: the top bar's small one fades in. */
+  let titleOut = $state(false);
 
   const upcoming = createQuery(() => upcomingQuery(todoClock.today));
   const sidebar = useSidebar();
@@ -203,10 +209,12 @@
   });
 </script>
 
-<PageHeader title="Upcoming" icon={VIEW_ICONS.upcoming} hue="--hue-todo" moduleActions>
+<PageHeader title="Upcoming" icon={VIEW_ICONS.upcoming} hue="--hue-todo" moduleActions {titleOut}>
   {#snippet actions()}<TodoActions />{/snippet}
 </PageHeader>
 <div class="page-column" bind:this={column} style="--group-top: {groupTop}px">
+  <!-- The sticky header below pulls itself up by --pad: the padding here keeps it off the title. -->
+  <div class="desktop:pb-(--pad)"><PageTitle title="Upcoming" bind:out={titleOut} /></div>
   <div
     bind:this={header}
     class="sticky -top-(--pad) z-10 -mt-(--pad) mb-2 bg-bg pt-(--pad) phone:top-14 phone:mt-0 phone:pt-0"
@@ -252,12 +260,13 @@
       showList
       todayAsDay
       dimEmpty
-      addShown={(g) => g.key.kind !== 'day' || g.tasks.length > 0 || g.key.date === picked}
+      dateView={!viewport.isPhone}
+      addShown={(g) => upcomingAddShown(g, picked, viewport.isPhone)}
       hideDate={(g) => g.key.kind === 'day'}
-      addLabel={(g) => (g.key.kind === 'day' ? 'Add to this day' : 'New task')}
+      addLabel={(g) => upcomingAddLabel(g, viewport.isPhone)}
     >
       {#snippet overdueActions()}
-        <RescheduleLink />
+        <RescheduleLink tasks={groups.find((g) => g.key.kind === 'overdue')?.tasks ?? []} />
       {/snippet}
     </TaskGroups>
     <div bind:this={sentinel} aria-hidden="true"></div>

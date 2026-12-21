@@ -134,7 +134,7 @@ Short, and about **why**, not what. Document every public Rust item (`missing_do
 43. Real app: the Journal Preferences and Spellcheck survive a restart; `device.toml` holds `spellcheck`, the database holds the three Preferences.
 44. Composer leak: start a new Entry and keep typing, then trigger a feed refresh (finish another Entry, or change the date chip): the in-progress Entry never appears in the feed until you finish it.
 45. New task button (desktop): the Journal's top bar shows "+ New task Q" before the search and calendar buttons; it opens the floating Quick add (Inbox, the same as Q). It is gone when Todo is off, absent from Home, AI and Settings, and absent on a phone.
-46. Enter (desktop): in the composer, an Entry being edited and a Task's notes, Enter finishes (the sheet closes for a Task's notes) and Shift+Enter adds a line, continuing a list (`- item`). An open slash menu takes Enter first. The Sync merge box has no finish action: Enter adds a line. On a phone Return adds a line everywhere and ✓ finishes.
+46. Enter (desktop): in the composer and an Entry being edited, Enter finishes and Shift+Enter adds a line, continuing a list (`- item`). An open slash menu takes Enter first. The Sync merge box and the Task modal's notes have no finish action: Enter adds a line (⌘↵ closes the modal). On a phone Return adds a line everywhere and ✓ finishes.
 47. End of the feed (desktop and phone): scrolled to the end of the Journal, the last Entry, or Today's empty line, sits fully clear of the composer fade (not dimmed), with a gap above the composer box; the box's edges line up with the text column.
 
 ### Sync

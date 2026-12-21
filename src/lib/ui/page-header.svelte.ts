@@ -12,9 +12,17 @@ export interface PageHeaderEntry {
   moduleActions?: true;
   /** Replaces the icon and title with the page's own heading (a renamable List title). */
   heading?: Snippet;
+  /**
+   * Set by a page that draws its own big title (`PageTitle`): whether that title has scrolled out of
+   * view. The top bar then shows its small title only once it has. Left out, the top bar always does.
+   */
+  titleOut?: boolean;
   /** A ← before the title that returns to the page you came from. */
   back?: { label: string; onclick: () => void };
 }
+
+/** Whether the top bar shows its small title: always, unless the page's big title is still in view. */
+export const topBarTitleShown = (titleOut: boolean | undefined): boolean => titleOut !== false;
 
 /** What the desktop top bar shows. Written by `PageHeader`, read by the shell's top bar. */
 class PageHeaderState {

@@ -9,6 +9,7 @@
   import type { Snippet } from 'svelte';
   import { countLabel } from '../../lib/count-label';
   import type { TaskGroup, TodoList } from '../../lib/ipc/bindings';
+  import { dayLine } from './today-header';
   import DayHeading from '../../lib/ui/DayHeading.svelte';
   import { dayLabel } from '../../lib/time/day-heading';
   import { addDefaults, groupHeading, groupTakesTasks } from './arrange';
@@ -20,6 +21,7 @@
   import { tickTask, untickTask } from './task-actions';
   import { visibleRows } from './tree';
   import TaskRow from './TaskRow.svelte';
+  import { viewport } from '../../lib/viewport.svelte';
   import { VIEW_ICONS } from './view-icons';
   import { listView, smartView } from './views';
 
@@ -33,6 +35,10 @@
     showList?: boolean;
     /** Today's own group is headed "Today" (under an Overdue group). */
     showToday?: boolean;
+    /** Desktop Today: today's group is headed with this written day ("21 Dec · Today · Monday"). */
+    todayLabel?: string;
+    /** Today and Upcoming on desktop: a parent's count toggles its Sub-tasks inline (see TaskRow). */
+    dateView?: boolean;
     /** Rows leave their date out where the group already says it. */
     hideDate?: (group: TaskGroup) => boolean;
     /** The words of "+ New task" at the end of a group. */
@@ -58,6 +64,8 @@
     arrangeable = true,
     showList = false,
     showToday = false,
+    todayLabel,
+    dateView = false,
     hideDate = () => false,
     addLabel = () => 'New task',
     overdueActions,
@@ -74,7 +82,7 @@
 </script>
 
 {#each groups as group (idOf(group))}
-  {@const heading = groupHeading(group.key, { today, lists, showToday, todayAsDay })}
+  {@const heading = groupHeading(group.key, { today, lists, showToday, todayAsDay, todayLabel })}
   {@const day = dateOf(group)}
   <section
     id={day ? `upcoming-${day}` : undefined}
@@ -98,8 +106,13 @@
         tone={heading.tone}
         priority={heading.priority}
         icon={heading.icon}
+        sentence={heading.sentence}
         actions={group.key.kind === 'overdue' ? overdueActions : undefined}
       />
+    {:else if heading.kind === 'day' && !viewport.isPhone}
+      <GroupLabel underlined data-day-heading={heading.date} class={dimEmpty && group.tasks.length === 0 ? 'opacity-45' : ''}>
+        <h2 class="inline">{dayLine(heading.date, today)}</h2>
+      </GroupLabel>
     {:else if heading.kind === 'day'}
       <DayHeading
         date={heading.date}
@@ -108,11 +121,11 @@
         class={dimEmpty && group.tasks.length === 0 ? 'opacity-45' : ''}
       />
     {:else if heading.kind === 'list'}
-      <GroupLabel>
+      <GroupLabel underlined={!viewport.isPhone}>
         <button
           type="button"
           onclick={() => todoNav.go(heading.list ? listView(heading.list.id) : smartView('inbox'))}
-          class="flex cursor-pointer items-center gap-1.5 rounded-sm tracking-[inherit] uppercase transition-colors duration-(--dur) ease-out hover:text-ink"
+          class="flex cursor-pointer items-center gap-1.5 rounded-sm tracking-[inherit] phone:uppercase transition-colors duration-(--dur) ease-out hover:text-ink"
         >
           {#if heading.list}
             <ListGlyph emoji={heading.list.emoji} />
@@ -121,7 +134,7 @@
             <InboxIcon class="size-3" />
             Inbox
           {/if}
-          <span class="font-medium tabular-nums">{group.tasks.length}</span>
+          <span class="font-medium tabular-nums phone:inline desktop:hidden">{group.tasks.length}</span>
         </button>
       </GroupLabel>
     {/if}
@@ -133,7 +146,9 @@
         onuntick={untickTask}
         draggable={arrangeable}
         hideDate={hideDate(group)}
+        {dateView}
         list={showList && group.key.kind !== 'list' ? listOf(task.list_id) : null}
+        listed={dateView && showList && group.key.kind !== 'list'}
       />
     {/each}
     <div data-group-end>

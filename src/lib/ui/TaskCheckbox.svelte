@@ -2,7 +2,7 @@
   TaskCheckbox: the Task's checkbox, a rounded square turned 45° (a diamond) with an upright tick.
   It is the Task's alone: Checklist items inside notes keep their plain square. `tone` colours the
   edge and fill (a Priority ring, or the Overdue tint); the Todo hue fills the done state alone.
-  Hover only rings the edge in that hue (no tick), so an open Task never looks done. A Task marked
+  Hovering the diamond itself (not the row around it) only rings the edge in that hue (no tick), so an open Task never looks done. A Task marked
   Won't do (`wont`, with `checked`) is a grey diamond holding a ⊗, never the done colour. The button is a larger hit area than the diamond, and the diamond carries the focus
   ring. `label` is the accessible name; `onchange` receives the next state.
 -->
@@ -44,6 +44,7 @@
   };
 </script>
 
+<!-- The diamond carries the focus ring: its 1.5px outline and 4px halo repeat the global :focus-visible look (app.css, N1-B), which has no scale step. -->
 <button
   type="button"
   role="checkbox"
@@ -51,7 +52,7 @@
   aria-label={label}
   {disabled}
   onclick={() => onchange?.(!checked)}
-  class="group relative grid size-6.5 shrink-0 cursor-pointer place-items-center focus-visible:shadow-none focus-visible:outline-none
+  class="group/cb relative grid size-6.5 shrink-0 cursor-pointer place-items-center focus-visible:shadow-none focus-visible:outline-none
     before:absolute before:-inset-1.5 before:content-[''] phone:size-7.5 {cls}"
 >
   <span
@@ -60,9 +61,9 @@
     data-wont={checked && wont ? '' : undefined}
     class="grid size-4.5 scale-[0.86] rotate-45 place-items-center rounded-[4px] border-[1.6px] border-(--cb-edge) bg-(--cb-fill) text-transparent
       transition-[background-color,border-color,box-shadow,color] duration-(--dur) ease-out phone:size-5.5
-      group-hover:border-hue-todo group-hover:shadow-[0_0_0_4px_color-mix(in_oklch,var(--hue-todo)_14%,transparent)]
-      group-focus-visible:shadow-[0_0_0_4px_var(--ring)] group-focus-visible:outline-[1.5px] group-focus-visible:outline-offset-1 group-focus-visible:outline-accent
-      group-active:scale-[0.8] data-checked:border-hue-todo data-checked:bg-hue-todo data-checked:text-on-accent
+      group-hover/cb:border-hue-todo group-hover/cb:shadow-[0_0_0_4px_color-mix(in_oklch,var(--hue-todo)_14%,transparent)]
+      group-focus-visible/cb:shadow-[0_0_0_4px_var(--ring)] group-focus-visible/cb:outline-[1.5px] group-focus-visible/cb:outline-offset-1 group-focus-visible/cb:outline-accent
+      group-active/cb:scale-[0.8] data-checked:border-hue-todo data-checked:bg-hue-todo data-checked:text-on-accent
       data-wont:border-faint data-wont:bg-surface-2 data-wont:text-muted"
   >
     {#if wont}<X class="size-3 -rotate-45" />{:else}<Check class="size-3 -rotate-45" />{/if}

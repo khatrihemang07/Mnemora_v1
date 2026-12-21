@@ -3,10 +3,12 @@ import {
   closedTime,
   commentStamp,
   createdStamp,
+  dateUpdatedMessage,
   isOverdue,
   landedIn,
   localNow,
   rescheduledMessage,
+  rescheduledToMessage,
   rowDateLabel,
   stampLabel,
   timePassed,
@@ -120,6 +122,7 @@ describe('createdStamp', () => {
   it('is the date, never Today, then the time', () => {
     expect(createdStamp(at(2026, 10, 21, 12, 31), TODAY, '24h')).toBe('21 Oct, 12:31');
     expect(createdStamp(at(2025, 12, 11, 17, 5), TODAY, '12h')).toBe('11 Dec 2025, 5:05 PM');
+    expect(createdStamp(at(2026, 10, 21, 12, 31), TODAY, '24h', ' · ')).toBe('21 Oct · 12:31');
   });
 });
 
@@ -212,5 +215,29 @@ describe('whenLook', () => {
     expect(whenLook('2026-10-20', TODAY)).toEqual({ label: 'Yesterday', tone: 'overdue' });
     expect(whenLook('2026-10-09', TODAY)).toEqual({ label: '9 Oct', tone: 'overdue' });
     expect(whenLook('2025-12-31', TODAY)).toEqual({ label: '31 Dec 2025', tone: 'overdue' });
+  });
+});
+
+describe('dateUpdatedMessage', () => {
+  it('names the day the way the row does', () => {
+    expect(dateUpdatedMessage('2026-10-21', TODAY)).toBe('Date updated to Today');
+    expect(dateUpdatedMessage('2026-10-22', TODAY)).toBe('Date updated to Tomorrow');
+    expect(dateUpdatedMessage('2026-10-26', TODAY)).toBe('Date updated to Monday');
+    expect(dateUpdatedMessage('2027-01-02', TODAY)).toBe('Date updated to 2 Jan 2027');
+  });
+
+  it('says Date removed when the date is cleared', () => {
+    expect(dateUpdatedMessage(null, TODAY)).toBe('Date removed');
+  });
+});
+
+describe('rescheduledToMessage', () => {
+  it('counts the Tasks and names the day', () => {
+    expect(rescheduledToMessage(3, '2026-10-21', TODAY)).toBe('3 tasks rescheduled to Today');
+    expect(rescheduledToMessage(1, '2026-10-22', TODAY)).toBe('1 task rescheduled to Tomorrow');
+  });
+
+  it('says the dates were removed for No date', () => {
+    expect(rescheduledToMessage(2, null, TODAY)).toBe('Date removed from 2 tasks');
   });
 });

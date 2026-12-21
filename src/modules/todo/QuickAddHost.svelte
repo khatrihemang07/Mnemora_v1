@@ -21,6 +21,7 @@
   import { followCoreSettings } from './prefs.svelte';
   import { quickAdd } from './quick-add.svelte';
   import { todoClock } from './clock.svelte';
+  import { announceTaskAdded } from './task-actions';
   import { landedIn } from './dates';
   import { todoNav } from './nav.svelte';
   import { taskFocus } from './task-focus.svelte';
@@ -95,7 +96,8 @@
         return;
       }
       quickAdd.close();
-      notify(quickAddedMessage(task.title, place));
+      if (viewport.isPhone) notify(quickAddedMessage(task.title, place));
+      else announceTaskAdded(task, where, showTask);
     }}
   />
 {/snippet}

@@ -28,6 +28,7 @@
   round Add button; `isPickerOpen()` tells the host the Date sheet or the draft question is up.
   On a phone the List, Priority and + choices are PhoneMenus above the card (the keyboard stays up, the
   tapped chip stays lit); Date is the full Date sheet.
+  `listLocked` (the desktop Sub-task composer, with `composer` and `parentId`): the List chip shows `listId`, the parent's, and cannot be used (tooltip "Sub-tasks stay in their parent's List"); #List is left as text.
   At the end of the chip row, × does what Esc does and the round button (↑ add, ✓ save) does what
   Enter does. It is dimmed, not disabled, while the title is empty, so a tap never blurs the title.
 -->
@@ -54,6 +55,7 @@
   import Menu, { type MenuItem } from '../../lib/ui/Menu.svelte';
   import PhoneMenu from '../../lib/ui/PhoneMenu.svelte';
   import PhoneMenuRow from '../../lib/ui/PhoneMenuRow.svelte';
+  import Tooltip from '../../lib/ui/Tooltip.svelte';
   import type { WhenValue } from '../../lib/ui/WhenPicker.svelte';
   import AutoTextarea from '../../lib/ui/AutoTextarea.svelte';
   import UnsavedDialog from '../../lib/ui/UnsavedDialog.svelte';
@@ -62,6 +64,7 @@
   import { notify, notifyError } from '../../lib/ui/toast';
   import { viewport } from '../../lib/viewport.svelte';
   import { todoClock } from './clock.svelte';
+  import { announceTaskAdded, announceWhenChange } from './task-actions';
   import {
     applySuggestion,
     captureLeave,
@@ -155,6 +158,13 @@
     focusOnMount?: boolean;
     /** The phone's docked Quick add: no checkbox, a round + menu and round Add button in the bottom row. */
     docked?: boolean;
+    /** The desktop end-of-group composer: a bordered box without the checkbox, Notes chip or dashed rule (D25). */
+    composer?: boolean;
+    /**
+     * The desktop Sub-task composer: the List chip shows `listId` (the parent's) and cannot be used
+     * ("Sub-tasks stay in their parent's List"), and #List is not read from the text.
+     */
+    listLocked?: boolean;
   }
   let {
     mode = 'add',
@@ -178,6 +188,8 @@
     keys,
     focusOnMount = true,
     docked = false,
+    composer = false,
+    listLocked = false,
   }: Props = $props();
 
   const spellcheck = useSpellcheck();
@@ -277,7 +289,10 @@
         const all = [...p.spans, ...p.alternatives, ...p.ignored];
         parsed = p;
         parsedFor = typed;
-        words = pruneWords(decided, all);
+        const kept = pruneWords(decided, all);
+        // A Sub-task keeps its parent's List: a typed #List stays plain text.
+        const next = listLocked ? ignoreKinds(kept, p, ['list']) : kept;
+        words = next.ignored.length === kept.ignored.length ? kept : next;
       })
       .catch(() => {
         if (mine === sequence) parsed = null;
@@ -301,7 +316,7 @@
   // --- #List suggestions -------------------------------------------------------------------------
   const hash = $derived(hashQuery(text, caret));
   const suggestions = $derived<Suggestion[]>(
-    hash && todoPrefs.parseDates && dismissedAt !== hash.start ? listSuggestions(hash.query, lists) : [],
+    hash && todoPrefs.parseDates && !listLocked && dismissedAt !== hash.start ? listSuggestions(hash.query, lists) : [],
   );
   $effect(() => {
     void hash?.query;
@@ -432,7 +447,8 @@
       onadded?.(added, where);
       // A Task the typed words sent elsewhere (a later day, another List) would just vanish from
       // this page: say where it went. The floating box (`onadded`) has its own toast.
-      if (!onadded && !visibleOn(todoNav.view, added, todoClock.today)) {
+      if (!onadded && !viewport.isPhone) announceTaskAdded(added, where);
+      else if (!onadded && !visibleOn(todoNav.view, added, todoClock.today)) {
         const list = target === null ? null : where;
         notify(quickAddedMessage(added.title, landedIn(added, list, todoClock.today)));
       }
@@ -485,7 +501,7 @@
         onsaved?.();
         return true;
       }
-      await quickEdit(old.id, next);
+      announceWhenChange(old, await quickEdit(old.id, next));
       void invalidateTodo();
       onsaved?.();
       return true;
@@ -717,6 +733,9 @@
 
   onMount(() => {
     if (!focusOnMount) return;
+    // Desktop: at once, so a key typed right after the box opens lands in it. The phone keeps its
+    // timing (a tick later only); both focus again a tick later for the caret.
+    if (!viewport.isPhone) input?.focus();
     void tick().then(() => {
       input?.focus();
       input?.setSelectionRange(text.length, text.length);
@@ -732,14 +751,20 @@
   aria-label={editing ? 'Quick edit' : 'New task'}
   data-capture-box
   {onfocusout}
-  class={titleOnly ? 'min-w-0 flex-1' : docked ? cls : 'rounded-md bg-surface px-2.5 py-2 shadow-pop ' + cls}
+  class={titleOnly
+    ? 'min-w-0 flex-1'
+    : docked
+      ? cls
+      : composer
+        ? 'rounded-md border border-line bg-surface px-3 py-2.5 ' + cls
+        : 'rounded-md bg-surface px-2.5 py-2 shadow-pop ' + cls}
 >
   <div
-    class="grid gap-x-2 {titleOnly ? 'items-center' : 'items-start'} {titleOnly || docked
+    class="grid gap-x-2 {titleOnly ? 'items-center' : 'items-start'} {titleOnly || docked || composer
       ? 'grid-cols-[1fr]'
       : 'grid-cols-[26px_1fr] phone:grid-cols-[30px_1fr]'}"
   >
-    {#if !titleOnly && !docked}
+    {#if !titleOnly && !docked && !composer}
       <span aria-hidden="true" class="pointer-events-none grid h-[calc(1lh+6px)] place-items-center leading-[1.45]">
         <TaskCheckbox checked={false} label="New task" disabled />
       </span>
@@ -781,7 +806,7 @@
     </div>
   </div>
 
-  <div class={titleOnly || docked ? '' : 'ml-[34px] phone:ml-[38px]'}>
+  <div class={titleOnly || docked || composer ? '' : 'ml-8.5 phone:ml-9.5'}>
     <div role="status" aria-live="polite">
       {#if limit.over}
         <p class="pt-1 text-xs text-danger">Title limit: {limit.count} / {MAX_TITLE}</p>
@@ -833,7 +858,28 @@
 
     {#snippet propertyChips(c: string)}
       <!-- A Sub-task always lives in its parent's List: nothing to choose. -->
-      {#if !parentId}
+      {#if listLocked}
+        <Tooltip label="Sub-tasks stay in their parent’s List">
+          {#snippet trigger({ props })}
+            <Chip
+              {...props}
+              class="{c} cursor-default! hover:border-line-strong!"
+              chevron={false}
+              aria-disabled="true"
+              aria-label="List: {chosenList?.name ?? 'Inbox'}. Sub-tasks stay in their parent’s List"
+              onpointerdown={keepFocus}
+            >
+              {#if chosenList}
+                <ListGlyph emoji={chosenList.emoji} class="[&_span]:text-sm [&_svg]:size-3.5" />
+                <span class="max-w-40 truncate">{chosenList.name}</span>
+              {:else}
+                <Inbox class="size-3.5" />
+                Inbox
+              {/if}
+            </Chip>
+          {/snippet}
+        </Tooltip>
+      {:else if !parentId}
       <Chip
         class={c}
         square={docked}
@@ -927,9 +973,9 @@
         />
       </div>
     {:else if !titleOnly}
-    <div class="mt-1.5 flex flex-wrap items-center gap-1.5 border-t border-dashed border-line pt-1.5">
+    <div class="flex flex-wrap items-center gap-1.5 {composer ? 'mt-2' : 'mt-1.5 border-t border-dashed border-line pt-1.5'}">
       {@render propertyChips('')}
-      {#if !editing && !notesOpen}
+      {#if !editing && !notesOpen && !composer}
         <Chip icon={StickyNote} aria-label="Add notes" onpointerdown={keepFocus} onclick={() => void openNotes()}>
           Notes
         </Chip>

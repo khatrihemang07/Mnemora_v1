@@ -8,6 +8,7 @@
   it. Every row closes the sheet first, then does what the host passes in.
 -->
 <script lang="ts">
+  import type { Component } from 'svelte';
   import Ban from '~icons/lucide/ban';
   import CircleCheck from '~icons/lucide/circle-check';
   import FolderInput from '~icons/lucide/folder-input';
@@ -20,6 +21,7 @@
   import Sheet from '../../lib/ui/Sheet.svelte';
   import SheetHeading from '../../lib/ui/SheetHeading.svelte';
   import HistorySection from './HistorySection.svelte';
+  import { type MenuActionId, taskMenuGroups } from './task-modal';
 
   interface Props {
     open: boolean;
@@ -73,6 +75,30 @@
     action();
   };
 
+  const groups = $derived(taskMenuGroups({ isOpen, repeating, skipTo, subtask }, 'phone'));
+  const ICONS: Record<MenuActionId, Component<{ class?: string }>> = {
+    edit: Pencil,
+    move: FolderInput,
+    'complete-one': CircleCheck,
+    skip: SkipForward,
+    stop: Repeat,
+    wont: Ban,
+    copy: Link,
+    history: History,
+    delete: Trash2,
+  };
+  const actions = $derived<Record<MenuActionId, () => void>>({
+    edit: run(onedit),
+    move: run(onmove),
+    'complete-one': run(oncompleteone),
+    skip: run(onskip),
+    stop: run(onstop),
+    wont: run(onwont),
+    copy: run(oncopy),
+    history: () => (historyOpen = true),
+    delete: run(ondelete),
+  });
+
   const row =
     'flex min-h-14 w-full cursor-pointer items-center gap-5 px-5 text-left text-md text-ink transition-colors duration-(--dur) ease-out active:bg-active';
   const icon = 'size-6 shrink-0 text-muted';
@@ -82,34 +108,19 @@
 <Sheet {open} title="Task menu" bare {onclose}>
   <div class="pt-5 pb-2">
     <p class="px-5 pt-3 pb-4 text-sm text-muted">Created {created}</p>
-    <div class={group}>
-      <button type="button" onclick={run(onedit)} class={row}><Pencil class={icon} /><span>Edit task</span></button>
-      {#if !subtask}
-        <button type="button" onclick={run(onmove)} class={row}><FolderInput class={icon} /><span>Move to…</span></button>
-      {/if}
-    </div>
-    {#if repeating && isOpen}
+    {#each groups as g (g.items[0]?.id)}
       <div class={group}>
-        <p class="flex min-h-12 items-center px-5 pt-2 text-base font-bold text-ink">Repeating task</p>
-        <button type="button" onclick={run(oncompleteone)} class={row}><CircleCheck class={icon} /><span>Complete this one</span></button>
-        {#if skipTo}
-          <button type="button" onclick={run(onskip)} class={row}><SkipForward class={icon} /><span>Skip to {skipTo}</span></button>
+        {#if g.heading}
+          <p class="flex min-h-12 items-center px-5 pt-2 text-base font-bold text-ink">{g.heading}</p>
         {/if}
-        <button type="button" onclick={run(onstop)} class={row}><Repeat class={icon} /><span>Stop repeating</span></button>
+        {#each g.items as item (item.id)}
+          {@const Icon = ICONS[item.id]}
+          <button type="button" onclick={actions[item.id]} class={item.danger ? row.replace('text-ink', 'text-danger') : row}>
+            <Icon class={item.danger ? 'size-6 shrink-0' : icon} /><span>{item.label}</span>
+          </button>
+        {/each}
       </div>
-    {/if}
-    <div class={group}>
-      {#if isOpen}
-        <button type="button" onclick={run(onwont)} class={row}><Ban class={icon} /><span>Won’t do</span></button>
-      {/if}
-      <button type="button" onclick={run(oncopy)} class={row}><Link class={icon} /><span>Copy link to task</span></button>
-      <button type="button" onclick={() => (historyOpen = true)} class={row}><History class={icon} /><span>View history</span></button>
-    </div>
-    <div class={group}>
-      <button type="button" onclick={run(ondelete)} class="{row.replace('text-ink', 'text-danger')}">
-        <Trash2 class="size-6 shrink-0" /><span>Delete task</span>
-      </button>
-    </div>
+    {/each}
   </div>
 </Sheet>
 
