@@ -80,6 +80,8 @@ import { events } from './bindings';
 import { createActivityRowsMock } from './mock-activity';
 import { seedSampleItems } from './mock-activity-seed';
 import { createAiMock } from './mock-ai';
+import { createAttachmentsMock } from './mock-attachments';
+import { seedAttachments } from './mock-attachments-seed';
 import { createJournalMock } from './mock-journal';
 import { keep, loadKept } from './mock-persist';
 import { createReflectionsMock } from './mock-reflections';
@@ -216,6 +218,14 @@ export async function installMock() {
   const todo = createTodoMock((key) => values[key]);
   // The Activity page's rows: a sample week, made once, about Tasks and Entries the two mocks hold.
   seedSampleItems(todo, journal, Date.now());
+  const attachments = createAttachmentsMock({ todo, journal });
+  seedAttachments(attachments, todo);
+  // A file arriving reloads the screens, as Rust's change events do after a sync.
+  attachments.onArrive = () => {
+    void events.todoChangedEvent.emit();
+    void events.journalChangedEvent.emit();
+  };
+  (window as unknown as { __attachmentsMock: unknown }).__attachmentsMock = attachments;
   const timeline = createActivityRowsMock({ sample: true });
   timeline.onchange.current = () => void events.activityChangedEvent.emit();
   /** A Task of the Todo mock, so a row's Open lands on it. */
@@ -562,6 +572,7 @@ export async function installMock() {
         case 'open_log_dir':
           return null;
         default:
+          if (attachments.handles(cmd)) return attachments.handle(cmd, a);
           // A Task the Todo mock holds reads its History from the Todo mock's log, unless the sample
           // week has rows of its own about it.
           if (cmd === 'activity_item' && !timeline.has(a.item as ItemRef))

@@ -1,4 +1,5 @@
 <resources>
     <string name="app_name">"Mnemora"</string>
     <string name="main_activity_title">"Mnemora"</string>
+    <string name="share_skipped">%1$d shared files were skipped (too many or too large)</string>
 </resources>

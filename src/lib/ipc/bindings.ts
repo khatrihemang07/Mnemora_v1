@@ -78,11 +78,86 @@ export const commands = {
 	 */
 	editingRelease: (entity: string, entityId: string, scope: string) => typedError<null, AppError>(__TAURI_INVOKE("editing_release", { entity, entityId, scope })),
 	/**
+	 *  Brings a file from disk into the store and returns what the screen needs to show it as a
+	 *  pending chip. Nothing is attached yet: pass it to a create or edit command. A file over 25 MB
+	 *  is refused (`validation`, details `too_large`), and so is a folder or one of the app's own
+	 *  files. The same bytes are stored once.
+	 */
+	attachmentImportPath: (path: string) => typedError<StagedFile, AppError>(__TAURI_INVOKE("attachment_import_path", { path })),
+	/**
+	 *  `attachment_import_bytes` for a webview whose IPC cannot carry a raw body (Android's): the
+	 *  bytes arrive as a base64 string argument. Larger on the wire, so the screen uses it only there.
+	 */
+	attachmentImportBase64: (name: string, mime: string | null, data: string) => typedError<StagedFile, AppError>(__TAURI_INVOKE("attachment_import_base64", { name, mime, data })),
+	/**
+	 *  The live Attachments of many owners of one kind (`comment`, `entry` or `task_notes`) in one
+	 *  query, grouped by owner in each owner's order. `file_present` is false while a file has not
+	 *  arrived by sync yet.
+	 */
+	attachmentList: (ownerKind: string, ownerIds: string[]) => typedError<Attachment[], AppError>(__TAURI_INVOKE("attachment_list", { ownerKind, ownerIds })),
+	/**
+	 *  Removes one file from its owner (the row stays; `attachment_restore` is Undo). Refused when
+	 *  it is the last file of a Comment or Entry that has no text.
+	 */
+	attachmentRemove: (id: string) => typedError<Attachment, AppError>(__TAURI_INVOKE("attachment_remove", { id })),
+	/**  Undoes `attachment_remove`. */
+	attachmentRestore: (id: string, undo: boolean | null) => typedError<Attachment, AppError>(__TAURI_INVOKE("attachment_restore", { id, undo })),
+	/**
+	 *  Moves a file to sit right after another file of the same owner (`after`), or first when
+	 *  `after` is none.
+	 */
+	attachmentReorder: (id: string, after: string | null) => typedError<Attachment, AppError>(__TAURI_INVOKE("attachment_reorder", { id, after })),
+	/**
+	 *  Opens a file in the system's app for it, when it is a document, picture, media or archive. The
+	 *  file is shown under its own name, so the system finds the right app by its extension. Any
+	 *  other kind (a script, an app, a package) is shown in the file manager instead and never
+	 *  launched: it came from a person's own device or a peer, and a tap must not run it. Says which
+	 *  happened. Fails with `not_found` while the file has not arrived.
+	 */
+	attachmentOpen: (sha: string) => typedError<OpenedAs, AppError>(__TAURI_INVOKE("attachment_open", { sha })),
+	/**  Shows a file in the system file manager ("Show in Finder"), selected, under its own name. */
+	attachmentReveal: (sha: string) => typedError<null, AppError>(__TAURI_INVOKE("attachment_reveal", { sha })),
+	/**
+	 *  The absolute path of a file's stored copy, to hand to a native share or save dialog. `None`
+	 *  while the file has not arrived. Read it, never write it: files are named by their content.
+	 */
+	attachmentPath: (sha: string) => __TAURI_INVOKE<string | null>("attachment_path", { sha }),
+	/**  The system "Open" dialog, any number of files. Empty when cancelled. */
+	nativePickFiles: () => __TAURI_INVOKE<PickedFile[]>("native_pick_files"),
+	/**  The system "Save" dialog for a stored file, then a copy of it. False when cancelled. */
+	nativeSaveAttachment: (sha: string) => typedError<boolean, AppError>(__TAURI_INVOKE("native_save_attachment", { sha })),
+	/**
+	 *  What the pasteboard holds as files: files copied in Finder, else a picture (a screenshot) as a
+	 *  file when it comes with no text. Empty when it holds neither, or off macOS.
+	 */
+	nativeClipboardFiles: () => typedError<PickedFile[], AppError>(__TAURI_INVOKE("native_clipboard_files")),
+	/**
+	 *  Puts a stored file on the system clipboard: a picture as an image, any other file as a file
+	 *  (it pastes into Finder, Mail and chats as that file, under its own name).
+	 */
+	nativeCopyAttachment: (sha: string, isImage: boolean) => typedError<null, AppError>(__TAURI_INVOKE("native_copy_attachment", { sha, isImage })),
+	/**
+	 *  Paste and Match Style into the focused field (⌘⇧V): the plain text on the clipboard, whatever
+	 *  else it holds. A no-op off macOS, where the webview does this itself.
+	 */
+	nativePastePlain: () => typedError<null, AppError>(__TAURI_INVOKE("native_paste_plain")),
+	/**
 	 *  Writes a new Entry on a Page. Rejects blank text and invalid dates or zones. `source` says
 	 *  where the screen got it from when that is a Reply to a Reflection's Next item (`next:...`);
 	 *  any other source is ignored (see `from_screen`).
 	 */
 	journalEntryCreate: (entry: NewEntry, source: string | null) => typedError<Entry, AppError>(__TAURI_INVOKE("journal_entry_create", { entry, source })),
+	/**
+	 *  Writes a new Entry with files already imported (`attachment_import_*`), in one transaction.
+	 *  The text may be blank when there is at least one file; with none it follows the rules of
+	 *  `journal_entry_create`.
+	 */
+	journalEntryCreateWithFiles: (entry: NewEntry, files: StagedFile[], source: string | null) => typedError<Entry, AppError>(__TAURI_INVOKE("journal_entry_create_with_files", { entry, files, source })),
+	/**
+	 *  Replaces an Entry's text and adds (`add`, staged files) and removes (`remove`, Attachment ids)
+	 *  files, in one transaction. The text may end up blank only if the Entry keeps a file.
+	 */
+	journalEntryUpdateWithFiles: (id: string, text: string, sessionId: string, add: StagedFile[], remove: string[]) => typedError<Entry, AppError>(__TAURI_INVOKE("journal_entry_update_with_files", { id, text, sessionId, add, remove })),
 	/**  Replaces an Entry's text. `session_id` groups a composer session's saves in the change log. */
 	journalEntryUpdate: (id: string, text: string, sessionId: string) => typedError<Entry, AppError>(__TAURI_INVOKE("journal_entry_update", { id, text, sessionId })),
 	/**  Ticks or unticks the checklist item on the 0-based source `line`. Never marks the Entry edited. */
@@ -353,6 +428,11 @@ export const commands = {
 	repeat: RepeatRule | null,
 	/**  What the parser recognised, as JSON `[{word, kind, value}]`. */
 	understood: string | null,
+	/**
+	 *  Make the new Task a Sub-task of this one: it then takes the parent's List, whatever List
+	 *  was named.
+	 */
+	parent_id?: string | null,
 } | null, source: string | null) => typedError<Task, AppError>(__TAURI_INVOKE("todo_task_create", { title, listId, when, details, source })),
 	/**
 	 *  Reads typed text as the capture box does: dates, times, Repeats, `#List` and `p1`-`p4`, with
@@ -380,6 +460,29 @@ export const commands = {
 	 *  rewinds that Task to its date and returns it; older ones are refused.
 	 */
 	todoTaskReopen: (id: string, undo: boolean | null) => typedError<Task, AppError>(__TAURI_INVOKE("todo_task_reopen", { id, undo })),
+	/**
+	 *  Undoes a cascade (the Undo toast after ticking or Won't do on a parent): reopens the Task and
+	 *  the Sub-tasks that were closed together with it, not the ones closed before. `todo_task_reopen`
+	 *  alone leaves a parent's Sub-tasks closed.
+	 */
+	todoTaskReopenCascade: (id: string, undo: boolean | null) => typedError<Task, AppError>(__TAURI_INVOKE("todo_task_reopen_cascade", { id, undo })),
+	/**
+	 *  How many Sub-tasks a Task has below it (any depth) and how many are open: what the delete
+	 *  confirm and the cascade toast name.
+	 */
+	todoTaskTreeCounts: (id: string) => typedError<TreeCounts, AppError>(__TAURI_INVOKE("todo_task_tree_counts", { id })),
+	/**  A Task's direct Sub-tasks in manual order, done ones too: what the Task sheet lists. */
+	todoTaskChildren: (id: string) => typedError<Task[], AppError>(__TAURI_INVOKE("todo_task_children", { id })),
+	/**
+	 *  Puts a Task under a parent (none is top level) and between two neighbours of the manual order
+	 *  (`before` directly above its new place, `after` directly below, either may be none), in one
+	 *  change: drag-indent. The Task keeps its Sub-tasks, and it and they take the new parent's List.
+	 *  A cycle is refused. Undo is the same command with the old parent and neighbours. Records one
+	 *  change: `move` when the List changed, `update` otherwise.
+	 */
+	todoTaskReparent: (id: string, parentId: string | null, before: string | null, after: string | null, undo: boolean | null) => typedError<Task, AppError>(__TAURI_INVOKE("todo_task_reparent", { id, parentId, before, after, undo })),
+	/**  Folds a Task's Sub-tasks away or shows them (synced between devices). */
+	todoTaskSetCollapsed: (id: string, collapsed: boolean) => typedError<Task, AppError>(__TAURI_INVOKE("todo_task_set_collapsed", { id, collapsed })),
 	/**
 	 *  Moves a repeating Task to its next date without recording anything done. Undo is
 	 *  `todo_tasks_restore_when`. Records a `tick` change (marked skipped).
@@ -435,6 +538,19 @@ export const commands = {
 	todoCommentAdd: (taskId: string, body: string) => typedError<Comment, AppError>(__TAURI_INVOKE("todo_comment_add", { taskId, body })),
 	/**  Replaces a Comment's text; it then shows "edited". */
 	todoCommentEdit: (id: string, body: string) => typedError<Comment, AppError>(__TAURI_INVOKE("todo_comment_edit", { id, body })),
+	/**
+	 *  Adds a Comment with files already imported (`attachment_import_*`), in one transaction. The
+	 *  text may be blank when there is at least one file.
+	 */
+	todoCommentAddWithFiles: (taskId: string, body: string, files: StagedFile[]) => typedError<Comment, AppError>(__TAURI_INVOKE("todo_comment_add_with_files", { taskId, body, files })),
+	/**
+	 *  Edits a Comment: its text, and files added (`add`, staged) and removed (`remove`, Attachment
+	 *  ids), in one transaction. The text may end up blank only if the Comment keeps a file; only a
+	 *  change of text marks it "edited".
+	 */
+	todoCommentEditWithFiles: (id: string, body: string, add: StagedFile[], remove: string[]) => typedError<Comment, AppError>(__TAURI_INVOKE("todo_comment_edit_with_files", { id, body, add, remove })),
+	/**  Adds and removes the files of a Task's notes, in one transaction. */
+	todoTaskChangeNotesFiles: (taskId: string, add: StagedFile[], remove: string[]) => typedError<null, AppError>(__TAURI_INVOKE("todo_task_change_notes_files", { taskId, add, remove })),
 	/**  Deletes a Comment (the row stays for good); `todo_comment_restore` is Undo. */
 	todoCommentDelete: (id: string) => typedError<null, AppError>(__TAURI_INVOKE("todo_comment_delete", { id })),
 	/**  Undoes `todo_comment_delete`. */
@@ -696,6 +812,9 @@ export const events = {
 	todoTaskDeletedEvent: makeEvent<TodoTaskDeletedEvent>("todo-task-deleted-event"),
 };
 
+/* Constants */
+export const ATTACHMENT_MAX_BYTES = 26214400 as const;
+
 /* Types */
 /**  What acting did. */
 export type Acted = {
@@ -919,6 +1038,41 @@ export type AppInfo = {
 	log_dir: string,
 	/**  First name from the OS account, for the greeting when no display name is set. */
 	os_first_name: string,
+};
+
+/**  An Attachment as the screens read it. */
+export type Attachment = {
+	/**  `UUIDv7`. */
+	id: string,
+	/**  What it is on: `comment`, `entry` or `task_notes`. */
+	owner_kind: string,
+	/**  The Comment's, Entry's or Task's id. */
+	owner_id: string,
+	/**  SHA-256 of the file, lowercase hex: what the file is stored under. */
+	sha256: string,
+	/**  The file's name. */
+	name: string,
+	/**  Its MIME type. */
+	mime: string,
+	/**  Size in bytes. */
+	size: number,
+	/**  Pixel width of an image. */
+	width: number | null,
+	/**  Pixel height of an image. */
+	height: number | null,
+	/**  Fractional-index key of its place among the owner's files. */
+	sort_key: string,
+	/**  When it was attached: UTC milliseconds. */
+	created_at: number,
+	/**  When it last changed: UTC milliseconds. */
+	updated_at: number,
+	/**
+	 *  Whether the file is on this device. False while it has not arrived by sync yet (the
+	 *  screens show a cloud badge).
+	 */
+	file_present: boolean,
+	/**  Whether the thumbnail is on this device. */
+	thumb_present: boolean,
 };
 
 /**  What needs attention now. */
@@ -1151,6 +1305,8 @@ export type Completion = {
 	 *  latest occurrence) is the Undo.
 	 */
 	occurrence: Task | null,
+	/**  How many open Sub-tasks were ticked along with it (ADR 0029). */
+	cascaded: number,
 };
 
 /**  How the person settles a Conflict. */
@@ -2006,6 +2162,11 @@ export type NewTaskDetails = {
 	repeat: RepeatRule | null,
 	/**  What the parser recognised, as JSON `[{word, kind, value}]`. */
 	understood: string | null,
+	/**
+	 *  Make the new Task a Sub-task of this one: it then takes the parent's List, whatever List
+	 *  was named.
+	 */
+	parent_id?: string | null,
 };
 
 /**  A date and time to give a new Task, with the clock it was picked against. */
@@ -2122,6 +2283,16 @@ export type Older =
 "them" | 
 /**  Each is older in some Module. */
 "both";
+
+/**  What `attachment_open` did. */
+export type OpenedAs = 
+/**  The system's app for the file was started. */
+"opened" | 
+/**
+ *  The file is of a kind that can run, so it was shown in the file manager instead ("Shown
+ *  in Finder").
+ */
+"shown";
 
 /**  What made a change. */
 export type Origin = 
@@ -2441,6 +2612,19 @@ export type PeriodRef = {
 	kind: ReflectionKind,
 	/**  Its first day, `YYYY-MM-DD`. */
 	start_date: string,
+};
+
+/**
+ *  A file on disk the person chose, pasted or dropped: what `attachment_import_path` takes, with
+ *  what a chip shows before the import finishes.
+ */
+export type PickedFile = {
+	/**  Absolute path. */
+	path: string,
+	/**  The file's name. */
+	name: string,
+	/**  Size in bytes (capped at `u32::MAX`; the 25 MB limit is far below). */
+	size: number,
 };
 
 /**  A run of a sentence; `strong` ones are names. */
@@ -3034,7 +3218,9 @@ export type SnippetSource =
 /**  A line of the Task's notes. */
 "notes" | 
 /**  A Comment. */
-"comment";
+"comment" | 
+/**  The name of a file attached to the notes or a Comment. */
+"attachment";
 
 /**
  *  An Entry or Task an answer cites, with what the person needs to find it again. Kept in the
@@ -3057,6 +3243,28 @@ export type Span = {
 	text: string,
 	/**  Whether it matched the search. */
 	matched: boolean,
+};
+
+/**
+ *  A file the person picked or pasted that is on disk in the store but not yet attached to
+ *  anything: what an import returns and what create and attach take back. Nothing in it is
+ *  trusted blindly: attaching checks the file is in the store and reads its size from there.
+ */
+export type StagedFile = {
+	/**  SHA-256 of the file, lowercase hex. */
+	sha256: string,
+	/**  The file's name as the person knows it. */
+	name: string,
+	/**  MIME type, found from the file's first bytes and its extension. */
+	mime: string,
+	/**  Size in bytes. */
+	size: number,
+	/**  Pixel width of an image (as it displays, after its orientation), else none. */
+	width: number | null,
+	/**  Pixel height of an image, else none. */
+	height: number | null,
+	/**  Whether the store holds a thumbnail for it. */
+	thumb: boolean,
 };
 
 /**  Where an item stands now. */
@@ -3259,6 +3467,25 @@ export type Task = {
 	 *  change-log snapshot).
 	 */
 	comment_count: number,
+	/**
+	 *  The Task this is a Sub-task of (ADR 0029); none for a top-level Task. A Sub-task always
+	 *  lives in its parent's List. In a view's rows this is the parent shown above the row (none
+	 *  when the row is treated as top level, see `tree::nest`).
+	 */
+	parent_id: string | null,
+	/**  Whether its Sub-tasks are folded away in List views. Synced. */
+	collapsed: boolean,
+	/**
+	 *  How deep the row sits in its view: 0 for a top-level Task. Set when a view is built,
+	 *  never stored (and left out of the change-log snapshot).
+	 */
+	depth: number,
+	/**  How many of its direct Sub-tasks are closed (done or Won't do): counted when read. */
+	child_done: number,
+	/**  How many direct Sub-tasks it has (live, any state): counted when read. */
+	child_total: number,
+	/**  The title of its live parent, for the "↳ Parent" line: looked up when read. */
+	parent_title: string | null,
 };
 
 /**  What a Proposal does to one existing Task. */
@@ -3491,6 +3718,17 @@ export type TodoTaskDeletedEvent = {
 	title: string,
 	/**  The device that deleted it, when it is a paired one. */
 	device: string | null,
+};
+
+/**
+ *  What a Task's Sub-tasks come to: what the delete confirm names, and whether closing takes
+ *  others along.
+ */
+export type TreeCounts = {
+	/**  Every live Sub-task below it, at any depth. */
+	descendants: number,
+	/**  How many of those are open. */
+	open: number,
 };
 
 /**  What an Undo did. */

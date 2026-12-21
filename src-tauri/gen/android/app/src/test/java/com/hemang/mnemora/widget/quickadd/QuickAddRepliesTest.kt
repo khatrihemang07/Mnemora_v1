@@ -106,6 +106,16 @@ class QuickAddRepliesTest {
     }
 
     @Test
+    fun aSubtaskDraftNamesItsParentAndOtherDraftsDoNot() {
+        val sub = QuickDraft("inbox", "x", parentId = "p1")
+        for (method in listOf("parse", "add")) {
+            val request = if (method == "parse") QuickAddRequests.parse(sub, 0L, zone) else QuickAddRequests.add(sub, 0L, zone)
+            assertEquals("p1", JSONObject(request).getString("parent_id"))
+        }
+        assertFalse(JSONObject(QuickAddRequests.add(QuickDraft("inbox", "x"), 0L, zone)).has("parent_id"))
+    }
+
+    @Test
     fun theContextRequestNamesTheView() {
         val o = JSONObject(QuickAddRequests.context("upcoming", 0L, zone))
         assertEquals("capture_context", o.getString("method"))

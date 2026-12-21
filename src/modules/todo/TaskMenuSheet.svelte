@@ -36,6 +36,8 @@
     onclose: () => void;
     onedit: () => void;
     onmove: () => void;
+    /** A Sub-task follows its parent's List, so it has no Move to…. */
+    subtask?: boolean;
     oncompleteone: () => void;
     onskip: () => void;
     onstop: () => void;
@@ -54,6 +56,7 @@
     onclose,
     onedit,
     onmove,
+    subtask = false,
     oncompleteone,
     onskip,
     onstop,
@@ -81,7 +84,9 @@
     <p class="px-5 pt-3 pb-4 text-sm text-muted">Created {created}</p>
     <div class={group}>
       <button type="button" onclick={run(onedit)} class={row}><Pencil class={icon} /><span>Edit task</span></button>
-      <button type="button" onclick={run(onmove)} class={row}><FolderInput class={icon} /><span>Move to…</span></button>
+      {#if !subtask}
+        <button type="button" onclick={run(onmove)} class={row}><FolderInput class={icon} /><span>Move to…</span></button>
+      {/if}
     </div>
     {#if repeating && isOpen}
       <div class={group}>

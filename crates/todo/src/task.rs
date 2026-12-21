@@ -88,6 +88,21 @@ pub struct Task {
     /// How many live Comments it has: counted when read, never stored (and left out of the
     /// change-log snapshot).
     pub comment_count: u32,
+    /// The Task this is a Sub-task of (ADR 0029); none for a top-level Task. A Sub-task always
+    /// lives in its parent's List. In a view's rows this is the parent shown above the row (none
+    /// when the row is treated as top level, see `tree::nest`).
+    pub parent_id: Option<String>,
+    /// Whether its Sub-tasks are folded away in List views. Synced.
+    pub collapsed: bool,
+    /// How deep the row sits in its view: 0 for a top-level Task. Set when a view is built,
+    /// never stored (and left out of the change-log snapshot).
+    pub depth: u32,
+    /// How many of its direct Sub-tasks are closed (done or Won't do): counted when read.
+    pub child_done: u32,
+    /// How many direct Sub-tasks it has (live, any state): counted when read.
+    pub child_total: u32,
+    /// The title of its live parent, for the "↳ Parent" line: looked up when read.
+    pub parent_title: Option<String>,
 }
 
 /// What a captured Task carries besides its title, List and When.
@@ -102,6 +117,10 @@ pub struct NewTaskDetails {
     pub repeat: Option<crate::recurrence::RepeatRule>,
     /// What the parser recognised, as JSON `[{word, kind, value}]`.
     pub understood: Option<String>,
+    /// Make the new Task a Sub-task of this one: it then takes the parent's List, whatever List
+    /// was named.
+    #[serde(default)]
+    pub parent_id: Option<String>,
 }
 
 /// The most the record of understood words may hold, in characters.

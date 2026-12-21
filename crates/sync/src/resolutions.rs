@@ -62,7 +62,13 @@ pub(crate) const RESOLUTION: SyncEntity = SyncEntity {
 const NAMESPACE: Uuid = Uuid::from_u128(0x4d6e_656d_6f72_6120_7265_736f_6c76_6564);
 
 /// Fields that are bookkeeping, not something a person decided: never logged.
-const BOOKKEEPING: &[&str] = &["created_at", "repeat_of", "skipped"];
+const BOOKKEEPING: &[&str] = &[
+    "created_at",
+    "repeat_of",
+    "skipped",
+    "parent_id",
+    "collapsed",
+];
 
 /// How many names a folded line keeps for "Show" (the count stays exact).
 const DETAIL_MAX: usize = 100;

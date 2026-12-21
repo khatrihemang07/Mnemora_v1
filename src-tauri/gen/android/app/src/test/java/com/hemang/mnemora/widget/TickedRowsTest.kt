@@ -134,7 +134,7 @@ class TickedRowsTest {
                 Group(
                     "Today", Tone.NORMAL,
                     listOf(
-                        TaskRow("a", "A", "p1", true, RowDate("Today", DateTone.TODAY), true, true, 2, RowList("Home", "🏠", false)),
+                        TaskRow("a", "A", "p1", true, RowDate("Today", DateTone.TODAY), true, true, 2, RowList("Home", "🏠", false), childDone = 1, childTotal = 3, parentTitle = "Trip"),
                         row("b").copy(date = RowDate("09:30", DateTone.NORMAL, timeOnly = true)),
                     ),
                 ),

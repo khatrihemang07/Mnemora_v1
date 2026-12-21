@@ -18,7 +18,8 @@ import com.hemang.mnemora.widget.quickadd.datesheet.sheetHeading
  */
 class CommentsSheet(
     private val layers: SheetLayers,
-    private val send: (body: String, editing: Comment?, done: (Boolean) -> Unit) -> Unit,
+    private val files: ComposerFiles,
+    private val send: (body: String, editing: Comment?, add: List<String>, remove: List<String>, done: (Boolean) -> Unit) -> Unit,
     private val delete: (Comment) -> Unit,
 ) {
     private val ui = layers.ui
@@ -26,8 +27,8 @@ class CommentsSheet(
 
     /** One opening: its own views, so nothing is left over from the last. */
     private inner class Opening {
-        val composer: Composer = Composer(ui) { body, editing, done ->
-            send(body, editing) { stored ->
+        val composer: Composer = Composer(ui, files) { body, editing, add, remove, done ->
+            send(body, editing, add, remove) { stored ->
                 done(stored)
                 if (stored && editing == null) sheet.scrollToEnd()
             }
@@ -138,7 +139,12 @@ class CommentsSheet(
             highlightColor = Palette.withAlpha(palette.todo, 0.3f)
             show(MarkdownRuns.inline(comment.spans))
         }
-        addView(body, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { setMargins(0, 0, ui.dp(10), ui.dp(12)) })
+        addView(body, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { setMargins(0, 0, ui.dp(10), if (comment.files.isEmpty()) ui.dp(12) else ui.dp(8)) })
+        // Its files, as in the app: thumbnails first, then chips; tap opens, long-press for the menu.
+        if (comment.files.isNotEmpty()) {
+            val strip = FileStrip(ui, files).apply { bind(comment.files, FileOwner.OnComment(comment.id)) }
+            addView(strip.view, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { setMargins(0, 0, ui.dp(10), ui.dp(12)) })
+        }
     }
 
     private fun actions(o: Opening, comment: Comment, card: View) {

@@ -124,6 +124,40 @@
                         android:layout_height="wrap_content"
                         android:maxLines="1"
                         android:textSize="11sp" />
+
+                    <ImageView
+                        android:id="@+id/row_children_icon"
+                        android:layout_width="11dp"
+                        android:layout_height="11dp"
+                        android:layout_marginStart="8dp"
+                        android:layout_marginEnd="2dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/qa_corner_down_right" />
+
+                    <TextView
+                        android:id="@+id/row_children"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:maxLines="1"
+                        android:textSize="11sp" />
+
+                    <ImageView
+                        android:id="@+id/row_parent_icon"
+                        android:layout_width="11dp"
+                        android:layout_height="11dp"
+                        android:layout_marginStart="8dp"
+                        android:layout_marginEnd="3dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/qa_corner_down_right" />
+
+                    <TextView
+                        android:id="@+id/row_parent"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:textSize="11sp" />
                 </LinearLayout>
 
                     <TextView

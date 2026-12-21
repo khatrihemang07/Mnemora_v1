@@ -58,6 +58,11 @@
       "completed_repeat": "Completed “Pay the rent” · next Fri 18 Dec",
       "skipped": "Skipped “Pay the rent” · next Fri 18 Dec",
       "wont": "Won’t do “Pay the rent”",
+      "cascade_completed": "Completed “Pay the rent” and 3 sub-tasks",
+      "cascade_wont": "Won’t do “Pay the rent” and 1 sub-task",
+      "deleted_with": "Deleted “Pay the rent” and 4 sub-tasks",
+      "reopened_too": "Reopened “Parent” too",
+      "reopened_above": "Reopened “Parent” and 2 above it",
       "deleted": "Deleted “Pay the rent”",
       "moved": "Moved to “Home”"
     },
@@ -70,6 +75,11 @@
       "completed_repeat": "Completed “A title that runs well past thirty…” · next Fri 1 Jan 2027",
       "skipped": "Skipped “A title that runs well past thirty…” · next Fri 1 Jan 2027",
       "wont": "Won’t do “A title that runs well past thirty…”",
+      "cascade_completed": "Completed “A title that runs well past thirty…” and 3 sub-tasks",
+      "cascade_wont": "Won’t do “A title that runs well past thirty…” and 1 sub-task",
+      "deleted_with": "Deleted “A title that runs well past thirty…” and 4 sub-tasks",
+      "reopened_too": "Reopened “Parent” too",
+      "reopened_above": "Reopened “Parent” and 2 above it",
       "deleted": "Deleted “A title that runs well past thirty…”",
       "moved": "Moved to the Inbox"
     }

@@ -68,6 +68,9 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
     private var light = false
     private var keyboardShown = false
 
+    /** The Task this card adds Sub-tasks to, if opened from the Task sheet: no List chip, and no jump to the added Task. */
+    private var parentId: String? = null
+
     /** The text toolbar that is up, if any. */
     private var textMode: ActionMode? = null
 
@@ -81,14 +84,15 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
         overridePendingTransition(0, 0)
         widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         val config = WidgetConfigStore.get(this, widgetId)
-        val asked = if (intent.action == ACTION_ADD_TASK) INBOX else intent.getStringExtra(EXTRA_VIEW)
+        parentId = intent.getStringExtra(EXTRA_PARENT_ID)
+        val asked = if (intent.action == ACTION_ADD_TASK || parentId != null) INBOX else intent.getStringExtra(EXTRA_VIEW)
         val view = asked?.takeIf { WidgetConfig.isView(it) } ?: config.view
         val look = WidgetTheme.resolve(config, WidgetConfigStore.appTheme(this), WidgetRenderer.phoneNight(this))
         ui = Ui(this, Palette.from(this, look))
         light = look == Look.LIGHT
         setFinishOnTouchOutside(false)
         DialogWindow.edgeToEdgeForTyping(window)
-        session = QuickAddSession(applicationContext, view) { title.text }
+        session = QuickAddSession(applicationContext, view, parentId) { title.text }
         build()
         if (intent.action == ACTION_ADD_TASK) restoreDraft()
         onBackPressedDispatcher.addCallback(
@@ -170,8 +174,10 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
             setBackgroundColor(if (light) ui.palette.scrim else Palette.withAlpha(Color.BLACK, DialogMotion.DIM))
             setOnClickListener { requestClose() }
         }
-        title = TitleInput(ui, session, getString(R.string.widget_quick_add_task_name))
+        val name = intent.getStringExtra(EXTRA_PARENT_TITLE)?.let { getString(R.string.widget_quick_add_subtask_of, it) }
+        title = TitleInput(ui, session, name ?: getString(R.string.widget_quick_add_task_name))
         card = CardView(ui, title, this)
+        if (parentId != null) card.chips.hideList()
         bar = ActionBarView(ui)
         val sheetLayer = FrameLayout(this)
         val menuLayer = FrameLayout(this)
@@ -472,9 +478,11 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
         clearing = false
         refresh()
         val words = getString(R.string.widget_quick_add_added, added.place)
+        // Adding Sub-tasks: the card stays for the next one, and the bar does not jump to the added Task.
+        val opens = added.taskId.takeIf { parentId == null }
         when (barState.added()) {
-            BarStep.SHOW -> showBar(words, added.taskId)
-            BarStep.UPDATE_TEXT -> bar.setText(words, added.taskId?.let { id -> { show(id) } })
+            BarStep.SHOW -> showBar(words, opens)
+            BarStep.UPDATE_TEXT -> bar.setText(words, opens?.let { id -> { show(id) } })
             else -> Unit
         }
     }
@@ -549,6 +557,8 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
         /** In memory only: it lasts as long as the process. */
         private var kept: KeptDraft? = null
         private const val EXTRA_VIEW = "view"
+        private const val EXTRA_PARENT_ID = "parent_id"
+        private const val EXTRA_PARENT_TITLE = "parent_title"
         private const val INBOX = "inbox"
         private const val ACTION_ADD_TASK = "com.hemang.mnemora.widget.ADD_TASK"
         private const val MOVE_MS = 220L
@@ -563,6 +573,17 @@ class QuickAddActivity : ComponentActivity(), CardView.Actions {
                 .putExtra(EXTRA_VIEW, view)
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+
+        /**
+         * The card for adding Sub-tasks of [parentId] (the Task sheet's "Add sub-task", ADR 0029): the
+         * Task takes the parent's List, so there is no List chip, and the card stays open after each add.
+         * [parentTitle] is the parent's plain title, for the placeholder.
+         */
+        fun subtaskIntent(context: Context, parentId: String, parentTitle: String, widgetId: Int): Intent =
+            intent(context, INBOX, widgetId)
+                .putExtra(EXTRA_PARENT_ID, parentId)
+                .putExtra(EXTRA_PARENT_TITLE, parentTitle)
+                .putExtra(EXTRA_FADE, true)
 
         /**
          * The card for the "Add task" shortcut: always the Inbox. Single top and no clear, so a tap

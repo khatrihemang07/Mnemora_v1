@@ -5,7 +5,10 @@
 #![forbid(unsafe_code)]
 
 pub mod activity;
+pub mod attach;
+pub mod base64;
 pub mod batch;
+pub mod blobs;
 pub mod changelog;
 pub mod db;
 pub mod device;

@@ -8,6 +8,7 @@
 -->
 <script lang="ts">
   import { plainTitle } from './notes';
+  import { labelPosition } from './drag-math';
   import { drag } from './drag.svelte';
 
   /** Moves the node to the end of `<body>`, out of any transformed ancestor. */
@@ -18,11 +19,20 @@
 
   let { kind }: { kind: 'task' | 'list' } = $props();
 
+  let labelW = $state(0);
+  let labelH = $state(0);
+  let viewW = $state(0);
+  let viewH = $state(0);
+  const at = $derived(
+    labelPosition({ x: drag.x, y: drag.y }, { width: labelW, height: labelH }, { width: viewW, height: viewH }),
+  );
   const item = $derived(drag.item?.kind === kind ? drag.item : null);
   const name = $derived(
     item?.kind === 'task' ? plainTitle(item.task.title) : item?.kind === 'list' ? item.list.name : '',
   );
 </script>
+
+<svelte:window bind:innerWidth={viewW} bind:innerHeight={viewH} />
 
 {#if item}
   {#if drag.line}
@@ -38,8 +48,10 @@
   <div
     use:toBody
     aria-hidden="true"
-    class="pointer-events-none fixed top-0 left-0 z-60 max-w-72 rounded-md bg-pop px-3 py-1.5 text-sm shadow-pop"
-    style="transform: translate({drag.x + 14}px, {drag.y + 10}px)"
+    bind:clientWidth={labelW}
+    bind:clientHeight={labelH}
+    class="pointer-events-none fixed top-0 left-0 z-60 max-w-[min(18rem,calc(100vw-1rem))] rounded-md bg-pop px-3 py-1.5 text-sm shadow-pop"
+    style="transform: translate({at.x}px, {at.y}px)"
   >
     <div class="truncate">{name}</div>
     {#if drag.summary}

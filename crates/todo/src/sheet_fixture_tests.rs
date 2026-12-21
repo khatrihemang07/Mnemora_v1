@@ -48,7 +48,25 @@ fn toasts_say_what_the_apps_say() {
         );
         assert_eq!(sheet_text::skipped(title, next, today), text(&c, "skipped"));
         assert_eq!(sheet_text::wont(title), text(&c, "wont"));
-        assert_eq!(sheet_text::deleted(title), text(&c, "deleted"));
+        assert_eq!(sheet_text::deleted(title, 0), text(&c, "deleted"));
+        assert_eq!(
+            sheet_text::cascaded("Completed", title, 3),
+            text(&c, "cascade_completed")
+        );
+        assert_eq!(
+            sheet_text::cascaded("Won’t do", title, 1),
+            text(&c, "cascade_wont")
+        );
+        assert_eq!(sheet_text::deleted(title, 4), text(&c, "deleted_with"));
+        let parent = |names: &[&str]| names.iter().map(|n| (*n).to_owned()).collect::<Vec<_>>();
+        assert_eq!(
+            sheet_text::reopened_too(&parent(&["Parent"])).as_deref(),
+            Some(text(&c, "reopened_too"))
+        );
+        assert_eq!(
+            sheet_text::reopened_too(&parent(&["Parent", "A", "B"])).as_deref(),
+            Some(text(&c, "reopened_above"))
+        );
         assert_eq!(sheet_text::moved(c["list"].as_str()), text(&c, "moved"));
     }
 }

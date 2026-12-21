@@ -209,6 +209,8 @@ export function perform(r: Replica, s: Step, ids: Ids, now: number) {
         state: 'open',
         closed_at: null,
         repeat_of: null,
+        parent_id: null,
+        collapsed: false,
         sort_key: endKey(o, list),
         created_at: now,
         deleted_at: null,

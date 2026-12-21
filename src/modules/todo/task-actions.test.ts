@@ -7,9 +7,15 @@ const undos: Array<() => void> = [];
 const calls: string[] = [];
 const groups: string[] = [];
 let reopened: Partial<Task> = {};
+let cascaded = 0;
+const messages: string[] = [];
 
 vi.mock('./queries', () => ({
-  completeTask: vi.fn(async (id: string) => ({ task: { id }, occurrence: null })),
+  completeTask: vi.fn(async (id: string) => ({ task: { id }, occurrence: null, cascaded })),
+  reopenCascade: vi.fn(async (id: string) => {
+    calls.push(`reopen-cascade ${id}`);
+    return {};
+  }),
   reopenTask: vi.fn(async (id: string) => {
     calls.push(`reopen ${id}`);
     return reopened;
@@ -40,7 +46,8 @@ vi.mock('./queries', () => ({
 vi.mock('../../lib/ui/toast', () => ({
   notify: vi.fn((m: string) => calls.push(`notify ${m}`)),
   notifyError: vi.fn((m: string) => calls.push(`error ${m}`)),
-  notifyUndo: vi.fn((_m: string, undo: () => void, opts?: { group?: string }) => {
+  notifyUndo: vi.fn((m: string, undo: () => void, opts?: { group?: string }) => {
+    messages.push(m);
     undos.push(undo);
     if (opts?.group) groups.push(opts.group);
   }),
@@ -51,7 +58,7 @@ vi.mock('./clock.svelte', () => ({ todoClock: { today: '2026-10-21' } }));
 vi.mock('./prefs.svelte', () => ({ todoPrefs: {} }));
 vi.mock('./steps-prompt.svelte', () => ({ stepsPrompt: { ask: vi.fn() } }));
 
-import { rescheduleOverdue, tickAllAndComplete } from './task-actions';
+import { completeNow, rescheduleOverdue, tickAllAndComplete } from './task-actions';
 
 const task = (notes: string): Task =>
   ({ id: 't1', title: 'Pack', notes, state: 'open', repeat_freq: null }) as Task;
@@ -60,6 +67,8 @@ beforeEach(() => {
   undos.length = 0;
   calls.length = 0;
   groups.length = 0;
+  messages.length = 0;
+  cascaded = 0;
 });
 
 describe('Undo after "Tick all and complete"', () => {
@@ -107,5 +116,25 @@ describe('Reschedule', () => {
   it('reports a failure instead of a success toast', async () => {
     await rescheduleOverdue({ date: 'bad', time: null, repeat: null });
     expect(calls.at(-1)).toBe("error Couldn't reschedule the Tasks");
+  });
+});
+
+describe('Completing a parent', () => {
+  it.each([
+    [1, 'Completed “Pack” and 1 sub-task'],
+    [3, 'Completed “Pack” and 3 sub-tasks'],
+  ])('with %i open Sub-task(s) names the Task and the count, never merges', async (n, text) => {
+    cascaded = n;
+    await completeNow(task(''));
+    expect(messages).toEqual([text]);
+    expect(groups).toEqual([]);
+    undos[0]?.();
+    await vi.waitFor(() => expect(calls).toContain('reopen-cascade t1'));
+  });
+
+  it('with none is the plain, mergeable toast', async () => {
+    await completeNow(task(''));
+    expect(messages).toEqual(['Completed “Pack”']);
+    expect(groups).toEqual(['complete']);
   });
 });

@@ -16,7 +16,7 @@ use crate::task::{
     validate_understood,
 };
 use crate::when::{LocalNow, NewWhen};
-use crate::{list_repo, repo};
+use crate::{list_repo, repo, subtask};
 use mnemora_core::order::key_after;
 
 /// Change-log entity name for Tasks.
@@ -63,7 +63,15 @@ pub(crate) fn snapshot_of(
 ) -> AppResult<serde_json::Value> {
     let mut snapshot = serde_json::to_value(task).map_err(TodoError::Snapshot)?;
     if let Some(fields) = snapshot.as_object_mut() {
-        fields.remove("comment_count");
+        for derived in [
+            "comment_count",
+            "depth",
+            "child_done",
+            "child_total",
+            "parent_title",
+        ] {
+            fields.remove(derived);
+        }
         fields.insert("deleted_at".into(), deleted_at.into());
         if skipped {
             fields.insert("skipped".into(), true.into());
@@ -106,11 +114,14 @@ pub fn inbox(conn: &Connection, local: &LocalNow) -> AppResult<InboxView> {
         today: &local.today,
     };
     let cmp = compare(prefs.inbox_sort);
-    let mut groups = group_tasks(repo::inbox(conn)?, prefs.group_inbox, &ctx, &cmp);
+    let mut shown = repo::inbox(conn)?;
+    shown.extend(repo::closed_under(conn, &shown)?);
+    let mut groups = group_tasks(shown, prefs.group_inbox, &ctx, &cmp);
     let mut undated: Vec<Task> = repo::open_in_lists(conn)?
         .into_iter()
         .filter(|t| t.due_date.is_none())
         .collect();
+    undated.extend(repo::closed_under(conn, &undated)?);
     if !undated.is_empty() {
         undated.sort_by(cmp);
         groups.push(TaskGroup {
@@ -119,11 +130,20 @@ pub fn inbox(conn: &Connection, local: &LocalNow) -> AppResult<InboxView> {
             tasks: undated,
         });
     }
+    nest_groups(&mut groups);
     Ok(InboxView {
         group_by: prefs.group_inbox,
         sort: prefs.inbox_sort,
         groups,
     })
+}
+
+/// Puts each group's Tasks in tree order (ADR 0029): a Sub-task sits under its parent when the
+/// parent is in the same group, and is a top-level row of the group otherwise.
+pub(crate) fn nest_groups(groups: &mut [TaskGroup]) {
+    for group in groups {
+        group.tasks = crate::tree::nest(std::mem::take(&mut group.tasks));
+    }
 }
 
 /// Adds an open Task at the bottom of the order, in a List or (with none) the Inbox. `when`
@@ -151,7 +171,17 @@ pub fn create_task(
         (None, None) => (None, None, None),
     };
     let tx = mnemora_core::db::Scope::begin(conn)?;
-    if let Some(list_id) = list_id {
+    // A Sub-task lives in its parent's List, whatever List was named.
+    let parent = details
+        .parent_id
+        .as_deref()
+        .map(|p| subtask::parent_for_new(&tx, p))
+        .transpose()?;
+    let list_id = match &parent {
+        Some(parent) => parent.list_id.as_deref(),
+        None => list_id,
+    };
+    if let (None, Some(list_id)) = (&parent, list_id) {
         list_repo::get(&tx, list_id)?.ok_or(TodoError::ListNotFound)?;
     }
     let now = now_ms();
@@ -175,6 +205,12 @@ pub fn create_task(
         created_at: now,
         updated_at: now,
         comment_count: 0,
+        parent_id: parent.map(|p| p.id),
+        collapsed: false,
+        depth: 0,
+        child_done: 0,
+        child_total: 0,
+        parent_title: None,
     };
     assign_when(&mut task, due_date, due_time, rule, false)?;
     repo::insert(&tx, &task)?;
@@ -196,38 +232,54 @@ pub fn complete_task(conn: &mut Connection, id: &str, local: &LocalNow) -> AppRe
         tx.commit()?;
         return Ok(completion);
     }
-    let now = now_ms();
+    let now = subtask::cascade_stamp(&tx, id, now_ms())?;
     task.state = TaskState::Done;
     task.closed_at = Some(now);
     task.updated_at = now;
     repo::update_state(&tx, &task)?;
     record(&tx, &task, ChangeOp::Tick)?;
+    // Ticking a parent ticks every open Sub-task below it, in this one transaction.
+    let cascaded = subtask::close_open_descendants(&tx, id, TaskState::Done, now)?;
     tx.commit()?;
     Ok(Completion {
         task,
         occurrence: None,
+        cascaded,
     })
 }
 
 /// Brings a done (or Won't do) Task back to open, in its old place. Reopening an occurrence of a
 /// repeating Task works only for the latest one and rewinds the Task: the Task is returned.
+/// Reopening a Sub-task reopens its closed ancestors; reopening a parent leaves its Sub-tasks
+/// closed (`subtask::reopen_cascade` is the Undo of a cascade).
 pub fn reopen_task(conn: &mut Connection, id: &str) -> AppResult<Task> {
     let tx = mnemora_core::db::Scope::begin(conn)?;
-    let mut task = repo::get(&tx, id)?.ok_or(TodoError::TaskNotFound)?;
+    let task = repo::get(&tx, id)?.ok_or(TodoError::TaskNotFound)?;
+    let reopened = reopen_in(&tx, task)?;
+    tx.commit()?;
+    Ok(reopened)
+}
+
+/// `reopen_task` inside a transaction, for a Task that was read.
+pub(crate) fn reopen_in(conn: &Connection, mut task: Task) -> AppResult<Task> {
     if task.state == TaskState::Open {
         return Err(TodoError::Validation("That Task is already open").into());
     }
     if let (Some(parent), TaskState::Done) = (task.repeat_of.clone(), task.state) {
-        let rewound = repeat::rewind(&tx, task, &parent)?;
-        tx.commit()?;
-        return Ok(rewound);
+        if task.parent_id.is_some() {
+            return Err(
+                TodoError::Validation("Reopen the occurrence of the parent Task instead").into(),
+            );
+        }
+        return repeat::rewind(conn, task, &parent);
     }
+    let now = now_ms();
     task.state = TaskState::Open;
     task.closed_at = None;
-    task.updated_at = now_ms();
-    repo::update_state(&tx, &task)?;
-    record(&tx, &task, ChangeOp::Tick)?;
-    tx.commit()?;
+    task.updated_at = now;
+    repo::update_state(conn, &task)?;
+    record(conn, &task, ChangeOp::Tick)?;
+    subtask::reopen_ancestors(conn, &task.id, now)?;
     Ok(task)
 }
 
@@ -241,10 +293,14 @@ pub fn move_task(conn: &mut Connection, id: &str, list_id: Option<&str>) -> AppR
     if task.list_id.as_deref() == list_id {
         return Ok(task);
     }
+    // A Sub-task has no List of its own: it follows its parent.
+    subtask::check_list_change(&tx, &task)?;
     task.list_id = list_id.map(str::to_owned);
-    task.updated_at = now_ms();
+    let now = now_ms();
+    task.updated_at = now;
     repo::update_list(&tx, &task)?;
     record(&tx, &task, ChangeOp::Move)?;
+    subtask::carry_list(&tx, &task, now)?;
     tx.commit()?;
     Ok(task)
 }

@@ -33,8 +33,9 @@ pub(super) fn complete(
     }
     reply(source.write(&mut |conn| {
         changelog::marked(widget_mark(), || {
-            mnemora_todo::complete_steps(conn, id, tick_steps == Some(true), local)?;
-            Ok(json!({ "kind": "completed" }))
+            let done = mnemora_todo::complete_steps(conn, id, tick_steps == Some(true), local)?;
+            // A parent takes its open Sub-tasks with it (ADR 0029): how many, for whoever says so.
+            Ok(json!({ "kind": "completed", "cascaded": done.cascaded }))
         })
     }))
 }

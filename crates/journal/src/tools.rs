@@ -3,6 +3,7 @@
 
 use mnemora_core::activity::text::preview;
 use mnemora_core::activity::tool::item_block;
+use mnemora_core::attach;
 use mnemora_core::batch::{self, Batch, READ_BATCH_BYTES};
 use mnemora_core::local_time;
 use mnemora_core::search::Span;
@@ -305,6 +306,10 @@ impl Tool for Read {
             fields.extend(
                 Batch::new(start, page.len(), row.body.len()).byte_fields("bytes of the Entry"),
             );
+        }
+        // The AI is told a file is attached (its name and type), never its contents.
+        if let Ok(Some(line)) = attach::attached_line(conn, attach::ENTRY, &row.id) {
+            body["attached"] = json!(line);
         }
         let block = item_block(
             conn,

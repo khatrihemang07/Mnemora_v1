@@ -189,6 +189,24 @@ class WidgetRows(
         size(views, R.id.row_comments, META_SP)
         colors.text(views, R.id.row_comments) { palette.faint }
 
+        // A parent's `⤷ done/total`, and a flat Sub-task's "↳ Parent" if there is room after the facts.
+        val count = RowFacts.childCount(row)
+        show(views, R.id.row_children_icon, count != null)
+        show(views, R.id.row_children, count != null)
+        colors.tint(views, R.id.row_children_icon, "setImageTintList") { palette.faint }
+        views.setTextViewText(R.id.row_children, count.orEmpty())
+        size(views, R.id.row_children, META_SP)
+        colors.text(views, R.id.row_children) { palette.faint }
+        if (count != null) {
+            views.setContentDescription(R.id.row_children, context.getString(R.string.widget_subtasks_done, row.childDone, row.childTotal))
+        }
+        show(views, R.id.row_parent_icon, row.parentTitle != null)
+        show(views, R.id.row_parent, row.parentTitle != null)
+        colors.tint(views, R.id.row_parent_icon, "setImageTintList") { palette.faint }
+        views.setTextViewText(R.id.row_parent, row.parentTitle.orEmpty())
+        size(views, R.id.row_parent, META_SP)
+        colors.text(views, R.id.row_parent) { palette.faint }
+
         val list = row.list
         val glyph = list?.let { RowFacts.glyph(it) }
         show(views, R.id.row_list, list != null)

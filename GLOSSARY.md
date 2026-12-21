@@ -89,6 +89,10 @@ _Avoid_: Cancelled, dismissed, archived
 A short, dated remark added to a Task, kept apart from its notes. On a repeating Task, comments belong to the current occurrence and stay with that occurrence once it is done. On a phone the Comments sheet lists them as cards (each with its time and a ⋯ for Edit and Delete) above a composer where Enter adds a new line and Send posts.
 _Avoid_: Note, reply, message
 
+**Attachment**:
+A file (a photo, a screenshot or any other file) added to a Comment, an Entry or a Task's notes. The same file added in several places is kept once. A Comment or Entry may be only Attachments, with no text.
+_Avoid_: Media, upload, file, asset
+
 **History**:
 One Task's or Entry's Activity, from its creation to now. It cannot be edited. A Skip reads "Skipped (Thu → Sat)"; completing a repeating Task reads "Done (occurrence of 18 Oct)".
 _Avoid_: Log, audit trail
@@ -101,12 +105,16 @@ The centred sheet (a bottom sheet on a phone) that shows one Task: title, List, 
 _Avoid_: Detail view, editor, modal
 
 **Open steps**:
-The unticked Checklist items in a Task's notes. Completing such a Task asks "Cancel · Tick all and complete · Complete" every time.
-_Avoid_: Subtasks, pending items
+The unticked Checklist items in a Task's notes. Completing such a Task asks "Cancel · Tick all and complete · Complete" every time. Open steps have nothing to do with Sub-tasks.
+_Avoid_: Pending items
 
 **Checklist item**:
-A `- [ ]` line inside Markdown text (an Entry, or a Task's notes) that can be ticked in place. It is not a Task and has no date.
-_Avoid_: Task, subtask, todo
+A `- [ ]` line inside Markdown text (an Entry, or a Task's notes) that can be ticked in place. It is not a Task and has no date; it is just part of the text, unlike a Sub-task.
+_Avoid_: Task, Sub-task, todo
+
+**Sub-task**:
+A Task that sits under another Task, its parent, and can have Sub-tasks of its own, to any depth. It has its own Due date, Priority, reminders and Comments, but always belongs to its parent's List. Closing a parent (done or Won't do) closes its open Sub-tasks with it; reopening the parent does not reopen them, while reopening a Sub-task reopens its closed parents. Deleting a parent deletes everything under it.
+_Avoid_: Subtask, child task, step, Checklist item
 
 **Due date**:
 The one calendar date a Task is meant to be done on, optionally with a time of day. A Task without one is undated.

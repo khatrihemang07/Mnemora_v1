@@ -893,6 +893,8 @@ impl Supervisor {
             done: self.done_tx.clone(),
             keep_open: automatic,
             backed_up: false,
+            blobs: None,
+            silence: self.pace.silence,
         };
         let peer_id = id.clone();
         let handle = self.set.spawn(async move {

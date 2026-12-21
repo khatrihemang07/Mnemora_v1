@@ -192,6 +192,7 @@ fn the_sheet_reads_a_task_worded_as_the_app_words_it() {
     );
     assert_eq!(sheet["menu"]["link"], format!("mnemora://todo?task={id}"));
     assert_eq!(sheet["app_theme"], "system");
+    assert_eq!(sheet["file_limit_bytes"], 25 * 1024 * 1024);
     let history = lines(&sheet);
     assert_eq!(history.last().unwrap(), "Created");
     assert_eq!(
@@ -654,4 +655,454 @@ fn the_date_sheet_leaves_the_task_it_is_for_out_of_its_counts() {
     };
     assert_eq!(info(Value::Null), "Wed 21 Oct · 1 task");
     assert_eq!(info(json!(id)), "Wed 21 Oct · No tasks");
+}
+
+// --- Sub-tasks (ADR 0029): the sheet mirrors the app's Sub-tasks section and header -----------
+
+fn sub(s: &mut Sheet, title: &str, parent: &str, date: Option<&str>) -> String {
+    let when = date.map(|d| mnemora_todo::NewWhen {
+        date: Some(d.into()),
+        time: None,
+        local: at(d),
+    });
+    let details = mnemora_todo::NewTaskDetails {
+        parent_id: Some(parent.to_owned()),
+        ..mnemora_todo::NewTaskDetails::default()
+    };
+    mnemora_todo::create_task(&mut s.conn, title, None, when.as_ref(), Some(&details))
+        .unwrap()
+        .id
+}
+
+#[test]
+fn a_parents_sheet_lists_its_sub_tasks_with_counts_dates_and_checkboxes() {
+    let mut s = Sheet::new();
+    let trip = s.task("Trip");
+    let book = sub(&mut s, "Book **flights**", &trip, Some("2026-10-22"));
+    let pack = sub(&mut s, "Pack", &trip, None);
+    sub(&mut s, "Passports", &book, None);
+    s.act(&pack, json!({ "type": "complete" }));
+    let sheet = s.read(&trip);
+    assert_eq!(sheet["parent"], Value::Null);
+    assert_eq!(sheet["menu"]["can_move"], true);
+    let subs = &sheet["subtasks"];
+    assert_eq!(
+        (subs["done"].clone(), subs["total"].clone()),
+        (json!(1), json!(2))
+    );
+    let rows = subs["rows"].as_array().unwrap();
+    assert_eq!(rows[0]["id"], book);
+    assert_eq!(rows[0]["plain"], "Book flights");
+    assert_eq!(
+        rows[0]["date"],
+        json!({ "label": "Tomorrow", "tone": "tomorrow" })
+    );
+    assert_eq!(
+        rows[0]["checkbox"],
+        json!({ "checked": false, "wont": false, "tone": "plain" })
+    );
+    assert_eq!(rows[1]["state"], "done");
+    assert_eq!(rows[1]["checkbox"]["checked"], true);
+    assert_eq!(rows[1]["date"], Value::Null);
+}
+
+#[test]
+fn a_sub_tasks_sheet_names_its_parent_and_cannot_move() {
+    let mut s = Sheet::new();
+    let trip = s.task("**Big** trip");
+    let pack = sub(&mut s, "Pack", &trip, None);
+    let sheet = s.read(&pack);
+    assert_eq!(sheet["parent"], json!({ "id": trip, "title": "Big trip" }));
+    assert_eq!(sheet["menu"]["can_move"], false);
+    assert_eq!(
+        sheet["subtasks"],
+        json!({ "done": 0, "total": 0, "rows": [] })
+    );
+}
+
+#[test]
+fn ticking_a_parent_says_how_many_sub_tasks_it_took_and_undo_reopens_them_all() {
+    let mut s = Sheet::new();
+    let trip = s.task("Trip");
+    let pack = sub(&mut s, "Pack", &trip, None);
+    let deep = sub(&mut s, "Socks", &pack, None);
+    let done = s.act(&trip, json!({ "type": "complete" }));
+    assert_eq!(done["toast"]["message"], "Completed “Trip” and 2 sub-tasks");
+    assert_eq!(s.stored(&deep).state, mnemora_todo::TaskState::Done);
+    let back = s.undo(&trip, &done);
+    assert!(back["toast"].is_null(), "{back}");
+    for id in [&trip, &pack, &deep] {
+        assert_eq!(s.stored(id).state, mnemora_todo::TaskState::Open, "{id}");
+    }
+}
+
+#[test]
+fn a_parent_without_open_sub_tasks_is_ticked_with_the_plain_toast() {
+    let mut s = Sheet::new();
+    let trip = s.task("Trip");
+    let pack = sub(&mut s, "Pack", &trip, None);
+    s.act(&pack, json!({ "type": "complete" }));
+    let done = s.act(&trip, json!({ "type": "complete" }));
+    assert_eq!(done["toast"]["message"], "Completed “Trip”");
+}
+
+#[test]
+fn wont_do_on_a_parent_takes_the_sub_tasks_and_undo_brings_them_back() {
+    let mut s = Sheet::new();
+    let trip = s.task("Trip");
+    let pack = sub(&mut s, "Pack", &trip, None);
+    let wont = s.act(&trip, json!({ "type": "wont_do" }));
+    assert_eq!(wont["toast"]["message"], "Won’t do “Trip” and 1 sub-task");
+    assert_eq!(s.stored(&pack).state, mnemora_todo::TaskState::Wont);
+    s.undo(&trip, &wont);
+    assert_eq!(s.stored(&pack).state, mnemora_todo::TaskState::Open);
+}
+
+#[test]
+fn a_sub_task_row_ticks_and_unticks_through_the_parents_sheet() {
+    let mut s = Sheet::new();
+    let trip = s.task("Trip");
+    let pack = sub(&mut s, "Pack", &trip, None);
+    let ticked = s.act(&trip, json!({ "type": "child_complete", "child_id": pack }));
+    assert_eq!(ticked["toast"]["message"], "Completed “Pack”");
+    assert_eq!(ticked["sheet"]["id"], trip, "the parent's sheet comes back");
+    assert_eq!(ticked["sheet"]["subtasks"]["done"], 1);
+    let again = s.act(&trip, json!({ "type": "child_reopen", "child_id": pack }));
+    assert!(again["toast"].is_null(), "{again}");
+    assert_eq!(again["sheet"]["subtasks"]["done"], 0);
+}
+
+#[test]
+fn a_sub_task_row_of_another_task_is_refused() {
+    let mut s = Sheet::new();
+    let trip = s.task("Trip");
+    let other = s.task("Other");
+    let stray = sub(&mut s, "Stray", &other, None);
+    let reply = s.reply(
+        &trip,
+        json!({ "type": "child_complete", "child_id": stray }),
+    );
+    assert_eq!(reply["err"]["code"], "validation", "{reply}");
+    assert_eq!(s.stored(&stray).state, mnemora_todo::TaskState::Open);
+}
+
+#[test]
+fn unticking_a_sub_task_reopens_its_closed_parents_and_says_so() {
+    let mut s = Sheet::new();
+    let trip = s.task("Trip");
+    let pack = sub(&mut s, "Pack", &trip, None);
+    s.act(&trip, json!({ "type": "complete" }));
+    let reopened = s.act(&pack, json!({ "type": "reopen" }));
+    assert_eq!(reopened["toast"]["message"], "Reopened “Trip” too");
+    assert!(
+        reopened["toast"]["undo"].is_null(),
+        "nothing to undo: {reopened}"
+    );
+    assert_eq!(s.stored(&trip).state, mnemora_todo::TaskState::Open);
+}
+
+#[test]
+fn deleting_a_parent_names_the_count_in_the_confirm_and_the_toast_and_undo_restores_the_tree() {
+    let mut s = Sheet::new();
+    let trip = s.task("Trip");
+    let pack = sub(&mut s, "Pack", &trip, None);
+    sub(&mut s, "Socks", &pack, None);
+    let menu = &s.read(&trip)["menu"];
+    assert_eq!(
+        menu["delete_confirm"],
+        json!({
+            "title": "Delete “Trip” and 2 sub-tasks?",
+            "message": "Its sub-tasks are deleted with it. Undo brings them all back.",
+        })
+    );
+    let alone = s.task("Alone");
+    assert_eq!(s.read(&alone)["menu"]["delete_confirm"], Value::Null);
+    let gone = s.act(&trip, json!({ "type": "delete" }));
+    assert_eq!(gone["toast"]["message"], "Deleted “Trip” and 2 sub-tasks");
+    assert_eq!(gone["close"], true);
+    s.undo(&trip, &gone);
+    assert_eq!(s.read(&trip)["subtasks"]["total"], 1);
+    assert_eq!(s.read(&pack)["subtasks"]["total"], 1);
+}
+
+// --- Attachments (ADR 0030): the sheet mirrors the app's file strips, composer and Remove -------
+
+/// A real 1x1 PNG, as a photo from the picker would be.
+const PNG: [u8; 70] = [
+    0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+    0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
+    0x89, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x44, 0x41, 0x54, 0x78, 0xDA, 0x63, 0x64, 0x60, 0xF8, 0x5F,
+    0x0F, 0x00, 0x02, 0x87, 0x01, 0x80, 0xEB, 0x47, 0xBA, 0x92, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45,
+    0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+];
+
+impl Sheet {
+    /// What Kotlin does with a picked file: a copy in the cache, which the bridge imports.
+    fn import(&self, name: &str, bytes: &[u8]) -> Value {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(name);
+        std::fs::write(&path, bytes).unwrap();
+        call(
+            &self.bridge,
+            &json!({ "method": "import_file", "path": path.display().to_string() }),
+        )
+    }
+
+    fn staged(&self, name: &str, bytes: &[u8]) -> Value {
+        let reply = self.import(name, bytes);
+        assert!(reply["ok"]["staged"].is_object(), "{reply}");
+        reply["ok"]["staged"].clone()
+    }
+
+    fn comments(&self, id: &str) -> Vec<Value> {
+        self.read(id)["comments"]["list"]
+            .as_array()
+            .unwrap()
+            .clone()
+    }
+}
+
+#[test]
+fn an_imported_picture_answers_with_its_staged_file_and_a_thumbnail_path() {
+    let mut s = Sheet::new();
+    s.task("Trip");
+    let reply = s.import("beach.png", &PNG);
+    let ok = &reply["ok"];
+    assert_eq!(ok["staged"]["name"], "beach.png");
+    assert_eq!(ok["staged"]["mime"], "image/png");
+    assert_eq!(ok["size_text"], "70 B");
+    let thumb = ok["thumb_path"].as_str().unwrap();
+    assert!(std::path::Path::new(thumb).is_file(), "{thumb}");
+    // The same bytes under another name are the same file.
+    assert_eq!(
+        s.staged("again.png", &PNG)["sha256"],
+        ok["staged"]["sha256"]
+    );
+}
+
+#[test]
+fn a_file_over_25_mb_is_refused_with_the_apps_words() {
+    let mut s = Sheet::new();
+    s.task("Trip");
+    let big = vec![0u8; 25 * 1024 * 1024 + 1];
+    let reply = s.import("big.bin", &big);
+    assert_eq!(reply["err"]["code"], "validation", "{reply}");
+    assert_eq!(reply["err"]["message"], "Over 25 MB: not sent");
+}
+
+#[test]
+fn a_comment_of_files_alone_is_sent_and_its_files_show_with_paths_sizes_and_kinds() {
+    let mut s = Sheet::new();
+    let id = s.task("Trip");
+    let photo = s.staged("beach.png", &PNG);
+    let note = s.staged("plan.txt", b"hello");
+    let sent = s.act(
+        &id,
+        json!({ "type": "comment_add", "body": "", "files": [photo, note] }),
+    );
+    let comment = &sent["sheet"]["comments"]["list"][0];
+    assert_eq!(comment["raw"], "");
+    let files = comment["files"].as_array().unwrap();
+    assert_eq!(
+        files
+            .iter()
+            .map(|f| f["name"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        ["beach.png", "plan.txt"]
+    );
+    assert_eq!(files[0]["is_image"], true);
+    assert_eq!(files[1]["is_image"], false);
+    assert_eq!(files[1]["size_text"], "5 B");
+    assert_eq!(files[1]["file_present"], true);
+    assert!(std::path::Path::new(files[1]["path"].as_str().unwrap()).is_file());
+    assert!(files[0]["thumb_path"].is_string());
+    assert!(files[1]["thumb_path"].is_null());
+}
+
+#[test]
+fn a_comment_with_no_text_and_no_file_is_still_refused() {
+    let mut s = Sheet::new();
+    let id = s.task("Trip");
+    let reply = s.reply(&id, json!({ "type": "comment_add", "body": "  " }));
+    assert_eq!(reply["err"]["code"], "validation", "{reply}");
+    assert!(s.comments(&id).is_empty());
+}
+
+#[test]
+fn editing_a_comment_adds_and_removes_files_in_one_write() {
+    let mut s = Sheet::new();
+    let id = s.task("Trip");
+    let photo = s.staged("beach.png", &PNG);
+    let sent = s.act(
+        &id,
+        json!({ "type": "comment_add", "body": "Day one", "files": [photo] }),
+    );
+    let comment = &sent["sheet"]["comments"]["list"][0];
+    let (cid, old) = (comment["id"].clone(), comment["files"][0]["id"].clone());
+    let doc = s.staged("plan.txt", b"hello");
+    let edited = s.act(
+        &id,
+        json!({ "type": "comment_edit", "comment_id": cid, "body": "Day one",
+                "add": [doc], "remove": [old] }),
+    );
+    let files = edited["sheet"]["comments"]["list"][0]["files"]
+        .as_array()
+        .unwrap()
+        .clone();
+    assert_eq!(files.len(), 1);
+    assert_eq!(files[0]["name"], "plan.txt");
+    // Nothing about the text changed: it is not "edited".
+    assert!(
+        !edited["sheet"]["comments"]["list"][0]["stamp"]
+            .as_str()
+            .unwrap()
+            .contains("edited")
+    );
+}
+
+#[test]
+fn removing_a_file_says_so_and_undo_brings_it_back_where_it_was() {
+    let mut s = Sheet::new();
+    let id = s.task("Trip");
+    let (a, b) = (s.staged("a.txt", b"one"), s.staged("b.txt", b"two"));
+    let sent = s.act(
+        &id,
+        json!({ "type": "comment_add", "body": "Both", "files": [a, b] }),
+    );
+    let comment = &sent["sheet"]["comments"]["list"][0];
+    let first = comment["files"][0].clone();
+    let removed = s.act(
+        &id,
+        json!({ "type": "file_remove", "owner": "comment", "comment_id": comment["id"],
+                "attachment_id": first["id"], "name": "a.txt" }),
+    );
+    assert_eq!(removed["toast"]["message"], "Removed a.txt");
+    assert_eq!(
+        removed["sheet"]["comments"]["list"][0]["files"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    let back = s.undo(&id, &removed);
+    let names: Vec<_> = back["sheet"]["comments"]["list"][0]["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["name"].as_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(names, ["a.txt", "b.txt"]);
+    assert!(
+        s.widget_records()
+            .iter()
+            .any(|(e, _, undo)| e == "attachment" && *undo)
+    );
+}
+
+#[test]
+fn the_last_file_of_a_comment_with_no_text_cannot_be_removed() {
+    let mut s = Sheet::new();
+    let id = s.task("Trip");
+    let photo = s.staged("beach.png", &PNG);
+    let sent = s.act(
+        &id,
+        json!({ "type": "comment_add", "body": "", "files": [photo] }),
+    );
+    let comment = &sent["sheet"]["comments"]["list"][0];
+    let reply = s.reply(
+        &id,
+        json!({ "type": "file_remove", "owner": "comment", "comment_id": comment["id"],
+                "attachment_id": comment["files"][0]["id"], "name": "beach.png" }),
+    );
+    assert_eq!(reply["err"]["code"], "validation", "{reply}");
+    assert_eq!(s.comments(&id)[0]["files"].as_array().unwrap().len(), 1);
+}
+
+#[test]
+fn the_notes_show_their_files_and_one_can_be_removed_with_undo() {
+    let mut s = Sheet::new();
+    let id = s.task("Trip");
+    let staged = s.staged("map.png", &PNG);
+    mnemora_todo::change_notes_files(
+        &mut s.conn,
+        &id,
+        &[serde_json::from_value(staged).unwrap()],
+        &[],
+    )
+    .unwrap();
+    let files = s.read(&id)["notes"]["files"].as_array().unwrap().clone();
+    assert_eq!(files[0]["name"], "map.png");
+    let removed = s.act(
+        &id,
+        json!({ "type": "file_remove", "owner": "notes",
+                "attachment_id": files[0]["id"], "name": "map.png" }),
+    );
+    assert_eq!(removed["toast"]["message"], "Removed map.png");
+    assert!(
+        removed["sheet"]["notes"]["files"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    let back = s.undo(&id, &removed);
+    assert_eq!(back["sheet"]["notes"]["files"].as_array().unwrap().len(), 1);
+}
+
+#[test]
+fn a_file_that_has_not_arrived_has_no_path_and_says_when_it_will() {
+    let mut s = Sheet::new();
+    let id = s.task("Trip");
+    let photo = s.staged("beach.png", &PNG);
+    let sent = s.act(
+        &id,
+        json!({ "type": "comment_add", "body": "x", "files": [photo] }),
+    );
+    let file = sent["sheet"]["comments"]["list"][0]["files"][0].clone();
+    // The other device's file is still on its way: nothing but the row is here.
+    std::fs::remove_file(file["path"].as_str().unwrap()).unwrap();
+    let now = s.comments(&id)[0]["files"][0].clone();
+    assert_eq!(now["file_present"], false);
+    assert!(now["path"].is_null());
+    assert_eq!(now["arrives"], "Arrives when your other device syncs");
+    assert!(
+        now["thumb_path"].is_string(),
+        "the thumbnail shows with the badge"
+    );
+}
+
+#[test]
+fn deleting_a_comment_takes_its_files_and_undo_returns_them() {
+    let mut s = Sheet::new();
+    let id = s.task("Trip");
+    let photo = s.staged("beach.png", &PNG);
+    let sent = s.act(
+        &id,
+        json!({ "type": "comment_add", "body": "x", "files": [photo] }),
+    );
+    let cid = sent["sheet"]["comments"]["list"][0]["id"].clone();
+    let gone = s.act(&id, json!({ "type": "comment_delete", "comment_id": cid }));
+    assert!(
+        gone["sheet"]["comments"]["list"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    let back = s.undo(&id, &gone);
+    assert_eq!(
+        back["sheet"]["comments"]["list"][0]["files"][0]["name"],
+        "beach.png"
+    );
+}
+
+#[test]
+fn files_added_to_the_notes_attach_at_once_like_the_apps_paperclip() {
+    let mut s = Sheet::new();
+    let id = s.task("Trip");
+    let photo = s.staged("map.png", &PNG);
+    let added = s.act(&id, json!({ "type": "notes_files", "add": [photo] }));
+    let files = added["sheet"]["notes"]["files"].as_array().unwrap();
+    assert_eq!(files.len(), 1);
+    assert_eq!(files[0]["name"], "map.png");
+    // The notes' words are untouched.
+    assert_eq!(added["sheet"]["notes"]["raw"], "");
 }

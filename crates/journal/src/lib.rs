@@ -37,8 +37,8 @@ pub use error::JournalError;
 pub use mnemora_core::search::Span;
 pub use search::{Hit, SearchResults, search};
 pub use service::{
-    create_entry, delete_entry, list_pages, month_days, move_entry, restore_entry,
-    toggle_task_line, update_entry,
+    create_entry, create_entry_with, delete_entry, entry_is_blank, list_pages, month_days,
+    move_entry, restore_entry, toggle_task_line, update_entry, update_entry_with,
 };
 pub use today::{TodayLatest, TodaySummary, today};
 

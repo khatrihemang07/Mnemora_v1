@@ -5,6 +5,7 @@
 
 mod activity;
 mod arrange;
+mod attachments;
 mod backfill;
 mod capture;
 mod comment;
@@ -37,10 +38,14 @@ mod sheet_edit;
 mod sheet_fixture_tests;
 mod sheet_text;
 mod steps;
+mod subtask;
+#[cfg(test)]
+mod subtask_tests;
 mod sync;
 mod task;
 mod task_service;
 mod tools;
+mod tree;
 mod undo;
 mod upgrade;
 mod when;
@@ -66,9 +71,13 @@ use serde_json::json;
 pub use arrange::{
     DoneInLists, DueBucket, GroupBy, GroupKey, ListSort, TaskGroup, TaskSort, ViewPrefs,
 };
+pub use attachments::change_notes_files;
 pub use capture::{QuickEdit, parse_text, quick_edit};
 pub use comment::{Comment, MAX_COMMENT_CHARS};
-pub use comment_service::{add_comment, comments, delete_comment, edit_comment, restore_comment};
+pub use comment_service::{
+    add_comment, add_comment_with, comment_is_blank, comments, delete_comment, edit_comment,
+    edit_comment_with, restore_comment,
+};
 pub use error::TodoError;
 pub use list::{
     AllView, DeleteChoice, ListDeletion, ListDone, ListEntry, ListView, MAX_LIST_NAME_CHARS,
@@ -93,12 +102,15 @@ pub use schedule::{
 };
 pub use search::{SnippetSource, TaskHit, TaskSearchResults, search};
 pub use service::{complete_task, create_task, inbox, move_task, reopen_task};
-pub use sheet::{Sheet, SheetContext, sheet};
+pub use sheet::{Sheet, SheetContext, SheetFile, arrives_text, file_size_text, sheet};
 pub use sheet_actions::{
     HoldScope, Outcome as SheetOutcome, SheetWrite, complete_steps, sheet_write,
 };
 pub use sheet_edit::{Draft, EditReading, read_edit};
 pub use steps::{open_steps, tick_all_steps};
+pub use subtask::{
+    TreeCounts, children, reopen_cascade, reparent_task, set_collapsed, tree_counts,
+};
 pub use task::{InboxView, MAX_TITLE_CHARS, NewTaskDetails, Task, TaskState};
 pub use task_service::{
     add_checklist_step, delete_task, list_named, reschedule_to, restore_task, set_priority,

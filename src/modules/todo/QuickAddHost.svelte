@@ -13,6 +13,7 @@
   import { quickAddRequests } from '../../lib/quick-add-request.svelte';
   import type { ModuleContext } from '../../lib/router';
   import { viewport } from '../../lib/viewport.svelte';
+  import ModalLayer from '../../lib/ui/ModalLayer.svelte';
   import Sheet from '../../lib/ui/Sheet.svelte';
   import { notify } from '../../lib/ui/toast';
   import CaptureBox from './CaptureBox.svelte';
@@ -24,7 +25,7 @@
   import { todoNav } from './nav.svelte';
   import { taskFocus } from './task-focus.svelte';
   import { visibleOn } from './views';
-  import { addedToMessage, quickAddedMessage } from './tasks';
+  import { addedToMessage, quickAddedMessage, quotedTitle } from './tasks';
   import { taskSheet } from './task-sheet.svelte';
 
   let { ctx }: { ctx: ModuleContext } = $props();
@@ -66,12 +67,15 @@
     bind:guard
     date={quickAdd.date}
     listId={quickAdd.listId}
+    parentId={quickAdd.parent?.id ?? null}
     quickAdded={quickAdd.tagged}
     source={quickAdd.source}
     initialText={quickAdd.text}
-    placeholder={docked ? 'Task name' : quickAdd.date ? 'Quick add, due ' + (quickAdd.date === todoClock.today ? 'today' : 'tomorrow') : 'Quick add to Inbox'}
+    placeholder={quickAdd.parent ? `Sub-task of ${quotedTitle(quickAdd.parent.title)}` : docked ? 'Task name' : quickAdd.date ? 'Quick add, due ' + (quickAdd.date === todoClock.today ? 'today' : 'tomorrow') : 'Quick add to Inbox'}
     onclose={() => quickAdd.close()}
     onadded={(task, where) => {
+      // Adding Sub-tasks: the box stays open for the next one, and the sheet behind lists this one.
+      if (quickAdd.parent) return;
       // Opened by another Module: it says what happened; the box closes whatever the device.
       const requested = quickAdd.onadded;
       if (requested) {
@@ -96,22 +100,33 @@
   />
 {/snippet}
 
+{#snippet card()}
+  <QuickAddCard
+    bind:this={cardRef}
+    onclose={() => quickAdd.close()}
+    canClose={() => boxRef?.requestLeave() ?? true}
+    pickerOpen={() => boxRef?.isPickerOpen() ?? false}
+  >
+    {#snippet children(maxHeight)}{@render box(maxHeight, true)}{/snippet}
+  </QuickAddCard>
+{/snippet}
+
 {#if quickAdd.floating}
   {#if viewport.isPhone}
-    <QuickAddCard
-      bind:this={cardRef}
-      onclose={() => quickAdd.close()}
-      canClose={() => boxRef?.requestLeave() ?? true}
-      pickerOpen={() => boxRef?.isPickerOpen() ?? false}
-    >
-      {#snippet children(maxHeight)}{@render box(maxHeight, true)}{/snippet}
-    </QuickAddCard>
+    <!-- Adding Sub-tasks happens over the Task sheet, whose modal lock would leave the card dead: the card gets a layer of its own. -->
+    {#if quickAdd.parent}
+      <ModalLayer label="Add sub-task" onescape={() => void cardRef?.close()}>
+        {@render card()}
+      </ModalLayer>
+    {:else}
+      {@render card()}
+    {/if}
   {:else}
     <Sheet
       open
       centered
       bare
-      title="Quick add"
+      title={quickAdd.parent ? 'Add sub-task' : 'Quick add'}
       onclose={() => quickAdd.close()}
       guardEscape={() => guard.escape}
       canClose={() => boxRef?.requestLeave() ?? true}

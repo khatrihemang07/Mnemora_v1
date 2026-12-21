@@ -27,8 +27,8 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; img-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'",
-      "devCsp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost ws://localhost:47821 ws://localhost:47822 http://localhost:47821; img-src 'self' data: blob: http://localhost:47821; font-src 'self' data: http://localhost:47821; style-src 'self' 'unsafe-inline' http://localhost:47821; script-src 'self' 'unsafe-inline' http://localhost:47821"
+      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; img-src 'self' data: blob: attachment: http://attachment.localhost; font-src 'self' data:; style-src 'self' 'unsafe-inline'",
+      "devCsp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost ws://localhost:47821 ws://localhost:47822 http://localhost:47821; img-src 'self' data: blob: attachment: http://attachment.localhost http://localhost:47821; font-src 'self' data: http://localhost:47821; style-src 'self' 'unsafe-inline' http://localhost:47821; script-src 'self' 'unsafe-inline' http://localhost:47821"
     }
   },
   "bundle": {

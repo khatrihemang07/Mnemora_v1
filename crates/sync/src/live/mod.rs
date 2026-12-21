@@ -97,6 +97,9 @@ pub struct Pace {
     pub dial_each: Duration,
     /// How long to wait between failed attempts to reach a device.
     pub retry: Schedule,
+    /// How long a connection may hear nothing, in the middle of a session or of the file
+    /// exchange, before it is given up on and closed.
+    pub silence: Duration,
 }
 
 impl Default for Pace {
@@ -105,6 +108,7 @@ impl Default for Pace {
             debounce: Duration::from_secs(3),
             dial_each: Duration::from_secs(3),
             retry: Schedule::default(),
+            silence: Duration::from_secs(60),
         }
     }
 }
@@ -119,5 +123,6 @@ mod pace_tests {
         assert_eq!(pace.debounce, Duration::from_secs(3));
         assert_eq!(pace.dial_each, Duration::from_secs(3));
         assert_eq!(pace.retry, Schedule::default());
+        assert_eq!(pace.silence, Duration::from_secs(60));
     }
 }

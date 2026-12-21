@@ -5,7 +5,8 @@
   rendered Markdown; clicking it (not a link or a checklist row) opens it for editing in place on a
   lifted card while the other Entries dim. A checklist row ticks on click instead. A ⋯ button (on
   hover or focus on desktop, always on a phone), right-click and long-press open the actions Menu
-  (Edit, Move to another date…, History, Copy text, Delete). History opens the Entry's History beside
+  (Edit, Move to another date…, History, Copy text, Delete). The Entry's files show as a strip under the text
+  (thumbnails, then file chips); Copy text carries them for a paste inside Mnemora. History opens the Entry's History beside
   the feed (a Sheet on a phone). Move opens the DatePicker; a flash tints the
   row when the Entry was just moved here or found through the move toast's Show. On desktop the row
   is also a stop for the keyboard focus ring (↑ ↓ move between Entries across Pages, Enter edits,
@@ -19,6 +20,7 @@
   import PenLine from '~icons/lucide/pen-line';
   import Trash2 from '~icons/lucide/trash-2';
   import type { Entry } from '../../lib/ipc/bindings';
+  import AttachmentStrip from '../../lib/ui/AttachmentStrip.svelte';
   import { tick } from 'svelte';
   import { LongPress } from '../../lib/long-press';
   import { claimGesture } from '../../lib/pager-guard';
@@ -231,6 +233,7 @@
         class="break-words"
         ontoggle={(line) => void tickTask(entry, line)}
       />
+      <AttachmentStrip ownerKind="entry" ownerId={entry.id} class="mt-2" />
       {#if edited}
         <p class="mt-0.5 text-xs leading-normal text-faint" title={edited}>edited</p>
       {/if}

@@ -19,6 +19,7 @@ pub(crate) fn quick() -> Pace {
             steps: vec![Duration::from_millis(200)],
             steady: Duration::from_millis(200),
         },
+        ..Pace::default()
     }
 }
 
@@ -604,4 +605,45 @@ async fn turning_sync_off_clears_the_local_network_warning() {
         .invoke::<Value>("sync_attention", json!({}))
         .unwrap();
     assert_eq!(attention["local_network_blocked"], false);
+}
+
+#[tokio::test]
+async fn a_file_attached_on_one_device_follows_the_records_over_the_live_connection() {
+    let (mac, phone) = paired_pair(quick()).await;
+    meet(&mac, &phone);
+    until("connected", || peer_of(&mac)["state"] == "up_to_date").await;
+    tokio::time::sleep(Duration::from_secs(1)).await;
+
+    // 2.5 MB: three chunks over the real socket.
+    let big: Vec<u8> = (0..2_500_000_u32)
+        .map(|i| u8::try_from(i % 251).unwrap())
+        .collect();
+    let staged: Value = mac.app.import_bytes("big.bin", None, big.clone()).unwrap();
+    let sha = staged["sha256"].as_str().unwrap().to_owned();
+    let task = create(&mac, "With a file");
+    let comment: Value = mac
+        .app
+        .invoke(
+            "todo_comment_add_with_files",
+            json!({ "taskId": task, "body": "", "files": [staged] }),
+        )
+        .unwrap();
+
+    let present = |device: &Device| {
+        device
+            .app
+            .invoke::<Vec<Value>>(
+                "attachment_list",
+                json!({ "ownerKind": "comment", "ownerIds": [comment["id"].clone()] }),
+            )
+            .ok()
+            .and_then(|files| files.first().map(|f| f["file_present"] == true))
+    };
+    until("the Comment on the phone", || present(&phone).is_some()).await;
+    until("the file on the phone", || present(&phone) == Some(true)).await;
+    let stored = phone.app.with_db(|c| {
+        let store = mnemora_attachments::Store::beside(c).unwrap();
+        std::fs::read(store.blob_path(&sha).unwrap()).unwrap()
+    });
+    assert_eq!(stored, big);
 }

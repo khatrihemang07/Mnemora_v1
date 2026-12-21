@@ -9,7 +9,7 @@ import com.hemang.mnemora.R
 import com.hemang.mnemora.widget.quickadd.Ui
 
 /** The rendered Notes, cut to four lines with "Show more"; boxes tick in place. */
-class NotesCard(private val ui: Ui, onTick: (Int, Boolean) -> Unit, onEdit: () -> Unit) {
+class NotesCard(private val ui: Ui, files: FileActions, onTick: (Int, Boolean) -> Unit, onEdit: () -> Unit) {
     private val body = RichTextView(ui, 16f, 1.3f).apply {
         onCheck = onTick
         onElsewhere = onEdit
@@ -19,6 +19,8 @@ class NotesCard(private val ui: Ui, onTick: (Int, Boolean) -> Unit, onEdit: () -
         gravity = Gravity.CENTER_VERTICAL
         minHeight = ui.dp(44)
     }
+    /** The notes' files, under their words: tap opens, long-press for Copy · Share · Save to… · Remove. */
+    private val strip = FileStrip(ui, files)
     private var open = false
     private var long = false
 
@@ -28,6 +30,7 @@ class NotesCard(private val ui: Ui, onTick: (Int, Boolean) -> Unit, onEdit: () -
         val column = LinearLayout(ui.context).apply { orientation = LinearLayout.VERTICAL }
         column.addView(body, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         column.addView(more, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+        column.addView(strip.view, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = ui.dp(6) })
         addView(column, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         setOnClickListener { onEdit() }
     }
@@ -43,8 +46,11 @@ class NotesCard(private val ui: Ui, onTick: (Int, Boolean) -> Unit, onEdit: () -
     }
 
     fun bind(notes: Notes) {
-        view.visibility = if (notes.empty) View.GONE else View.VISIBLE
+        // Notes of files alone still show their card; without words it is only the strip.
+        view.visibility = if (notes.empty && notes.files.isEmpty()) View.GONE else View.VISIBLE
+        body.visibility = if (notes.empty) View.GONE else View.VISIBLE
         body.show(MarkdownRuns.blocks(notes.blocks))
+        strip.bind(notes.files, FileOwner.Notes)
         measure()
     }
 

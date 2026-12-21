@@ -53,6 +53,8 @@ const SCHEMA: Record<Entity, Record<string, Def>> = {
     state: v('state'),
     closed_at: v('state'),
     repeat_of: v(),
+    parent_id: v(),
+    collapsed: v(),
     sort_key: o,
     created_at: v(),
     deleted_at: v(),

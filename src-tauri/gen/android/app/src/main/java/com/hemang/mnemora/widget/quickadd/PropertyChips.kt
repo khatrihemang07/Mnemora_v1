@@ -46,6 +46,16 @@ class PropertyChips(
         }
     }
 
+    private var listShown = true
+
+    /** A Sub-task lives in its parent's List: there is nothing to choose. */
+    fun hideList() {
+        listShown = false
+        list.visibility = View.GONE
+        // The Date chip leads the strip now: no gap before it.
+        (date.layoutParams as LinearLayout.LayoutParams).marginStart = 0
+    }
+
     /** Back to the List chip, as the card was before the last Task. */
     fun rewind() = view.scrollTo(0, 0)
 
@@ -55,8 +65,8 @@ class PropertyChips(
         list.measure(free, free)
         val px = CardRules.dateChipMaxWidth(
             (view.width / ui.density).toInt(),
-            (list.measuredWidth / ui.density).toInt(),
-            GAP,
+            if (listShown) (list.measuredWidth / ui.density).toInt() else 0,
+            if (listShown) GAP else 0,
         )
         date.maxWidth = ui.dp(px)
     }

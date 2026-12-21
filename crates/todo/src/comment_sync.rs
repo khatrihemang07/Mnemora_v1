@@ -18,7 +18,7 @@ use mnemora_core::util::now_ms;
 use rusqlite::{Connection, params};
 use serde_json::{Map, Value};
 
-use crate::comment::validate_body;
+use crate::comment::MAX_COMMENT_CHARS;
 use crate::comment_repo;
 use crate::comment_service::{ENTITY, snapshot_of};
 use crate::repo;
@@ -54,7 +54,9 @@ impl Patch {
         Self {
             body: get("body")
                 .and_then(Value::as_str)
-                .and_then(|b| validate_body(b).ok())
+                // A Comment made of files alone has no text; whether it has files is another
+                // record, so only the length is checked here.
+                .filter(|b| b.chars().count() <= MAX_COMMENT_CHARS)
                 .zip(get("edited").and_then(Value::as_bool))
                 .map(|(body, edited)| (body.to_owned(), edited)),
             task_id: get("task_id").and_then(Value::as_str).map(str::to_owned),

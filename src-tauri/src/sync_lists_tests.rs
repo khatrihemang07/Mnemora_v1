@@ -602,6 +602,62 @@ fn comments_sync_edits_deletes_and_the_count_is_recomputed() {
     same_world(&c, 2);
 }
 
+// ---------------------------------------------------------------- sub-tasks
+
+#[test]
+fn sub_tasks_and_their_fold_sync_and_a_tree_cut_by_a_peer_reads_as_top_level() {
+    let c = Cluster::new(2);
+    let parent = task_in(&c[0], "Plan trip", None);
+    let child: Value = c[0]
+        .invoke(
+            "todo_task_create",
+            json!({ "title": "Book hotel", "details": { "parent_id": parent["id"] } }),
+        )
+        .unwrap();
+    c[0].invoke::<Value>(
+        "todo_task_set_collapsed",
+        json!({ "id": parent["id"], "collapsed": true }),
+    )
+    .unwrap();
+    c.sync(0, 1);
+    let got = task(&c[1], &child["id"]);
+    assert_eq!(got["parent_id"], parent["id"]);
+    assert_eq!(got["parent_title"], "Plan trip");
+    let folded = task(&c[1], &parent["id"]);
+    assert_eq!(folded["collapsed"], true);
+    assert_eq!(
+        (
+            folded["child_done"].as_u64(),
+            folded["child_total"].as_u64()
+        ),
+        (Some(0), Some(1))
+    );
+    // Device 1 deletes the parent (and the tree it knows) while device 0 adds another Sub-task
+    // to it: the new one outlives its parent, and reads at top level.
+    c[1].clock().advance(1_000);
+    c[1].invoke::<()>("todo_task_delete", json!({ "id": parent["id"] }))
+        .unwrap();
+    let late: Value = c[0]
+        .invoke(
+            "todo_task_create",
+            json!({ "title": "Book flights", "details": { "parent_id": parent["id"] } }),
+        )
+        .unwrap();
+    assert_eq!(late["parent_id"], parent["id"]);
+    c.sync(0, 1);
+    c.sync(0, 1);
+    for d in 0..2 {
+        let view: Value = c[d]
+            .invoke("todo_inbox", json!({ "local": local() }))
+            .unwrap();
+        let rows = view["groups"][0]["tasks"].as_array().unwrap();
+        assert_eq!(rows.len(), 1, "device {d}");
+        assert_eq!(rows[0]["title"], "Book flights");
+        assert_eq!(rows[0]["depth"], 0);
+        assert_eq!(rows[0]["parent_id"], Value::Null);
+    }
+}
+
 // ---------------------------------------------------------------- preferences
 
 fn pref(app: &TestApp, key: &str) -> Value {

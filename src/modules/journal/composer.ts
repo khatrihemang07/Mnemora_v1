@@ -1,3 +1,5 @@
+import type { StagedFile } from '../../lib/ipc/bindings';
+
 /** Quiet time after the last keystroke before an autosave (S1). */
 export const SAVE_PAUSE_MS = 600;
 
@@ -11,6 +13,17 @@ export interface ComposerDeps {
   move: (id: string, pageDate: string) => Promise<unknown>;
   /** Deletes the Entry already created, once its text was cleared and the composer finished. */
   discard: (id: string) => Promise<unknown>;
+  /**
+   * Finishes an Entry that carries files: creates it (`id` null) or updates it with `text` and the
+   * files, in one step. Files are attached only here, when the box is finished.
+   */
+  attach: (
+    id: string | null,
+    text: string,
+    sessionId: string,
+    pageDate: string | null,
+    files: StagedFile[],
+  ) => Promise<{ id: string }>;
   /** Starts a timer and returns its canceller. */
   setTimer: (fn: () => void, ms: number) => () => void;
   newSessionId: () => string;
@@ -22,7 +35,9 @@ export interface ComposerDeps {
  * creates the Entry, later typing updates it after a pause, finishing flushes and starts over.
  * A blank composer never creates anything, and clearing an Entry already created then finishing
  * discards it. While the box keeps focus, blank text only waits (retyping reuses the same Entry).
- * All saves run one after another.
+ * All saves run one after another. Files waiting to go with the Entry (`files`, set by the host)
+ * count as content: they are attached when the box is finished, an Entry made of files alone is
+ * fine, and clearing the text of an Entry that has files discards nothing.
  */
 export class Composer {
   phase: ComposerPhase = 'idle';
@@ -33,9 +48,11 @@ export class Composer {
   get entryId(): string | null {
     return this.#entryId;
   }
+  /** Files read into the store that finishing attaches to the Entry. */
+  files: StagedFile[] = [];
   /** An Entry was created and its text then cleared: finishing (blur, leaving) discards it. */
   get cleared(): boolean {
-    return this.#entryId !== null && !this.text.trim();
+    return this.#entryId !== null && !this.text.trim() && this.files.length === 0;
   }
   /** The Page the Entry goes on; null is Today. Choosing it after creation moves the Entry. */
   pageDate: string | null = null;
@@ -68,12 +85,13 @@ export class Composer {
     if (this.phase === 'finishing') return false;
     this.#cancelTimer?.();
     this.#cancelTimer = null;
-    if (this.phase === 'idle' && this.text.trim()) this.#create();
+    if (this.phase === 'idle' && this.text.trim() && this.files.length === 0) this.#create();
     else this.#save();
     this.phase = 'finishing';
     await this.#queue;
 
     const id = this.#entryId;
+    if (this.files.length > 0) return this.#finishWithFiles(id);
     if (!this.text.trim()) {
       if (id !== null) {
         try {
@@ -97,6 +115,25 @@ export class Composer {
     return true;
   }
 
+  async #finishWithFiles(id: string | null): Promise<boolean> {
+    try {
+      const entry = await this.deps.attach(
+        id,
+        this.text,
+        this.#sessionId,
+        this.pageDate,
+        this.files,
+      );
+      this.lastFinishedId = entry.id;
+      this.#reset();
+      return true;
+    } catch (e) {
+      this.deps.onError(e);
+      this.phase = id === null ? 'idle' : 'editing';
+      return false;
+    }
+  }
+
   /** The date chip changed: new Entries go there, and one already created moves there. */
   setPageDate(date: string | null): void {
     if (date === this.pageDate) return;
@@ -114,6 +151,7 @@ export class Composer {
 
   /** Text that is not stored yet: a failed create, or edits a failed update left behind. */
   get unsaved(): boolean {
+    if (this.files.length > 0) return true;
     if (!this.text.trim()) return false;
     return this.#entryId === null ? this.phase !== 'creating' : this.text !== this.#saved;
   }
@@ -135,6 +173,7 @@ export class Composer {
   #reset() {
     this.phase = 'idle';
     this.text = '';
+    this.files = [];
     this.pageDate = null;
     this.#entryId = null;
     this.#saved = '';

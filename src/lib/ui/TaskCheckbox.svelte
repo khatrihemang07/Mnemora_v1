@@ -19,6 +19,8 @@
     /** Closed as Won't do rather than done. */
     wont?: boolean;
     disabled?: boolean;
+    /** The row around it is tinted (a keyboard-selected row): a plain edge is drawn darker so it still reads. */
+    strong?: boolean;
     class?: string;
   }
   let {
@@ -28,6 +30,7 @@
     tone = 'plain',
     wont = false,
     disabled = false,
+    strong = false,
     class: cls = '',
   }: Props = $props();
 
@@ -52,7 +55,7 @@
     before:absolute before:-inset-1.5 before:content-[''] phone:size-7.5 {cls}"
 >
   <span
-    style={LOOK[tone]}
+    style={strong && tone === 'plain' ? '--cb-edge: var(--muted); --cb-fill: transparent' : LOOK[tone]}
     data-checked={checked && !wont ? '' : undefined}
     data-wont={checked && wont ? '' : undefined}
     class="grid size-4.5 scale-[0.86] rotate-45 place-items-center rounded-[4px] border-[1.6px] border-(--cb-edge) bg-(--cb-fill) text-transparent

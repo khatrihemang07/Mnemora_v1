@@ -129,6 +129,7 @@ fn view(
     let mut sheet = mnemora_todo::sheet(conn, id, &context)?;
     if let Some(sheet) = &mut sheet {
         sheet.app_theme = source.app_theme();
+        super::files::fill(conn, sheet)?;
     }
     let mut value = encode(outcome)?;
     let fields = value

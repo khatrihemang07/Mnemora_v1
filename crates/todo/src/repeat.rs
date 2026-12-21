@@ -17,7 +17,7 @@ use crate::recurrence::Rule;
 use crate::service::{record, record_at, record_skip};
 use crate::task::{Task, TaskState};
 use crate::when::{DAY_MS, LocalNow, add_days, epoch_day, validate_date};
-use crate::{comment_repo, repo};
+use crate::{comment_repo, repo, subtask};
 
 /// What ticking a Task did.
 #[derive(Debug, Clone, PartialEq, Serialize, Type)]
@@ -27,6 +27,8 @@ pub struct Completion {
     /// For a repeating Task, the done copy that records this occurrence. Reopening it (the
     /// latest occurrence) is the Undo.
     pub occurrence: Option<Task>,
+    /// How many open Sub-tasks were ticked along with it (ADR 0029).
+    pub cascaded: u32,
 }
 
 /// The Tasks done on one day of Done.
@@ -116,7 +118,9 @@ pub(crate) fn complete(
 ) -> AppResult<Completion> {
     let due = task.due_date.clone().unwrap_or_else(|| local.today.clone());
     let next = rule.next_due(&due, &local.today)?;
-    let now = now_ms();
+    let now = subtask::cascade_stamp(conn, &task.id, now_ms())?;
+    // Ticking the parent ticks its open Sub-tasks first, so the done copy records them ticked.
+    let cascaded = subtask::close_open_descendants(conn, &task.id, TaskState::Done, now)?;
     let occurrence = Task {
         id: occurrence_id(&task.id, &due),
         list_id: task.list_id.clone(),
@@ -137,6 +141,12 @@ pub(crate) fn complete(
         created_at: now,
         updated_at: now,
         comment_count: 0,
+        parent_id: None,
+        collapsed: false,
+        depth: 0,
+        child_done: 0,
+        child_total: 0,
+        parent_title: None,
     };
     // Completing a reopened occurrence again finds its row (deleted) and brings it back.
     let reused = repo::upsert_occurrence(conn, &occurrence)?;
@@ -158,9 +168,13 @@ pub(crate) fn complete(
     task.updated_at = now;
     repo::update_notes_and_due(conn, &task)?;
     record(conn, &task, ChangeOp::Tick)?;
+    // The next occurrence starts with every Sub-task open; the done copy keeps copies of them.
+    subtask::roll_below(conn, &task, &occurrence, &due, now)?;
+    task.child_done = 0;
     Ok(Completion {
         task,
         occurrence: Some(occurrence),
+        cascaded,
     })
 }
 
@@ -195,6 +209,7 @@ pub(crate) fn rewind(conn: &Connection, occurrence: Task, parent_id: &str) -> Ap
     task.updated_at = now;
     repo::update_notes_and_due(conn, &task)?;
     record(conn, &task, ChangeOp::Tick)?;
+    subtask::unroll_below(conn, &occurrence, now)?;
     repo::set_deleted(conn, &occurrence.id, Some(now), now)?;
     record_at(conn, &occurrence, ChangeOp::Delete, Some(now))?;
     Ok(task)
@@ -228,6 +243,8 @@ pub fn skip_task(conn: &mut Connection, id: &str, local: &LocalNow) -> AppResult
     task.updated_at = now_ms();
     repo::update_when(&tx, &task)?;
     record_skip(&tx, &task)?;
+    // Not this time: the Sub-tasks start fresh on the next date, as when completing.
+    subtask::reset_below(&tx, id, task.updated_at)?;
     tx.commit()?;
     Ok(task)
 }

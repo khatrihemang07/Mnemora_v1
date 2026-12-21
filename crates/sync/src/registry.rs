@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use mnemora_core::blobs::BlobStore;
 use mnemora_core::module::Module;
 use mnemora_core::settings::{self, SettingsRegistry};
 use mnemora_core::syncable::{Holdings, SyncEntity};
@@ -85,6 +86,14 @@ impl Registry {
             all.add(module.holdings(conn)?);
         }
         Ok(all)
+    }
+
+    /// The Module that keeps files, for the database `conn` is open on: its id and its files.
+    /// `None` when no Module keeps files, or this database has nowhere to keep them.
+    pub fn blobs(&self, conn: &Connection) -> Option<(&'static str, Box<dyn BlobStore>)> {
+        self.modules
+            .iter()
+            .find_map(|m| m.blobs(conn).map(|b| (m.id(), b)))
     }
 
     /// Every syncable entity name.

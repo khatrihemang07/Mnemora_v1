@@ -150,10 +150,64 @@ fn is_deleted(s: &Snap) -> bool {
     s.0.get("deleted_at").is_some_and(|v| !v.is_null())
 }
 
+/// A Task's title as the log last stored it, or words for one that is gone: Sub-task lines name
+/// the parent.
+pub(crate) fn title_of(conn: &Connection, id: &str) -> String {
+    conn.query_row("SELECT title FROM todo_tasks WHERE id = ?1", [id], |r| {
+        r.get(0)
+    })
+    .unwrap_or_else(|_| "a deleted Task".to_owned())
+}
+
+/// How many Sub-tasks (at any depth) were closed in the same moment as a Task was: the ones its
+/// tick took along (ADR 0029). Read from the log, so it holds after they are reopened or reset.
+pub(crate) fn cascade_count(conn: &Connection, id: &str, closed_at: i64) -> AppResult<u32> {
+    Ok(conn.query_row(
+        "WITH RECURSIVE below(id) AS (
+             SELECT id FROM todo_tasks WHERE parent_id = ?1
+             UNION
+             SELECT t.id FROM todo_tasks t JOIN below b ON t.parent_id = b.id
+         )
+         SELECT COUNT(DISTINCT entity_id) FROM change_log
+         WHERE entity = 'todo_task' AND entity_id IN (SELECT id FROM below)
+           AND json_extract(snapshot, '$.closed_at') = ?2
+           AND json_extract(snapshot, '$.state') <> 'open'",
+        rusqlite::params![id, closed_at],
+        |r| r.get(0),
+    )?)
+}
+
+/// Whether a Task's closing was part of its parent's cascade: the parent's own log has a closing
+/// at the same moment. Its Done row is then folded into the parent's ("Done with 3 sub-tasks").
+pub(crate) fn closed_with_parent(conn: &Connection, state: &Value) -> bool {
+    let s = Snap(state);
+    let (Some(parent), Some(closed_at)) = (
+        s.text("parent_id"),
+        s.0.get("closed_at").and_then(Value::as_i64),
+    ) else {
+        return false;
+    };
+    conn.query_row(
+        "SELECT 1 FROM change_log
+         WHERE entity = 'todo_task' AND entity_id = ?1
+           AND json_extract(snapshot, '$.closed_at') = ?2
+           AND json_extract(snapshot, '$.state') <> 'open' LIMIT 1",
+        rusqlite::params![parent, closed_at],
+        |_| Ok(()),
+    )
+    .is_ok()
+}
+
 /// Created, or (for an occurrence copy, which is created done) the day's completion.
-fn first_line(cur: &Snap) -> (&'static str, String) {
+fn first_line(conn: &Connection, cur: &Snap) -> (&'static str, String) {
     if cur.text("repeat_of").is_none() {
-        return ("create", "Created".to_owned());
+        return match cur.text("parent_id") {
+            Some(parent) => (
+                "subtask",
+                format!("Added sub-task to {}", title_of(conn, parent)),
+            ),
+            None => ("create", "Created".to_owned()),
+        };
     }
     match cur.text("due_date") {
         Some(due) => ("done", format!("Done (occurrence of {})", short_day(due))),
@@ -258,6 +312,41 @@ impl Baseline {
     }
 }
 
+/// Moved under or out of a parent.
+fn parent_lines(conn: &Connection, old: &Snap, cur: &Snap, out: &mut Lines) {
+    let (was, now) = (old.text("parent_id"), cur.text("parent_id"));
+    if was == now {
+        return;
+    }
+    out.push(match (was, now) {
+        (_, Some(parent)) => ("parent", format!("Moved under {}", title_of(conn, parent))),
+        (Some(parent), None) => ("parent", format!("Moved out of {}", title_of(conn, parent))),
+        (None, None) => return,
+    });
+}
+
+/// A Done or Won't do that took Sub-tasks along says how many.
+fn cascade_text(conn: &Connection, record: &Record, cur: &Snap, out: &mut Lines) -> AppResult<()> {
+    let (Some(id), Some(closed_at)) = (
+        record.snapshot.get("id").and_then(Value::as_str),
+        cur.0.get("closed_at").and_then(Value::as_i64),
+    ) else {
+        return Ok(());
+    };
+    let Some(line) = out.iter_mut().find(|l| matches!(l.0, "done" | "wont")) else {
+        return Ok(());
+    };
+    if line.1 != "Done" && line.1 != "Won’t do" {
+        return Ok(());
+    }
+    let n = cascade_count(conn, id, closed_at)?;
+    if n > 0 {
+        let s = if n == 1 { "" } else { "s" };
+        line.1 = format!("{} with {n} sub-task{s}", line.1);
+    }
+    Ok(())
+}
+
 /// Priority, and the text edits. Only an editing session edits text, and a session's record can
 /// be rewritten after other changes (it carries the latest snapshot), so the text is compared with
 /// the `base` from before the session, never with the neighbouring record: one opening of the
@@ -307,7 +396,7 @@ fn record_lines(
     let cur = Snap(cur);
     let Some(prev) = prev else {
         return Ok(if record.op == "create" {
-            vec![first_line(&cur)]
+            vec![first_line(conn, &cur)]
         } else {
             Vec::new()
         });
@@ -323,6 +412,8 @@ fn record_lines(
     let mut out = Vec::new();
     state_lines(&old, &cur, step, skipped, &mut out);
     schedule_lines(conn, &old, &cur, step, &mut out)?;
+    parent_lines(conn, &old, &cur, &mut out);
+    cascade_text(conn, record, &cur, &mut out)?;
     edit_lines(&old, &cur, record, base, &mut out);
     Ok(out)
 }

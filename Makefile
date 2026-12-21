@@ -46,7 +46,7 @@ android-sandbox: ## Debug Sandbox APK (no hot reload, no dev server) installed o
 	$(RUN) adb install -r "$$apk"
 
 android-test: ## Kotlin unit tests (Todo widget logic); kept out of `make test` because Gradle is heavy
-	$(RUN) bash -c 'cd src-tauri/gen/android && ./gradlew --max-workers=2 :app:testDebugUnitTest && ./gradlew --stop'
+	$(RUN) bash -c 'cd src-tauri/gen/android && ./gradlew --max-workers=2 :app:testUniversalDebugUnitTest && ./gradlew --stop'
 
 test: ## Rust + frontend tests
 	$(RUN) cargo test --workspace

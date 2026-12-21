@@ -1,0 +1,691 @@
+{
+  "about": "Sub-task rules shared by the Rust commands (src-tauri/src/subtask_fixture_tests.rs) and the browser mock (src/lib/ipc/mock-subtasks.fixture.test.ts). See ADR 0009 and 0029. A case's steps run in order; Tasks are named by title (unique in a case). ops: create{title,parent?} (parent is a title), complete{task}, wont_do{task}, reopen{task}, delete{task}, restore{task}, reparent{task,parent} (parent null: top level). results: 'ok' or the error code of each step (omitted: all ok). states: each named Task's state ('open', 'done', 'wont', or 'gone' when it is deleted). counts: [child_done, child_total] of each named Task (a closed Sub-task, done or Won't do, counts as done).",
+  "cases": [
+    {
+      "name": "ticking a parent closes every open Sub-task below it, at any depth",
+      "steps": [
+        {
+          "op": "create",
+          "title": "P"
+        },
+        {
+          "op": "create",
+          "title": "A",
+          "parent": "P"
+        },
+        {
+          "op": "create",
+          "title": "B",
+          "parent": "A"
+        },
+        {
+          "op": "create",
+          "title": "C",
+          "parent": "P"
+        },
+        {
+          "op": "complete",
+          "task": "P"
+        }
+      ],
+      "expect": {
+        "states": {
+          "P": "done",
+          "A": "done",
+          "B": "done",
+          "C": "done"
+        },
+        "counts": {
+          "P": [2, 2],
+          "A": [1, 1],
+          "B": [0, 0]
+        }
+      }
+    },
+    {
+      "name": "Won't do on a parent closes every open Sub-task below it as Won't do",
+      "steps": [
+        {
+          "op": "create",
+          "title": "P"
+        },
+        {
+          "op": "create",
+          "title": "A",
+          "parent": "P"
+        },
+        {
+          "op": "create",
+          "title": "B",
+          "parent": "A"
+        },
+        {
+          "op": "create",
+          "title": "C",
+          "parent": "P"
+        },
+        {
+          "op": "wont_do",
+          "task": "P"
+        }
+      ],
+      "expect": {
+        "states": {
+          "P": "wont",
+          "A": "wont",
+          "B": "wont",
+          "C": "wont"
+        },
+        "counts": {
+          "P": [2, 2],
+          "A": [1, 1]
+        }
+      }
+    },
+    {
+      "name": "a Sub-task already closed keeps its own state when the parent is closed",
+      "steps": [
+        {
+          "op": "create",
+          "title": "P"
+        },
+        {
+          "op": "create",
+          "title": "A",
+          "parent": "P"
+        },
+        {
+          "op": "create",
+          "title": "B",
+          "parent": "A"
+        },
+        {
+          "op": "create",
+          "title": "C",
+          "parent": "P"
+        },
+        {
+          "op": "complete",
+          "task": "A"
+        },
+        {
+          "op": "wont_do",
+          "task": "P"
+        }
+      ],
+      "expect": {
+        "states": {
+          "P": "wont",
+          "A": "done",
+          "B": "done",
+          "C": "wont"
+        }
+      }
+    },
+    {
+      "name": "reopening the parent leaves its Sub-tasks closed",
+      "steps": [
+        {
+          "op": "create",
+          "title": "P"
+        },
+        {
+          "op": "create",
+          "title": "A",
+          "parent": "P"
+        },
+        {
+          "op": "create",
+          "title": "B",
+          "parent": "A"
+        },
+        {
+          "op": "create",
+          "title": "C",
+          "parent": "P"
+        },
+        {
+          "op": "complete",
+          "task": "P"
+        },
+        {
+          "op": "reopen",
+          "task": "P"
+        }
+      ],
+      "expect": {
+        "states": {
+          "P": "open",
+          "A": "done",
+          "B": "done",
+          "C": "done"
+        },
+        "counts": {
+          "P": [2, 2]
+        }
+      }
+    },
+    {
+      "name": "reopening a Sub-task reopens every ancestor, and nothing else",
+      "steps": [
+        {
+          "op": "create",
+          "title": "P"
+        },
+        {
+          "op": "create",
+          "title": "A",
+          "parent": "P"
+        },
+        {
+          "op": "create",
+          "title": "B",
+          "parent": "A"
+        },
+        {
+          "op": "create",
+          "title": "C",
+          "parent": "P"
+        },
+        {
+          "op": "complete",
+          "task": "P"
+        },
+        {
+          "op": "reopen",
+          "task": "B"
+        }
+      ],
+      "expect": {
+        "states": {
+          "P": "open",
+          "A": "open",
+          "B": "open",
+          "C": "done"
+        },
+        "counts": {
+          "P": [1, 2],
+          "A": [0, 1]
+        }
+      }
+    },
+    {
+      "name": "the counts follow each Sub-task's own state",
+      "steps": [
+        {
+          "op": "create",
+          "title": "P"
+        },
+        {
+          "op": "create",
+          "title": "A",
+          "parent": "P"
+        },
+        {
+          "op": "create",
+          "title": "B",
+          "parent": "A"
+        },
+        {
+          "op": "create",
+          "title": "C",
+          "parent": "P"
+        },
+        {
+          "op": "complete",
+          "task": "B"
+        }
+      ],
+      "expect": {
+        "states": {
+          "P": "open",
+          "A": "open",
+          "B": "done",
+          "C": "open"
+        },
+        "counts": {
+          "P": [0, 2],
+          "A": [1, 1],
+          "B": [0, 0]
+        }
+      }
+    },
+    {
+      "name": "the counts count a closed Sub-task, and Won't do counts as closed",
+      "steps": [
+        {
+          "op": "create",
+          "title": "P"
+        },
+        {
+          "op": "create",
+          "title": "A",
+          "parent": "P"
+        },
+        {
+          "op": "create",
+          "title": "B",
+          "parent": "A"
+        },
+        {
+          "op": "create",
+          "title": "C",
+          "parent": "P"
+        },
+        {
+          "op": "complete",
+          "task": "A"
+        },
+        {
+          "op": "wont_do",
+          "task": "C"
+        }
+      ],
+      "expect": {
+        "states": {
+          "P": "open",
+          "A": "done",
+          "B": "done",
+          "C": "wont"
+        },
+        "counts": {
+          "P": [2, 2]
+        }
+      }
+    },
+    {
+      "name": "deleting a parent deletes its whole tree",
+      "steps": [
+        {
+          "op": "create",
+          "title": "P"
+        },
+        {
+          "op": "create",
+          "title": "A",
+          "parent": "P"
+        },
+        {
+          "op": "create",
+          "title": "B",
+          "parent": "A"
+        },
+        {
+          "op": "create",
+          "title": "C",
+          "parent": "P"
+        },
+        {
+          "op": "delete",
+          "task": "P"
+        }
+      ],
+      "expect": {
+        "states": {
+          "P": "gone",
+          "A": "gone",
+          "B": "gone",
+          "C": "gone"
+        }
+      }
+    },
+    {
+      "name": "restoring the parent brings back the whole tree it took",
+      "steps": [
+        {
+          "op": "create",
+          "title": "P"
+        },
+        {
+          "op": "create",
+          "title": "A",
+          "parent": "P"
+        },
+        {
+          "op": "create",
+          "title": "B",
+          "parent": "A"
+        },
+        {
+          "op": "create",
+          "title": "C",
+          "parent": "P"
+        },
+        {
+          "op": "delete",
+          "task": "P"
+        },
+        {
+          "op": "restore",
+          "task": "P"
+        }
+      ],
+      "expect": {
+        "states": {
+          "P": "open",
+          "A": "open",
+          "B": "open",
+          "C": "open"
+        },
+        "counts": {
+          "P": [0, 2],
+          "A": [0, 1]
+        }
+      }
+    },
+    {
+      "name": "deleting a Sub-task takes its own tree and updates the parent's counts",
+      "steps": [
+        {
+          "op": "create",
+          "title": "P"
+        },
+        {
+          "op": "create",
+          "title": "A",
+          "parent": "P"
+        },
+        {
+          "op": "create",
+          "title": "B",
+          "parent": "A"
+        },
+        {
+          "op": "create",
+          "title": "C",
+          "parent": "P"
+        },
+        {
+          "op": "delete",
+          "task": "A"
+        }
+      ],
+      "expect": {
+        "states": {
+          "P": "open",
+          "A": "gone",
+          "B": "gone",
+          "C": "open"
+        },
+        "counts": {
+          "P": [0, 1]
+        }
+      }
+    },
+    {
+      "name": "a Sub-task deleted earlier stays deleted when its parent is restored",
+      "steps": [
+        {
+          "op": "create",
+          "title": "P"
+        },
+        {
+          "op": "create",
+          "title": "A",
+          "parent": "P"
+        },
+        {
+          "op": "create",
+          "title": "B",
+          "parent": "A"
+        },
+        {
+          "op": "create",
+          "title": "C",
+          "parent": "P"
+        },
+        {
+          "op": "delete",
+          "task": "B"
+        },
+        {
+          "op": "delete",
+          "task": "P"
+        },
+        {
+          "op": "restore",
+          "task": "P"
+        }
+      ],
+      "expect": {
+        "states": {
+          "P": "open",
+          "A": "open",
+          "B": "gone",
+          "C": "open"
+        },
+        "counts": {
+          "P": [0, 2],
+          "A": [0, 0]
+        }
+      }
+    },
+    {
+      "name": "a Task cannot go under itself",
+      "steps": [
+        {
+          "op": "create",
+          "title": "P"
+        },
+        {
+          "op": "create",
+          "title": "A",
+          "parent": "P"
+        },
+        {
+          "op": "create",
+          "title": "B",
+          "parent": "A"
+        },
+        {
+          "op": "create",
+          "title": "C",
+          "parent": "P"
+        },
+        {
+          "op": "reparent",
+          "task": "P",
+          "parent": "P"
+        }
+      ],
+      "expect": {
+        "states": {
+          "P": "open",
+          "A": "open",
+          "B": "open",
+          "C": "open"
+        },
+        "counts": {
+          "P": [0, 2]
+        },
+        "results": ["ok", "ok", "ok", "ok", "validation"]
+      }
+    },
+    {
+      "name": "a Task cannot go under one of its own Sub-tasks, at any depth",
+      "steps": [
+        {
+          "op": "create",
+          "title": "P"
+        },
+        {
+          "op": "create",
+          "title": "A",
+          "parent": "P"
+        },
+        {
+          "op": "create",
+          "title": "B",
+          "parent": "A"
+        },
+        {
+          "op": "create",
+          "title": "C",
+          "parent": "P"
+        },
+        {
+          "op": "reparent",
+          "task": "P",
+          "parent": "A"
+        },
+        {
+          "op": "reparent",
+          "task": "P",
+          "parent": "B"
+        },
+        {
+          "op": "reparent",
+          "task": "A",
+          "parent": "B"
+        }
+      ],
+      "expect": {
+        "states": {
+          "P": "open",
+          "A": "open",
+          "B": "open",
+          "C": "open"
+        },
+        "counts": {
+          "P": [0, 2],
+          "A": [0, 1],
+          "B": [0, 0]
+        },
+        "results": ["ok", "ok", "ok", "ok", "validation", "validation", "validation"]
+      }
+    },
+    {
+      "name": "reparenting moves the Task with its tree, and the counts move with it",
+      "steps": [
+        {
+          "op": "create",
+          "title": "P"
+        },
+        {
+          "op": "create",
+          "title": "A",
+          "parent": "P"
+        },
+        {
+          "op": "create",
+          "title": "B",
+          "parent": "A"
+        },
+        {
+          "op": "create",
+          "title": "C",
+          "parent": "P"
+        },
+        {
+          "op": "create",
+          "title": "X"
+        },
+        {
+          "op": "reparent",
+          "task": "B",
+          "parent": "X"
+        }
+      ],
+      "expect": {
+        "states": {
+          "P": "open",
+          "A": "open",
+          "B": "open",
+          "C": "open",
+          "X": "open"
+        },
+        "counts": {
+          "A": [0, 0],
+          "X": [0, 1],
+          "P": [0, 2]
+        }
+      }
+    },
+    {
+      "name": "reparenting to no parent makes the Task top level again",
+      "steps": [
+        {
+          "op": "create",
+          "title": "P"
+        },
+        {
+          "op": "create",
+          "title": "A",
+          "parent": "P"
+        },
+        {
+          "op": "create",
+          "title": "B",
+          "parent": "A"
+        },
+        {
+          "op": "create",
+          "title": "C",
+          "parent": "P"
+        },
+        {
+          "op": "reparent",
+          "task": "A",
+          "parent": null
+        }
+      ],
+      "expect": {
+        "states": {
+          "P": "open",
+          "A": "open",
+          "B": "open",
+          "C": "open"
+        },
+        "counts": {
+          "P": [0, 1],
+          "A": [0, 1]
+        }
+      }
+    },
+    {
+      "name": "a parent that is not there is refused",
+      "steps": [
+        {
+          "op": "create",
+          "title": "P"
+        },
+        {
+          "op": "create",
+          "title": "A",
+          "parent": "P"
+        },
+        {
+          "op": "create",
+          "title": "B",
+          "parent": "A"
+        },
+        {
+          "op": "create",
+          "title": "C",
+          "parent": "P"
+        },
+        {
+          "op": "delete",
+          "task": "C"
+        },
+        {
+          "op": "reparent",
+          "task": "A",
+          "parent": "C"
+        }
+      ],
+      "expect": {
+        "states": {
+          "P": "open",
+          "A": "open",
+          "B": "open",
+          "C": "gone"
+        },
+        "counts": {
+          "P": [0, 1]
+        },
+        "results": ["ok", "ok", "ok", "ok", "ok", "not_found"]
+      }
+    }
+  ]
+}

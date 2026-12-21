@@ -6,6 +6,7 @@
  */
 import type { Doc } from './mock-sync-merge';
 import { keyAfter } from './mock-todo-order';
+import { subtaskDocs } from './mock-todo-seed-subtasks';
 
 const DAY_MS = 86_400_000;
 
@@ -97,7 +98,7 @@ export function seedSampleItems(todo: DocTarget, journal: DocTarget, now: number
       },
     };
   });
-  todo.importDocs(tasks);
+  todo.importDocs([...tasks, ...subtaskDocs(now, last)]);
   const offset = -new Date(now).getTimezoneOffset();
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   journal.importDocs(

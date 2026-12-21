@@ -22,6 +22,12 @@ const COMMENT_EDITED_FLAG: &str =
     "ALTER TABLE todo_comments ADD COLUMN edited INTEGER NOT NULL DEFAULT 0;
      UPDATE todo_comments SET edited = 1 WHERE updated_at > created_at;";
 
+/// Sub-tasks (ADR 0029): a Task may point at its parent Task (soft link: rows are never removed,
+/// only soft-deleted), and `collapsed` folds its Sub-tasks away in List views. Both sync.
+const SUB_TASKS: &str = "ALTER TABLE todo_tasks ADD COLUMN parent_id TEXT;
+     ALTER TABLE todo_tasks ADD COLUMN collapsed INTEGER NOT NULL DEFAULT 0;
+     CREATE INDEX todo_tasks_children ON todo_tasks(parent_id) WHERE parent_id IS NOT NULL;";
+
 pub fn all() -> Migrations<'static> {
     Migrations::new(vec![
         // Dates are `YYYY-MM-DD` and times `HH:MM`, both floating local. `sort_key` is text that
@@ -131,5 +137,6 @@ pub fn all() -> Migrations<'static> {
         M::up(TRIM_KEY_ZEROS),
         M::up(SEARCH_VOCABULARY),
         M::up(COMMENT_EDITED_FLAG),
+        M::up(SUB_TASKS),
     ])
 }

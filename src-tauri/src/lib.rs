@@ -4,12 +4,40 @@
 #![cfg_attr(mobile, allow(unsafe_code))]
 
 // Defined before the modules so the test harness can reuse it.
+/// The handler for every command: the typed ones, plus the raw-body ones tauri-specta cannot
+/// type (`attachments::IMPORT_BYTES`), which it routes by name.
+macro_rules! invoke_handler_for {
+    ($runtime:ty) => {{
+        let typed = specta_builder_for!($runtime).invoke_handler();
+        let raw = $crate::typed_handler::<$runtime, _>(tauri::generate_handler![
+            attachments::attachment_import_bytes
+        ]);
+        move |invoke: tauri::ipc::Invoke<$runtime>| {
+            if invoke.message.command() == attachments::IMPORT_BYTES {
+                raw(invoke)
+            } else {
+                typed(invoke)
+            }
+        }
+    }};
+}
+
+/// Pins a handler's runtime so `generate_handler!` can be inferred inside `invoke_handler_for!`.
+pub(crate) fn typed_handler<R: tauri::Runtime, F: Fn(tauri::ipc::Invoke<R>) -> bool>(f: F) -> F {
+    f
+}
+
 /// Every command and event for one concrete runtime: `Wry` in the app, the mock in tests.
 /// A macro because `#[specta::specta]` cannot see a generic runtime parameter of an outer fn.
 macro_rules! specta_builder_for {
     ($runtime:ty) => {
         tauri_specta::Builder::<$runtime>::new()
             .disable_serde_phases()
+            // The one 25 MB limit (bytes), for the screen to read instead of keeping a copy.
+            .constant(
+                "ATTACHMENT_MAX_BYTES",
+                u32::try_from(mnemora_core::attach::MAX_FILE_BYTES).unwrap_or(u32::MAX),
+            )
             .commands(tauri_specta::collect_commands![
                 activity::activity_page,
                 activity::activity_days,
@@ -32,7 +60,23 @@ macro_rules! specta_builder_for {
                 commands::open_log_dir::<$runtime>,
                 editing::editing_hold,
                 editing::editing_release,
+                attachments::attachment_import_path,
+                attachments::attachment_import_base64,
+                attachments::attachment_list,
+                attachments::attachment_remove,
+                attachments::attachment_restore,
+                attachments::attachment_reorder,
+                attachments::attachment_open::<$runtime>,
+                attachments::attachment_reveal::<$runtime>,
+                attachments::attachment_path,
+                $crate::native_files::native_pick_files::<$runtime>,
+                $crate::native_files::native_save_attachment::<$runtime>,
+                $crate::native_files::native_clipboard_files::<$runtime>,
+                $crate::native_files::native_copy_attachment::<$runtime>,
+                $crate::native_files::native_paste_plain::<$runtime>,
                 journal::journal_entry_create,
+                journal::journal_entry_create_with_files,
+                journal::journal_entry_update_with_files,
                 journal::journal_entry_update,
                 journal::journal_entry_toggle_task,
                 ai::ai_run_start::<$runtime>,
@@ -100,6 +144,11 @@ macro_rules! specta_builder_for {
                 todo::todo_task_quick_edit_undo,
                 todo::todo_task_complete,
                 todo::todo_task_reopen,
+                todo::todo_task_reopen_cascade,
+                todo::todo_task_tree_counts,
+                todo::todo_task_children,
+                todo::todo_task_reparent,
+                todo::todo_task_set_collapsed,
                 todo::todo_task_skip,
                 todo::todo_done,
                 todo::todo_task_move,
@@ -113,6 +162,9 @@ macro_rules! specta_builder_for {
                 todo::todo_comments,
                 todo::todo_comment_add,
                 todo::todo_comment_edit,
+                todo::todo_comment_add_with_files,
+                todo::todo_comment_edit_with_files,
+                todo::todo_task_change_notes_files,
                 todo::todo_comment_delete,
                 todo::todo_comment_restore,
                 todo::todo_task_set_when,
@@ -227,8 +279,14 @@ mod ai_provider_tests;
 mod ai_reflections;
 mod ai_reflections_manual;
 mod ai_reflections_page;
+mod attachments;
+#[cfg(test)]
+mod attachments_tests;
 #[cfg(test)]
 mod changelog_marks_tests;
+mod native_files;
+#[cfg(target_os = "macos")]
+mod pasteboard;
 // The headless QA harness: real Runs over a copy of the Sandbox, for `examples/ai_qa.rs`.
 #[cfg(any(test, feature = "seed"))]
 #[doc(hidden)]
@@ -274,6 +332,8 @@ mod links;
 #[cfg(any(test, feature = "seed"))]
 mod qa_cli;
 mod state;
+#[cfg(test)]
+mod subtask_fixture_tests;
 mod sync;
 #[cfg(test)]
 mod sync_activity_tests;
@@ -325,6 +385,8 @@ mod widget;
 #[cfg(test)]
 mod widget_sheet_tests;
 #[cfg(test)]
+mod widget_subtask_tests;
+#[cfg(test)]
 mod widget_tests;
 #[cfg(desktop)]
 mod window_state;
@@ -333,6 +395,7 @@ use std::error::Error;
 use std::sync::{Arc, Mutex};
 
 use mnemora_ai::AiModule;
+use mnemora_attachments::AttachmentsModule;
 use mnemora_core::db;
 use mnemora_core::device::{DeviceSettings, DeviceStore};
 use mnemora_core::env::Environment;
@@ -490,6 +553,7 @@ fn modules() -> Vec<Box<dyn Module>> {
         Box::new(CoreModule),
         Box::new(JournalModule),
         Box::new(TodoModule),
+        Box::new(AttachmentsModule::new()),
         Box::new(AiModule),
         Box::new(SyncModule),
     ]
@@ -497,6 +561,17 @@ fn modules() -> Vec<Box<dyn Module>> {
 
 /// Tells the screens of the Module whose data another device changed that what they show is stale.
 fn announce_remote_change<R: tauri::Runtime>(handle: &tauri::AppHandle<R>, module: &str) {
+    // A file arrived on its own (ADR 0030): no record changed, but every Comment, Entry and Task
+    // note that shows it re-reads its Attachments, so its cloud badge clears.
+    if module == mnemora_attachments::MODULE_ID {
+        if let Err(e) = TodoChangedEvent
+            .emit(handle)
+            .and_then(|()| JournalChangedEvent.emit(handle))
+        {
+            tracing::warn!(target: "sync", error = %e, "could not emit the change event");
+        }
+        return;
+    }
     // Whatever the Module, the change log gained rows from another device.
     if let Err(e) = ActivityChangedEvent.emit(handle) {
         tracing::warn!(error = %e, "could not emit the Activity event");
@@ -810,10 +885,24 @@ pub fn run() {
         eprintln!("could not export TypeScript bindings: {e}");
     }
 
-    let invoke_handler = builder.invoke_handler();
+    let invoke_handler = invoke_handler_for!(tauri::Wry);
     // Managed here, not in `setup`: a link can arrive before setup has finished.
-    let result = tauri::Builder::default()
-        .plugin(tauri_plugin_opener::init())
+    let app_builder = tauri::Builder::default().plugin(tauri_plugin_opener::init());
+    // The file dialogs are opened from our own commands (`native_files`), never from the webview.
+    #[cfg(desktop)]
+    let app_builder = app_builder.plugin(tauri_plugin_dialog::init());
+    #[cfg(target_os = "macos")]
+    let app_builder = app_builder
+        .menu(native_files::build_menu)
+        .on_menu_event(|app, event| {
+            if event.id() == native_files::PASTE_PLAIN_ID {
+                let _ = tauri::Emitter::emit(app, native_files::PASTE_PLAIN_EVENT, ());
+            }
+        });
+    let result = app_builder
+        .register_uri_scheme_protocol(attachments::SCHEME, |ctx, request| {
+            attachments::respond(ctx.app_handle(), &request)
+        })
         .manage(links::PendingLinks::default())
         .invoke_handler(invoke_handler)
         .setup(move |app| setup(app, &builder))
@@ -842,6 +931,7 @@ mod tests {
     use super::*;
 
     #[test]
+    #[allow(clippy::too_many_lines)] // the list of command names grows with the app
     fn bindings_expose_every_command_and_event() {
         let dir = tempfile::tempdir().unwrap();
         let out = dir.path().join("bindings.ts");
@@ -859,6 +949,25 @@ mod tests {
             "backupNow",
             "openLogDir",
             "journalEntryCreate",
+            "journalEntryCreateWithFiles",
+            "journalEntryUpdateWithFiles",
+            "attachmentImportPath",
+            "attachmentImportBase64",
+            "attachmentList",
+            "attachmentRemove",
+            "attachmentRestore",
+            "attachmentReorder",
+            "attachmentOpen",
+            "attachmentReveal",
+            "attachmentPath",
+            "nativePickFiles",
+            "nativeSaveAttachment",
+            "nativeClipboardFiles",
+            "nativeCopyAttachment",
+            "nativePastePlain",
+            "todoCommentAddWithFiles",
+            "todoCommentEditWithFiles",
+            "todoTaskChangeNotesFiles",
             "journalEntryUpdate",
             "journalEntryToggleTask",
             "journalEntryDelete",
@@ -878,6 +987,10 @@ mod tests {
             "todoTaskQuickEditUndo",
             "todoTaskComplete",
             "todoTaskReopen",
+            "todoTaskReopenCascade",
+            "todoTaskTreeCounts",
+            "todoTaskReparent",
+            "todoTaskSetCollapsed",
             "todoTaskSkip",
             "todoDone",
             "todoTaskMove",

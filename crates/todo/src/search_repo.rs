@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 
+use mnemora_core::attach;
 use mnemora_core::error::AppResult;
 use rusqlite::{Connection, params};
 
@@ -13,9 +14,34 @@ fn sql_int(n: usize) -> i64 {
     i64::try_from(n).unwrap_or(i64::MAX)
 }
 
-/// Live Tasks the FTS5 expression `matching` finds in their title, notes or a live Comment, and
-/// `excluding` (when given) does not. Open Tasks first in manual order, then the closed ones,
-/// latest closed first.
+/// The Tasks whose notes or live Comments have a file whose name the FTS5 expression finds
+/// (Attachments are found through their owners, never by their tables).
+pub fn tasks_named_by_files(conn: &Connection, matching: &str) -> AppResult<Vec<String>> {
+    let mut ids: Vec<String> = attach::owners_matching(conn, attach::TASK_NOTES, matching)?
+        .into_iter()
+        .map(|(id, _)| id)
+        .collect();
+    let comments: Vec<String> = attach::owners_matching(conn, attach::COMMENT, matching)?
+        .into_iter()
+        .map(|(id, _)| id)
+        .collect();
+    if !comments.is_empty() {
+        let json = serde_json::to_string(&comments).unwrap_or_else(|_| "[]".to_owned());
+        let mut stmt = conn.prepare(
+            "SELECT task_id FROM todo_comments
+             WHERE deleted_at IS NULL AND id IN (SELECT value FROM json_each(?1))",
+        )?;
+        ids.extend(
+            stmt.query_map([json], |r| r.get::<_, String>(0))?
+                .collect::<Result<Vec<_>, _>>()?,
+        );
+    }
+    Ok(ids)
+}
+
+/// Live Tasks the FTS5 expression `matching` finds in their title, notes, a live Comment or the
+/// name of a file attached to either, and `excluding` (when given) does not. Open Tasks first in
+/// manual order, then the closed ones, latest closed first.
 pub fn search(
     conn: &Connection,
     matching: &str,
@@ -25,21 +51,33 @@ pub fn search(
     const HIT: &str = "(rowid IN (SELECT rowid FROM todo_tasks_fts WHERE todo_tasks_fts MATCH {})
          OR id IN (SELECT c.task_id FROM todo_comments c
                     WHERE c.deleted_at IS NULL AND c.rowid IN
-                      (SELECT rowid FROM todo_comments_fts WHERE todo_comments_fts MATCH {})))";
+                      (SELECT rowid FROM todo_comments_fts WHERE todo_comments_fts MATCH {}))
+         OR id IN (SELECT value FROM json_each({ids})))";
+    let json = |ids: Vec<String>| serde_json::to_string(&ids).unwrap_or_else(|_| "[]".to_owned());
+    let named = json(tasks_named_by_files(conn, matching)?);
+    let not_named = match excluding {
+        Some(expr) => json(tasks_named_by_files(conn, expr)?),
+        None => "[]".to_owned(),
+    };
     let mut sql = format!(
         "SELECT {COLUMNS} FROM todo_tasks WHERE deleted_at IS NULL AND {}",
-        HIT.replace("{}", "?1")
+        HIT.replace("{ids}", "?4").replace("{}", "?1")
     );
     if excluding.is_some() {
         sql.push_str(" AND NOT ");
-        sql.push_str(&HIT.replace("{}", "?2"));
+        sql.push_str(&HIT.replace("{ids}", "?5").replace("{}", "?2"));
     }
     sql.push_str(
         " ORDER BY (state <> 'open'), CASE WHEN state = 'open' THEN sort_key END,
                    closed_at DESC, id LIMIT ?3",
     );
     let mut stmt = conn.prepare(&sql)?;
-    stmt.query_map(params![matching, excluding, sql_int(limit)], from_row)?
+    let limit = sql_int(limit);
+    let mut args: Vec<&dyn rusqlite::ToSql> = vec![&matching, &excluding, &limit, &named];
+    if excluding.is_some() {
+        args.push(&not_named);
+    }
+    stmt.query_map(rusqlite::params_from_iter(args), from_row)?
         .collect::<Result<_, _>>()
         .map_err(corrupt_or_db)
 }

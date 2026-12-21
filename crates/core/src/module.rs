@@ -5,6 +5,7 @@ use rusqlite_migration::{M, Migrations};
 use serde_json::json;
 
 use crate::activity::{Describer, Lender, Reverter};
+use crate::blobs::BlobStore;
 use crate::db::migrate::MigrationReport;
 use crate::device::DeviceStore;
 use crate::digest::Digester;
@@ -106,6 +107,13 @@ pub trait Module: Send + Sync {
     /// changes no row. `settings` is every Module's registered Preferences. Never log content.
     fn backfill_log(&self, _conn: &Connection, _settings: &SettingsRegistry) -> AppResult<()> {
         Ok(())
+    }
+
+    /// This Module's files, for Sync to move after the records (ADR 0030), made for the database
+    /// `conn` is open on. `None` (the default) when the Module keeps no files, or this database
+    /// has nowhere to keep them.
+    fn blobs(&self, _conn: &Connection) -> Option<Box<dyn BlobStore>> {
+        None
     }
 
     /// Work to do once per app start, after every Module's migrations ran (housekeeping, or upgrade steps keyed on what `report` says this run applied). No

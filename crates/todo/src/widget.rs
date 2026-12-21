@@ -130,6 +130,18 @@ pub struct WidgetRow {
     pub comments: u32,
     /// Its List, in a view that is not that List.
     pub list: Option<WidgetRowList>,
+    /// The Task it is a Sub-task of, when the view shows it under that Task (ADR 0029).
+    pub parent_id: Option<String>,
+    /// How deep it sits in the view's tree: 0 for a top-level row.
+    pub depth: u32,
+    /// How many of its direct Sub-tasks are closed.
+    pub child_done: u32,
+    /// How many direct Sub-tasks it has: the `⤷ done/total` count.
+    pub child_total: u32,
+    /// The title (without Markdown marks) of the live parent of a Sub-task shown flat, for the
+    /// "↳ Parent" word on its second line: Today, Upcoming, and a Sub-task whose parent is not in
+    /// its view.
+    pub parent_title: Option<String>,
 }
 
 /// A run of rows under one heading.
@@ -199,6 +211,11 @@ impl Context<'_> {
             has_notes: !task.notes.trim().is_empty(),
             comments: task.comment_count,
             list: show_list.then(|| self.row_list(task)).flatten(),
+            parent_id: task.parent_id.clone(),
+            depth: task.depth,
+            child_done: task.child_done,
+            child_total: task.child_total,
+            parent_title: task.parent_title.as_deref().map(plain_title),
         }
     }
 
@@ -407,8 +424,9 @@ fn upcoming_snapshot(conn: &Connection, cx: &Context<'_>) -> AppResult<WidgetSna
 /// The Inbox as the app groups and sorts it, then its "No date, in a List" group.
 fn inbox_snapshot(conn: &Connection, cx: &Context<'_>) -> AppResult<WidgetSnapshot> {
     let app = inbox(conn, cx.local)?;
-    let groups = app
-        .groups
+    let mut shown = app.groups;
+    parents_only(&mut shown);
+    let groups = shown
         .iter()
         .map(|g| {
             // Tasks in the Inbox have no List to name; the undated ones in a List do.
@@ -436,10 +454,9 @@ fn all_snapshot(conn: &Connection, cx: &Context<'_>) -> AppResult<WidgetSnapshot
     };
     let mut tasks = repo::inbox(conn)?;
     tasks.extend(repo::open_in_lists(conn)?);
-    let groups = group_tasks(tasks, GroupBy::List, &ctx, &compare(TaskSort::Manual))
-        .iter()
-        .map(|g| cx.group(g, false))
-        .collect::<Vec<_>>();
+    let mut shown = group_tasks(tasks, GroupBy::List, &ctx, &compare(TaskSort::Manual));
+    parents_only(&mut shown);
+    let groups = shown.iter().map(|g| cx.group(g, false)).collect::<Vec<_>>();
     let empty = EmptyState {
         title: "No open Tasks".to_owned(),
         line: "Everything is done".to_owned(),
@@ -454,21 +471,31 @@ fn list_snapshot(conn: &Connection, cx: &Context<'_>, id: &str) -> AppResult<Wid
         lists: &[],
         today: &cx.local.today,
     };
-    let groups = group_tasks(
+    let mut shown = group_tasks(
         repo::open_in_list(conn, id)?,
         list.group_by,
         &ctx,
         &compare(list.task_sort),
-    )
-    .iter()
-    .map(|g| cx.group(g, false))
-    .collect::<Vec<_>>();
+    );
+    parents_only(&mut shown);
+    let groups = shown.iter().map(|g| cx.group(g, false)).collect::<Vec<_>>();
     let title = list_chip(&list);
     let empty = EmptyState {
         title: "No open Tasks".to_owned(),
         line: format!("in {title}"),
     };
     Ok(listed(title, groups, empty))
+}
+
+/// List, Inbox and All show parents only (ADR 0029): a Sub-task whose parent shows in its group
+/// is left out, and the parent's `⤷ done/total` counts it. A Sub-task whose parent is not in
+/// the group (another group, a closed parent) stays as a flat row with the parent's name.
+fn parents_only(groups: &mut [TaskGroup]) {
+    // `nest` links a row to the parent shown above it in the same group, none otherwise.
+    crate::service::nest_groups(groups);
+    for group in groups {
+        group.tasks.retain(|t| t.parent_id.is_none());
+    }
 }
 
 impl Context<'_> {

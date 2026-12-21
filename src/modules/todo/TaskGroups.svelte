@@ -17,7 +17,8 @@
   import ListGlyph from './ListGlyph.svelte';
   import { todoNav } from './nav.svelte';
   import NewTaskRow from './NewTaskRow.svelte';
-  import { tickTask } from './task-actions';
+  import { tickTask, untickTask } from './task-actions';
+  import { visibleRows } from './tree';
   import TaskRow from './TaskRow.svelte';
   import { VIEW_ICONS } from './view-icons';
   import { listView, smartView } from './views';
@@ -44,6 +45,11 @@
     dimEmpty?: boolean;
     /** Whether a group shows its "+ New task" row (default: all). */
     addShown?: (group: TaskGroup) => boolean;
+    /**
+     * The rows are a Sub-task tree (the Inbox, a List, All): dragging sideways indents. Today and
+     * Upcoming list Sub-tasks flat, with their parent named, and do not take that drag.
+     */
+    nested?: boolean;
   }
   let {
     groups,
@@ -58,6 +64,7 @@
     todayAsDay = false,
     dimEmpty = false,
     addShown = () => true,
+    nested = true,
   }: Props = $props();
 
   const InboxIcon = VIEW_ICONS.inbox;
@@ -81,6 +88,7 @@
     data-task-group
     data-adopt={JSON.stringify(group.adopt)}
     data-drag={arrangeable ? undefined : 'off'}
+    data-indent={nested ? undefined : 'off'}
     class="scroll-mt-[var(--group-top,5rem)]"
   >
     {#if heading.kind === 'label'}
@@ -118,10 +126,11 @@
       </GroupLabel>
     {/if}
 
-    {#each group.tasks as task (task.id)}
+    {#each visibleRows(group.tasks) as task (task.id)}
       <TaskRow
         {task}
         ontick={tickTask}
+        onuntick={untickTask}
         draggable={arrangeable}
         hideDate={hideDate(group)}
         list={showList && group.key.kind !== 'list' ? listOf(task.list_id) : null}

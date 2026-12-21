@@ -100,6 +100,8 @@
   --gap: 14px;
   /* The gap under the top bar before a page's first content: the Journal's first heading (pt-3). */
   --page-top: 0.75rem;
+  /* How far each Sub-task level steps in under its parent in Todo rows and the drag-indent guide. */
+  --indent-step: 1.25rem;
   /* The centred column of every page; Settings > Appearance > Page width changes it (data-page-width). */
   --page-width: 42.5rem;
   --fs: 0.9375rem;

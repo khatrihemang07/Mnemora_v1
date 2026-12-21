@@ -3,6 +3,7 @@ package com.hemang.mnemora.widget.tasksheet
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import com.hemang.mnemora.attachments.AttachmentFiles
 import com.hemang.mnemora.widget.TickReply
 import com.hemang.mnemora.widget.TickedStore
 import com.hemang.mnemora.widget.WidgetActions
@@ -71,6 +72,16 @@ class SheetSession(private val app: Context, val taskId: String) : BridgeThread 
             }
         }
         return result
+    }
+
+    /** Brings a picked file (a copy in the cache) into the store; nothing is attached yet. */
+    fun importFile(path: String, then: (SheetResult<Imported>) -> Unit) {
+        ask({
+            val result = SheetReplies.imported(bridge(SheetRequests.importFile(path)))
+            // Stored (or refused): the copy in the cache has done its work.
+            AttachmentFiles.discard(app, path)
+            result
+        }, then)
     }
 
     fun readEdit(fields: EditFields, then: (SheetResult<EditReading>) -> Unit) {

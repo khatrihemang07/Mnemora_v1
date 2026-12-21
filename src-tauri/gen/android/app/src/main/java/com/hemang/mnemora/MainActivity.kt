@@ -12,9 +12,13 @@ import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
+import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
+import com.hemang.mnemora.attachments.AttachmentActions
+import com.hemang.mnemora.attachments.AttachmentWebBridge
+import com.hemang.mnemora.attachments.ShareInbox
 import com.hemang.mnemora.widget.WidgetBridge
 
 class MainActivity : TauriActivity() {
@@ -28,14 +32,45 @@ class MainActivity : TauriActivity() {
   private var page: WebView? = null
   // The system's dialog is up: a missing grant is not a refusal yet.
   @Volatile private var askingLocalNetwork = false
+  // The pickers, clipboard and apps the Attachment screens reach (ADR 0030); made now because the
+  // activity's result launchers must exist before it starts.
+  private val attachments = AttachmentActions(this)
 
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     // Before the Rust side starts: Sync never dials over mobile data it was not allowed to use.
     SyncBridge.watch(this)
     super.onCreate(savedInstanceState)
+    attachments.sweepLeftovers()
     // Lets the Rust side redraw the Todo widgets after the app changes Todo data.
     WidgetBridge.attach(this)
+    takeShare(intent)
+  }
+
+  // singleTask: a share while the app runs arrives here.
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    takeShare(intent)
+  }
+
+  // "Share → Mnemora": copies the files off the UI thread, then tells the page (a cold start's page
+  // asks for them itself once it is up). The intent is replaced, so a rotation does not share twice.
+  private fun takeShare(intent: Intent?) {
+    if (intent == null || !ShareInbox.isShare(intent)) return
+    val shared = Intent(intent)
+    setIntent(Intent(this, MainActivity::class.java).setAction(Intent.ACTION_MAIN))
+    val context = applicationContext
+    ShareInbox.expect()
+    Thread {
+      val result = ShareInbox.accept(context, shared)
+      runOnUiThread {
+        if (result.skipped > 0) {
+          Toast.makeText(this, getString(R.string.share_skipped, result.skipped), Toast.LENGTH_LONG).show()
+        }
+        if (result.delivered) page?.evaluateJavascript("window.dispatchEvent(new Event('mnemora-share'))", null)
+      }
+    }.apply { isDaemon = true }.start()
   }
 
   override fun onResume() {
@@ -57,6 +92,7 @@ class MainActivity : TauriActivity() {
     wantMulticast = false
     applyMulticastLock(false)
     SyncBridge.unwatch(this)
+    attachments.close()
     super.onDestroy()
   }
 
@@ -121,6 +157,7 @@ class MainActivity : TauriActivity() {
   override fun onWebViewCreate(webView: WebView) {
     page = webView
     webView.addJavascriptInterface(MnemoraBridge(), "MnemoraAndroid")
+    webView.addJavascriptInterface(AttachmentWebBridge(this, { page }, attachments), "MnemoraAttachments")
   }
 
   private inner class MnemoraBridge {
