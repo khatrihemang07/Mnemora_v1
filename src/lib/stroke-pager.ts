@@ -29,8 +29,6 @@ export interface StrokePagerOptions {
   onstep: (step: -1 | 1) => unknown;
   /** Leave this event alone (true)? Asked once per stroke, at its first event. Defaults to `defaultWheelBlocked`. */
   blocked?: (e: WheelEvent, node: HTMLElement) => boolean;
-  /** With the default `blocked`: a `data-no-pager` region inside the element is this pager's own. */
-  ownNoPager?: boolean;
   /**
    * When a step remounts the page (a route change), the new instance has the same `id` here and
    * plays the slide-in instead of the one that left.
@@ -200,7 +198,7 @@ export function strokePager(o: StrokePagerOptions): Attachment<HTMLElement> {
           busy ||
           (o.blocked
             ? o.blocked(e, node)
-            : defaultWheelBlocked(e, node, { ownNoPager: o.ownNoPager }));
+            : defaultWheelBlocked(e, node));
         if (!ignored && !measure()) ignored = true;
         // A new stroke while the last one still drags: it springs back first.
         if (!busy && track.active) void settle(0);

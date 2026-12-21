@@ -42,11 +42,6 @@ export interface SwipeSurfaceOptions {
   block?: BlockOptions;
   /** A drag that starts at the screen's edge belongs to the system (Android's Back); false inside a sheet or strip. Default true. */
   edge?: boolean;
-  /**
-   * Take a drag only towards a side that can step (`reach`); the other side is left to the Module
-   * pager from the start. Without it the surface keeps every sideways drag and rubber-bands at an end.
-   */
-  handOver?: boolean;
 }
 
 /**
@@ -180,7 +175,6 @@ export function swipeSurface(o: SwipeSurfaceOptions): Attachment<HTMLElement> {
         reachPrev: r.prev,
         reachNext: r.next,
         edge: o.edge ?? true,
-        claim: o.handOver ? (step) => (step === 1 ? r.next : r.prev) : undefined,
       });
       pointer = id;
       gesture.down(x, y, t);
@@ -194,8 +188,8 @@ export function swipeSurface(o: SwipeSurfaceOptions): Attachment<HTMLElement> {
       let r: ReturnType<PagerGesture['move']> | undefined;
       for (const p of points) {
         r = g.move(p.x, p.y, p.t);
-        // Vertical: the browser scrolls. Declined: the Module pager keeps the drag.
-        if (r.phase === 'vertical' || r.phase === 'declined') return reset();
+        // Vertical: the browser scrolls.
+        if (r.phase === 'vertical') return reset();
       }
       if (r?.phase !== 'locked') return;
       if (!locked) {

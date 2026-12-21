@@ -94,7 +94,7 @@ export interface PagerGesture {
     x: number,
     y: number,
     t: number,
-  ) => { phase: 'idle' | 'pending' | 'locked' | 'vertical' | 'declined'; offset: number };
+  ) => { phase: 'idle' | 'pending' | 'locked' | 'vertical'; offset: number };
   /** The finger lifted: the step to take (see `pagerRelease`). */
   up: (x: number, y: number, t: number) => -1 | 0 | 1;
   cancel: () => void;
@@ -111,18 +111,12 @@ export interface PagerGestureOptions {
   reachNext?: boolean;
   /** False inside a sheet or a strip: the screen's edge band (Android's Back gesture) does not apply. */
   edge?: boolean;
-  /**
-   * An inner surface (Todo's views, a calendar) takes a drag only towards a side it can step to:
-   * asked once, when the axis locks, with the step the drag heads for (1 left, -1 right). When it
-   * says no the drag is `declined`, and the surface outside it (the Module pager) keeps it.
-   */
-  claim?: (step: -1 | 1) => boolean;
 }
 
 /** One Module drag as a state machine with no DOM; `hasPrev`/`hasNext` say which neighbours exist. */
 export function createPagerGesture(o: PagerGestureOptions): PagerGesture {
   let from: { x: number; y: number } | null = null;
-  let axis: Axis | 'declined' | null = null;
+  let axis: Axis | null = null;
   let samples: PagerSample[] = [];
   const reset = () => {
     from = null;
@@ -141,10 +135,8 @@ export function createPagerGesture(o: PagerGestureOptions): PagerGesture {
       const dx = x - from.x;
       if (axis === null) {
         axis = lockAxis(dx, y - from.y);
-        if (axis === 'x' && o.claim && !o.claim(dx < 0 ? 1 : -1)) axis = 'declined';
       }
       if (axis === 'y') return { phase: 'vertical', offset: 0 };
-      if (axis === 'declined') return { phase: 'declined', offset: 0 };
       samples.push({ x, t });
       if (axis === null) return { phase: 'pending', offset: 0 };
       return { phase: 'locked', offset: pagerOffset(dx, o.width, o.hasPrev, o.hasNext) };

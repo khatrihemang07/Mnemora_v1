@@ -13,13 +13,3 @@ export function sidebarWalk<T extends WalkEntry>(entries: readonly T[]): T[] {
   const bottom = (e: T) => e.manifest.nav.placement === 'bottom';
   return [...entries.filter((e) => !bottom(e)), ...entries.filter(bottom)];
 }
-
-/** The entry `step` away from `id` along the walk (1 below in the sidebar), or undefined at either end or for an unknown id. */
-export function walkNeighbour<T extends WalkEntry>(
-  walk: readonly T[],
-  id: string | undefined,
-  step: -1 | 1,
-): T | undefined {
-  const at = walk.findIndex((e) => e.id === id);
-  return at === -1 ? undefined : walk[at + step];
-}
