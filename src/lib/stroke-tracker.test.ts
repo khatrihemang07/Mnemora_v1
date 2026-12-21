@@ -290,3 +290,59 @@ describe('stroke tracker: a remount in the middle of a stroke', () => {
     expect(other.steps()).toEqual([]);
   });
 });
+
+describe('stroke tracker: stroke B begins while the page is between two instances', () => {
+  /** A stroke whose events land on `element`. */
+  function strokeOn(tracker: ReturnType<typeof createStrokeTracker>, element: unknown, t0: number) {
+    tracker.phase({ t: t0 - 1, phase: 'began', momentum: 'none' });
+    for (let i = 0; i < 8; i++) tracker.wheel({ ...wheel(t0 + i * 16, 15), element });
+    tracker.phase({ t: t0 + 128, phase: 'ended', momentum: 'none' });
+  }
+
+  for (const [name, element] of [
+    ['an element owned by nothing', { loose: true }],
+    ['an element inside the old, now unregistered, page', { inOldPage: true }],
+  ] as const) {
+    it(`B on ${name}: queued, and delivered to the new page once it registers`, async () => {
+      const tracker = createStrokeTracker(noTimers);
+      const old = fakeTarget({ id: 'sync-tabs' });
+      const unregister = tracker.register(old.target);
+      strokeOn(tracker, {}, 0); // A commits
+      expect(old.steps()).toEqual(['step 1']);
+      unregister(); // the old page is gone, the new one has not registered yet
+      strokeOn(tracker, element, 200); // B
+      await old.settle();
+      const fresh = fakeTarget({ id: 'sync-tabs' });
+      tracker.register(fresh.target);
+      await flush();
+      expect(fresh.steps()).toEqual(['step 1']);
+      expect(old.steps()).toEqual(['step 1']);
+    });
+  }
+
+  it('a fresh stroke cannot change which page the step waits for', async () => {
+    const tracker = createStrokeTracker(noTimers);
+    const old = fakeTarget({ id: 'sync-tabs' });
+    const unregister = tracker.register(old.target);
+    strokeOn(tracker, {}, 0);
+    unregister();
+    await old.settle();
+    // Nothing is registered; a stroke with no owner arrives while the step waits.
+    strokeOn(tracker, { loose: true }, 300);
+    const fresh = fakeTarget({ id: 'sync-tabs' });
+    tracker.register(fresh.target);
+    await flush();
+    expect(fresh.steps()).toEqual(['step 1']);
+  });
+
+  it('without a remount (Todo) a stroke on the same page still queues and steps once', async () => {
+    const tracker = createStrokeTracker(noTimers);
+    const t = fakeTarget();
+    tracker.register(t.target);
+    strokeOn(tracker, {}, 0);
+    strokeOn(tracker, {}, 200);
+    expect(t.steps()).toEqual(['step 1']);
+    await t.settle();
+    expect(t.steps()).toEqual(['step 1', 'step 1']);
+  });
+});

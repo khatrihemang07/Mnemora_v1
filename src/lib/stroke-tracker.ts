@@ -122,7 +122,10 @@ export function createStrokeTracker<E = unknown>(opts: TrackerOptions = {}): Str
   }
 
   const allowOf = (t: StrokeTarget<E> | null) => {
-    const n = t?.neighbours() ?? { prev: false, next: false };
+    // Between two instances of a remounting page there is nobody to ask: the step is queued, and
+    // the page that registers next is asked whether it can take it.
+    if (!t) return { neg: busy, pos: busy };
+    const n = t.neighbours();
     return { neg: n.prev, pos: n.next };
   };
 
@@ -144,28 +147,39 @@ export function createStrokeTracker<E = unknown>(opts: TrackerOptions = {}): Str
   async function run(dir: -1 | 1): Promise<void> {
     busy = true;
     dragging = false;
+    // The page this step is for, fixed now: a stroke that begins meanwhile cannot change it.
+    const stepper = live();
+    const id = stepper?.id;
+    const current = () =>
+      stepper && targets.includes(stepper)
+        ? stepper
+        : id === undefined
+          ? null
+          : ([...targets].reverse().find((t) => t.id === id) ?? null);
     try {
-      await live()?.step(dir);
+      await stepper?.step(dir);
       // The old page may be gone before the one that replaces it has registered: wait for it.
-      await (await whenRegistered())?.whenIdle?.();
+      await (await whenRegistered(current, id))?.whenIdle?.();
     } finally {
       busy = false;
     }
     const q = queued;
     queued = 0;
     if (q === 0) return;
-    const t = live();
+    const t = current();
     const n = t?.neighbours();
     if (t && n && (q === 1 ? n.next : n.prev)) void run(q);
   }
 
   /**
-   * The chosen target, or, when it has left and a page of the same `id` is on its way (a remount),
-   * that page once it registers; null if none does within `REMOUNT_MS` (one deadline timer, no polling).
+   * The page of `id` (or the stepping page itself) once it is registered: now, or after a remount
+   * when the new page registers; null if none does within `REMOUNT_MS` (one deadline timer, no polling).
    */
-  function whenRegistered(): Promise<StrokeTarget<E> | null> {
-    const first = live();
-    const id = chosen?.id;
+  function whenRegistered(
+    current: () => StrokeTarget<E> | null,
+    id: string | undefined,
+  ): Promise<StrokeTarget<E> | null> {
+    const first = current();
     if (first || id === undefined) return Promise.resolve(first);
     return new Promise((resolve) => {
       const timer = setTimer(() => {
@@ -205,7 +219,7 @@ export function createStrokeTracker<E = unknown>(opts: TrackerOptions = {}): Str
         ({ kind: 'wheel', t: e.t, delta: along, allow: allowOf(t) }) as const;
       let r = strokeReduce(stroke, input(probe));
       // A new stroke may belong to another surface: its neighbours decide whether it can step.
-      if (r.fresh && candidate !== probe) r = strokeReduce(stroke, input(candidate));
+      if (r.fresh && !busy && candidate !== probe) r = strokeReduce(stroke, input(candidate));
       stroke = r.state;
 
       if (r.fresh) {
@@ -213,23 +227,28 @@ export function createStrokeTracker<E = unknown>(opts: TrackerOptions = {}): Str
         if (dragging && !busy) live()?.spring();
         dragging = false;
         stopQuiet();
-        chosen = candidate;
         axis = null;
         ax = 0;
         ay = 0;
-        // A stroke that begins while a page settles is judged when it commits.
-        status = !candidate ? 'ignored' : busy || !candidate.blocked(e.raw) ? 'open' : 'ignored';
+        if (busy) {
+          // A stroke that begins while a page settles belongs to that page, even when it has just
+          // left and its replacement has not registered; it is judged when it commits.
+          status = chosen ? 'open' : 'ignored';
+        } else {
+          chosen = candidate;
+          status = !candidate || candidate.blocked(e.raw) ? 'ignored' : 'open';
+        }
       }
       const t = live();
-      if (!t || status === 'ignored') return false;
+      if (status === 'ignored' || (!t && !busy)) return false;
 
       // What arrives while the page is moving, and the tail of a stroke that already stepped.
       if (busy) {
         if (e.shiftKey || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return false;
-        if (r.commit !== 0 && queued === 0 && !t.blocked(e.raw)) queued = r.commit;
+        if (r.commit !== 0 && queued === 0 && !t?.blocked(e.raw)) queued = r.commit;
         return true;
       }
-      if (e.shiftKey) return false;
+      if (e.shiftKey || !t) return false;
 
       if (axis === null) {
         ax += Math.abs(e.deltaX);
