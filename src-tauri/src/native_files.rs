@@ -219,7 +219,10 @@ pub(crate) const PASTE_PLAIN_ID: &str = "paste-plain";
 pub(crate) const PASTE_PLAIN_EVENT: &str = "native:paste-plain";
 
 /// The app menu: Tauri's default one, with "Paste and Match Style" (⇧⌘V) added under Paste. Tauri
-/// cannot build macOS's own item for it, and without one `WebKit` never sees ⌘⇧V.
+/// 2.13 has `PredefinedMenuItem::paste_and_match_style`, but it sends `pasteAsPlainText:` straight
+/// to the focused field and no event, so ⌘⇧V could never attach files copied in Finder. This custom
+/// item sends the screen an event, which pastes files when the clipboard holds them and plain text
+/// otherwise.
 #[cfg(target_os = "macos")]
 pub(crate) fn build_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<tauri::menu::Menu<R>> {
     use tauri::menu::{MenuItem, MenuItemKind};
