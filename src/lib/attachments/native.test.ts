@@ -211,18 +211,70 @@ describe('⌘⇧V', () => {
     expect(plain).not.toHaveBeenCalled();
   });
 
-  it('types the clipboard text in when the native paste adds nothing (RTF-only)', async () => {
-    commands.nativeClipboardFiles.mockReturnValue(ok([]));
-    vi.spyOn(native, 'readClipboardFiles').mockResolvedValue([]);
+  /**
+   * A document whose native paste does `effect` the moment it is sent: a cancelled, empty `paste`
+   * event (what the shell's paste sends the webview), and a change to the field when it landed.
+   */
+  function pasteDoc(effect: { landed?: boolean; plain?: string }) {
     const exec = vi.fn(() => true);
-    vi.stubGlobal('document', { activeElement: { value: '' }, execCommand: exec });
-    const c = composer({} as never);
-    await pastePlain(
-      async () => {},
-      c,
-      async () => 'plain',
+    const listeners: Record<string, Array<(e: unknown) => void>> = {};
+    let onMutation: () => void = () => {};
+    let pending = 0;
+    vi.stubGlobal(
+      'MutationObserver',
+      class {
+        constructor(cb: () => void) {
+          onMutation = cb;
+        }
+        observe() {}
+        disconnect() {}
+        takeRecords() {
+          return new Array(pending);
+        }
+      },
     );
+    vi.stubGlobal('document', {
+      activeElement: { value: 'word' },
+      execCommand: exec,
+      addEventListener: (name: string, fn: (e: unknown) => void) => {
+        listeners[name] = [...(listeners[name] ?? []), fn];
+      },
+      removeEventListener: () => {},
+    });
+    const send = async () => {
+      const data = { getData: () => effect.plain ?? '' };
+      for (const fn of listeners.paste ?? []) fn({ defaultPrevented: true, clipboardData: data });
+      if (effect.landed) {
+        pending = 1;
+        onMutation();
+      }
+    };
+    return { exec, send };
+  }
+
+  it('types the clipboard text in when the native paste changes nothing (RTF-only)', async () => {
+    vi.spyOn(native, 'readClipboardFiles').mockResolvedValue([]);
+    const { exec, send } = pasteDoc({});
+    await pastePlain(send, composer({} as never), async () => 'plain');
+    expect(exec).toHaveBeenCalledOnce();
     expect(exec).toHaveBeenCalledWith('insertText', false, 'plain');
+    vi.unstubAllGlobals();
+  });
+
+  it('does not insert twice when a selection identical to the clipboard is pasted', async () => {
+    vi.spyOn(native, 'readClipboardFiles').mockResolvedValue([]);
+    // The paste landed (the field mutated) though its text is the same as before.
+    const { exec, send } = pasteDoc({ landed: true });
+    await pastePlain(send, composer({} as never), async () => 'word');
+    expect(exec).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it('does not insert when the paste event carried plain text', async () => {
+    vi.spyOn(native, 'readClipboardFiles').mockResolvedValue([]);
+    const { exec, send } = pasteDoc({ plain: 'word' });
+    await pastePlain(send, composer({} as never), async () => 'word');
+    expect(exec).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
   });
 });

@@ -190,6 +190,35 @@ function insertText(text: string): void {
 }
 
 /**
+ * Watches the field for a paste that lands. The shell's native paste reaches a web field with a
+ * `paste` event that is cancelled and carries no data, whatever the clipboard holds, so that event
+ * says nothing; what does is the field changing (a DOM mutation, or an `input` event in a plain
+ * input), or a `paste` event that carries plain text. Nothing seen: the paste gave the field nothing.
+ */
+function watchPaste(field: Element | null): { reached: () => boolean; stop: () => void } {
+  let seen = false;
+  const onPaste = (event: Event) => {
+    if ((event as ClipboardEvent).clipboardData?.getData('text/plain')) seen = true;
+  };
+  const onInput = () => {
+    seen = true;
+  };
+  const events = ['beforeinput', 'input'];
+  document.addEventListener('paste', onPaste, true);
+  for (const name of events) document.addEventListener(name, onInput, true);
+  const observer = field ? new MutationObserver(onInput) : null;
+  observer?.observe(field as Node, { subtree: true, childList: true, characterData: true });
+  return {
+    reached: () => seen || (observer?.takeRecords().length ?? 0) > 0,
+    stop: () => {
+      document.removeEventListener('paste', onPaste, true);
+      for (const name of events) document.removeEventListener(name, onInput, true);
+      observer?.disconnect();
+    },
+  };
+}
+
+/**
  * ⌘⇧V (Paste and Match Style): files the clipboard holds go to the composer the cursor is in; with
  * none, the field gets the plain text (the shell's Paste and Match Style), or `clipboardText` typed
  * in when that paste added nothing.
@@ -217,15 +246,23 @@ export async function pastePlain(
   const field = document.activeElement as (HTMLElement & { value?: string }) | null;
   const textOf = () => field?.value ?? field?.textContent ?? '';
   const before = textOf();
-  await plainText();
-  // The native paste gives the screen no text: what it added to the field says if it was a copy.
-  await new Promise((resolve) => setTimeout(resolve, 60));
-  if (textOf() === before) {
-    // The webview's paste gave the field nothing (a clipboard of only RTF): type the text in.
+  // Whether a paste reached the field decides the fallback, not the field's text: a selection
+  // identical to the clipboard leaves the text unchanged after a paste that worked.
+  const watch = watchPaste(field);
+  try {
+    await plainText();
+    await new Promise((resolve) => setTimeout(resolve, 60));
+  } finally {
+    watch.stop();
+  }
+  const reached = watch.reached();
+  if (!reached) {
+    // The webview's paste carried no plain text (a clipboard of only RTF): type the text in.
     const text = await clipboardText().catch(() => '');
     if (text) insertText(text);
     return;
   }
+  if (textOf() === before) return;
   const files = filesForPastedText(insertedText(before, textOf()));
   if (files.length > 0) composer.pending().addCopied(files);
 }

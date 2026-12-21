@@ -12,7 +12,7 @@
 </script>
 
 {#if pending.items.length > 0}
-  <ul aria-label="Files to send" class="flex max-h-25 snap-y snap-mandatory scroll-py-0.5 flex-wrap gap-2 overflow-y-auto overscroll-contain p-0.5 {cls}">
+  <ul aria-label="Files to send" class="flex max-h-26 snap-y snap-mandatory scroll-py-0.5 flex-wrap gap-2 overflow-y-auto overscroll-contain p-0.5 {cls}">
     {#each pending.items as item (item.key)}
       <li class="min-w-0 max-w-full snap-start">
         <AttachmentChip
