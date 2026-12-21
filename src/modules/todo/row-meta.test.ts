@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addRowLabel, childrenAction, metaOrder } from './row-meta';
+import { addRowLabel, childrenAction, foldInGutter, listAtRight, metaOrder } from './row-meta';
 
 describe('metaOrder', () => {
   it('keeps the phone order: date, time, Repeat, closed, sub-tasks, checklist, comments', () => {
@@ -63,5 +63,37 @@ describe('childrenAction', () => {
         { dateView: true, phone: false, inline: false },
       ),
     ).toBeNull();
+  });
+});
+
+describe('foldInGutter', () => {
+  it('puts the stored fold in the left gutter on desktop only', () => {
+    expect(foldInGutter('fold', false)).toBe(true);
+    expect(foldInGutter('fold', true)).toBe(false);
+  });
+
+  it('leaves the inline and open counts in the meta line', () => {
+    expect(foldInGutter('inline', false)).toBe(false);
+    expect(foldInGutter('open', false)).toBe(false);
+    expect(foldInGutter(null, false)).toBe(false);
+  });
+});
+
+describe('listAtRight', () => {
+  const home = { name: 'Home' };
+
+  it('shows the Task’s own List on desktop', () => {
+    expect(listAtRight(home, false, false)).toBe(home);
+    expect(listAtRight(home, true, false)).toBe(home);
+  });
+
+  it('shows Inbox for a List-less Task where the view lists Lists', () => {
+    expect(listAtRight(null, true, false)).toBe('inbox');
+    expect(listAtRight(null, false, false)).toBeNull();
+  });
+
+  it('is never used on the phone', () => {
+    expect(listAtRight(home, true, true)).toBeNull();
+    expect(listAtRight(null, true, true)).toBeNull();
   });
 });

@@ -25,6 +25,19 @@
   let open = $state(false);
   const phone = $derived(viewport.isPhone);
   let opener = $state<HTMLButtonElement | null>(null);
+  let box = $state<HTMLElement | null>(null);
+
+  // On desktop the composer is taller than the row it replaces (chips, buttons): keep all of it on
+  // screen, now and as it grows (a Notes field, a chip row wrapping).
+  $effect(() => {
+    if (!open || !box || phone) return;
+    const el = box;
+    const reveal = () => el.scrollIntoView({ block: 'nearest' });
+    reveal();
+    const ro = new ResizeObserver(reveal);
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
 
   function close(returnFocus: boolean) {
     open = false;
@@ -33,14 +46,16 @@
 </script>
 
 {#if open}
-  <CaptureBox
-    class="-mx-0.5 my-1.5 phone:mx-0"
-    composer={!phone}
-    placeholder={phone ? 'New task' : 'Task name'}
-    {listId}
-    {date}
-    onclose={(reason) => close(reason === 'escape')}
-  />
+  <div bind:this={box} class="scroll-mb-3">
+    <CaptureBox
+      class="-mx-0.5 my-1.5 phone:mx-0"
+      composer={!phone}
+      placeholder={phone ? 'New task' : 'Task name'}
+      {listId}
+      {date}
+      onclose={(reason) => close(reason === 'escape')}
+    />
+  </div>
 {:else}
   <button
     bind:this={opener}

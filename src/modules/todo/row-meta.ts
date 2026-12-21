@@ -57,3 +57,23 @@ export function childrenAction(
   if (!ctx.dateView || ctx.phone) return 'fold';
   return task.parent_title !== null || ctx.inline ? 'open' : 'inline';
 }
+
+/**
+ * Where a row's fold chevron sits: in the left gutter before the tick on desktop (the reference's
+ * "⌄ ○ title"), in the meta line as "⌄ ⤷ n/m" on the phone and wherever the count does something else.
+ */
+export const foldInGutter = (action: ChildrenAction | null, phone: boolean): boolean =>
+  !phone && action === 'fold';
+
+/**
+ * The List a desktop row shows at the right of its meta line: the Task's own, or "Inbox" where the
+ * view lists every Task with its List (`listed`: Today, Upcoming). The phone keeps its own place for it.
+ */
+export function listAtRight<L>(
+  list: L | null,
+  listed: boolean,
+  phone: boolean,
+): L | 'inbox' | null {
+  if (phone) return null;
+  return list ?? (listed ? 'inbox' : null);
+}

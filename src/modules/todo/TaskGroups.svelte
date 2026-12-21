@@ -20,6 +20,7 @@
   import { tickTask, untickTask } from './task-actions';
   import { visibleRows } from './tree';
   import TaskRow from './TaskRow.svelte';
+  import { viewport } from '../../lib/viewport.svelte';
   import { VIEW_ICONS } from './view-icons';
   import { listView, smartView } from './views';
 
@@ -115,11 +116,11 @@
         class={dimEmpty && group.tasks.length === 0 ? 'opacity-45' : ''}
       />
     {:else if heading.kind === 'list'}
-      <GroupLabel>
+      <GroupLabel underlined={!viewport.isPhone}>
         <button
           type="button"
           onclick={() => todoNav.go(heading.list ? listView(heading.list.id) : smartView('inbox'))}
-          class="flex cursor-pointer items-center gap-1.5 rounded-sm tracking-[inherit] uppercase transition-colors duration-(--dur) ease-out hover:text-ink"
+          class="flex cursor-pointer items-center gap-1.5 rounded-sm tracking-[inherit] phone:uppercase transition-colors duration-(--dur) ease-out hover:text-ink"
         >
           {#if heading.list}
             <ListGlyph emoji={heading.list.emoji} />
@@ -128,7 +129,7 @@
             <InboxIcon class="size-3" />
             Inbox
           {/if}
-          <span class="font-medium tabular-nums">{group.tasks.length}</span>
+          <span class="font-medium tabular-nums phone:inline desktop:hidden">{group.tasks.length}</span>
         </button>
       </GroupLabel>
     {/if}
@@ -142,6 +143,7 @@
         hideDate={hideDate(group)}
         {dateView}
         list={showList && group.key.kind !== 'list' ? listOf(task.list_id) : null}
+        listed={dateView && showList && group.key.kind !== 'list'}
       />
     {/each}
     <div data-group-end>

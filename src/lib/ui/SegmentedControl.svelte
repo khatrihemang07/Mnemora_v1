@@ -22,6 +22,8 @@
     value: T;
     label: string;
     icon?: Component<{ class?: string }>;
+    /** Extra classes on the icon (e.g. to hide it where the bar is tight). */
+    iconClass?: string;
     count?: number;
     alert?: boolean;
     attrs?: Record<string, string | undefined>;
@@ -111,7 +113,7 @@
           {o.lit ? 'bg-hover shadow-[inset_0_0_0_1.5px_var(--lit-hue)]!' : ''}
           {wrap ? 'h-auto min-h-[max(1.75rem,calc(var(--row)-8px))] py-1 text-center text-balance' : 'h-[max(1.75rem,calc(var(--row)-8px))] whitespace-nowrap'}"
       >
-        {#if o.icon}<o.icon class="size-3.5" />{/if}
+        {#if o.icon}<o.icon class="size-3.5 {o.iconClass ?? ''}" />{/if}
         <span class={wrap ? 'min-w-0' : 'truncate'}>{o.label}</span>
         {#if o.count}
           <span class="text-xs tabular-nums {o.alert ? 'font-semibold text-danger' : 'font-normal text-faint'}">{o.count}</span>

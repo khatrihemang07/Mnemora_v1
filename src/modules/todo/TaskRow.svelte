@@ -61,7 +61,8 @@
   import ListGlyph from './ListGlyph.svelte';
   import ListPicker from './ListPicker.svelte';
   import { drag } from './drag.svelte';
-  import { childrenAction, metaOrder } from './row-meta';
+  import { childrenAction, foldInGutter, listAtRight, metaOrder } from './row-meta';
+  import { VIEW_ICONS } from './view-icons';
   import InlineSubtasks from './InlineSubtasks.svelte';
   import { viewport } from '../../lib/viewport.svelte';
   import { showsParentLine } from './tree';
@@ -97,6 +98,8 @@
     /** This row is shown inline under its parent in a date view. */
     inline?: boolean;
     list?: TodoList | null;
+    /** Desktop Today and Upcoming: a Task with no List shows "Inbox" where the others show theirs. */
+    listed?: boolean;
     /** The mouse can pick the row up (an open Task in a view that can be arranged). */
     draggable?: boolean;
     /** Search results: the matched words of the title, folded. */
@@ -112,6 +115,7 @@
     dateView = false,
     inline = false,
     list = null,
+    listed = false,
     draggable = false,
     lit,
     snippet,
@@ -152,6 +156,11 @@
     childrenAction(task, { dateView, phone: viewport.isPhone, inline }),
   );
   const parentOfRows = $derived(countAction !== null);
+  /** Desktop Inbox and Lists: the fold chevron sits in the left gutter before the tick, not in the meta line. */
+  const gutterFold = $derived(foldInGutter(countAction, viewport.isPhone));
+  /** Desktop: the List (or Inbox) at the right of the meta line. */
+  const listRight = $derived(listAtRight(list, listed, viewport.isPhone));
+  const InboxIcon = VIEW_ICONS.inbox;
   /** Date views: all this parent's Sub-tasks shown under it. Not the stored fold. */
   let expanded = $state(false);
   /** A Sub-task shown without its parent above it: Today, Upcoming, another group. */
@@ -302,7 +311,7 @@
     onsaved={() => quickEditing.stop()}
   />
 {:else}
-<ListRow padded={false} active={ringed}>
+<ListRow padded={false} active={ringed} flat={!viewport.isPhone}>
 <div
   bind:this={row}
   role="presentation"
@@ -329,7 +338,7 @@
   onpointermove={(e) => touchLike(e) && touch.move(e)}
   onpointerup={(e) => touchLike(e) && touch.up(e)}
   onpointercancel={() => touch.cancel()}
-  class="group grid grid-cols-[26px_1fr_auto] items-start gap-x-2 rounded-md px-2.5 py-2 desktop:py-1.5 transition-[background-color] duration-(--dur) ease-out
+  class="group grid grid-cols-[26px_1fr_auto] items-start gap-x-2 rounded-md px-2.5 py-2 desktop:relative desktop:grid-cols-[26px_1fr] desktop:rounded-sm desktop:px-0 desktop:py-1.5 transition-[background-color] duration-(--dur) ease-out
     phone:grid-cols-[30px_1fr_auto] phone:py-2.5 phone:touch-pan-y phone:select-none phone:[-webkit-touch-callout:none]
     {touch.lifted ? 'bg-hover shadow-card' : ''} {drag.isDragged(task.id) ? 'opacity-40' : ''}"
   style:margin-left={task.depth > 0 ? `calc(var(--indent-step) * ${task.depth})` : undefined}
@@ -339,10 +348,22 @@
     <!-- The grip is only a sign: a press on it reaches the row, whose drag does the work. -->
     <span
       aria-hidden="true"
-      class="absolute top-2 -left-5 grid h-5 w-4 cursor-grab place-items-center text-faint opacity-0 transition-opacity duration-(--dur) ease-out group-hover:opacity-100 phone:hidden"
+      class="absolute top-2 -left-5 desktop:top-1.5 desktop:-left-9 grid h-5 w-4 cursor-grab place-items-center text-faint opacity-0 transition-opacity duration-(--dur) ease-out group-hover:opacity-100 phone:hidden"
     >
       <GripVertical class="size-4" />
     </span>
+  {/if}
+  {#if gutterFold}
+    <button
+      type="button"
+      aria-expanded={!task.collapsed}
+      aria-label="{task.collapsed ? 'Show' : 'Hide'} sub-tasks of {plainTitle(task.title)}, {task.child_done} of {task.child_total} done"
+      title={task.collapsed ? 'Show sub-tasks' : 'Hide sub-tasks'}
+      onclick={() => void toggleCollapsed(task)}
+      class="absolute top-1.5 -left-5 grid size-5 cursor-pointer place-items-center rounded-sm text-faint transition-colors duration-(--dur) ease-out hover:text-ink"
+    >
+      {#if task.collapsed}<ChevronRight class="size-4" />{:else}<ChevronDown class="size-4" />{/if}
+    </button>
   {/if}
   <TaskCheckbox
     checked={!isOpen}
@@ -384,7 +405,7 @@
     {:else if preview}
       <div class="mt-px truncate text-[0.78rem] leading-[1.4] text-faint">{preview}</div>
     {/if}
-    {#if showDate || showTime || closed || repeat || occurrence || steps || parentOfRows || task.comment_count > 0}
+    {#if showDate || showTime || closed || repeat || occurrence || steps || parentOfRows || task.comment_count > 0 || listRight}
       <div class="mt-px flex flex-wrap items-center gap-x-2.5 text-xs text-faint">
         {#each order as part (part)}
           {#if part === 'date' && showDate && task.due_date}
@@ -410,7 +431,9 @@
           {#if part === 'occurrence' && occurrence}
             <span class="inline-flex items-center gap-1"><Repeat class="size-3" />occurrence</span>
           {/if}
-          {#if part === 'children' && countAction === 'fold'}
+          {#if part === 'children' && gutterFold}
+            <span class="inline-flex items-center gap-1 tabular-nums"><CornerDownRight class="size-3" />{task.child_done}/{task.child_total}</span>
+          {:else if part === 'children' && countAction === 'fold'}
             <button
               type="button"
               aria-expanded={!task.collapsed}
@@ -455,11 +478,21 @@
             </span>
           {/if}
         {/each}
+        {#if listRight}
+          <span class="ml-auto inline-flex max-w-36 items-center gap-1 truncate text-xs text-faint" title="List">
+            {#if listRight === 'inbox'}
+              <span class="truncate">Inbox</span><InboxIcon class="size-3.5 shrink-0" />
+            {:else}
+              <span class="truncate">{listRight.name}</span>
+              <ListGlyph emoji={listRight.emoji} class="[&_span]:text-xs [&_svg]:size-3.5" />
+            {/if}
+          </span>
+        {/if}
       </div>
     {/if}
   </div>
-  <div class="flex items-start gap-0.5">
-    {#if list}
+  <div class="flex items-start gap-0.5 desktop:absolute desktop:top-0.5 desktop:right-0 desktop:rounded-md desktop:group-hover:bg-bg desktop:group-focus-within:bg-bg">
+    {#if list && viewport.isPhone}
       <span class="mt-px mr-1.5 flex max-w-36 items-center gap-1 truncate pt-px text-xs text-faint phone:max-w-24">
         <ListGlyph emoji={list.emoji} class="[&_span]:text-xs [&_svg]:size-3.5" />
         <span class="truncate">{list.name}</span>

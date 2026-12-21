@@ -27,6 +27,7 @@
         value: v.id,
         label: v.label,
         icon: VIEW_ICONS[v.id],
+        iconClass: 'max-[999.98px]:hidden',
         count: shown.count,
         alert: shown.alert,
         attrs: takesDrop(v.id) ? { 'data-drop-nav': v.id } : undefined,
@@ -37,7 +38,7 @@
 </script>
 
 <div class="flex items-center gap-2 pb-3">
-  <!-- The segments never give way: a long List name shortens inside its own button. -->
+  <!-- The segments never give way (a long List name shortens inside its own button); on a narrow desktop they drop their icons so "Lists" fits. -->
   <div class="shrink-0">
   <SegmentedControl
     value={activeDesktopSegment(todoNav.view)}
