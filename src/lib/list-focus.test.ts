@@ -84,4 +84,11 @@ describe('strandedInChrome', () => {
     expect(strandedInChrome({ isConnected: true }, body, main)).toBe(true);
     expect(strandedInChrome({ isConnected: false }, body, main)).toBe(true);
   });
+  it('is false inside an overlay, which sits outside main (⌥Q opens the floating Quick add)', () => {
+    const overlay = '[role="dialog"]';
+    const inDialog = { isConnected: true, closest: (s: string) => (s === overlay ? {} : null) };
+    const sidebar = { isConnected: true, closest: () => null };
+    expect(strandedInChrome(inDialog, body, main, overlay)).toBe(false);
+    expect(strandedInChrome(sidebar, body, main, overlay)).toBe(true);
+  });
 });

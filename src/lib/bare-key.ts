@@ -54,10 +54,11 @@ export function bareKeyFires(e: BareKeyEvent, key: string, scene: BareKeyScene):
  * popover. A listbox that is part of the page, not a popup over it (the Journal's search results),
  * opts out with a `data-inline-list` attribute, so bare keys keep working beside it.
  */
+export const OVERLAY_SELECTOR =
+  '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]:not([data-inline-list]), [data-popover-content][data-state="open"]';
+
 export const overlayOpenIn = (doc: Pick<Document, 'querySelector'>): boolean =>
-  doc.querySelector(
-    '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]:not([data-inline-list]), [data-popover-content][data-state="open"]',
-  ) !== null;
+  doc.querySelector(OVERLAY_SELECTOR) !== null;
 
 /** A chord ends when its second key is slower than this (Todo's G chord uses the same). */
 export const CHORD_MS = 1500;
