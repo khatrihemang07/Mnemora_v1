@@ -78,6 +78,12 @@
   const dragGesture = createDragGesture();
   const touchLike = (e: PointerEvent) => e.pointerType === 'touch' || e.pointerType === 'pen';
 
+  /** A press ended or was cancelled: the long-press timer and the drag gesture both stop. */
+  function endPress() {
+    press.cancel();
+    dragGesture.end();
+  }
+
   /** The handlers every file shares: right-click, long-press, and a click that a long-press does not count. */
   function gestures(file: Attachment) {
     return {
@@ -104,14 +110,8 @@
         if (touchLike(e)) press.move(e.clientX, e.clientY);
         else if (dragGesture.move(e)) void dragOutOne(file);
       },
-      onpointerup: () => {
-        press.cancel();
-        dragGesture.end();
-      },
-      onpointercancel: () => {
-        press.cancel();
-        dragGesture.end();
-      },
+      onpointerup: endPress,
+      onpointercancel: endPress,
     };
   }
 

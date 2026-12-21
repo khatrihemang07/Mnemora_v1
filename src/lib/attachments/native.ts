@@ -7,7 +7,7 @@ import { startDrag } from '@crabnebula/tauri-plugin-drag';
 import { commands, type PickedFile } from '../ipc/bindings';
 import { unwrap } from '../ipc/unwrap';
 import type { Adapter, FileSource } from './adapter';
-import { FILE_ICON } from './drag-out';
+import { FILE_ICON } from './file-icon';
 import { isImage } from './format';
 
 const pathSource = (f: PickedFile): FileSource => ({

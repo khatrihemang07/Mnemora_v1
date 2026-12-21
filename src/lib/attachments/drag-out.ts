@@ -55,7 +55,3 @@ export function createDragGesture(
     },
   };
 }
-
-/** Shown under the pointer for a file with no thumbnail: a small page. */
-export const FILE_ICON =
-  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAfElEQVR42u3ZOwqAMABEQY9t6fFSehALb6BYCCL+mqgL8yD9TpVAmkaSImrbbnrzRANK6esBhmGsepbxsYB1fCRgOz4OsB8fBTgaHwM4Gx8BuBr/e8Dd+F8DnoyPvsiqPyUAAAAAAAAAAAAAAAAAAAAAvgH4ofkKIElVmgEHv6EEmWlTZAAAAABJRU5ErkJggg==';

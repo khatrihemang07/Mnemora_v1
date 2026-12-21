@@ -13,11 +13,11 @@ object ClipboardUris {
 
     /** Every `content://` URI of an item: its own, a bare one typed as text, and those in its HTML. No repeats. */
     fun collect(uri: String?, text: String?, html: String?): List<String> {
-        val bare = text?.trim()?.takeIf { it.startsWith("content://") && none(it) }
+        val bare = text?.trim()?.takeIf { it.startsWith("content://") && hasNoWhitespace(it) }
         return listOfNotNull(uri?.takeIf { it.startsWith("content://") }, bare)
             .plus(imageSources(html))
             .distinct()
     }
 
-    private fun none(s: String) = s.any { it.isWhitespace() }.not()
+    private fun hasNoWhitespace(s: String) = s.none { it.isWhitespace() }
 }
