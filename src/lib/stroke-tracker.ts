@@ -11,9 +11,8 @@ import { initialStroke, type PhaseMessage, type StrokeState, strokeReduce } from
 
 /** The wheel going quiet for this long ends a stroke that has not travelled far enough: it springs back. */
 export const QUIET_MS = 120;
-/** A step waits at most this long for the page that remounts for it to register, polling this often. */
+/** A step waits at most this long for the page that remounts for it to register. */
 export const REMOUNT_MS = 1500;
-const REMOUNT_POLL_MS = 16;
 /** A wheel in lines (a notched mouse) counts this many px per line. */
 const LINE_PX = 16;
 /** The stroke's first px decide its axis: below this much travel it is undecided. */
@@ -90,6 +89,12 @@ export function createStrokeTracker<E = unknown>(opts: TrackerOptions = {}): Str
   let dragging = false;
   let queued: -1 | 0 | 1 = 0;
   let timer: unknown = null;
+  /** A step is waiting for the page of this `id` to register after a remount. */
+  let waiter: {
+    id: string;
+    resolve: (t: StrokeTarget<E> | null) => void;
+    timer: unknown;
+  } | null = null;
 
   /** The chosen target, or the instance that replaced it after a remount. */
   function live(): StrokeTarget<E> | null {
@@ -156,22 +161,30 @@ export function createStrokeTracker<E = unknown>(opts: TrackerOptions = {}): Str
 
   /**
    * The chosen target, or, when it has left and a page of the same `id` is on its way (a remount),
-   * that page once it has registered; null if none does within `REMOUNT_MS`.
+   * that page once it registers; null if none does within `REMOUNT_MS` (one deadline timer, no polling).
    */
-  async function whenRegistered(): Promise<StrokeTarget<E> | null> {
+  function whenRegistered(): Promise<StrokeTarget<E> | null> {
     const first = live();
-    if (first || chosen?.id === undefined) return first;
-    for (let waited = 0; waited < REMOUNT_MS; waited += REMOUNT_POLL_MS) {
-      await new Promise<void>((done) => setTimer(done, REMOUNT_POLL_MS));
-      const t = live();
-      if (t) return t;
-    }
-    return null;
+    const id = chosen?.id;
+    if (first || id === undefined) return Promise.resolve(first);
+    return new Promise((resolve) => {
+      const timer = setTimer(() => {
+        waiter = null;
+        resolve(null);
+      }, REMOUNT_MS);
+      waiter = { id, resolve, timer };
+    });
   }
 
   return {
     register(target) {
       targets.push(target);
+      if (waiter && target.id === waiter.id) {
+        const w = waiter;
+        waiter = null;
+        clearTimer(w.timer);
+        w.resolve(target);
+      }
       return () => {
         const i = targets.indexOf(target);
         if (i >= 0) targets.splice(i, 1);
