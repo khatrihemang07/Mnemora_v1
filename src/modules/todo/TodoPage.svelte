@@ -56,12 +56,13 @@
     deleteTaskWithUndo,
     setTaskPriority,
     tickTask,
+    toggleCollapsed,
     untickTask,
     wontDoTask,
   } from './task-actions';
   import { taskFocus } from './task-focus.svelte';
   import { inSheetScope, isTyping, overlayOpen, taskRows } from './task-keys.svelte';
-  import { IDLE_KEYS, type KeyAction, type KeyScene, reduceKey } from './task-keymap';
+  import { IDLE_KEYS, type KeyAction, type KeyScene, reduceKey, treeStep } from './task-keymap';
   import TaskSheet from './TaskSheet.svelte';
   import { taskSheet } from './task-sheet.svelte';
   import TodayPage from './TodayPage.svelte';
@@ -258,18 +259,27 @@
         target: reach,
         taskOpen: task?.state === 'open',
         onControl: el?.closest('button, a, [role="checkbox"], summary') != null,
+        subtask: task !== null && task.parent_id !== null && task.depth > 0,
       },
     };
   }
 
   function onkeydown(e: KeyboardEvent) {
-    if (e.metaKey && e.key === '[' && !isTyping(e.target) && canStepBack() && todoNav.back()) {
-      e.preventDefault();
-      return;
-    }
     const { scene, task } = sceneFor(e);
     const result = reduceKey(keys, e, scene, Date.now());
     keys = result.state;
+    // ⌘[ outdents a Sub-task with the ring (above); on any other Task or none it is Back.
+    if (
+      !result.action &&
+      e.metaKey &&
+      e.key === '[' &&
+      !isTyping(e.target) &&
+      canStepBack() &&
+      todoNav.back()
+    ) {
+      e.preventDefault();
+      return;
+    }
     if (!result.action) return;
     e.preventDefault();
     perform(result.action, task);
@@ -331,10 +341,24 @@
       case 'reorder':
         drag.keyboardMove(task, action.dir);
         break;
+      case 'tree':
+        walkTree(task, action.dir);
+        break;
+      case 'indent':
+        void drag.keyboardIndent(task, action.dir).then((moved) => moved && taskFocus.focus(task.id));
+        break;
       case 'delete':
         void deleteTaskWithUndo(task).then((ok) => ok && settle());
         break;
     }
+  }
+
+  /** → ←: folds, unfolds and steps the ring through a Task's Sub-tasks, like a file tree. */
+  function walkTree(task: Task, dir: 'right' | 'left') {
+    const rows = taskFocus.ids().flatMap((id) => taskRows.get(id) ?? []);
+    const step = treeStep(rows, task.id, dir);
+    if (step?.type === 'ring') taskFocus.focus(step.id);
+    else if (step) void toggleCollapsed(task);
   }
 
   /** ← by ⌘[ or the mouse: only on the bare page, so the top sheet, menu or Dialog gets its own Back. */

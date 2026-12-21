@@ -9,6 +9,7 @@ import {
   moveRing,
   reduceKey,
   ringAfterRemoval,
+  treeStep,
 } from './task-keymap';
 
 const key = (k: string, mods: Partial<KeyEventLike> = {}): KeyEventLike => ({
@@ -26,6 +27,7 @@ const scene = (s: Partial<KeyScene> = {}): KeyScene => ({
   target: 'ring',
   taskOpen: true,
   onControl: false,
+  subtask: false,
   ...s,
 });
 const run = (e: KeyEventLike, s: KeyScene = scene(), state: KeyState = IDLE_KEYS, now = 0) =>
@@ -291,5 +293,77 @@ describe('the focus ring', () => {
     expect(ringAfterRemoval(ids, 'c')).toBe('b');
     expect(ringAfterRemoval(['a'], 'a')).toBeNull();
     expect(ringAfterRemoval(ids, 'zz')).toBeNull();
+  });
+});
+
+describe('Sub-task keys', () => {
+  const mod = { metaKey: true };
+  it('→ and ← walk the tree', () => {
+    expect(action(key('ArrowRight'))).toEqual({ type: 'tree', dir: 'right' });
+    expect(action(key('ArrowLeft'))).toEqual({ type: 'tree', dir: 'left' });
+  });
+  it('⌘] indents; Ctrl+] too', () => {
+    expect(action(key(']', mod))).toEqual({ type: 'indent', dir: 'in' });
+    expect(action(key(']', { ctrlKey: true }))).toEqual({ type: 'indent', dir: 'in' });
+  });
+  it('⌘[ outdents only a Sub-task; otherwise it is left to Back', () => {
+    expect(action(key('[', mod), scene({ subtask: true }))).toEqual({ type: 'indent', dir: 'out' });
+    expect(action(key('[', mod), scene({ subtask: false }))).toBeNull();
+  });
+  it('need the ring, an open Task, and no field, overlay or Task sheet', () => {
+    for (const s of [
+      scene({ target: 'none', subtask: true }),
+      scene({ taskOpen: false, subtask: true }),
+      scene({ typing: true, subtask: true }),
+      scene({ overlay: true, subtask: true }),
+      scene({ sheet: true, subtask: true }),
+    ]) {
+      expect(action(key(']', mod), s)).toBeNull();
+      expect(action(key('[', mod), s)).toBeNull();
+    }
+    expect(action(key('ArrowRight'), scene({ target: 'none' }))).toBeNull();
+    expect(action(key('ArrowRight'), scene({ typing: true }))).toBeNull();
+    expect(action(key('ArrowLeft'), scene({ overlay: true }))).toBeNull();
+    expect(action(key('ArrowLeft'), scene({ sheet: true }))).toBeNull();
+  });
+  it('other modifiers or a repeat do nothing', () => {
+    expect(action(key(']', { ...mod, shiftKey: true }))).toBeNull();
+    expect(action(key(']', { ...mod, altKey: true }))).toBeNull();
+    expect(action(key(']', { ...mod, repeat: true }))).toBeNull();
+    expect(action(key('ArrowRight', { shiftKey: true }))).toBeNull();
+    expect(action(key('ArrowRight', { altKey: true }))).toBeNull();
+    expect(action(key('ArrowRight', mod))).toBeNull();
+  });
+});
+
+describe('treeStep', () => {
+  const t = (id: string, depth: number, child_total = 0, collapsed = false) => ({
+    id,
+    depth,
+    child_total,
+    collapsed,
+  });
+  // A (B, C (D)), E (folded: F hidden), G
+  const rows = [t('A', 0, 2), t('B', 1), t('C', 1, 1), t('D', 2), t('E', 0, 1, true), t('G', 0)];
+  it('→ unfolds a folded parent, else steps to its first Sub-task', () => {
+    expect(treeStep(rows, 'E', 'right')).toEqual({ type: 'fold', id: 'E', collapsed: false });
+    expect(treeStep(rows, 'A', 'right')).toEqual({ type: 'ring', id: 'B' });
+  });
+  it('→ on a Task without Sub-tasks does nothing', () => {
+    expect(treeStep(rows, 'B', 'right')).toBeNull();
+    expect(treeStep(rows, 'G', 'right')).toBeNull();
+  });
+  it('← folds an open parent, else steps to the parent', () => {
+    expect(treeStep(rows, 'A', 'left')).toEqual({ type: 'fold', id: 'A', collapsed: true });
+    expect(treeStep(rows, 'C', 'left')).toEqual({ type: 'fold', id: 'C', collapsed: true });
+    expect(treeStep(rows, 'B', 'left')).toEqual({ type: 'ring', id: 'A' });
+    expect(treeStep(rows, 'D', 'left')).toEqual({ type: 'ring', id: 'C' });
+  });
+  it('← on a folded Sub-task parent goes to its parent; at top level nothing', () => {
+    const r = [t('A', 0, 1), t('C', 1, 1, true), t('X', 0)];
+    expect(treeStep(r, 'C', 'left')).toEqual({ type: 'ring', id: 'A' });
+    expect(treeStep(rows, 'E', 'left')).toBeNull();
+    expect(treeStep(rows, 'G', 'left')).toBeNull();
+    expect(treeStep(rows, 'zz', 'left')).toBeNull();
   });
 });

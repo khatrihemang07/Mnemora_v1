@@ -177,6 +177,18 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
         keys: [altLabel('↑'), altLabel('↓')],
         module: 'todo',
       },
+      { label: 'Todo: unfold, or step into, the Sub-tasks', keys: '→', module: 'todo' },
+      { label: 'Todo: fold the Sub-tasks, or step to the parent', keys: '←', module: 'todo' },
+      {
+        label: 'Todo: make it a Sub-task of the Task above',
+        keys: isMac ? '⌘]' : 'Ctrl+]',
+        module: 'todo',
+      },
+      {
+        label: 'Todo: move a Sub-task up a level',
+        keys: isMac ? '⌘[' : 'Ctrl+[',
+        module: 'todo',
+      },
       {
         label: 'Todo: move a List in the Lists menu (Manual sort)',
         keys: [altLabel('↑'), altLabel('↓')],

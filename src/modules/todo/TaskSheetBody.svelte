@@ -615,7 +615,7 @@
     const { action } = reduceKey(
       IDLE_KEYS,
       e,
-      { typing: false, overlay: false, sheet: true, target: 'ring', taskOpen: false, onControl: false },
+      { typing: false, overlay: false, sheet: true, target: 'ring', taskOpen: false, onControl: false, subtask: false },
       0,
     );
     if (action?.type === 'sheet-step') step(action.dir);

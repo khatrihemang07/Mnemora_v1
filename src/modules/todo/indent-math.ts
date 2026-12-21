@@ -111,3 +111,60 @@ export function stepAmongSiblings(
   const others = siblings.filter((s) => s !== id);
   return { before: others[to - 1] ?? null, after: others[to] ?? null };
 }
+
+/**
+ * ⌘]: where a Task goes to become the last Sub-task of the Task above it on its own level (its
+ * previous sibling). `rows` are all the visible rows of the group in tree order. None when it has
+ * no previous sibling to go under.
+ */
+export function indentPlace(rows: readonly TreeRow[], id: string): IndentPlace | null {
+  const at = rows.findIndex((r) => r.id === id);
+  const me = rows[at];
+  if (!me) return null;
+  let sibling = -1;
+  for (let k = at - 1; k >= 0; k--) {
+    const depth = rows[k]?.depth ?? 0;
+    if (depth < me.depth) return null;
+    if (depth === me.depth) {
+      sibling = k;
+      break;
+    }
+  }
+  const parent = rows[sibling];
+  if (!parent) return null;
+  let before: string | null = null;
+  for (let k = at - 1; k > sibling; k--) {
+    if (rows[k]?.depth === me.depth + 1) {
+      before = rows[k]?.id ?? null;
+      break;
+    }
+  }
+  return { depth: me.depth + 1, parent: parent.id, before, after: null };
+}
+
+/**
+ * ⌘[: where a Sub-task goes to move up one level, right after its old parent (among its new
+ * siblings). None at top level.
+ */
+export function outdentPlace(rows: readonly TreeRow[], id: string): IndentPlace | null {
+  const at = rows.findIndex((r) => r.id === id);
+  const me = rows[at];
+  if (!me || me.depth === 0) return null;
+  let parentAt = -1;
+  for (let k = at - 1; k >= 0; k--) {
+    if ((rows[k]?.depth ?? 0) < me.depth) {
+      parentAt = k;
+      break;
+    }
+  }
+  const parent = rows[parentAt];
+  if (!parent) return null;
+  // Without the Task's own subtree, find where the old parent's subtree ends.
+  let end = at + 1;
+  while (end < rows.length && (rows[end]?.depth ?? 0) > me.depth) end++;
+  const rest = [...rows.slice(0, at), ...rows.slice(end)];
+  const restParent = rest.findIndex((r) => r.id === parent.id);
+  let index = restParent + 1;
+  while (index < rest.length && (rest[index]?.depth ?? 0) > parent.depth) index++;
+  return placeAt(rest, index, parent.depth);
+}

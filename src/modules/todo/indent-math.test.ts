@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   depthRange,
+  indentPlace,
+  outdentPlace,
   placeAt,
   samePlace,
   stepAmongSiblings,
@@ -116,5 +118,41 @@ describe('stepAmongSiblings', () => {
     expect(stepAmongSiblings(rows, 'D', 1)).toBeNull();
     expect(stepAmongSiblings(rows, 'C', 1)).toBeNull();
     expect(stepAmongSiblings(rows, 'zz', 1)).toBeNull();
+  });
+});
+
+describe('indentPlace (⌘])', () => {
+  it('goes under the sibling above, after its Sub-tasks', () => {
+    // E under A: A's last child is D
+    expect(indentPlace(rows, 'E')).toEqual({ depth: 1, parent: 'A', before: 'D', after: null });
+  });
+  it('under a sibling with no Sub-tasks it is the first and only', () => {
+    expect(indentPlace(rows, 'F')).toEqual({ depth: 1, parent: 'E', before: null, after: null });
+  });
+  it('a Sub-task goes under the Sub-task above it', () => {
+    expect(indentPlace(rows, 'D')).toEqual({ depth: 2, parent: 'B', before: 'C', after: null });
+  });
+  it('is none for the first of its siblings and for unknown rows', () => {
+    expect(indentPlace(rows, 'A')).toBeNull();
+    expect(indentPlace(rows, 'B')).toBeNull();
+    expect(indentPlace(rows, 'C')).toBeNull();
+    expect(indentPlace(rows, 'zz')).toBeNull();
+  });
+});
+
+describe('outdentPlace (⌘[)', () => {
+  it('goes up one level, right after its old parent', () => {
+    // D out of A: top level, between A and E
+    expect(outdentPlace(rows, 'D')).toEqual({ depth: 0, parent: null, before: 'A', after: 'E' });
+    // G out of F: last, after F
+    expect(outdentPlace(rows, 'G')).toEqual({ depth: 0, parent: null, before: 'F', after: null });
+  });
+  it('from a deeper level lands among the grandparent’s children', () => {
+    // C out of B: Sub-task of A, between B and D
+    expect(outdentPlace(rows, 'C')).toEqual({ depth: 1, parent: 'A', before: 'B', after: 'D' });
+  });
+  it('is none at top level', () => {
+    expect(outdentPlace(rows, 'A')).toBeNull();
+    expect(outdentPlace(rows, 'zz')).toBeNull();
   });
 });
