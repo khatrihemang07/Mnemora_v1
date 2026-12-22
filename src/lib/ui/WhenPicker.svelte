@@ -299,9 +299,10 @@
       {/if}
     </div>
 
-    <!-- Only this part gives way in a short window, the months first: Time and Repeat stay in view. -->
+    <!-- Only this part gives way in a short window, the months first: Time and Repeat stay in view.
+         It scrolls with no scrollbar, for the reason `WhenMonths` has none. -->
     <div class="relative flex min-h-0 flex-auto flex-col">
-     <div class="flex min-h-0 flex-auto flex-col overflow-y-auto">
+     <div class="flex min-h-0 flex-auto flex-col overflow-y-auto [scrollbar-width:none]! [&::-webkit-scrollbar]:hidden">
       <!-- Hidden (not removed) while a panel floats over them: their edges must not peek out beside it. -->
       <div class="flex flex-none flex-col border-b border-hairline p-1 {panel ? 'invisible' : ''}">
         {#each quick as q (q.key)}

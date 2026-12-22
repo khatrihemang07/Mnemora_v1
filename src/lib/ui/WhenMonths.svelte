@@ -134,7 +134,10 @@
     {/each}
   </div>
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <div bind:this={scroller} role="group" aria-label="Calendar" class="relative min-h-0 flex-1 overflow-y-auto overscroll-contain" {onscroll} {onkeydown}>
+  <!-- No scrollbar: a classic one would take 12px from the days but not from the weekday letters, and
+       WKWebView kept the columns at their old width when it appeared, cutting Sunday off. `!`
+       because app.css's unlayered `* { scrollbar-width: thin }` beats a plain utility. -->
+  <div bind:this={scroller} role="group" aria-label="Calendar" class="relative min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:none]! [&::-webkit-scrollbar]:hidden" {onscroll} {onkeydown}>
     {#each months as m, mi (m.key)}
       <div data-month={m.key}>
         {#if mi > 0}
