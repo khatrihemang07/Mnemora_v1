@@ -118,6 +118,12 @@
     border: none;
     box-shadow: var(--elev-pop);
   }
+  /* Under 600px sonner stretches the toaster from the left margin; keep a long toast on screen. */
+  @media (max-width: 600px) {
+    :global(html [data-sonner-toaster] [data-sonner-toast][data-styled='true']) {
+      max-width: calc(100% - var(--mobile-offset-left) * 2);
+    }
+  }
   /* At most two lines, then an ellipsis; the content column already shrinks (min-width 0), so the button stays visible. */
   :global(html [data-sonner-toast] [data-title]) {
     display: -webkit-box;
