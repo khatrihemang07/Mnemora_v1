@@ -3,14 +3,16 @@
   place; Enter adds the Task and keeps the box open for the next, Esc or clicking away closes it
   (what was typed is dropped). With a `listId` the Task is added to that List instead of the Inbox;
   with a `date` it is due that day (Today and each Upcoming day add this way). `label` renames the
-  row. On desktop the row is muted with a filled accent circle behind the + on hover, and the box
-  is the bordered composer (CaptureBox `composer`); the phone keeps its own look. With a `parentId` it
+  row. On desktop the box
+  is the bordered composer (CaptureBox `composer`); the phone keeps its own look. On desktop it is 13px with a plain grey +, or an accent ⊕ under a list that has Tasks, and its words turn accent on hover.
+  With a `parentId` it
   adds Sub-tasks (the Task modal's "+ Add sub-task"): `listId` is the parent's List, shown on a locked chip,
   and `onadded` hears each Task added (the box stays open for the next). The box reads dates, Lists, Priorities and Repeats out of what is typed (see CaptureBox). Q
   and the top bar's "New task" open the first of these rows on the page.
 -->
 <script lang="ts">
   import { tick } from 'svelte';
+  import CirclePlus from '~icons/lucide/circle-plus';
   import Plus from '~icons/lucide/plus';
   import type { Task } from '../../lib/ipc/bindings';
   import { viewport } from '../../lib/viewport.svelte';
@@ -22,12 +24,21 @@
     /** `YYYY-MM-DD`: the day a Task added here is due. */
     date?: string | null;
     label?: string;
+    /** The row ends a list that has Tasks: on desktop its + is an accent ⊕, else a plain grey +. */
+    hasTasks?: boolean;
     /** Adds Sub-tasks of this Task (desktop): the List chip is locked to `listId`. */
     parentId?: string | null;
     /** A Task was added (the box stays open); `where` names its List, or the Inbox. */
     onadded?: (task: Task, where: string) => void;
   }
-  let { listId = null, date = null, label = 'New task', parentId = null, onadded }: Props = $props();
+  let {
+    listId = null,
+    date = null,
+    label = 'New task',
+    hasTasks = false,
+    parentId = null,
+    onadded,
+  }: Props = $props();
 
   let open = $state(false);
   const phone = $derived(viewport.isPhone);
@@ -72,15 +83,16 @@
     type="button"
     data-new-task
     onclick={() => (open = true)}
-    class="group grid w-full cursor-text grid-cols-[26px_1fr] items-center gap-x-2 rounded-sm px-2 py-1.75 text-left text-faint
+    class="grid w-full cursor-text grid-cols-[26px_1fr] items-center gap-x-2 rounded-sm px-2 py-1.75 text-left text-faint
       transition-colors duration-(--dur) ease-out hover:bg-hover hover:text-muted phone:grid-cols-[30px_1fr] phone:px-1.5 phone:py-2.5
-      desktop:hover:bg-transparent desktop:hover:text-ink"
+      desktop:px-0 desktop:py-2 desktop:text-[0.8125rem] desktop:hover:bg-transparent desktop:hover:text-accent"
   >
-    <span
-      class="grid size-4 place-items-center justify-self-center rounded-full transition-colors duration-(--dur) ease-out
-        desktop:size-4.5 desktop:group-hover:bg-accent desktop:group-hover:text-on-accent"
-    >
-      <Plus class="size-4 desktop:size-3.5" />
+    <span class="grid size-4 place-items-center justify-self-center desktop:size-4.5">
+      {#if hasTasks && !phone}
+        <CirclePlus class="size-4.5 text-accent" />
+      {:else}
+        <Plus class="size-4 desktop:text-faint" />
+      {/if}
     </span>
     <span>{addRowLabel(label, phone)}</span>
   </button>

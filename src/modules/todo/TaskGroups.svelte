@@ -154,7 +154,12 @@
     <div data-group-end>
       {#if groupTakesTasks(group) && addShown(group)}
         {@const defaults = addDefaults(group.adopt)}
-        <NewTaskRow date={defaults.date} listId={defaults.listId ?? null} label={addLabel(group)} />
+        <NewTaskRow
+          date={defaults.date}
+          listId={defaults.listId ?? null}
+          label={addLabel(group)}
+          hasTasks={group.tasks.length > 0}
+        />
       {/if}
     </div>
   </section>
