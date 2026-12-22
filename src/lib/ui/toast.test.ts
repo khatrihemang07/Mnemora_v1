@@ -200,3 +200,24 @@ describe('toastSwipeDirections', () => {
     expect(toastSwipeDirections(true, true)).toEqual(['left', 'right', 'top']);
   });
 });
+
+describe('a quoted name with words after it', () => {
+  it('is the part that gives way, so the count after it stays', () => {
+    notifyUndo('Deleted “QA beta SAVED” and 3 sub-tasks', () => {});
+    expect(last().opts.componentProps?.parts).toEqual([
+      'Deleted “',
+      { cut: 'QA beta SAVED' },
+      '” and 3 sub-tasks',
+    ]);
+  });
+
+  it('takes only the first of two names', () => {
+    notify('Moved “A” to “Home”');
+    expect(last().opts.componentProps?.parts).toEqual(['Moved “', { cut: 'A' }, '” to “Home”']);
+  });
+
+  it('leaves a message that ends with the name as it is', () => {
+    notify('Completed “Pack”');
+    expect(last().message).toBe('Completed “Pack”');
+  });
+});

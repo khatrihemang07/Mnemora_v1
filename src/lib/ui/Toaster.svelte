@@ -177,9 +177,9 @@
     width: 16px;
     height: 16px;
   }
-  /* Sonner's 356px, plus what the wider gaps below take, so they cost a message no letters. */
+  /* Wider than sonner's 356px: room for the gaps below and for a name with its count. */
   :global(html:not([data-phone]) [data-sonner-toaster][data-sonner-theme]) {
-    width: 388px;
+    width: 440px;
   }
   /* Sonner's cross fills half its box; the reference's fills most of it. */
   :global(html:not([data-phone]) [data-sonner-toast][data-styled='true'] [data-close-button] svg line) {

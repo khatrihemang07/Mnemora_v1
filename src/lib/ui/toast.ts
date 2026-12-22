@@ -10,10 +10,23 @@ export const MINOR_MS = 2000;
 
 /**
  * A toast's words: plain text, or parts where a `link` is underlined (a List name that opens the
- * List, or a date that is only underlined) and the rest is plain.
+ * List, or a date that is only underlined), a `cut` is a name that gives way with an ellipsis where
+ * the line is too short, and the rest is plain.
  */
-export type ToastPart = string | { link: string; onClick?: () => void };
+export type ToastPart = string | { link: string; onClick?: () => void } | { cut: string };
 export type ToastMessage = string | ToastPart[];
+
+/** `Deleted “‹name›” and 3 sub-tasks`: words, the first quoted name, and words after it. */
+const NAME_THEN_MORE = /^([^“]*“)(.+?)(”.+)$/s;
+
+/** So that what follows a name is never what a long name cuts off. */
+function keepRest(message: ToastMessage): ToastMessage {
+  if (typeof message !== 'string') return message;
+  const found = NAME_THEN_MORE.exec(message);
+  if (!found) return message;
+  const [, before = '', name = '', after = ''] = found;
+  return [before, { cut: name }, after];
+}
 
 /** Every toast has an id of its own: a new one dismisses the one on show, which slides up and fades. */
 let serial = 0;
@@ -67,10 +80,11 @@ function show(
     if (current === group) current = null;
     if (onShow === mine) onShow = null;
   };
-  const rich = typeof message !== 'string';
-  send(rich ? ToastText : message, {
+  const words = keepRest(message);
+  const rich = typeof words !== 'string';
+  send(rich ? ToastText : words, {
     ...options,
-    ...(rich ? { componentProps: { parts: message } } : {}),
+    ...(rich ? { componentProps: { parts: words } } : {}),
     id: mine,
     onAutoClose: end,
     onDismiss: end,
