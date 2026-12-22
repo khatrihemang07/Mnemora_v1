@@ -1,7 +1,7 @@
 <!--
   TaskRowHoverActions: the strip at the right of a TaskRow. On desktop it appears on hover or focus: the
   smart day (Today, or Tomorrow when it is due today), Quick edit, When… and Comment for an open Task,
-  then ⋯ (the row's menu). On a phone only the List's name shows (the buttons are hidden; a long-press
+  then ⋯ (the row's menu); a finished row has Comment and ⋯. On a phone only the List's name shows (the buttons are hidden; a long-press
   has the menu). `whenOpen` and `menuOpen` keep their button lit while their popup is open, and the
   buttons are bound out so the row can anchor its pickers to them.
 -->
@@ -16,6 +16,7 @@
   import IconButton from '../../lib/ui/IconButton.svelte';
   import { viewport } from '../../lib/viewport.svelte';
   import ListGlyph from './ListGlyph.svelte';
+  import { hoverActions } from './row-meta';
   import { quickEditing } from './quick-edit.svelte';
   import { dateTaskSmart } from './task-actions';
   import { taskSheet } from './task-sheet.svelte';
@@ -50,18 +51,26 @@
     more = $bindable(null),
   }: Props = $props();
 
+  const actions = $derived(hoverActions(isOpen ? 'open' : task.state === 'wont' ? 'wont' : 'done'));
+  // Desktop: bare ~20px icons, the grey square under the hovered one only.
   const hover =
-    'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 phone:hidden -my-0.5';
+    'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 phone:hidden -my-0.5 desktop:[&_svg]:size-5';
+  // The strip covers the end of a long title with the surface's own colour, so it reads as no container.
+  const surface = $derived(
+    via === 'modal'
+      ? 'desktop:group-hover:bg-pop desktop:group-focus-within:bg-pop'
+      : 'desktop:group-hover:bg-bg desktop:group-focus-within:bg-bg',
+  );
 </script>
 
-<div class="flex items-start gap-0.5 desktop:absolute desktop:top-0.5 desktop:right-0 desktop:rounded-md desktop:group-hover:bg-bg desktop:group-focus-within:bg-bg">
+<div class="flex items-start gap-0.5 desktop:absolute desktop:top-2.25 desktop:right-0 desktop:gap-1 desktop:rounded-md {surface}">
   {#if list && viewport.isPhone}
     <span class="mt-px mr-1.5 flex max-w-36 items-center gap-1 truncate pt-px text-xs text-faint phone:max-w-24">
       <ListGlyph emoji={list.emoji} class="[&_span]:text-xs [&_svg]:size-3.5" />
       <span class="truncate">{list.name}</span>
     </span>
   {/if}
-  {#if isOpen}
+  {#if actions.includes('day')}
     <IconButton
       icon={smartLabel === 'Today' ? Sun : Sunrise}
       label={smartLabel}
@@ -87,6 +96,8 @@
       onclick={onwhen}
       class="{hover} {whenOpen ? 'opacity-100' : ''}"
     />
+  {/if}
+  {#if actions.includes('comment')}
     <IconButton
       icon={MessageSquare}
       label="Comment"

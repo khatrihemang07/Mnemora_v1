@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addRowLabel, childrenAction, foldInGutter, listAtRight, metaOrder } from './row-meta';
+import { addRowLabel, childrenAction, foldInGutter, hoverActions, listAtRight, metaOrder } from './row-meta';
 
 describe('metaOrder', () => {
   it('keeps the phone order: date, time, Repeat, closed, sub-tasks, checklist, comments', () => {
@@ -100,5 +100,16 @@ describe('listAtRight', () => {
   it('is never used on the phone', () => {
     expect(listAtRight(home, true, true)).toBeNull();
     expect(listAtRight(null, true, true)).toBeNull();
+  });
+});
+
+describe('hoverActions', () => {
+  it('offers the five icons on an open row', () => {
+    expect(hoverActions('open')).toEqual(['day', 'edit', 'when', 'comment', 'more']);
+  });
+
+  it('offers Comment and ⋯ on a done or Won’t do row', () => {
+    expect(hoverActions('done')).toEqual(['comment', 'more']);
+    expect(hoverActions('wont')).toEqual(['comment', 'more']);
   });
 });

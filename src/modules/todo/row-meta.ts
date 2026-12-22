@@ -78,3 +78,13 @@ export function listAtRight<L>(
   if (phone) return null;
   return list ?? (listed ? 'inbox' : null);
 }
+
+/** One of the icons a row shows on hover. */
+export type HoverAction = 'day' | 'edit' | 'when' | 'comment' | 'more';
+
+const OPEN_ACTIONS: readonly HoverAction[] = ['day', 'edit', 'when', 'comment', 'more'];
+const CLOSED_ACTIONS: readonly HoverAction[] = ['comment', 'more'];
+
+/** A finished row can still be commented on, and nothing about its date or words changes. */
+export const hoverActions = (state: 'open' | 'done' | 'wont'): readonly HoverAction[] =>
+  state === 'open' ? OPEN_ACTIONS : CLOSED_ACTIONS;
