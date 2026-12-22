@@ -1,10 +1,11 @@
 <!--
-  ModuleBadge: a Module's count (Todo's due today plus Overdue) beside its sidebar name, over its
+  ModuleBadge: a Module's count (Todo's due today plus Overdue) beside its sidebar name as a plain number (grey, red while Overdue), over its
   icon on the rail, or over its tab icon on a phone. Red when something is Overdue (Sync's: its hue, amber while paused). Renders nothing
   for a Module without a badge or with nothing to count.
 -->
 <script lang="ts">
   import type { ModuleManifest } from '../lib/router';
+  import { inlineCountTone } from './nav-look';
 
   interface Props {
     manifest: ModuleManifest;
@@ -13,6 +14,12 @@
   }
   let { manifest, placement }: Props = $props();
 
+  const INLINE_TONE = {
+    plain: 'text-faint',
+    danger: 'font-medium text-danger',
+    sync: 'font-medium text-hue-sync',
+    warn: 'font-medium text-warning-ink',
+  } as const;
   // The manifest of a row never changes, so its hook is called once, as component setup.
   // svelte-ignore state_referenced_locally
   const source = manifest.useBadge?.();
@@ -31,7 +38,16 @@
   );
 </script>
 
-{#if badge}
+{#if badge && placement === 'inline'}
+  <!-- Beside the name: a plain number at the right edge, no badge; red while a Task is overdue. -->
+  <span
+    data-badge={badge.tone ?? (badge.alert ? 'alert' : 'plain')}
+    aria-label={badge.label ?? `${badge.count} due or overdue`}
+    class="shrink-0 text-2xs tabular-nums {INLINE_TONE[inlineCountTone(badge)]}"
+  >
+    {shown}
+  </span>
+{:else if badge}
   <span
     data-badge={badge.tone ?? (badge.alert ? 'alert' : 'plain')}
     aria-label={badge.label ?? `${badge.count} due or overdue`}

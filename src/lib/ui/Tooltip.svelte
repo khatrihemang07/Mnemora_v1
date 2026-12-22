@@ -1,5 +1,5 @@
 <!--
-  Tooltip: 600ms delay (N12-B / N17-A), shows the shortcut as Kbd (N16-A).
+  Tooltip: 600ms delay (N12-B / N17-A), shows the shortcut as Kbd (N16-A); `tone="inverse"` is a dark pill with the key as plain text.
   The trigger snippet receives `props` to spread onto the element that should open it.
 -->
 <script lang="ts">
@@ -13,9 +13,11 @@
     label: string;
     shortcut?: string;
     side?: 'top' | 'right' | 'bottom' | 'left';
+    /** `inverse`: a dark pill on the inverse surface (the sidebar's "Go to ..."), else the popover surface. */
+    tone?: 'pop' | 'inverse';
     trigger: Snippet<[{ props: Record<string, unknown> }]>;
   }
-  let { label, shortcut, side = 'top', trigger }: Props = $props();
+  let { label, shortcut, side = 'top', tone = 'pop', trigger }: Props = $props();
 
   // A tap focuses the button, which would open the tooltip: ignore opens that follow touch.
   // Focus restored by code (a Menu or Sheet closing) must not open it either: a focus-caused open
@@ -42,10 +44,13 @@
       <Tooltip.Content
         {side}
         sideOffset={6}
-        class="z-50 flex items-center gap-2 rounded-sm bg-pop px-2 py-1 text-xs text-ink shadow-pop"
+        class="z-50 flex items-center gap-2 rounded-sm px-2 py-1 text-xs
+          {tone === 'inverse' ? 'bg-inverse text-on-inverse shadow-pop' : 'bg-pop text-ink shadow-pop'}"
       >
         {label}
-        {#if hint}<Kbd keys={hint} />{/if}
+        {#if hint}
+          {#if tone === 'inverse'}<span class="font-mono text-inverse-muted">{hint}</span>{:else}<Kbd keys={hint} />{/if}
+        {/if}
       </Tooltip.Content>
     </Tooltip.Portal>
   {/if}
