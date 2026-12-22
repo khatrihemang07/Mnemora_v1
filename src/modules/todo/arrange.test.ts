@@ -14,6 +14,7 @@ import {
   optionLabel,
   sortMenuLabel,
   TASK_SORT_OPTIONS,
+  todayGroupOptions,
 } from './arrange';
 
 const TODAY = '2026-10-21';
@@ -60,6 +61,11 @@ describe('the option tables', () => {
       'shown',
       'hidden',
     ]);
+  });
+
+  it("call Today's own grouping Date on Mac and web, with the same stored value", () => {
+    expect(todayGroupOptions(false)[0]).toEqual({ value: 'none', label: 'Date' });
+    expect(todayGroupOptions(true)).toEqual(GROUP_OPTIONS.today);
   });
 
   it('label the Group button and let only the manual order be dragged', () => {

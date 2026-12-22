@@ -28,6 +28,7 @@ import {
   tokenOnly,
   typePriority,
   unchangedRanges,
+  whenSet,
 } from './capture';
 
 const span = (over: Partial<ParseSpan>): ParseSpan => ({
@@ -572,5 +573,18 @@ describe('tokenOnly', () => {
   it('is false with any other text, or with nothing recognised', () => {
     expect(tokenOnly('call p2', [{ start: 5, end: 7 }])).toBe(false);
     expect(tokenOnly('', [])).toBe(false);
+  });
+});
+
+describe('whenSet', () => {
+  const none = { date: null, time: null, repeat: null };
+
+  it('is set by a date, a time or a Repeat alone, so the chip offers its ×', () => {
+    expect(whenSet(none)).toBe(false);
+    expect(whenSet({ ...none, date: '2026-12-22' })).toBe(true);
+    expect(whenSet({ ...none, time: '09:00' })).toBe(true);
+    expect(whenSet({ ...none, repeat: { freq: 'day', every: 1, days: null, mode: 'fixed' } })).toBe(
+      true,
+    );
   });
 });

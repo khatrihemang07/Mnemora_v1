@@ -386,6 +386,10 @@ export function resolveFields(
   };
 }
 
+/** Whether the When chip holds anything to clear: a date, a time or a Repeat alone. */
+export const whenSet = (when: Pick<CaptureBase, 'date' | 'time' | 'repeat'>): boolean =>
+  when.date !== null || when.time !== null || when.repeat !== null;
+
 // --- The Priority chip on Mac and web --------------------------------------------------------------
 
 /**

@@ -96,6 +96,14 @@ export const DONE_IN_LISTS_OPTIONS: readonly Option<DoneInLists>[] = [
 export const optionLabel = <T extends string>(options: readonly Option<T>[], value: T): string =>
   options.find((o) => o.value === value)?.label ?? value;
 
+/**
+ * Today's choices: on Mac and web its own grouping (stored as `none`) goes by date, and says so.
+ */
+export const todayGroupOptions = (phone: boolean): readonly Option<GroupBy>[] =>
+  phone
+    ? GROUP_OPTIONS.today
+    : GROUP_OPTIONS.today.map((o) => (o.value === 'none' ? { ...o, label: 'Date' } : o));
+
 /** The Group button: `Group: Priority`. */
 export const groupButtonLabel = (view: PrefView | 'list', value: GroupBy): string =>
   `Group: ${optionLabel(GROUP_OPTIONS[view], value)}`;

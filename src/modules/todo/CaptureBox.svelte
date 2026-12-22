@@ -100,6 +100,7 @@
     tokenOnly,
     typePriority,
     unchangedRanges,
+    whenSet,
   } from './capture';
   import { dateChip } from './quick-add-card';
   import { floatingExpanded } from './quick-add-float';
@@ -951,7 +952,7 @@
         class={c}
         square={docked}
         boxed={desktopLook}
-        onclear={desktopLook && (fields.date || fields.time)
+        onclear={desktopLook && whenSet(fields)
           ? () => unset(() => pickWhen({ date: null, time: null, repeat: null }))
           : undefined}
         clearLabel="Clear date"

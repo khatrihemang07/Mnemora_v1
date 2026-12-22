@@ -26,7 +26,7 @@
   import TodoActions from './TodoActions.svelte';
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import { todoClock } from './clock.svelte';
-  import { GROUP_OPTIONS, GROUP_PREF_KEYS, groupTakesTasks } from './arrange';
+  import { GROUP_PREF_KEYS, groupTakesTasks, todayGroupOptions } from './arrange';
   import GroupHeader from './GroupHeader.svelte';
   import ListDoneSection from './ListDoneSection.svelte';
   import NewTaskRow from './NewTaskRow.svelte';
@@ -82,7 +82,7 @@
   {#if view}
     <ViewOptions
       groupBy={view.group_by}
-      groupOptions={GROUP_OPTIONS.today}
+      groupOptions={todayGroupOptions(viewport.isPhone)}
       ongroup={(next) => void savePreference(GROUP_PREF_KEYS.today, next)}
     />
   {/if}
