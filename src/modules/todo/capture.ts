@@ -375,3 +375,43 @@ export function resolveFields(
     fromText: [...new Set(spans.map((s) => s.kind))],
   };
 }
+
+// --- The Priority chip on Mac and web --------------------------------------------------------------
+
+/**
+ * The name after a Priority is picked from the chip, and where the caret goes: the chip types "p1"
+ * to "p3" into the text (over the word that already counts, `span`, else at the end), and Priority 4
+ * takes that word out.
+ */
+export function typePriority(
+  text: string,
+  span: { start: number; end: number } | null,
+  priority: number,
+): { text: string; caret: number } {
+  if (priority >= 4) {
+    if (!span) return { text, caret: text.length };
+    const before = text.slice(0, span.start).trimEnd();
+    const after = text.slice(span.end).trimStart();
+    return { text: [before, after].filter(Boolean).join(' '), caret: before.length };
+  }
+  const token = `p${priority}`;
+  if (span) {
+    return {
+      text: `${text.slice(0, span.start)}${token}${text.slice(span.end)}`,
+      caret: span.start + token.length,
+    };
+  }
+  const base = text.trimEnd();
+  const next = base ? `${base} ${token}` : token;
+  return { text: next, caret: next.length };
+}
+
+/** The name holds recognised words and nothing else, so there is no Task to send yet. */
+export function tokenOnly(text: string, spans: readonly { start: number; end: number }[]): boolean {
+  if (spans.length === 0) return false;
+  // Last first, so cutting one leaves the earlier offsets true.
+  const rest = [...spans]
+    .sort((a, b) => b.start - a.start)
+    .reduce((left, s) => left.slice(0, s.start) + left.slice(s.end), text);
+  return rest.trim() === '';
+}

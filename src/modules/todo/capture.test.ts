@@ -25,6 +25,8 @@ import {
   tagOf,
   titleLimit,
   titleMaxHeight,
+  tokenOnly,
+  typePriority,
   unchangedRanges,
 } from './capture';
 
@@ -530,5 +532,45 @@ describe('titleMaxHeight', () => {
   });
   it('never gets smaller than about two lines', () => {
     expect(titleMaxHeight({ sheetH: 200, header: 56, notes: 96, spacing: 48 })).toBe(56);
+  });
+});
+
+describe('typePriority', () => {
+  it('types the token at the end of the name', () => {
+    expect(typePriority('call mum ', null, 1)).toEqual({ text: 'call mum p1', caret: 11 });
+    expect(typePriority('', null, 2)).toEqual({ text: 'p2', caret: 2 });
+  });
+
+  it('rewrites the token that already counts, where it stands', () => {
+    expect(typePriority('p2 call mum', { start: 0, end: 2 }, 3)).toEqual({
+      text: 'p3 call mum',
+      caret: 2,
+    });
+  });
+
+  it('takes the token out for Priority 4, with its blank', () => {
+    expect(typePriority('call p1 mum', { start: 5, end: 7 }, 4)).toEqual({
+      text: 'call mum',
+      caret: 4,
+    });
+    expect(typePriority('call p1', { start: 5, end: 7 }, 4)).toEqual({ text: 'call', caret: 4 });
+    expect(typePriority('call', null, 4)).toEqual({ text: 'call', caret: 4 });
+  });
+});
+
+describe('tokenOnly', () => {
+  it('is true while the name holds nothing but recognised words', () => {
+    expect(tokenOnly('p2 ', [{ start: 0, end: 2 }])).toBe(true);
+    expect(
+      tokenOnly('tom p1', [
+        { start: 4, end: 6 },
+        { start: 0, end: 3 },
+      ]),
+    ).toBe(true);
+  });
+
+  it('is false with any other text, or with nothing recognised', () => {
+    expect(tokenOnly('call p2', [{ start: 5, end: 7 }])).toBe(false);
+    expect(tokenOnly('', [])).toBe(false);
   });
 });

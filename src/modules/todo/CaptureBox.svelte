@@ -15,7 +15,9 @@
   empty notes goes back to the title, ⌘↵ adds). A multi-line paste is one Task: the first line is
   the title, the rest its notes.
   On Mac and web the chips are outlined with no chevron, a set one has an × that unsets it, a
-  leading grey + opens the same menu as the phone's, and a 28px square accent button sends.
+  leading grey + opens the same menu as the phone's, and a 28px square accent button sends. There,
+  while adding, the Priority chip types "p1" to "p3" into the name (marked like any typed word;
+  Priority 4 takes it out), and nothing is sent while the name holds only recognised words.
   `floating` is the Quick add card: one row ("+ · Task name · × · send") while empty, and one-shot.
   Adding (mode "add"): Enter adds and the box stays open for the next one (not `floating`); Esc or clicking away
   closes it, asking first (Add / Discard / Keep editing) when something was typed. Quick edit (mode
@@ -31,7 +33,8 @@
   round Add button; `isPickerOpen()` tells the host the Date sheet or the draft question is up.
   On a phone the List, Priority and + choices are PhoneMenus above the card (the keyboard stays up, the
   tapped chip stays lit); Date is the full Date sheet.
-  `listLocked` (the desktop Sub-task composer, with `composer` and `parentId`): the List chip shows `listId`, the parent's, and cannot be used (tooltip "Sub-tasks stay in their parent's List"); #List is left as text.
+  `listLocked` (the desktop Sub-task composer, with `composer` and `parentId`; a stronger border on
+  the modal's own surface): the List chip shows `listId`, the parent's, and cannot be used (tooltip "Sub-tasks stay in their parent's List"); #List is left as text.
   At the end of the chip row, × does what Esc does and the round button (↑ add, ✓ save) does what
   Enter does. It is dimmed, not disabled, while the title is empty, so a tap never blurs the title.
 -->
@@ -93,6 +96,8 @@
     type Suggestion,
     suggestionKey,
     titleLimit,
+    tokenOnly,
+    typePriority,
     unchangedRanges,
   } from './capture';
   import { dateChip } from './quick-add-card';
@@ -336,6 +341,9 @@
     parsed && parsedFor === text ? parsed.spans.filter((s) => !words.ignored.includes(s.key)) : [],
   );
   const segments = $derived(markSegments(text, highlights));
+  /** Mac and web, adding: the chip types its Priority, and a name of typed words alone is not sent. */
+  const typesTokens = $derived(desktopLook && !editing && todoPrefs.parseDates);
+  const nothingToSend = $derived(!text.trim() || (typesTokens && tokenOnly(text, highlights)));
 
   // --- #List suggestions -------------------------------------------------------------------------
   const hash = $derived(hashQuery(text, caret));
@@ -381,8 +389,23 @@
     words = ignoreKinds(words, parsed, ['date', 'time', 'repeat']);
   }
   function pickPriority(p: number) {
+    if (typesTokens) return void typeToken(p);
     hand = { ...hand, priority: p };
     words = ignoreKinds(words, parsed, ['prio']);
+  }
+  /** The Priority goes into the name as a typed word, so the reading (not the chip) holds it. */
+  async function typeToken(p: number) {
+    const read = await reading();
+    const span = read?.spans.find((s) => s.kind === 'prio' && !words.ignored.includes(s.key)) ?? null;
+    const next = typePriority(text, span, p);
+    const { priority: _, ...rest } = hand;
+    hand = rest;
+    // Priority 4: no earlier "p2" may take over from the word just removed.
+    if (p === 4) words = ignoreKinds(words, read, ['prio']);
+    text = next.text;
+    await tick();
+    input?.setSelectionRange(next.caret, next.caret);
+    caret = next.caret;
   }
 
   /** A chip's ×: the title keeps the cursor, since the × goes away with the value. */
@@ -446,6 +469,7 @@
     const typedNotes = notes;
     try {
       const p = await reading();
+      if (typesTokens && tokenOnly(typed, p?.spans ?? [])) return false;
       // The reading of exactly this text says what the title is: the typed words, the winners cut.
       const title = (p?.title ?? typed).trim();
       const f = resolveFields(p, hand, base);
@@ -795,7 +819,7 @@
       : floating
         ? cls
         : composer
-        ? 'rounded-md border border-line bg-surface px-3 py-2.5 ' + cls
+        ? (listLocked ? 'rounded-sm border border-line-strong bg-pop' : 'rounded-md border border-line bg-surface') + ' px-3 py-2.5 ' + cls
         : 'rounded-md bg-surface px-2.5 py-2 shadow-pop ' + cls}
 >
   <div
@@ -1071,8 +1095,8 @@
             shortcut="↵"
             variant="solid"
             size="sm"
-            aria-disabled={!text.trim() || busy || blocked}
-            class="rounded-[6px]! {!text.trim() || busy || blocked ? 'opacity-50' : ''}"
+            aria-disabled={nothingToSend || busy || blocked}
+            class="rounded-[6px]! {nothingToSend || busy || blocked ? 'opacity-50' : ''}"
             onpointerdown={keepFocus}
             onclick={submitByTap}
           />
@@ -1164,7 +1188,7 @@
   body={editing ? "You changed this Task and haven't saved it." : "This Task hasn't been added yet."}
   saveLabel={editing ? 'Save' : 'Add'}
   cancelLabel="Keep editing"
-  saveDisabled={blocked}
+  saveDisabled={blocked || (typesTokens && tokenOnly(text, highlights))}
   onsave={() => void dialogSave()}
   ondiscard={dialogDiscard}
   oncancel={dialogKeep}
