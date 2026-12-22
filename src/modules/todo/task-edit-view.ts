@@ -25,8 +25,10 @@ export function editDecision(
  * What Save does with the desktop's one box: nothing to save closes it, a title that cannot be
  * saved keeps it open.
  */
-export const boxSave = (edit: { dirty: boolean; savable: boolean }): 'close' | 'save' | 'blocked' =>
-  !edit.dirty ? 'close' : edit.savable ? 'save' : 'blocked';
+export const boxSave = (edit: {
+  dirty: boolean;
+  savable: boolean;
+}): 'close' | 'save' | 'blocked' => (!edit.dirty ? 'close' : edit.savable ? 'save' : 'blocked');
 
 /**
  * Whether focus has left the box, so it closes (asking first about changes): not while it is on the

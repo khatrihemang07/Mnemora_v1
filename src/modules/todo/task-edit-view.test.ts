@@ -48,7 +48,8 @@ describe('editDecision', () => {
 
 describe('boxSave', () => {
   const stored = { title: 'Pay rent', notes: 'From the joint account' };
-  const save = (draft: Partial<typeof stored>) => boxSave(editDecision({ ...stored, ...draft }, stored));
+  const save = (draft: Partial<typeof stored>) =>
+    boxSave(editDecision({ ...stored, ...draft }, stored));
 
   it('only closes the box when nothing changed', () => {
     expect(save({})).toBe('close');

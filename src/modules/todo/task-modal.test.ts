@@ -1,5 +1,5 @@
-import type { Task } from '../../lib/ipc/bindings';
 import { describe, expect, it } from 'vitest';
+import type { Task } from '../../lib/ipc/bindings';
 import {
   deleteShortcutApplies,
   panelRows,

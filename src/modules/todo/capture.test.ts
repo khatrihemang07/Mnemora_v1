@@ -524,7 +524,6 @@ describe('captureLeave', () => {
   });
 });
 
-
 describe('titleMaxHeight', () => {
   it('is what is left of the sheet after the header, the Notes and the spacing', () => {
     expect(titleMaxHeight({ sheetH: 600, header: 56, notes: 96, spacing: 48 })).toBe(400);

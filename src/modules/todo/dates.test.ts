@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addedHeading,
   closedTime,
   commentStamp,
-  addedHeading,
   createdStamp,
   dateUpdatedMessage,
   isOverdue,
