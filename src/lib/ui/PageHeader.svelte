@@ -5,7 +5,8 @@
   An optional `icon` (with its Module `hue`) is drawn before the title on both. An optional `heading`
   snippet replaces icon and title with the page's own (a List's emoji and click-to-rename title).
   A page with its own big title (`PageTitle`) passes `titleOut`: the top bar's small title then fades in
-  only once the big one has scrolled out of view.
+  only once the big one has scrolled out of view, centred in the bar with the page's `subline` (a grey
+  line, e.g. a Task count) under it.
   An optional `back` ({label, onclick}) draws a ← before the title (phone here, the top bar on desktop).
   `moduleActions` asks the desktop top bar to also show the buttons other Modules offer ("New entry"
   and "New task"); a phone has no top bar, so it ignores it.
@@ -32,6 +33,7 @@
     moduleActions,
     back,
     titleOut,
+    subline,
   }: {
     title: string;
     icon?: Component<{ class?: string }>;
@@ -41,11 +43,12 @@
     moduleActions?: true;
     back?: { label: string; onclick: () => void };
     titleOut?: boolean;
+    subline?: Snippet;
   } = $props();
 
   $effect(() => {
     if (viewport.isPhone || !slot.active) return;
-    return pageHeader.set({ title, icon: Icon, hue, actions, heading, moduleActions, back, titleOut });
+    return pageHeader.set({ title, icon: Icon, hue, actions, heading, moduleActions, back, titleOut, subline });
   });
 </script>
 

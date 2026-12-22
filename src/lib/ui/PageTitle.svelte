@@ -1,20 +1,28 @@
 <!--
-  PageTitle: a page's big title in the content, on desktop only (a phone's `PageHeader` draws its own).
+  PageTitle: a page's big title in the content, on desktop only (a phone's `PageHeader` draws its own), with the view's `icon` in the accent colour before it.
   `sub` is a muted line under it ("◎ 11 tasks") and `aside` sits at the right of the title row
   (progress, view options). While the title is in view, `out` is false; once it has scrolled out of
   the page's scroller `out` turns true. Give it to `PageHeader` as `titleOut` so the top bar's small
   title fades in at that moment, and the title is never shown twice.
 -->
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import type { Component, Snippet } from 'svelte';
   import { viewport } from '../viewport.svelte';
 
   let {
     title,
+    icon: Icon,
     out = $bindable(false),
     sub,
     aside,
-  }: { title: string; out?: boolean; sub?: Snippet; aside?: Snippet } = $props();
+  }: {
+    title: string;
+    /** The view's icon, drawn in the accent colour before the title. */
+    icon?: Component<{ class?: string }>;
+    out?: boolean;
+    sub?: Snippet;
+    aside?: Snippet;
+  } = $props();
 
   let heading = $state<HTMLElement | null>(null);
 
@@ -34,7 +42,8 @@
 
 {#if !viewport.isPhone}
   <div class="mb-1 pt-1">
-    <div class="flex items-center gap-4">
+    <div class="flex items-center gap-3">
+      {#if Icon}<span class="shrink-0 text-accent"><Icon class="size-7" /></span>{/if}
       <h1
         bind:this={heading}
         class="min-w-0 flex-1 truncate font-content text-3xl leading-[1.2]"

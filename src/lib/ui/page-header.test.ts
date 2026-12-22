@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { pageHeader, topBarTitleShown } from './page-header.svelte';
+import {
+  barHairline,
+  pageHeader,
+  topBarTitleCentred,
+  topBarTitleShown,
+} from './page-header.svelte';
 
 describe('pageHeader', () => {
   it('shows the latest page and clears on release', () => {
@@ -35,5 +40,27 @@ describe('topBarTitleShown', () => {
   it("shows it only once the page's big title has scrolled out", () => {
     expect(topBarTitleShown(false)).toBe(false);
     expect(topBarTitleShown(true)).toBe(true);
+  });
+});
+
+describe('topBarTitleCentred', () => {
+  it('centres the collapsed title of a page with a big title of its own', () => {
+    expect(topBarTitleCentred(false)).toBe(true);
+    expect(topBarTitleCentred(true)).toBe(true);
+  });
+  it('leaves a page without one left-aligned', () => {
+    expect(topBarTitleCentred(undefined)).toBe(false);
+  });
+});
+
+describe('barHairline', () => {
+  it('shows only once content has scrolled under the bar', () => {
+    expect(barHairline(0)).toBe(false);
+    expect(barHairline(1)).toBe(true);
+    expect(barHairline(240)).toBe(true);
+  });
+  it('ignores the sub-pixel rest of an overscroll or a rounding', () => {
+    expect(barHairline(0.4)).toBe(false);
+    expect(barHairline(-12)).toBe(false);
   });
 });

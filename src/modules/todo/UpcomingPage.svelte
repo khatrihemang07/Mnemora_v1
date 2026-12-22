@@ -214,7 +214,7 @@
 </PageHeader>
 <div class="page-column" bind:this={column} style="--group-top: {groupTop}px">
   <!-- The sticky header below pulls itself up by --pad: the padding here keeps it off the title. -->
-  <div class="desktop:pb-(--pad)"><PageTitle title="Upcoming" bind:out={titleOut} /></div>
+  <div class="desktop:pb-(--pad)"><PageTitle title="Upcoming" icon={VIEW_ICONS.upcoming} bind:out={titleOut} /></div>
   <div
     bind:this={header}
     class="sticky -top-(--pad) z-10 -mt-(--pad) mb-2 bg-bg pt-(--pad) phone:top-14 phone:mt-0 phone:pt-0"

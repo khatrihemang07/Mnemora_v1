@@ -8,6 +8,7 @@
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
+  import { countLabel } from '../../lib/count-label';
   import EmptyLine from '../../lib/ui/EmptyLine.svelte';
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
   import PageHeader from '../../lib/ui/PageHeader.svelte';
@@ -38,9 +39,10 @@
 
 <PageHeader title="Inbox" icon={VIEW_ICONS.inbox} hue="--hue-todo" moduleActions back={todoNav.backControl} {titleOut}>
   {#snippet actions()}<TodoActions />{/snippet}
+  {#snippet subline()}{#if view}{countLabel(loose, 'task')}{/if}{/snippet}
 </PageHeader>
 <div class="page-column">
-  <PageTitle title="Inbox" bind:out={titleOut} />
+  <PageTitle title="Inbox" icon={VIEW_ICONS.inbox} bind:out={titleOut} />
   {#if inbox.isPending}
     <div class="flex flex-col gap-3 py-2">
       <Skeleton class="h-5 w-64" />

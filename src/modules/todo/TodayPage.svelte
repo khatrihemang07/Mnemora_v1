@@ -86,9 +86,10 @@
 
 <PageHeader title="Today" icon={VIEW_ICONS.today} hue="--hue-todo" moduleActions {titleOut}>
   {#snippet actions()}<TodoActions />{/snippet}
+  {#snippet subline()}{#if view}{countLabel(open, 'task')}{/if}{/snippet}
 </PageHeader>
 <div class="page-column">
-  <PageTitle title="Today" bind:out={titleOut}>
+  <PageTitle title="Today" icon={VIEW_ICONS.today} bind:out={titleOut}>
     {#snippet sub()}
       {#if view}<span class="inline-flex items-center gap-1.5"><CircleCheck class="size-3.5" />{countLabel(open, 'task')}</span>{/if}
     {/snippet}

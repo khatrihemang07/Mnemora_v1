@@ -23,7 +23,7 @@
   import ArrowLeft from '~icons/lucide/arrow-left';
   import IconButton from '../lib/ui/IconButton.svelte';
   import Kbd from '../lib/ui/Kbd.svelte';
-  import { pageHeader, topBarTitleShown } from '../lib/ui/page-header.svelte';
+  import { pageHeader, topBarTitleCentred } from '../lib/ui/page-header.svelte';
   import ResizablePanes from '../lib/ui/ResizablePanes.svelte';
   import Toaster from '../lib/ui/Toaster.svelte';
   import TooltipProvider from '../lib/ui/TooltipProvider.svelte';
@@ -51,6 +51,8 @@
   import { MAX_WIDTH, RAIL_WIDTH, settleDrag, shownWidth } from './sidebar-layout';
   import TabBar from './TabBar.svelte';
   import TitleBar from './TitleBar.svelte';
+  import TopBarTitle from './TopBarTitle.svelte';
+  import { watchBarScroll } from './bar-scroll';
 
   const info = createQuery(() => appInfoQuery);
   $effect(() => {
@@ -65,6 +67,28 @@
   const moduleActions = $derived(
     pageHeader.current?.moduleActions ? topBarActions(enabled.list, router.pathname) : [],
   );
+
+  /** A page with a big title of its own shows its collapsed title in the middle of the top bar. */
+  const centred = $derived(
+    !!pageHeader.current && !pageHeader.current.heading && topBarTitleCentred(pageHeader.current.titleOut),
+  );
+  /** Content has scrolled under the top bar: only then does it draw its hairline. */
+  let barScrolled = $state(false);
+  let barWatch: ReturnType<typeof watchBarScroll> | undefined;
+  const watchHairline = (host: HTMLElement) => {
+    barWatch = watchBarScroll(host, (scrolled) => (barScrolled = scrolled));
+    return () => {
+      barWatch?.stop();
+      barWatch = undefined;
+    };
+  };
+  // A new page (or Todo view) starts at the top. Derived, so that a page only re-claiming the header
+  // (its big title scrolling out) does not count as a new one.
+  const barPage = $derived(`${router.pathname}|${pageHeader.current?.title ?? ''}`);
+  $effect(() => {
+    void barPage;
+    untrack(() => barWatch?.reset());
+  });
 
   const moduleId = $derived(activeModuleId(router.pathname, navEntries(enabled.list)));
 
@@ -171,16 +195,22 @@
           <Sidebar />
         {/snippet}
         {#snippet main()}
+          {#snippet centreTitle()}
+            {#if pageHeader.current}<TopBarTitle entry={pageHeader.current} variant="centre" />{/if}
+          {/snippet}
           <!-- @container: the top-bar buttons collapse to icons when this column is narrow. -->
           <div class="@container flex h-full min-w-0 flex-col">
-            <TitleBar controls bar>
+            <TitleBar controls bar hairline={barScrolled} center={centred ? centreTitle : undefined}>
+              <!-- Expanded, the collapse button lives in the sidebar's top right; only the rail asks for it back here. -->
               <div class="pl-2 {isMac && shell.layout.rail ? 'pl-4' : ''}">
-                <IconButton
-                  icon={PanelLeft}
-                  label="Toggle sidebar"
-                  shortcut={shortcutLabel('\\')}
-                  onclick={() => shell.toggleSidebar()}
-                />
+                {#if shell.layout.rail}
+                  <IconButton
+                    icon={PanelLeft}
+                    label="Toggle sidebar"
+                    shortcut={shortcutLabel('\\')}
+                    onclick={() => shell.toggleSidebar()}
+                  />
+                {/if}
               </div>
               {#if pageHeader.current?.back}
                 <IconButton
@@ -192,29 +222,8 @@
               {/if}
               {#if pageHeader.current?.heading}
                 <div class="ml-2 flex min-w-0 items-center gap-2">{@render pageHeader.current?.heading?.()}</div>
-              {:else if pageHeader.current}
-                {@const Icon = pageHeader.current?.icon}
-                {@const shown = topBarTitleShown(pageHeader.current?.titleOut)}
-                <!-- A page with its own big title keeps this one hidden until the big one has scrolled out. -->
-                <div
-                  class="flex min-w-0 items-center transition-opacity duration-(--dur) ease-out {shown ? '' : 'pointer-events-none opacity-0'}"
-                  aria-hidden={shown ? undefined : true}
-                >
-                  {#if Icon}
-                    <span
-                      class="ml-2 shrink-0"
-                      style={pageHeader.current?.hue ? `color: var(${pageHeader.current.hue})` : undefined}
-                    >
-                      <Icon class="size-4.5" />
-                    </span>
-                  {/if}
-                  <h1
-                    class="ml-2 truncate font-content text-lg"
-                    style="font-weight: var(--display-weight); letter-spacing: var(--display-track)"
-                  >
-                    {pageHeader.current?.title}
-                  </h1>
-                </div>
+              {:else if pageHeader.current && !centred}
+                <TopBarTitle entry={pageHeader.current} variant="left" />
               {/if}
               {#snippet trailing()}
                 <div class="flex items-center gap-2 pr-3">
@@ -235,7 +244,7 @@
                 </div>
               {/snippet}
             </TitleBar>
-            <main class="min-h-0 flex-1">
+            <main class="min-h-0 flex-1" {@attach watchHairline}>
               <div class="h-full">
                 {#key router.pathname}
                   <div class="h-full route-fade">

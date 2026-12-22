@@ -17,12 +17,24 @@ export interface PageHeaderEntry {
    * view. The top bar then shows its small title only once it has. Left out, the top bar always does.
    */
   titleOut?: boolean;
+  /**
+   * A grey line under the collapsed title, centred in the top bar (a Task count; Upcoming's month
+   * control). Only shown while the title is collapsed (`titleOut`).
+   */
+  subline?: Snippet;
   /** A ← before the title that returns to the page you came from. */
   back?: { label: string; onclick: () => void };
 }
 
 /** Whether the top bar shows its small title: always, unless the page's big title is still in view. */
 export const topBarTitleShown = (titleOut: boolean | undefined): boolean => titleOut !== false;
+
+/** Whether the collapsed title sits in the middle of the top bar (a page with a big title of its own) or at the left. */
+export const topBarTitleCentred = (titleOut: boolean | undefined): boolean =>
+  titleOut !== undefined;
+
+/** The top bar's hairline: only once content has scrolled under it (`scrollTop` of the page's scroller). */
+export const barHairline = (scrollTop: number): boolean => scrollTop >= 1;
 
 /** What the desktop top bar shows. Written by `PageHeader`, read by the shell's top bar. */
 class PageHeaderState {
