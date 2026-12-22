@@ -193,6 +193,12 @@
     if (pressed) window.addEventListener('pointerup', check, { once: true, capture: true });
     else check();
   }
+  /** A press on the box's own padding keeps the cursor where it is. */
+  function holdFocus(e: MouseEvent) {
+    if (titleEditing && !(e.target as Element).closest('textarea, input, .cm-editor, button, a, [role="checkbox"]')) {
+      e.preventDefault();
+    }
+  }
   /** Puts the cursor back in the box (after "Keep editing"). */
   export function focusBox() {
     box?.querySelector('textarea')?.focus();
@@ -364,8 +370,10 @@
       />
       <div class="min-w-0">
         <!-- The border is always there, unpainted, so opening the box moves no text. -->
+        <!-- svelte-ignore a11y_no_static_element_interactions -- only watches focus and presses -->
         <div
           bind:this={box}
+          onmousedown={holdFocus}
           data-task-editbox={titleEditing ? '' : undefined}
           onfocusout={boxFocusOut}
           class="-mx-[9px] -mt-[5px] rounded-md border px-2 py-1 {titleEditing ? 'border-line-strong' : 'border-transparent'}"

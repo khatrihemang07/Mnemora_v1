@@ -243,7 +243,7 @@
   }
   const dialogDiscard = () => {
     // Nothing is left to keep when the sheet goes.
-    notesDraft = notesAtOpen;
+    if (titleEditing) notesDraft = notesAtOpen;
     outcome = 'leave';
     leaveGuard.answer(true);
   };
