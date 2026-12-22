@@ -188,8 +188,9 @@
   /*
    * A toast replaced by a newer one (toast.ts dismisses it) slides up and fades together with its
    * content, in --dur-toast (instant under Reduce motion). Sonner unmounts it at 200ms.
+   * `[data-expanded]` is there to outrank sonner's own rule, which slides it down (translateY(40%)).
    */
-  :global(html [data-sonner-toast][data-removed='true'][data-front='false'][data-swipe-out='false']) {
+  :global(html [data-sonner-toast][data-removed='true'][data-front='false'][data-swipe-out='false'][data-expanded]) {
     --y: translateY(-40%);
     opacity: 0;
     transition:
