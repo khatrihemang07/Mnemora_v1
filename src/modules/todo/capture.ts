@@ -406,7 +406,10 @@ export function typePriority(
   return { text: next, caret: next.length };
 }
 
-/** The name holds recognised words and nothing else, so there is no Task to send yet. */
+/**
+ * The name holds recognised words and nothing else, so there is no Task to send yet. Every add path
+ * on Mac and web asks this (the capture box and the ⌘K palette); a phone still adds such a name.
+ */
 export function tokenOnly(text: string, spans: readonly { start: number; end: number }[]): boolean {
   if (spans.length === 0) return false;
   // Last first, so cutting one leaves the earlier offsets true.

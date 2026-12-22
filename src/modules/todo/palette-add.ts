@@ -3,7 +3,7 @@ import { queryClient } from '../../lib/ipc/query-client';
 import { IpcError } from '../../lib/ipc/unwrap';
 import { notify, notifyError } from '../../lib/ui/toast';
 import { viewport } from '../../lib/viewport.svelte';
-import { type CaptureFields, NO_WORDS, resolveFields } from './capture';
+import { type CaptureFields, NO_WORDS, resolveFields, tokenOnly } from './capture';
 import { todoClock } from './clock.svelte';
 import { captureSummary } from './counts';
 import { todoPrefs } from './prefs.svelte';
@@ -61,7 +61,11 @@ export async function addTaskFromPalette(
   try {
     const reading = await read(text);
     if (!reading) return;
-    const { title, fields } = reading;
+    const { title, parsed, fields } = reading;
+    if (!viewport.isPhone && tokenOnly(text.trim(), parsed?.spans ?? [])) {
+      notifyError('A Task needs a name');
+      return;
+    }
     const target = fields.newList === null ? fields.listId : (await createList(fields.newList)).id;
     const task = await createTask({
       title,
