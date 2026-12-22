@@ -84,7 +84,7 @@ The Todo widget (Android 12+) is a native home-screen widget for the Todo Module
 | Started by | `make dev` (press `z` or `ARGS="--mac"`), `make build` | `make sandbox` (press `z`), `make android-dev` |
 | Identifier | `com.hemang.mnemora` | `com.hemang.mnemora.sandbox` |
 | Data | `<platform data root>/com.hemang.mnemora/data/mnemora.db` | `<platform data root>/com.hemang.mnemora.sandbox/data/mnemora.db` |
-| Config, logs | `.../config/device.toml`, `.../logs/` | same layout under the Sandbox folder |
+| Config, logs | `.../config/device.toml` and `drafts.json` (text typed and not saved), `.../logs/` | same layout under the Sandbox folder |
 
 The Environment is fixed at build time, so the two can never share a file. On macOS the platform data root is `~/Library/Application Support`.
 

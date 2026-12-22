@@ -53,6 +53,8 @@ macro_rules! specta_builder_for {
                 commands::device_set_sidebar,
                 commands::device_set_log_level,
                 commands::device_set_spellcheck,
+                commands::drafts_read,
+                commands::draft_keep,
                 commands::app_info,
                 links::app_take_links,
                 commands::log_ui_error,
@@ -334,6 +336,8 @@ mod ai_wire_tests;
 #[cfg(test)]
 mod ai_writes_tests;
 mod commands;
+#[cfg(test)]
+mod drafts_tests;
 mod editing;
 mod env_guard;
 mod journal;
@@ -1067,6 +1071,8 @@ mod tests {
             "todoListReorder",
             "todoListSetSort",
             "todoListSetGroup",
+            "draftsRead",
+            "draftKeep",
             "deviceSetSpellcheck",
             "syncGet",
             "syncSetEnabled",

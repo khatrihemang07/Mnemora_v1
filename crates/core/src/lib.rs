@@ -13,6 +13,7 @@ pub mod changelog;
 pub mod db;
 pub mod device;
 pub mod digest;
+pub mod drafts;
 pub mod editing;
 pub mod env;
 pub mod error;

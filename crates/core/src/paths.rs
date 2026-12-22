@@ -75,6 +75,11 @@ impl AppPaths {
         }
     }
 
+    /// Path of the file of kept drafts (see `drafts`).
+    pub fn drafts_file(&self) -> PathBuf {
+        self.config_dir.join("drafts.json")
+    }
+
     /// Path of the device settings file.
     pub fn device_file(&self) -> PathBuf {
         self.config_dir.join("device.toml")

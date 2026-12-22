@@ -554,6 +554,11 @@ export async function installMock() {
           device.log_level = level;
           return null;
         }
+        // The browser's own storage is all the mock has: no file to read back.
+        case 'drafts_read':
+          return null;
+        case 'draft_keep':
+          return null;
         case 'device_set_spellcheck':
           device.spellcheck = a.enabled === true;
           return null;

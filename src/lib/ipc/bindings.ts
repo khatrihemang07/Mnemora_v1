@@ -54,6 +54,10 @@ export const commands = {
 	deviceSetLogLevel: (level: string) => typedError<null, AppError>(__TAURI_INVOKE("device_set_log_level", { level })),
 	/**  Turns spellcheck in every text field on or off, and remembers it on this device. */
 	deviceSetSpellcheck: (enabled: boolean) => typedError<null, AppError>(__TAURI_INVOKE("device_set_spellcheck", { enabled })),
+	/**  The drafts kept on this device; none when none was ever kept. */
+	draftsRead: () => __TAURI_INVOKE<{ [key in string]: string } | null>("drafts_read"),
+	/**  Keeps a draft as it is typed, or with no `draft` drops it. */
+	draftKeep: (key: string, draft: string | null) => typedError<null, AppError>(__TAURI_INVOKE("draft_keep", { key, draft })),
 	/**  Version, environment, folders and the OS account's first name. */
 	appInfo: () => __TAURI_INVOKE<AppInfo>("app_info"),
 	/**  The links that opened the app since the last call, oldest first. */

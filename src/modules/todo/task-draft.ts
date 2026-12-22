@@ -4,6 +4,7 @@
  * another device), and the box opens with it the next time the Task is shown. It never touches the
  * stored Task: only Save does.
  */
+import { draftStorage } from '../../lib/kept-drafts';
 
 export interface TaskText {
   title: string;
@@ -44,9 +45,5 @@ export function taskDrafts(storage: DraftStorage) {
   };
 }
 
-/** The app's drafts. `localStorage` is reached lazily, so importing this never needs a window. */
-export const drafts = taskDrafts({
-  getItem: (k) => localStorage.getItem(k),
-  setItem: (k, v) => localStorage.setItem(k, v),
-  removeItem: (k) => localStorage.removeItem(k),
-});
+/** The app's drafts, copied to a file as they are written (see `kept-drafts.ts`). */
+export const drafts = taskDrafts(draftStorage);
