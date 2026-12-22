@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  drawnSubtasks,
+  focusAfterClose,
   HIDDEN_LIMIT,
   hideCompletedLabel,
   parseHiddenIds,
   progressRing,
+  subtaskHeader,
   toggleHidden,
   visibleSubtasks,
 } from './subtask-block';
@@ -76,5 +79,47 @@ describe('remembering Hide completed per Task', () => {
     expect(next).toHaveLength(HIDDEN_LIMIT);
     expect(next[0]).toBe('t1');
     expect(next.at(-1)).toBe('new');
+  });
+});
+
+describe('drawnSubtasks', () => {
+  const rows = [
+    { id: 'a', state: 'done' },
+    { id: 'b', state: 'open' },
+    { id: 'c', state: 'wont' },
+    { id: 'd', state: 'open' },
+  ];
+  const ids = (part: { id: string }[]) => part.map((r) => r.id);
+
+  it('draws the open ones above the add row and the closed ones below it, each in their order', () => {
+    const drawn = drawnSubtasks(rows, false);
+    expect(ids(drawn.open)).toEqual(['b', 'd']);
+    expect(ids(drawn.closed)).toEqual(['a', 'c']);
+  });
+
+  it('leaves completed ones out while they are hidden, but keeps the one open in the modal', () => {
+    expect(ids(drawnSubtasks(rows, true).closed)).toEqual([]);
+    expect(ids(drawnSubtasks(rows, true, 'c').closed)).toEqual(['c']);
+  });
+});
+
+describe('subtaskHeader', () => {
+  it('counts, with no progress until one is done', () => {
+    expect(subtaskHeader(0, 3)).toEqual({ count: '0/3', progress: false });
+  });
+
+  it('shows the ring and Hide completed from the first one done', () => {
+    expect(subtaskHeader(1, 3)).toEqual({ count: '1/3', progress: true });
+  });
+});
+
+describe('focusAfterClose', () => {
+  it('is the Sub-task added last', () => {
+    expect(focusAfterClose('c', ['a', 'b', 'c'])).toBe('c');
+  });
+
+  it('is none (the add button) when nothing was added, or its row is not drawn', () => {
+    expect(focusAfterClose(null, ['a'])).toBeNull();
+    expect(focusAfterClose('z', ['a'])).toBeNull();
   });
 });

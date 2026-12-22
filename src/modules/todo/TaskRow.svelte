@@ -7,7 +7,7 @@
   smart day (Today, or Tomorrow when it is due today), ✎ Quick edit, 📅 When… and 💬 Comment, in that order. The meta
   line reads date · ⤷ n/m Sub-tasks · 💬 count, then our extras (time, Repeat, checklist; see row-meta.ts) on desktop.
   In Today and Upcoming on desktop (`dateView`) a Sub-task is a plain row, with no "↳ Parent" line; a parent's count is a ⌄ toggle that lists
-  all its Sub-tasks under it (any date, `InlineSubtasks`; view-local, the stored fold is untouched) and a Sub-task with children of its own shows "⤷ n/m ›", which opens it. A done Sub-task under an open parent stays in the tree, greyed and struck through, with its filled tick (`nested`: the Task modal's rows, whose `depth` is 0). The menu (⋯, right-click,
+  all its Sub-tasks under it (any date, `InlineSubtasks`; view-local, the stored fold is untouched) and a Sub-task with children of its own shows "⤷ n/m ›", which opens it (in the Task modal's rows a plain "⤷n/m"). A done Sub-task under an open parent stays in the tree, greyed and struck through, with its filled tick (`nested`: the Task modal's rows, whose `depth` is 0). The menu (⋯, right-click,
   long-press on a phone) holds Open, Quick edit (E: the row becomes the capture box), When…, Priority…, Move to list…,
   Won't do (Skip to ‹date› on a repeating Task: it moves on and records no occurrence) and Delete. The
   keys (E, D, T, M, 1 to 4, Space, ⇧Space, ↵, ⌫) act on the focused row only, never on one the
@@ -158,7 +158,7 @@
   const greyed = $derived(task.state === 'done' && (task.depth > 0 || nested || completed));
   /** What the "⤷ 1/3" count does here: fold the stored way, toggle Sub-tasks inline, or open the Sub-task. */
   const countAction = $derived(
-    childrenAction(task, { dateView, phone: viewport.isPhone, inline }),
+    childrenAction(task, { dateView, phone: viewport.isPhone, inline, modal: via === 'modal' }),
   );
   const parentOfRows = $derived(countAction !== null);
   /** Desktop Inbox and Lists: the fold chevron sits in the left gutter before the tick, not in the meta line. */
@@ -340,7 +340,7 @@
   {@attach rowStops({
     // The modal's Sub-tasks are a list of their own: one Tab stop, and ↑ ↓ walk its rows.
     group: via === 'modal' ? 'task-modal' : 'task',
-    walk: via === 'modal' ? { scope: '[data-task-group]' } : undefined,
+    walk: via === 'modal' ? { scope: '[data-subtask-rows]' } : undefined,
     onmenu: () => {
       const title = row?.querySelector<HTMLElement>('[data-row-home]');
       if (title) openMenu(title);
@@ -460,7 +460,7 @@
           {#if part === 'occurrence' && occurrence}
             <span class="inline-flex items-center gap-1"><Repeat class="size-3" />occurrence</span>
           {/if}
-          {#if part === 'children' && gutterFold}
+          {#if part === 'children' && (gutterFold || countAction === 'count')}
             <span class="inline-flex items-center gap-1 desktop:gap-px tabular-nums"><CornerDownRight class="size-3" />{task.child_done}/{task.child_total}</span>
           {:else if part === 'children' && countAction === 'fold'}
             <button

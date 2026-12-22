@@ -7,7 +7,9 @@
   is the bordered composer (CaptureBox `composer`); the phone keeps its own look. On desktop it is 13px with a plain grey +, or an accent ⊕ under a list that has Tasks, and its words turn accent on hover.
   With a `parentId` it
   adds Sub-tasks (the Task modal's "+ Add sub-task"): `listId` is the parent's List, shown on a locked chip,
-  and `onadded` hears each Task added (the box stays open for the next). The box reads dates, Lists, Priorities and Repeats out of what is typed (see CaptureBox). Q
+  and `onadded` hears each Task added (the box stays open for the next). Under the open Sub-task composer
+  a faint "⊕ Add sub-task" line puts the cursor back in it. `onescape` is told the last Task added when
+  Esc or × closes the box, and returns true if it moved the focus itself. The box reads dates, Lists, Priorities and Repeats out of what is typed (see CaptureBox). Q
   and the top bar's "New task" open the first of these rows on the page.
 -->
 <script lang="ts">
@@ -30,6 +32,7 @@
     parentId?: string | null;
     /** A Task was added (the box stays open); `where` names its List, or the Inbox. */
     onadded?: (task: Task, where: string) => void;
+    onescape?: (lastAdded: string | null) => boolean;
   }
   let {
     listId = null,
@@ -38,6 +41,7 @@
     hasTasks = false,
     parentId = null,
     onadded,
+    onescape,
   }: Props = $props();
 
   let open = $state(false);
@@ -57,9 +61,23 @@
     return () => ro.disconnect();
   });
 
+  /** The last Task added since the box opened. */
+  let lastAdded: string | null = null;
+  function start() {
+    lastAdded = null;
+    open = true;
+  }
+  const added = $derived(
+    onadded &&
+      ((task: Task, where: string) => {
+        lastAdded = task.id;
+        onadded(task, where);
+      }),
+  );
+
   function close(returnFocus: boolean) {
     open = false;
-    if (returnFocus) void tick().then(() => opener?.focus());
+    if (returnFocus && !onescape?.(lastAdded)) void tick().then(() => opener?.focus());
   }
 </script>
 
@@ -73,16 +91,31 @@
       {date}
       {parentId}
       listLocked={parentId !== null}
-      {onadded}
+      onadded={added}
       onclose={(reason) => close(reason === 'escape')}
     />
+    {#if parentId !== null && !phone}
+      <!-- A sign that more can follow, for the pointer only: the composer above is the keyboard's way. -->
+      <button
+        type="button"
+        tabindex="-1"
+        aria-hidden="true"
+        onpointerdown={(e) => e.preventDefault()}
+        onmousedown={(e) => e.preventDefault()}
+        onclick={() => box?.querySelector('textarea')?.focus()}
+        class="grid w-full cursor-text grid-cols-[26px_1fr] items-center gap-x-2 py-1 text-left text-[0.8125rem] text-faint opacity-50"
+      >
+        <CirclePlus class="size-4.5 justify-self-center text-accent" />
+        <span>{label}</span>
+      </button>
+    {/if}
   </div>
 {:else}
   <button
     bind:this={opener}
     type="button"
     data-new-task
-    onclick={() => (open = true)}
+    onclick={start}
     class="grid w-full cursor-text grid-cols-[26px_1fr] items-center gap-x-2 rounded-sm px-2 py-1.75 text-left text-faint
       transition-colors duration-(--dur) ease-out hover:bg-hover hover:text-muted phone:grid-cols-[30px_1fr] phone:px-1.5 phone:py-2.5
       desktop:px-0 desktop:py-2 desktop:text-[0.8125rem] desktop:hover:bg-transparent desktop:hover:text-accent"

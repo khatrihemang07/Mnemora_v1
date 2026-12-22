@@ -46,15 +46,17 @@ export const addRowLabel = (label: string, phone: boolean): string =>
 /**
  * What a row's "⤷ n/m" count does: `fold` the stored fold (everywhere but desktop date views),
  * `inline` toggle all the Sub-tasks under a parent in Today or Upcoming (view-local, never stored),
- * `open` open a Sub-task that has children of its own, or null when there are none.
+ * `open` open a Sub-task that has children of its own, `count` only the figure (the desktop Task
+ * modal's rows), or null when there are none.
  */
-export type ChildrenAction = 'fold' | 'inline' | 'open';
+export type ChildrenAction = 'fold' | 'inline' | 'open' | 'count';
 
 export function childrenAction(
   task: { parent_title: string | null; child_total: number },
-  ctx: { dateView: boolean; phone: boolean; inline: boolean },
+  ctx: { dateView: boolean; phone: boolean; inline: boolean; modal?: boolean },
 ): ChildrenAction | null {
   if (task.child_total === 0) return null;
+  if (ctx.modal && !ctx.phone) return 'count';
   if (!ctx.dateView || ctx.phone) return 'fold';
   return task.parent_title !== null || ctx.inline ? 'open' : 'inline';
 }

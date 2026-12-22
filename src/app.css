@@ -419,26 +419,33 @@ body[data-dragging] * {
   }
 }
 
-/* A Sub-task just added in the desktop Task modal: a short Todo-hue tint, then gone. No flash under reduced motion. */
-.flash-todo {
-  animation: flash-todo 600ms var(--ease);
+/*
+ * The Task modal's Sub-task rows: the one just added (`flash-todo`, for a moment) and the one with the
+ * keyboard's focus wear a 2px accent box that reaches a little past the column. Nothing moves, so
+ * reduced motion keeps it.
+ */
+.subtask-row {
+  position: relative;
+  isolation: isolate;
 }
-@keyframes flash-todo {
-  0%,
-  35% {
-    background-color: color-mix(in oklch, var(--hue-todo) 18%, transparent);
-  }
-  100% {
-    background-color: transparent;
-  }
+.subtask-row.flash-todo::before,
+.subtask-row:has([data-row-home]:focus-visible)::before {
+  content: "";
+  position: absolute;
+  inset: 0 -8px;
+  z-index: -1;
+  border: 2px solid var(--accent);
+  border-radius: 6px;
+  background-color: color-mix(in oklch, var(--accent) 10%, transparent);
+  pointer-events: none;
 }
-:root[data-reduce-motion="true"] .flash-todo {
-  animation: none;
+.subtask-row.flash-todo [data-row-actions] > button {
+  opacity: 1;
 }
-@media (prefers-reduced-motion: reduce) {
-  .flash-todo {
-    animation: none;
-  }
+/* The icons' own surface would cut a hole in the fill. */
+.subtask-row.flash-todo [data-row-actions],
+.subtask-row:has([data-row-home]:focus-visible) [data-row-actions] {
+  background-color: transparent;
 }
 
 /*

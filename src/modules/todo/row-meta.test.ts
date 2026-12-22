@@ -68,6 +68,11 @@ describe('childrenAction', () => {
     expect(childrenAction(sub, { dateView: true, phone: false, inline: false })).toBe('open');
     expect(childrenAction(parent, { dateView: true, phone: false, inline: true })).toBe('open');
   });
+  it('only counts in the desktop Task modal: a plain figure, with nothing to press', () => {
+    const modal = { dateView: true, phone: false, inline: true, modal: true };
+    expect(childrenAction(sub, modal)).toBe('count');
+    expect(childrenAction({ parent_title: 'Trip', child_total: 0 }, modal)).toBeNull();
+  });
   it('shows nothing without children', () => {
     expect(
       childrenAction(

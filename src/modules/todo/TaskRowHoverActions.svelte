@@ -63,7 +63,7 @@
   );
 </script>
 
-<div class="flex items-start gap-0.5 desktop:absolute desktop:top-2.25 desktop:right-0 desktop:gap-1 desktop:rounded-md {surface}">
+<div data-row-actions class="flex items-start gap-0.5 desktop:absolute desktop:top-2.25 desktop:right-0 desktop:gap-1 desktop:rounded-md {surface}">
   {#if list && viewport.isPhone}
     <span class="mt-px mr-1.5 flex max-w-36 items-center gap-1 truncate pt-px text-xs text-faint phone:max-w-24">
       <ListGlyph emoji={list.emoji} class="[&_span]:text-xs [&_svg]:size-3.5" />

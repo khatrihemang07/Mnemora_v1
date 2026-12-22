@@ -1,6 +1,7 @@
 import { createQuery } from '@tanstack/svelte-query';
+import { viewport } from '../../lib/viewport.svelte';
 import { childrenQuery } from './queries';
-import { visibleSubtasks } from './subtask-block';
+import { drawnSubtasks, visibleSubtasks } from './subtask-block';
 import { subtaskPrefs } from './subtask-prefs.svelte';
 import { taskFocus } from './task-focus.svelte';
 import { stepOrder, stepTargets } from './task-modal';
@@ -31,7 +32,11 @@ export class TaskStepper {
     const rows = this.siblingsQuery.data;
     const parent = this.#src.parentId();
     if (!rows || !parent) return null;
-    return visibleSubtasks(rows, subtaskPrefs.hidden(parent), this.#src.id()).map((t) => t.id);
+    const hidden = subtaskPrefs.hidden(parent);
+    // Mac and web draw the done ones under the add row, so ↑ ↓ reach them last; the phone keeps its order.
+    if (viewport.isPhone) return visibleSubtasks(rows, hidden, this.#src.id()).map((t) => t.id);
+    const drawn = drawnSubtasks(rows, hidden, this.#src.id());
+    return [...drawn.open, ...drawn.closed].map((t) => t.id);
   }
 
   /** The Tasks before and after the open one (null past the ends). */
