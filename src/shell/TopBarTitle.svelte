@@ -16,6 +16,7 @@
   <div
     class="flex min-w-0 flex-col items-center transition-opacity duration-(--dur) ease-out {shown ? '' : 'opacity-0'}"
     aria-hidden={shown ? undefined : true}
+    inert={!shown}
   >
     <div class="flex min-w-0 items-center gap-1.5">
       {#if entry.glyph}

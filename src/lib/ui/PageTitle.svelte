@@ -67,6 +67,7 @@
       </div>
       {#if aside}<div class="flex shrink-0 items-center gap-3">{@render aside()}</div>{/if}
     </div>
-    {#if sub}<div class="mt-0.5 text-sm text-muted {fade}">{@render sub()}</div>{/if}
+    <!-- Faded out, it takes no press either: the top bar has what it held. -->
+    {#if sub}<div class="mt-0.5 text-sm text-muted {fade}" inert={out}>{@render sub()}</div>{/if}
   </div>
 {/if}

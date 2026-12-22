@@ -1,25 +1,23 @@
 <!--
-  WeekStrip: Upcoming's sticky header. A month label ("December 2026 ⌄") with a today button, over a
-  strip of one week: seven days with a dot under each that has Tasks; days before today are
-  disabled, today can be picked; ‹ › move by a week (desktop) and, on a phone, a swipe on the strip
-  does too: the week follows the finger and settles (the Module pager's maths, lib/swipe.ts), and
-  the strip is a `data-no-pager` region so that swipe never changes Module. Tapping the label opens a
-  scrolling month grid (`WeekGrid`) in place of the strip; the label then follows the month in view,
-  the chevron flips, picking a day (or the label again, or Esc) closes it. `selected` is filled and
-  the strip shows its week whenever it changes (the page sets it as the list scrolls). Picking a day
-  tells the page, which scrolls to it. The week starts on the Week start Setting.
+  WeekStrip: Upcoming's sticky header, a strip of one week. Days before today are disabled, today can
+  be picked, `selected` is highlighted and the strip shows its week whenever it changes (the page
+  sets it as the list scrolls). Picking a day tells the page, which scrolls to it. The month grid
+  (`WeekGrid`) takes the strip's place while `open`; picking a day there (or Esc) closes it. The week
+  starts on the Week start Setting.
+  Mac and web: one line, "Mon 21 · Tue 22 …", the highlighted day's number in an accent badge and
+  today's in bold; the month label and ‹ Today › are the page's (`MonthButton`, `WeekNav`).
+  A phone: its own month label and today button over seven days, each with a dot when it has Tasks; a
+  swipe on the strip moves a week: the week follows the finger and settles (the Module pager's maths,
+  lib/swipe.ts), and the strip is a `data-no-pager` region so that swipe never changes Module.
 -->
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import ChevronDown from '~icons/lucide/chevron-down';
-  import ChevronLeft from '~icons/lucide/chevron-left';
-  import ChevronRight from '~icons/lucide/chevron-right';
   import { CLICK_GUARD_MS } from '../../lib/click-guard';
   import { cssTimeMs } from '../../lib/css-time';
   import { closeOnBack } from '../../lib/router';
   import { createPagerGesture, type PagerGesture } from '../../lib/swipe';
   import { addDays, type WeekStart } from '../../lib/ui/calendar';
-  import IconButton from '../../lib/ui/IconButton.svelte';
   import WeekGrid from '../../lib/ui/WeekGrid.svelte';
   import { monthLabel } from '../../lib/ui/week-grid';
   import { dayText, weekdayShort, weekStartOf } from '../../lib/ui/when-grid';
@@ -35,18 +33,30 @@
     busy: ReadonlySet<string>;
     selected: string | null;
     onpick: (date: string) => void;
+    /** The month grid is open in place of the strip. */
+    open?: boolean;
+    /** The month (`YYYY-MM`) in view in the open grid. */
+    gridMonth?: string;
     /** The grid opened or closed: the page keeps the highlight where it is while the layout moves. */
     onexpand?: () => void;
   }
-  let { today, weekStart, last, busy, selected, onpick, onexpand }: Props = $props();
+  let {
+    today,
+    weekStart,
+    last,
+    busy,
+    selected,
+    onpick,
+    open = $bindable(false),
+    gridMonth = $bindable(''),
+    onexpand,
+  }: Props = $props();
 
   /** A release settles over this many `--dur`, as the Module pager does. */
   const SETTLE_DURS = 2;
 
   /** Weeks after this one. */
   let offset = $state(0);
-  let open = $state(false);
-  let gridMonth = $state('');
   let label = $state<HTMLButtonElement | null>(null);
   let track = $state<HTMLDivElement | null>(null);
 
@@ -60,11 +70,31 @@
     if (selected !== null) offset = Math.min(weekOffset(today, selected, weekStart), maxOffset);
   });
 
-  function setOpen(next: boolean) {
-    if (next === open) return;
-    if (next) gridMonth = (selected ?? today).slice(0, 7);
-    open = next;
-    onexpand?.();
+  // What had focus when the grid opened, and whether the grid is being driven by keyboard: focus
+  // goes back only then, so a mouse pick leaves no ring behind.
+  let opener: Element | null = null;
+  let byKeyboard = false;
+  let was = false;
+  // The grid is opened from here (phone) and from the page's month label (Mac and web).
+  $effect.pre(() => {
+    const now = open;
+    untrack(() => {
+      if (now === was) return;
+      was = now;
+      if (now) {
+        gridMonth = (selected ?? today).slice(0, 7);
+        opener = document.activeElement;
+        byKeyboard = false;
+      }
+      onexpand?.();
+    });
+  });
+
+  const setOpen = (next: boolean) => (open = next);
+
+  function giveFocusBack() {
+    if (viewport.isPhone) label?.focus();
+    else if (byKeyboard && opener instanceof HTMLElement && opener.isConnected) opener.focus();
   }
 
   // Android Back closes the grid before it leaves the page.
@@ -82,15 +112,16 @@
     if (!wasOpen) return;
     // The grid's day button is gone: focus goes back to the label that opened it.
     await tick();
-    label?.focus();
+    giveFocusBack();
   }
 
   async function onkeydown(e: KeyboardEvent) {
+    byKeyboard = true;
     if (e.key !== 'Escape' || !open) return;
     e.stopPropagation();
     setOpen(false);
     await tick();
-    label?.focus();
+    giveFocusBack();
   }
 
   // --- the swipe (phone) ---
@@ -203,7 +234,8 @@
   }
 </script>
 
-<div data-no-pager {onkeydown} role="presentation">
+<div data-no-pager {onkeydown} onpointerdown={() => (byKeyboard = false)} role="presentation">
+  {#if viewport.isPhone}
   <div class="flex items-center justify-between gap-2 pt-1">
     <button
       bind:this={label}
@@ -234,6 +266,7 @@
       </span>
     </button>
   </div>
+  {/if}
 
   {#if open}
     <WeekGrid
@@ -249,20 +282,8 @@
       onmonth={(m) => (gridMonth = m)}
       class="border-b border-line pb-1.5"
     />
-  {:else}
-    <div
-      class="grid grid-cols-[28px_1fr_28px] items-center gap-0.5 border-b border-line py-1.5 phone:grid-cols-[1fr]"
-      role="group"
-      aria-label="Week of {month}"
-    >
-      <IconButton
-        icon={ChevronLeft}
-        label="Previous week"
-        size="sm"
-        disabled={offset === 0}
-        onclick={() => (offset -= 1)}
-        class="text-faint phone:hidden"
-      />
+  {:else if viewport.isPhone}
+    <div class="border-b border-line py-1.5" role="group" aria-label="Week of {month}">
       <div class="overflow-hidden">
         <div
           bind:this={track}
@@ -302,14 +323,27 @@
           {/each}
         </div>
       </div>
-      <IconButton
-        icon={ChevronRight}
-        label="Next week"
-        size="sm"
-        disabled={offset >= maxOffset}
-        onclick={() => (offset += 1)}
-        class="text-faint phone:hidden"
-      />
+    </div>
+  {:else}
+    <div class="grid grid-cols-7 border-b border-line py-1" role="group" aria-label="Week of {month}">
+      {#each days as date (date)}
+        {@const off = date < today || date > last}
+        {@const chosen = selected === date}
+        <button
+          type="button"
+          disabled={off}
+          aria-pressed={chosen}
+          aria-label={dayText(date, today) + (busy.has(date) ? ', has Tasks' : '')}
+          onclick={() => pick(date)}
+          class="flex h-6 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-sm text-xs transition-colors duration-(--dur) ease-out
+            hover:bg-hover disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent {date === today ? 'font-bold text-ink' : 'text-muted'}"
+        >
+          {weekdayShort(date)}
+          <span class="grid h-[18px] min-w-[18px] place-items-center rounded-sm px-0.5 tabular-nums {chosen ? 'bg-accent font-semibold text-on-accent' : ''}">
+            {Number(date.slice(8))}
+          </span>
+        </button>
+      {/each}
     </div>
   {/if}
 </div>

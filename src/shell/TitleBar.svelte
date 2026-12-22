@@ -1,7 +1,9 @@
 <!--
   TitleBar: the integrated drag strip. macOS keeps its native traffic lights (overlay style,
   so the strip just leaves room for them); Windows and Linux get custom controls.
-  A page top bar (`bar`) can centre a title over it (`center`) and shows its hairline only when `hairline`.
+  A page top bar (`bar`) can centre a title in it (`center`) and shows its hairline only when
+  `hairline`. The centred title stays in the middle while both sides fit in their halves and moves
+  over, never under them, where one does not (a narrow window).
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
@@ -26,17 +28,23 @@
 
 <div
   data-tauri-drag-region
-  class="relative flex shrink-0 items-center {bar
+  class="shrink-0 items-center {center ? 'grid grid-cols-[1fr_auto_1fr]' : 'flex'} {bar
     ? `h-[50px] border-b transition-colors duration-(--dur) ease-out ${hairline ? 'border-line' : 'border-transparent'}`
     : 'h-(--titlebar-h)'}"
 >
-  {@render children?.()}
-  <div data-tauri-drag-region class="h-full flex-1"></div>
+  <!-- With no centred title the two sides are not boxes of their own (`contents`). -->
+  <div data-tauri-drag-region class={center ? 'flex h-full items-center' : 'contents'}>
+    {@render children?.()}
+  </div>
   {#if center}
-    <div class="pointer-events-none absolute inset-y-0 left-1/2 flex max-w-[44%] -translate-x-1/2 items-center justify-center">
+    <div class="pointer-events-none flex max-w-64 min-w-0 items-center justify-center px-2">
       {@render center()}
     </div>
+  {:else}
+    <div data-tauri-drag-region class="h-full flex-1"></div>
   {/if}
-  {@render trailing?.()}
-  {#if showControls}<WindowControls />{/if}
+  <div data-tauri-drag-region class={center ? 'flex h-full items-center justify-end' : 'contents'}>
+    {@render trailing?.()}
+    {#if showControls}<WindowControls />{/if}
+  </div>
 </div>

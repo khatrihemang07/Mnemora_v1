@@ -1,17 +1,22 @@
 <!--
   UpcomingPage: dated Tasks from today on, every day listed (empty days as dimmed headings) under a
-  serif day heading, Overdue on top (with Reschedule, like Today). "Group:" at the right regroups
+  day heading (serif on a phone), Overdue on top (with Reschedule, like Today). "Group:" at the right regroups
   them by Priority or List instead (remembered); the week strip shows only grouped by Day.
   The list covers INITIAL_DAYS and grows by EXTEND_DAYS each time you scroll to its end, never past
-  MAX_DAYS (a busy day further out is still listed). A sticky strip above (month label, week, month
-  grid) follows the list: the day at the top of the screen is the highlighted one and its week is
-  shown. Picking a day in the strip or grid scrolls the list to it, and the highlight stays on it until you scroll
-  or press a key yourself (the clamp at the list's end cannot pull it back). "Add to this day" on a phone is shown on days with Tasks and on the picked day (a Mac shows "Add task" under every day, empty ones too),
-  and dragging a Task onto a day sets its date. Midnight rolls the page over by itself.
+  MAX_DAYS (a busy day further out is still listed). A sticky strip above (the week, or the month
+  grid) follows the list: the day at the top of the list is the highlighted one (`dayAtTop`) and its
+  week and month are shown. Picking a day in the strip or grid scrolls the list to it, and the
+  highlight stays on it until you scroll or press a key yourself (the clamp at the list's end cannot
+  pull it back). On Mac and web the month label and ‹ Today › sit under the big title and move to the
+  top bar as it scrolls away; the strip and the current day heading stay pinned. "Add to this day"
+  on a phone is shown on days with Tasks and on the picked day (a Mac shows "Add task" under every
+  day, empty ones too), and dragging a Task onto a day sets its date. Midnight rolls the page over by
+  itself.
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
   import { onMount, tick } from 'svelte';
+  import type { GroupBy } from '../../lib/ipc/bindings';
   import EmptyLine from '../../lib/ui/EmptyLine.svelte';
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
   import PageHeader from '../../lib/ui/PageHeader.svelte';
@@ -25,8 +30,10 @@
   import { todoPrefs } from './prefs.svelte';
   import { savePreference, upcomingQuery } from './queries';
   import { useSidebar } from './sidebar.svelte';
+  import MonthButton from './MonthButton.svelte';
   import TaskGroups from './TaskGroups.svelte';
   import {
+    dayAtTop,
     EXTEND_DAYS,
     extraToReach,
     horizonEnd,
@@ -35,16 +42,20 @@
     MAX_DAYS,
     upcomingAddLabel,
     upcomingAddShown,
+    weekStep,
     withEmptyDays,
   } from './upcoming-days';
   import ViewOptions from './ViewOptions.svelte';
   import { VIEW_ICONS } from './view-icons';
+  import WeekNav from './WeekNav.svelte';
   import WeekStrip from './WeekStrip.svelte';
   import RescheduleLink from './RescheduleLink.svelte';
 
   /** Frames to wait for a scroll to stop (about two seconds), and the error left alone. */
   const SETTLE_FRAMES = 120;
   const RESTING_SLOP_PX = 3;
+  /** Mac and web: a pinned day heading tucks this much of its top padding under the strip. */
+  const PIN_TUCK_PX = 12;
 
   /** The big title has scrolled out: the top bar's small one fades in. */
   let titleOut = $state(false);
@@ -70,6 +81,15 @@
     if (selected !== null && selected < todoClock.today) selected = todoClock.today;
   });
 
+  // The month grid, opened by the month label (under the title, in the top bar or on a phone's strip).
+  let gridOpen = $state(false);
+  let gridMonth = $state('');
+  const labelDate = $derived(gridOpen && gridMonth ? gridMonth : (selected ?? todoClock.today));
+  const prevWeek = $derived(
+    weekStep(todoClock.today, selected, -1, todoPrefs.weekStart, last),
+  );
+  const nextWeek = $derived(weekStep(todoClock.today, selected, 1, todoPrefs.weekStart, last));
+
   /** Days added to the first INITIAL_DAYS by scrolling or picking. */
   let extra = $state(0);
   const through = $derived(horizonEnd(todoClock.today, extra));
@@ -93,7 +113,9 @@
    * ends it, so it needs no `scrollend` (not every WebView has one) and no timer.
    */
   let hold: string | null = null;
-  /** Where the sticky header's lower edge sits below the top of the scroller, plus a gap. */
+  /** Where the sticky header's lower edge sits below the top of the scroller. */
+  let stuck = 72;
+  /** Where a day's section rests when scrolled to, below the top of the scroller. */
   let groupTop = $state(80);
 
   const scrollParent = (el: HTMLElement): HTMLElement | Window => {
@@ -105,10 +127,28 @@
 
   function measure() {
     if (!header) return;
-    const pad = viewport.isPhone ? 0 : Number.parseFloat(getComputedStyle(header).paddingTop) || 0;
-    const stuck = viewport.isPhone ? 56 + header.offsetHeight : header.offsetHeight - pad;
-    groupTop = stuck + 8;
+    stuck = viewport.isPhone ? 56 + header.offsetHeight : header.offsetHeight;
+    groupTop = viewport.isPhone ? stuck + 8 : stuck - PIN_TUCK_PX;
   }
+
+  // The highlighted day is the one at the top of the list, just under the sticky header. Read once
+  // per frame while the list scrolls (`dayAtTop` looks at a few sections of the 730).
+  let spyFrame = 0;
+  function spy() {
+    spyFrame = 0;
+    if (hold !== null || !column || !byDay) return;
+    const sections = column.querySelectorAll<HTMLElement>('section[id^="upcoming-"]');
+    const at = dayAtTop(
+      sections.length,
+      (i) => sections[i]?.getBoundingClientRect().top ?? 0,
+      scrollerTop() + stuck + 8,
+    );
+    const date = at === null ? '' : (sections[at]?.id.slice('upcoming-'.length) ?? '');
+    if (date !== '' && date >= todoClock.today) selected = date;
+  }
+  const onscroll = () => {
+    spyFrame ||= requestAnimationFrame(spy);
+  };
 
   const letGo = () => {
     hold = null;
@@ -160,37 +200,23 @@
     const parent = scrollParent(column);
     const events = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
     for (const name of events) parent.addEventListener(name, letGo, { passive: true });
+    parent.addEventListener('scroll', onscroll, { passive: true });
     scroller = parent;
     const resize = new ResizeObserver(measure);
     if (header) resize.observe(header);
     measure();
     return () => {
       for (const name of events) parent.removeEventListener(name, letGo);
+      parent.removeEventListener('scroll', onscroll);
+      cancelAnimationFrame(spyFrame);
       resize.disconnect();
     };
   });
 
-  // The highlighted day is the day whose section crosses a one-pixel band just under the sticky
-  // header: the browser reports when a section enters it, so nothing is measured per scroll frame.
-  // Sections are contiguous, so one is always in the band (730 days stay cheap).
+  // New sections (another grouping, more days, a fresh read) can change which day is at the top.
   $effect(() => {
     void groups;
-    const root = scroller;
-    if (!column || !byDay || root === null) return;
-    const height = root instanceof HTMLElement ? root.clientHeight : window.innerHeight;
-    const below = Math.max(0, height - groupTop - 1);
-    const watch = new IntersectionObserver(
-      (entries) => {
-        if (hold !== null) return;
-        for (const e of entries) {
-          const date = e.isIntersecting ? e.target.id.slice('upcoming-'.length) : '';
-          if (date >= todoClock.today && date !== '') selected = date;
-        }
-      },
-      { root: root instanceof HTMLElement ? root : null, rootMargin: `-${groupTop}px 0px -${below}px 0px` },
-    );
-    for (const el of column.querySelectorAll('section[id^="upcoming-"]')) watch.observe(el);
-    return () => watch.disconnect();
+    if (scroller !== null) onscroll();
   });
 
   // The list grows when its end comes near; a new observer per length also fires for an end that
@@ -209,16 +235,39 @@
   });
 </script>
 
+{#snippet grouping(groupBy: GroupBy)}
+  <ViewOptions
+    class="justify-end {groupBy === 'day' ? 'mt-1' : ''}"
+    {groupBy}
+    groupOptions={GROUP_OPTIONS.upcoming}
+    ongroup={(next) => void savePreference(GROUP_PREF_KEYS.upcoming, next)}
+  />
+{/snippet}
+{#snippet weekNav()}
+  <WeekNav prev={prevWeek} next={nextWeek} today={todoClock.today} onpick={(date) => void pick(date)} />
+{/snippet}
+
 <PageHeader title="Upcoming" icon={VIEW_ICONS.upcoming} hue="--hue-todo" moduleActions {titleOut}>
-  {#snippet actions()}<TodoActions />{/snippet}
+  {#snippet actions()}
+    {#if titleOut && byDay}{@render weekNav()}{/if}
+    <TodoActions />
+  {/snippet}
+  {#snippet subline()}
+    {#if byDay}<MonthButton date={labelDate} open={gridOpen} quiet ontoggle={(next) => (gridOpen = next)} />{/if}
+  {/snippet}
 </PageHeader>
-<div class="page-column" bind:this={column} style="--group-top: {groupTop}px">
-  <!-- The sticky header below pulls itself up by --pad: the padding here keeps it off the title. -->
-  <div class="desktop:pb-(--pad)"><PageTitle title="Upcoming" icon={VIEW_ICONS.upcoming} bind:out={titleOut} /></div>
-  <div
-    bind:this={header}
-    class="sticky -top-(--pad) z-10 -mt-(--pad) mb-2 bg-bg pt-(--pad) phone:top-14 phone:mt-0 phone:pt-0"
-  >
+<div class="page-column" bind:this={column} style="--group-top: {groupTop}px; --pin-top: {groupTop}px">
+  <PageTitle title="Upcoming" icon={VIEW_ICONS.upcoming} bind:out={titleOut}>
+    {#snippet sub()}
+      {#if byDay}
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <MonthButton date={labelDate} open={gridOpen} ontoggle={(next) => (gridOpen = next)} />
+          {@render weekNav()}
+        </div>
+      {/if}
+    {/snippet}
+  </PageTitle>
+  <div bind:this={header} class="sticky top-0 z-10 mb-2 bg-bg phone:top-14">
     {#if byDay || view === undefined}
       <WeekStrip
         today={todoClock.today}
@@ -226,19 +275,20 @@
         {last}
         {busy}
         {selected}
+        bind:open={gridOpen}
+        bind:gridMonth
         onpick={(date) => void pick(date)}
         onexpand={() => (hold = selected)}
       />
     {/if}
-    {#if view}
-      <ViewOptions
-        class="justify-end {byDay ? 'mt-1' : ''}"
-        groupBy={view.group_by}
-        groupOptions={GROUP_OPTIONS.upcoming}
-        ongroup={(next) => void savePreference(GROUP_PREF_KEYS.upcoming, next)}
-      />
+    {#if view && viewport.isPhone}
+      {@render grouping(view.group_by)}
     {/if}
   </div>
+  <!-- Mac and web: the Group control scrolls with the list, so it never sits on the pinned strip. -->
+  {#if view && !viewport.isPhone}
+    {@render grouping(view.group_by)}
+  {/if}
 
   {#if upcoming.isPending}
     <div class="flex flex-col gap-3 py-2">

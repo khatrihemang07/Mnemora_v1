@@ -127,7 +127,7 @@ describe('dayAtTop (the scroll-spy)', () => {
 describe('weekStep (the ‹ › of the segmented control)', () => {
   // 2026-12-21 is a Monday.
   const step = (selected: string | null, by: -1 | 1) =>
-    weekStep('2026-12-23', selected, by, 'monday', '2027-01-06');
+    weekStep('2026-12-23', selected, by, 'mon', '2027-01-06');
 
   it('has no ‹ on the current week', () => {
     expect(step('2026-12-27', -1)).toBeNull();
