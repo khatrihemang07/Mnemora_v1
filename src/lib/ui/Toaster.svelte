@@ -167,14 +167,32 @@
     transform: none;
     width: 16px;
     height: 16px;
+    padding: 0;
     border: none;
     border-radius: var(--r1);
     background: transparent;
     color: var(--inverse-muted);
   }
   :global(html:not([data-phone]) [data-sonner-toast][data-styled='true'] [data-close-button] svg) {
-    width: 12px;
-    height: 12px;
+    width: 16px;
+    height: 16px;
+  }
+  /* Sonner's 356px, plus what the wider gaps below take, so they cost a message no letters. */
+  :global(html:not([data-phone]) [data-sonner-toaster][data-sonner-theme]) {
+    width: 388px;
+  }
+  /* Sonner's cross fills half its box; the reference's fills most of it. */
+  :global(html:not([data-phone]) [data-sonner-toast][data-styled='true'] [data-close-button] svg line) {
+    transform: scale(1.5);
+    transform-origin: center;
+  }
+  /* The reference's spacing: the words, the action and the × stand well apart. */
+  :global(html:not([data-phone]) [data-sonner-toast][data-styled='true']) {
+    gap: 20px;
+    padding-right: 20px;
+  }
+  :global(html:not([data-phone]) [data-sonner-toast][data-styled='true'] [data-button]) {
+    padding: 0 8px;
   }
   :global(html:not([data-phone]) [data-sonner-toast][data-styled='true'] [data-close-button]:hover) {
     background: var(--inverse-hover);
