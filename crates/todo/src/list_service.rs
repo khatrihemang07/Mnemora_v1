@@ -19,10 +19,11 @@ use crate::list::{
     AllView, DeleteChoice, ListDeletion, ListDone, ListEntry, ListView, SidebarView, TodoList,
     name_key, validate_emoji, validate_list_name,
 };
+use crate::list_repo;
+use crate::repo::{self, ClosedWhen};
 use crate::service::{nest_groups, record_at};
-use crate::task::InboxDone;
+use crate::task::{InboxDone, Task};
 use crate::when::LocalNow;
-use crate::{list_repo, repo};
 use mnemora_core::order::key_after;
 
 /// Change-log entity name for Lists.
@@ -131,12 +132,12 @@ pub fn list_view(conn: &Connection, id: &str, local: &LocalNow) -> AppResult<Lis
             },
         );
     }
-    let (done, _) = list_done(conn, Some(id), prefs.done_in_lists, local, &under_ids, None)?;
+    let done = list_done(conn, Some(id), prefs.done_in_lists, local, &under_ids, None)?.done;
     Ok(ListView { list, groups, done })
 }
 
 /// The completed Tasks kept under the Inbox: those with no List, split as a List's are, at most
-/// `limit` of them (newest first).
+/// `limit` in each part (newest first).
 pub fn inbox_done(conn: &Connection, limit: u32, local: &LocalNow) -> AppResult<InboxDone> {
     local.check()?;
     let prefs = ViewPrefs::read(conn)?;
@@ -146,19 +147,18 @@ pub fn inbox_done(conn: &Connection, limit: u32, local: &LocalNow) -> AppResult<
         .into_iter()
         .map(|t| t.id)
         .collect();
-    let (done, more) = list_done(
+    list_done(
         conn,
         None,
         prefs.done_in_lists,
         local,
         &under_ids,
         Some(limit as usize),
-    )?;
-    Ok(InboxDone { done, more })
+    )
 }
 
-/// A List's closed Tasks (the Inbox's with no `id`) split the way the Preference says, and
-/// whether more than `limit` wait.
+/// A List's closed Tasks (the Inbox's with no `id`) split the way the Preference says. `limit`
+/// bounds each part by itself, so what was done today never waits behind the older ones' fold.
 fn list_done(
     conn: &Connection,
     id: Option<&str>,
@@ -166,33 +166,40 @@ fn list_done(
     local: &LocalNow,
     in_tree: &HashSet<String>,
     limit: Option<usize>,
-) -> AppResult<(ListDone, bool)> {
-    // Enough rows to fill the limit after the tree's own are dropped, and one more to know of more.
-    let fetch = limit.map(|n| n.saturating_add(in_tree.len() + 1));
-    let mut closed = match mode {
-        DoneInLists::Hidden => Vec::new(),
-        _ => repo::closed_in_list(conn, id, fetch)?,
+) -> AppResult<InboxDone> {
+    // A part's rows, and whether more than `limit` wait.
+    let part = |when: ClosedWhen| -> AppResult<(Vec<Task>, bool)> {
+        // Enough rows to fill the limit after the tree's own are dropped, and one more to know of
+        // more.
+        let fetch = limit.map(|n| n.saturating_add(in_tree.len() + 1));
+        let mut closed = repo::closed_in_list(conn, id, when, fetch)?;
+        closed.retain(|t| !in_tree.contains(&t.id));
+        let waiting = limit.is_some_and(|n| closed.len() > n);
+        closed.truncate(limit.unwrap_or(usize::MAX));
+        Ok((closed, waiting))
     };
-    closed.retain(|t| !in_tree.contains(&t.id));
-    let older_left = limit.is_some_and(|n| closed.len() > n);
-    closed.truncate(limit.unwrap_or(usize::MAX));
-    let (shown, folded) = match mode {
-        DoneInLists::Hidden => (Vec::new(), Vec::new()),
-        DoneInLists::Shown => (closed, Vec::new()),
-        DoneInLists::Folded => (Vec::new(), closed),
+    let none = || (Vec::new(), false);
+    let ((shown, more_shown), (folded, more_folded)) = match mode {
+        DoneInLists::Hidden => (none(), none()),
+        DoneInLists::Shown => (part(ClosedWhen::Ever)?, none()),
+        DoneInLists::Folded => (none(), part(ClosedWhen::Ever)?),
         DoneInLists::TodayShown => {
             let (start, end) = local.today_range_ms()?;
-            closed
-                .into_iter()
-                .partition(|t| t.closed_at.is_some_and(|at| at >= start && at < end))
+            (
+                part(ClosedWhen::In(start, end))?,
+                part(ClosedWhen::Outside(start, end))?,
+            )
         }
     };
-    let done = ListDone {
-        mode,
-        shown,
-        folded,
-    };
-    Ok((done, older_left))
+    Ok(InboxDone {
+        done: ListDone {
+            mode,
+            shown,
+            folded,
+        },
+        more_shown,
+        more_folded,
+    })
 }
 
 /// Open Tasks, grouped as the Preference says (by List unless changed): with List groups the

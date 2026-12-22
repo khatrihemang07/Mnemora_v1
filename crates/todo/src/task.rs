@@ -159,8 +159,10 @@ pub struct InboxView {
 pub struct InboxDone {
     /// Done and Won't do Tasks with no List, split as the Done-in-Lists Preference says.
     pub done: ListDone,
-    /// Older ones than these are still there to ask for.
-    pub more: bool,
+    /// `done.shown` has older rows than these still to ask for.
+    pub more_shown: bool,
+    /// `done.folded` has older rows than these still to ask for.
+    pub more_folded: bool,
 }
 
 /// A title that is allowed: something visible, one line, at most 500 characters. Returns it

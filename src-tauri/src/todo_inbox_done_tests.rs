@@ -12,7 +12,7 @@ fn clock(today: &Value) -> Value {
     json!({ "today": today, "now": "12:00", "offset_min": 0 })
 }
 
-/// Runs one case and returns `{shown, folded, more}` in titles.
+/// Runs one case and returns `{shown, folded, more_shown, more_folded}` in titles.
 fn run(case: &Value) -> Value {
     let app = TestApp::new();
     let mut ids = std::collections::HashMap::<String, Value>::new();
@@ -57,7 +57,12 @@ fn run(case: &Value) -> Value {
             json!({ "before": null, "days": 1, "local": clock(&json!("2026-10-21")) }),
         )
         .unwrap();
-    let today = done["days"][0]["date"].clone();
+    // A clock far ahead makes everything completed above "done earlier".
+    let today = if case["later_day"] == true {
+        json!("2099-01-01")
+    } else {
+        done["days"][0]["date"].clone()
+    };
     app.set_pref("todo.done_in_lists", case["mode"].clone());
     let got: Value = app
         .invoke(
@@ -75,7 +80,8 @@ fn run(case: &Value) -> Value {
     json!({
         "shown": titles(&got["done"]["shown"]),
         "folded": titles(&got["done"]["folded"]),
-        "more": got["more"],
+        "more_shown": got["more_shown"],
+        "more_folded": got["more_folded"],
     })
 }
 
@@ -92,6 +98,6 @@ fn what_was_done_today_stays_out_of_the_fold() {
     let case = json!({ "tasks": [["a"]], "complete": ["a"], "mode": "today_shown", "limit": 50 });
     assert_eq!(
         run(&case),
-        json!({ "shown": ["a"], "folded": [], "more": false })
+        json!({ "shown": ["a"], "folded": [], "more_shown": false, "more_folded": false })
     );
 }

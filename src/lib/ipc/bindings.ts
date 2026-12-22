@@ -1917,8 +1917,10 @@ export type Hit = {
 export type InboxDone = {
 	/**  Done and Won't do Tasks with no List, split as the Done-in-Lists Preference says. */
 	done: ListDone,
-	/**  Older ones than these are still there to ask for. */
-	more: boolean,
+	/**  `done.shown` has older rows than these still to ask for. */
+	more_shown: boolean,
+	/**  `done.folded` has older rows than these still to ask for. */
+	more_folded: boolean,
 };
 
 /**

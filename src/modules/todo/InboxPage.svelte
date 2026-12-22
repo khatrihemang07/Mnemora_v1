@@ -96,7 +96,8 @@
     {#if !viewport.isPhone && done.data}
       <ListDoneSection
         done={done.data.done}
-        hasMore={done.data.more}
+        moreShown={done.data.more_shown}
+        moreFolded={done.data.more_folded}
         onmore={() => (doneLimit += COMPLETED_PAGE)}
       />
     {/if}

@@ -51,14 +51,14 @@ export function viewsHandlers(s: TodoState): Handlers {
     wireComment,
     wireList,
   } = s;
-  /** `list_done` in Rust: a List's closed Tasks (the Inbox's with `null`), split and bounded. */
+  /** `list_done` in Rust: a List's closed Tasks (the Inbox's with `null`), split, each part bounded. */
   function listDone(
     listId: string | null,
     mode: DoneInLists,
     local: LocalNow,
     inTree: ReadonlySet<string>,
     limit = Number.POSITIVE_INFINITY,
-  ): { done: ListDone; more: boolean } {
+  ): InboxDone {
     const all =
       mode === 'hidden'
         ? []
@@ -75,25 +75,25 @@ export function viewsHandlers(s: TodoState): Handlers {
                 (y.closed_at as number) - (x.closed_at as number) ||
                 (y.sort_key < x.sort_key ? -1 : y.sort_key > x.sort_key ? 1 : 0),
             );
-    const closed = all.slice(0, limit).map(wire);
     const start = (epochDay(local.today) as number) * DAY_MS - local.offset_min * 60_000;
-    const doneToday = (t: Task) =>
+    const doneToday = (t: (typeof all)[number]) =>
       (t.closed_at as number) >= start && (t.closed_at as number) < start + DAY_MS;
-    const done: ListDone =
-      mode === 'shown'
-        ? { mode, shown: closed, folded: [] }
-        : mode === 'today_shown'
-          ? { mode, shown: closed.filter(doneToday), folded: closed.filter((t) => !doneToday(t)) }
-          : { mode, shown: [], folded: closed };
-    return { done, more: all.length > limit };
+    const shown =
+      mode === 'shown' ? all : mode === 'today_shown' ? all.filter(doneToday) : [];
+    const folded =
+      mode === 'folded' ? all : mode === 'today_shown' ? all.filter((t) => !doneToday(t)) : [];
+    return {
+      done: { mode, shown: shown.slice(0, limit).map(wire), folded: folded.slice(0, limit).map(wire) },
+      more_shown: shown.length > limit,
+      more_folded: folded.length > limit,
+    };
   }
   return {
     todo_inbox_done: (a) => {
       const local = a.local as LocalNow;
       checkClock(local);
       const inTree = new Set(closedUnder(openIn(null)).map((t) => t.id));
-      const got: InboxDone = listDone(null, view().done_in_lists, local, inTree, Number(a.limit));
-      return copy(got);
+      return copy(listDone(null, view().done_in_lists, local, inTree, Number(a.limit)));
     },
     todo_inbox: (a) => {
       const local = a.local as LocalNow;

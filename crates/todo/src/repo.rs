@@ -507,24 +507,41 @@ pub fn update_sort_key(conn: &Connection, t: &Task) -> AppResult<()> {
     Ok(())
 }
 
-/// Live Tasks of one List (`None`: with no List) that were done or marked Won't do, newest
-/// first, at most `limit` of them.
+/// Which closing times to read; a day is `[start, end)` in UTC milliseconds.
+#[derive(Debug, Clone, Copy)]
+pub enum ClosedWhen {
+    /// Whenever.
+    Ever,
+    /// On that day.
+    In(i64, i64),
+    /// On any other day.
+    Outside(i64, i64),
+}
+
+/// Live Tasks of one List (`None`: with no List) that were done or marked Won't do in `when`,
+/// newest first, at most `limit` of them.
 pub fn closed_in_list(
     conn: &Connection,
     list_id: Option<&str>,
+    when: ClosedWhen,
     limit: Option<usize>,
 ) -> AppResult<Vec<Task>> {
+    let (within, start, end) = match when {
+        ClosedWhen::Ever => ("?3 IS NULL AND ?4 IS NULL", None, None),
+        ClosedWhen::In(a, b) => ("closed_at >= ?3 AND closed_at < ?4", Some(a), Some(b)),
+        ClosedWhen::Outside(a, b) => ("(closed_at < ?3 OR closed_at >= ?4)", Some(a), Some(b)),
+    };
     // `state <> 'open'` lets the closed Tasks' index serve the order, so a limit stops early.
     let mut stmt = conn.prepare(&format!(
         "SELECT {COLUMNS} FROM todo_tasks
          WHERE list_id IS ?1 AND state <> 'open' AND state IN ('done', 'wont')
-           AND closed_at IS NOT NULL AND deleted_at IS NULL
+           AND closed_at IS NOT NULL AND deleted_at IS NULL AND {within}
          ORDER BY closed_at DESC, sort_key DESC, id DESC
          LIMIT ?2"
     ))?;
     // A negative limit is SQLite's "no limit".
     let limit = limit.map_or(-1, |n| i64::try_from(n).unwrap_or(i64::MAX));
-    stmt.query_map(rusqlite::params![list_id, limit], from_row)?
+    stmt.query_map(rusqlite::params![list_id, limit, start, end], from_row)?
         .collect::<Result<_, _>>()
         .map_err(corrupt_or_db)
 }
