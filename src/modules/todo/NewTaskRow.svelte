@@ -58,7 +58,15 @@
     reveal();
     const ro = new ResizeObserver(reveal);
     ro.observe(el);
-    return () => ro.disconnect();
+    // A Task just added is drawn above the box and pushes it down without resizing it: what holds
+    // the list grows, and the box is followed while it is being typed in.
+    const around = el.closest('.page-column, section');
+    const grown = new ResizeObserver(() => el.contains(document.activeElement) && reveal());
+    if (around) grown.observe(around);
+    return () => {
+      ro.disconnect();
+      grown.disconnect();
+    };
   });
 
   /** The last Task added since the box opened. */

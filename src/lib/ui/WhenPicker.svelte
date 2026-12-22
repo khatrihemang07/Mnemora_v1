@@ -273,7 +273,7 @@
 {#snippet body()}
   <div
     bind:this={root}
-    class="flex min-h-0 w-62 flex-1 flex-col overflow-y-auto text-ink"
+    class="flex min-h-0 w-62 flex-1 flex-col overflow-hidden text-ink"
     style="--wp-hue: var({hue})"
   >
     <div class="flex flex-none items-center gap-2 border-b border-hairline px-3 py-2">
@@ -299,7 +299,9 @@
       {/if}
     </div>
 
-    <div class="relative flex flex-auto flex-col">
+    <!-- Only this part gives way in a short window, the months first: Time and Repeat stay in view. -->
+    <div class="relative flex min-h-0 flex-auto flex-col">
+     <div class="flex min-h-0 flex-auto flex-col overflow-y-auto">
       <!-- Hidden (not removed) while a panel floats over them: their edges must not peek out beside it. -->
       <div class="flex flex-none flex-col border-b border-hairline p-1 {panel ? 'invisible' : ''}">
         {#each quick as q (q.key)}
@@ -334,6 +336,7 @@
           {onrange}
         />
       </div>
+     </div>
 
       {#if panel === 'time'}
         <div class="absolute inset-x-1.5 inset-y-1 z-10 flex flex-col overflow-hidden rounded-md border border-line-strong bg-pop shadow-pop">
