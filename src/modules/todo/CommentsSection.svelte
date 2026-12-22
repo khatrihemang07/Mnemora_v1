@@ -45,6 +45,7 @@
   import { canSendComment, composerKey, leaveDecision } from './comment-composer';
   import { copyComment, deleteCommentWithUndo, postComment, saveCommentEdit } from './comment-actions';
   import { stampLabel } from './dates';
+  import { followEnd } from './follow-end';
   import { todoPrefs } from './prefs.svelte';
   import { commentsQuery } from './queries';
 
@@ -133,14 +134,17 @@
       const scroller = root?.closest<HTMLElement>('[data-sheet-scroll]');
       const rows = root?.querySelectorAll('[data-comment]');
       const row = rows?.[rows.length - 1];
-      if (!scroller || !row) return;
-      // Its files arrive a moment after it does: stay at the end while it grows (this also runs once now).
-      const follow = new ResizeObserver(() =>
-        scroller.scrollTo({ top: scroller.scrollHeight, behavior: prefersReducedMotion() ? 'auto' : 'smooth' }),
-      );
-      follow.observe(row);
-      setTimeout(() => follow.disconnect(), 1000);
+      if (!scroller || !row || gone) return;
+      // Its files arrive a moment after it does: stay at the end while it grows.
+      stopFollowing();
+      stopFollowing = followEnd(scroller, row, prefersReducedMotion() ? 'auto' : 'smooth');
     });
+  });
+  let stopFollowing = () => {};
+  let gone = false;
+  onDestroy(() => {
+    gone = true;
+    stopFollowing();
   });
 
   async function startEdit(c: Comment) {
