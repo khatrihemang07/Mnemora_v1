@@ -1,7 +1,7 @@
 <!--
   PageTitle: a page's big title in the content, on desktop only (a phone's `PageHeader` draws its own), with the view's `icon` in the accent colour before it.
   `sub` is a muted line under it ("◎ 11 tasks") and `aside` sits at the right of the title row
-  (progress, view options). While the title is in view, `out` is false; once half of it (of `sub`, where
+  (progress, view options). While the title is in view, `out` is false; once half of it (or all of `sub`, where
   there is one) has scrolled out of the page's scroller `out` turns true and the big title fades away. Give it to `PageHeader` as `titleOut` so the top bar's small
   title fades in at that moment, and the title is never shown twice.
 -->
@@ -34,14 +34,16 @@
   const fade = $derived(`transition-opacity duration-(--dur) ease-out ${out ? 'opacity-0' : ''}`);
 
   $effect(() => {
-    // The line under the title, where there is one, is the last to go: handing over on the title
-    // would fade both while the line's room is still on screen, leaving an empty band.
-    const last = below ?? heading;
+    // The line under the title, where there is one, is the last to go, and only once all of it has
+    // scrolled out: fading it any sooner leaves its room blank, which also holds whatever pins
+    // under it (Upcoming's week strip) that far below its place.
+    const line = below;
+    const last = line ?? heading;
     if (!last) return;
     const watch = new IntersectionObserver(
       (entries) => {
         const entry = entries[entries.length - 1];
-        if (entry) out = bigTitleOut(entry.intersectionRatio);
+        if (entry) out = line ? !entry.isIntersecting : bigTitleOut(entry.intersectionRatio);
       },
       { threshold: [0, TITLE_HANDOVER] },
     );
