@@ -30,6 +30,18 @@
   }
   let at = $state.raw(measure());
 
+  // The sidebar folding or being dragged resizes the page area (and the column in it) with the window
+  // unchanged, so their sizes are watched rather than the window's.
+  $effect(() => {
+    const area = document.querySelector('main');
+    if (!area) return;
+    const watch = new ResizeObserver(() => (at = measure()));
+    watch.observe(area);
+    const title = area.querySelector('[data-page-title]');
+    if (title) watch.observe(title);
+    return () => watch.disconnect();
+  });
+
   function leaving() {
     if (!card) return;
     const held = card.contains(document.activeElement);
@@ -51,8 +63,6 @@
     if (!(e.target as Element).closest('textarea, input, button')) e.preventDefault();
   }
 </script>
-
-<svelte:window onresize={() => (at = measure())} />
 
 <div
   bind:this={card}
