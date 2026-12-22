@@ -15,6 +15,7 @@
   import PageHeader from '../../lib/ui/PageHeader.svelte';
   import PageTitle from '../../lib/ui/PageTitle.svelte';
   import { countLabel } from '../../lib/count-label';
+  import { openCount } from './today-header';
   import { viewport } from '../../lib/viewport.svelte';
   import { canDrag, GROUP_OPTIONS } from './arrange';
   import { todoClock } from './clock.svelte';
@@ -58,10 +59,7 @@
 
   /** The big title has scrolled out: the top bar's collapsed one fades in. */
   let titleOut = $state(false);
-  // The groups hold done Sub-tasks under open parents too: only the open ones count.
-  const open = $derived(
-    page.data?.groups.flatMap((g) => g.tasks).filter((t) => t.state === 'open').length ?? 0,
-  );
+  const open = $derived(openCount(page.data?.groups ?? []));
 
   async function rename(name: string) {
     await renameList(id, name);

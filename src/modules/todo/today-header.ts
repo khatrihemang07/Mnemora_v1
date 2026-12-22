@@ -2,9 +2,12 @@
 import type { TaskGroup } from '../../lib/ipc/bindings';
 import { dateParts, dayHeading } from '../../lib/time/day-heading';
 
-/** The open Tasks of the page (every group, Overdue included): "◎ 11 tasks". */
+/**
+ * The open Tasks of a page's groups ("11 tasks"), as the Todo badges count: the done Sub-tasks a
+ * group keeps under their open parent are not among them.
+ */
 export const openCount = (groups: readonly Pick<TaskGroup, 'tasks'>[]): number =>
-  groups.reduce((n, g) => n + g.tasks.length, 0);
+  groups.reduce((n, g) => n + g.tasks.filter((t) => t.state === 'open').length, 0);
 
 /** The share done, as a whole percent for the progress bar. */
 export const progressPercent = (done: number, total: number): number =>
