@@ -33,11 +33,11 @@
   aria-label="{label.month} {label.year}, {open ? 'close' : 'open'} the month grid"
   onclick={() => ontoggle(!open)}
   {onkeydown}
-  class="pointer-events-auto inline-flex cursor-pointer items-center gap-1 rounded-sm px-1 transition-colors duration-(--dur) ease-out hover:bg-hover
+  class="pointer-events-auto inline-flex max-w-full cursor-pointer items-center gap-1 rounded-sm px-1 transition-colors duration-(--dur) ease-out hover:bg-hover
     {quiet ? 'text-xs leading-4 text-muted hover:text-ink' : '-ml-1 py-0.5 text-[0.8125rem] text-ink'}"
 >
-  <span><span class={quiet ? '' : 'font-bold'}>{label.month}</span> {label.year}</span>
+  <span class="truncate"><span class={quiet ? '' : 'font-bold'}>{label.month}</span> {label.year}</span>
   <ChevronDown
-    class="size-3.5 transition-transform duration-(--dur) ease-out {open ? 'rotate-180' : ''}"
+    class="size-3.5 shrink-0 transition-transform duration-(--dur) ease-out {open ? 'rotate-180' : ''}"
   />
 </button>

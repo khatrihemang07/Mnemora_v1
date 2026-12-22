@@ -23,7 +23,7 @@
   import ArrowLeft from '~icons/lucide/arrow-left';
   import IconButton from '../lib/ui/IconButton.svelte';
   import Kbd from '../lib/ui/Kbd.svelte';
-  import { pageHeader, topBarTitleCentred } from '../lib/ui/page-header.svelte';
+  import { pageHeader, topBarTitleCentred, topBarTitleShown } from '../lib/ui/page-header.svelte';
   import ResizablePanes from '../lib/ui/ResizablePanes.svelte';
   import Toaster from '../lib/ui/Toaster.svelte';
   import TooltipProvider from '../lib/ui/TooltipProvider.svelte';
@@ -199,7 +199,10 @@
             {#if pageHeader.current}<TopBarTitle entry={pageHeader.current} variant="centre" />{/if}
           {/snippet}
           <!-- @container: the top-bar buttons collapse to icons when this column is narrow. -->
-          <div class="@container flex h-full min-w-0 flex-col">
+          <div
+            class="@container flex h-full min-w-0 flex-col"
+            data-title-collapsed={centred && topBarTitleShown(pageHeader.current?.titleOut) ? '' : undefined}
+          >
             <TitleBar controls bar hairline={barScrolled} center={centred ? centreTitle : undefined}>
               <!-- Expanded, the collapse button lives in the sidebar's top right; only the rail asks for it back here. -->
               <div class="pl-2 {isMac && shell.layout.rail ? 'pl-4' : ''}">
@@ -234,11 +237,12 @@
                   <button
                     type="button"
                     onclick={() => (shell.paletteOpen = true)}
+                    aria-label="Search"
                     class="flex h-7 cursor-pointer items-center gap-2 rounded-sm border border-line bg-surface px-2.5 text-sm text-faint
                       transition-[transform,background-color] duration-(--dur) ease-out hover:bg-hover active:scale-[0.96]"
                   >
-                    <Search class="size-3.5" />
-                    Search…
+                    <Search class="bar-label size-3.5" />
+                    <span class="bar-label">Search…</span>
                     <Kbd keys={shortcutLabel('K')} />
                   </button>
                 </div>

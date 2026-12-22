@@ -21,6 +21,6 @@
     transition-[transform,filter] duration-(--dur) ease-out hover:brightness-110 active:scale-[0.96] phone:hidden"
 >
   <PenLine class="size-3.5" />
-  <span class="@max-[40rem]:hidden">New entry</span>
+  <span class="bar-label">New entry</span>
   <kbd class="ml-0.5 @max-[40rem]:ml-0 rounded-[4px] bg-[color-mix(in_oklch,var(--on-accent)_22%,transparent)] px-1 font-mono text-[0.68rem] leading-4">N</kbd>
 </button>

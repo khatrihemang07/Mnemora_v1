@@ -37,7 +37,7 @@
     {@render children?.()}
   </div>
   {#if center}
-    <div class="pointer-events-none flex max-w-64 min-w-0 items-center justify-center px-2">
+    <div class="pointer-events-none flex max-w-64 min-w-0 items-center justify-center overflow-hidden px-2">
       {@render center()}
     </div>
   {:else}

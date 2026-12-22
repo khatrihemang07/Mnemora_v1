@@ -23,7 +23,7 @@
 
 {#snippet divider()}<span aria-hidden="true" class="h-3.5 w-px bg-line"></span>{/snippet}
 
-<div class="flex h-7 shrink-0 items-center rounded-sm border border-line text-muted" role="group" aria-label="Week">
+<div class="flex h-7 shrink-0 items-center rounded-sm border border-line text-muted" role="group" aria-label="Week" data-week-nav>
   <button type="button" aria-label="Previous week" disabled={prev === null} onclick={() => prev && onpick(prev)} class="{part} w-7 rounded-l-sm">
     <ChevronLeft class="size-3.5" />
   </button>
