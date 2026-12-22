@@ -73,6 +73,27 @@ export const focusLeftBox = (at: {
   onScrim: boolean;
 }): boolean => !(at.inBox || at.inMenu || at.inOtherDialog || at.onScrim);
 
+/**
+ * Where Home or End puts the selection in the desktop box's title (`[start, end, direction]`), or
+ * null for any other key. Left to the browser on a Mac, they scroll the modal (the box slides under
+ * its header) and do not move the caret. The title is one line of text, so its ends are the line's.
+ */
+export function titleEdgeKey(
+  e: Pick<KeyboardEvent, 'key' | 'shiftKey' | 'metaKey' | 'ctrlKey' | 'altKey'>,
+  at: {
+    selectionStart: number;
+    selectionEnd: number;
+    selectionDirection: 'forward' | 'backward' | 'none';
+    length: number;
+  },
+): [number, number, 'forward' | 'backward' | 'none'] | null {
+  if ((e.key !== 'Home' && e.key !== 'End') || e.metaKey || e.ctrlKey || e.altKey) return null;
+  const to = e.key === 'Home' ? 0 : at.length;
+  if (!e.shiftKey) return [to, to, 'none'];
+  const anchor = at.selectionDirection === 'backward' ? at.selectionEnd : at.selectionStart;
+  return [Math.min(anchor, to), Math.max(anchor, to), to < anchor ? 'backward' : 'forward'];
+}
+
 /** What the folded Comments shows: how many, the newest one, and whether "Show all" is worth it. */
 export function commentsSummary<T extends { created_at: number }>(
   comments: T[],

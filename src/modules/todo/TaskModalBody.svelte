@@ -39,7 +39,7 @@
   import { setTaskWhen, skipRepeating, wontDoTask } from './task-actions';
   import type { TaskEditing } from './task-editing';
   import { inSheetScope } from './task-keys.svelte';
-  import { focusLeftBox } from './task-edit-view';
+  import { focusLeftBox, titleEdgeKey } from './task-edit-view';
   import {
     deleteShortcutApplies,
     MODAL_TITLE_LOOK,
@@ -201,6 +201,19 @@
     if (titleEditing && !(e.target as Element).closest('textarea, input, .cm-editor, button, a, [role="checkbox"]')) {
       e.preventDefault();
     }
+  }
+  function titleKeys(e: KeyboardEvent) {
+    const field = e.target;
+    if (!titleEditing || !(field instanceof HTMLTextAreaElement)) return;
+    const to = titleEdgeKey(e, {
+      selectionStart: field.selectionStart,
+      selectionEnd: field.selectionEnd,
+      selectionDirection: field.selectionDirection,
+      length: field.value.length,
+    });
+    if (!to) return;
+    e.preventDefault();
+    field.setSelectionRange(...to);
   }
   /** Puts the cursor back in the box (after "Keep editing"). */
   export function focusBox() {
@@ -389,12 +402,13 @@
       />
       <div class="min-w-0">
         <!-- The border is always there, unpainted, so opening the box moves no text. -->
-        <!-- svelte-ignore a11y_no_static_element_interactions -- only watches focus and presses -->
+        <!-- svelte-ignore a11y_no_static_element_interactions -- only watches focus, presses and keys -->
         <div
           bind:this={box}
           onmousedown={holdFocus}
           data-task-editbox={titleEditing ? '' : undefined}
           onfocusout={boxFocusOut}
+          onkeydown={titleKeys}
           class="-mx-[9px] -mt-[5px] rounded-md border px-2 py-1 {titleEditing ? 'border-line-strong' : 'border-transparent'}"
         >
           {#if titleEditing}
@@ -444,7 +458,7 @@
     {/if}
 
     <!-- Under the title's words; the section headers' chevrons hang back into the tick's column. -->
-    <div class="flex flex-col gap-3.5 pt-1.5 pl-7.5">
+    <div class="flex flex-col gap-3.5 pl-7.5 {titleEditing ? 'pt-1.5' : '-mt-[5px]'}">
       <SubtasksSection parent={stored} />
       <CommentsSection bind:this={commentsSection} taskId={id} {dock} />
     </div>

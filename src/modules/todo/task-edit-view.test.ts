@@ -5,6 +5,7 @@ import {
   editDecision,
   focusLeftBox,
   followStored,
+  titleEdgeKey,
 } from './task-edit-view';
 
 const stored = { title: 'Pay rent', notes: 'Bank details\n' };
@@ -155,5 +156,40 @@ describe('followStored', () => {
       draft: { title: 'Pay rent today', notes: 'New' },
       base: { title: 'Pay rent', notes: 'New' },
     });
+  });
+});
+
+describe('titleEdgeKey', () => {
+  const key = (name: string, over: Partial<KeyboardEvent> = {}) =>
+    ({
+      key: name,
+      shiftKey: false,
+      metaKey: false,
+      ctrlKey: false,
+      altKey: false,
+      ...over,
+    }) as KeyboardEvent;
+  const caret = {
+    selectionStart: 4,
+    selectionEnd: 4,
+    selectionDirection: 'none' as const,
+    length: 10,
+  };
+
+  // Chromium and WebKit on a Mac scroll the modal for these and leave the caret where it was.
+  it('takes Home and End to the ends of the title', () => {
+    expect(titleEdgeKey(key('Home'), caret)).toEqual([0, 0, 'none']);
+    expect(titleEdgeKey(key('End'), caret)).toEqual([10, 10, 'none']);
+  });
+
+  it('extends the selection with Shift, from where it started', () => {
+    expect(titleEdgeKey(key('End', { shiftKey: true }), caret)).toEqual([4, 10, 'forward']);
+    const selected = { ...caret, selectionEnd: 7, selectionDirection: 'forward' as const };
+    expect(titleEdgeKey(key('Home', { shiftKey: true }), selected)).toEqual([0, 4, 'backward']);
+  });
+
+  it('leaves other keys alone', () => {
+    expect(titleEdgeKey(key('a'), caret)).toBeNull();
+    expect(titleEdgeKey(key('End', { metaKey: true }), caret)).toBeNull();
   });
 });
