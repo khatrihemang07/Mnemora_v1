@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   barHairline,
+  bigTitleOut,
   pageHeader,
   topBarTitleCentred,
   topBarTitleShown,
@@ -62,5 +63,14 @@ describe('barHairline', () => {
   it('ignores the sub-pixel rest of an overscroll or a rounding', () => {
     expect(barHairline(0.4)).toBe(false);
     expect(barHairline(-12)).toBe(false);
+  });
+});
+
+describe('bigTitleOut', () => {
+  it('hands over to the top bar once less than half of the big title shows, and back again', () => {
+    expect(bigTitleOut(1)).toBe(false);
+    expect(bigTitleOut(0.5)).toBe(false);
+    expect(bigTitleOut(0.49)).toBe(true);
+    expect(bigTitleOut(0)).toBe(true);
   });
 });

@@ -18,7 +18,11 @@
     aria-hidden={shown ? undefined : true}
   >
     <div class="flex min-w-0 items-center gap-1.5">
-      {#if Icon}<span class="shrink-0 text-accent"><Icon class="size-4" /></span>{/if}
+      {#if entry.glyph}
+        {@render entry.glyph()}
+      {:else if Icon}
+        <span class="shrink-0 text-accent"><Icon class="size-4" /></span>
+      {/if}
       <h1 class="truncate font-content text-sm leading-5 font-semibold">{entry.title}</h1>
     </div>
     {#if entry.subline}

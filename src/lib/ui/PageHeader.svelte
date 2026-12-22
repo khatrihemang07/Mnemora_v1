@@ -33,6 +33,7 @@
     moduleActions,
     back,
     titleOut,
+    glyph,
     subline,
   }: {
     title: string;
@@ -43,12 +44,13 @@
     moduleActions?: true;
     back?: { label: string; onclick: () => void };
     titleOut?: boolean;
+    glyph?: Snippet;
     subline?: Snippet;
   } = $props();
 
   $effect(() => {
     if (viewport.isPhone || !slot.active) return;
-    return pageHeader.set({ title, icon: Icon, hue, actions, heading, moduleActions, back, titleOut, subline });
+    return pageHeader.set({ title, icon: Icon, hue, actions, heading, moduleActions, back, titleOut, glyph, subline });
   });
 </script>
 

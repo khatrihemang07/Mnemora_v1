@@ -17,6 +17,8 @@ export interface PageHeaderEntry {
    * view. The top bar then shows its small title only once it has. Left out, the top bar always does.
    */
   titleOut?: boolean;
+  /** Drawn before the collapsed title in place of `icon` (a List's emoji). */
+  glyph?: Snippet;
   /**
    * A grey line under the collapsed title, centred in the top bar (a Task count; Upcoming's month
    * control). Only shown while the title is collapsed (`titleOut`).
@@ -25,6 +27,12 @@ export interface PageHeaderEntry {
   /** A ← before the title that returns to the page you came from. */
   back?: { label: string; onclick: () => void };
 }
+
+/** The share of the big title still showing below which the top bar's title takes over. */
+export const TITLE_HANDOVER = 0.5;
+
+/** Whether the big title has scrolled far enough out to fade it and show the collapsed one. */
+export const bigTitleOut = (ratio: number): boolean => ratio < TITLE_HANDOVER;
 
 /** Whether the top bar shows its small title: always, unless the page's big title is still in view. */
 export const topBarTitleShown = (titleOut: boolean | undefined): boolean => titleOut !== false;
