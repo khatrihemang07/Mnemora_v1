@@ -37,6 +37,11 @@ export function fitCut(el: HTMLElement): void {
   const context = document.createElement('canvas').getContext('2d');
   if (!context) return;
   context.font = getComputedStyle(el).font;
-  const width = fittedWidth(widthTo, text.length, el.getBoundingClientRect().width, context.measureText('…').width);
+  const width = fittedWidth(
+    widthTo,
+    text.length,
+    el.getBoundingClientRect().width,
+    context.measureText('…').width,
+  );
   if (width !== null) el.style.width = `${width}px`;
 }
