@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DoneDay, Task } from '../../lib/ipc/bindings';
-import { COMPLETED_PAGE, inboxDone, pageCompleted } from './completed';
+import { COMPLETED_PAGE, doneSubline, inboxDone, pageCompleted } from './completed';
 
 const task = (id: string, list_id: string | null = null): Task => ({ id, list_id }) as Task;
 const days: DoneDay[] = [
@@ -40,5 +40,13 @@ describe('pageCompleted', () => {
 
   it('draws everything that fits', () => {
     expect(pageCompleted(many, 100)).toEqual({ rows: many, more: false });
+  });
+});
+
+describe('doneSubline', () => {
+  it('counts the done Tasks, saying so while older days are still unloaded', () => {
+    expect(doneSubline(days, false)).toBe('5 tasks');
+    expect(doneSubline(days, true)).toBe('5+ tasks');
+    expect(doneSubline([{ date: '2026-12-22', tasks: [task('a')] }], false)).toBe('1 task');
   });
 });

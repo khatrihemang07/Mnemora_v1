@@ -130,7 +130,8 @@
       {/snippet}
     </TaskGroups>
     {#if !view.groups.some(groupTakesTasks)}
-      <NewTaskRow date={todoClock.today} />
+      <!-- Only Overdue Tasks listed still makes this the row under a list. -->
+      <NewTaskRow date={todoClock.today} hasTasks={open > 0} />
     {/if}
     {#if dueToday === 0 && overdue === null}
       <EmptyState
