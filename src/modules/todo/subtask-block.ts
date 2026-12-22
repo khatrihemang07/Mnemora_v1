@@ -69,6 +69,21 @@ export const subtaskHeader = (done: number, total: number) => ({
   progress: done > 0,
 });
 
+/**
+ * Where focus goes when a redraw drops the row it was on (ticked across "+ Add sub-task", or hidden
+ * with the completed ones): the same Sub-task in its new place, else the next one drawn before, else
+ * the previous one. `before` and `after` are the ids top to bottom.
+ */
+export function focusAfterRedraw(
+  id: string,
+  before: readonly string[],
+  after: readonly string[],
+): string | null {
+  const at = before.indexOf(id);
+  const near = [id, ...before.slice(at + 1), ...before.slice(0, Math.max(at, 0)).reverse()];
+  return near.find((x) => after.includes(x)) ?? null;
+}
+
 /** Where focus goes when the composer closes: the Sub-task added last, else null (the add button). */
 export const focusAfterClose = (
   lastAdded: string | null,

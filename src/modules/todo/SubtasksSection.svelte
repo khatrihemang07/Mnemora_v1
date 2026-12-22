@@ -20,7 +20,7 @@
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
-  import { onDestroy, tick } from 'svelte';
+  import { onDestroy, tick, untrack } from 'svelte';
   import ChevronDown from '~icons/lucide/chevron-down';
   import ChevronRight from '~icons/lucide/chevron-right';
   import ChevronUp from '~icons/lucide/chevron-up';
@@ -39,6 +39,7 @@
   import {
     drawnSubtasks,
     focusAfterClose,
+    focusAfterRedraw,
     hideCompletedLabel,
     progressRing,
     subtaskHeader,
@@ -90,7 +91,7 @@
 
   /** The composer closed: the focus goes to the Sub-task added last. False leaves it to the add row. */
   function focusAdded(lastAdded: string | null): boolean {
-    const id = focusAfterClose(lastAdded, [...drawn.open, ...drawn.closed].map((t) => t.id));
+    const id = focusAfterClose(lastAdded, drawnIds());
     if (id === null) return false;
     void tick().then(() => {
       rowHome(id)?.focus({ preventScroll: true });
@@ -99,33 +100,31 @@
     return true;
   }
 
-  // Ticking a row moves it across the add row, which drops its focus: give it back once it has moved.
-  let refocus: string | null = null;
-  function keepFocus(t: Task) {
-    refocus = rowHome(t.id)?.closest('[data-task-row]')?.contains(document.activeElement) ? t.id : null;
-  }
-  $effect(() => {
+  const drawnIds = () => [...drawn.open, ...drawn.closed].map((t) => t.id);
+
+  // Ticking a row moves it across the add row, which makes a new row of it and drops its focus,
+  // whether a click, Space or Sync ticked it. Read before the redraw what has focus, then follow it.
+  $effect.pre(() => {
     void drawn;
-    if (refocus === null) return;
-    const id = refocus;
-    refocus = null;
-    void tick().then(() => {
-      if (!section?.contains(document.activeElement)) rowHome(id)?.focus({ preventScroll: true });
+    untrack(() => {
+      const row = document.activeElement?.closest<HTMLElement>('[data-task-row]');
+      const id = row?.dataset.taskRow;
+      if (!id || !row || !section?.contains(row)) return;
+      const before = [...section.querySelectorAll<HTMLElement>('[data-task-row]')].map(
+        (el) => el.dataset.taskRow ?? '',
+      );
+      void tick().then(() => {
+        if (section?.contains(document.activeElement)) return;
+        const to = focusAfterRedraw(id, before, drawnIds());
+        if (to !== null) rowHome(to)?.focus({ preventScroll: true });
+      });
     });
   });
-  const tickRow = (t: Task) => {
-    keepFocus(t);
-    void tickTask(t);
-  };
-  const untickRow = (t: Task) => {
-    keepFocus(t);
-    void untickTask(t);
-  };
 </script>
 
 {#snippet subRow(t: Task)}
   <div class="subtask-row border-b border-hairline {flashId === t.id ? 'flash-todo' : ''}">
-    <TaskRow task={t} ontick={tickRow} onuntick={untickRow} draggable dateView inline nested via="modal" />
+    <TaskRow task={t} ontick={tickTask} onuntick={untickTask} draggable dateView inline nested via="modal" />
   </div>
 {/snippet}
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   drawnSubtasks,
   focusAfterClose,
+  focusAfterRedraw,
   HIDDEN_LIMIT,
   hideCompletedLabel,
   parseHiddenIds,
@@ -121,5 +122,22 @@ describe('focusAfterClose', () => {
   it('is none (the add button) when nothing was added, or its row is not drawn', () => {
     expect(focusAfterClose(null, ['a'])).toBeNull();
     expect(focusAfterClose('z', ['a'])).toBeNull();
+  });
+});
+
+describe('focusAfterRedraw', () => {
+  const before = ['a', 'b', 'c'];
+
+  it('follows the row to its new place', () => {
+    expect(focusAfterRedraw('b', before, ['a', 'c', 'b'])).toBe('b');
+  });
+
+  it('takes the next row, else the one before, when the row is no longer drawn', () => {
+    expect(focusAfterRedraw('b', before, ['a', 'c'])).toBe('c');
+    expect(focusAfterRedraw('c', before, ['a', 'b'])).toBe('b');
+  });
+
+  it('has nowhere to go when no row is left', () => {
+    expect(focusAfterRedraw('a', ['a'], [])).toBeNull();
   });
 });

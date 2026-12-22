@@ -328,7 +328,9 @@
     }
     if (!task) return;
     const next = taskFocus.id === task.id ? taskFocus.neighbour(task.id) : null;
-    const settle = () => taskFocus.id === task.id && taskFocus.keepAfter(task.id, next);
+    // With the sheet open the ring is its own business: the list behind it must not take the focus.
+    const settle = () =>
+      taskSheet.id === null && taskFocus.id === task.id && taskFocus.keepAfter(task.id, next);
     switch (action.type) {
       case 'complete':
         void (task.state === 'open' ? tickTask(task) : untickTask(task)).then(settle);
