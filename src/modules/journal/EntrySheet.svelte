@@ -21,7 +21,7 @@
   import { requestReveal } from './launcher.svelte';
   import { newEntry } from './new-entry.svelte';
   import { invalidateJournal } from './queries';
-  import { slashValues } from './slash-values';
+  import { slashValues } from '../../lib/time/slash-values';
 
   let { ctx }: { ctx: ModuleContext } = $props();
 

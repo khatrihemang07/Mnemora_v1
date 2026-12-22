@@ -5,7 +5,6 @@ import {
   adoptSummary,
   canDrag,
   DONE_IN_LISTS_OPTIONS,
-  GROUP_DEFAULTS,
   GROUP_OPTIONS,
   GROUP_PREF_KEYS,
   groupButtonLabel,
@@ -15,6 +14,7 @@ import {
   optionLabel,
   sortMenuLabel,
   TASK_SORT_OPTIONS,
+  todayGroupOptions,
 } from './arrange';
 
 const TODAY = '2026-10-21';
@@ -23,22 +23,12 @@ const lists = new Map([[home.id, home]]);
 const values = (view: keyof typeof GROUP_OPTIONS) => GROUP_OPTIONS[view].map((o) => o.value);
 
 describe('the option tables', () => {
-  it('offer each view exactly the groupings it supports, the default among them', () => {
+  it('offer each view exactly the groupings it supports', () => {
     expect(values('today')).toEqual(['none', 'priority', 'list']);
     expect(values('upcoming')).toEqual(['day', 'priority', 'list']);
     expect(values('inbox')).toEqual(['none', 'priority', 'due']);
     expect(values('all')).toEqual(['list', 'priority', 'due', 'none']);
     expect(values('list')).toEqual(['none', 'priority', 'due']);
-    for (const view of Object.keys(GROUP_OPTIONS) as (keyof typeof GROUP_OPTIONS)[]) {
-      expect(values(view)).toContain(GROUP_DEFAULTS[view]);
-    }
-    expect(GROUP_DEFAULTS).toEqual({
-      today: 'priority',
-      upcoming: 'day',
-      inbox: 'none',
-      all: 'list',
-      list: 'none',
-    });
   });
 
   it('name the Preferences the smart views keep their grouping in', () => {
@@ -71,6 +61,11 @@ describe('the option tables', () => {
       'shown',
       'hidden',
     ]);
+  });
+
+  it("call Today's own grouping Date on Mac and web, with the same stored value", () => {
+    expect(todayGroupOptions(false)[0]).toEqual({ value: 'none', label: 'Date' });
+    expect(todayGroupOptions(true)).toEqual(GROUP_OPTIONS.today);
   });
 
   it('label the Group button and let only the manual order be dragged', () => {

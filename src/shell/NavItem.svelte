@@ -1,5 +1,7 @@
 <!--
-  NavItem: sidebar row. In the rail it shows only the icon, with a 600ms tooltip (N17-A).
+  NavItem: sidebar row. The active row is a tinted pill with its icon and label in the accent colour;
+  its count is a plain number at the right edge. A Module row has a 600ms tooltip "Go to <Module>"
+  with its key (N17-A); in the rail the row shows only the icon.
 -->
 <script lang="ts">
   import type { Component } from 'svelte';
@@ -7,6 +9,7 @@
   import Kbd from '../lib/ui/Kbd.svelte';
   import Tooltip from '../lib/ui/Tooltip.svelte';
   import ModuleBadge from './ModuleBadge.svelte';
+  import { goToLabel } from './nav-look';
 
   interface Props {
     label: string;
@@ -15,7 +18,7 @@
     href?: string;
     active?: boolean;
     shortcut?: string;
-    /** The Module's jump key ("⌥H"): shown in the rail's tooltip only, as the full row shows no key. */
+    /** The Module's jump key ("⌥H"): shown in the row's tooltip only, as the full row shows no key. */
     keyHint?: string;
     accentVar?: string;
     /** The Module whose badge (a count) the row shows, if it has one. */
@@ -37,7 +40,7 @@
 
   const cls = $derived(
     `flex h-(--row) min-h-8 w-full cursor-pointer items-center gap-2.5 rounded-sm text-left transition-colors duration-(--dur) ease-out hover:bg-hover
-     ${rail ? 'justify-center' : 'px-2.5'} ${active ? 'bg-active font-semibold text-ink' : 'text-ink'}`,
+     ${rail ? 'justify-center' : 'px-2.5'} ${active ? 'bg-accent-soft font-semibold text-accent' : 'text-ink'}`,
   );
 </script>
 
@@ -61,7 +64,10 @@
 {/snippet}
 
 {#snippet inner()}
-  <span style:color={accentVar ? `var(${accentVar})` : 'var(--muted)'} class="relative grid shrink-0 place-items-center">
+  <span
+    style:color={active ? 'var(--accent)' : accentVar ? `var(${accentVar})` : 'var(--muted)'}
+    class="relative grid shrink-0 place-items-center"
+  >
     <Icon class="size-[1.15rem]" />
     {#if rail && badgeOf?.useBadge}<ModuleBadge manifest={badgeOf} placement="corner" />{/if}
   </span>
@@ -72,8 +78,13 @@
   {/if}
 {/snippet}
 
-{#if rail}
-  <Tooltip {label} shortcut={shortcut ?? keyHint} side="right">
+{#if rail || keyHint}
+  <Tooltip
+    label={keyHint ? goToLabel(label) : label}
+    shortcut={keyHint ?? shortcut}
+    side="right"
+    tone="inverse"
+  >
     {#snippet trigger({ props })}{@render row(props)}{/snippet}
   </Tooltip>
 {:else}

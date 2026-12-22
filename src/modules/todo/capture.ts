@@ -6,6 +6,16 @@
  */
 import type { Parsed, ParseSpan, RepeatRule, TextRange } from '../../lib/ipc/bindings';
 
+/**
+ * How the capture box is drawn. `box`: its own checkbox and frame (the quick edit row, the phone's
+ * inline add, Quick add in a Sheet). `title`: only the title field, as the Task sheet edits it (no
+ * checkbox or property chips; highlights, #List suggestions and the quick edit save stay). `docked`:
+ * the phone's Quick add card above the keyboard (a round + menu and Add button). `floating`: the
+ * Mac and web Quick add card (one row while empty, one-shot: the host closes it after an add).
+ * `composer`: the desktop end-of-group bordered box (D25).
+ */
+export type CaptureVariant = 'box' | 'title' | 'docked' | 'floating' | 'composer';
+
 /** Longest title; Rust enforces it too. The box never cuts a title to it: it shows the limit. */
 export const MAX_TITLE = 500;
 
@@ -13,12 +23,6 @@ export const MAX_TITLE = 500;
 export function titleLimit(text: string): { count: number; over: boolean } {
   const count = [...text.trim()].length;
   return { count, over: count > MAX_TITLE };
-}
-
-/** Whether a title being edited can be saved: it differs from the stored one, is not empty and not over the limit. */
-export function titleSavable(text: string, stored: string): boolean {
-  const t = text.trim();
-  return t !== '' && t !== stored.trim() && !titleLimit(text).over;
 }
 
 /**
@@ -380,4 +384,51 @@ export function resolveFields(
     newList: parsed?.new_list ?? null,
     fromText: [...new Set(spans.map((s) => s.kind))],
   };
+}
+
+/** Whether the When chip holds anything to clear: a date, a time or a Repeat alone. */
+export const whenSet = (when: Pick<CaptureBase, 'date' | 'time' | 'repeat'>): boolean =>
+  when.date !== null || when.time !== null || when.repeat !== null;
+
+// --- The Priority chip on Mac and web --------------------------------------------------------------
+
+/**
+ * The name after a Priority is picked from the chip, and where the caret goes: the chip types "p1"
+ * to "p3" into the text (over the word that already counts, `span`, else at the end), and Priority 4
+ * takes that word out.
+ */
+export function typePriority(
+  text: string,
+  span: { start: number; end: number } | null,
+  priority: number,
+): { text: string; caret: number } {
+  if (priority >= 4) {
+    if (!span) return { text, caret: text.length };
+    const before = text.slice(0, span.start).trimEnd();
+    const after = text.slice(span.end).trimStart();
+    return { text: [before, after].filter(Boolean).join(' '), caret: before.length };
+  }
+  const token = `p${priority}`;
+  if (span) {
+    return {
+      text: `${text.slice(0, span.start)}${token}${text.slice(span.end)}`,
+      caret: span.start + token.length,
+    };
+  }
+  const base = text.trimEnd();
+  const next = base ? `${base} ${token}` : token;
+  return { text: next, caret: next.length };
+}
+
+/**
+ * The name holds recognised words and nothing else, so there is no Task to send yet. Every add path
+ * on Mac and web asks this (the capture box and the ⌘K palette); a phone still adds such a name.
+ */
+export function tokenOnly(text: string, spans: readonly { start: number; end: number }[]): boolean {
+  if (spans.length === 0) return false;
+  // Last first, so cutting one leaves the earlier offsets true.
+  const rest = [...spans]
+    .sort((a, b) => b.start - a.start)
+    .reduce((left, s) => left.slice(0, s.start) + left.slice(s.end), text);
+  return rest.trim() === '';
 }

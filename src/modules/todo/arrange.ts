@@ -51,15 +51,6 @@ export const GROUP_OPTIONS: Record<PrefView | 'list', readonly Option<GroupBy>[]
   ],
 };
 
-/** What each view groups by until the user chooses. */
-export const GROUP_DEFAULTS: Record<PrefView | 'list', GroupBy> = {
-  today: 'priority',
-  upcoming: 'day',
-  inbox: 'none',
-  all: 'list',
-  list: 'none',
-};
-
 /** The Preference that holds each view's grouping. */
 export const GROUP_PREF_KEYS: Record<PrefView, string> = {
   today: 'todo.group_today',
@@ -104,6 +95,14 @@ export const DONE_IN_LISTS_OPTIONS: readonly Option<DoneInLists>[] = [
 /** The label of the chosen option; the value itself when the table does not know it. */
 export const optionLabel = <T extends string>(options: readonly Option<T>[], value: T): string =>
   options.find((o) => o.value === value)?.label ?? value;
+
+/**
+ * Today's choices: on Mac and web its own grouping (stored as `none`) goes by date, and says so.
+ */
+export const todayGroupOptions = (phone: boolean): readonly Option<GroupBy>[] =>
+  phone
+    ? GROUP_OPTIONS.today
+    : GROUP_OPTIONS.today.map((o) => (o.value === 'none' ? { ...o, label: 'Date' } : o));
 
 /** The Group button: `Group: Priority`. */
 export const groupButtonLabel = (view: PrefView | 'list', value: GroupBy): string =>

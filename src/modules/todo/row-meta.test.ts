@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { addRowLabel, childrenAction, foldInGutter, listAtRight, metaOrder } from './row-meta';
+import {
+  addRowLabel,
+  childrenAction,
+  foldInGutter,
+  hoverActions,
+  listAtRight,
+  metaOrder,
+  subtaskChip,
+} from './row-meta';
 
 describe('metaOrder', () => {
   it('keeps the phone order: date, time, Repeat, closed, sub-tasks, checklist, comments', () => {
@@ -17,11 +25,16 @@ describe('metaOrder', () => {
 
   it('puts date, sub-tasks and comments first on desktop, then our extras', () => {
     const order = metaOrder(false);
-    expect(order.slice(0, 2)).toEqual(['date', 'closed']);
+    expect(order.slice(0, 3)).toEqual(['date', 'repeat', 'closed']);
     const at = (k: string) => order.indexOf(k as never);
     expect(at('date')).toBeLessThan(at('children'));
     expect(at('children')).toBeLessThan(at('comments'));
-    for (const extra of ['time', 'repeat', 'steps']) expect(at('comments')).toBeLessThan(at(extra));
+    for (const extra of ['time', 'steps']) expect(at('comments')).toBeLessThan(at(extra));
+  });
+
+  it('puts Repeat right after the date on desktop', () => {
+    const order = metaOrder(false);
+    expect(order[order.indexOf('date') + 1]).toBe('repeat');
   });
 
   it('names every part once on both', () => {
@@ -55,6 +68,11 @@ describe('childrenAction', () => {
   it('opens a Sub-task that has children, on its own day or under its parent', () => {
     expect(childrenAction(sub, { dateView: true, phone: false, inline: false })).toBe('open');
     expect(childrenAction(parent, { dateView: true, phone: false, inline: true })).toBe('open');
+  });
+  it('only counts in the desktop Task modal: a plain figure, with nothing to press', () => {
+    const modal = { dateView: true, phone: false, inline: true, modal: true };
+    expect(childrenAction(sub, modal)).toBe('count');
+    expect(childrenAction({ parent_title: 'Trip', child_total: 0 }, modal)).toBeNull();
   });
   it('shows nothing without children', () => {
     expect(
@@ -95,5 +113,44 @@ describe('listAtRight', () => {
   it('is never used on the phone', () => {
     expect(listAtRight(home, true, true)).toBeNull();
     expect(listAtRight(null, true, true)).toBeNull();
+  });
+});
+
+describe('hoverActions', () => {
+  it('offers the five icons on an open row', () => {
+    expect(hoverActions('open')).toEqual(['day', 'edit', 'when', 'comment', 'more']);
+  });
+
+  it('offers Comment and ⋯ on a done or Won’t do row', () => {
+    expect(hoverActions('done')).toEqual(['comment', 'more']);
+    expect(hoverActions('wont')).toEqual(['comment', 'more']);
+  });
+});
+
+describe('subtaskChip', () => {
+  const counts = { child_done: 0, child_total: 5 };
+
+  it('points right while closed and says what a press shows', () => {
+    expect(subtaskChip('inline', false, counts)).toEqual({
+      text: '0/5',
+      open: false,
+      tip: 'Show sub-tasks, 0 of 5 completed',
+    });
+  });
+
+  it('points down while open', () => {
+    expect(subtaskChip('inline', true, counts)).toEqual({
+      text: '0/5',
+      open: true,
+      tip: 'Hide sub-tasks, 0 of 5 completed',
+    });
+  });
+
+  it('stays pointing right where it opens the Sub-task instead', () => {
+    expect(subtaskChip('open', true, counts)).toEqual({
+      text: '0/5',
+      open: false,
+      tip: 'Open sub-tasks, 0 of 5 completed',
+    });
   });
 });

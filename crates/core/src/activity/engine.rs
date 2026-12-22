@@ -132,6 +132,19 @@ impl Activity {
             .find(|d| d.module() == module)
     }
 
+    /// Puts each row's words as a person reads them (see [`Describer::shown_line`]). A row whose
+    /// words cannot be read this way keeps them as they are.
+    pub(super) fn reword(&self, conn: &Connection, rows: &mut [Row]) {
+        for row in rows {
+            let Some(owner) = self.describer(&row.item.module) else {
+                continue;
+            };
+            if let Ok(Some(line)) = owner.shown_line(conn, row) {
+                row.line = line;
+            }
+        }
+    }
+
     /// Every row of `item`: its Module's own, and the rows lending describers add to it, which
     /// take the item's current title, status and link from the Module's latest row. The union
     /// is ordered by clock when the engine sorts the whole result.

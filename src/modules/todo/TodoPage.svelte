@@ -219,10 +219,20 @@
     untrack(() => currentScroller()?.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' }));
   });
 
+  /** The day and List a Task added from this view gets. */
+  const herePlace = () =>
+    addPlaceFor(todoNav.view, todoClock.today, addDays(todoClock.today, 1));
+  // Q and "New task" on Mac and web float Quick add for this view's place.
+  $effect(() => {
+    quickAdd.viewPlace = herePlace;
+    return () => {
+      quickAdd.viewPlace = null;
+    };
+  });
+
   /** The + button: the capture box in a bottom sheet, for the place this view stands for. */
   function addHere() {
-    const today = todoClock.today;
-    const place = addPlaceFor(todoNav.view, today, addDays(today, 1));
+    const place = herePlace();
     quickAdd.openFloating(place.date, place.listId);
   }
 
@@ -318,7 +328,9 @@
     }
     if (!task) return;
     const next = taskFocus.id === task.id ? taskFocus.neighbour(task.id) : null;
-    const settle = () => taskFocus.id === task.id && taskFocus.keepAfter(task.id, next);
+    // With the sheet open the ring is its own business: the list behind it must not take the focus.
+    const settle = () =>
+      taskSheet.id === null && taskFocus.id === task.id && taskFocus.keepAfter(task.id, next);
     switch (action.type) {
       case 'complete':
         void (task.state === 'open' ? tickTask(task) : untickTask(task)).then(settle);
@@ -404,9 +416,10 @@
 
 <svelte:window {onkeydown} {onkeyup} {onfocusin} {onpointerdown} onmouseup={onmouseback} onauxclick={(e) => e.button === 3 && slot.active && todoNav.origin !== null && e.preventDefault()} />
 
-<div class="relative flex h-full flex-col" {@attach isMobileOs ? undefined : tabStroke}>
+<div class="relative flex h-full flex-col desktop:[--page-width:var(--todo-page-width)]" {@attach isMobileOs ? undefined : tabStroke}>
   {#if !viewport.isPhone}
-    <div class="shrink-0 px-(--pad) pt-(--page-top)" inert={todoSearch.active}>
+    <!-- The bar reserves the same gutters as the page's scroller, so both columns line up. -->
+    <div class="shrink-0 overflow-y-hidden px-(--pad) pt-(--page-top) [scrollbar-gutter:stable_both-edges]" inert={todoSearch.active}>
       <div class="page-column"><TodoBar /></div>
     </div>
   {/if}
@@ -421,7 +434,7 @@
         <div
           data-task-scope={shown ? 'view' : undefined}
           data-page-scroller="todo:{pane.view.kind}:{pane.view.id}"
-          class="selectable absolute top-0 h-full w-full overflow-y-auto px-(--pad) pb-(--pad) phone:pt-(--page-top) phone:pb-24 phone:[scrollbar-width:none]"
+          class="selectable absolute top-0 h-full w-full overflow-y-auto px-(--pad) pb-(--pad) phone:pt-(--page-top) phone:pb-24 phone:[scrollbar-width:none] desktop:[scrollbar-gutter:stable_both-edges]"
           style:left={pane.side === 0 ? undefined : `${pane.side * 100}%`}
           style:touch-action="pan-y"
           inert={!shown}

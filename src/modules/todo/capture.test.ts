@@ -25,8 +25,10 @@ import {
   tagOf,
   titleLimit,
   titleMaxHeight,
-  titleSavable,
+  tokenOnly,
+  typePriority,
   unchangedRanges,
+  whenSet,
 } from './capture';
 
 const span = (over: Partial<ParseSpan>): ParseSpan => ({
@@ -525,23 +527,64 @@ describe('captureLeave', () => {
   });
 });
 
-describe('titleSavable', () => {
-  it('needs a title that differs from the stored one', () => {
-    expect(titleSavable('Buy milk', 'Buy milk')).toBe(false);
-    expect(titleSavable('Buy oat milk', 'Buy milk')).toBe(true);
-  });
-  it('is not savable empty or over the limit', () => {
-    expect(titleSavable('   ', 'Buy milk')).toBe(false);
-    expect(titleSavable('a'.repeat(501), 'Buy milk')).toBe(false);
-    expect(titleSavable('a'.repeat(500), 'Buy milk')).toBe(true);
-  });
-});
-
 describe('titleMaxHeight', () => {
   it('is what is left of the sheet after the header, the Notes and the spacing', () => {
     expect(titleMaxHeight({ sheetH: 600, header: 56, notes: 96, spacing: 48 })).toBe(400);
   });
   it('never gets smaller than about two lines', () => {
     expect(titleMaxHeight({ sheetH: 200, header: 56, notes: 96, spacing: 48 })).toBe(56);
+  });
+});
+
+describe('typePriority', () => {
+  it('types the token at the end of the name', () => {
+    expect(typePriority('call mum ', null, 1)).toEqual({ text: 'call mum p1', caret: 11 });
+    expect(typePriority('', null, 2)).toEqual({ text: 'p2', caret: 2 });
+  });
+
+  it('rewrites the token that already counts, where it stands', () => {
+    expect(typePriority('p2 call mum', { start: 0, end: 2 }, 3)).toEqual({
+      text: 'p3 call mum',
+      caret: 2,
+    });
+  });
+
+  it('takes the token out for Priority 4, with its blank', () => {
+    expect(typePriority('call p1 mum', { start: 5, end: 7 }, 4)).toEqual({
+      text: 'call mum',
+      caret: 4,
+    });
+    expect(typePriority('call p1', { start: 5, end: 7 }, 4)).toEqual({ text: 'call', caret: 4 });
+    expect(typePriority('call', null, 4)).toEqual({ text: 'call', caret: 4 });
+  });
+});
+
+describe('tokenOnly', () => {
+  it('is true while the name holds nothing but recognised words', () => {
+    expect(tokenOnly('p2 ', [{ start: 0, end: 2 }])).toBe(true);
+    expect(
+      tokenOnly('tom p1', [
+        { start: 4, end: 6 },
+        { start: 0, end: 3 },
+      ]),
+    ).toBe(true);
+  });
+
+  it('is false with any other text, or with nothing recognised', () => {
+    expect(tokenOnly('call p2', [{ start: 5, end: 7 }])).toBe(false);
+    expect(tokenOnly('', [])).toBe(false);
+  });
+});
+
+describe('whenSet', () => {
+  const none = { date: null, time: null, repeat: null };
+
+  it('is set by a date, a time or a Repeat alone, so the chip offers its ×', () => {
+    expect(whenSet(none)).toBe(false);
+    expect(whenSet({ ...none, date: '2026-12-22' })).toBe(true);
+    expect(whenSet({ ...none, time: '09:00' })).toBe(true);
+    expect(whenSet({ ...none, repeat: { freq: 'day', every: 1, days: null, mode: 'fixed' } })).toBe(
+      true,
+    );
   });
 });

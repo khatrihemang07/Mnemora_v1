@@ -3,7 +3,7 @@ import { queryClient } from '../../lib/ipc/query-client';
 import { IpcError } from '../../lib/ipc/unwrap';
 import { notify, notifyError } from '../../lib/ui/toast';
 import { viewport } from '../../lib/viewport.svelte';
-import { type CaptureFields, NO_WORDS, resolveFields } from './capture';
+import { type CaptureFields, NO_WORDS, resolveFields, tokenOnly } from './capture';
 import { todoClock } from './clock.svelte';
 import { captureSummary } from './counts';
 import { todoPrefs } from './prefs.svelte';
@@ -11,6 +11,7 @@ import { createList, createTask, invalidateTodo, listsQuery, parseCapture } from
 import { announceTaskAdded } from './task-actions';
 import { taskSheet } from './task-sheet.svelte';
 import { quickAddedMessage } from './tasks';
+import type { TodoView } from './views';
 
 /** What ⌘K's "Add task" would do with the text: read like the capture box reads it. */
 interface Reading {
@@ -55,11 +56,16 @@ export async function previewAddTask(text: string): Promise<string | null> {
 export async function addTaskFromPalette(
   text: string,
   open: (id: string) => void = (id) => taskSheet.open(id),
+  openList?: (view: TodoView) => void,
 ): Promise<void> {
   try {
     const reading = await read(text);
     if (!reading) return;
-    const { title, fields } = reading;
+    const { title, parsed, fields } = reading;
+    if (!viewport.isPhone && tokenOnly(text.trim(), parsed?.spans ?? [])) {
+      notifyError('A Task needs a name');
+      return;
+    }
     const target = fields.newList === null ? fields.listId : (await createList(fields.newList)).id;
     const task = await createTask({
       title,
@@ -72,7 +78,7 @@ export async function addTaskFromPalette(
     await invalidateTodo();
     const where = fields.newList ?? (await listNameOf(target)) ?? 'Inbox';
     if (viewport.isPhone) notify(quickAddedMessage(task.title, where));
-    else announceTaskAdded(task, where, open);
+    else announceTaskAdded(task, where, open, openList);
   } catch (e) {
     notifyError(e instanceof IpcError ? e.message : "Couldn't add the Task");
   }

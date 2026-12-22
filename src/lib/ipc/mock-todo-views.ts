@@ -7,8 +7,8 @@ import type {
   DoneView,
   GroupBy,
   GroupKey,
+  InboxDone,
   InboxView,
-  ListDone,
   ListView,
   LocalNow,
   Task,
@@ -50,7 +50,53 @@ export function viewsHandlers(s: TodoState): Handlers {
     wireComment,
     wireList,
   } = s;
+  /** `list_done` in Rust: a List's closed Tasks (the Inbox's with `null`), split, each part bounded. */
+  function listDone(
+    listId: string | null,
+    mode: DoneInLists,
+    local: LocalNow,
+    inTree: ReadonlySet<string>,
+    limit = Number.POSITIVE_INFINITY,
+  ): InboxDone {
+    const all =
+      mode === 'hidden'
+        ? []
+        : live()
+            .filter(
+              (t) =>
+                !inTree.has(t.id) &&
+                t.list_id === listId &&
+                (t.state === 'done' || t.state === 'wont') &&
+                t.closed_at !== null,
+            )
+            .sort(
+              (x, y) =>
+                (y.closed_at as number) - (x.closed_at as number) ||
+                (y.sort_key < x.sort_key ? -1 : y.sort_key > x.sort_key ? 1 : 0),
+            );
+    const start = (epochDay(local.today) as number) * DAY_MS - local.offset_min * 60_000;
+    const doneToday = (t: (typeof all)[number]) =>
+      (t.closed_at as number) >= start && (t.closed_at as number) < start + DAY_MS;
+    const shown = mode === 'shown' ? all : mode === 'today_shown' ? all.filter(doneToday) : [];
+    const folded =
+      mode === 'folded' ? all : mode === 'today_shown' ? all.filter((t) => !doneToday(t)) : [];
+    return {
+      done: {
+        mode,
+        shown: shown.slice(0, limit).map(wire),
+        folded: folded.slice(0, limit).map(wire),
+      },
+      more_shown: shown.length > limit,
+      more_folded: folded.length > limit,
+    };
+  }
   return {
+    todo_inbox_done: (a) => {
+      const local = a.local as LocalNow;
+      checkClock(local);
+      const inTree = new Set(closedUnder(openIn(null)).map((t) => t.id));
+      return copy(listDone(null, view().done_in_lists, local, inTree, Number(a.limit)));
+    },
     todo_inbox: (a) => {
       const local = a.local as LocalNow;
       checkClock(local);
@@ -232,36 +278,7 @@ export function viewsHandlers(s: TodoState): Handlers {
         adopt: [{ kind: 'list', list_id: list.id } as GroupKey, ...g.adopt],
       }));
       nestGroups(groups);
-      const closed = live()
-        .filter(
-          (t) =>
-            !underIds.has(t.id) &&
-            t.list_id === list.id &&
-            (t.state === 'done' || t.state === 'wont') &&
-            t.closed_at !== null,
-        )
-        .sort(
-          (x, y) =>
-            (y.closed_at as number) - (x.closed_at as number) ||
-            (y.sort_key < x.sort_key ? -1 : y.sort_key > x.sort_key ? 1 : 0),
-        )
-        .map(wire);
-      const mode: DoneInLists = p.done_in_lists;
-      const start = (epochDay(local.today) as number) * DAY_MS - local.offset_min * 60_000;
-      const doneToday = (t: Task) =>
-        (t.closed_at as number) >= start && (t.closed_at as number) < start + DAY_MS;
-      const done: ListDone =
-        mode === 'hidden'
-          ? { mode, shown: [], folded: [] }
-          : mode === 'shown'
-            ? { mode, shown: closed, folded: [] }
-            : mode === 'folded'
-              ? { mode, shown: [], folded: closed }
-              : {
-                  mode,
-                  shown: closed.filter(doneToday),
-                  folded: closed.filter((t) => !doneToday(t)),
-                };
+      const { done } = listDone(list.id, p.done_in_lists, local, underIds);
       const result: ListView = { list: wireList(list), groups, done };
       return copy(result);
     },

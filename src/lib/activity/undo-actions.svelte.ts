@@ -1,6 +1,7 @@
 import { commands, type RecordRef, type UndoResult } from '../ipc/bindings';
 import { queryClient } from '../ipc/query-client';
 import { unwrap } from '../ipc/unwrap';
+import { savedTimeFormat } from '../settings/saved';
 import { notifyAction, notifyError } from '../ui/toast';
 import { undoOutcome } from './undo';
 
@@ -29,7 +30,7 @@ export async function undoChange(
     options.onresult?.(result);
     void refresh();
     if (!options.quiet) {
-      const outcome = undoOutcome(result, what);
+      const outcome = undoOutcome(result, what, savedTimeFormat());
       notifyAction(outcome.message, outcome.action.label, () => {
         if (outcome.action.kind === 'redo') void undoChange(result.new_record, what);
         else void useInstead(result.new_record, outcome.action.fields, what);

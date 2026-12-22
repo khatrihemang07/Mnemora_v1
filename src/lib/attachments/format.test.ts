@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ATTACHMENT_MAX_BYTES } from '../ipc/bindings';
-import { fileKind, formatSize, isImage } from './format';
+import { fileKind, formatSize, inlineImageBox, isImage } from './format';
 
 describe('formatSize', () => {
   it('reads in decimal units', () => {
@@ -22,5 +22,21 @@ describe('fileKind', () => {
     expect(fileKind('text/plain')).toBe('text');
     expect(fileKind('application/zip')).toBe('archive');
     expect(fileKind('application/octet-stream', 'x.bin')).toBe('file');
+  });
+});
+
+describe('inlineImageBox', () => {
+  it('keeps the picture at its own shape, at most 290px tall', () => {
+    expect(inlineImageBox(3000, 4000)).toEqual({ width: 218, height: 290 });
+    expect(inlineImageBox(1160, 580)).toEqual({ width: 580, height: 290 });
+  });
+
+  it('never enlarges a small one', () => {
+    expect(inlineImageBox(120, 80)).toEqual({ width: 120, height: 80 });
+  });
+
+  it('is unknown without both sides', () => {
+    expect(inlineImageBox(null, 80)).toBeNull();
+    expect(inlineImageBox(80, 0)).toBeNull();
   });
 });

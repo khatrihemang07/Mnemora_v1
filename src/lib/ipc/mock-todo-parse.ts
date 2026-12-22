@@ -341,21 +341,35 @@ function readRepeat(t: Token[], i: number): Match | null {
   return rule ? [used, [{ kind: 'repeat', rule }]] : null;
 }
 
+/** Every way to type "tomorrow". */
+const TOMORROW_WORDS = new Set(['tomorrow', 'tmr', 'tmrw', 'tom']);
+
+/**
+ * "day after tomorrow", with or without "the": how many tokens it takes. "Day after" followed by
+ * anything else is prose.
+ */
+function dayAfterTomorrow(t: Token[], i: number): number | null {
+  const the = t[i]?.low === 'the' ? 1 : 0;
+  const said =
+    t[i + the]?.low === 'day' &&
+    t[i + the + 1]?.low === 'after' &&
+    TOMORROW_WORDS.has(t[i + the + 2]?.low ?? '');
+  return said ? the + 3 : null;
+}
+
 function readDate(t: Token[], i: number, cx: Context): Match | null {
   const at = (n: number) => t[n]?.low;
   const today = cx.today;
   const date = (used: number, d: string): Match => [used, [{ kind: 'date', value: d }]];
   const first = at(i);
   if (first === undefined) return null;
+  const after = dayAfterTomorrow(t, i);
+  if (after !== null) return date(after, addDays(today, 2));
+  if (TOMORROW_WORDS.has(first)) return date(1, addDays(today, 1));
   switch (first) {
     case 'today':
     case 'tod':
       return date(1, today);
-    case 'tomorrow':
-    case 'tmr':
-    case 'tmrw':
-    case 'tom':
-      return date(1, addDays(today, 1));
     case 'tonight':
       return [
         1,

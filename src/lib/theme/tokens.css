@@ -12,12 +12,16 @@
   --surface: oklch(100% 0 0);
   --surface-2: oklch(95.6% 0.01 70);
   --pop: oklch(100% 0 0);
+  /* A Menu's card on Mac and web: a step lighter than a dialog in the dark themes. */
+  --menu: var(--pop);
   --ink: oklch(21% 0.014 60);
   --muted: oklch(50% 0.016 60);
   --faint: oklch(62% 0.014 65);
   --line: oklch(91% 0.011 70);
   /* The Switch's off track: 3:1 or more on every light surface (WCAG non-text contrast), so it reads. */
   --switch-off: oklch(60% 0.012 60);
+  /* A divider that stays barely there on any surface: under a dialog's header, between its fields. */
+  --hairline: color-mix(in oklch, var(--ink) 9%, transparent);
   --line-strong: oklch(
     83% 0.013 70
   ); /* outlines that must read on their own: chips, floating panels */
@@ -73,6 +77,7 @@
   --r1: 8px;
   --r2: 12px;
   --r3: 16px;
+  --r-chip: 6px; /* small controls inside a box: capture chips, square buttons, thumbnails */
   --card-border: 1px solid var(--line);
   --elev-card: 0 1px 2px oklch(30% 0.03 60 / 0.06);
   --elev-pop: 0 10px 30px -8px oklch(30% 0.03 60 / 0.22), 0 0 0 1px var(--line);
@@ -92,6 +97,7 @@
   --dur: 140ms;
   --dur-exit: 98ms;
   --dur-fade: 120ms;
+  --dur-toast: 250ms; /* a toast replaced by a new one slides up and fades */
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 
   /* Density: comfortable */
@@ -104,6 +110,8 @@
   --indent-step: 1.25rem;
   /* The centred column of every page; Settings > Appearance > Page width changes it (data-page-width). */
   --page-width: 42.5rem;
+  /* Todo's column on Mac and web: wider than the other pages, following the same Page width. */
+  --todo-page-width: 50rem;
   --fs: 0.9375rem;
   /* The phone Sheet's pinned grab handle, and the month title row of the Date sheet's calendar. */
   --sheet-grip-h: 1.125rem;
@@ -111,6 +119,20 @@
 
   --sidebar-bg: var(--side);
   --titlebar-h: 40px;
+
+  /*
+   * The inverse surface: a dark grey pill in every theme (light on a light page, lighter than the
+   * page on a dark one). Toasts and the dark tooltip use it, with its own ink, accent and danger.
+   */
+  --inverse-bg: oklch(30% 0.01 60);
+  --inverse-ink: oklch(95% 0.006 70);
+  --inverse-muted: oklch(72% 0.012 65);
+  --inverse-accent: oklch(78% 0.12 280);
+  --inverse-danger: oklch(76% 0.14 27);
+  --inverse-hover: oklch(100% 0 0 / 0.1);
+  /* How far a done row's words step back, on top of `--muted`. Light gets none: `--faint` is its
+     weakest readable text, and fading muted words goes below it. */
+  --greyed-opacity: 1;
 }
 
 :root[data-theme="dark"],
@@ -121,6 +143,7 @@
   --surface: oklch(19.8% 0.01 60);
   --surface-2: oklch(23.5% 0.011 60);
   --pop: oklch(25% 0.012 60); /* dark elevation = lighter surface, not shadow */
+  --menu: oklch(29% 0.012 60);
   --ink: oklch(94% 0.009 80);
   --muted: oklch(68% 0.013 70);
   --faint: oklch(58% 0.012 65);
@@ -155,6 +178,7 @@
   --elev-pop: 0 0 0 1px var(--line);
   --scroll-thumb: oklch(100% 0 0 / 0.25);
   --scrim: oklch(0% 0 0 / 0.55);
+  --greyed-opacity: 0.6;
 }
 
 /* True black base so OLED pixels switch off; surfaces barely lifted. */
@@ -164,6 +188,7 @@
   --surface: oklch(14% 0.004 270);
   --surface-2: oklch(18% 0.005 270);
   --pop: oklch(20% 0.005 270);
+  --menu: oklch(24% 0.005 270);
   --line: oklch(22% 0.005 270);
   --line-strong: oklch(36% 0.006 270);
   --elev-card: none;
@@ -181,9 +206,16 @@
 /* One column width for every page (Settings > Appearance > Page width), in rem so it follows Text size. */
 :root[data-page-width="narrow"] {
   --page-width: 35.5rem;
+  --todo-page-width: 43rem;
 }
 :root[data-page-width="wide"] {
   --page-width: 53rem;
+  --todo-page-width: 60.5rem;
+}
+
+/* Mac and web step Sub-tasks in far enough that a child's tick sits under its parent's title. */
+:root:not([data-phone]) {
+  --indent-step: 1.75rem;
 }
 
 :root[data-density="compact"] {
@@ -215,11 +247,13 @@
   --dur: 0ms;
   --dur-exit: 0ms;
   --dur-fade: 0ms;
+  --dur-toast: 0ms;
 }
 @media (prefers-reduced-motion: reduce) {
   :root {
     --dur: 0ms;
     --dur-exit: 0ms;
     --dur-fade: 0ms;
+    --dur-toast: 0ms;
   }
 }

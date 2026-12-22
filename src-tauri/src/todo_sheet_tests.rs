@@ -844,7 +844,7 @@ fn history_reads_the_change_log_as_lines_newest_first() {
             "Moved 📥 Inbox → 💼 Work",
             "Priority P4 → P1",
             "Due date Thu 22 Oct → Fri 23 Oct",
-            "Time set to 09:30",
+            "Time set to 9:30 AM",
             "Due date no date → Thu 22 Oct",
             "Created",
         ]
@@ -967,12 +967,12 @@ fn repeats_and_removals_read_naturally() {
         [
             "Due date Wed 21 Oct → no date",
             "Time removed",
-            "Time 08:00 → 09:00",
+            "Time 8:00 AM → 9:00 AM",
             "Repeat removed",
             "Repeat Every 2 weeks on Mon, Sat → Every 3 days after done",
             "Repeat set: Every 2 weeks on Mon, Sat",
             "Due date no date → Wed 21 Oct",
-            "Time set to 08:00",
+            "Time set to 8:00 AM",
             "Created",
         ]
     );

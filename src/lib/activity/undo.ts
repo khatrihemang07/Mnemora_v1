@@ -1,6 +1,8 @@
 import type { ActivityRowView, Clash, Origin, RecordRef, UndoResult } from '../ipc/bindings';
 import { parseOrigin } from '../origin';
 import { dateParts } from '../time/day-heading';
+import type { TimeFormat } from '../time/format';
+import { formatHm } from '../ui/when-time';
 
 /** How a snapshot key reads to a person ("due_date" is "Due date"). */
 const FIELD_NAMES: Record<string, string> = {
@@ -55,8 +57,13 @@ export function valueText(value: string): string {
 }
 
 /** The later values an Undo replaced, compactly: "Due date Fri 20 Dec, Title Draft". */
-export const clashesText = (clashes: readonly Clash[]): string =>
-  clashes.map((c) => `${fieldName(c.field)} ${short(valueText(c.replaced))}`).join(', ');
+export const clashesText = (clashes: readonly Clash[], format: TimeFormat): string =>
+  clashes
+    .map((c) => {
+      const value = c.field === 'due_time' ? formatHm(c.replaced, format) : valueText(c.replaced);
+      return `${fieldName(c.field)} ${short(value)}`;
+    })
+    .join(', ');
 
 /** The part of a clash's text shown in a toast, kept short. */
 const short = (text: string, max = 24): string =>
@@ -67,10 +74,10 @@ const short = (text: string, max = 24): string =>
  * A clash (later changes' values were replaced) lists them and offers "Use mine instead", which keeps all of them; an Undo
  * of a creation that had later edits says it removed the item; any other is "Undid …" with Redo.
  */
-export function undoOutcome(result: UndoResult, what: string): UndoOutcome {
+export function undoOutcome(result: UndoResult, what: string, format: TimeFormat): UndoOutcome {
   if (result.clashes.length > 0) {
     return {
-      message: `Undid “${short(what, 40)}” · your later ${clashesText(result.clashes)} replaced`,
+      message: `Undid “${short(what, 40)}” · your later ${clashesText(result.clashes, format)} replaced`,
       action: {
         label: USE_MINE,
         kind: 'useInstead',
@@ -117,21 +124,24 @@ export interface SourceMark {
  * "So far · Wed 16 Dec · 14:05" from a So far's origin. A Week reads "So far · week of 14 Dec", a
  * Month "So far · December"; the time may be missing (an older build).
  */
-function soFarText(origin: Extract<Origin, { type: 'so_far' }>): string {
+function soFarText(origin: Extract<Origin, { type: 'so_far' }>, format: TimeFormat): string {
   const { period, start, at } = origin;
   const { d, part } = dateParts(start);
   let text = '';
   if (period === 'day') text = `${part({ weekday: 'short' })} ${d} ${part({ month: 'short' })}`;
   else if (period === 'week') text = `week of ${d} ${part({ month: 'short' })}`;
   else text = part({ month: 'long' });
-  return ['So far', text, at].filter(Boolean).join(' · ');
+  return ['So far', text, at && formatHm(at, format)].filter(Boolean).join(' · ');
 }
 
 /**
  * "by AI" for the AI's changes (linked to its Conversation or Reflection by `origin`), "from Next"
  * for a fixed action on a Next item. Any other row has no mark.
  */
-export function sourceMark(row: Pick<ActivityRowView, 'source' | 'origin'>): SourceMark | null {
+export function sourceMark(
+  row: Pick<ActivityRowView, 'source' | 'origin'>,
+  format: TimeFormat,
+): SourceMark | null {
   if (row.source === 'next') return { text: 'from Next', link: { kind: 'text' } };
   if (row.source !== 'ai') return null;
   const origin = parseOrigin(row.origin);
@@ -153,7 +163,7 @@ export function sourceMark(row: Pick<ActivityRowView, 'source' | 'origin'>): Sou
         },
       };
     case 'so_far':
-      return { text: `by AI · ${soFarText(origin)}`, link: { kind: 'text' } };
+      return { text: `by AI · ${soFarText(origin, format)}`, link: { kind: 'text' } };
     default:
       return { text: 'by AI', link: { kind: 'text' } };
   }

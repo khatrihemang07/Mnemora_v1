@@ -30,11 +30,13 @@
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
   --color-pop: var(--pop);
+  --color-menu: var(--menu);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-faint: var(--faint);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
+  --color-hairline: var(--hairline);
   --color-hover: var(--hover);
   --color-active: var(--active);
   --color-accent: var(--accent);
@@ -52,6 +54,9 @@
   --color-on-warning: var(--on-warning);
   --color-switch-off: var(--switch-off);
   --color-scrim: var(--scrim);
+  --color-inverse: var(--inverse-bg);
+  --color-on-inverse: var(--inverse-ink);
+  --color-inverse-muted: var(--inverse-muted);
   --color-hue-home: var(--hue-home);
   --color-hue-journal: var(--hue-journal);
   --color-hue-todo: var(--hue-todo);
@@ -68,6 +73,7 @@
   --radius-sm: var(--r1);
   --radius-md: var(--r2);
   --radius-lg: var(--r3);
+  --radius-chip: var(--r-chip);
   /* The phone's Quick add card, as rounded as the reference's. */
   --radius-card: 34px;
   --radius-full: 9999px;
@@ -414,26 +420,33 @@ body[data-dragging] * {
   }
 }
 
-/* A Sub-task just added in the desktop Task modal: a short Todo-hue tint, then gone. No flash under reduced motion. */
-.flash-todo {
-  animation: flash-todo 600ms var(--ease);
+/*
+ * The Task modal's Sub-task rows: the one just added (`flash-todo`, for a moment) and the one with the
+ * keyboard's focus wear a 2px accent box that reaches a little past the column. Nothing moves, so
+ * reduced motion keeps it.
+ */
+.subtask-row {
+  position: relative;
+  isolation: isolate;
 }
-@keyframes flash-todo {
-  0%,
-  35% {
-    background-color: color-mix(in oklch, var(--hue-todo) 18%, transparent);
-  }
-  100% {
-    background-color: transparent;
-  }
+.subtask-row.flash-todo::before,
+.subtask-row:has([data-row-home]:focus-visible)::before {
+  content: "";
+  position: absolute;
+  inset: 0 -8px;
+  z-index: -1;
+  border: 2px solid var(--accent);
+  border-radius: var(--r-chip);
+  background-color: color-mix(in oklch, var(--accent) 10%, transparent);
+  pointer-events: none;
 }
-:root[data-reduce-motion="true"] .flash-todo {
-  animation: none;
+.subtask-row.flash-todo [data-row-actions] > button {
+  opacity: 1;
 }
-@media (prefers-reduced-motion: reduce) {
-  .flash-todo {
-    animation: none;
-  }
+/* The icons' own surface would cut a hole in the fill. */
+.subtask-row.flash-todo [data-row-actions],
+.subtask-row:has([data-row-home]:focus-visible) [data-row-actions] {
+  background-color: transparent;
 }
 
 /*
@@ -480,4 +493,25 @@ body[data-dragging] * {
   display: none;
   width: 0;
   height: 0;
+}
+
+/*
+ * A top-bar button's words step aside in a narrow column, and sooner once a page's collapsed title
+ * is in the middle of the bar, so there is room to centre it (more again beside Upcoming's week nav).
+ * Needs a `@container` column; `data-title-collapsed` is set on it.
+ */
+@utility bar-label {
+  @container (max-width: 40rem) {
+    display: none;
+  }
+  :where([data-title-collapsed]) & {
+    @container (max-width: 62rem) {
+      display: none;
+    }
+  }
+  :where([data-title-collapsed]:has([data-week-nav])) & {
+    @container (max-width: 80rem) {
+      display: none;
+    }
+  }
 }

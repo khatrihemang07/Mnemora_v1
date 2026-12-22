@@ -125,7 +125,7 @@ const DEFS: Record<string, { default: JsonValue; validate: Validator }> = {
   'core.page_width': { default: PAGE_WIDTH_DEFAULT, validate: oneOf(...PAGE_WIDTHS) },
   'core.reduce_motion': { default: false, validate: bool },
   'core.display_name': { default: '', validate: text(60) },
-  'core.time_format': { default: '24h', validate: oneOf('24h', '12h') },
+  'core.time_format': { default: '12h', validate: oneOf('24h', '12h') },
   'core.date_format': { default: 'long', validate: oneOf('long', 'short', 'iso') },
   'core.week_start': { default: 'mon', validate: oneOf('mon', 'sun') },
   'core.phone_tabs': { default: ['home', 'journal', 'todo'], validate: list(4) },
@@ -139,7 +139,10 @@ const DEFS: Record<string, { default: JsonValue; validate: Validator }> = {
   // "Let the AI change Journal and Tasks" (crates/ai/src/lib.rs): off hides the write Tools.
   'ai.allow_changes': { default: true, validate: bool },
   // How the views group and sort, and what Done Tasks do in a List (crates/todo/src/arrange.rs).
-  'todo.group_today': { default: 'priority', validate: oneOf(...PREF_VALUES.group_today) },
+  'todo.group_today': {
+    default: PREF_VALUES.group_today[0],
+    validate: oneOf(...PREF_VALUES.group_today),
+  },
   'todo.group_upcoming': { default: 'day', validate: oneOf(...PREF_VALUES.group_upcoming) },
   'todo.group_inbox': { default: 'none', validate: oneOf(...PREF_VALUES.group_inbox) },
   'todo.group_all': { default: 'list', validate: oneOf(...PREF_VALUES.group_all) },
@@ -551,6 +554,11 @@ export async function installMock() {
           device.log_level = level;
           return null;
         }
+        // The browser's own storage is all the mock has: no file to read back.
+        case 'drafts_read':
+          return null;
+        case 'draft_keep':
+          return null;
         case 'device_set_spellcheck':
           device.spellcheck = a.enabled === true;
           return null;

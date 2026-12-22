@@ -262,6 +262,12 @@ fn today_shows_overdue_then_today_in_the_apps_order_with_done_hidden() {
     let done = add(&mut conn, "Already done", Some(TODAY), None, None, None);
     mnemora_todo::complete_task(&mut conn, &done.id, &at(TODAY)).unwrap();
 
+    // The widget is the phone's, whose default grouping is Priority; these tests run on a computer.
+    conn.execute(
+        "INSERT INTO settings(module, key, value, updated_at) VALUES ('todo', 'group_today', '\"priority\"', 0)",
+        [],
+    )
+    .unwrap();
     let snap = snapshot(&phone.bridge(), TODAY, "14:05");
 
     assert_eq!(snap["view"], "today");
@@ -277,18 +283,18 @@ fn today_shows_overdue_then_today_in_the_apps_order_with_done_hidden() {
     assert_eq!(
         rows(&snap["groups"][0]),
         [
-            ("Renew passport photos".into(), "19 Oct 10:00".into()),
+            ("Renew passport photos".into(), "19 Oct 10:00 AM".into()),
             ("Reply to Aarav".into(), "Yesterday".into()),
         ]
     );
-    // Today, as the app's default Today lists it (by Priority, then timed Tasks by time);
+    // Today, as a phone's default Today lists it (by Priority, then timed Tasks by time);
     // Markdown marks gone.
     assert_eq!(
         rows(&snap["groups"][1]),
         [
             ("Pay electricity bill".into(), String::new()),
-            ("Call mum".into(), "18:00".into()),
-            ("Stand-up notes".into(), "09:30".into()),
+            ("Call mum".into(), "6:00 PM".into()),
+            ("Stand-up notes".into(), "9:30 AM".into()),
         ]
     );
 }
@@ -469,22 +475,28 @@ fn the_date_line_is_worded_and_toned_as_the_apps_task_rows() {
     // All groups by List, so every row says its own day.
     let all = view(&bridge, "all");
     assert_eq!(line(&all, "today"), date("Today", "today"));
-    assert_eq!(line(&all, "later today"), date("Today 18:00", "today"));
-    assert_eq!(line(&all, "passed today"), date("Today 09:30", "overdue"));
-    assert_eq!(line(&all, "tomorrow"), date("Tomorrow 11:00", "tomorrow"));
+    assert_eq!(line(&all, "later today"), date("Today 6:00 PM", "today"));
+    assert_eq!(line(&all, "passed today"), date("Today 9:30 AM", "overdue"));
+    assert_eq!(
+        line(&all, "tomorrow"),
+        date("Tomorrow 11:00 AM", "tomorrow")
+    );
     assert_eq!(line(&all, "week"), date("Saturday", "week"));
     assert_eq!(line(&all, "last weekday"), date("Tuesday", "week"));
     assert_eq!(line(&all, "far"), date("28 Oct", "normal"));
     assert_eq!(line(&all, "next year"), date("4 Jan 2027", "normal"));
-    assert_eq!(line(&all, "yesterday"), date("Yesterday 23:00", "overdue"));
+    assert_eq!(
+        line(&all, "yesterday"),
+        date("Yesterday 11:00 PM", "overdue")
+    );
     assert_eq!(line(&all, "old"), date("9 Oct", "overdue"));
     assert_eq!(line(&all, "undated"), Value::Null);
 
     // Under the "Today" heading only the time is left to say.
     let today = view(&bridge, "today");
     assert_eq!(line(&today, "today"), Value::Null);
-    assert_eq!(line(&today, "later today"), time("18:00", "normal"));
-    assert_eq!(line(&today, "passed today"), time("09:30", "overdue"));
+    assert_eq!(line(&today, "later today"), time("6:00 PM", "normal"));
+    assert_eq!(line(&today, "passed today"), time("9:30 AM", "overdue"));
     assert_eq!(line(&today, "old"), date("9 Oct", "overdue"));
 }
 
@@ -533,7 +545,7 @@ fn an_empty_today_says_what_comes_next() {
     assert_eq!(snap["groups"], json!([]));
     assert_eq!(
         snap["empty"],
-        json!({ "title": "No tasks", "line": "Next: Dentist, tomorrow 11:00" })
+        json!({ "title": "No tasks", "line": "Next: Dentist, tomorrow 11:00\u{a0}AM" })
     );
 }
 
@@ -672,13 +684,13 @@ fn upcoming_is_overdue_then_today_and_each_of_the_next_seven_days_empty_or_not()
     // The heading says the day, so a row has at most its time.
     assert_eq!(
         rows(&snap["groups"][1]),
-        [("Today's".into(), "18:00".into())]
+        [("Today's".into(), "6:00 PM".into())]
     );
     // Inside a day: timed Tasks first, then the rest; the List shows in this mixed view.
     assert_eq!(
         rows(&snap["groups"][2]),
         [
-            ("Dentist".into(), "11:00".into()),
+            ("Dentist".into(), "11:00 AM".into()),
             ("Send invoice".into(), String::new()),
         ]
     );
@@ -1731,15 +1743,15 @@ fn the_context_carries_the_lists_and_the_settings_that_shape_reading() {
     assert_eq!(ctx["lists"][0]["emoji"], "🏠");
     assert_eq!(ctx["parse_dates"], true);
     assert_eq!(ctx["week_start"], "mon");
-    assert_eq!(ctx["time_format"], "24h");
+    assert_eq!(ctx["time_format"], "12h");
 
     set_raw_pref(&conn, "todo", "parse_dates", "false");
     set_pref(&conn, "core", "week_start", "sun");
-    set_pref(&conn, "core", "time_format", "12h");
+    set_pref(&conn, "core", "time_format", "24h");
     let ctx = context(&bridge, "today");
     assert_eq!(ctx["parse_dates"], false);
     assert_eq!(ctx["week_start"], "sun");
-    assert_eq!(ctx["time_format"], "12h");
+    assert_eq!(ctx["time_format"], "24h");
 }
 
 #[test]
@@ -1780,7 +1792,7 @@ fn parse_reads_the_words_as_the_app_does_and_says_what_they_mean() {
         "{seen:?}"
     );
     assert!(
-        seen.contains(&("time".into(), "9am".into(), "09:00".into())),
+        seen.contains(&("time".into(), "9am".into(), "9:00 AM".into())),
         "{seen:?}"
     );
     assert!(
@@ -1814,7 +1826,7 @@ fn parse_reads_the_words_as_the_app_does_and_says_what_they_mean() {
     assert_eq!(got["fields"]["list_id"], home.id);
     assert_eq!(got["list_label"], "🏠 Home");
     assert_eq!(got["list_is_new"], false);
-    assert_eq!(got["when_label"], "Tomorrow · 09:00");
+    assert_eq!(got["when_label"], "Tomorrow · 9:00 AM");
     assert_eq!(got["when_tone"], "tomorrow");
 }
 

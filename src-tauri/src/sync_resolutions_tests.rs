@@ -290,18 +290,18 @@ fn the_values_are_written_the_way_the_format_preferences_say() {
     assert_eq!(long[0]["title"], "‘Call bank’ · Due date");
     assert_eq!(
         long[0]["detail"],
-        "Fri 30 Oct 19:00 (Mac) kept · Wed 28 Oct (Pixel 8) replaced"
+        "Fri 30 Oct 7:00 PM (Mac) kept · Wed 28 Oct (Pixel 8) replaced"
     );
     c[0].set_pref("core.date_format", json!("iso"));
-    c[0].set_pref("core.time_format", json!("12h"));
+    c[0].set_pref("core.time_format", json!("24h"));
     assert_eq!(
         kind_of(&c[0], "value")[0]["detail"],
-        "2026-10-30 7:00 PM (Mac) kept · 2026-10-28 (Pixel 8) replaced"
+        "2026-10-30 19:00 (Mac) kept · 2026-10-28 (Pixel 8) replaced"
     );
     c[0].set_pref("core.date_format", json!("short"));
     assert_eq!(
         kind_of(&c[0], "value")[0]["detail"],
-        "Oct 30, 2026 7:00 PM (Mac) kept · Oct 28, 2026 (Pixel 8) replaced"
+        "Oct 30, 2026 19:00 (Mac) kept · Oct 28, 2026 (Pixel 8) replaced"
     );
 }
 

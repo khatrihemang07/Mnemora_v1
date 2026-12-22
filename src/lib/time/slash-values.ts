@@ -1,5 +1,5 @@
-import { clockParts, type DateFormat, formatDate, type TimeFormat } from '../../lib/time/format';
-import type { SlashValues } from '../../lib/ui/markdown/slash';
+import type { SlashValues } from '../ui/markdown/slash';
+import { clockParts, type DateFormat, formatDate, type TimeFormat } from './format';
 
 /** Today's date and the current time in the General Settings formats, for the slash menu. */
 export function slashValues(

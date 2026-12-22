@@ -1,10 +1,11 @@
 <!--
-  Sidebar: Search entry, Modules, then Sync and Settings in the bottom group, plus Environment and
+  Sidebar: the collapse button at the top right (the rail has none: its reopen button is in the page's top bar), Search entry, Modules, then Sync and Settings in the bottom group, plus Environment and
   version. It fits the minimum window height at the normal Text size; a column that does overflow
   (a large Text size) scrolls natively. The wheel does nothing here but scroll.
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
+  import PanelLeft from '~icons/lucide/panel-left';
   import Search from '~icons/lucide/search';
   import { navEntries } from '../lib/router';
   import { activeModuleId } from './phone-tabs';
@@ -12,6 +13,7 @@
   import { appInfoQuery } from '../lib/settings/queries';
   import AppMark from '../lib/ui/AppMark.svelte';
   import EnvBadge from '../lib/ui/EnvBadge.svelte';
+  import IconButton from '../lib/ui/IconButton.svelte';
   import NavItem from './NavItem.svelte';
   import TitleBar from './TitleBar.svelte';
   import { moduleKeyLabelFor } from './enabled-modules';
@@ -30,7 +32,20 @@
 </script>
 
 <nav aria-label="Main" class="flex h-full flex-col bg-side">
-  <TitleBar />
+  <TitleBar>
+    {#snippet trailing()}
+      {#if !rail}
+        <div class="pr-2">
+          <IconButton
+            icon={PanelLeft}
+            label="Toggle sidebar"
+            shortcut={shortcutLabel('\\')}
+            onclick={() => shell.toggleSidebar()}
+          />
+        </div>
+      {/if}
+    {/snippet}
+  </TitleBar>
   <div class="flex items-center gap-2.5 px-4 pb-3 {rail ? 'justify-center px-0' : ''}">
     <AppMark />
     {#if !rail}

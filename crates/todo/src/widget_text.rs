@@ -35,12 +35,12 @@ pub enum TimeFormat {
 }
 
 impl TimeFormat {
-    /// Reads the Setting's value; anything but `12h` is the 24-hour default.
+    /// Reads the Setting's value; anything but `24h` is the 12-hour default.
     pub fn from_setting(value: Option<&str>) -> Self {
-        if value == Some("12h") {
-            Self::H12
-        } else {
+        if value == Some("24h") {
             Self::H24
+        } else {
+            Self::H12
         }
     }
 
@@ -434,6 +434,13 @@ mod tests {
                 "{case}"
             );
         }
+    }
+
+    #[test]
+    fn the_12_hour_clock_is_the_default_and_24_hour_a_choice() {
+        assert_eq!(TimeFormat::from_setting(None), TimeFormat::H12);
+        assert_eq!(TimeFormat::from_setting(Some("12h")), TimeFormat::H12);
+        assert_eq!(TimeFormat::from_setting(Some("24h")), TimeFormat::H24);
     }
 
     #[test]

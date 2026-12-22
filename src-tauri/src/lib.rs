@@ -53,6 +53,8 @@ macro_rules! specta_builder_for {
                 commands::device_set_sidebar,
                 commands::device_set_log_level,
                 commands::device_set_spellcheck,
+                commands::drafts_read,
+                commands::draft_keep,
                 commands::app_info,
                 links::app_take_links,
                 commands::log_ui_error,
@@ -153,6 +155,7 @@ macro_rules! specta_builder_for {
                 todo::todo_task_set_collapsed,
                 todo::todo_task_skip,
                 todo::todo_done,
+                todo::todo_inbox_done,
                 todo::todo_task_move,
                 todo::todo_task,
                 todo::todo_search,
@@ -333,6 +336,8 @@ mod ai_wire_tests;
 #[cfg(test)]
 mod ai_writes_tests;
 mod commands;
+#[cfg(test)]
+mod drafts_tests;
 mod editing;
 mod env_guard;
 mod journal;
@@ -387,6 +392,8 @@ mod theme_inject;
 mod todo;
 #[cfg(test)]
 mod todo_capture_tests;
+#[cfg(test)]
+mod todo_inbox_done_tests;
 #[cfg(test)]
 mod todo_order_tests;
 #[cfg(test)]
@@ -1030,6 +1037,7 @@ mod tests {
             "todoTaskSetCollapsed",
             "todoTaskSkip",
             "todoDone",
+            "todoInboxDone",
             "todoTaskMove",
             "todoTask",
             "todoSearch",
@@ -1063,6 +1071,8 @@ mod tests {
             "todoListReorder",
             "todoListSetSort",
             "todoListSetGroup",
+            "draftsRead",
+            "draftKeep",
             "deviceSetSpellcheck",
             "syncGet",
             "syncSetEnabled",

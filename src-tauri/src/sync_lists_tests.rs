@@ -750,7 +750,7 @@ fn a_synced_preference_announces_settings_changed_and_an_invalid_value_is_ignore
     assert_eq!(events.len(), 1, "{events:?}");
     assert_eq!(events[0]["module"], "core");
     assert_eq!(events[0]["keys"], json!(["week_start"]));
-    assert_eq!(pref(&c[1], "core.time_format"), "24h");
+    assert_eq!(pref(&c[1], "core.time_format"), "12h");
 }
 
 // ---------------------------------------------------------------- three devices, every order

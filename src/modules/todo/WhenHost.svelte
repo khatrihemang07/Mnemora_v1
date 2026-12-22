@@ -1,6 +1,6 @@
 <!--
   WhenHost: the When picker wired to Todo: today and the clock, the Week start and time format
-  Settings, Rust's parser for the "Type a date" field, and the dots, loaded for the weeks on show (leaving out `exclude`, the Task being
+  Settings, Rust's parser for the "Type a date" field, and the dots, loaded for the months on show (leaving out `exclude`, the Task being
   dated). The row hover icon, the row menu and Reschedule use it, so the picker works the same
   everywhere. `onchange` gets the next date and time.
 -->

@@ -54,6 +54,10 @@ export const commands = {
 	deviceSetLogLevel: (level: string) => typedError<null, AppError>(__TAURI_INVOKE("device_set_log_level", { level })),
 	/**  Turns spellcheck in every text field on or off, and remembers it on this device. */
 	deviceSetSpellcheck: (enabled: boolean) => typedError<null, AppError>(__TAURI_INVOKE("device_set_spellcheck", { enabled })),
+	/**  The drafts kept on this device; none when none was ever kept. */
+	draftsRead: () => __TAURI_INVOKE<{ [key in string]: string } | null>("drafts_read"),
+	/**  Keeps a draft as it is typed, or with no `draft` drops it. */
+	draftKeep: (key: string, draft: string | null) => typedError<null, AppError>(__TAURI_INVOKE("draft_keep", { key, draft })),
 	/**  Version, environment, folders and the OS account's first name. */
 	appInfo: () => __TAURI_INVOKE<AppInfo>("app_info"),
 	/**  The links that opened the app since the last call, oldest first. */
@@ -503,6 +507,11 @@ export const commands = {
 	 *  last page as `before` to continue.
 	 */
 	todoDone: (before: string | null, days: number, local: LocalNow) => typedError<DoneView, AppError>(__TAURI_INVOKE("todo_done", { before, days, local })),
+	/**
+	 *  The completed Tasks under the Inbox (those with no List), split as the Done-in-Lists
+	 *  Preference says, at most `limit` of them.
+	 */
+	todoInboxDone: (limit: number, local: LocalNow) => typedError<InboxDone, AppError>(__TAURI_INVOKE("todo_inbox_done", { limit, local })),
 	/**
 	 *  Puts a Task in a List, or in the Inbox when `list_id` is none. Undo moves it back. Records
 	 *  a `move` change.
@@ -1906,6 +1915,16 @@ export type Hit = {
 	written_tz: string,
 	/**  A window of its text with the matches marked. */
 	snippet: Span[],
+};
+
+/**  The completed Tasks under the Inbox. */
+export type InboxDone = {
+	/**  Done and Won't do Tasks with no List, split as the Done-in-Lists Preference says. */
+	done: ListDone,
+	/**  `done.shown` has older rows than these still to ask for. */
+	more_shown: boolean,
+	/**  `done.folded` has older rows than these still to ask for. */
+	more_folded: boolean,
 };
 
 /**

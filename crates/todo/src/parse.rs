@@ -458,14 +458,33 @@ fn read_repeat(t: &[Token], i: usize) -> Option<Match> {
     ))
 }
 
+/// Every way to type "tomorrow".
+fn is_tomorrow(word: &str) -> bool {
+    matches!(word, "tomorrow" | "tmr" | "tmrw" | "tom")
+}
+
+/// "day after tomorrow", with or without "the": how many tokens it takes. "Day after" followed by
+/// anything else is prose.
+fn day_after_tomorrow(t: &[Token], i: usize) -> Option<usize> {
+    let at = |n: usize| t.get(n).map(|x| x.low.as_str());
+    let the = usize::from(at(i) == Some("the"));
+    let said = at(i + the) == Some("day")
+        && at(i + the + 1) == Some("after")
+        && at(i + the + 2).is_some_and(is_tomorrow);
+    said.then_some(the + 3)
+}
+
 fn read_date(t: &[Token], i: usize, cx: &Context) -> Option<Match> {
     let at = |n: usize| t.get(n).map(|x| x.low.as_str());
     let today = cx.today;
     let date = |used: usize, d: String| Some((used, vec![Meaning::Date(d)]));
     let first = at(i)?;
+    if let Some(used) = day_after_tomorrow(t, i) {
+        return date(used, add_days(today, 2)?);
+    }
     match first {
         "today" | "tod" => return date(1, today.into()),
-        "tomorrow" | "tmr" | "tmrw" | "tom" => return date(1, add_days(today, 1)?),
+        word if is_tomorrow(word) => return date(1, add_days(today, 1)?),
         "tonight" => {
             return Some((
                 1,

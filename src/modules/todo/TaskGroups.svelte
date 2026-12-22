@@ -76,6 +76,9 @@
   }: Props = $props();
 
   const InboxIcon = VIEW_ICONS.inbox;
+  // Today and Upcoming on desktop: the heading stays under the top bar (under Upcoming's week strip)
+  // while its rows scroll, and a row brought into view keeps clear of it.
+  const pinned = $derived(dateView ? 'sticky top-(--pin-top,-0.75rem) z-[5] bg-bg' : '');
   const listOf = (id: string | null) => (id ? (lists.get(id) ?? null) : null);
   const idOf = (group: TaskGroup) => JSON.stringify(group.key);
   const dateOf = (group: TaskGroup) => (group.key.kind === 'day' ? group.key.date : null);
@@ -97,7 +100,9 @@
     data-adopt={JSON.stringify(group.adopt)}
     data-drag={arrangeable ? undefined : 'off'}
     data-indent={nested ? undefined : 'off'}
-    class="scroll-mt-[var(--group-top,5rem)]"
+    class="scroll-mt-[var(--group-top,5rem)] {dateView
+      ? '[&_[data-task-row]]:scroll-mt-[calc(var(--group-top,0px)+3rem)]'
+      : ''}"
   >
     {#if heading.kind === 'label'}
       <GroupHeader
@@ -108,10 +113,12 @@
         icon={heading.icon}
         sentence={heading.sentence}
         actions={group.key.kind === 'overdue' ? overdueActions : undefined}
+        class={pinned}
       />
     {:else if heading.kind === 'day' && !viewport.isPhone}
-      <GroupLabel underlined data-day-heading={heading.date} class={dimEmpty && group.tasks.length === 0 ? 'opacity-45' : ''}>
-        <h2 class="inline">{dayLine(heading.date, today)}</h2>
+      <GroupLabel underlined data-day-heading={heading.date} class={pinned}>
+        <!-- An empty day dims its words only: the pinned heading itself stays opaque over the rows. -->
+        <h2 class="inline {dimEmpty && group.tasks.length === 0 ? 'opacity-45' : ''}">{dayLine(heading.date, today)}</h2>
       </GroupLabel>
     {:else if heading.kind === 'day'}
       <DayHeading
@@ -121,7 +128,7 @@
         class={dimEmpty && group.tasks.length === 0 ? 'opacity-45' : ''}
       />
     {:else if heading.kind === 'list'}
-      <GroupLabel underlined={!viewport.isPhone}>
+      <GroupLabel underlined={!viewport.isPhone} class={pinned}>
         <button
           type="button"
           onclick={() => todoNav.go(heading.list ? listView(heading.list.id) : smartView('inbox'))}
@@ -154,7 +161,12 @@
     <div data-group-end>
       {#if groupTakesTasks(group) && addShown(group)}
         {@const defaults = addDefaults(group.adopt)}
-        <NewTaskRow date={defaults.date} listId={defaults.listId ?? null} label={addLabel(group)} />
+        <NewTaskRow
+          date={defaults.date}
+          listId={defaults.listId ?? null}
+          label={addLabel(group)}
+          hasTasks={group.tasks.length > 0}
+        />
       {/if}
     </div>
   </section>

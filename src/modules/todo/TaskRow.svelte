@@ -6,8 +6,8 @@
   Task sheet. On hover (not on a phone) a ⠿ handle shows in the left gutter (it is the mouse drag's grip) and, beside ⋯, the
   smart day (Today, or Tomorrow when it is due today), ✎ Quick edit, 📅 When… and 💬 Comment, in that order. The meta
   line reads date · ⤷ n/m Sub-tasks · 💬 count, then our extras (time, Repeat, checklist; see row-meta.ts) on desktop.
-  In Today and Upcoming on desktop (`dateView`) a Sub-task is a plain row, with no "↳ Parent" line; a parent's count is a ⌄ toggle that lists
-  all its Sub-tasks under it (any date, `InlineSubtasks`; view-local, the stored fold is untouched) and a Sub-task with children of its own shows "⤷ n/m ›", which opens it. A done Sub-task under an open parent stays in the tree, greyed and struck through, with its filled tick (`nested`: the Task modal's rows, whose `depth` is 0). The menu (⋯, right-click,
+  In Today and Upcoming on desktop (`dateView`) a Sub-task is a plain row, with no "↳ Parent" line; a parent's "⤷n/m ›" chip lists
+  all its Sub-tasks under it (⌄ while open; any date, `InlineSubtasks`; kept for the session across Today and Upcoming, the stored fold is untouched) and a Sub-task with children of its own shows "⤷n/m ›", which opens it (in the Task modal's rows a plain "⤷n/m"). A done Sub-task under an open parent stays in the tree, greyed and struck through, with its filled tick (`nested`: the Task modal's rows, whose `depth` is 0). The menu (⋯, right-click,
   long-press on a phone) holds Open, Quick edit (E: the row becomes the capture box), When…, Priority…, Move to list…,
   Won't do (Skip to ‹date› on a repeating Task: it moves on and records no occurrence) and Delete. The
   keys (E, D, T, M, 1 to 4, Space, ⇧Space, ↵, ⌫) act on the focused row only, never on one the
@@ -26,7 +26,6 @@
   import Check from '~icons/lucide/check';
   import CircleX from '~icons/lucide/circle-x';
   import ChevronDown from '~icons/lucide/chevron-down';
-  import ChevronUp from '~icons/lucide/chevron-up';
   import ChevronRight from '~icons/lucide/chevron-right';
   import Clock from '~icons/lucide/clock';
   import CornerDownRight from '~icons/lucide/corner-down-right';
@@ -58,7 +57,9 @@
   import ListGlyph from './ListGlyph.svelte';
   import ListPicker from './ListPicker.svelte';
   import { drag } from './drag.svelte';
-  import { childrenAction, foldInGutter, listAtRight, metaOrder } from './row-meta';
+  import Tooltip from '../../lib/ui/Tooltip.svelte';
+  import { childrenAction, foldInGutter, listAtRight, metaOrder, subtaskChip } from './row-meta';
+  import { openSubtasks } from './subtasks-open.svelte';
   import { VIEW_ICONS } from './view-icons';
   import InlineSubtasks from './InlineSubtasks.svelte';
   import { viewport } from '../../lib/viewport.svelte';
@@ -93,8 +94,10 @@
     dateView?: boolean;
     /** This row is shown inline under its parent in a date view. */
     inline?: boolean;
-    /** The row is a Sub-task listed under its parent whatever its `depth` (the Task modal): a done one is greyed. */
+    /** The row is a Sub-task listed under its parent whatever its `depth` (the Task modal, a date view's expanded parent): a done one is greyed. */
     nested?: boolean;
+    /** A completed Task kept inline under the Inbox or a List: greyed like a done Sub-task. */
+    completed?: boolean;
     list?: TodoList | null;
     /** Desktop Today and Upcoming: a Task with no List shows "Inbox" where the others show theirs. */
     listed?: boolean;
@@ -115,6 +118,7 @@
     dateView = false,
     inline = false,
     nested = false,
+    completed = false,
     list = null,
     listed = false,
     draggable = false,
@@ -151,11 +155,11 @@
   const isOpen = $derived(task.state === 'open');
   const quickEditOpen = $derived(quickEditing.id === task.id && task.state === 'open');
   const wont = $derived(task.state === 'wont');
-  /** A done Sub-task kept under its parent: greyed on desktop. */
-  const greyed = $derived(task.state === 'done' && (task.depth > 0 || nested));
+  /** A done Sub-task kept under its parent, or a completed Task kept inline: greyed on desktop. */
+  const greyed = $derived(task.state === 'done' && (task.depth > 0 || nested || completed));
   /** What the "⤷ 1/3" count does here: fold the stored way, toggle Sub-tasks inline, or open the Sub-task. */
   const countAction = $derived(
-    childrenAction(task, { dateView, phone: viewport.isPhone, inline }),
+    childrenAction(task, { dateView, phone: viewport.isPhone, inline, modal: via === 'modal' }),
   );
   const parentOfRows = $derived(countAction !== null);
   /** Desktop Inbox and Lists: the fold chevron sits in the left gutter before the tick, not in the meta line. */
@@ -164,7 +168,7 @@
   const listRight = $derived(listAtRight(list, listed, viewport.isPhone));
   const InboxIcon = VIEW_ICONS.inbox;
   /** Date views: all this parent's Sub-tasks shown under it. Not the stored fold. */
-  let expanded = $state(false);
+  const expanded = $derived(openSubtasks.has(task.id));
   /** A Sub-task shown without its parent above it: Today, Upcoming, another group. */
   const parentLine = $derived(showsParentLine(task, viewport.isPhone));
   /** A Sub-task cannot change List on its own: it follows its parent. */
@@ -190,6 +194,22 @@
       ? closedTime(task.closed_at, todoPrefs.timeFormat)
       : null,
   );
+  /** The row has a meta line under its title. */
+  const hasMeta = $derived(
+    Boolean(
+      showDate ||
+        showTime ||
+        closed ||
+        repeat ||
+        occurrence ||
+        steps ||
+        parentOfRows ||
+        task.comment_count > 0 ||
+        listRight,
+    ),
+  );
+  /** A Notes preview or a search snippet makes a two-line row as a meta line does. */
+  const secondLine = $derived(Boolean(snippet || preview));
 
   // The menu hands focus back as it closes; what it opens comes after that.
   const afterMenu = (open: () => void) => () => void Promise.resolve().then(open);
@@ -321,7 +341,7 @@
   {@attach rowStops({
     // The modal's Sub-tasks are a list of their own: one Tab stop, and ↑ ↓ walk its rows.
     group: via === 'modal' ? 'task-modal' : 'task',
-    walk: via === 'modal' ? { scope: '[data-task-group]' } : undefined,
+    walk: via === 'modal' ? { scope: '[data-subtask-rows]' } : undefined,
     onmenu: () => {
       const title = row?.querySelector<HTMLElement>('[data-row-home]');
       if (title) openMenu(title);
@@ -340,7 +360,7 @@
   onpointermove={(e) => touchLike(e) && touch.move(e)}
   onpointerup={(e) => touchLike(e) && touch.up(e)}
   onpointercancel={() => touch.cancel()}
-  class="group grid grid-cols-[26px_1fr_auto] items-start gap-x-2 rounded-md px-2.5 py-2 desktop:relative desktop:grid-cols-[26px_1fr] desktop:rounded-sm desktop:px-0 desktop:py-1.5 transition-[background-color] duration-(--dur) ease-out
+  class="group grid grid-cols-[26px_1fr_auto] items-start gap-x-2 rounded-md px-2.5 py-2 desktop:relative desktop:grid-cols-[26px_1fr] desktop:rounded-sm desktop:px-0 desktop:py-2.25 {hasMeta || secondLine ? 'desktop:min-h-15' : 'desktop:min-h-11'} transition-[background-color] duration-(--dur) ease-out
     phone:grid-cols-[30px_1fr_auto] phone:py-2.5 phone:touch-pan-y phone:select-none phone:[-webkit-touch-callout:none]
     {touch.lifted ? 'bg-hover shadow-card' : ''} {drag.isDragged(task.id) ? 'opacity-40' : ''}"
   style:margin-left={task.depth > 0 ? `calc(var(--indent-step) * ${task.depth})` : undefined}
@@ -350,7 +370,7 @@
     <!-- The grip is only a sign: a press on it reaches the row, whose drag does the work. -->
     <span
       aria-hidden="true"
-      class="absolute top-2 -left-5 desktop:top-1.5 desktop:-left-9 grid h-5 w-4 cursor-grab place-items-center text-faint opacity-0 transition-opacity duration-(--dur) ease-out group-hover:opacity-100 phone:hidden"
+      class="absolute top-2 -left-5 desktop:top-2.75 desktop:-left-9 grid h-5 w-4 cursor-grab place-items-center text-faint opacity-0 transition-opacity duration-(--dur) ease-out group-hover:opacity-100 phone:hidden"
     >
       <GripVertical class="size-4" />
     </span>
@@ -362,7 +382,7 @@
       aria-label="{task.collapsed ? 'Show' : 'Hide'} sub-tasks of {plainTitle(task.title)}, {task.child_done} of {task.child_total} done"
       title={task.collapsed ? 'Show sub-tasks' : 'Hide sub-tasks'}
       onclick={() => void toggleCollapsed(task)}
-      class="absolute top-1.5 -left-5 grid size-5 cursor-pointer place-items-center rounded-sm text-faint transition-colors duration-(--dur) ease-out hover:text-ink"
+      class="absolute top-2.75 -left-5 grid size-5 cursor-pointer place-items-center rounded-sm text-faint transition-colors duration-(--dur) ease-out hover:text-ink"
     >
       {#if task.collapsed}<ChevronRight class="size-4" />{:else}<ChevronDown class="size-4" />{/if}
     </button>
@@ -374,11 +394,12 @@
     {tone}
     strong={ringed}
     onchange={() => (isOpen ? ontick(task) : onuntick?.(task))}
-    class="mt-px {greyed ? 'desktop:opacity-60' : ''}"
+    muted={greyed && !viewport.isPhone}
+    class="mt-px desktop:-mt-px {greyed ? 'desktop:opacity-(--greyed-opacity)' : ''}"
   />
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_tabindex -- Enter is handled by the key map; the title may hold links, so it is not a button element -->
   <div
-    class="min-w-0 cursor-pointer pt-px {greyed ? 'desktop:opacity-60' : ''}"
+    class="min-w-0 cursor-pointer pt-px {greyed ? 'desktop:opacity-(--greyed-opacity)' : ''}"
     data-bare
     data-row-home
     role="button"
@@ -407,8 +428,8 @@
     {:else if preview}
       <div class="mt-px truncate text-[0.78rem] leading-[1.4] text-faint">{preview}</div>
     {/if}
-    {#if showDate || showTime || closed || repeat || occurrence || steps || parentOfRows || task.comment_count > 0 || listRight}
-      <div class="mt-px flex flex-wrap items-center gap-x-2.5 text-xs text-faint">
+    {#if hasMeta}
+      <div class="mt-px desktop:mt-[3px] flex flex-wrap items-center gap-x-2.5 text-xs text-faint">
         {#each order as part (part)}
           {#if part === 'date' && showDate && task.due_date}
             {@const look = whenLook(task.due_date, todoClock.today)}
@@ -423,7 +444,14 @@
             </span>
           {/if}
           {#if part === 'repeat' && repeat}
-            <span class="inline-flex items-center gap-1"><Repeat class="size-3" />{repeatLabel(repeat)}</span>
+            {#if viewport.isPhone}
+              <span class="inline-flex items-center gap-1"><Repeat class="size-3" />{repeatLabel(repeat)}</span>
+            {:else}
+              <!-- Desktop: the icon alone, tucked after the date; the rule is its tooltip. -->
+              <span class="inline-flex items-center {showDate ? '-ml-1.5' : ''}" title={repeatLabel(repeat)}>
+                <Repeat class="size-3" /><span class="sr-only">{repeatLabel(repeat)}</span>
+              </span>
+            {/if}
           {/if}
           {#if part === 'closed' && closed}
             <span class="inline-flex items-center gap-1">
@@ -433,8 +461,8 @@
           {#if part === 'occurrence' && occurrence}
             <span class="inline-flex items-center gap-1"><Repeat class="size-3" />occurrence</span>
           {/if}
-          {#if part === 'children' && gutterFold}
-            <span class="inline-flex items-center gap-1 tabular-nums"><CornerDownRight class="size-3" />{task.child_done}/{task.child_total}</span>
+          {#if part === 'children' && (gutterFold || countAction === 'count')}
+            <span class="inline-flex items-center gap-1 desktop:gap-px tabular-nums"><CornerDownRight class="size-3" />{task.child_done}/{task.child_total}</span>
           {:else if part === 'children' && countAction === 'fold'}
             <button
               type="button"
@@ -445,37 +473,41 @@
                 e.stopPropagation();
                 void toggleCollapsed(task);
               }}
-              class="relative -my-0.5 inline-flex cursor-pointer items-center gap-0.5 rounded-sm py-0.5 pr-1 tabular-nums transition-colors duration-(--dur) ease-out hover:text-ink before:absolute before:-inset-x-1 before:top-0 before:-bottom-2.5 before:content-['']"
+              class="relative -my-0.5 inline-flex cursor-pointer items-center gap-0.5 desktop:gap-px rounded-sm py-0.5 pr-1 tabular-nums transition-colors duration-(--dur) ease-out hover:text-ink before:absolute before:-inset-x-1 before:top-0 before:-bottom-2.5 before:content-['']"
             >
               {#if task.collapsed}<ChevronRight class="size-3.5" />{:else}<ChevronDown class="size-3.5" />{/if}
               <CornerDownRight class="size-3" />{task.child_done}/{task.child_total}
             </button>
-          {:else if part === 'children' && countAction}
-            <button
-              type="button"
-              aria-expanded={countAction === 'inline' ? expanded : undefined}
-              aria-label="{countAction === 'inline'
-                ? `${expanded ? 'Hide' : 'Show'} sub-tasks of`
-                : 'Open'} {plainTitle(task.title)}, {task.child_done} of {task.child_total} sub-tasks done"
-              title={countAction === 'inline' ? (expanded ? 'Hide sub-tasks' : 'Show sub-tasks') : 'Open sub-tasks'}
-              onclick={(e) => {
-                e.stopPropagation();
-                if (countAction === 'inline') expanded = !expanded;
-                else openSheet();
-              }}
-              class="relative -my-0.5 inline-flex cursor-pointer items-center gap-0.5 rounded-sm py-0.5 pr-1 tabular-nums transition-colors duration-(--dur) ease-out hover:text-ink before:absolute before:-inset-x-1 before:top-0 before:-bottom-2.5 before:content-['']"
-            >
-              <CornerDownRight class="size-3" />{task.child_done}/{task.child_total}
-              {#if countAction === 'open'}<ChevronRight class="size-3.5" />{:else if expanded}<ChevronUp class="size-3.5" />{:else}<ChevronDown class="size-3.5" />{/if}
-            </button>
+          {:else if part === 'children' && (countAction === 'inline' || countAction === 'open')}
+            {@const chip = subtaskChip(countAction, expanded, task)}
+            <!-- Date views (desktop only): "⤷0/4 ›", a pill on hover. -->
+            <Tooltip label={chip.tip} tone="inverse">
+              {#snippet trigger({ props })}
+                <button
+                  {...props}
+                  type="button"
+                  aria-expanded={countAction === 'inline' ? expanded : undefined}
+                  aria-label="{chip.tip}: {plainTitle(task.title)}"
+                  onclick={(e) => {
+                    e.stopPropagation();
+                    if (countAction === 'inline') openSubtasks.toggle(task.id);
+                    else openSheet();
+                  }}
+                  class="relative -mx-1 -my-0.5 inline-flex cursor-pointer items-center gap-px rounded-sm px-1 py-0.5 tabular-nums transition-colors duration-(--dur) ease-out hover:bg-hover hover:text-ink before:absolute before:-inset-x-1 before:top-0 before:-bottom-2.5 before:content-['']"
+                >
+                  <CornerDownRight class="size-3" />{chip.text}
+                  {#if chip.open}<ChevronDown class="size-3" />{:else}<ChevronRight class="size-3" />{/if}
+                </button>
+              {/snippet}
+            </Tooltip>
           {/if}
           {#if part === 'steps' && steps}
-            <span class="inline-flex items-center gap-1 tabular-nums" title="Checklist">
+            <span class="inline-flex items-center gap-1 desktop:gap-px tabular-nums" title="Checklist">
               <ListChecks class="size-3" />{steps.done}/{steps.total}
             </span>
           {/if}
           {#if part === 'comments' && task.comment_count > 0}
-            <span class="inline-flex items-center gap-1 tabular-nums" title="Comments">
+            <span class="inline-flex items-center gap-1 desktop:gap-px tabular-nums" title="Comments">
               <MessageSquare class="size-3" />{task.comment_count}
             </span>
           {/if}

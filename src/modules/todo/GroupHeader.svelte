@@ -20,13 +20,14 @@
     icon?: 'calendar-off';
     sentence?: boolean;
     actions?: Snippet;
+    class?: string;
   }
-  let { label, count, tone = 'plain', priority, icon, sentence = false, actions }: Props = $props();
+  let { label, count, tone = 'plain', priority, icon, sentence = false, actions, class: cls = '' }: Props = $props();
 
   const FLAG: Record<number, string> = { 1: 'text-danger', 2: 'text-warning', 3: 'text-accent' };
 </script>
 
-<GroupLabel {tone} {actions} {sentence} underlined={!viewport.isPhone}>
+<GroupLabel {tone} {actions} {sentence} underlined={!viewport.isPhone} class={cls}>
   {#if priority !== undefined}<Flag class="-mr-0.5 size-3 {FLAG[priority] ?? ''}" />{/if}
   {#if icon === 'calendar-off'}<CalendarOff class="-mr-0.5 size-3" />{/if}
   <!-- Not display:contents: a touch on its text would start a native pan and cancel the view swipe. -->

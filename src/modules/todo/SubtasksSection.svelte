@@ -1,15 +1,16 @@
 <!--
   SubtasksSection: a Task's Sub-tasks in its sheet (ADR 0029).
 
-  Desktop (the Task modal): a header row, ▾/▸ fold · "Sub-tasks" · a small progress ring with "1/4" ·
-  "Hide completed" (or "Show completed") as a text button at the right, remembered per Task on this
-  device (`subtaskPrefs`). Under it the direct Sub-tasks as `TaskRow`s (the list's hover icons, ⠿ drag,
-  hairlines, done ones greyed and struck through; clicking one swaps the modal to it), then "+ Add
-  sub-task" as the last row (muted, an accent circle on hover; with none it is the whole section). It
-  opens the bordered composer (`NewTaskRow`, CaptureBox `composer`): "Task name", a List chip locked to
-  the parent's List, Date, Priority, × and ↑. The composer stays open after each add: the box clears,
-  the new row flashes (`flash-todo`, none under reduced motion) and a toast "Task added to <List>" offers
-  Open. Esc or × closes it, asking first when something is typed.
+  Desktop (the Task modal): a header, ⌄/› fold · "Sub-tasks" · "1/4", with a progress ring and a bold
+  "Hide completed" (or "Show completed", remembered per Task on this device, `subtaskPrefs`) once one is
+  done. Under it, hairlined, the open Sub-tasks as `TaskRow`s (the list's hover icons, ⠿ drag; clicking
+  one swaps the modal to it), then "+ Add sub-task", then the done ones, greyed and struck through (with
+  no Sub-tasks the add row is the whole section). ↑ ↓ walk the rows as drawn. The add row opens the
+  bordered composer (`NewTaskRow`, CaptureBox `composer`): "Task name", a List chip locked to the
+  parent's List, Date, Priority, × and ↑. It stays open after each add: the box clears, the new row is
+  outlined for a moment with its hover icons (`flash-todo`) and a toast "Task added to <List>" offers
+  Open. Esc or × closes it, asking first when something is typed; the focus ring then lands on the
+  Sub-task added last.
 
   Phone: a card of the sheet's stack. A heading "Sub-tasks 1/3" with a + and a chevron that folds the
   list, then the direct Sub-tasks as rows (a checkbox, the title, its date): ticking one is the same as
@@ -19,7 +20,7 @@
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
-  import { onDestroy } from 'svelte';
+  import { onDestroy, tick, untrack } from 'svelte';
   import ChevronDown from '~icons/lucide/chevron-down';
   import ChevronRight from '~icons/lucide/chevron-right';
   import ChevronUp from '~icons/lucide/chevron-up';
@@ -35,7 +36,14 @@
   import { plainTitle } from './notes';
   import { quickAdd } from './quick-add.svelte';
   import { childrenQuery } from './queries';
-  import { hideCompletedLabel, progressRing, visibleSubtasks } from './subtask-block';
+  import {
+    drawnSubtasks,
+    focusAfterClose,
+    focusAfterRedraw,
+    hideCompletedLabel,
+    progressRing,
+    subtaskHeader,
+  } from './subtask-block';
   import { subtaskPrefs } from './subtask-prefs.svelte';
   import { tickTask, untickTask } from './task-actions';
   import { announceTaskAdded } from './task-actions';
@@ -61,10 +69,12 @@
 
   // --- Desktop ---------------------------------------------------------------------------------
   const hideCompleted = $derived(subtaskPrefs.hidden(parent.id));
-  const shown = $derived(visibleSubtasks(rows, hideCompleted));
+  const drawn = $derived(drawnSubtasks(rows, hideCompleted));
+  const header = $derived(subtaskHeader(done, rows.length));
+  let section = $state<HTMLElement | null>(null);
   const RING_R = 6;
   const ring = $derived(progressRing(done, rows.length, RING_R));
-  /** The Sub-task just added, whose row flashes. */
+  /** The Sub-task just added, whose row is outlined. */
   let flashId = $state<string | null>(null);
   let flashTimer: ReturnType<typeof setTimeout> | undefined;
   onDestroy(() => clearTimeout(flashTimer));
@@ -72,47 +82,90 @@
   function added(task: Task, where: string) {
     flashId = task.id;
     clearTimeout(flashTimer);
-    flashTimer = setTimeout(() => (flashId = null), 700);
+    flashTimer = setTimeout(() => (flashId = null), 1000);
     announceTaskAdded(task, where, (id) => taskSheet.open(id, 'modal'));
   }
+
+  const rowHome = (id: string) =>
+    section?.querySelector<HTMLElement>(`[data-task-row="${CSS.escape(id)}"] [data-row-home]`) ?? null;
+
+  /** The composer closed: the focus goes to the Sub-task added last. False leaves it to the add row. */
+  function focusAdded(lastAdded: string | null): boolean {
+    const id = focusAfterClose(lastAdded, drawnIds());
+    if (id === null) return false;
+    void tick().then(() => {
+      rowHome(id)?.focus({ preventScroll: true });
+      rowHome(id)?.scrollIntoView({ block: 'nearest' });
+    });
+    return true;
+  }
+
+  const drawnIds = () => [...drawn.open, ...drawn.closed].map((t) => t.id);
+
+  // Ticking a row moves it across the add row, which makes a new row of it and drops its focus,
+  // whether a click, Space or Sync ticked it. Read before the redraw what has focus, then follow it.
+  $effect.pre(() => {
+    void drawn;
+    untrack(() => {
+      const row = document.activeElement?.closest<HTMLElement>('[data-task-row]');
+      const id = row?.dataset.taskRow;
+      if (!id || !row || !section?.contains(row)) return;
+      const before = [...section.querySelectorAll<HTMLElement>('[data-task-row]')].map(
+        (el) => el.dataset.taskRow ?? '',
+      );
+      void tick().then(() => {
+        if (section?.contains(document.activeElement)) return;
+        const to = focusAfterRedraw(id, before, drawnIds());
+        if (to !== null) rowHome(to)?.focus({ preventScroll: true });
+      });
+    });
+  });
 </script>
+
+{#snippet subRow(t: Task)}
+  <div class="subtask-row border-b border-hairline {flashId === t.id ? 'flash-todo' : ''}">
+    <TaskRow task={t} ontick={tickTask} onuntick={untickTask} draggable dateView inline nested via="modal" />
+  </div>
+{/snippet}
 
 {#if !phone}
   {#if !kids.isPending}
-    <section aria-label="Sub-tasks" class="flex flex-col">
+    <section bind:this={section} aria-label="Sub-tasks" class="flex flex-col">
       {#if rows.length > 0}
-        <div class="flex min-h-8 items-center gap-2">
+        <div class="flex min-h-8 items-center gap-2 border-b border-hairline">
           <button
             type="button"
             aria-expanded={!folded}
             onclick={() => (folded = !folded)}
-            class="-ml-1 flex min-h-8 cursor-pointer items-center gap-1 rounded-sm pr-1 pl-0.5 text-sm font-medium text-ink"
+            class="-ml-5.5 flex min-h-8 cursor-pointer items-center gap-1 rounded-sm pr-1 pl-0.5 text-[0.8125rem] font-bold text-ink"
           >
             {#if folded}<ChevronRight class="size-4 text-muted" />{:else}<ChevronDown class="size-4 text-muted" />{/if}
             <span class="font-content">Sub-tasks</span>
           </button>
-          <span class="inline-flex items-center gap-1.5 text-xs text-muted tabular-nums" aria-label="{done} of {rows.length} done">
-            <svg viewBox="0 0 16 16" class="size-4 -rotate-90" aria-hidden="true">
-              <circle cx="8" cy="8" r={RING_R} fill="none" stroke-width="2" class="stroke-line-strong" />
-              <circle
-                cx="8"
-                cy="8"
-                r={RING_R}
-                fill="none"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-dasharray="{ring.filled} {ring.circumference}"
-                class="stroke-hue-todo transition-[stroke-dasharray] duration-(--dur) ease-out"
-              />
-            </svg>
-            {done}/{rows.length}
+          <span class="inline-flex items-center gap-1.5 text-[0.8125rem] text-muted tabular-nums" aria-label="{done} of {rows.length} done">
+            {#if header.progress}
+              <svg viewBox="0 0 16 16" class="size-4 -rotate-90" aria-hidden="true">
+                <circle cx="8" cy="8" r={RING_R} fill="none" stroke-width="2" class="stroke-line-strong" />
+                <circle
+                  cx="8"
+                  cy="8"
+                  r={RING_R}
+                  fill="none"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-dasharray="{ring.filled} {ring.circumference}"
+                  class="stroke-hue-todo transition-[stroke-dasharray] duration-(--dur) ease-out"
+                />
+              </svg>
+            {/if}
+            {header.count}
           </span>
           <span class="flex-1"></span>
-          {#if done > 0 || hideCompleted}
+          {#if header.progress}
             <button
               type="button"
               onclick={() => subtaskPrefs.set(parent.id, !hideCompleted)}
-              class="min-h-8 cursor-pointer rounded-sm px-1.5 text-xs text-muted transition-colors duration-(--dur) ease-out hover:text-ink"
+              class="min-h-8 cursor-pointer rounded-sm px-1.5 text-xs font-bold text-muted transition-colors duration-(--dur) ease-out hover:text-ink"
             >
               {hideCompletedLabel(hideCompleted)}
             </button>
@@ -120,16 +173,26 @@
         </div>
       {/if}
       {#if !folded}
-        <!-- A group of its own for the drag: the rows reorder among themselves, and nothing behind the modal takes the drop. -->
-        <div data-task-group data-adopt="[]" data-indent="off" class="flex flex-col [&_.cursor-grab]:-left-5!">
-          {#each shown as t (t.id)}
-            <div class="rounded-sm {flashId === t.id ? 'flash-todo' : ''}">
-              <TaskRow task={t} ontick={tickTask} onuntick={untickTask} draggable dateView inline nested via="modal" />
+        <div data-subtask-rows class="flex flex-col [&_.cursor-grab]:-left-5!">
+          <!-- A group of its own for the drag: the open rows reorder among themselves, and nothing behind the modal takes the drop. -->
+          <div data-task-group data-adopt="[]" data-indent="off" class="flex flex-col">
+            {#each drawn.open as t (t.id)}
+              {@render subRow(t)}
+            {/each}
+            <div data-group-end>
+              <NewTaskRow
+                label="Add sub-task"
+                parentId={parent.id}
+                listId={parent.list_id}
+                hasTasks={rows.length > 0}
+                onadded={added}
+                onescape={focusAdded}
+              />
             </div>
-          {/each}
-          <div data-group-end>
-            <NewTaskRow label="Add sub-task" parentId={parent.id} listId={parent.list_id} onadded={added} />
           </div>
+          {#each drawn.closed as t (t.id)}
+            {@render subRow(t)}
+          {/each}
         </div>
       {/if}
     </section>

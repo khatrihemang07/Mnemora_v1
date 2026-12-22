@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
+  import { countLabel } from '../../lib/count-label';
   import EmptyLine from '../../lib/ui/EmptyLine.svelte';
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
   import PageHeader from '../../lib/ui/PageHeader.svelte';
@@ -21,15 +22,17 @@
 
   const all = createQuery(() => allQuery(todoClock.today));
   const sidebar = useSidebar();
+  const total = $derived(all.data?.groups.reduce((n, g) => n + g.tasks.length, 0) ?? 0);
   /** The big title has scrolled out: the top bar's small one fades in. */
   let titleOut = $state(false);
 </script>
 
 <PageHeader title="All" icon={VIEW_ICONS.all} hue="--hue-todo" moduleActions {titleOut}>
   {#snippet actions()}<TodoActions />{/snippet}
+  {#snippet subline()}{#if all.data}{countLabel(total, 'task')}{/if}{/snippet}
 </PageHeader>
 <div class="page-column">
-  <PageTitle title="All" bind:out={titleOut} />
+  <PageTitle title="All" icon={VIEW_ICONS.all} bind:out={titleOut} />
   {#if all.isPending}
     <div class="flex flex-col gap-3 py-2">
       <Skeleton class="h-5 w-64" />

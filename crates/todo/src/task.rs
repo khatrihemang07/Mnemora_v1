@@ -2,6 +2,7 @@
 
 use crate::arrange::{GroupBy, TaskGroup, TaskSort};
 use crate::error::TodoError;
+use crate::list::ListDone;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
@@ -151,6 +152,17 @@ pub struct InboxView {
     pub sort: TaskSort,
     /// Groups of Tasks with no List, then "No date, in a List" when there are such Tasks.
     pub groups: Vec<TaskGroup>,
+}
+
+/// The completed Tasks under the Inbox.
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+pub struct InboxDone {
+    /// Done and Won't do Tasks with no List, split as the Done-in-Lists Preference says.
+    pub done: ListDone,
+    /// `done.shown` has older rows than these still to ask for.
+    pub more_shown: bool,
+    /// `done.folded` has older rows than these still to ask for.
+    pub more_folded: bool,
 }
 
 /// A title that is allowed: something visible, one line, at most 500 characters. Returns it

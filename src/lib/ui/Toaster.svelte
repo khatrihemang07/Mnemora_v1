@@ -1,7 +1,9 @@
 <!--
   Toaster: the single toast host (N5-A). Bottom-left on desktop, one toast at a time (a new one replaces it, same-kind Undo toasts merge: see toast.ts), up to two lines with an ellipsis, pauses on hover.
   Lifetimes come from toast.ts: 5s with a button or an error, 2s for a plain confirmation.
-  On desktop it is one compact line, as in the reference: the text, the action as an accent text button, then a × to close it.
+  On desktop it is one compact line, as in the reference: the text (a List name or date in it can be underlined, `ToastText`), the action as a semibold accent text button, then a 16px × to close it. Every toast sits on the inverse surface (`--inverse-bg`), with no border, radius 8;
+  on desktop it is sized to its text and 52px tall, on the phone it is full width with the action at the right edge.
+  A new toast replaces the one on show, which slides up and fades (toast.ts).
   On the phone it sits above the tab bar (above a page's bottom bar, the + button or the AI composer too, when one is shown), and moves to the top of the screen while a bottom sheet is
   open: the sheet covers the bottom, and a toast there would sit on its content (a picker's summary
   line, a comment box). The top is the scrim, which the toast and its Undo can use freely.
@@ -89,21 +91,31 @@
 <style>
   /* `html` outranks svelte-sonner's own [data-sonner-theme] colours, which ignore our theme. */
   :global(html [data-sonner-toaster][data-sonner-theme]) {
-    --normal-bg: var(--pop);
-    --normal-text: var(--ink);
-    --normal-border: var(--line);
-    --border-radius: var(--r2);
-    --success-bg: var(--pop);
-    --success-text: var(--ink);
-    --success-border: var(--line);
-    --error-bg: var(--pop);
-    --error-text: var(--danger);
-    --error-border: var(--danger);
+    --normal-bg: var(--inverse-bg);
+    --normal-text: var(--inverse-ink);
+    --normal-border: transparent;
+    --border-radius: var(--r1);
+    --success-bg: var(--inverse-bg);
+    --success-text: var(--inverse-ink);
+    --success-border: transparent;
+    --error-bg: var(--inverse-bg);
+    --error-text: var(--inverse-danger);
+    --error-border: transparent;
     font-family: var(--f-ui);
   }
   /* A modal (the Task sheet) turns pointer events off on the page; a toast with Undo must stay clickable. */
   :global(html [data-sonner-toast]) {
     pointer-events: auto;
+  }
+  /* The look, everywhere: a flat lighter surface with no border, a 20px line with 16px above and below. */
+  :global(html [data-sonner-toast][data-styled='true']) {
+    padding: 16px 12px 16px 16px;
+    align-items: center;
+    gap: 12px;
+    font-size: 13px;
+    line-height: 20px;
+    border: none;
+    box-shadow: var(--elev-pop);
   }
   /* At most two lines, then an ellipsis; the content column already shrinks (min-width 0), so the button stays visible. */
   :global(html [data-sonner-toast] [data-title]) {
@@ -112,57 +124,97 @@
     -webkit-line-clamp: 2;
     line-clamp: 2;
     overflow: hidden;
+    font-weight: 400;
   }
-  /* On a phone a toast's button (Undo, Redo, Use ... instead) is a 44px touch target. */
+  /* The action (Open, Undo, Redo...) is a semibold accent text button. */
+  :global(html [data-sonner-toast][data-styled='true'] [data-button]) {
+    background: transparent;
+    color: var(--inverse-accent);
+    font-weight: 600;
+    font-size: 13px;
+    height: auto;
+    margin: 0;
+    padding: 0 4px;
+    transition: background var(--dur) ease-out;
+  }
+  :global(html [data-sonner-toast][data-styled='true'] [data-button]:hover) {
+    background: var(--inverse-hover);
+  }
+  /* On a phone the toast is full width (sonner's own) with the button, a 44px touch target, at its right edge. */
   :global(html[data-phone] [data-sonner-toast][data-styled='true'] [data-button]) {
+    margin-left: auto;
     min-height: 44px;
     min-width: 44px;
-    height: auto;
     padding-inline: 12px;
   }
-  :global(html[data-phone] [data-sonner-toast][data-styled='true'] [data-button]) {
-    background: var(--accent);
-    color: var(--on-accent);
-  }
-  /* Desktop: one compact line. The action is an accent text button and the × sits at the end, inline. */
+  /* Desktop: sized to its text. */
   :global(html:not([data-phone]) [data-sonner-toast][data-styled='true']) {
-    padding: 8px 8px 8px 14px;
-    align-items: center;
-    font-size: 13px;
+    width: max-content;
+    max-width: 100%;
   }
+  /* Desktop: one line, and the 16px × sits at the end, inline. */
   :global(html:not([data-phone]) [data-sonner-toast][data-styled='true'] [data-title]) {
     display: block;
     white-space: nowrap;
-    overflow: hidden;
     text-overflow: ellipsis;
     line-clamp: 1;
-    font-weight: 400;
-  }
-  :global(html:not([data-phone]) [data-sonner-toast][data-styled='true'] [data-button]) {
-    background: transparent;
-    color: var(--accent);
-    font-weight: 600;
-    font-size: 13px;
-    margin-left: 6px;
-    margin-right: 0;
-    transition: background var(--dur) ease-out;
-  }
-  :global(html:not([data-phone]) [data-sonner-toast][data-styled='true'] [data-button]:hover) {
-    background: var(--hover);
   }
   :global(html:not([data-phone]) [data-sonner-toast][data-styled='true'] [data-close-button]) {
     position: static;
     order: 99;
     flex-shrink: 0;
     transform: none;
+    width: 16px;
+    height: 16px;
+    padding: 0;
     border: none;
-    border-radius: var(--r1, 4px);
+    border-radius: var(--r1);
     background: transparent;
-    color: var(--muted);
-    margin-left: 2px;
+    color: var(--inverse-muted);
+  }
+  :global(html:not([data-phone]) [data-sonner-toast][data-styled='true'] [data-close-button] svg) {
+    width: 16px;
+    height: 16px;
+  }
+  /* Wider than sonner's 356px: room for the gaps below and for a name with its count. */
+  :global(html:not([data-phone]) [data-sonner-toaster][data-sonner-theme]) {
+    width: 440px;
+  }
+  /* Sonner's cross fills half its box; the reference's fills most of it. */
+  :global(html:not([data-phone]) [data-sonner-toast][data-styled='true'] [data-close-button] svg line) {
+    transform: scale(1.5);
+    transform-origin: center;
+  }
+  /* The reference's spacing: the words, the action and the × stand well apart. */
+  :global(html:not([data-phone]) [data-sonner-toast][data-styled='true']) {
+    gap: 20px;
+    padding-right: 20px;
+  }
+  :global(html:not([data-phone]) [data-sonner-toast][data-styled='true'] [data-button]) {
+    padding: 0 8px;
   }
   :global(html:not([data-phone]) [data-sonner-toast][data-styled='true'] [data-close-button]:hover) {
-    background: var(--hover);
-    color: var(--ink);
+    background: var(--inverse-hover);
+    color: var(--inverse-ink);
+  }
+  /* A List name in the words is a link: it keeps the text's colour. */
+  :global(html [data-sonner-toast] [data-title] button) {
+    color: inherit;
+    font: inherit;
+  }
+  /*
+   * A toast replaced by a newer one (toast.ts dismisses it) slides up and fades together with its
+   * content, in --dur-toast (instant under Reduce motion). Sonner unmounts it at 200ms.
+   * `[data-expanded]` is there to outrank sonner's own rule, which slides it down (translateY(40%)).
+   */
+  :global(html [data-sonner-toast][data-removed='true'][data-front='false'][data-swipe-out='false'][data-expanded]) {
+    --y: translateY(-40%);
+    opacity: 0;
+    transition:
+      transform var(--dur-toast) ease-out,
+      opacity var(--dur-toast) ease-out;
+  }
+  :global(html [data-sonner-toast][data-removed='true'][data-front='false'][data-styled='true'] > *) {
+    opacity: 1;
   }
 </style>

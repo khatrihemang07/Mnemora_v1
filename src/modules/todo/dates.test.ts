@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addedHeading,
   closedTime,
   commentStamp,
   createdStamp,
@@ -219,11 +220,13 @@ describe('whenLook', () => {
 });
 
 describe('dateUpdatedMessage', () => {
-  it('names the day the way the row does', () => {
-    expect(dateUpdatedMessage('2026-10-21', TODAY)).toBe('Date updated to Today');
-    expect(dateUpdatedMessage('2026-10-22', TODAY)).toBe('Date updated to Tomorrow');
-    expect(dateUpdatedMessage('2026-10-26', TODAY)).toBe('Date updated to Monday');
-    expect(dateUpdatedMessage('2027-01-02', TODAY)).toBe('Date updated to 2 Jan 2027');
+  const named = (label: string) => ['Date updated to ', { link: label }];
+
+  it('names the day the way the row does, underlined', () => {
+    expect(dateUpdatedMessage('2026-10-21', TODAY)).toEqual(named('Today'));
+    expect(dateUpdatedMessage('2026-10-22', TODAY)).toEqual(named('Tomorrow'));
+    expect(dateUpdatedMessage('2026-10-26', TODAY)).toEqual(named('Monday'));
+    expect(dateUpdatedMessage('2027-01-02', TODAY)).toEqual(named('2 Jan 2027'));
   });
 
   it('says Date removed when the date is cleared', () => {
@@ -239,5 +242,13 @@ describe('rescheduledToMessage', () => {
 
   it('says the dates were removed for No date', () => {
     expect(rescheduledToMessage(2, null, TODAY)).toBe('Date removed from 2 tasks');
+  });
+});
+
+describe('addedHeading', () => {
+  it('heads the Task menu with the day and the time it was added, as the Time format says', () => {
+    const at = new Date(2026, 9, 21, 23, 1).getTime();
+    expect(addedHeading(at, '2026-10-22', '12h')).toBe('Added on 21 Oct · 11:01 PM');
+    expect(addedHeading(at, '2026-10-22', '24h')).toBe('Added on 21 Oct · 23:01');
   });
 });

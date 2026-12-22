@@ -53,6 +53,7 @@ export function commentsHandlers(s: TodoState): Handlers {
             ? [{ at: made.at, seq: made.seq, title: t.title }]
             : [];
         }),
+        s.timeFormat(),
       );
     },
     todo_comments: (a) => {

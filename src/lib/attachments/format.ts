@@ -14,6 +14,22 @@ export function formatSize(bytes: number): string {
 
 export const isImage = (mime: string): boolean => mime.startsWith('image/');
 
+/** The tallest a picture stands among a Comment's words, in px. */
+export const INLINE_IMAGE_MAX_HEIGHT = 290;
+
+/**
+ * The box a picture is drawn in inline, from its own size: its shape kept, never enlarged, at most
+ * `INLINE_IMAGE_MAX_HEIGHT` tall. Null when the size is not known.
+ */
+export function inlineImageBox(
+  width: number | null,
+  height: number | null,
+): { width: number; height: number } | null {
+  if (!width || !height) return null;
+  const tall = Math.min(height, INLINE_IMAGE_MAX_HEIGHT);
+  return { width: Math.round((width * tall) / height), height: tall };
+}
+
 /** The words for a kind of file, for the chip's icon choice and its accessible name. */
 export type FileKind = 'image' | 'pdf' | 'audio' | 'video' | 'archive' | 'text' | 'file';
 

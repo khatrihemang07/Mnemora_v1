@@ -85,7 +85,7 @@
   import { JournalSearch, searchLauncher } from './search.svelte';
   import { readJournal } from './settings';
   import SearchView from './SearchView.svelte';
-  import { slashValues } from './slash-values';
+  import { slashValues } from '../../lib/time/slash-values';
   import UnsavedEntryDialog from './UnsavedEntryDialog.svelte';
 
   /** Guesses before a row is measured: a header plus a couple of Entries. */

@@ -18,6 +18,7 @@ import {
 import { deletePrompt } from './delete-prompt.svelte';
 import type { Neighbours } from './drag-math';
 import { movedMessage } from './lists';
+import { todoNav } from './nav.svelte';
 import { openSteps, tickAllSteps } from './notes';
 import {
   completeTask,
@@ -49,9 +50,9 @@ import {
   completedMessage,
   deletedMessage,
   reopenedTooMessage,
-  taskAddedMessage,
   wontMessage,
 } from './tasks';
+import { listView, smartView, type TodoView } from './views';
 
 /**
  * Ticks a Task. One with unticked Checklist items asks first, every time (the Dialog offers
@@ -262,6 +263,7 @@ export function announceWhenChange(task: Task, after: Task): void {
       ...tasksGroup('when', (n) => `${n} dates updated`),
       many: (n, where) => (where ? `${n} dates updated to ${where}` : `${n} dates updated`),
       where: label,
+      subject: task.id,
     },
   );
 }
@@ -272,11 +274,15 @@ export function announceWhenChange(task: Task, after: Task): void {
  * composers, Quick add and the palette all use it.
  */
 export function announceTaskAdded(
-  task: Pick<Task, 'id'>,
+  task: Pick<Task, 'id' | 'list_id'>,
   where: string,
   open: (id: string) => void = (id) => taskSheet.open(id),
+  openList: (view: TodoView) => void = (view) => taskSheet.leaveFor(() => todoNav.go(view)),
 ): void {
-  notifyAction(taskAddedMessage(where), 'Open', () => open(task.id));
+  const view = task.list_id === null ? smartView('inbox') : listView(task.list_id);
+  notifyAction(['Task added to ', { link: where, onClick: () => openList(view) }], 'Open', () =>
+    open(task.id),
+  );
 }
 
 /** The ☀ on a row: due today, keeping its time and its Repeat. */

@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import type { Task, TaskGroup } from '../../lib/ipc/bindings';
 import {
+  dayAtTop,
   extraToReach,
   horizonEnd,
   INITIAL_DAYS,
   lastPickable,
   MAX_DAYS,
+  monthParts,
   upcomingAddLabel,
   upcomingAddShown,
   weekOffset,
+  weekStep,
   withEmptyDays,
 } from './upcoming-days';
 
@@ -95,5 +98,59 @@ describe('upcomingAddLabel', () => {
   });
   it('leaves other groups to "New task"', () => {
     expect(upcomingAddLabel(overdue, true)).toBe('New task');
+  });
+});
+
+describe('dayAtTop (the scroll-spy)', () => {
+  // Section tops relative to the scroller, as they are after scrolling.
+  const at = (tops: number[], line: number) =>
+    dayAtTop(tops.length, (i) => tops[i] as number, line);
+
+  it('is the last section that has reached the line under the pinned strip', () => {
+    expect(at([-300, -100, 40, 180], 50)).toBe(2);
+    expect(at([-300, -100, 60, 180], 50)).toBe(1);
+  });
+
+  it('counts a section resting exactly on the line', () => {
+    expect(at([-100, 50], 50)).toBe(1);
+  });
+
+  it('is the first day while everything is still below the line (Overdue on top)', () => {
+    expect(at([400, 500], 50)).toBe(0);
+  });
+
+  it('is nothing without sections', () => {
+    expect(at([], 50)).toBeNull();
+  });
+});
+
+describe('weekStep (the ‹ › of the segmented control)', () => {
+  // 2026-12-21 is a Monday.
+  const step = (selected: string | null, by: -1 | 1) =>
+    weekStep('2026-12-23', selected, by, 'mon', '2027-01-06');
+
+  it('has no ‹ on the current week', () => {
+    expect(step('2026-12-27', -1)).toBeNull();
+    expect(step(null, -1)).toBeNull();
+  });
+
+  it('goes to the first day of the neighbouring week', () => {
+    expect(step('2026-12-24', 1)).toBe('2026-12-28');
+    expect(step('2027-01-05', -1)).toBe('2026-12-28');
+  });
+
+  it('never goes before today', () => {
+    expect(step('2026-12-30', -1)).toBe('2026-12-23');
+  });
+
+  it('has no › on the last week', () => {
+    expect(step('2027-01-04', 1)).toBeNull();
+  });
+});
+
+describe('monthParts', () => {
+  it('splits the label so the month can be bold and the year regular', () => {
+    expect(monthParts('2026-12-21')).toEqual({ month: 'December', year: '2026' });
+    expect(monthParts('2027-01')).toEqual({ month: 'January', year: '2027' });
   });
 });

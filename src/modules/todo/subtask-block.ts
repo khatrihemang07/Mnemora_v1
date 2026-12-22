@@ -46,3 +46,46 @@ export function toggleHidden(ids: readonly string[], id: string, hidden: boolean
   if (ids.includes(id)) return [...ids];
   return [...rest, id].slice(-HIDDEN_LIMIT);
 }
+
+/**
+ * The modal's rows as drawn: the open ones, then (under "+ Add sub-task") the done and Won't do ones,
+ * each in their own order. `keepId` as for `visibleSubtasks`.
+ */
+export function drawnSubtasks<T extends { id: string; state: string }>(
+  rows: readonly T[],
+  hideCompleted: boolean,
+  keepId: string | null = null,
+): { open: T[]; closed: T[] } {
+  const shown = visibleSubtasks(rows, hideCompleted, keepId);
+  return {
+    open: shown.filter((r) => r.state === 'open'),
+    closed: shown.filter((r) => r.state !== 'open'),
+  };
+}
+
+/** The header's "1/3", and whether there is progress yet (the ring and Hide completed). */
+export const subtaskHeader = (done: number, total: number) => ({
+  count: `${done}/${total}`,
+  progress: done > 0,
+});
+
+/**
+ * Where focus goes when a redraw drops the row it was on (ticked across "+ Add sub-task", or hidden
+ * with the completed ones): the same Sub-task in its new place, else the next one drawn before, else
+ * the previous one. `before` and `after` are the ids top to bottom.
+ */
+export function focusAfterRedraw(
+  id: string,
+  before: readonly string[],
+  after: readonly string[],
+): string | null {
+  const at = before.indexOf(id);
+  const near = [id, ...before.slice(at + 1), ...before.slice(0, Math.max(at, 0)).reverse()];
+  return near.find((x) => after.includes(x)) ?? null;
+}
+
+/** Where focus goes when the composer closes: the Sub-task added last, else null (the add button). */
+export const focusAfterClose = (
+  lastAdded: string | null,
+  drawn: readonly string[],
+): string | null => (lastAdded !== null && drawn.includes(lastAdded) ? lastAdded : null);

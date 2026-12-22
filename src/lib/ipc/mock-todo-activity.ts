@@ -5,7 +5,9 @@
  * step (ADR 0009).
  */
 
+import type { TimeFormat } from '../time/format';
 import { repeatLabel } from '../ui/when-repeat';
+import { formatHm } from '../ui/when-time';
 import type { ActivityDay, ActivityRowView, ActivityTimeline, ItemRef } from './bindings';
 import { detailOf, labelOf } from './mock-activity';
 
@@ -282,6 +284,7 @@ export function taskTimeline(
   device: { id: string; name: string },
   /** The Sub-tasks added to this Task (the creation of each): "Added sub-task Y" on the parent. */
   subtaskAdds: { at: number; seq: number; title: string }[] = [],
+  format: TimeFormat = '12h',
 ): ActivityTimeline {
   const row = (
     at: number,
@@ -322,7 +325,12 @@ export function taskTimeline(
     const kind = KIND_OF[entry.line.kind];
     if (!kind) continue;
     const last = batches[batches.length - 1];
-    const made = row(entry.line.at, kind, entry.line.text, null, entry.due);
+    // As Rust's `shown_line`: a Due time's line names it as the Time format says.
+    const text =
+      entry.line.kind === 'time'
+        ? entry.line.text.replace(/\d{2}:\d{2}/g, (hm) => formatHm(hm, format))
+        : entry.line.text;
+    const made = row(entry.line.at, kind, text, null, entry.due);
     if (last && last.seq === entry.seq) last.rows.push(made);
     else batches.push({ at: entry.line.at, seq: entry.seq, rows: [made] });
   }

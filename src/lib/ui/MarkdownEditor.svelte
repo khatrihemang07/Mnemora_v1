@@ -12,9 +12,10 @@
   import { onMount, tick } from 'svelte';
   import { keyboard } from '../keyboard.svelte';
   import { openExternal } from '../open-external';
+  import { savedTimeFormat } from '../settings/saved';
+  import { slashValues as formatSlashValues } from '../time/slash-values';
   import { viewport } from '../viewport.svelte';
-  import { formatDate } from '../time/format';
-  import type { EdgeCover } from './markdown/scroll-margins';
+    import type { EdgeCover } from './markdown/scroll-margins';
   import type { EditorController, SlashState } from './markdown/editor-core';
   import type { EditorCommand } from './markdown/shortcuts';
   import type { SlashValues } from './markdown/slash';
@@ -48,6 +49,8 @@
      * the caret keeps about three lines of room clear of the edges and of this cover.
      */
     edgeCover?: EdgeCover;
+    /** Small grey type, as MarkdownView's `quiet`. */
+    quiet?: boolean;
     class?: string;
   }
   let {
@@ -65,15 +68,12 @@
     maxHeight,
     ownScrollBox = false,
     edgeCover,
+    quiet = false,
     class: cls = '',
   }: Props = $props();
 
   function defaultSlashValues(): SlashValues {
-    const now = new Date();
-    return {
-      date: formatDate(now, 'long'),
-      time: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    };
+    return formatSlashValues(new Date(), 'long', savedTimeFormat());
   }
 
   const listId = `md-slash-${Math.random().toString(36).slice(2, 8)}`;
@@ -208,7 +208,7 @@
   });
 </script>
 
-<div class="md min-w-0 {cls}" style:--md-max-height={maxHeight}>
+<div class="md min-w-0 {cls}" class:md-quiet={quiet} style:--md-max-height={maxHeight}>
   <div bind:this={host} class="scroll-my-16"></div>
   {#if !ctrl}
     <!-- Until CodeMirror has loaded: the same box, so nothing jumps when it arrives. -->

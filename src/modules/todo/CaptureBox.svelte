@@ -14,7 +14,12 @@
   unknown #Name offers "New list" and is made when the Task is added. ⇧↵ drops into notes (⌫ on
   empty notes goes back to the title, ⌘↵ adds). A multi-line paste is one Task: the first line is
   the title, the rest its notes.
-  Adding (mode "add"): Enter adds and the box stays open for the next one; Esc or clicking away
+  On Mac and web the chips are outlined with no chevron, a set one has an × that unsets it, a
+  leading grey + opens the same menu as the phone's, and a 28px square accent button sends. There,
+  while adding, the Priority chip types "p1" to "p3" into the name (marked like any typed word;
+  Priority 4 takes it out), and nothing is sent while the name holds only recognised words.
+  `floating` is the Quick add card: one row ("+ · Task name · × · send") while empty, and one-shot.
+  Adding (mode "add"): Enter adds and the box stays open for the next one (not `floating`); Esc or clicking away
   closes it, asking first (Add / Discard / Keep editing) when something was typed. Quick edit (mode
   "edit"): the box is pre-filled with the Task; words already in the old title are not read again,
   only new text; Enter saves (with Undo); Esc or clicking away with changes asks Save / Discard /
@@ -22,13 +27,14 @@
   The title is a wrapping field (never a line break: Enter adds or saves, pasted breaks become
   spaces). A title over 500 characters is not cut: a "Title limit: 510 / 500" line shows under the
   field and nothing can be added or saved until it is shorter. A host asks "may I leave?" with
-  `requestLeave()` (true once saved, discarded or clean); `maxHeight` caps the field, which then scrolls; `saveNow()` is Enter for a host's own Save button; `ontext` reports the title as typed; `keys` (Esc and Enter go to a host that saves title and notes together) and `focusOnMount={false}` (a host puts the cursor elsewhere) serve the phone's Edit task view.
-  `docked` is the phone's docked Quick add (QuickAddCard): no checkbox, and the bottom row is a round +
+  `requestLeave()` (true once saved, discarded or clean); `maxHeight` caps the field, which then scrolls; `saveNow()` is Enter for a host's own Save button; `ontext` reports the title as typed and `onfields` the When read from it; `keys` (Esc and Enter go to a host that saves title and notes together) and `focusOnMount={false}` (a host puts the cursor elsewhere) serve the phone's Edit task view and the desktop modal's one box.
+  `variant` is the one choice of how it is drawn (`CaptureVariant`). `docked` is the phone's docked Quick add (QuickAddCard): no checkbox, and the bottom row is a round +
   (a menu: Notes, Time, Repeat), the List, Date and Priority chips (they scroll sideways under the button) and the
   round Add button; `isPickerOpen()` tells the host the Date sheet or the draft question is up.
   On a phone the List, Priority and + choices are PhoneMenus above the card (the keyboard stays up, the
   tapped chip stays lit); Date is the full Date sheet.
-  `listLocked` (the desktop Sub-task composer, with `composer` and `parentId`): the List chip shows `listId`, the parent's, and cannot be used (tooltip "Sub-tasks stay in their parent's List"); #List is left as text.
+  `listLocked` (the desktop Sub-task composer, with the `composer` variant and `parentId`; a stronger border on
+  the modal's own surface): the List chip shows `listId`, the parent's, and cannot be used (tooltip "Sub-tasks stay in their parent's List"); #List is left as text.
   At the end of the chip row, × does what Esc does and the round button (↑ add, ✓ save) does what
   Enter does. It is dimmed, not disabled, while the title is empty, so a tap never blurs the title.
 -->
@@ -70,6 +76,7 @@
     captureLeave,
     type CaptureBase,
     type CaptureHand,
+    type CaptureVariant,
     type CaptureWords,
     type CaretSnapshot,
     caretOf,
@@ -90,11 +97,17 @@
     type Suggestion,
     suggestionKey,
     titleLimit,
+    tokenOnly,
+    typePriority,
     unchangedRanges,
+    whenSet,
   } from './capture';
   import { dateChip } from './quick-add-card';
+  import { floatingExpanded } from './quick-add-float';
   import { landedIn, taskRepeat, WHEN_TONE_TEXT } from './dates';
+  import type { WhenPreview } from './task-modal';
   import { todoNav } from './nav.svelte';
+  import CaptureSuggestions from './CaptureSuggestions.svelte';
   import ListGlyph from './ListGlyph.svelte';
   import ListPicker from './ListPicker.svelte';
   import PriorityMenu from './PriorityMenu.svelte';
@@ -127,6 +140,8 @@
     source?: string | null;
     /** What the box starts with when adding (the caret ends up after it). */
     initialText?: string;
+    /** What a quick edit starts with instead of the Task's title: a draft kept from last time. */
+    startText?: string | null;
     placeholder?: string;
     /** Closes the box: Esc, or clicking away when adding. */
     onclose: (reason: 'escape' | 'away') => void;
@@ -136,17 +151,16 @@
     onsaved?: () => void;
     /** Set while Esc belongs to something inside (suggestions, notes), for a Sheet around. */
     guard?: { escape: boolean };
-    /**
-     * Only the title, as the Task sheet edits it: no checkbox, no property chips. The highlights,
-     * #List suggestions and the quick edit save stay. `class` then styles the title field.
-     */
-    titleOnly?: boolean;
-    /** The box's frame, or with `titleOnly`, the title field's type. */
+    /** How the box is drawn (`CaptureVariant`). */
+    variant?: CaptureVariant;
+    /** The box's frame, or for the `title` variant, the title field's type. */
     class?: string;
     /** Tallest the title field grows, in px; a longer title scrolls inside it. No cap by default. */
     maxHeight?: number | null;
     /** Told the title as it is typed, for a host that shows Save only when it changed. */
     ontext?: (text: string) => void;
+    /** Told the When as it is read, for a host that previews it. */
+    onfields?: (when: WhenPreview) => void;
     /** Clicking away asks to leave (the default). Off for a host that has its own way out (the phone's Edit task view). */
     leaveOnBlur?: boolean;
     /**
@@ -156,10 +170,6 @@
     keys?: { escape: () => void; enter: () => void };
     /** The cursor starts in the title (the default); off when a host puts it elsewhere (the Notes). */
     focusOnMount?: boolean;
-    /** The phone's docked Quick add: no checkbox, a round + menu and round Add button in the bottom row. */
-    docked?: boolean;
-    /** The desktop end-of-group composer: a bordered box without the checkbox, Notes chip or dashed rule (D25). */
-    composer?: boolean;
     /**
      * The desktop Sub-task composer: the List chip shows `listId` (the parent's) and cannot be used
      * ("Sub-tasks stay in their parent's List"), and #List is not read from the text.
@@ -175,33 +185,40 @@
     quickAdded = false,
     source = null,
     initialText = '',
+    startText = null,
     placeholder = 'New task',
     onclose,
     onadded,
     onsaved,
     guard = $bindable({ escape: false }),
-    titleOnly = false,
+    variant = 'box',
     class: cls = '',
     maxHeight = null,
     ontext,
+    onfields,
     leaveOnBlur = true,
     keys,
     focusOnMount = true,
-    docked = false,
-    composer = false,
     listLocked = false,
   }: Props = $props();
 
+  const titleOnly = $derived(variant === 'title');
+  const docked = $derived(variant === 'docked');
+  const composer = $derived(variant === 'composer');
+  const floating = $derived(variant === 'floating');
   const spellcheck = useSpellcheck();
   const editing = $derived(mode === 'edit' && task !== null);
   // The mirror and the field share one type setting, so the highlights line up with the text.
   const fieldType = $derived(titleOnly ? cls : docked ? 'py-0 leading-[26px]' : 'py-[3px] leading-[1.45]');
   const PRIORITY_HUE = ['--danger', '--warning', '--accent'];
+  const PRIORITY_TEXT = ['text-danger', 'text-warning', 'text-accent'];
+  /** The Mac and web layout: outlined chips, a leading +, a square send. */
+  const desktopLook = $derived(!viewport.isPhone && !docked && !titleOnly);
 
   // --- State -------------------------------------------------------------------------------------
   // svelte-ignore state_referenced_locally -- the box starts from the Task it was opened on
   // svelte-ignore state_referenced_locally -- `initialText` is only where the box starts
-  let text = $state(mode === 'edit' && task ? task.title : initialText);
+  let text = $state(mode === 'edit' && task ? (startText ?? task.title) : initialText);
   let notes = $state('');
   let notesOpen = $state(false);
   let words = $state.raw<CaptureWords>(NO_WORDS);
@@ -227,6 +244,12 @@
   let plusBtn = $state<HTMLButtonElement | null>(null);
   /** The docked card's row of property chips, which scrolls sideways. */
   let chipStrip = $state<HTMLElement | null>(null);
+  /** The floating card while it is still one row: no chips yet. */
+  const compact = $derived(
+    floating && !floatingExpanded({ text, notesOpen, handTouched: Object.keys(hand).length > 0 }),
+  );
+  /** Frame and indent: the boxes that draw their own checkbox. */
+  const bare = $derived(titleOnly || docked || composer || floating);
   const pickerOpen = $derived(listOpen || whenOpen || priorityOpen || plusOpen);
   // Phone menus hang above the whole Quick add card, not over its title.
   const menuOver = $derived(docked ? (root?.closest<HTMLElement>('[role="dialog"]') ?? null) : null);
@@ -267,6 +290,7 @@
   const fields = $derived(resolveFields(parsed, hand, base));
   const limit = $derived(titleLimit(text));
   $effect(() => ontext?.(text));
+  $effect(() => onfields?.({ date: fields.date, time: fields.time, repeat: fields.repeat }));
   /** The Task cannot be added or saved while the title is over the limit. */
   const blocked = $derived(limit.over);
 
@@ -312,6 +336,9 @@
     parsed && parsedFor === text ? parsed.spans.filter((s) => !words.ignored.includes(s.key)) : [],
   );
   const segments = $derived(markSegments(text, highlights));
+  /** Mac and web, adding: the chip types its Priority, and a name of typed words alone is not sent. */
+  const typesTokens = $derived(desktopLook && !editing && todoPrefs.parseDates);
+  const nothingToSend = $derived(!text.trim() || (typesTokens && tokenOnly(text, highlights)));
 
   // --- #List suggestions -------------------------------------------------------------------------
   const hash = $derived(hashQuery(text, caret));
@@ -357,8 +384,29 @@
     words = ignoreKinds(words, parsed, ['date', 'time', 'repeat']);
   }
   function pickPriority(p: number) {
+    if (typesTokens) return void typeToken(p);
     hand = { ...hand, priority: p };
     words = ignoreKinds(words, parsed, ['prio']);
+  }
+  /** The Priority goes into the name as a typed word, so the reading (not the chip) holds it. */
+  async function typeToken(p: number) {
+    const read = await reading();
+    const span = read?.spans.find((s) => s.kind === 'prio' && !words.ignored.includes(s.key)) ?? null;
+    const next = typePriority(text, span, p);
+    const { priority: _, ...rest } = hand;
+    hand = rest;
+    // Priority 4: no earlier "p2" may take over from the word just removed.
+    if (p === 4) words = ignoreKinds(words, read, ['prio']);
+    text = next.text;
+    await tick();
+    input?.setSelectionRange(next.caret, next.caret);
+    caret = next.caret;
+  }
+
+  /** A chip's ×: the title keeps the cursor, since the × goes away with the value. */
+  function unset(clear: () => void) {
+    clear();
+    input?.focus();
   }
 
   // Back to the title once a picker closes. The docked card's menus never take focus from it, and
@@ -416,6 +464,7 @@
     const typedNotes = notes;
     try {
       const p = await reading();
+      if (typesTokens && tokenOnly(typed, p?.spans ?? [])) return false;
       // The reading of exactly this text says what the title is: the typed words, the winners cut.
       const title = (p?.title ?? typed).trim();
       const f = resolveFields(p, hand, base);
@@ -431,17 +480,22 @@
         source: source ?? (quickAdded ? 'quick_add' : null),
         parentId,
       });
-      // The next Task starts clean; what was typed meanwhile is kept.
-      if (text === typed) {
-        text = '';
-        caret = 0;
+      if (floating) {
+        // One-shot: the card fades out as it stands, and leaving it asks nothing.
+        cancelled = true;
+      } else {
+        // The next Task starts clean; what was typed meanwhile is kept.
+        if (text === typed) {
+          text = '';
+          caret = 0;
+        }
+        notes = '';
+        notesOpen = false;
+        words = NO_WORDS;
+        hand = {};
+        parsed = null;
+        if (chipStrip) chipStrip.scrollLeft = 0;
       }
-      notes = '';
-      notesOpen = false;
-      words = NO_WORDS;
-      hand = {};
-      parsed = null;
-      if (chipStrip) chipStrip.scrollLeft = 0;
       await invalidateTodo();
       const where = target === null ? 'Inbox' : (f.newList ?? listName(target));
       onadded?.(added, where);
@@ -452,9 +506,11 @@
         const list = target === null ? null : where;
         notify(quickAddedMessage(added.title, landedIn(added, list, todoClock.today)));
       }
-      await tick();
-      input?.focus();
-      input?.scrollIntoView({ block: 'nearest' });
+      if (!floating) {
+        await tick();
+        input?.focus();
+        input?.scrollIntoView({ block: 'nearest' });
+      }
       return true;
     } catch (e) {
       notifyError(e instanceof IpcError ? e.message : "Couldn't add the Task");
@@ -512,6 +568,11 @@
     } finally {
       busy = false;
     }
+  }
+
+  /** For a host whose Task changed under an untouched title. */
+  export function setTitle(title: string): void {
+    text = title;
   }
 
   /** For a host's own Save button: does what Enter does; true once saved (or nothing changed). */
@@ -720,7 +781,7 @@
       if (!leaveOnBlur || cancelled || busy || pickerOpen || !root?.isConnected) return;
       const now = document.activeElement;
       if (now && root.contains(now)) return;
-      // The Task sheet is itself the dialog and editor popup, so with `titleOnly` it is not a picker.
+      // The Task sheet is itself the dialog and editor popup, so as the `title` variant it is not a picker.
       const popups = titleOnly ? '[role="menu"], [role="listbox"]' : '[role="menu"], [role="dialog"], [role="listbox"], [data-editor-popup]';
       if (now?.closest(popups)) return;
       if (leaveGuard.open) return;
@@ -755,25 +816,27 @@
     ? 'min-w-0 flex-1'
     : docked
       ? cls
-      : composer
-        ? 'rounded-md border border-line bg-surface px-3 py-2.5 ' + cls
+      : floating
+        ? cls
+        : composer
+        ? (listLocked ? 'rounded-sm border border-line-strong bg-pop' : 'rounded-md border border-line bg-surface') + ' px-3 py-2.5 ' + cls
         : 'rounded-md bg-surface px-2.5 py-2 shadow-pop ' + cls}
 >
   <div
-    class="grid gap-x-2 {titleOnly ? 'items-center' : 'items-start'} {titleOnly || docked || composer
+    class="grid gap-x-2 {titleOnly ? 'items-center' : 'items-start'} {bare
       ? 'grid-cols-[1fr]'
       : 'grid-cols-[26px_1fr] phone:grid-cols-[30px_1fr]'}"
   >
-    {#if !titleOnly && !docked && !composer}
+    {#if !bare}
       <span aria-hidden="true" class="pointer-events-none grid h-[calc(1lh+6px)] place-items-center leading-[1.45]">
         <TaskCheckbox checked={false} label="New task" disabled />
       </span>
     {/if}
-    <div class="relative min-w-0">
+    <div class="relative min-w-0 {compact ? 'pr-17 pl-9' : ''}">
       <div
         bind:this={mirror}
         aria-hidden="true"
-        class="pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap text-ink [overflow-wrap:anywhere] {maxHeight === null ? '' : '[scrollbar-gutter:stable]'} {fieldType}"
+        class="pointer-events-none absolute inset-y-0 {compact ? 'right-17 left-9' : 'inset-x-0'} overflow-hidden whitespace-pre-wrap text-ink [overflow-wrap:anywhere] {maxHeight === null ? '' : '[scrollbar-gutter:stable]'} {fieldType}"
       >
         {#each segments as seg, i (i)}{#if seg.mark}<mark class="rounded-[4px] bg-capture-mark text-on-capture-mark">{seg.text}</mark
             >{:else}{seg.text}{/if}{/each}
@@ -806,40 +869,14 @@
     </div>
   </div>
 
-  <div class={titleOnly || docked || composer ? '' : 'ml-8.5 phone:ml-9.5'}>
+  <div class={bare ? '' : 'ml-8.5 phone:ml-9.5'}>
     <div role="status" aria-live="polite">
       {#if limit.over}
         <p class="pt-1 text-xs text-danger">Title limit: {limit.count} / {MAX_TITLE}</p>
       {/if}
     </div>
     {#if suggestions.length > 0}
-      <div
-        id="capture-lists"
-        role="listbox"
-        aria-label="Lists"
-        class="my-1 flex w-60 max-w-full flex-col rounded-sm border border-line bg-pop p-1 shadow-pop"
-      >
-        {#each suggestions as s, i (s.kind === 'list' ? s.id : 'new')}
-          <button
-            type="button"
-            id="capture-list-{i}"
-            role="option"
-            aria-selected={i === suggestIndex}
-            onpointerdown={keepFocus}
-            onclick={() => accept(s)}
-            class="flex h-8 w-full cursor-pointer items-center gap-2 rounded-sm px-2 text-left text-sm text-ink
-              transition-colors duration-(--dur) ease-out hover:bg-hover {i === suggestIndex ? 'bg-hover' : ''}"
-          >
-            {#if s.kind === 'list'}
-              <ListGlyph emoji={s.emoji} />
-              <span class="min-w-0 flex-1 truncate">{s.name}</span>
-            {:else}
-              <ListPlus class="size-4 text-hue-todo" />
-              <span class="min-w-0 flex-1 truncate">New list “{s.name}”</span>
-            {/if}
-          </button>
-        {/each}
-      </div>
+      <CaptureSuggestions {suggestions} index={suggestIndex} onaccept={accept} />
     {/if}
 
     {#if notesOpen}
@@ -864,6 +901,7 @@
             <Chip
               {...props}
               class="{c} cursor-default! hover:border-line-strong!"
+              boxed={desktopLook}
               chevron={false}
               aria-disabled="true"
               aria-label="List: {chosenList?.name ?? 'Inbox'}. Sub-tasks stay in their parent’s List"
@@ -883,6 +921,9 @@
       <Chip
         class={c}
         square={docked}
+        boxed={desktopLook}
+        onclear={desktopLook && (chosenList || fields.newList) ? () => unset(() => pickList(null)) : undefined}
+        clearLabel="Clear List"
         aria-expanded={listOpen}
         bind:ref={listChip}
         tone={chosenList || fields.newList ? 'warm' : 'plain'}
@@ -896,11 +937,11 @@
         }}
       >
         {#if fields.newList}
-          <ListPlus class={docked ? 'size-5' : 'size-3.5'} />
+          <ListPlus class={docked ? 'size-5' : desktopLook ? 'size-3.5 text-hue-todo' : 'size-3.5'} />
           <span class="max-w-40 truncate">{fields.newList}</span>
         {:else if chosenList}
           <ListGlyph emoji={chosenList.emoji} class={docked ? '[&_span]:text-base [&_svg]:size-5' : '[&_span]:text-sm [&_svg]:size-3.5'} />
-          <span class="max-w-40 truncate">{chosenList.name}</span>
+          <span class="max-w-40 truncate {desktopLook ? 'text-hue-todo' : ''}">{chosenList.name}</span>
         {:else}
           <Inbox class={docked ? 'size-5' : 'size-3.5'} />
           Inbox
@@ -910,6 +951,11 @@
       <Chip
         class={c}
         square={docked}
+        boxed={desktopLook}
+        onclear={desktopLook && whenSet(fields)
+          ? () => unset(() => pickWhen({ date: null, time: null, repeat: null }))
+          : undefined}
+        clearLabel="Clear date"
         bind:ref={whenChip}
         tone={fields.date || fields.time ? 'warm' : 'plain'}
         hue="--hue-todo"
@@ -929,9 +975,12 @@
       <Chip
         class={c}
         square={docked}
+        boxed={desktopLook}
+        onclear={desktopLook && fields.priority < 4 ? () => unset(() => pickPriority(4)) : undefined}
+        clearLabel="Clear Priority"
         aria-expanded={priorityOpen}
         bind:ref={priorityChip}
-        icon={Flag}
+        icon={desktopLook ? undefined : Flag}
         tone={fields.priority < 4 ? 'warm' : 'plain'}
         hue={PRIORITY_HUE[fields.priority - 1] ?? '--accent'}
         aria-label="Priority: {PRIORITY_NAMES[fields.priority]}"
@@ -942,7 +991,13 @@
           priorityOpen = true;
         }}
       >
-        {fields.priority < 4 ? `P${fields.priority}` : 'Priority'}
+        {#if desktopLook}
+          <span class="inline-flex items-center gap-1 {PRIORITY_TEXT[fields.priority - 1] ?? ''}">
+            <Flag class="size-3.5" />{fields.priority < 4 ? `P${fields.priority}` : 'Priority'}
+          </span>
+        {:else}
+          {fields.priority < 4 ? `P${fields.priority}` : 'Priority'}
+        {/if}
       </Chip>
     {/snippet}
     {#if docked}
@@ -972,10 +1027,59 @@
           onclick={submitByTap}
         />
       </div>
+    {:else if desktopLook}
+      <!-- Empty and floating, the row is pulled up over the title's line: + at its left, × and send at its right. -->
+      <div
+        class="flex items-center gap-1.5 {compact
+          ? 'pointer-events-none relative -mt-7 h-7'
+          : composer || floating
+            ? 'mt-2'
+            : 'mt-1.5 border-t border-dashed border-line pt-1.5'}"
+      >
+        {#if !editing}
+          <IconButton
+            bind:ref={plusBtn}
+            icon={Plus}
+            label="More: notes, time, repeat"
+            tooltip={false}
+            size="sm"
+            aria-haspopup="menu"
+            aria-expanded={plusOpen}
+            onpointerdown={keepFocus}
+            onclick={() => (plusOpen = !plusOpen)}
+            class="pointer-events-auto flex-none rounded-chip! bg-active text-ink!"
+          />
+        {/if}
+        {#if !compact}
+          <div class="flex min-w-0 flex-wrap items-center gap-1.5">{@render propertyChips('')}</div>
+        {/if}
+        <div class="pointer-events-auto ml-auto flex flex-none items-center gap-1">
+          <IconButton
+            icon={X}
+            label={editing ? 'Cancel' : 'Close'}
+            shortcut="Esc"
+            variant="quiet"
+            size="sm"
+            onpointerdown={keepFocus}
+            onclick={cancel}
+          />
+          <IconButton
+            icon={editing ? Check : ArrowUp}
+            label={editing ? 'Save' : 'Add'}
+            shortcut="↵"
+            variant="solid"
+            size="sm"
+            aria-disabled={nothingToSend || busy || blocked}
+            class="rounded-chip! {nothingToSend || busy || blocked ? 'opacity-50' : ''}"
+            onpointerdown={keepFocus}
+            onclick={submitByTap}
+          />
+        </div>
+      </div>
     {:else if !titleOnly}
-    <div class="flex flex-wrap items-center gap-1.5 {composer ? 'mt-2' : 'mt-1.5 border-t border-dashed border-line pt-1.5'}">
+    <div class="flex flex-wrap items-center gap-1.5 mt-1.5 border-t border-dashed border-line pt-1.5">
       {@render propertyChips('')}
-      {#if !editing && !notesOpen && !composer}
+      {#if !editing && !notesOpen}
         <Chip icon={StickyNote} aria-label="Add notes" onpointerdown={keepFocus} onclick={() => void openNotes()}>
           Notes
         </Chip>
@@ -1021,7 +1125,7 @@
     {/each}
   </PhoneMenu>
 {:else}
-  <Menu bind:open={plusOpen} anchor={plusBtn} items={plusItems} label="More" side="top" />
+  <Menu bind:open={plusOpen} anchor={plusBtn} items={plusItems} label="More" side={floating ? 'bottom' : 'top'} />
 {/if}
 
 <ListPicker
@@ -1044,7 +1148,7 @@
 />
 <WhenHost
   bind:open={whenOpen}
-  anchor={whenChip}
+  anchor={compact ? plusBtn : whenChip}
   value={{ date: fields.date, time: fields.time, repeat: fields.repeat }}
   exclude={editing && task ? task.id : null}
   onchange={pickWhen}
@@ -1058,7 +1162,7 @@
   body={editing ? "You changed this Task and haven't saved it." : "This Task hasn't been added yet."}
   saveLabel={editing ? 'Save' : 'Add'}
   cancelLabel="Keep editing"
-  saveDisabled={blocked}
+  saveDisabled={blocked || (typesTokens && tokenOnly(text, highlights))}
   onsave={() => void dialogSave()}
   ondiscard={dialogDiscard}
   oncancel={dialogKeep}

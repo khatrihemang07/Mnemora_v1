@@ -2,6 +2,7 @@
 
 use mnemora_core::db::backup;
 use mnemora_core::device::DeviceSettings;
+use mnemora_core::drafts::{self, Drafts};
 use mnemora_core::env::Environment;
 use mnemora_core::error::{AppError, ErrorCode};
 use mnemora_core::logging::normalize_level;
@@ -66,6 +67,24 @@ pub fn device_set_sidebar(
         d.sidebar.width = width.clamp(SIDEBAR_MIN, SIDEBAR_MAX);
         d.sidebar.rail = rail;
     })
+}
+
+/// The drafts kept on this device; none when none was ever kept.
+#[tauri::command]
+#[specta::specta]
+pub fn drafts_read(state: State<'_, AppState>) -> Option<Drafts> {
+    drafts::read(&state.paths.drafts_file())
+}
+
+/// Keeps a draft as it is typed, or with no `draft` drops it.
+#[tauri::command]
+#[specta::specta]
+pub fn draft_keep(
+    state: State<'_, AppState>,
+    key: String,
+    draft: Option<String>,
+) -> Result<(), AppError> {
+    drafts::keep(&state.paths.drafts_file(), &key, draft.as_deref())
 }
 
 /// Changes the log level immediately and remembers it.

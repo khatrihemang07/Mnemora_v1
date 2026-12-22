@@ -28,3 +28,13 @@ export function deletedListMessage(
 /** The Undo toast after moving a Task; no List is the Inbox. */
 export const movedMessage = (list: TodoList | null): string =>
   list ? `Moved to ${quoted(list.name)}` : 'Moved to the Inbox';
+
+/** Text as it is matched: no case, no accents. */
+const fold = (text: string): string => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+/** The List picker's rows for what is typed: the Inbox (null) and the Lists whose names hold it. */
+export function pickerRows(query: string, lists: TodoList[]): (TodoList | null)[] {
+  const q = fold(query.trim());
+  const rows = [null, ...lists];
+  return q ? rows.filter((list) => fold(list?.name ?? 'Inbox').includes(q)) : rows;
+}

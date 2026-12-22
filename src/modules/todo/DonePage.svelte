@@ -18,6 +18,7 @@
   import TodoActions from './TodoActions.svelte';
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import { todoClock } from './clock.svelte';
+  import { doneSubline } from './completed';
   import { doneQuery, listsQuery } from './queries';
   import { tickTask, untickTask } from './task-actions';
   import TaskRow from './TaskRow.svelte';
@@ -52,9 +53,10 @@
 
 <PageHeader title="Done" icon={VIEW_ICONS.done} hue="--hue-todo" moduleActions {titleOut}>
   {#snippet actions()}<TodoActions />{/snippet}
+  {#snippet subline()}{#if done.data}{doneSubline(days, done.hasNextPage)}{/if}{/snippet}
 </PageHeader>
 <div class="page-column">
-  <PageTitle title="Done" bind:out={titleOut} />
+  <PageTitle title="Done" icon={VIEW_ICONS.done} bind:out={titleOut} />
   {#if done.isPending}
     <div class="flex flex-col gap-3 py-2">
       <Skeleton class="h-5 w-64" />

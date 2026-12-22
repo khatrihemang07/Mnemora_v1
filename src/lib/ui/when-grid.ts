@@ -1,32 +1,13 @@
 /**
- * The When picker's calendar model: a rolling five-week grid that starts at this week, the quick
- * days, and the labels the picker shows. Pure, so it is unit-tested. A date is `YYYY-MM-DD` and has
- * no zone. Past days are disabled; nothing before this week is ever shown.
+ * The When picker's days: the quick days and the labels the picker shows. Pure, so it is
+ * unit-tested. A date is `YYYY-MM-DD` and has no zone.
  */
 
-import { addDays, parseYmd, type WeekStart, weekdayLabels } from './calendar';
-
-/** Weeks in the grid, and so the days a ‹ › press moves by (times seven). */
-export const GRID_WEEKS = 5;
-const GRID_DAYS = GRID_WEEKS * 7;
+import { addDays, parseYmd, type WeekStart } from './calendar';
 
 const DAY_MS = 86_400_000;
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const MONTHS_LONG = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
 
 /** Whole days from `a` to `b` (negative when `b` is earlier). */
 export function daysBetween(a: string, b: string): number {
@@ -51,71 +32,6 @@ export const monthShort = (date: string): string => MONTHS[parseYmd(date)[1] - 1
 export function weekStartOf(date: string, weekStart: WeekStart): string {
   const offset = (weekdayOf(date) - (weekStart === 'sun' ? 0 : 1) + 7) % 7;
   return addDays(date, -offset);
-}
-
-export interface GridCell {
-  /** `YYYY-MM-DD`. */
-  date: string;
-  day: number;
-  /** Before today: not pickable. */
-  past: boolean;
-  today: boolean;
-  /** "Nov" on the 1st of a month, else null: the tiny label that shows where months change. */
-  monthLabel: string | null;
-}
-
-export interface GridModel {
-  /** Seven single-letter headings, in grid order. */
-  weekdays: string[];
-  /** 35 days, row by row. */
-  cells: GridCell[];
-  /** First and last day shown. */
-  start: string;
-  end: string;
-  /** "October 2026", "Oct – Nov 2026" or "Dec 2026 – Jan 2027". */
-  heading: string;
-  /** False on the first page: there is nothing before this week. */
-  canGoBack: boolean;
-}
-
-/** Page `page` (0 is the one that starts at this week) of the rolling grid. */
-export function buildGrid(today: string, weekStart: WeekStart, page: number): GridModel {
-  const index = Math.max(0, Math.floor(page));
-  const start = addDays(weekStartOf(today, weekStart), index * GRID_DAYS);
-  const cells = Array.from({ length: GRID_DAYS }, (_, i): GridCell => {
-    const date = addDays(start, i);
-    const day = parseYmd(date)[2];
-    return {
-      date,
-      day,
-      past: date < today,
-      today: date === today,
-      monthLabel: day === 1 ? monthShort(date) : null,
-    };
-  });
-  const end = addDays(start, GRID_DAYS - 1);
-  const [y1, m1] = parseYmd(start);
-  const [y2, m2] = parseYmd(end);
-  const heading =
-    y1 === y2 && m1 === m2
-      ? `${MONTHS_LONG[m1 - 1]} ${y1}`
-      : y1 === y2
-        ? `${MONTHS[m1 - 1]} – ${MONTHS[m2 - 1]} ${y1}`
-        : `${MONTHS[m1 - 1]} ${y1} – ${MONTHS[m2 - 1]} ${y2}`;
-  return {
-    weekdays: weekdayLabels(weekStart).map((l) => l.slice(0, 1)),
-    cells,
-    start,
-    end,
-    heading,
-    canGoBack: index > 0,
-  };
-}
-
-/** The page of the grid that shows `date`; the first page for today and for anything earlier. */
-export function pageForDate(date: string, today: string, weekStart: WeekStart): number {
-  const from = weekStartOf(today, weekStart);
-  return Math.max(0, Math.floor(daysBetween(from, date) / GRID_DAYS));
 }
 
 export interface QuickDay {
@@ -149,9 +65,43 @@ export function quickDays(today: string, weekStart: WeekStart): QuickDay[] {
   ];
 }
 
-/** The quick days without the one already picked, as the phone's quick rows do. */
-export const withoutPicked = (days: QuickDay[], picked: string | null): QuickDay[] =>
-  days.filter((q) => q.date !== picked);
+export interface PopoverQuickDay extends Omit<QuickDay, 'key'> {
+  key: QuickDay['key'] | 'later';
+}
+
+/** "Later this week" is this many days on, while that is still a working day of this week. */
+const LATER_DAYS = 2;
+
+function laterThisWeek(today: string, weekStart: WeekStart): PopoverQuickDay | null {
+  const date = addDays(today, LATER_DAYS);
+  const wd = weekdayOf(date);
+  if (wd === 0 || wd === 6 || weekStartOf(date, weekStart) !== weekStartOf(today, weekStart)) {
+    return null;
+  }
+  return { key: 'later', label: 'Later this week', date, hint: weekdayShort(date) };
+}
+
+/**
+ * The desktop popover's quick rows: "This weekend", Next week with its date, and, once Tomorrow is
+ * already the date, "Later this week" in its place. The day already picked is left out.
+ */
+export function popoverQuickDays(
+  today: string,
+  weekStart: WeekStart,
+  picked: string | null,
+): PopoverQuickDay[] {
+  const tomorrow = addDays(today, 1);
+  const rows = quickDays(today, weekStart).flatMap((q): PopoverQuickDay[] => {
+    if (q.key === 'tomorrow' && picked === tomorrow) {
+      const later = laterThisWeek(today, weekStart);
+      return later ? [later] : [];
+    }
+    if (q.key === 'weekend') return [{ ...q, label: 'This weekend' }];
+    if (q.key === 'next_week') return [{ ...q, hint: dayText(q.date, today) }];
+    return [q];
+  });
+  return rows.filter((q) => q.date !== picked);
+}
 
 /** "Fri 23 Oct", with the year when it is not `today`'s year: a date named in a sentence or chip. */
 export function dayText(date: string, today: string): string {

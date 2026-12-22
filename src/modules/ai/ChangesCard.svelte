@@ -10,6 +10,8 @@
   import { undoChange } from '../../lib/activity/undo-actions.svelte';
   import { recordKey } from '../../lib/activity/undo';
   import { undoneByKey, undoneQuery } from '../../lib/activity/queries';
+  import { readCore } from '../../lib/settings/core';
+  import { settingsQuery } from '../../lib/settings/queries';
   import { hueOf } from '../../lib/activity/rows';
   import type { ChangeMade } from '../../lib/ipc/bindings';
   import { routeForLink } from '../../shell/deep-links';
@@ -28,6 +30,8 @@
    * Which changes were undone, by record, and by which Undo (what Redo undoes): read from the change
    * log, so it holds after a reload and when another device undid it. Every Undo refreshes it.
    */
+  const settings = createQuery(() => settingsQuery);
+  const timeFormat = $derived(readCore(settings.data?.values).timeFormat);
   const found = createQuery(() => undoneQuery(changes.filter(hasRecord).map((c) => c.record)));
   const undone = $derived(undoneByKey(found.data));
   const undoneKeys = $derived(new Set(undone.keys()));
@@ -41,7 +45,7 @@
   async function undo(change: ChangeMade, quiet = false) {
     if (!hasRecord(change) || busy) return;
     busy = true;
-    const result = await undoChange(change.record, change.title.trim() || changeLine(change), { quiet });
+    const result = await undoChange(change.record, change.title.trim() || changeLine(change, timeFormat), { quiet });
     busy = false;
     return result;
   }
@@ -51,7 +55,7 @@
     const undoRecord = undone.get(recordKey(change.record));
     if (!undoRecord) return;
     busy = true;
-    await undoChange(undoRecord, change.title.trim() || changeLine(change), { quiet: true });
+    await undoChange(undoRecord, change.title.trim() || changeLine(change, timeFormat), { quiet: true });
     busy = false;
   }
 
@@ -95,7 +99,7 @@
               : 'text-ink'}"
             onclick={() => open(change)}
           >
-            {changeLine(change)}
+            {changeLine(change, timeFormat)}
           </button>
           {#if isUndone}
             <span class="shrink-0 text-xs text-muted">Undone</span>
@@ -110,7 +114,7 @@
           {:else if hasRecord(change)}
             <button
               type="button"
-              aria-label="Undo {changeLine(change)}"
+              aria-label="Undo {changeLine(change, timeFormat)}"
               class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-sm px-1.5 py-0.5 text-xs font-semibold text-muted transition-opacity duration-(--dur) ease-out hover:text-ink focus-visible:opacity-100 group-focus-within:opacity-100 phone:min-h-11 phone:opacity-100 desktop:opacity-0 desktop:group-hover:opacity-100"
               disabled={busy}
               onclick={() => void undo(change)}

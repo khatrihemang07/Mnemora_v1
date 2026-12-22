@@ -3,16 +3,18 @@
   notes autosave, the title box, the pickers) and draws the phone's sheet. On a desktop it hands the
   Task to TaskModalBody, which fills TaskModal (header, main
   column, side panel with List · Date · Priority, ⋯ menu and History; see TaskModal): the main column
-  has the diamond and the title (a CaptureBox quick edit: words are read as you type; Enter or leaving
-  saves; a Sub-task has the bordered parent pill above it, "◇ Parent │ ⤷ n ›", which goes back to the parent),
-  the notes (a quiet "Notes" line, or the rendered text; clicking opens the live Markdown editor in the app
-  Font, blur or Esc leaves it), Sub-tasks and Comments (the phone has its own layout, below). Inside a
+  has the diamond, the title and the notes (a Sub-task has the bordered parent pill above them,
+  "◇ Parent │ ⤷ n ›", which goes back to the parent), Sub-tasks and Comments (the phone has its own
+  layout, below). A click on the title or the notes edits both in one box: the title is a CaptureBox
+  quick edit (words are read as you type, and the side panel previews the date), the notes the live
+  Markdown editor; nothing is stored until Save, ↵ in the title or ⌘↵, and Cancel, Esc or leaving the
+  box asks first when something changed. Inside a
   Sub-task ↑ ↓ and ⌘↑ ⌘↓ step between its siblings; ⌘⌫ deletes the Task (with Undo) unless a field or
-  the notes editor has the focus. Everything autosaves: title and notes 600 ms after the last keystroke, as one
-  editing session per opening, and when the sheet closes. ⌘↑ / ⌘↓ switch to the previous or next Task
-  of the list behind it, ⌘↵ and Esc close (so does Enter in the notes on desktop; Shift+Enter is a new line). A failed save keeps the text and says so.
-  The title is the exception to autosave: clicking it opens a CaptureBox that saves with Save or Enter, and
-  leaving with changes asks. On a desktop the box sits in place with a border and Cancel / Save under it.
+  the notes editor has the focus. Ticked checklist boxes autosave, as one editing session per opening.
+  Every way of leaving the Task with changes in the box (↑ ↓, a Sub-task, the parent, Back, another
+  page) asks first; if the body goes anyway (the app quits, Sync deletes the Task) the title and notes
+  are kept as a draft (`task-draft.ts`) and the box opens with them next time. ⌘↑ / ⌘↓ switch to the previous or next Task of the list behind it,
+  ⌘↵ and Esc close (in the box they save and leave it). A failed save keeps the text and says so.
 
   On a phone the sheet is a stack of rounded cards (header row: List › and ⋯; title; Notes cut to four lines;
   When; Priority once set; chips for what is unset; a folding Comments row that opens the Comments sheet; ⋯ opens the
@@ -40,6 +42,7 @@
   import { queryClient } from '../../lib/ipc/query-client';
   import { IpcError } from '../../lib/ipc/unwrap';
   import { keyboard } from '../../lib/keyboard.svelte';
+  import { blockNavigation } from '../../lib/router';
   import { interceptBack } from '../../lib/router/back-button.svelte';
   import { LeaveGuard } from '../../lib/leave-guard.svelte';
   import { setTimer } from '../../lib/timing';
@@ -59,7 +62,7 @@
   import { notify, notifyError } from '../../lib/ui/toast';
   import { todoClock } from './clock.svelte';
   import { plainTitle } from './notes';
-  import { titleMaxHeight, titleSavable } from './capture';
+  import { titleMaxHeight } from './capture';
   import CaptureBox from './CaptureBox.svelte';
   import CommentsSheet from './CommentsSheet.svelte';
   import SubtasksSection from './SubtasksSection.svelte';
@@ -95,12 +98,19 @@
   } from './task-actions';
   import { editingHold } from '../../lib/editing-hold';
   import { TaskEditing } from './task-editing';
-  import { type CommentsMode, editDecision } from './task-edit-view';
+  import {
+    boxSave,
+    type CommentsMode,
+    editDecision,
+    type EditedText,
+    followStored,
+  } from './task-edit-view';
   import { IDLE_KEYS, reduceKey } from './task-keymap';
   import { inSheetScope } from './task-keys.svelte';
   import { remoteDeletes } from './remote-delete';
+  import { drafts } from './task-draft';
   import { taskSheet } from './task-sheet.svelte';
-  import { titleScrolledOut } from './task-modal';
+  import { MODAL_TITLE_LOOK, titleScrolledOut, type WhenPreview } from './task-modal';
   import TaskModalBody from './TaskModalBody.svelte';
   import { TaskStepper } from './task-stepping.svelte';
   import { nextText } from './dates';
@@ -133,34 +143,89 @@
   let saveError = $state<unknown>(null);
   /** The newest `updated_at` this sheet has seen: later ones came from elsewhere (a completion). */
   let knownAt = 0;
-  /** The title is shown with its inline Markdown until it is clicked; then CaptureBox edits it. */
+  /** The desktop's one box is open: the title (in CaptureBox) and the notes are being edited. */
   let titleEditing = $state(false);
-  const titleLook = 'min-w-0 flex-1 pt-0.5 font-content text-[1.12rem] leading-[1.35] font-(weight:--display-weight)';
+  let boxFocus = $state<'title' | 'notes'>('title');
+  /** The When read from the title being typed, for the side panel. */
+  let preview = $state.raw<WhenPreview | null>(null);
+  /** The title and notes the box opened on (an untouched field moves along with the stored one). */
+  let opened = $state.raw<EditedText>({ title: '', notes: '' });
+  /** The title the box starts with when a kept draft is restored, else the stored one. */
+  let startText = $state<string | null>(null);
   /** The phone's title: `text-xl` in the content font. */
   const phoneTitleLook = 'min-w-0 flex-1 font-content text-xl leading-[1.3] font-(weight:--display-weight)';
 
   let box = $state<ReturnType<typeof CaptureBox> | null>(null);
   /** The title as typed in the box, for Save to know whether anything changed. */
   let draft = $state('');
-  /** The phone's Edit task view: where the cursor starts while it is open, else null (on a desktop the title edits in place). */
+  /** The phone's Edit task view: where the cursor starts while it is open, else null (on a desktop the box edits in place). */
   let phoneEdit = $state<'title' | 'notes' | null>(null);
   const editView = $derived(phoneEdit !== null && viewport.isPhone);
-  /** The notes as typed in the Edit task view (they save with Save, not on a pause). */
+  /** The notes as typed in the box or the Edit task view (they save with Save, not on a pause). */
   let notesDraft = $state('');
-  /** The Edit task view's verdict on the title and notes against the stored ones. */
-  const edit = $derived(stored ? editDecision({ title: draft, notes: notesDraft }, stored) : null);
-  const savable = $derived(
-    editView ? (edit?.savable ?? false) : stored ? titleSavable(draft, stored.title) : false,
+  /** The box's or the Edit task view's verdict on the title and notes against the stored ones. */
+  const edit = $derived(
+    stored ? editDecision({ title: draft, notes: notesDraft }, stored, titleEditing || editView ? opened : stored) : null,
   );
+  const savable = $derived(edit?.savable ?? false);
 
-  async function editTitle() {
-    if (viewport.isPhone) return openEdit('title');
-    // Notes typed just before are saved first, so the title box starts with nothing pending.
+  async function editTitle(focus: 'title' | 'notes' = 'title') {
+    if (viewport.isPhone) return openEdit(focus);
+    if (titleEditing) return;
+    // A box ticked just before is saved first, so the box starts with nothing pending.
     await editing?.flush();
+    const t = stored;
+    if (!t) return;
     void hold.take('title');
+    void hold.take('notes');
+    startText = null;
+    draft = t.title;
+    notesDraft = notes;
+    opened = { title: t.title, notes: t.notes };
+    boxFocus = focus;
     titleEditing = true;
     setFull?.(true);
   }
+
+  /** Text kept from the box as it was when it last went away: the box opens with it again. */
+  function restoreDraft(t: Task) {
+    if (viewport.isPhone) return;
+    const kept = drafts.read(id);
+    if (!kept) return;
+    if (!editDecision(kept.text, t, kept.base).dirty) return drafts.drop(id);
+    void hold.take('title');
+    void hold.take('notes');
+    draft = startText = kept.text.title;
+    notesDraft = kept.text.notes;
+    opened = kept.base;
+    boxFocus = 'title';
+    titleEditing = true;
+    setFull?.(true);
+  }
+
+  // What is typed and not yet saved is kept as it is typed, so nothing that takes the box away loses it.
+  $effect(() => {
+    if (!titleEditing) return;
+    const text = { title: draft, notes: notesDraft };
+    if (edit?.dirty) drafts.keep(id, { text, base: opened });
+    else drafts.drop(id);
+  });
+
+  // A change that lands while the box or the Edit task view is open (Sync, the AI) shows in the
+  // fields left untouched.
+  $effect(() => {
+    const t = stored;
+    if (!(titleEditing || editView) || !t) return;
+    untrack(() => {
+      const next = followStored({ title: draft, notes: notesDraft }, opened, t);
+      if (next.draft.title !== draft) {
+        draft = startText = next.draft.title;
+        box?.setTitle(next.draft.title);
+      }
+      notesDraft = next.draft.notes;
+      opened = next.base;
+    });
+  });
 
   /** Opens the phone's Edit task view with the cursor in the title or the notes. */
   async function openEdit(focus: 'title' | 'notes') {
@@ -176,34 +241,28 @@
     // Exactly what is stored (and so what was just saved): no trimming, so leaving without typing is never "changed".
     draft = t.title;
     notesDraft = notes;
+    opened = { title: draft, notes: notesDraft };
     phoneEdit = focus;
     setFull?.(true);
     if (focus === 'notes') void tick().then(() => editor?.focus());
   }
 
-  /** The title box is done (saved or closed): the sheet shows the stored title from now on, at part height. */
-  function endTitleEdit() {
-    const phoneView = phoneEdit !== null;
+  /**
+   * The edit is done (saved or closed): the sheet shows the stored text from now on, at part height.
+   * `refocus` is false when focus has already gone somewhere else.
+   */
+  function endTitleEdit(refocus = true) {
+    if (titleEditing) drafts.drop(id);
     titleEditing = false;
     phoneEdit = null;
+    preview = null;
     setFull?.(false);
     void letGo('title');
-    if (phoneView) void letGo('notes');
+    void letGo('notes');
     // Focus goes back to the title, not to the checkbox (where Enter would complete the Task). A touch screen has no use for it.
-    if (!viewport.isPhone) void tick().then(() => titleDisplay?.focus({ preventScroll: true }));
-    // The sheet was being closed by a click on its scrim: saving or discarding finishes that.
-    if (scrimClose) {
-      scrimClose = false;
-      taskSheet.close();
-    }
+    if (refocus && !viewport.isPhone) void tick().then(() => titleDisplay?.focus({ preventScroll: true }));
   }
   let titleDisplay = $state<HTMLElement | null>(null);
-  /** The last pointer press was on the sheet's scrim (set while editing, read when the edit ends). */
-  let scrimClose = false;
-  function noteScrimPress(e: PointerEvent) {
-    scrimClose =
-      titleEditing && e.target instanceof Element && e.target.matches('.bg-scrim[data-editor-popup]');
-  }
 
   // The phone's Save / Discard / Keep editing question (the desktop box asks for itself).
   const leaveGuard = new LeaveGuard();
@@ -225,25 +284,30 @@
     outcome = 'leave';
     leaveGuard.answer(true);
   };
-  const dialogKeep = () => leaveGuard.answer(false);
+  const dialogKeep = () => {
+    leaveGuard.answer(false);
+    if (titleEditing) void tick().then(() => requestAnimationFrame(() => modal?.focusBox()));
+  };
 
-  /** ←, Back, Esc and Cancel: leaves the edit, asking first when something changed. */
-  async function leaveEdit() {
-    if (editView) {
-      if ((await askLeave()) === 'leave') endTitleEdit();
-      return;
-    }
-    if ((await box?.requestLeave()) ?? true) endTitleEdit();
+  /** ←, Back, Esc, Cancel and leaving the box: leaves the edit, asking first when something changed. */
+  async function leaveEdit(refocus = true) {
+    if ((editView || titleEditing) && (await askLeave()) === 'leave') endTitleEdit(refocus);
   }
   /**
-   * Save: on a desktop what Enter does in the title box (it ends the edit itself once saved). On a
-   * phone the notes go first (one save), then the title through the box; true once both are saved.
+   * Save: the notes go first (one save), then the title through CaptureBox; true once both are
+   * saved. On a desktop, with nothing changed, it only closes the box.
    */
   async function saveEdit(): Promise<boolean> {
-    if (!editView) return (await box?.saveNow()) ?? false;
     const e = edit;
-    if (!e?.savable) return false;
+    if (!e) return false;
+    if (titleEditing && boxSave(e) === 'close') {
+      endTitleEdit();
+      return true;
+    }
+    if (!e.savable) return false;
     if (e.notesChanged) {
+      // The save carries a title too: the newest one, not the one this session last saw.
+      if (stored && !editing?.unsaved) editing?.adopt(stored);
       editing?.setNotes(notesDraft);
       if (!(await editing?.flush())) {
         notifyError("Couldn't save the notes");
@@ -259,15 +323,17 @@
   }
   /** For the sheet around, before it closes: true when it may. */
   export async function requestLeave(): Promise<boolean> {
-    if (editView) return (await askLeave()) !== 'stay';
-    if (!titleEditing) return true;
-    return (await box?.requestLeave()) ?? true;
+    if (!editView && !titleEditing) return true;
+    const verdict = await askLeave();
+    // The box is done with before the sheet goes anywhere, so nothing asks twice.
+    if (verdict === 'leave' && titleEditing) endTitleEdit(false);
+    return verdict !== 'stay';
   }
-  /** For the sheet around, on Esc: on a phone the Edit task view takes it (returns true). */
+  /** For the sheet around, on Esc: the History list, the box or the phone's Edit task view takes it (returns true). */
   export function escapeEdit(): boolean {
-    // On a desktop the History list takes Esc first, then the notes editor: the modal stays.
+    // On a desktop the History list takes Esc first, then the box: the modal stays.
     if (!viewport.isPhone && modal?.escapeEdit()) return true;
-    if (!editView) return false;
+    if (!editView && !titleEditing) return false;
     void leaveEdit();
     return true;
   }
@@ -379,7 +445,10 @@
     const t = stored;
     if (!t) return;
     untrack(() => {
-      if (!editing) begin(t);
+      if (!editing) {
+        begin(t);
+        restoreDraft(t);
+      }
       // Text changed elsewhere (completing a repeating Task resets its Checklist) is taken as
       // stored, unless there is typing waiting to be saved.
       else if (t.updated_at > knownAt && !editing.unsaved) {
@@ -411,7 +480,7 @@
 
   onMount(() => {
     const leaving = () => void editing?.flush();
-    const hidden = () => document.visibilityState === 'hidden' && leaving();
+    const hidden = () => document.visibilityState === 'hidden' && void editing?.flush();
     document.addEventListener('visibilitychange', hidden);
     window.addEventListener('pagehide', leaving);
     window.addEventListener('beforeunload', leaving);
@@ -422,6 +491,24 @@
     };
   });
   onDestroy(() => void (editing?.flush() ?? Promise.resolve()).then(() => hold.releaseAll()));
+
+  // Every way of leaving this Task on a desktop (↑ ↓, a Sub-task, the parent, Back, another page)
+  // goes through the box's one question, then carries on to where the user was going.
+  onMount(() => {
+    if (viewport.isPhone) return;
+    const mayLeave = () => (titleEditing && edit?.dirty ? requestLeave() : true);
+    taskSheet.guard = mayLeave;
+    const unblock = blockNavigation(async () => {
+      if (taskSheet.closingNow || deleting) return true;
+      const leave = await mayLeave();
+      if (!leave) taskSheet.stay(id);
+      return leave;
+    });
+    return () => {
+      if (taskSheet.guard === mayLeave) taskSheet.guard = null;
+      unblock();
+    };
+  });
 
   /** The Task as the sheet shows it: stored fields, with the text being edited. */
   const current = $derived<Task | null>(
@@ -484,7 +571,8 @@
   $effect(() => {
     if (!taskSheet.focusPanel || !stored) return;
     taskSheet.focusPanel = false;
-    if (viewport.isPhone) return;
+    // Not from a restored box: taking its focus would count as leaving it.
+    if (viewport.isPhone || titleEditing) return;
     void tick().then(() =>
       requestAnimationFrame(() =>
         document.querySelector<HTMLElement>('[data-editor-popup][role="dialog"]')?.focus({ preventScroll: true }),
@@ -573,7 +661,16 @@
   /** The sheet owns ⌘↑ ⌘↓ ⌘↵ even from inside its editor, so it listens before the editor does. */
   function onkeydown(e: KeyboardEvent) {
     if (!inSheetScope(e.target)) return;
-    // The title box keeps its own ⌘↵ (it saves first); closing or switching now would drop the title.
+    // In the desktop's box ⌘↵ saves; closing or switching now would drop what was typed.
+    if (e.target instanceof Element && e.target.closest('[data-task-editbox]')) {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+        e.preventDefault();
+        e.stopPropagation();
+        void saveEdit();
+      }
+      return;
+    }
+    // The phone's title box keeps its own keys.
     if (e.target instanceof Element && e.target.closest('[data-capture-box]')) return;
     const { action } = reduceKey(
       IDLE_KEYS,
@@ -603,11 +700,11 @@
     // Only an open Task is Overdue; a closed one's old date is just a date.
     return !isOpen && look.tone === 'overdue' ? { ...look, tone: 'far' as const } : look;
   });
-  /** Buttons beside the title box must not take its focus: that would count as clicking away. */
+  /** Buttons beside the phone's title box must not take its focus: that would count as clicking away. */
   const keepFocus = (e: Event) => e.preventDefault();
 </script>
 
-<svelte:window onkeydowncapture={onkeydown} onpointerdowncapture={noteScrimPress} />
+<svelte:window onkeydowncapture={onkeydown} />
 
 <!-- The title saves through CaptureBox's quick edit, so its highlights apply here too. -->
 {#snippet titleBox()}
@@ -616,7 +713,7 @@
       <CaptureBox
         bind:this={box}
         mode="edit"
-        titleOnly
+        variant="title"
         task={stored}
         maxHeight={titleMax}
         leaveOnBlur={false}
@@ -624,28 +721,25 @@
         keys={{ escape: () => void leaveEdit(), enter: () => void saveEdit() }}
         ontext={(t) => (draft = t)}
         class="{phoneTitleLook} {isOpen ? '' : 'text-muted'}"
-        onsaved={endTitleEdit}
-        onclose={endTitleEdit}
+        onsaved={() => endTitleEdit()}
+        onclose={() => endTitleEdit()}
       />
     {:else}
-      <div class="flex min-w-0 flex-1 flex-col gap-2">
-        <div class="rounded-md border border-line-strong bg-surface px-2.5 py-1.5 focus-within:border-accent">
-          <CaptureBox
-            bind:this={box}
-            mode="edit"
-            titleOnly
-            task={stored}
-            ontext={(t) => (draft = t)}
-            class="{titleLook} {isOpen ? '' : 'text-muted'}"
-            onsaved={endTitleEdit}
-            onclose={endTitleEdit}
-          />
-        </div>
-        <div class="flex justify-end gap-2">
-          <Button size="sm" variant="ghost" onmousedown={keepFocus} onclick={() => void leaveEdit()}>Cancel</Button>
-          <Button size="sm" variant="primary" disabled={!savable} onmousedown={keepFocus} onclick={() => void saveEdit()}>Save</Button>
-        </div>
-      </div>
+      <CaptureBox
+        bind:this={box}
+        mode="edit"
+        variant="title"
+        task={stored}
+        {startText}
+        leaveOnBlur={false}
+        focusOnMount={boxFocus === 'title'}
+        keys={{ escape: () => void leaveEdit(), enter: () => void saveEdit() }}
+        ontext={(t) => (draft = t)}
+        onfields={(when) => (preview = when)}
+        class="{MODAL_TITLE_LOOK} {isOpen ? '' : 'text-muted'}"
+        onsaved={() => endTitleEdit()}
+        onclose={() => endTitleEdit()}
+      />
     {/if}
   {/if}
 {/snippet}
@@ -878,7 +972,8 @@
     {current}
     {list}
     {title}
-    bind:notes
+    {notes}
+    bind:notesDraft
     {isOpen}
     {checkboxTone}
     {footerDone}
@@ -887,18 +982,22 @@
     {parentCrumb}
     {stepper}
     {editing}
-    {hold}
-    {letGo}
     {saveError}
     {titleEditing}
     {titleBox}
+    {boxFocus}
+    {savable}
+    {preview}
+    onsave={() => void saveEdit()}
+    oncancel={() => void leaveEdit()}
+    onleave={() => void leaveEdit(false)}
     stuck={titleGone}
     bind:titleDisplay
     bind:titleSentinel
     bind:listChip
     bind:whenChip
     bind:priorityChip
-    onedittitle={() => void editTitle()}
+    onedit={(focus) => void editTitle(focus)}
     ontoggle={() => void toggleDone()}
     onremove={() => void remove()}
     oncopy={() => void copyLink()}
@@ -909,6 +1008,11 @@
     onlist={() => (listOpen = true)}
     ondate={() => (whenOpen = true)}
     onpriority={() => (priorityOpen = true)}
+    activeField={listOpen ? 'list' : whenOpen ? 'date' : priorityOpen ? 'priority' : null}
+    ondateclear={() => {
+      whenOpen = false;
+      void setTaskWhen(current, null, null, null);
+    }}
   />
 {/if}
 

@@ -163,8 +163,40 @@ export function infoLine(date: string | null, today: string, count: number): str
   return `${dayText(date, today)} · ${tasks}`;
 }
 
+/** The most months the desktop popover's scroll grows to by itself: a typed date reaches further. */
+const MOST_MONTHS = 24;
+
+/** The popover's month count once its scroll nears the end. */
+export const moreMonths = (count: number): number =>
+  Math.max(count, Math.min(count + FIRST_MONTHS, MOST_MONTHS));
+
+/**
+ * The month at the top of the popover's scroll, walking from the last answer `from`: a scroll moves a
+ * little, so only the months passed are measured. `offsetOf` is a month's top inside the scroller.
+ */
+export function monthAt(
+  scrollTop: number,
+  count: number,
+  from: number,
+  offsetOf: (index: number) => number,
+): number {
+  const y = scrollTop + 8;
+  let at = Math.min(from, count - 1);
+  while (at + 1 < count && offsetOf(at + 1) <= y) at++;
+  while (at > 0 && offsetOf(at) > y) at--;
+  return at;
+}
+
+/** How many months the desktop popover draws to begin with: enough to reach `date` and one past it. */
+export function monthsToShow(today: string, date: string | null): number {
+  if (date === null) return FIRST_MONTHS;
+  const [y0, m0] = parseYmd(today);
+  const [y, m] = parseYmd(date);
+  return Math.max(FIRST_MONTHS, (y - y0) * 12 + (m - m0) + 2);
+}
+
 /** "12 Dec", with the year when it is not `today`'s year. */
-function dayMonth(date: string, today: string): string {
+export function dayMonth(date: string, today: string): string {
   const [y, , d] = parseYmd(date);
   const year = y === parseYmd(today)[0] ? '' : ` ${y}`;
   return `${d} ${monthShort(date)}${year}`;

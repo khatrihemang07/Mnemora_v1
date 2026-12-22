@@ -5,13 +5,19 @@ import { dayLine, openCount, progressPercent, todayHeading } from './today-heade
 const group = (n: number): TaskGroup => ({
   key: { kind: 'plain' },
   adopt: [],
-  tasks: Array.from({ length: n }, (_, i) => ({ id: `t${i}` }) as Task),
+  tasks: Array.from({ length: n }, (_, i) => ({ id: `t${i}`, state: 'open' }) as Task),
 });
 
 describe('openCount', () => {
   it('adds up the open Tasks of every group, Overdue included', () => {
     expect(openCount([group(2), group(0), group(3)])).toBe(5);
     expect(openCount([])).toBe(0);
+  });
+
+  it('leaves out the done Sub-tasks a group keeps under their open parent', () => {
+    const tree = group(2);
+    tree.tasks.push({ id: 'sub', state: 'done' } as Task);
+    expect(openCount([tree])).toBe(2);
   });
 });
 

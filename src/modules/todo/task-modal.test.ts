@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import type { Task } from '../../lib/ipc/bindings';
 import {
   deleteShortcutApplies,
   panelRows,
+  previewTask,
   stepOrder,
   stepTargets,
   taskMenuGroups,
@@ -206,5 +208,33 @@ describe('deleteShortcutApplies', () => {
     expect(deleteShortcutApplies({ ...chord, altKey: true }, plain)).toBe(false);
     expect(deleteShortcutApplies({ ...chord, key: 'Delete' }, plain)).toBe(true);
     expect(deleteShortcutApplies({ ...chord, key: 'a' }, plain)).toBe(false);
+  });
+});
+
+describe('previewTask', () => {
+  const task = {
+    title: 'Plan',
+    due_date: '2026-12-21',
+    due_time: '09:00',
+    repeat_freq: 'week',
+    repeat_every: 1,
+    repeat_days: null,
+    repeat_mode: 'fixed',
+  } as Task;
+
+  it('shows the date as it is being typed', () => {
+    const shown = previewTask(task, { date: '2026-12-22', time: null, repeat: null });
+    expect(shown).toMatchObject({
+      title: 'Plan',
+      due_date: '2026-12-22',
+      due_time: null,
+      repeat_freq: null,
+      repeat_every: null,
+      repeat_mode: null,
+    });
+  });
+
+  it('is the Task itself with no preview', () => {
+    expect(previewTask(task, null)).toBe(task);
   });
 });

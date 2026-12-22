@@ -141,6 +141,13 @@ pub trait Describer: Send + Sync {
     fn logs_under_own_id(&self) -> bool {
         true
     }
+
+    /// The words of one of its rows as a person reads them, where they differ from `line`: a time
+    /// of day follows the Time format Preference there, while `line` stays 24-hour, which is what
+    /// the AI reads.
+    fn shown_line(&self, _conn: &Connection, _row: &Row) -> AppResult<Option<String>> {
+        Ok(None)
+    }
 }
 
 /// How a Module that owns no items of its own adds rows to other Modules' items (Sync's

@@ -17,6 +17,7 @@ use crate::comment_service::ENTITY as COMMENT;
 use crate::history::{self, Step};
 use crate::list_service::ENTITY as LIST;
 use crate::service::ENTITY as TASK;
+use crate::widget_text::{TimeFormat, format_hm};
 use crate::{MODULE_ID, comment_repo};
 
 /// What a Task is called in an [`ItemRef`].
@@ -126,6 +127,19 @@ impl Describer for TodoActivity {
         };
         sort_rows(&mut rows);
         Ok(rows)
+    }
+
+    fn shown_line(&self, conn: &Connection, row: &Row) -> AppResult<Option<String>> {
+        // Only a Due time's line names a time of day: "Time set to 09:00", "Time 09:00 → 10:00".
+        if row.kind != "due" || !row.line.starts_with("Time ") {
+            return Ok(None);
+        }
+        let format = TimeFormat::read(conn)?;
+        if format == TimeFormat::H24 {
+            return Ok(None);
+        }
+        let words: Vec<String> = row.line.split(' ').map(|w| format_hm(w, format)).collect();
+        Ok(Some(words.join(" ")))
     }
 
     fn describe_history(&self, conn: &Connection, item: &ItemRef) -> AppResult<Vec<Row>> {
@@ -370,6 +384,7 @@ mod tests {
         edit_comment, move_task, reorder_task, set_list_emoji, skip_task,
     };
     use crate::{rename_list, restore_task};
+    use mnemora_core::settings;
 
     fn migrated() -> Connection {
         let dir = tempfile::tempdir().unwrap();
@@ -408,6 +423,23 @@ mod tests {
 
     fn new_task(conn: &mut Connection, title: &str) -> String {
         create_task(conn, title, None, None, None).unwrap().id
+    }
+
+    #[test]
+    fn a_time_of_day_is_shown_as_the_time_format_says_while_the_line_stays_24_hour() {
+        let conn = migrated();
+        let mut row = None;
+        let mut conn = conn;
+        let id = new_task(&mut conn, "Call");
+        let mut made = task_rows_of(&conn, &id).remove(0);
+        made.kind = "due";
+        made.line = "Time 09:05 → 23:00".into();
+        row.replace(made);
+        let row = row.unwrap();
+        let shown = |conn: &Connection| TodoActivity.shown_line(conn, &row).unwrap();
+        assert_eq!(shown(&conn).as_deref(), Some("Time 9:05 AM → 11:00 PM"));
+        settings::save_if_unset(&conn, "core", "time_format", &"24h".into()).unwrap();
+        assert_eq!(shown(&conn), None);
     }
 
     #[test]

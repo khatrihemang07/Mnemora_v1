@@ -50,7 +50,7 @@
   const tags = $derived(tagsOf(row, { oneModule }));
   const conflict = $derived(isConflict(row));
   const deleted = $derived(row.status === 'deleted');
-  const marked = $derived(sourceMark(row) !== null);
+  const marked = $derived(sourceMark(row, timeFormat) !== null);
 
   let rowEl = $state<HTMLElement | null>(null);
   let menuOpen = $state(false);
@@ -155,7 +155,7 @@
         {/each}
         {#if marked}
           {#if tags.length > 0}<span aria-hidden="true">·</span>{/if}
-          <RowMarks {row} />
+          <RowMarks {row} {timeFormat} />
         {/if}
         {#if row.undone}
           {#if tags.length > 0 || marked}<span aria-hidden="true">·</span>{/if}

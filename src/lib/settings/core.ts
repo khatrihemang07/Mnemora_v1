@@ -48,7 +48,7 @@ export function readCore(values: Values = {}): CoreSettings {
     pageWidth: pick(values['core.page_width'], PAGE_WIDTHS, PAGE_WIDTH_DEFAULT),
     reduceMotion: values['core.reduce_motion'] === true,
     displayName: typeof values['core.display_name'] === 'string' ? values['core.display_name'] : '',
-    timeFormat: pick(values['core.time_format'], ['24h', '12h'], '24h'),
+    timeFormat: pick(values['core.time_format'], ['24h', '12h'], '12h'),
     dateFormat: pick(values['core.date_format'], ['long', 'short', 'iso'], 'long'),
     weekStart: pick(values['core.week_start'], ['mon', 'sun'], 'mon'),
     phoneTabs: strings(values['core.phone_tabs']),

@@ -66,7 +66,7 @@ The Core module registers twelve keys (see the schema test in `settings/mod.rs`)
 | `core.text_size` | `m` | Device (look) |
 | `core.reduce_motion` | `false` | Device (look) |
 | `core.display_name` | `""` | Shared |
-| `core.time_format` | `24h` | Shared |
+| `core.time_format` | `12h` | Shared |
 | `core.date_format` | `long` | Shared |
 | `core.week_start` | `mon` | Shared |
 | `core.phone_tabs` | `["home","journal","todo"]` (at most four) | Shared, with `phone_tabs_edited` |

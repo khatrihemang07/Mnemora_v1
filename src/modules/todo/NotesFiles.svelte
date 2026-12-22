@@ -20,10 +20,12 @@
     taskId: string;
     /** Show the paperclip (the read-only card on the phone shows the strip alone). */
     attach?: boolean;
+    /** Where the paperclip sits; by default at the end of the strip's row. */
+    attachClass?: string;
     children?: Snippet;
     class?: string;
   }
-  let { taskId, attach = true, children, class: cls = '' }: Props = $props();
+  let { taskId, attach = true, attachClass = 'ml-auto', children, class: cls = '' }: Props = $props();
 
   const pending = new PendingState();
   let committing = false;
@@ -62,6 +64,6 @@
   <PendingFiles {pending} class="mt-2" />
   <div class="flex items-start gap-1">
     <AttachmentStrip ownerKind="task_notes" ownerId={taskId} class="mt-2 min-w-0 flex-1" />
-    {#if attach}<AttachButton {pending} size="sm" class="ml-auto" />{/if}
+    {#if attach}<AttachButton {pending} size="sm" class={attachClass} />{/if}
   </div>
 </div>

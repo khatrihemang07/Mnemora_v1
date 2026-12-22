@@ -5,6 +5,8 @@
   focus to the anchor element (or `returnFocus`); picking an item leaves focus to whatever the action opens
   (unless `restoreOnPick`, for a choice that opens nothing).
   It is marked `data-editor-popup`, so picking from it never counts as a click outside an open editor.
+  On Mac and web the surface is `bg-menu` (a step lighter than a dialog) and a shortcut is plain grey
+  text; `align="end"` right-aligns the menu to its button, and `class` sets its width.
   An optional `heading` names a choice menu ("Sort Lists by"); `checked` ticks the current choice.
   With `pickByKey`, pressing an item's `shortcut` key while the menu is open picks it.
 -->
@@ -37,7 +39,6 @@
   import { DropdownMenu } from 'bits-ui';
   import Check from '~icons/lucide/check';
   import { closeOnBack } from '../router/back-button.svelte';
-  import Kbd from './Kbd.svelte';
   import { untrack } from 'svelte';
   import { viewport } from '../viewport.svelte';
   import { openSheets } from './sheet-open.svelte';
@@ -53,6 +54,9 @@
     /** A small title above the items, for a menu that picks one of several. */
     heading?: string;
     side?: 'top' | 'bottom' | 'right' | 'left';
+    align?: 'start' | 'end';
+    /** Extra classes for the menu's card (its width). */
+    class?: string;
     /** Least distance kept from the window edge. */
     edge?: number;
     /** Positions the menu against this element (to its `side`) while `anchor` still says where focus returns. */
@@ -61,6 +65,8 @@
     returnFocus?: HTMLElement | null;
     /** The items' shortcuts work inside the menu; otherwise they are only hints. */
     pickByKey?: boolean;
+    /** Keeps the shortcuts working without drawing them. */
+    hideShortcuts?: boolean;
     /** A choice menu (a sort, a grouping): picking leaves nothing else to take focus, so it goes back to the anchor. */
     restoreOnPick?: boolean;
   }
@@ -71,10 +77,13 @@
     label,
     heading,
     side = 'bottom',
+    align = 'start',
+    class: cls = '',
     edge = 8,
     beside = null,
     returnFocus = null,
     pickByKey = false,
+    hideShortcuts = false,
     restoreOnPick = false,
   }: Props = $props();
 
@@ -135,7 +144,7 @@
     <DropdownMenu.Content
       customAnchor={measurable}
       {side}
-      align="start"
+      {align}
       sideOffset={4}
       collisionPadding={edge}
       aria-label={label}
@@ -144,7 +153,7 @@
       {onCloseAutoFocus}
       {onkeydown}
       onInteractOutside={(e) => !settled && e.preventDefault()}
-      class="z-50 min-w-48 max-w-[calc(100vw-1rem)] rounded-md bg-pop p-1.25 text-sm leading-normal shadow-pop outline-none"
+      class="z-50 min-w-48 max-w-[calc(100vw-1rem)] rounded-md bg-pop p-1.25 text-sm leading-normal shadow-pop outline-none desktop:bg-menu {cls}"
     >
       {#if heading}
         <div class="truncate px-2.5 pt-1 pb-1.5 text-xs font-medium text-faint">{heading}</div>
@@ -168,7 +177,7 @@
           {#if item.icon}<item.icon class="size-4 shrink-0 {item.danger ? '' : (item.iconClass ?? 'text-muted')}" />{/if}
           <span class="min-w-0 flex-1 truncate">{item.label}</span>
           {#if item.checked}<Check class="size-4 text-accent" />{/if}
-          {#if item.shortcut}<span class="phone:hidden"><Kbd keys={item.shortcut} /></span>{/if}
+          {#if item.shortcut && !hideShortcuts}<span class="text-xs text-faint phone:hidden">{item.shortcut}</span>{/if}
         </DropdownMenu.Item>
       {/each}
     </DropdownMenu.Content>

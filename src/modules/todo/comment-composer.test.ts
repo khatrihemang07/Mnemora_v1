@@ -1,49 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import {
-  canSendComment,
-  columnOverflows,
-  composerKey,
-  DOCK_EXTRA,
-  leaveDecision,
-  pinsComposer,
-  RELEASE_MARGIN,
-} from './comment-composer';
+import { canSendComment, commentSave, composerKey, leaveDecision } from './comment-composer';
 
 const key = (k: string, o: { shift?: boolean; composing?: boolean } = {}) =>
   composerKey({ key: k, shift: o.shift ?? false, composing: o.composing ?? false });
-
-describe('pinsComposer', () => {
-  it('pins only with comments and a column that scrolls', () => {
-    expect(pinsComposer(0, true)).toBe(false);
-    expect(pinsComposer(1, false)).toBe(false);
-    expect(pinsComposer(1, true)).toBe(true);
-    expect(pinsComposer(12, true)).toBe(true);
-    expect(pinsComposer(12, false)).toBe(false);
-  });
-});
-
-describe('columnOverflows', () => {
-  it('inline: overflows when the content is taller than the column', () => {
-    expect(columnOverflows(500, 500, false)).toBe(false);
-    expect(columnOverflows(501, 500, false)).toBe(true);
-  });
-  it('docked: goes back inline when the content is short, however short the scroller reads', () => {
-    // 4 comments deleted down to 1: the content is far below the column.
-    expect(columnOverflows(200, 400, true, 80)).toBe(false);
-    expect(columnOverflows(0, 400, true, 80)).toBe(false);
-  });
-  it('docked: stays docked while the content fills the column', () => {
-    expect(columnOverflows(420, 400, true, 80)).toBe(true);
-    expect(columnOverflows(900, 400, true, 80)).toBe(true);
-  });
-  it('docked: lets go only with the release margin to spare (no flip-flop)', () => {
-    const limit = 400 + DOCK_EXTRA - RELEASE_MARGIN;
-    expect(columnOverflows(limit, 400, true, 80)).toBe(false);
-    expect(columnOverflows(limit + 1, 400, true, 80)).toBe(true);
-    // Inline it would pin at content > client + DOCK_EXTRA: the docked limit is below that.
-    expect(limit).toBeLessThan(400 + DOCK_EXTRA);
-  });
-});
 
 describe('canSendComment', () => {
   it('needs text or files', () => {
@@ -73,5 +32,24 @@ describe('leaveDecision', () => {
     expect(leaveDecision('   ', false)).toBe('collapse');
     expect(leaveDecision('half a thought', false)).toBe('ask');
     expect(leaveDecision('', true)).toBe('ask');
+  });
+});
+
+describe('commentSave: an edit against the text it opened on', () => {
+  it('writes nothing when the text was not touched and a newer one arrived', () => {
+    expect(commentSave('Old', 'Old', 'Theirs', false)).toBeNull();
+  });
+
+  it('writes the user’s text when both sides changed', () => {
+    expect(commentSave('Mine ', 'Old', 'Theirs', false)).toBe('Mine');
+  });
+
+  it('sends the newest text with a change of files only', () => {
+    expect(commentSave('Old', 'Old', 'Theirs', true)).toBe('Theirs');
+  });
+
+  it('writes nothing when the text ends as it is stored', () => {
+    expect(commentSave('Same', 'Old', 'Same', false)).toBeNull();
+    expect(commentSave('Old ', 'Old', 'Old', false)).toBeNull();
   });
 });

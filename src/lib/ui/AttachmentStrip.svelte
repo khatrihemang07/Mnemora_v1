@@ -6,7 +6,8 @@
   is given). A file that has not arrived from the other device yet shows its thumbnail with a cloud
   badge, or a greyed chip, and a tap says when it arrives. It loads its own files (`ownerKind`,
   `ownerId`; every strip on a screen shares one request), or shows `items` the host already has.
-  `onremove` is the editing look: every file gets a ✕ and the host decides what removal means
+  `inline` draws images as pictures among the words, at their own shape (at most 290px tall), their
+  box held before they load. `onremove` is the editing look: every file gets a ✕ and the host decides what removal means
   (nothing is removed until Save); `hidden` lists ids the host has taken out. `limit` shows that
   many thumbnails with "+N" for the rest (the Comments fold).
 -->
@@ -26,7 +27,7 @@
     shareOne,
   } from '../attachments/actions';
   import { createDragGesture } from '../attachments/drag-out';
-  import { isImage } from '../attachments/format';
+  import { inlineImageBox, isImage } from '../attachments/format';
   import { type OwnerKind, useOwnerAttachments } from '../attachments/load';
   import { attachmentUrl } from '../attachments/url';
   import type { Attachment } from '../ipc/bindings';
@@ -46,9 +47,10 @@
     hidden?: ReadonlySet<string>;
     onremove?: (file: Attachment) => void;
     limit?: number;
+    inline?: boolean;
     class?: string;
   }
-  let { ownerKind, ownerId, items, hidden, onremove, limit, class: cls = '' }: Props = $props();
+  let { ownerKind, ownerId, items, hidden, onremove, limit, inline = false, class: cls = '' }: Props = $props();
 
   const loaded = useOwnerAttachments(() => ({ kind: ownerKind, id: items ? null : ownerId }));
   const all = $derived((items ?? loaded.data ?? []).filter((f) => !hidden?.has(f.id)));
@@ -154,6 +156,7 @@
             name={file.name}
             arrived={file.file_present}
             onremove={onremove ? () => onremove(file) : undefined}
+            natural={inline ? inlineImageBox(file.width, file.height) : undefined}
             {...gestures(file)}
           />
         {/each}

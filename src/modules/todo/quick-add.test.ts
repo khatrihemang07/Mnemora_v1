@@ -24,3 +24,18 @@ describe('Quick add marking', () => {
     quickAdd.close();
   });
 });
+
+describe('Q inside Todo on Mac and web', () => {
+  it('floats the card for the view’s place instead of opening the row at the list’s end', () => {
+    quickAdd.viewPlace = () => ({ date: null, listId: 'groceries' });
+    quickAdd.request(true);
+    expect(quickAdd).toMatchObject({
+      floating: true,
+      listId: 'groceries',
+      date: null,
+      tagged: false,
+    });
+    quickAdd.close();
+    quickAdd.viewPlace = null;
+  });
+});

@@ -4,6 +4,7 @@
  */
 
 import { addDays } from '../ui/calendar';
+import { viewport } from '../viewport.svelte';
 import type {
   DoneInLists,
   DueBucket,
@@ -18,9 +19,16 @@ import type {
 } from './bindings';
 import { foldName } from './mock-todo';
 
+/**
+ * Mirrors `today_choices` in arrange.rs: Today is grouped by date on a computer and by Priority on
+ * a phone. The mock takes the layout it was loaded in as its build.
+ */
+export const todayChoices = (phone: boolean) =>
+  phone ? (['priority', 'none', 'list'] as const) : (['none', 'priority', 'list'] as const);
+
 /** Mirrors the Preference keys in arrange.rs: the first value of each is its default. */
 export const PREF_VALUES = {
-  group_today: ['priority', 'none', 'list'],
+  group_today: todayChoices(viewport.isPhone),
   group_upcoming: ['day', 'priority', 'list'],
   group_inbox: ['none', 'priority', 'due'],
   group_all: ['list', 'priority', 'due', 'none'],

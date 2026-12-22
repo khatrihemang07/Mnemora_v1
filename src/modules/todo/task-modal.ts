@@ -1,6 +1,7 @@
 // The desktop Task modal's pure parts, and the ⋯ menu's item list that the phone's TaskMenuSheet shares.
 import type { Task } from '../../lib/ipc/bindings';
 import type { TimeFormat } from '../../lib/time/format';
+import type { RepeatRule } from '../../lib/ui/when-repeat';
 import { formatHm } from '../../lib/ui/when-time';
 import { taskRepeat, type WhenTone, whenLook } from './dates';
 
@@ -148,6 +149,34 @@ export const titleScrolledOut = (
   entry: { isIntersecting: boolean; bottom: number },
   rootTop: number,
 ): boolean => !entry.isIntersecting && entry.bottom <= rootTop + 1;
+
+/** The type of the modal's title, read or edited. */
+export const MODAL_TITLE_LOOK =
+  'min-w-0 flex-1 pt-0.5 font-content text-xl leading-[1.35] font-(weight:--display-weight)';
+
+/** The When being typed in the title, before it is saved. */
+export interface WhenPreview {
+  date: string | null;
+  time: string | null;
+  repeat: RepeatRule | null;
+}
+
+/** The Task as the side panel shows it while a title is typed: its When is the one being read. */
+export const previewTask = (task: Task, when: WhenPreview | null): Task =>
+  when === null
+    ? task
+    : {
+        ...task,
+        due_date: when.date,
+        due_time: when.time,
+        repeat_freq: when.repeat?.freq ?? null,
+        repeat_every: when.repeat?.every ?? null,
+        repeat_days: when.repeat?.days ?? null,
+        repeat_mode: when.repeat?.mode ?? null,
+      };
+
+/** The side panel's fields. */
+export type PanelField = 'list' | 'date' | 'priority';
 
 export interface PanelRows {
   list: { name: string; locked: boolean };

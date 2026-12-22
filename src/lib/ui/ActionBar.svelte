@@ -22,7 +22,7 @@
     onpointerdown={keepFocus}
     onmousedown={keepFocus}
     onclick={onaction}
-    class="min-h-10 flex-none cursor-pointer rounded-sm px-2 font-semibold text-[color-mix(in_oklab,var(--hue-todo)_65%,var(--ink))]
+    class="min-h-11 flex-none cursor-pointer rounded-sm px-2 font-semibold text-[color-mix(in_oklab,var(--hue-todo)_65%,var(--ink))]
       transition-transform duration-(--dur) ease-out active:scale-[0.96]"
   >
     {action}

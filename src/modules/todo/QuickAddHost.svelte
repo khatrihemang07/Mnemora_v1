@@ -1,8 +1,9 @@
 <!--
   QuickAddHost: the floating Quick add, mounted by the shell for as long as Todo is on. Q opens it
-  anywhere outside Todo's own pages (and inside Todo where the page has no "+ New task" row): the
-  same capture box as the inline one, in a centred panel (on a phone, the docked QuickAddCard above the keyboard), adding to the
-  Inbox unless the text says otherwise; Home's Add opens it due today. On desktop the Task is added and the box closes, and the
+  anywhere (on a phone, inside Todo, the page's "+ New task" row opens instead): the
+  same capture box as the inline one, in a card floating at the top of the column (`QuickAddFloat`; on a phone, the docked
+  QuickAddCard above the keyboard), adding to the Inbox, or to the Todo view's place, unless the text says otherwise;
+  Home's Add opens it due today. On Mac and web the Task is added and the card closes, and the
   toast names the Task and where it went (its day when it has one). On a phone the card stays open for the next one. When the page
   behind shows the new Task it scrolls to it and that is all; otherwise the card lifts and a bar
   under it says where the Task went, with Show (the Task sheet). On a phone the + button opens it for the view
@@ -18,16 +19,17 @@
   import { notify } from '../../lib/ui/toast';
   import CaptureBox from './CaptureBox.svelte';
   import QuickAddCard from './QuickAddCard.svelte';
+  import QuickAddFloat from './QuickAddFloat.svelte';
   import { followCoreSettings } from './prefs.svelte';
   import { quickAdd } from './quick-add.svelte';
   import { todoClock } from './clock.svelte';
   import { announceTaskAdded } from './task-actions';
   import { landedIn } from './dates';
   import { todoNav } from './nav.svelte';
+  import { showList, showTask } from './show';
   import { taskFocus } from './task-focus.svelte';
   import { visibleOn } from './views';
   import { addedToMessage, quickAddedMessage, quotedTitle } from './tasks';
-  import { taskSheet } from './task-sheet.svelte';
 
   let { ctx }: { ctx: ModuleContext } = $props();
 
@@ -51,18 +53,17 @@
   let boxRef = $state<ReturnType<typeof CaptureBox> | null>(null);
   let cardRef = $state<ReturnType<typeof QuickAddCard> | null>(null);
 
-  /** Todo's page holds the Task sheet: from elsewhere it is navigated to. */
-  function showTask(id: string) {
-    if (ctx.isActive('/todo')) taskSheet.open(id);
-    else ctx.navigate(`/todo?task=${encodeURIComponent(id)}`);
+  /** Esc from a control of the card that is not the title field: asks about a draft first. */
+  async function closeFloating() {
+    if ((await boxRef?.requestLeave()) !== false) quickAdd.close();
   }
 </script>
 
-{#snippet box(maxHeight: number | null, docked: boolean)}
+{#snippet box(maxHeight: number | null, docked: boolean, floating = false)}
   <CaptureBox
     bind:this={boxRef}
-    class={docked ? 'px-4 pt-[25px] pb-5 text-lead font-content' : 'bg-transparent shadow-none'}
-    {docked}
+    class={docked ? 'px-4 pt-[25px] pb-5 text-lead font-content' : floating ? '' : 'bg-transparent shadow-none'}
+    variant={docked ? 'docked' : floating ? 'floating' : 'box'}
     {maxHeight}
     leaveOnBlur={!docked}
     bind:guard
@@ -72,7 +73,7 @@
     quickAdded={quickAdd.tagged}
     source={quickAdd.source}
     initialText={quickAdd.text}
-    placeholder={quickAdd.parent ? `Sub-task of ${quotedTitle(quickAdd.parent.title)}` : docked ? 'Task name' : quickAdd.date ? 'Quick add, due ' + (quickAdd.date === todoClock.today ? 'today' : 'tomorrow') : 'Quick add to Inbox'}
+    placeholder={quickAdd.parent ? `Sub-task of ${quotedTitle(quickAdd.parent.title)}` : 'Task name'}
     onclose={() => quickAdd.close()}
     onadded={(task, where) => {
       // Adding Sub-tasks: the box stays open for the next one, and the sheet behind lists this one.
@@ -92,12 +93,19 @@
           taskFocus.reveal(task.id);
           return;
         }
-        cardRef?.announce(addedToMessage(place), () => showTask(task.id));
+        cardRef?.announce(addedToMessage(place), () => showTask(ctx, task.id));
         return;
       }
       quickAdd.close();
       if (viewport.isPhone) notify(quickAddedMessage(task.title, place));
-      else announceTaskAdded(task, where, showTask);
+      else {
+        announceTaskAdded(
+          task,
+          where,
+          (id) => showTask(ctx, id),
+          (view) => showList(ctx, view),
+        );
+      }
     }}
   />
 {/snippet}
@@ -123,7 +131,8 @@
     {:else}
       {@render card()}
     {/if}
-  {:else}
+  {:else if quickAdd.parent || quickAdd.overModal}
+    <!-- Over the Task modal the card would be locked out: it gets the modal's own layer. -->
     <Sheet
       open
       centered
@@ -135,5 +144,9 @@
     >
       {@render box(null, false)}
     </Sheet>
+  {:else}
+    <QuickAddFloat onescape={() => void closeFloating()}>
+      {@render box(null, false, true)}
+    </QuickAddFloat>
   {/if}
 {/if}
