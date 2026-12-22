@@ -404,7 +404,7 @@
 
 <svelte:window {onkeydown} {onkeyup} {onfocusin} {onpointerdown} onmouseup={onmouseback} onauxclick={(e) => e.button === 3 && slot.active && todoNav.origin !== null && e.preventDefault()} />
 
-<div class="relative flex h-full flex-col" {@attach isMobileOs ? undefined : tabStroke}>
+<div class="relative flex h-full flex-col desktop:[--page-width:var(--todo-page-width)]" {@attach isMobileOs ? undefined : tabStroke}>
   {#if !viewport.isPhone}
     <div class="shrink-0 px-(--pad) pt-(--page-top)" inert={todoSearch.active}>
       <div class="page-column"><TodoBar /></div>

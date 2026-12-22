@@ -190,6 +190,22 @@
       ? closedTime(task.closed_at, todoPrefs.timeFormat)
       : null,
   );
+  /** The row has a meta line under its title. */
+  const hasMeta = $derived(
+    Boolean(
+      showDate ||
+        showTime ||
+        closed ||
+        repeat ||
+        occurrence ||
+        steps ||
+        parentOfRows ||
+        task.comment_count > 0 ||
+        listRight,
+    ),
+  );
+  /** A Notes preview or a search snippet makes a two-line row as a meta line does. */
+  const secondLine = $derived(Boolean(snippet || preview));
 
   // The menu hands focus back as it closes; what it opens comes after that.
   const afterMenu = (open: () => void) => () => void Promise.resolve().then(open);
@@ -340,7 +356,7 @@
   onpointermove={(e) => touchLike(e) && touch.move(e)}
   onpointerup={(e) => touchLike(e) && touch.up(e)}
   onpointercancel={() => touch.cancel()}
-  class="group grid grid-cols-[26px_1fr_auto] items-start gap-x-2 rounded-md px-2.5 py-2 desktop:relative desktop:grid-cols-[26px_1fr] desktop:rounded-sm desktop:px-0 desktop:py-1.5 transition-[background-color] duration-(--dur) ease-out
+  class="group grid grid-cols-[26px_1fr_auto] items-start gap-x-2 rounded-md px-2.5 py-2 desktop:relative desktop:grid-cols-[26px_1fr] desktop:rounded-sm desktop:px-0 desktop:py-2.25 {hasMeta || secondLine ? 'desktop:min-h-15' : 'desktop:min-h-11'} transition-[background-color] duration-(--dur) ease-out
     phone:grid-cols-[30px_1fr_auto] phone:py-2.5 phone:touch-pan-y phone:select-none phone:[-webkit-touch-callout:none]
     {touch.lifted ? 'bg-hover shadow-card' : ''} {drag.isDragged(task.id) ? 'opacity-40' : ''}"
   style:margin-left={task.depth > 0 ? `calc(var(--indent-step) * ${task.depth})` : undefined}
@@ -350,7 +366,7 @@
     <!-- The grip is only a sign: a press on it reaches the row, whose drag does the work. -->
     <span
       aria-hidden="true"
-      class="absolute top-2 -left-5 desktop:top-1.5 desktop:-left-9 grid h-5 w-4 cursor-grab place-items-center text-faint opacity-0 transition-opacity duration-(--dur) ease-out group-hover:opacity-100 phone:hidden"
+      class="absolute top-2 -left-5 desktop:top-2.75 desktop:-left-9 grid h-5 w-4 cursor-grab place-items-center text-faint opacity-0 transition-opacity duration-(--dur) ease-out group-hover:opacity-100 phone:hidden"
     >
       <GripVertical class="size-4" />
     </span>
@@ -362,7 +378,7 @@
       aria-label="{task.collapsed ? 'Show' : 'Hide'} sub-tasks of {plainTitle(task.title)}, {task.child_done} of {task.child_total} done"
       title={task.collapsed ? 'Show sub-tasks' : 'Hide sub-tasks'}
       onclick={() => void toggleCollapsed(task)}
-      class="absolute top-1.5 -left-5 grid size-5 cursor-pointer place-items-center rounded-sm text-faint transition-colors duration-(--dur) ease-out hover:text-ink"
+      class="absolute top-2.75 -left-5 grid size-5 cursor-pointer place-items-center rounded-sm text-faint transition-colors duration-(--dur) ease-out hover:text-ink"
     >
       {#if task.collapsed}<ChevronRight class="size-4" />{:else}<ChevronDown class="size-4" />{/if}
     </button>
@@ -374,7 +390,8 @@
     {tone}
     strong={ringed}
     onchange={() => (isOpen ? ontick(task) : onuntick?.(task))}
-    class="mt-px {greyed ? 'desktop:opacity-60' : ''}"
+    muted={greyed && !viewport.isPhone}
+    class="mt-px desktop:-mt-px {greyed ? 'desktop:opacity-60' : ''}"
   />
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_tabindex -- Enter is handled by the key map; the title may hold links, so it is not a button element -->
   <div
@@ -407,8 +424,8 @@
     {:else if preview}
       <div class="mt-px truncate text-[0.78rem] leading-[1.4] text-faint">{preview}</div>
     {/if}
-    {#if showDate || showTime || closed || repeat || occurrence || steps || parentOfRows || task.comment_count > 0 || listRight}
-      <div class="mt-px flex flex-wrap items-center gap-x-2.5 text-xs text-faint">
+    {#if hasMeta}
+      <div class="mt-px desktop:mt-[3px] flex flex-wrap items-center gap-x-2.5 text-xs text-faint">
         {#each order as part (part)}
           {#if part === 'date' && showDate && task.due_date}
             {@const look = whenLook(task.due_date, todoClock.today)}
@@ -423,7 +440,14 @@
             </span>
           {/if}
           {#if part === 'repeat' && repeat}
-            <span class="inline-flex items-center gap-1"><Repeat class="size-3" />{repeatLabel(repeat)}</span>
+            {#if viewport.isPhone}
+              <span class="inline-flex items-center gap-1"><Repeat class="size-3" />{repeatLabel(repeat)}</span>
+            {:else}
+              <!-- Desktop: the icon alone, tucked after the date; the rule is its tooltip. -->
+              <span class="inline-flex items-center {showDate ? '-ml-1.5' : ''}" title={repeatLabel(repeat)}>
+                <Repeat class="size-3" /><span class="sr-only">{repeatLabel(repeat)}</span>
+              </span>
+            {/if}
           {/if}
           {#if part === 'closed' && closed}
             <span class="inline-flex items-center gap-1">
@@ -434,7 +458,7 @@
             <span class="inline-flex items-center gap-1"><Repeat class="size-3" />occurrence</span>
           {/if}
           {#if part === 'children' && gutterFold}
-            <span class="inline-flex items-center gap-1 tabular-nums"><CornerDownRight class="size-3" />{task.child_done}/{task.child_total}</span>
+            <span class="inline-flex items-center gap-1 desktop:gap-px tabular-nums"><CornerDownRight class="size-3" />{task.child_done}/{task.child_total}</span>
           {:else if part === 'children' && countAction === 'fold'}
             <button
               type="button"
@@ -445,7 +469,7 @@
                 e.stopPropagation();
                 void toggleCollapsed(task);
               }}
-              class="relative -my-0.5 inline-flex cursor-pointer items-center gap-0.5 rounded-sm py-0.5 pr-1 tabular-nums transition-colors duration-(--dur) ease-out hover:text-ink before:absolute before:-inset-x-1 before:top-0 before:-bottom-2.5 before:content-['']"
+              class="relative -my-0.5 inline-flex cursor-pointer items-center gap-0.5 desktop:gap-px rounded-sm py-0.5 pr-1 tabular-nums transition-colors duration-(--dur) ease-out hover:text-ink before:absolute before:-inset-x-1 before:top-0 before:-bottom-2.5 before:content-['']"
             >
               {#if task.collapsed}<ChevronRight class="size-3.5" />{:else}<ChevronDown class="size-3.5" />{/if}
               <CornerDownRight class="size-3" />{task.child_done}/{task.child_total}
@@ -463,19 +487,19 @@
                 if (countAction === 'inline') expanded = !expanded;
                 else openSheet();
               }}
-              class="relative -my-0.5 inline-flex cursor-pointer items-center gap-0.5 rounded-sm py-0.5 pr-1 tabular-nums transition-colors duration-(--dur) ease-out hover:text-ink before:absolute before:-inset-x-1 before:top-0 before:-bottom-2.5 before:content-['']"
+              class="relative -my-0.5 inline-flex cursor-pointer items-center gap-0.5 desktop:gap-px rounded-sm py-0.5 pr-1 tabular-nums transition-colors duration-(--dur) ease-out hover:text-ink before:absolute before:-inset-x-1 before:top-0 before:-bottom-2.5 before:content-['']"
             >
               <CornerDownRight class="size-3" />{task.child_done}/{task.child_total}
               {#if countAction === 'open'}<ChevronRight class="size-3.5" />{:else if expanded}<ChevronUp class="size-3.5" />{:else}<ChevronDown class="size-3.5" />{/if}
             </button>
           {/if}
           {#if part === 'steps' && steps}
-            <span class="inline-flex items-center gap-1 tabular-nums" title="Checklist">
+            <span class="inline-flex items-center gap-1 desktop:gap-px tabular-nums" title="Checklist">
               <ListChecks class="size-3" />{steps.done}/{steps.total}
             </span>
           {/if}
           {#if part === 'comments' && task.comment_count > 0}
-            <span class="inline-flex items-center gap-1 tabular-nums" title="Comments">
+            <span class="inline-flex items-center gap-1 desktop:gap-px tabular-nums" title="Comments">
               <MessageSquare class="size-3" />{task.comment_count}
             </span>
           {/if}

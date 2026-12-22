@@ -22,15 +22,16 @@ const PHONE_ORDER: readonly MetaPart[] = [
   'comments',
 ];
 
-// Desktop copies the reference: date, ⤷ n/m Sub-tasks, 💬 count, then our own extras.
+// Desktop copies the reference: date (its Repeat right after), ⤷n/m Sub-tasks, 💬 count, then our
+// own extras.
 const DESKTOP_ORDER: readonly MetaPart[] = [
   'date',
+  'repeat',
   'closed',
   'occurrence',
   'children',
   'comments',
   'time',
-  'repeat',
   'steps',
 ];
 

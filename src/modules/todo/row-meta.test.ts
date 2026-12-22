@@ -17,11 +17,16 @@ describe('metaOrder', () => {
 
   it('puts date, sub-tasks and comments first on desktop, then our extras', () => {
     const order = metaOrder(false);
-    expect(order.slice(0, 2)).toEqual(['date', 'closed']);
+    expect(order.slice(0, 3)).toEqual(['date', 'repeat', 'closed']);
     const at = (k: string) => order.indexOf(k as never);
     expect(at('date')).toBeLessThan(at('children'));
     expect(at('children')).toBeLessThan(at('comments'));
-    for (const extra of ['time', 'repeat', 'steps']) expect(at('comments')).toBeLessThan(at(extra));
+    for (const extra of ['time', 'steps']) expect(at('comments')).toBeLessThan(at(extra));
+  });
+
+  it('puts Repeat right after the date on desktop', () => {
+    const order = metaOrder(false);
+    expect(order[order.indexOf('date') + 1]).toBe('repeat');
   });
 
   it('names every part once on both', () => {

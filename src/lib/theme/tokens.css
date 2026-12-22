@@ -105,6 +105,8 @@
   --indent-step: 1.25rem;
   /* The centred column of every page; Settings > Appearance > Page width changes it (data-page-width). */
   --page-width: 42.5rem;
+  /* Todo's column on Mac and web: wider than the other pages, following the same Page width. */
+  --todo-page-width: 50rem;
   --fs: 0.9375rem;
   /* The phone Sheet's pinned grab handle, and the month title row of the Date sheet's calendar. */
   --sheet-grip-h: 1.125rem;
@@ -193,9 +195,16 @@
 /* One column width for every page (Settings > Appearance > Page width), in rem so it follows Text size. */
 :root[data-page-width="narrow"] {
   --page-width: 35.5rem;
+  --todo-page-width: 43rem;
 }
 :root[data-page-width="wide"] {
   --page-width: 53rem;
+  --todo-page-width: 60.5rem;
+}
+
+/* Mac and web step Sub-tasks in far enough that a child's tick sits under its parent's title. */
+:root:not([data-phone]) {
+  --indent-step: 1.75rem;
 }
 
 :root[data-density="compact"] {

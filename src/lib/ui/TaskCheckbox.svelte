@@ -2,7 +2,7 @@
   TaskCheckbox: the Task's checkbox, a rounded square turned 45° (a diamond) with an upright tick.
   It is the Task's alone: Checklist items inside notes keep their plain square. `tone` colours the
   edge and fill (a Priority ring, or the Overdue tint); the Todo hue fills the done state alone.
-  Hovering the diamond itself (not the row around it) only rings the edge in that hue (no tick), so an open Task never looks done. A Task marked
+  Hovering the diamond itself (not the row around it) rings the edge in that hue; on Mac and web it also previews a faint tick. `muted` fills a done diamond grey instead of the hue. A Task marked
   Won't do (`wont`, with `checked`) is a grey diamond holding a ⊗, never the done colour. The button is a larger hit area than the diamond, and the diamond carries the focus
   ring. `label` is the accessible name; `onchange` receives the next state.
 -->
@@ -16,6 +16,8 @@
     label: string;
     onchange?: (checked: boolean) => void;
     tone?: Tone;
+    /** A finished row kept in place (a done Sub-task, a completed Task inline): done is a grey fill. */
+    muted?: boolean;
     /** Closed as Won't do rather than done. */
     wont?: boolean;
     disabled?: boolean;
@@ -31,6 +33,7 @@
     wont = false,
     disabled = false,
     strong = false,
+    muted = false,
     class: cls = '',
   }: Props = $props();
 
@@ -64,7 +67,9 @@
       group-hover/cb:border-hue-todo group-hover/cb:shadow-[0_0_0_4px_color-mix(in_oklch,var(--hue-todo)_14%,transparent)]
       group-focus-visible/cb:shadow-[0_0_0_4px_var(--ring)] group-focus-visible/cb:outline-[1.5px] group-focus-visible/cb:outline-offset-1 group-focus-visible/cb:outline-accent
       group-active/cb:scale-[0.8] data-checked:border-hue-todo data-checked:bg-hue-todo data-checked:text-on-accent
-      data-wont:border-faint data-wont:bg-surface-2 data-wont:text-muted"
+      data-wont:border-faint data-wont:bg-surface-2 data-wont:text-muted
+      {checked ? '' : 'desktop:group-hover/cb:text-muted'}
+      {muted ? 'data-checked:border-faint! data-checked:bg-faint! data-checked:text-bg!' : ''}"
   >
     {#if wont}<X class="size-3 -rotate-45" />{:else}<Check class="size-3 -rotate-45" />{/if}
   </span>
