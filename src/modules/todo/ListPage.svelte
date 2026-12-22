@@ -112,7 +112,7 @@
       />
     {:else}
       <h1
-        class="min-w-0 truncate font-content text-lg desktop:text-3xl desktop:leading-[1.2]"
+        class="min-w-0 truncate font-content text-lg desktop:overflow-visible desktop:text-3xl desktop:leading-[1.2]"
         style="font-weight: var(--display-weight); letter-spacing: var(--display-track)"
       >
         <button
@@ -120,7 +120,7 @@
           type="button"
           aria-label="Rename list: {list.name}"
           onclick={() => (renaming = true)}
-          class="cursor-text rounded-sm px-1 -mx-1 text-left transition-colors duration-(--dur) ease-out hover:bg-hover"
+          class="cursor-text rounded-sm px-1 -mx-1 text-left transition-colors duration-(--dur) ease-out hover:bg-hover desktop:block desktop:w-fit desktop:max-w-full desktop:truncate"
         >
           {list.name}
         </button>

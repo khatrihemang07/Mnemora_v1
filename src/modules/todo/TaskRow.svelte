@@ -395,11 +395,11 @@
     strong={ringed}
     onchange={() => (isOpen ? ontick(task) : onuntick?.(task))}
     muted={greyed && !viewport.isPhone}
-    class="mt-px desktop:-mt-px {greyed ? 'desktop:opacity-60' : ''}"
+    class="mt-px desktop:-mt-px {greyed ? 'desktop:opacity-(--greyed-opacity)' : ''}"
   />
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_tabindex -- Enter is handled by the key map; the title may hold links, so it is not a button element -->
   <div
-    class="min-w-0 cursor-pointer pt-px {greyed ? 'desktop:opacity-60' : ''}"
+    class="min-w-0 cursor-pointer pt-px {greyed ? 'desktop:opacity-(--greyed-opacity)' : ''}"
     data-bare
     data-row-home
     role="button"

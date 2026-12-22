@@ -130,6 +130,9 @@
   --inverse-accent: oklch(78% 0.12 280);
   --inverse-danger: oklch(76% 0.14 27);
   --inverse-hover: oklch(100% 0 0 / 0.1);
+  /* How far a done row's words step back, on top of `--muted`. Light gets none: `--faint` is its
+     weakest readable text, and fading muted words goes below it. */
+  --greyed-opacity: 1;
 }
 
 :root[data-theme="dark"],
@@ -175,6 +178,7 @@
   --elev-pop: 0 0 0 1px var(--line);
   --scroll-thumb: oklch(100% 0 0 / 0.25);
   --scrim: oklch(0% 0 0 / 0.55);
+  --greyed-opacity: 0.6;
 }
 
 /* True black base so OLED pixels switch off; surfaces barely lifted. */
