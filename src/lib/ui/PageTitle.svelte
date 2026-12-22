@@ -52,7 +52,7 @@
 {#if !viewport.isPhone}
   <div data-page-title class="mb-1 pt-1">
     <div class="flex items-center gap-3">
-      <div bind:this={heading} class="flex min-w-0 flex-1 items-center gap-3 {fade}">
+      <div bind:this={heading} class="flex min-w-0 flex-1 items-center gap-3 {fade}" inert={out}>
         {#if custom}
           {@render custom()}
         {:else}

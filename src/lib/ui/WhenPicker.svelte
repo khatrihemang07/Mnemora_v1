@@ -392,6 +392,9 @@
       {/if}
     </div>
 
+    <!-- Heard, not seen: a Time or Repeat pick keeps the popover open, so say what is set now. -->
+    <span class="sr-only" aria-live="polite">{summarise(value)}{repeat ? `, ${repeatLabel(repeat)}` : ''}</span>
+
     {#if showTime || showRepeat}
       <div class="flex flex-none flex-col gap-1.5 border-t border-hairline p-2">
         {#if showTime}
