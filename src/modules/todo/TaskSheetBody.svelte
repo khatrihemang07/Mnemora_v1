@@ -909,6 +909,11 @@
     onlist={() => (listOpen = true)}
     ondate={() => (whenOpen = true)}
     onpriority={() => (priorityOpen = true)}
+    activeField={listOpen ? 'list' : whenOpen ? 'date' : priorityOpen ? 'priority' : null}
+    ondateclear={() => {
+      whenOpen = false;
+      void setTaskWhen(current, null, null, null);
+    }}
   />
 {/if}
 

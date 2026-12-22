@@ -65,6 +65,8 @@
     returnFocus?: HTMLElement | null;
     /** The items' shortcuts work inside the menu; otherwise they are only hints. */
     pickByKey?: boolean;
+    /** Keeps the shortcuts working without drawing them. */
+    hideShortcuts?: boolean;
     /** A choice menu (a sort, a grouping): picking leaves nothing else to take focus, so it goes back to the anchor. */
     restoreOnPick?: boolean;
   }
@@ -81,6 +83,7 @@
     beside = null,
     returnFocus = null,
     pickByKey = false,
+    hideShortcuts = false,
     restoreOnPick = false,
   }: Props = $props();
 
@@ -174,7 +177,7 @@
           {#if item.icon}<item.icon class="size-4 shrink-0 {item.danger ? '' : (item.iconClass ?? 'text-muted')}" />{/if}
           <span class="min-w-0 flex-1 truncate">{item.label}</span>
           {#if item.checked}<Check class="size-4 text-accent" />{/if}
-          {#if item.shortcut}<span class="text-xs text-faint phone:hidden">{item.shortcut}</span>{/if}
+          {#if item.shortcut && !hideShortcuts}<span class="text-xs text-faint phone:hidden">{item.shortcut}</span>{/if}
         </DropdownMenu.Item>
       {/each}
     </DropdownMenu.Content>

@@ -149,6 +149,9 @@ export const titleScrolledOut = (
   rootTop: number,
 ): boolean => !entry.isIntersecting && entry.bottom <= rootTop + 1;
 
+/** The side panel's fields. */
+export type PanelField = 'list' | 'date' | 'priority';
+
 export interface PanelRows {
   list: { name: string; locked: boolean };
   date: { text: string; tone: WhenTone; empty: boolean; repeating: boolean };

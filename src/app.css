@@ -36,6 +36,7 @@
   --color-faint: var(--faint);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
+  --color-hairline: var(--hairline);
   --color-hover: var(--hover);
   --color-active: var(--active);
   --color-accent: var(--accent);

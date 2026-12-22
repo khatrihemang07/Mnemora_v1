@@ -36,7 +36,7 @@
   import { setTaskWhen, skipRepeating, wontDoTask } from './task-actions';
   import type { TaskEditing } from './task-editing';
   import { inSheetScope } from './task-keys.svelte';
-  import { deleteShortcutApplies, panelRows } from './task-modal';
+  import { deleteShortcutApplies, type PanelField, panelRows } from './task-modal';
   import TaskModal from './TaskModal.svelte';
   import TaskModalMenu from './TaskModalMenu.svelte';
   import TaskModalPanel from './TaskModalPanel.svelte';
@@ -85,6 +85,9 @@
     onopenlist: () => void;
     /** A checklist box ticked in the rendered notes. */
     ontick: (line: number) => void;
+    /** The side panel field whose picker is open. */
+    activeField: PanelField | null;
+    ondateclear: () => void;
     /** The panel's rows and the ⋯ menu's Move to… ask the parent to open its pickers. */
     onlist: () => void;
     ondate: () => void;
@@ -126,6 +129,8 @@
     onlist,
     ondate,
     onpriority,
+    activeField,
+    ondateclear,
   }: Props = $props();
 
   const id = $derived(stored.id);
@@ -362,6 +367,8 @@
       {rows}
       list={list ? { emoji: list.emoji } : null}
       editable={isOpen}
+      active={activeField}
+      {ondateclear}
       bind:listRef={listChip}
       bind:dateRef={whenChip}
       bind:priorityRef={priorityChip}

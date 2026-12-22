@@ -1,6 +1,7 @@
 <!--
-  PriorityMenu: the four Priorities next to `anchor`: P1 red, P2 amber, P3 violet flags and "No
-  priority". A menu on desktop (the key 1 to 4 shows beside each and picks it), a bottom Sheet on a phone with the four as equal square tiles (a filled flag and "P1"; the current one has a
+  PriorityMenu: the four Priorities next to `anchor`: P1 red, P2 amber and P3 violet flags, P4 (no
+  priority) outlined. A menu on desktop, a floating card listing "Priority 1" to "Priority 4" with
+  their flags and a tick on the current one (the keys 1 to 4 pick without being shown), a bottom Sheet on a phone with the four as equal square tiles (a filled flag and "P1"; the current one has a
   stronger border and a lighter fill), where a tap applies and closes. With `phoneMenu` (the capture box) a
   phone instead gets a PhoneMenu above the chip, keeping the keyboard: "Priority 1" to "Priority 4" with
   their flags, no tick. `current` is ticked; `onpick` gets 1 to 4.
@@ -41,9 +42,10 @@
 
   const items = $derived<MenuItem[]>(
     [1, 2, 3, 4].map((p) => ({
-      label: PRIORITY_NAMES[p] ?? `Priority ${p}`,
+      label: `Priority ${p}`,
       icon: Flag,
-      iconClass: TONES[p - 1],
+      // Lucide sets fill="none" on the path itself, so the fill must target the path.
+      iconClass: `${TONES[p - 1]} ${p === 4 ? '' : '[&_path]:[fill:currentColor]'}`,
       shortcut: String(p),
       checked: current === p,
       onselect: () => onpick(p),
@@ -92,5 +94,5 @@
     </div>
   </Sheet>
 {:else}
-  <Menu bind:open {anchor} {items} label="Priority" {returnFocus} pickByKey />
+  <Menu bind:open {anchor} {items} label="Priority" {returnFocus} pickByKey hideShortcuts />
 {/if}
