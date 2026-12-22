@@ -1,14 +1,17 @@
 <!--
   InboxPage: open Tasks that belong to no List, each with its diamond; "+ New task" at the end adds
-  inline. "Group:" (None, Priority, Due date) and "Sort:" (Manual, Due date, Priority, Title,
+  inline. On Mac and web completed Tasks stay after it, greyed (`ListDoneSection`, `inboxDone`).
+  "Group:" (None, Priority, Due date) and "Sort:" (Manual, Due date, Priority, Title,
   Recently added) are remembered; grouping happens first and the sort orders each group, and
   dragging is off while sorted. Under them a separate "No date, in a List" group shows undated Tasks
   that already sit in a List: they are not part of the Inbox's count. Ticking removes the Task at
   once and offers Undo.
 -->
 <script lang="ts">
-  import { createQuery } from '@tanstack/svelte-query';
+  import { createInfiniteQuery, createQuery } from '@tanstack/svelte-query';
   import { countLabel } from '../../lib/count-label';
+  import { settingsQuery } from '../../lib/settings/queries';
+  import { viewport } from '../../lib/viewport.svelte';
   import EmptyLine from '../../lib/ui/EmptyLine.svelte';
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
   import PageHeader from '../../lib/ui/PageHeader.svelte';
@@ -16,9 +19,12 @@
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import { canDrag, GROUP_OPTIONS, GROUP_PREF_KEYS, INBOX_SORT_PREF } from './arrange';
   import { todoClock } from './clock.svelte';
+  import { inboxDone } from './completed';
+  import ListDoneSection from './ListDoneSection.svelte';
   import { todoNav } from './nav.svelte';
   import TodoActions from './TodoActions.svelte';
-  import { inboxQuery, savePreference } from './queries';
+  import { doneQuery, inboxQuery, savePreference } from './queries';
+  import { readTodo } from './settings';
   import { useSidebar } from './sidebar.svelte';
   import TaskGroups from './TaskGroups.svelte';
   import ViewOptions from './ViewOptions.svelte';
@@ -32,6 +38,21 @@
     view?.groups
       .filter((g) => g.key.kind !== 'no_date_in_list')
       .reduce((n, g) => n + g.tasks.length, 0) ?? 0,
+  );
+  // Mac and web keep completed Tasks under the list, read from the Done view's days.
+  const settings = createQuery(() => settingsQuery);
+  const doneMode = $derived(readTodo(settings.data?.values).doneInLists);
+  const done = createInfiniteQuery(() => ({
+    ...doneQuery(todoClock.today),
+    enabled: !viewport.isPhone && doneMode !== 'hidden',
+  }));
+  const completed = $derived(
+    inboxDone(
+      done.data?.pages.flatMap((p) => p.days) ?? [],
+      todoClock.today,
+      new Set(view?.groups.flatMap((g) => g.tasks.map((t) => t.id))),
+      doneMode,
+    ),
   );
   /** The big title has scrolled out: the top bar's small one fades in. */
   let titleOut = $state(false);
@@ -70,6 +91,13 @@
       <EmptyLine>
         <b class="font-semibold text-muted">Inbox zero.</b> New Tasks without a List land here.
       </EmptyLine>
+    {/if}
+    {#if !viewport.isPhone}
+      <ListDoneSection
+        done={completed}
+        hasMore={done.hasNextPage && doneMode !== 'hidden'}
+        onmore={() => void done.fetchNextPage()}
+      />
     {/if}
   {/if}
 </div>

@@ -95,6 +95,8 @@
     inline?: boolean;
     /** The row is a Sub-task listed under its parent whatever its `depth` (the Task modal): a done one is greyed. */
     nested?: boolean;
+    /** A completed Task kept inline under the Inbox or a List: greyed like a done Sub-task. */
+    completed?: boolean;
     list?: TodoList | null;
     /** Desktop Today and Upcoming: a Task with no List shows "Inbox" where the others show theirs. */
     listed?: boolean;
@@ -115,6 +117,7 @@
     dateView = false,
     inline = false,
     nested = false,
+    completed = false,
     list = null,
     listed = false,
     draggable = false,
@@ -151,8 +154,8 @@
   const isOpen = $derived(task.state === 'open');
   const quickEditOpen = $derived(quickEditing.id === task.id && task.state === 'open');
   const wont = $derived(task.state === 'wont');
-  /** A done Sub-task kept under its parent: greyed on desktop. */
-  const greyed = $derived(task.state === 'done' && (task.depth > 0 || nested));
+  /** A done Sub-task kept under its parent, or a completed Task kept inline: greyed on desktop. */
+  const greyed = $derived(task.state === 'done' && (task.depth > 0 || nested || completed));
   /** What the "⤷ 1/3" count does here: fold the stored way, toggle Sub-tasks inline, or open the Sub-task. */
   const countAction = $derived(
     childrenAction(task, { dateView, phone: viewport.isPhone, inline }),

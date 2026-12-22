@@ -1,27 +1,54 @@
 <!--
-  ListDoneSection: a List's Done Tasks, as the Done-in-Lists Setting says. Tasks done today (or all,
-  with "All shown") sit struck through at the bottom; the rest wait behind a fold: "Done earlier · N"
-  after "Today shown", or "Done · N" with "All folded". A done Task's diamond brings it back.
+  ListDoneSection: the completed Tasks under a List (and, on Mac and web, the Inbox), as the
+  Done-in-Lists Setting says. Tasks done today (or all, with "All shown") sit struck through after
+  the list; the rest wait behind a fold: "Done earlier · N" after "Today shown", or "Done · N" with
+  "All folded". A done Task's diamond brings it back. On Mac and web the rows are greyed and drawn
+  `COMPLETED_PAGE` at a time behind "Show more"; `hasMore` says older ones are still unloaded
+  (`onmore` fetches them), and the fold then shows no count.
 -->
 <script lang="ts">
   import ChevronDown from '~icons/lucide/chevron-down';
   import ChevronRight from '~icons/lucide/chevron-right';
-  import type { ListDone } from '../../lib/ipc/bindings';
+  import type { ListDone, Task } from '../../lib/ipc/bindings';
+  import { viewport } from '../../lib/viewport.svelte';
+  import { COMPLETED_PAGE, pageCompleted } from './completed';
   import { tickTask, untickTask } from './task-actions';
   import TaskRow from './TaskRow.svelte';
 
-  let { done }: { done: ListDone } = $props();
+  interface Props {
+    done: ListDone;
+    hasMore?: boolean;
+    onmore?: () => void;
+  }
+  let { done, hasMore = false, onmore }: Props = $props();
 
   let open = $state(false);
+  let limit = $state(COMPLETED_PAGE);
   const label = $derived(done.mode === 'folded' ? 'Done' : 'Done earlier');
+  /** The phone draws every row, as it always has. */
+  const cap = $derived(viewport.isPhone ? Number.POSITIVE_INFINITY : limit);
+  const shown = $derived(pageCompleted(done.shown, cap));
+  const folded = $derived(pageCompleted(done.folded, cap));
+  const folds = $derived(done.folded.length > 0 || (hasMore && done.mode !== 'shown'));
+  const more = $derived(shown.more || (open && folded.more) || (hasMore && (open || done.mode === 'shown')));
+
+  function showMore() {
+    // Draw what is already here first; ask for older days once that runs out.
+    if (!shown.more && !folded.more && hasMore) onmore?.();
+    limit += COMPLETED_PAGE;
+  }
 </script>
 
-{#if done.shown.length > 0 || done.folded.length > 0}
-  <section aria-label="Done" class="mt-3">
-    {#each done.shown as task (task.id)}
-      <TaskRow {task} ontick={tickTask} onuntick={untickTask} />
+{#snippet row(task: Task)}
+  <TaskRow {task} ontick={tickTask} onuntick={untickTask} completed />
+{/snippet}
+
+{#if done.shown.length > 0 || folds || more}
+  <section aria-label="Done" class="mt-3 desktop:mt-0">
+    {#each shown.rows as task (task.id)}
+      {@render row(task)}
     {/each}
-    {#if done.folded.length > 0}
+    {#if folds}
       <button
         type="button"
         aria-expanded={open}
@@ -30,13 +57,22 @@
           duration-(--dur) ease-out hover:bg-hover hover:text-muted"
       >
         {#if open}<ChevronDown class="size-3.5" />{:else}<ChevronRight class="size-3.5" />{/if}
-        {label} · <span class="tabular-nums">{done.folded.length}</span>
+        {label}{#if !hasMore}&nbsp;· <span class="tabular-nums">{done.folded.length}</span>{/if}
       </button>
       {#if open}
-        {#each done.folded as task (task.id)}
-          <TaskRow {task} ontick={tickTask} onuntick={untickTask} />
+        {#each folded.rows as task (task.id)}
+          {@render row(task)}
         {/each}
       {/if}
+    {/if}
+    {#if more}
+      <button
+        type="button"
+        onclick={showMore}
+        class="w-full cursor-pointer rounded-sm px-2 py-1.5 text-left text-xs text-faint transition-colors duration-(--dur) ease-out hover:bg-hover hover:text-muted"
+      >
+        Show more
+      </button>
     {/if}
   </section>
 {/if}
