@@ -1,8 +1,8 @@
 <!--
   PageTitle: a page's big title in the content, on desktop only (a phone's `PageHeader` draws its own), with the view's `icon` in the accent colour before it.
   `sub` is a muted line under it ("◎ 11 tasks") and `aside` sits at the right of the title row
-  (progress, view options). While the title is in view, `out` is false; once half of it has scrolled out of
-  the page's scroller `out` turns true and the big title fades away. Give it to `PageHeader` as `titleOut` so the top bar's small
+  (progress, view options). While the title is in view, `out` is false; once half of it (of `sub`, where
+  there is one) has scrolled out of the page's scroller `out` turns true and the big title fades away. Give it to `PageHeader` as `titleOut` so the top bar's small
   title fades in at that moment, and the title is never shown twice.
 -->
 <script lang="ts">
@@ -29,19 +29,23 @@
   } = $props();
 
   let heading = $state<HTMLElement | null>(null);
+  let below = $state<HTMLElement | null>(null);
   // The big title fades out as the top bar's fades in, and back; --dur is 0 under Reduce motion.
   const fade = $derived(`transition-opacity duration-(--dur) ease-out ${out ? 'opacity-0' : ''}`);
 
   $effect(() => {
-    if (!heading) return;
+    // The line under the title, where there is one, is the last to go: handing over on the title
+    // would fade both while the line's room is still on screen, leaving an empty band.
+    const last = below ?? heading;
+    if (!last) return;
     const watch = new IntersectionObserver(
       (entries) => {
-        const last = entries[entries.length - 1];
-        if (last) out = bigTitleOut(last.intersectionRatio);
+        const entry = entries[entries.length - 1];
+        if (entry) out = bigTitleOut(entry.intersectionRatio);
       },
       { threshold: [0, TITLE_HANDOVER] },
     );
-    watch.observe(heading);
+    watch.observe(last);
     return () => {
       watch.disconnect();
       out = false;
@@ -68,6 +72,6 @@
       {#if aside}<div class="flex shrink-0 items-center gap-3">{@render aside()}</div>{/if}
     </div>
     <!-- Faded out, it takes no press either: the top bar has what it held. -->
-    {#if sub}<div class="mt-0.5 text-sm text-muted {fade}" inert={out}>{@render sub()}</div>{/if}
+    {#if sub}<div bind:this={below} class="mt-0.5 text-sm text-muted {fade}" inert={out}>{@render sub()}</div>{/if}
   </div>
 {/if}
