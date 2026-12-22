@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TodoList } from '../../lib/ipc/bindings';
-import { deletedListMessage, movedMessage } from './lists';
+import { deletedListMessage, movedMessage, pickerRows } from './lists';
 
 const home = { id: 'l1', name: 'Home' } as TodoList;
 
@@ -28,5 +28,21 @@ describe('movedMessage', () => {
   it('names the List or the Inbox', () => {
     expect(movedMessage(home)).toBe('Moved to “Home”');
     expect(movedMessage(null)).toBe('Moved to the Inbox');
+  });
+});
+
+describe('pickerRows', () => {
+  const work = { id: 'l2', name: 'Café work' } as TodoList;
+  const lists = [home, work];
+
+  it('is the Inbox then every List with nothing typed', () => {
+    expect(pickerRows('  ', lists)).toEqual([null, home, work]);
+  });
+
+  it('keeps the names that hold the words, whatever their case or accents', () => {
+    expect(pickerRows('HOM', lists)).toEqual([home]);
+    expect(pickerRows('cafe w', lists)).toEqual([work]);
+    expect(pickerRows('in', lists)).toEqual([null]);
+    expect(pickerRows('zzz', lists)).toEqual([]);
   });
 });
