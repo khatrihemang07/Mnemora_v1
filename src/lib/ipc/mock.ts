@@ -139,7 +139,10 @@ const DEFS: Record<string, { default: JsonValue; validate: Validator }> = {
   // "Let the AI change Journal and Tasks" (crates/ai/src/lib.rs): off hides the write Tools.
   'ai.allow_changes': { default: true, validate: bool },
   // How the views group and sort, and what Done Tasks do in a List (crates/todo/src/arrange.rs).
-  'todo.group_today': { default: 'priority', validate: oneOf(...PREF_VALUES.group_today) },
+  'todo.group_today': {
+    default: PREF_VALUES.group_today[0],
+    validate: oneOf(...PREF_VALUES.group_today),
+  },
   'todo.group_upcoming': { default: 'day', validate: oneOf(...PREF_VALUES.group_upcoming) },
   'todo.group_inbox': { default: 'none', validate: oneOf(...PREF_VALUES.group_inbox) },
   'todo.group_all': { default: 'list', validate: oneOf(...PREF_VALUES.group_all) },

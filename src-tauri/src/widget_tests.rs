@@ -262,6 +262,12 @@ fn today_shows_overdue_then_today_in_the_apps_order_with_done_hidden() {
     let done = add(&mut conn, "Already done", Some(TODAY), None, None, None);
     mnemora_todo::complete_task(&mut conn, &done.id, &at(TODAY)).unwrap();
 
+    // The widget is the phone's, whose default grouping is Priority; these tests run on a computer.
+    conn.execute(
+        "INSERT INTO settings(module, key, value, updated_at) VALUES ('todo', 'group_today', '\"priority\"', 0)",
+        [],
+    )
+    .unwrap();
     let snap = snapshot(&phone.bridge(), TODAY, "14:05");
 
     assert_eq!(snap["view"], "today");
@@ -281,7 +287,7 @@ fn today_shows_overdue_then_today_in_the_apps_order_with_done_hidden() {
             ("Reply to Aarav".into(), "Yesterday".into()),
         ]
     );
-    // Today, as the app's default Today lists it (by Priority, then timed Tasks by time);
+    // Today, as a phone's default Today lists it (by Priority, then timed Tasks by time);
     // Markdown marks gone.
     assert_eq!(
         rows(&snap["groups"][1]),

@@ -6,7 +6,7 @@
 use mnemora_core::db::Connection;
 use serde_json::{Value, json};
 
-use crate::test_support::{TestApp, tasks_of};
+use crate::test_support::{Cluster, TestApp, tasks_of};
 
 const TODAY: &str = "2026-10-21";
 const DAY_MS: i64 = 86_400_000;
@@ -348,7 +348,8 @@ fn the_settings_refuse_a_grouping_a_view_does_not_offer() {
     assert_eq!(
         defaults,
         [
-            "priority",
+            // By date on a computer (these tests run on one); Priority on a phone, see arrange.rs.
+            "none",
             "day",
             "none",
             "list",
@@ -374,6 +375,64 @@ fn a_saved_value_that_is_no_longer_valid_reads_as_the_default() {
         .invoke("todo_inbox", json!({ "local": local() }))
         .unwrap();
     assert_eq!(view["group_by"], "none");
+}
+
+/// The rows stored for Today's grouping, and the changes a sync would send for it.
+fn stored_today_grouping(app: &TestApp) -> (Vec<String>, i64) {
+    app.with_db(|c| {
+        let rows = c
+            .prepare("SELECT value FROM settings WHERE module = 'todo' AND key = 'group_today'")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        let changes = c
+            .query_row(
+                "SELECT COUNT(*) FROM change_log WHERE entity_id = 'todo.group_today'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        (rows, changes)
+    })
+}
+
+fn today_grouping(app: &TestApp) -> Value {
+    let view: Value = app
+        .invoke("todo_today", json!({ "local": local() }))
+        .unwrap();
+    view["group_by"].clone()
+}
+
+#[test]
+fn choosing_priority_is_stored_even_while_it_is_the_default() {
+    let app = TestApp::new();
+    assert_eq!(today_grouping(&app), "none");
+    // Priority is the phone's default, and was every device's: saving it must still write it.
+    for choice in ["priority", "priority"] {
+        app.set_pref("todo.group_today", json!(choice));
+    }
+    assert_eq!(stored_today_grouping(&app).0, ["\"priority\""]);
+    assert_eq!(today_grouping(&app), "priority");
+    app.restart();
+    assert_eq!(today_grouping(&app), "priority");
+}
+
+#[test]
+fn a_default_grouping_is_never_synced_and_a_choice_is() {
+    let cluster = Cluster::new(2);
+    let (mac, phone) = (&cluster[0], &cluster[1]);
+    today_grouping(mac);
+    today_grouping(phone);
+    cluster.sync_all();
+    for app in [mac, phone] {
+        assert_eq!(stored_today_grouping(app), (Vec::new(), 0));
+    }
+
+    phone.set_pref("todo.group_today", json!("priority"));
+    cluster.sync_all();
+    assert_eq!(today_grouping(mac), "priority");
 }
 
 // ----------------------------------------------------------------------- key migration

@@ -9,6 +9,7 @@ import {
   PREF_VALUES,
   readPrefs,
   sortLists,
+  todayChoices,
 } from './mock-todo-arrange';
 
 const TODAY = '2026-10-21';
@@ -128,7 +129,7 @@ describe('arranging in the mock', () => {
   it('reads Preferences, falling back to the default for anything unknown', () => {
     const defaults = readPrefs(() => undefined);
     expect(defaults).toEqual({
-      group_today: 'priority',
+      group_today: 'none',
       group_upcoming: 'day',
       group_inbox: 'none',
       group_all: 'list',
@@ -199,5 +200,12 @@ describe('Done Tasks in a List, in the mock', () => {
       0,
       0,
     ]);
+  });
+});
+
+describe("Today's default grouping (mirrors today_choices in arrange.rs)", () => {
+  it('is by date on a computer and by Priority on a phone, with the same choices', () => {
+    expect(todayChoices(false)).toEqual(['none', 'priority', 'list']);
+    expect(todayChoices(true)).toEqual(['priority', 'none', 'list']);
   });
 });

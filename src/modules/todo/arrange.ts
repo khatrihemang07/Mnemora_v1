@@ -51,15 +51,6 @@ export const GROUP_OPTIONS: Record<PrefView | 'list', readonly Option<GroupBy>[]
   ],
 };
 
-/** What each view groups by until the user chooses. */
-export const GROUP_DEFAULTS: Record<PrefView | 'list', GroupBy> = {
-  today: 'priority',
-  upcoming: 'day',
-  inbox: 'none',
-  all: 'list',
-  list: 'none',
-};
-
 /** The Preference that holds each view's grouping. */
 export const GROUP_PREF_KEYS: Record<PrefView, string> = {
   today: 'todo.group_today',

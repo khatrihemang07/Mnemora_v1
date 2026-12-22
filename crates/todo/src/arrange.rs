@@ -428,8 +428,21 @@ pub struct ViewPrefs {
     pub done_in_lists: DoneInLists,
 }
 
+/// Today's groupings, the default first: by date (None) on a computer, by Priority on a phone. Only
+/// a choice is stored and synced, so each device keeps its own default until someone picks one.
+const fn today_choices(phone: bool) -> &'static [&'static str] {
+    if phone {
+        &["priority", "none", "list"]
+    } else {
+        &["none", "priority", "list"]
+    }
+}
+
 /// The Preferences' keys, with the values each accepts: the first is the default.
-pub const GROUP_TODAY: (&str, &[&str]) = ("group_today", &["priority", "none", "list"]);
+pub const GROUP_TODAY: (&str, &[&str]) = (
+    "group_today",
+    today_choices(cfg!(any(target_os = "android", target_os = "ios"))),
+);
 /// Upcoming's grouping.
 pub const GROUP_UPCOMING: (&str, &[&str]) = ("group_upcoming", &["day", "priority", "list"]);
 /// The Inbox's grouping.
@@ -536,6 +549,12 @@ mod tests {
     }
 
     const TODAY: &str = "2026-10-21";
+
+    #[test]
+    fn today_groups_by_date_on_a_computer_and_by_priority_on_a_phone() {
+        assert_eq!(today_choices(false), ["none", "priority", "list"]);
+        assert_eq!(today_choices(true), ["priority", "none", "list"]);
+    }
 
     #[test]
     fn due_dates_fall_into_buckets() {
