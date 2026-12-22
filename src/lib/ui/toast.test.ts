@@ -2,18 +2,30 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 interface Opts {
   id?: string;
+  componentProps?: { parts: unknown[] };
   duration?: number;
   action?: { label: string; onClick: () => void };
   onDismiss?: () => void;
   onAutoClose?: () => void;
 }
-const { shown } = vi.hoisted(() => ({ shown: [] as { message: string; opts: Opts }[] }));
+const { shown, dismissed } = vi.hoisted(() => ({
+  shown: [] as { message: string; opts: Opts }[],
+  dismissed: [] as string[],
+}));
 vi.mock('svelte-sonner', () => {
   const show = (message: string, opts: Opts) => void shown.push({ message, opts });
-  return { toast: Object.assign(show, { error: show }) };
+  const dismiss = (id: string) => void dismissed.push(id);
+  return { toast: Object.assign(show, { error: show, dismiss }) };
 });
 
-import { notify, notifyAction, notifyError, notifyUndo, toastSwipeDirections } from './toast';
+import {
+  notify,
+  notifyAction,
+  notifyError,
+  notifyUndo,
+  plainText,
+  toastSwipeDirections,
+} from './toast';
 
 const last = () => shown[shown.length - 1] as (typeof shown)[number];
 const tasks = (n: number) => `${n} Tasks completed`;
@@ -21,19 +33,62 @@ const opts = (extra = {}) => ({ group: 'complete', many: tasks, ...extra });
 
 beforeEach(() => {
   shown.length = 0;
+  dismissed.length = 0;
   // Drain any group left by the previous test.
   notify('reset');
+  last().opts.onAutoClose?.();
   shown.length = 0;
+  dismissed.length = 0;
 });
 
-describe('one slot', () => {
-  it('gives every toast the same id', () => {
+describe('one toast at a time', () => {
+  it('gives every toast its own id and dismisses the one on show, so it slides away', () => {
     notify('a');
     notifyError('b');
     notifyAction('c', 'Show', () => {});
-    notifyUndo('d', () => {});
-    expect(new Set(shown.map((s) => s.opts.id)).size).toBe(1);
-    expect(shown[0]?.opts.id).toBeTruthy();
+    expect(new Set(shown.map((s) => s.opts.id)).size).toBe(3);
+    expect(dismissed).toEqual([shown[0]?.opts.id, shown[1]?.opts.id]);
+  });
+
+  it('dismisses nothing for the first toast', () => {
+    notify('a');
+    expect(dismissed).toEqual([]);
+  });
+
+  it('keeps the id of a merged group, so the toast updates in place', () => {
+    notifyUndo('a', () => {}, opts());
+    notifyUndo('b', () => {}, opts());
+    expect(shown[1]?.opts.id).toBe(shown[0]?.opts.id);
+    expect(dismissed).toEqual([]);
+  });
+
+  it('does not dismiss a toast that has already closed', () => {
+    notify('a');
+    last().opts.onAutoClose?.();
+    notify('b');
+    expect(dismissed).toEqual([]);
+  });
+});
+
+describe('rich message', () => {
+  it('passes parts to the toast body, with the plain text as its label', () => {
+    notifyAction(['Task added to ', { link: 'Inbox', onClick: () => {} }], 'Open', () => {});
+    expect(last().opts.componentProps?.parts).toHaveLength(2);
+  });
+  it('plainText joins the parts', () => {
+    expect(plainText(['Task added to ', { link: 'Inbox' }])).toBe('Task added to Inbox');
+    expect(plainText('Copied')).toBe('Copied');
+  });
+});
+
+describe('one subject', () => {
+  it('a repeated change to the same subject is not counted twice', () => {
+    const many = (n: number) => `${n} dates updated`;
+    notifyUndo('Date updated to Today', () => {}, { group: 'when', many, subject: 't1' });
+    notifyUndo('Date updated to Mon 21 Dec', () => {}, { group: 'when', many, subject: 't1' });
+    expect(last().message).toBe('Date updated to Mon 21 Dec');
+    notifyUndo('Date updated to Today', () => {}, { group: 'when', many, subject: 't2' });
+    expect(last().message).toBe('2 dates updated');
   });
 });
 

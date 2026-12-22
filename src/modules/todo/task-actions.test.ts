@@ -9,6 +9,9 @@ const groups: string[] = [];
 let reopened: Partial<Task> = {};
 let cascaded = 0;
 const messages: string[] = [];
+const subjects: (string | undefined)[] = [];
+const rawMessages: unknown[] = [];
+const added: { message: unknown; label: string; onClick: () => void }[] = [];
 let manyOf: ((n: number, where: string | null) => string) | undefined;
 
 vi.mock('./queries', () => ({
@@ -61,15 +64,27 @@ vi.mock('./queries', () => ({
   wontDo: vi.fn(),
 }));
 vi.mock('../../lib/ui/toast', () => ({
+  notifyAction: vi.fn((message: unknown, label: string, onClick: () => void) =>
+    added.push({ message, label, onClick }),
+  ),
   notify: vi.fn((m: string) => calls.push(`notify ${m}`)),
   notifyError: vi.fn((m: string) => calls.push(`error ${m}`)),
   notifyUndo: vi.fn(
     (
-      m: string,
+      m: string | (string | { link: string })[],
       undo: () => void,
-      opts?: { group?: string; many?: (n: number, w: string | null) => string; where?: string },
+      opts?: {
+        group?: string;
+        many?: (n: number, w: string | null) => string;
+        where?: string;
+        subject?: string;
+      },
     ) => {
-      messages.push(m);
+      rawMessages.push(m);
+      subjects.push(opts?.subject);
+      messages.push(
+        typeof m === 'string' ? m : m.map((p) => (typeof p === 'string' ? p : p.link)).join(''),
+      );
       undos.push(undo);
       if (opts?.group) groups.push(opts.group);
       manyOf = opts?.many;
@@ -85,6 +100,7 @@ vi.mock('./task-sheet.svelte', () => ({ taskSheet: { open: vi.fn() } }));
 vi.mock('./steps-prompt.svelte', () => ({ stepsPrompt: { ask: vi.fn() } }));
 
 import {
+  announceTaskAdded,
   announceWhenChange,
   completeNow,
   placeTask,
@@ -273,6 +289,39 @@ describe('announceWhenChange', () => {
   it('stays quiet when only the title changed', () => {
     announceWhenChange(t({}), t({}));
     expect(messages).toEqual([]);
+  });
+
+  it('underlines the date and counts per Task, so changing one Task twice stays one toast', () => {
+    announceWhenChange(t({}), t({ due_date: '2026-10-22' }));
+    expect(rawMessages.at(-1)).toEqual(['Date updated to ', { link: 'Tomorrow' }]);
+    expect(subjects.at(-1)).toBe('t1');
+  });
+});
+
+describe('announceTaskAdded', () => {
+  it('underlines the List name as a link that opens the List, and Open opens the Task', () => {
+    added.length = 0;
+    const open = vi.fn();
+    const openList = vi.fn();
+    announceTaskAdded({ id: 'n1', list_id: 'l1' }, 'Home', open, openList);
+    const { message, label, onClick } = added[0] as (typeof added)[number];
+    expect(label).toBe('Open');
+    const parts = message as [string, { link: string; onClick: () => void }];
+    expect(parts[0]).toBe('Task added to ');
+    expect(parts[1].link).toBe('Home');
+    parts[1].onClick();
+    expect(openList).toHaveBeenCalledWith({ kind: 'list', id: 'l1' });
+    onClick();
+    expect(open).toHaveBeenCalledWith('n1');
+  });
+
+  it('opens the Inbox view for a Task with no List', () => {
+    added.length = 0;
+    const openList = vi.fn();
+    announceTaskAdded({ id: 'n1', list_id: null }, 'Inbox', vi.fn(), openList);
+    const parts = added[0]?.message as [string, { onClick: () => void }];
+    parts[1].onClick();
+    expect(openList).toHaveBeenCalledWith({ kind: 'smart', id: 'inbox' });
   });
 });
 

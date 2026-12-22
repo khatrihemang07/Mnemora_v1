@@ -25,7 +25,7 @@
   import { landedIn } from './dates';
   import { todoNav } from './nav.svelte';
   import { taskFocus } from './task-focus.svelte';
-  import { visibleOn } from './views';
+  import { type TodoView, visibleOn } from './views';
   import { addedToMessage, quickAddedMessage, quotedTitle } from './tasks';
   import { taskSheet } from './task-sheet.svelte';
 
@@ -55,6 +55,12 @@
   function showTask(id: string) {
     if (ctx.isActive('/todo')) taskSheet.open(id);
     else ctx.navigate(`/todo?task=${encodeURIComponent(id)}`);
+  }
+
+  /** The List name in the "Task added" toast: show that List, from any page. */
+  function showList(view: TodoView) {
+    todoNav.go(view);
+    if (!ctx.isActive('/todo')) ctx.navigate('/todo');
   }
 </script>
 
@@ -97,7 +103,7 @@
       }
       quickAdd.close();
       if (viewport.isPhone) notify(quickAddedMessage(task.title, place));
-      else announceTaskAdded(task, where, showTask);
+      else announceTaskAdded(task, where, showTask, showList);
     }}
   />
 {/snippet}

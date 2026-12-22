@@ -91,10 +91,16 @@ export const todoManifest: ModuleManifest = {
       queryLabel: (query) => `Add task: “${query}”`,
       queryPreview: previewAddTask,
       run: (ctx, query) =>
-        void addTaskFromPalette(query, (id) =>
-          ctx.isActive('/todo')
-            ? taskSheet.open(id)
-            : ctx.navigate(`/todo?task=${encodeURIComponent(id)}`),
+        void addTaskFromPalette(
+          query,
+          (id) =>
+            ctx.isActive('/todo')
+              ? taskSheet.open(id)
+              : ctx.navigate(`/todo?task=${encodeURIComponent(id)}`),
+          (view) => {
+            todoNav.go(view);
+            if (!ctx.isActive('/todo')) ctx.navigate('/todo');
+          },
         ),
     },
   ],

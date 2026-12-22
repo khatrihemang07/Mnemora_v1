@@ -52,6 +52,9 @@
   --color-on-warning: var(--on-warning);
   --color-switch-off: var(--switch-off);
   --color-scrim: var(--scrim);
+  --color-inverse: var(--inverse-bg);
+  --color-on-inverse: var(--inverse-ink);
+  --color-inverse-muted: var(--inverse-muted);
   --color-hue-home: var(--hue-home);
   --color-hue-journal: var(--hue-journal);
   --color-hue-todo: var(--hue-todo);

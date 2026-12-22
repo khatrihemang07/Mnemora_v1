@@ -36,9 +36,6 @@ export const editedMessage = (title: string): string => `Edited ${quotedTitle(ti
 export const quickAddedMessage = (title: string, where: string): string =>
   `Added ${quotedTitle(title)} to ${where}`;
 
-/** The desktop toast after a Task is added: only where it went, with Open beside it. */
-export const taskAddedMessage = (where: string): string => `Task added to ${where}`;
-
 /** The bar under the phone's Quick add, which stays open: only where the Task went. */
 export const addedToMessage = (where: string): string => `Added to “${where}”`;
 

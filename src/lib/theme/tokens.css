@@ -92,6 +92,7 @@
   --dur: 140ms;
   --dur-exit: 98ms;
   --dur-fade: 120ms;
+  --dur-toast: 250ms; /* a toast replaced by a new one slides up and fades */
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 
   /* Density: comfortable */
@@ -111,6 +112,17 @@
 
   --sidebar-bg: var(--side);
   --titlebar-h: 40px;
+
+  /*
+   * The inverse surface: a dark grey pill in every theme (light on a light page, lighter than the
+   * page on a dark one). Toasts and the dark tooltip use it, with its own ink, accent and danger.
+   */
+  --inverse-bg: oklch(30% 0.01 60);
+  --inverse-ink: oklch(95% 0.006 70);
+  --inverse-muted: oklch(72% 0.012 65);
+  --inverse-accent: oklch(78% 0.12 280);
+  --inverse-danger: oklch(76% 0.14 27);
+  --inverse-hover: oklch(100% 0 0 / 0.1);
 }
 
 :root[data-theme="dark"],
@@ -215,11 +227,13 @@
   --dur: 0ms;
   --dur-exit: 0ms;
   --dur-fade: 0ms;
+  --dur-toast: 0ms;
 }
 @media (prefers-reduced-motion: reduce) {
   :root {
     --dur: 0ms;
     --dur-exit: 0ms;
     --dur-fade: 0ms;
+    --dur-toast: 0ms;
   }
 }

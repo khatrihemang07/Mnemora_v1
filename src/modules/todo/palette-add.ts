@@ -11,6 +11,7 @@ import { createList, createTask, invalidateTodo, listsQuery, parseCapture } from
 import { announceTaskAdded } from './task-actions';
 import { taskSheet } from './task-sheet.svelte';
 import { quickAddedMessage } from './tasks';
+import type { TodoView } from './views';
 
 /** What ⌘K's "Add task" would do with the text: read like the capture box reads it. */
 interface Reading {
@@ -55,6 +56,7 @@ export async function previewAddTask(text: string): Promise<string | null> {
 export async function addTaskFromPalette(
   text: string,
   open: (id: string) => void = (id) => taskSheet.open(id),
+  openList?: (view: TodoView) => void,
 ): Promise<void> {
   try {
     const reading = await read(text);
@@ -72,7 +74,7 @@ export async function addTaskFromPalette(
     await invalidateTodo();
     const where = fields.newList ?? (await listNameOf(target)) ?? 'Inbox';
     if (viewport.isPhone) notify(quickAddedMessage(task.title, where));
-    else announceTaskAdded(task, where, open);
+    else announceTaskAdded(task, where, open, openList);
   } catch (e) {
     notifyError(e instanceof IpcError ? e.message : "Couldn't add the Task");
   }
