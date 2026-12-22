@@ -1,7 +1,8 @@
 <!--
   Toaster: the single toast host (N5-A). Bottom-left on desktop, one toast at a time (a new one replaces it, same-kind Undo toasts merge: see toast.ts), up to two lines with an ellipsis, pauses on hover.
   Lifetimes come from toast.ts: 5s with a button or an error, 2s for a plain confirmation.
-  On desktop it is one compact line, as in the reference: the text (a List name or date in it can be underlined, `ToastText`), the action as a semibold accent text button, then a 16px × to close it. Every toast, the phone's too, is sized to its text on the inverse surface (`--inverse-bg`), with no border, radius 8, 52px tall.
+  On desktop it is one compact line, as in the reference: the text (a List name or date in it can be underlined, `ToastText`), the action as a semibold accent text button, then a 16px × to close it. Every toast sits on the inverse surface (`--inverse-bg`), with no border, radius 8;
+  on desktop it is sized to its text and 52px tall, on the phone it is full width with the action at the right edge.
   A new toast replaces the one on show, which slides up and fades (toast.ts).
   On the phone it sits above the tab bar (above a page's bottom bar, the + button or the AI composer too, when one is shown), and moves to the top of the screen while a bottom sheet is
   open: the sheet covers the bottom, and a toast there would sit on its content (a picker's summary
@@ -106,10 +107,8 @@
   :global(html [data-sonner-toast]) {
     pointer-events: auto;
   }
-  /* The look, everywhere: sized to its text, a flat lighter surface with no border, 52px tall (20px line, 16px above and below). */
+  /* The look, everywhere: a flat lighter surface with no border, a 20px line with 16px above and below. */
   :global(html [data-sonner-toast][data-styled='true']) {
-    width: max-content;
-    max-width: 100%;
     padding: 16px 12px 16px 16px;
     align-items: center;
     gap: 12px;
@@ -117,12 +116,6 @@
     line-height: 20px;
     border: none;
     box-shadow: var(--elev-pop);
-  }
-  /* Under 600px sonner stretches the toaster from the left margin; keep a long toast on screen. */
-  @media (max-width: 600px) {
-    :global(html [data-sonner-toaster] [data-sonner-toast][data-styled='true']) {
-      max-width: calc(100% - var(--mobile-offset-left) * 2);
-    }
   }
   /* At most two lines, then an ellipsis; the content column already shrinks (min-width 0), so the button stays visible. */
   :global(html [data-sonner-toast] [data-title]) {
@@ -147,11 +140,17 @@
   :global(html [data-sonner-toast][data-styled='true'] [data-button]:hover) {
     background: var(--inverse-hover);
   }
-  /* On a phone a toast's button is a 44px touch target. */
+  /* On a phone the toast is full width (sonner's own) with the button, a 44px touch target, at its right edge. */
   :global(html[data-phone] [data-sonner-toast][data-styled='true'] [data-button]) {
+    margin-left: auto;
     min-height: 44px;
     min-width: 44px;
     padding-inline: 12px;
+  }
+  /* Desktop: sized to its text. */
+  :global(html:not([data-phone]) [data-sonner-toast][data-styled='true']) {
+    width: max-content;
+    max-width: 100%;
   }
   /* Desktop: one line, and the 16px × sits at the end, inline. */
   :global(html:not([data-phone]) [data-sonner-toast][data-styled='true'] [data-title]) {
