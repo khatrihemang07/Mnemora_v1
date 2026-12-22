@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { claimEntrance, type Entrance } from './wheel-pager';
+import { claimEntrance, type Entrance } from './stroke-pager';
 
 const owed: Entrance = { key: 'tabs:log', axis: 'x', from: 300, at: 1000 };
 

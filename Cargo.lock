@@ -2374,6 +2374,7 @@ dependencies = [
 name = "mnemora-app"
 version = "0.2.40"
 dependencies = [
+ "block2",
  "jni",
  "mnemora-ai",
  "mnemora-attachments",

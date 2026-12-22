@@ -1,7 +1,7 @@
 <!--
   PagePager (phone): the page area and the tab bar as one pager. A sideways drag anywhere moves one
   Module along the walk (the tabs, then More, Settings last): the current page follows the finger and
-  the neighbour's real page is mounted beside it once the drag locks sideways. Past a third of the
+  the neighbour's real page is mounted beside it once the drag locks sideways. Past a fifth of the
   width, or on a flick, the neighbour becomes the current page (the same instance, no remount);
   otherwise it springs back. It stops at both ends with a rubber band. A vertical start stays a
   native scroll (`touch-action: pan-y`, see app.css). The drag never starts near the screen edges

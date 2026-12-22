@@ -1,15 +1,15 @@
 import type { Attachment } from 'svelte/attachments';
 import { modalOpen, scrollsSideways, startsOnEditable } from './pager-guard';
+import { onScrollPhase } from './scroll-phases';
 import { createSlideTrack, nextFrame, SETTLE_DURS, slideMs, translate } from './slide-track';
-import { createWheelPager, WHEEL_QUIET_MS, type WheelContext } from './trackpad-swipe';
+import { createStrokeTracker, type StrokeTarget } from './stroke-tracker';
+import { pagerOffset } from './swipe';
 
 /** A page that remounted for the step claims its entrance this soon after the commit, no later. */
 const ENTRANCE_MS = 1500;
 const NO_PAGER = '[data-no-pager]';
 
-export interface WheelPagerOptions {
-  /** `x`: a two-finger sideways swipe; `y`: Alt + vertical scroll. */
-  axis: 'x' | 'y';
+export interface StrokePagerOptions {
   /** The element that moves (the page's content). Its parent is clipped while it moves. */
   surface: () => HTMLElement | null | undefined;
   /** Which neighbours exist right now. */
@@ -20,10 +20,8 @@ export interface WheelPagerOptions {
    * the page slides back in from the side it left.
    */
   onstep: (step: -1 | 1) => unknown;
-  /** Leave this event alone (true)? Asked once per gesture, at its first event. Defaults to `defaultWheelBlocked`. */
+  /** Leave this event alone (true)? Asked once per stroke, at its first event. Defaults to `defaultWheelBlocked`. */
   blocked?: (e: WheelEvent, node: HTMLElement) => boolean;
-  /** With the default `blocked`: a `data-no-pager` region inside the element is this pager's own. */
-  ownNoPager?: boolean;
   /**
    * When a step remounts the page (a route change), the new instance has the same `id` here and
    * plays the slide-in instead of the one that left.
@@ -78,37 +76,80 @@ export function claimEntrance(
   return now - owed.at < ENTRANCE_MS ? owed : null;
 }
 
+/** The window's one stroke tracker, and the listeners that feed it while any pager is mounted. */
+const tracker = createStrokeTracker<WheelEvent>();
+let mounted = 0;
+let detach: (() => void) | null = null;
+
+function onWindowWheel(e: WheelEvent) {
+  const claimed = tracker.wheel({
+    t: e.timeStamp,
+    deltaX: e.deltaX,
+    deltaY: e.deltaY,
+    deltaMode: e.deltaMode,
+    natural: (e as WheelEvent & { webkitDirectionInvertedFromDevice?: boolean })
+      .webkitDirectionInvertedFromDevice,
+    shiftKey: e.shiftKey,
+    altKey: e.altKey,
+    ctrlKey: e.ctrlKey,
+    element: e.target,
+    raw: e,
+  });
+  if (claimed && e.cancelable) e.preventDefault();
+}
+
+/** Registers `target` with the tracker; the first one starts listening, the last one stops. */
+function registerTarget(target: StrokeTarget<WheelEvent>): () => void {
+  if (mounted++ === 0) {
+    window.addEventListener('wheel', onWindowWheel, { passive: false });
+    const off = onScrollPhase((m) => tracker.phase(m));
+    detach = () => {
+      window.removeEventListener('wheel', onWindowWheel);
+      off();
+    };
+  }
+  const unregister = tracker.register(target);
+  return () => {
+    unregister();
+    if (--mounted === 0) {
+      detach?.();
+      detach = null;
+    }
+  };
+}
+
+/** How deep `node` sits in the document: the more specific of two nested pagers owns an event. */
+function depthOf(node: Element): number {
+  let n = 0;
+  for (let p = node.parentElement; p; p = p.parentElement) n++;
+  return n;
+}
+
 /**
- * A fluid trackpad pager as an attachment: the two-finger swipe (or Alt + scroll) drives the page's
- * content 1:1, rubber-bands where there is no neighbour, and when the wheel goes quiet (or its
- * momentum tail starts) either slides the content out, takes the step and slides the new content
- * in from the other side, or springs back. The maths is `createWheelPager`. The content has no
- * transform while idle. Under Reduce motion (`--dur` is 0) it still follows the fingers and the
+ * The tabs of a page on the Mac (and the web) as an attachment. The stroke itself (where it
+ * begins and ends, the 14 px commit, the one step per stroke, a step queued while the page settles)
+ * belongs to the window's tracker (`stroke-tracker.ts`); this registers the page as a target and
+ * does the moving. While the fingers travel the page follows the first px; on the step it slides
+ * out, takes the step and slides the new content in from the other side; a stroke that stays
+ * short springs back, and past either end the page rubber-bands (no wrap). A page that remounts
+ * for the step registers again under the same `id` and the tracker carries on. The content has no
+ * transform while idle; under Reduce motion (`--dur` is 0) it still follows the fingers and the
  * settle is instant.
  */
-export function wheelPager(o: WheelPagerOptions): Attachment<HTMLElement> {
+export function strokePager(o: StrokePagerOptions): Attachment<HTMLElement> {
   return (node) => {
-    const pager = createWheelPager({ axis: o.axis });
-    const sideways = o.axis === 'x';
-    let ctx: WheelContext = { size: 1, hasPrev: false, hasNext: false };
-    let lastT = Number.NEGATIVE_INFINITY;
-    let ignored = false;
-    let busy = false;
-    let timer = 0;
+    let size = 1;
+    /** The entrance a remounted page plays: a step waits for it. */
+    let entering: Promise<void> = Promise.resolve();
 
     const el = () => o.surface() ?? null;
-    const track = createSlideTrack(o.axis, el);
+    const track = createSlideTrack('x', el);
 
-    /** Measures the page at the first event of a gesture; false when there is nothing to move. */
+    /** Measures the page; false when there is nothing to move. */
     function measure() {
       const s = el();
       if (!s) return false;
-      const n = o.neighbours();
-      ctx = {
-        size: (sideways ? s.clientWidth : s.clientHeight) || 1,
-        hasPrev: n.prev,
-        hasNext: n.next,
-      };
+      size = s.clientWidth || 1;
       return true;
     }
 
@@ -119,14 +160,13 @@ export function wheelPager(o: WheelPagerOptions): Attachment<HTMLElement> {
     /** The new page's entrance from `from`, on whichever instance now holds the content. */
     async function enter(s: HTMLElement, from: number) {
       track.activate();
-      s.style.transform = translate(o.axis, from);
+      s.style.transform = translate('x', from);
       await slide(s, from, 0, SETTLE_DURS);
       s.style.transform = '';
       s.style.willChange = '';
     }
 
     async function settle(step: -1 | 0 | 1) {
-      busy = true;
       try {
         const s = el();
         if (!s) return;
@@ -134,15 +174,16 @@ export function wheelPager(o: WheelPagerOptions): Attachment<HTMLElement> {
           await slide(s, track.offset, 0, SETTLE_DURS);
           return;
         }
+        measure();
         // Out: the page leaves the way it was dragged, in proportion to what is left of the way.
-        const out = step === 1 ? -ctx.size : ctx.size;
-        const left = Math.abs(out - track.offset) / ctx.size;
+        const out = step === 1 ? -size : size;
+        const left = Math.abs(out - track.offset) / size;
         await slide(s, track.offset, out, 1, left);
         if (track.gone) return;
         const owed: Entrance | null = o.id
           ? {
               key: entranceKey(o.id, o.target?.(step)),
-              axis: o.axis,
+              axis: 'x',
               from: -out,
               at: performance.now(),
             }
@@ -158,80 +199,51 @@ export function wheelPager(o: WheelPagerOptions): Attachment<HTMLElement> {
         await enter(now, taken === false ? out : -out);
       } finally {
         track.clear();
-        busy = false;
       }
     }
 
-    function quiet() {
-      timer = 0;
-      const step = pager.release(ctx);
-      if (step !== null) void settle(step);
-    }
-
-    function onwheel(e: WheelEvent) {
-      // Momentum of a step already taken, and whatever arrives while the page is moving.
-      if (busy) {
-        if (e.ctrlKey) return;
-        pager.hold(e.timeStamp);
-        lastT = e.timeStamp;
-        const ours = sideways ? !e.shiftKey && Math.abs(e.deltaX) > Math.abs(e.deltaY) : e.altKey;
-        if (ours && e.cancelable) e.preventDefault();
-        return;
-      }
-      const fresh = e.timeStamp - lastT > WHEEL_QUIET_MS;
-      lastT = e.timeStamp;
-      if (fresh) {
-        ignored = o.blocked
-          ? o.blocked(e, node)
-          : defaultWheelBlocked(e, node, { ownNoPager: o.ownNoPager });
-        if (!ignored && !measure()) ignored = true;
-      }
-      if (ignored) return;
-      const r = pager.feed(
-        {
-          deltaX: e.deltaX,
-          deltaY: e.deltaY,
-          deltaMode: e.deltaMode,
-          shiftKey: e.shiftKey,
-          altKey: e.altKey,
-          ctrlKey: e.ctrlKey,
-          natural: (e as WheelEvent & { webkitDirectionInvertedFromDevice?: boolean })
-            .webkitDirectionInvertedFromDevice,
-          t: e.timeStamp,
-        },
-        ctx,
-      );
-      if (!r.claimed) return;
-      e.preventDefault();
-      track.activate();
-      if (r.offset !== null) track.paint(r.offset);
-      clearTimeout(timer);
-      if (r.settle !== null) void settle(r.settle);
-      else if (pager.phase === 'dragging') timer = window.setTimeout(quiet, WHEEL_QUIET_MS);
-    }
-
-    node.addEventListener('wheel', onwheel, { passive: false });
+    const unregister = registerTarget({
+      id: o.id,
+      owns: (element) => element instanceof Node && node.contains(element) && depthOf(node),
+      neighbours: o.neighbours,
+      blocked: (e) => (o.blocked ? o.blocked(e, node) : defaultWheelBlocked(e, node)),
+      follow(travel) {
+        if (!measure()) return;
+        const n = o.neighbours();
+        track.activate();
+        track.paint(pagerOffset(-travel, size, n.prev, n.next));
+      },
+      step: (dir) => settle(dir),
+      spring() {
+        if (track.active) void settle(0);
+      },
+      whenIdle: () => entering,
+    });
 
     // A page that remounted for the last step plays the entrance its predecessor owed it.
     if (o.id) {
       const owed = claimEntrance(
         entrance,
-        { key: entranceKey(o.id, o.here?.()), axis: o.axis },
+        { key: entranceKey(o.id, o.here?.()), axis: 'x' },
         performance.now(),
       );
       if (owed) {
         entrance = null;
-        queueMicrotask(() => {
-          const s = el();
-          if (!s || track.gone) return;
-          void enter(s, owed.from).then(track.clear);
+        entering = new Promise<void>((done) => {
+          queueMicrotask(() => {
+            const s = el();
+            if (!s || track.gone) return done();
+            void enter(s, owed.from).then(() => {
+              track.clear();
+              done();
+            });
+          });
         });
       }
     }
 
     return () => {
-      clearTimeout(timer);
-      node.removeEventListener('wheel', onwheel);
+      unregister();
       track.clear();
       track.destroy();
     };

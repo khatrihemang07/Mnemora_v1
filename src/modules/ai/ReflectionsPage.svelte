@@ -5,13 +5,13 @@
   Weeks) or the link to a Day's Week, and the Reflection itself. Kind and date live in the URL; every
   move replaces the history entry, so Back leaves the page and does not walk through dates.
   Keys: ←/→ step, D/W/M switch kind, . the current period, / the picker.
-  On the Mac a horizontal two-finger trackpad swipe anywhere on the page steps the period, once per
-  gesture (`lib/wheel-pager.ts`): the page follows the fingers and slides to the neighbour past a third or on a
-  flick; fingers left is the later period. Over the Day/Week/Month bar the swipe switches the kind.
+  On the Mac a horizontal two-finger trackpad swipe anywhere on the page steps the period, one per
+  stroke (`lib/stroke-pager.ts`): the page follows the first px and slides to the neighbour once the stroke has
+  travelled `STROKE_COMMIT_PX`; fingers left is the later period. Over the Day/Week/Month bar the swipe switches the kind.
   On a phone the kind bar sits at the bottom, just above the tab bar (hidden while the keyboard is
   up), and the pager row at the top is a strip; a sideways swipe on either is a fluid pager like the
   Module pager (`lib/swipe-surface.ts`): the document follows the finger with the neighbouring
-  period's (or kind's) real page beside it, a third of the width or a flick commits, and it
+  period's (or kind's) real page beside it, a fifth of the width or a flick commits, and it
   rubber-bands at an end. The strip steps the period, the kind bar switches Day, Week or Month (its
   pill travels with the page). Both are `data-no-pager`, a swipe on the document still changes
   Module. Toasts keep clear of the kind bar while it shows.
@@ -26,7 +26,7 @@
   import { keyboard } from '../../lib/keyboard.svelte';
   import { isMobileOs } from '../../lib/platform';
   import { type SwipeProgress, swipeSurface } from '../../lib/swipe-surface';
-  import { defaultWheelBlocked, wheelPager } from '../../lib/wheel-pager';
+  import { defaultWheelBlocked, strokePager } from '../../lib/stroke-pager';
   import { enteringList } from '../../lib/enter-list';
   import { usePageSlot } from '../../lib/router';
   import { revealInScroller } from '../../lib/ui/reveal';
@@ -138,7 +138,7 @@
   // A two-finger sideways swipe drags the page with the fingers and steps the period (fingers
   // left: the later one, whatever the scroll-direction setting); over the Day/Week/Month bar it
   // switches the kind instead. Left alone: over sideways-scrolling content, text fields, anything
-  // open, or at an end (`wheelPager`, `lib/wheel-pager.ts`).
+  // open, or at an end (`strokePager`, `lib/stroke-pager.ts`).
   const idle = (e: WheelEvent, page: HTMLElement, own = false) =>
     !slot.active ||
     pickerOpen ||
@@ -147,15 +147,13 @@
     defaultWheelBlocked(e, page, { ownNoPager: own });
   const onBar = (e: WheelEvent) => e.target instanceof Element && e.target.closest('[data-kind-swipe]') !== null;
   const kindAt = () => KIND_ORDER.indexOf(kind);
-  const periodWheel = wheelPager({
-    axis: 'x',
+  const periodStroke = strokePager({
     surface: () => body,
     neighbours: () => ({ prev: canBack, next: canForward }),
     onstep: step,
     blocked: (e, page) => onBar(e) || idle(e, page),
   });
-  const kindWheel = wheelPager({
-    axis: 'x',
+  const kindStroke = strokePager({
     surface: () => body,
     neighbours: () => ({ prev: kindAt() > 0, next: kindAt() < KIND_ORDER.length - 1 }),
     onstep: (dir) => {
@@ -266,7 +264,7 @@
   />
 {/snippet}
 
-<div bind:this={root} class="flex h-full min-h-0 flex-col" {@attach isMobileOs ? undefined : periodWheel}>
+<div bind:this={root} class="flex h-full min-h-0 flex-col" {@attach isMobileOs ? undefined : periodStroke}>
   {#if viewport.isPhone}
     <!-- The minimal phone header: a small centred title and the menu. -->
     <div class="grid shrink-0 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-2 px-(--pad) pt-(--pad) pb-2">
@@ -284,7 +282,7 @@
 
   <div class="flex shrink-0 flex-col items-center gap-2 px-(--pad) pt-2 pb-2">
     {#if !viewport.isPhone}
-      <div data-kind-swipe class="contents" {@attach isMobileOs ? undefined : kindWheel}>
+      <div data-kind-swipe class="contents" {@attach isMobileOs ? undefined : kindStroke}>
         <ReflectionKindBar {kind} onchange={switchKind} />
       </div>
     {/if}

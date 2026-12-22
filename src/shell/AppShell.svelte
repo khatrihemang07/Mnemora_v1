@@ -8,7 +8,7 @@
   import { createQuery } from '@tanstack/svelte-query';
   import PanelLeft from '~icons/lucide/panel-left';
   import Search from '~icons/lucide/search';
-  import { navEntries, PageView, RouterRoot } from '../lib/router';
+  import { type NavEntry, navEntries, PageView, RouterRoot } from '../lib/router';
   import { moduleContext } from './module-context';
   import {
     bareKeyFires,
@@ -18,8 +18,6 @@
     rememberKey,
   } from '../lib/bare-key';
   import { isMac, isMobileOs, shortcutLabel } from '../lib/platform';
-  import { modalOpen } from '../lib/pager-guard';
-  import { wheelPager } from '../lib/wheel-pager';
   import { appInfoQuery } from '../lib/settings/queries';
   import CommandPalette from '../lib/ui/CommandPalette.svelte';
   import ArrowLeft from '~icons/lucide/arrow-left';
@@ -35,12 +33,13 @@
   import { bareKeyFor, moduleKeyFor, redirectForDisabled, topBarActions } from './enabled-modules';
   import { useEnabledModules } from './enabled.svelte';
   import ModuleOverlays from './ModuleOverlays.svelte';
+  import ModuleSwitcher from './ModuleSwitcher.svelte';
   import { modules } from './registry';
   import PagePager from './PagePager.svelte';
   import { moduleMemory } from './module-memory.svelte';
   import { installContextMenuGuard } from './context-menu';
   import { router } from './router';
-  import { sidebarWalk, walkNeighbour } from './sidebar-walk';
+  import { sidebarWalk } from './sidebar-walk';
   import { activeModuleId } from './phone-tabs';
   import Sidebar from './Sidebar.svelte';
   import { paletteItemsFor, runShortcut } from './shell-commands';
@@ -77,26 +76,14 @@
       moduleMemory.record(id, pathname, search, navEntries(enabled.list).find((e) => e.id === id)?.resumeParams ?? []),
     );
   });
-  // Alt + vertical scroll (the Mac's trackpad or wheel) drags the page area with the fingers and
-  // slides to the Module below or above in the sidebar's order (`wheelPager`, `lib/wheel-pager.ts`).
-  // It takes its own Module's last place, as a tap on the sidebar does.
-  const walk = $derived(sidebarWalk(navEntries(enabled.list)));
-  const below = $derived(walkNeighbour(walk, moduleId, 1));
-  const above = $derived(walkNeighbour(walk, moduleId, -1));
-  let pageArea = $state<HTMLElement | null>(null);
-  const moduleScroll = wheelPager({
-    axis: 'y',
-    surface: () => pageArea,
-    neighbours: () => ({ prev: above !== undefined, next: below !== undefined }),
-    onstep: async (step) => {
-      const to = step === 1 ? below : above;
-      if (!to) return false;
-      await router.navigate(moduleMemory.resume(to), { instant: true });
-      void releaseChromeFocus();
-      return activeModuleId(router.pathname, navEntries(enabled.list)) === to.id;
-    },
-    blocked: () => modalOpen(),
-  });
+  // ⌥ + scroll or swipe opens the Module switcher (`ModuleSwitcher`): the Modules in the sidebar's
+  // order, one step per stroke; letting go of ⌥ opens the highlighted one, taking its own last
+  // place, as a tap on the sidebar does.
+  const switcherEntries = $derived(sidebarWalk(navEntries(enabled.list)));
+  async function openModule(to: NavEntry) {
+    await router.navigate(moduleMemory.resume(to), { instant: true });
+    void releaseChromeFocus();
+  }
   const scrollStore = {
     get: (id: string, key: string) => moduleMemory.scrollFor(id, key),
     set: (id: string, key: string, top: number) => moduleMemory.saveScroll(id, key, top),
@@ -163,7 +150,6 @@
   <RouterRoot />
   <div
     class="flex h-full flex-col bg-bg text-ink {viewport.isPhone ? 'pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]' : ''}"
-    {@attach viewport.isPhone || isMobileOs ? undefined : moduleScroll}
     style:padding-bottom={viewport.isPhone && keyboard.open ? `${keyboard.inset}px` : undefined}
   >
     {#if viewport.isPhone}
@@ -250,7 +236,7 @@
               {/snippet}
             </TitleBar>
             <main class="min-h-0 flex-1">
-              <div bind:this={pageArea} class="h-full">
+              <div class="h-full">
                 {#key router.pathname}
                   <div class="h-full route-fade">
                     <PageView {moduleId} pathname={router.pathname} search={router.search} active scroll={scrollStore} />
@@ -265,5 +251,8 @@
   </div>
   <CommandPalette open={shell.paletteOpen} items={paletteItems} onclose={() => (shell.paletteOpen = false)} />
   <ModuleOverlays enabled={enabled.list} />
+  {#if !viewport.isPhone && !isMobileOs}
+    <ModuleSwitcher entries={switcherEntries} currentId={moduleId} onopen={(to) => void openModule(to)} />
+  {/if}
   <Toaster />
 </TooltipProvider>

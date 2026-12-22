@@ -30,6 +30,8 @@ tauri-plugin-drag = "=2.2.0"
 # The macOS pasteboard (Finder file copies, pictures, Copy) and the Paste and Match Style action. Same versions Tauri itself uses.
 objc2 = "=0.6.5"
 objc2-app-kit = { version = "=0.3.2", default-features = false }
+# The block the scroll-phase monitor hands to AppKit; already in the lockfile through objc2-app-kit.
+block2 = "=0.6.2"
 objc2-foundation = { version = "=0.3.2", default-features = false }
 # tauri-specta and specta must be the same rc; specta-typescript is the matching exporter.
 tauri-specta = { version = "=2.0.0-rc.25", features = ["derive", "typescript"] }

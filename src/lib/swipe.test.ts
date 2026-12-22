@@ -73,12 +73,12 @@ describe('releaseVelocity', () => {
 describe('pagerRelease', () => {
   const rel = (dx: number, v: number, hasPrev = true, hasNext = true) =>
     pagerRelease({ dx, velocity: v, width: W, hasPrev, hasNext });
-  it('commits past a third of the width: left is next, right is previous', () => {
-    expect(rel(-121, 0)).toBe(1);
-    expect(rel(121, 0)).toBe(-1);
+  it('commits past a fifth of the width: left is next, right is previous', () => {
+    expect(rel(-73, 0)).toBe(1);
+    expect(rel(73, 0)).toBe(-1);
   });
-  it('springs back short of a third', () => {
-    expect(rel(-119, 0)).toBe(0);
+  it('springs back short of a fifth', () => {
+    expect(rel(-71, 0)).toBe(0);
   });
   it('commits on a flick of more than 30px', () => {
     expect(rel(-(PAGER_FLICK_MIN_PX + 1), -0.5)).toBe(1);
@@ -89,7 +89,7 @@ describe('pagerRelease', () => {
     expect(rel(-60, -0.1)).toBe(0);
   });
   it('springs back on a flick against the drag', () => {
-    expect(rel(-100, 0.6)).toBe(0);
+    expect(rel(-60, 0.6)).toBe(0);
   });
   it('stays at the ends', () => {
     expect(rel(200, 0, false, true)).toBe(0);
@@ -209,44 +209,6 @@ describe('createPagerGesture on an inner surface (a view, a period, a month)', (
     g.move(to, 300, ms - 10);
     return g.up(to, 300, ms);
   };
-
-  it('declines a drag towards a side it does not claim, so the Module pager takes it', () => {
-    const g = createPagerGesture({
-      width: W,
-      hasPrev: false,
-      hasNext: true,
-      claim: (step) => step === 1,
-    });
-    g.down(100, 300, 0);
-    expect(g.move(130, 300, 10).phase).toBe('declined');
-    expect(g.move(250, 300, 20).phase).toBe('declined');
-    expect(g.up(250, 300, 30)).toBe(0);
-  });
-
-  it('claims a drag towards a side it does reach', () => {
-    const g = createPagerGesture({
-      width: W,
-      hasPrev: false,
-      hasNext: true,
-      claim: (step) => step === 1,
-    });
-    g.down(300, 300, 0);
-    expect(g.move(250, 300, 10).phase).toBe('locked');
-  });
-
-  it('decides the claim once, at the lock: a reversal afterwards rubber-bands, never hands over', () => {
-    const g = createPagerGesture({
-      width: W,
-      hasPrev: false,
-      hasNext: true,
-      claim: (step) => step === 1,
-    });
-    g.down(200, 300, 0);
-    g.move(150, 300, 10);
-    const r = g.move(260, 300, 20);
-    expect(r.phase).toBe('locked');
-    expect(r.offset).toBeCloseTo(33);
-  });
 
   it('can release towards a place that has no page to follow (the Lists sheet)', () => {
     const g = createPagerGesture({ width: W, hasPrev: true, hasNext: false, reachNext: true });

@@ -198,8 +198,12 @@ The 1x1 "Add task" icon on the Android home screen that opens Quick add on the I
 _Avoid_: Add task widget, 1x1 widget
 
 **View bar**:
-Todo's row of views: Inbox, Today and Upcoming, then a menu for the rest (All, Done and the Lists). On a phone it sits at the bottom of the page, just above the tab bar, with ☰ as the menu; on the Mac it sits at the top. Swiping the list or the bar moves between views the same way a swipe moves between Modules.
+Todo's row of views: Inbox, Today and Upcoming, then a menu for the rest (All, Done and the Lists). On a phone it sits at the bottom of the page, just above the tab bar, with ☰ as the menu; on the Mac it sits at the top. On a phone only a swipe on the bar moves between views (finger left is the next view, the list following the finger); a drag on the list is the Module pager's. On the Mac a two-finger sideways stroke moves one view.
 _Avoid_: Segments, tab bar, Todo bar
+
+**Module switcher**:
+The Mac panel that ⌥ + scroll or swipe opens; each stroke moves the highlight one Module; letting go of ⌥ opens it.
+_Avoid_: app switcher, HUD
 
 **Todo badge**:
 The count beside Todo in the sidebar and on the phone tab bar: Tasks due today plus Overdue ones, red while anything is Overdue, hidden at zero. The Inbox and Today counts on Todo's own page are separate.

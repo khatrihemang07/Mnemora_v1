@@ -293,6 +293,8 @@ mod changelog_marks_tests;
 mod native_files;
 #[cfg(target_os = "macos")]
 mod pasteboard;
+#[cfg(target_os = "macos")]
+mod scroll_phases;
 #[cfg(test)]
 mod thread_leak_tests;
 // The headless QA harness: real Runs over a copy of the Sandbox, for `examples/ai_qa.rs`.
@@ -782,6 +784,10 @@ fn setup(app: &mut tauri::App, builder: &Builder<tauri::Wry>) -> Result<(), Box<
         version = env!("CARGO_PKG_VERSION"),
         "starting"
     );
+
+    // The trackpad's real scroll phases for the web side's stroke detection (setup runs on the main thread).
+    #[cfg(target_os = "macos")]
+    scroll_phases::install(app.handle().clone());
 
     let device = DeviceSettings::load(&boot_paths.device_file());
     if let Err(e) = log.set_level(&device.log_level) {

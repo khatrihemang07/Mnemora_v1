@@ -2,7 +2,7 @@ import { cssTimeMs } from './css-time';
 import { prefersReducedMotion } from './ui/reduced-motion';
 
 /**
- * The shape the touch surface (`swipeSurface`) and the trackpad pager (`wheelPager`) share: an
+ * The shape the touch surface (`swipeSurface`) and the trackpad pager (`strokePager`) share: an
  * element that follows the fingers by a transform painted once a frame, inside a parent that is
  * clipped while it moves, then slides to where the release is heading on the compositor and goes
  * back to having no transform at all. The two differ only in what drives them.
