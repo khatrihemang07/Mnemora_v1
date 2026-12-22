@@ -5,9 +5,9 @@ use mnemora_core::changelog::{self, Mark, Source};
 use mnemora_core::error::AppError;
 use mnemora_todo::{
     AllView, Comment, Completion, DayCount, DeleteChoice, DoneView, DueChange, GroupBy, GroupKey,
-    InboxView, ListDeletion, ListView, LocalNow, NewTaskDetails, NewWhen, ParseRequest, Parsed,
-    QuickEdit, RepeatRule, Reschedule, Rescheduled, SidebarView, Task, TaskSearchResults, TaskSort,
-    TodayView, TodoCounts, TodoList, TreeCounts, UpcomingView,
+    InboxDone, InboxView, ListDeletion, ListView, LocalNow, NewTaskDetails, NewWhen, ParseRequest,
+    Parsed, QuickEdit, RepeatRule, Reschedule, Rescheduled, SidebarView, Task, TaskSearchResults,
+    TaskSort, TodayView, TodoCounts, TodoList, TreeCounts, UpcomingView,
 };
 use tauri::State;
 
@@ -272,6 +272,18 @@ pub fn todo_task_skip(
             mnemora_todo::skip_task(db, &id, &local)
         })
     })
+}
+
+/// The completed Tasks under the Inbox (those with no List), split as the Done-in-Lists
+/// Preference says, at most `limit` of them.
+#[tauri::command]
+#[specta::specta]
+pub fn todo_inbox_done(
+    state: State<'_, AppState>,
+    limit: u32,
+    local: LocalNow,
+) -> Result<InboxDone, AppError> {
+    mnemora_todo::inbox_done(&lock(&state.db), limit, &local)
 }
 
 /// What has been done, a page of days at a time, newest day first. Pass the `next_cursor` of the

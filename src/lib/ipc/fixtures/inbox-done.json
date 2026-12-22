@@ -1,0 +1,45 @@
+{
+  "about": "The Inbox's completed Tasks (todo_inbox_done), shared by src-tauri/src/todo_inbox_done_tests.rs and src/lib/ipc/mock-todo-inbox-done.test.ts (ADR 0009). Each case adds `tasks` in order ([title, list?, parent?]; a Sub-task names its parent's title), completes `complete` in order, sets Done-in-Lists to `mode` and asks for `limit` rows. Titles, newest first. Today depends on the real clock, so today_shown is checked apart in each runner.",
+  "cases": [
+    {
+      "name": "only Tasks with no List, newest first",
+      "tasks": [["a"], ["b", "Home"], ["c"]],
+      "complete": ["a", "b", "c"],
+      "mode": "shown",
+      "limit": 50,
+      "expect": { "shown": ["c", "a"], "folded": [], "more": false }
+    },
+    {
+      "name": "no more than asked for, and says that more wait",
+      "tasks": [["a"], ["b"], ["c"], ["work", "Home"]],
+      "complete": ["a", "b", "c", "work"],
+      "mode": "shown",
+      "limit": 2,
+      "expect": { "shown": ["c", "b"], "folded": [], "more": true }
+    },
+    {
+      "name": "exactly the limit is not more",
+      "tasks": [["a"], ["b"]],
+      "complete": ["a", "b"],
+      "mode": "folded",
+      "limit": 2,
+      "expect": { "shown": [], "folded": ["b", "a"], "more": false }
+    },
+    {
+      "name": "a done Sub-task under an open parent is the tree's, not this section's",
+      "tasks": [["parent"], ["sub", null, "parent"], ["old"]],
+      "complete": ["old", "sub"],
+      "mode": "shown",
+      "limit": 1,
+      "expect": { "shown": ["old"], "folded": [], "more": false }
+    },
+    {
+      "name": "hidden shows nothing",
+      "tasks": [["a"]],
+      "complete": ["a"],
+      "mode": "hidden",
+      "limit": 50,
+      "expect": { "shown": [], "folded": [], "more": false }
+    }
+  ]
+}

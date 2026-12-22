@@ -507,15 +507,24 @@ pub fn update_sort_key(conn: &Connection, t: &Task) -> AppResult<()> {
     Ok(())
 }
 
-/// Live Tasks of one List that were done or marked Won't do, newest first.
-pub fn closed_in_list(conn: &Connection, list_id: &str) -> AppResult<Vec<Task>> {
+/// Live Tasks of one List (`None`: with no List) that were done or marked Won't do, newest
+/// first, at most `limit` of them.
+pub fn closed_in_list(
+    conn: &Connection,
+    list_id: Option<&str>,
+    limit: Option<usize>,
+) -> AppResult<Vec<Task>> {
+    // `state <> 'open'` lets the closed Tasks' index serve the order, so a limit stops early.
     let mut stmt = conn.prepare(&format!(
         "SELECT {COLUMNS} FROM todo_tasks
-         WHERE list_id = ?1 AND state IN ('done', 'wont') AND closed_at IS NOT NULL
-           AND deleted_at IS NULL
-         ORDER BY closed_at DESC, sort_key DESC, id DESC"
+         WHERE list_id IS ?1 AND state <> 'open' AND state IN ('done', 'wont')
+           AND closed_at IS NOT NULL AND deleted_at IS NULL
+         ORDER BY closed_at DESC, sort_key DESC, id DESC
+         LIMIT ?2"
     ))?;
-    stmt.query_map([list_id], from_row)?
+    // A negative limit is SQLite's "no limit".
+    let limit = limit.map_or(-1, |n| i64::try_from(n).unwrap_or(i64::MAX));
+    stmt.query_map(rusqlite::params![list_id, limit], from_row)?
         .collect::<Result<_, _>>()
         .map_err(corrupt_or_db)
 }

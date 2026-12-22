@@ -82,8 +82,8 @@ pub use list::{
     SidebarView, TodoList,
 };
 pub use list_service::{
-    all, create_list, delete_list, list_view, rename_list, restore_list, set_list_emoji,
-    set_list_group, set_list_sort, sidebar,
+    all, create_list, delete_list, inbox_done, list_view, rename_list, restore_list,
+    set_list_emoji, set_list_group, set_list_sort, sidebar,
 };
 pub use markdown::{Block, Inline, ListItem, TaskMark, parse_blocks, parse_inline};
 pub use parse::{ParseAlternative, ParseRequest, ParseSpan, Parsed, TextRange};
@@ -109,7 +109,7 @@ pub use steps::{open_steps, tick_all_steps};
 pub use subtask::{
     TreeCounts, children, reopen_cascade, reparent_task, set_collapsed, tree_counts,
 };
-pub use task::{InboxView, MAX_TITLE_CHARS, NewTaskDetails, Task, TaskState};
+pub use task::{InboxDone, InboxView, MAX_TITLE_CHARS, NewTaskDetails, Task, TaskState};
 pub use task_service::{
     add_checklist_step, delete_task, list_named, reschedule_to, restore_task, set_priority,
     set_task_state, task, update_task, wont_do,

@@ -89,8 +89,8 @@ class TaskSheetState {
 
   /** For a link out of the modal (a toast's List): closes it once the Task may be left, then goes. */
   leaveFor(go: () => void): void {
-    if (this.id === null) return go();
     this.#unlessKept(() => {
+      // With nothing open this is a no-op.
       this.close();
       go();
     });

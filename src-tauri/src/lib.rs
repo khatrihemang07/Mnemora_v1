@@ -153,6 +153,7 @@ macro_rules! specta_builder_for {
                 todo::todo_task_set_collapsed,
                 todo::todo_task_skip,
                 todo::todo_done,
+                todo::todo_inbox_done,
                 todo::todo_task_move,
                 todo::todo_task,
                 todo::todo_search,
@@ -387,6 +388,8 @@ mod theme_inject;
 mod todo;
 #[cfg(test)]
 mod todo_capture_tests;
+#[cfg(test)]
+mod todo_inbox_done_tests;
 #[cfg(test)]
 mod todo_order_tests;
 #[cfg(test)]
@@ -1030,6 +1033,7 @@ mod tests {
             "todoTaskSetCollapsed",
             "todoTaskSkip",
             "todoDone",
+            "todoInboxDone",
             "todoTaskMove",
             "todoTask",
             "todoSearch",

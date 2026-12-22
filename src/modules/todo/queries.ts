@@ -49,6 +49,7 @@ export const todoKeys = {
   upcoming: (day: string) => ['todo', 'upcoming', day] as const,
   /** Keyed by the day, so a Task done after midnight lands under the right heading. */
   done: (day: string) => ['todo', 'done', day] as const,
+  inboxDone: (day: string, limit: number) => ['todo', 'inbox-done', day, limit] as const,
   dayCounts: (from: string, to: string, exclude: string | null) =>
     ['todo', 'day-counts', from, to, exclude] as const,
   task: (id: string) => ['todo', 'task', id] as const,
@@ -118,6 +119,13 @@ export const doneQuery = (day: string) =>
     queryFn: ({ pageParam }): Promise<DoneView> =>
       unwrap(commands.todoDone(pageParam, DONE_PAGE_DAYS, todoClock.local())),
     getNextPageParam: (last) => last.next_cursor,
+  });
+
+/** The completed Tasks under the Inbox, at most `limit` of them (Mac and web). */
+export const inboxDoneQuery = (day: string, limit: number) =>
+  queryOptions({
+    queryKey: todoKeys.inboxDone(day, limit),
+    queryFn: () => unwrap(commands.todoInboxDone(limit, todoClock.local())),
   });
 
 /** Open Tasks per date from `from` to `to`, leaving out `exclude`: the When picker's dots. */

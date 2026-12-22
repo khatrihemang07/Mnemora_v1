@@ -504,6 +504,11 @@ export const commands = {
 	 */
 	todoDone: (before: string | null, days: number, local: LocalNow) => typedError<DoneView, AppError>(__TAURI_INVOKE("todo_done", { before, days, local })),
 	/**
+	 *  The completed Tasks under the Inbox (those with no List), split as the Done-in-Lists
+	 *  Preference says, at most `limit` of them.
+	 */
+	todoInboxDone: (limit: number, local: LocalNow) => typedError<InboxDone, AppError>(__TAURI_INVOKE("todo_inbox_done", { limit, local })),
+	/**
 	 *  Puts a Task in a List, or in the Inbox when `list_id` is none. Undo moves it back. Records
 	 *  a `move` change.
 	 */
@@ -1906,6 +1911,14 @@ export type Hit = {
 	written_tz: string,
 	/**  A window of its text with the matches marked. */
 	snippet: Span[],
+};
+
+/**  The completed Tasks under the Inbox. */
+export type InboxDone = {
+	/**  Done and Won't do Tasks with no List, split as the Done-in-Lists Preference says. */
+	done: ListDone,
+	/**  Older ones than these are still there to ask for. */
+	more: boolean,
 };
 
 /**
