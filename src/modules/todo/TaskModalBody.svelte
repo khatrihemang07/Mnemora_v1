@@ -27,7 +27,7 @@
   import type { editingHold } from '../../lib/editing-hold';
   import { todoClock } from './clock.svelte';
   import CommentsSection from './CommentsSection.svelte';
-  import { createdStamp, type taskRepeat, nextText } from './dates';
+  import { addedHeading, type taskRepeat, nextText } from './dates';
   import HistorySection from './HistorySection.svelte';
   import { plainTitle } from './notes';
   import NotesFiles from './NotesFiles.svelte';
@@ -375,7 +375,7 @@
 <TaskModalMenu
   bind:open={menuOpen}
   anchor={moreButton}
-  created={createdStamp(stored.created_at, todoClock.today, todoPrefs.timeFormat, ' · ')}
+  heading={addedHeading(stored.created_at, todoClock.today)}
   {isOpen}
   repeating={repeat !== null}
   skipTo={skipTo ? nextText(skipTo, todoClock.today) : null}

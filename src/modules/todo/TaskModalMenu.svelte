@@ -1,6 +1,7 @@
 <!--
-  TaskModalMenu: the desktop Task modal's ⋯ menu, the phone's items (`taskMenuGroups`) in a `Menu`: a
-  muted "Created 12 Dec · 12:30" heading that cannot be clicked, then the Repeating task group (for a
+  TaskModalMenu: the desktop Task modal's ⋯ menu, the phone's items (`taskMenuGroups`) in a `Menu`
+  280px wide, right-aligned under ⋯ (so it stays inside the modal): a muted "Added on 12 Dec · 12:30"
+  heading that cannot be clicked, a hairline, then the Repeating task group (for a
   repeating Task), Won't do, Copy link, Move to…, View history, and after a hairline Delete in the
   danger colour with ⌘⌫. Each group is cut off by a hairline from the one above.
 -->
@@ -20,12 +21,12 @@
   interface Props extends MenuInput {
     open: boolean;
     anchor: HTMLElement | null;
-    /** "12 Dec · 12:30". */
-    created: string;
+    /** "Added on 12 Dec · 12:30". */
+    heading: string;
     /** What each action does; the menu closes first. */
     actions: Partial<Record<Exclude<MenuActionId, 'edit'>, () => void>>;
   }
-  let { open = $bindable(), anchor, created, actions, isOpen, repeating, skipTo, subtask }: Props = $props();
+  let { open = $bindable(), anchor, heading, actions, isOpen, repeating, skipTo, subtask }: Props = $props();
 
   const ICONS: Partial<Record<MenuActionId, Component<{ class?: string }>>> = {
     move: FolderInput,
@@ -45,7 +46,8 @@
         icon: ICONS[item.id],
         shortcut: item.shortcut,
         danger: item.danger,
-        separatorBefore: gi > 0 && i === 0,
+        // The first one too: the heading has a hairline under it.
+        separatorBefore: i === 0,
         // Menu closes as this runs; a picker the action opens waits until it has let go of focus.
         onselect: () => queueMicrotask(() => item.id !== 'edit' && actions[item.id]?.()),
       })),
@@ -53,4 +55,4 @@
   );
 </script>
 
-<Menu bind:open {anchor} {items} heading="Created {created}" label="Task actions" side="bottom" />
+<Menu bind:open {anchor} {items} {heading} label="Task actions" side="bottom" align="end" class="w-70" />

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   closedTime,
   commentStamp,
+  addedHeading,
   createdStamp,
   dateUpdatedMessage,
   isOverdue,
@@ -239,5 +240,12 @@ describe('rescheduledToMessage', () => {
 
   it('says the dates were removed for No date', () => {
     expect(rescheduledToMessage(2, null, TODAY)).toBe('Date removed from 2 tasks');
+  });
+});
+
+describe('addedHeading', () => {
+  it('heads the Task menu with the day and the 24-hour time it was added', () => {
+    const at = new Date(2026, 9, 21, 23, 1).getTime();
+    expect(addedHeading(at, '2026-10-22')).toBe('Added on 21 Oct · 23:01');
   });
 });

@@ -12,6 +12,8 @@
   --surface: oklch(100% 0 0);
   --surface-2: oklch(95.6% 0.01 70);
   --pop: oklch(100% 0 0);
+  /* A Menu's card on Mac and web: a step lighter than a dialog in the dark themes. */
+  --menu: var(--pop);
   --ink: oklch(21% 0.014 60);
   --muted: oklch(50% 0.016 60);
   --faint: oklch(62% 0.014 65);
@@ -135,6 +137,7 @@
   --surface: oklch(19.8% 0.01 60);
   --surface-2: oklch(23.5% 0.011 60);
   --pop: oklch(25% 0.012 60); /* dark elevation = lighter surface, not shadow */
+  --menu: oklch(29% 0.012 60);
   --ink: oklch(94% 0.009 80);
   --muted: oklch(68% 0.013 70);
   --faint: oklch(58% 0.012 65);
@@ -178,6 +181,7 @@
   --surface: oklch(14% 0.004 270);
   --surface-2: oklch(18% 0.005 270);
   --pop: oklch(20% 0.005 270);
+  --menu: oklch(24% 0.005 270);
   --line: oklch(22% 0.005 270);
   --line-strong: oklch(36% 0.006 270);
   --elev-card: none;

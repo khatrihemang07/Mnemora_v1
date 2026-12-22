@@ -168,7 +168,7 @@ export const commentStamp = (at: number, today: string, format: TimeFormat): str
 
 /**
  * When a Task was made, for the ⋯ menu: `11 Dec, 12:31` (with the year when it is not this year's).
- * The desktop menu's heading passes ` · ` as `sep` ("11 Dec · 12:31").
+ * The desktop menu's heading passes ` · ` as `sep` (`addedHeading`).
  */
 export function createdStamp(at: number, today: string, format: TimeFormat, sep = ', '): string {
   const date = localDate(new Date(at));
@@ -176,6 +176,10 @@ export function createdStamp(at: number, today: string, format: TimeFormat, sep 
   const year = y === Number(today.slice(0, 4)) ? '' : ` ${y}`;
   return `${d} ${monthShort(date)}${year}${sep}${closedTime(at, format)}`;
 }
+
+/** The desktop Task menu's heading: `Added on 21 Dec · 23:01`, always on the 24-hour clock. */
+export const addedHeading = (at: number, today: string): string =>
+  `Added on ${createdStamp(at, today, '24h', ' · ')}`;
 
 /** The When chip in the sheet: `Tomorrow · 09:00 · Every month`, or `When` while the Task has none. */
 export function whenChipLabel(
