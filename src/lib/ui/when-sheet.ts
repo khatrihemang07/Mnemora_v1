@@ -163,8 +163,16 @@ export function infoLine(date: string | null, today: string, count: number): str
   return `${dayText(date, today)} · ${tasks}`;
 }
 
+/** How many months the desktop popover draws to begin with: enough to reach `date` and one past it. */
+export function monthsToShow(today: string, date: string | null): number {
+  if (date === null) return FIRST_MONTHS;
+  const [y0, m0] = parseYmd(today);
+  const [y, m] = parseYmd(date);
+  return Math.max(FIRST_MONTHS, (y - y0) * 12 + (m - m0) + 2);
+}
+
 /** "12 Dec", with the year when it is not `today`'s year. */
-function dayMonth(date: string, today: string): string {
+export function dayMonth(date: string, today: string): string {
   const [y, , d] = parseYmd(date);
   const year = y === parseYmd(today)[0] ? '' : ` ${y}`;
   return `${d} ${monthShort(date)}${year}`;

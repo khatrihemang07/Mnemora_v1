@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
-  buildGrid,
   daysBetween,
   dayText,
-  pageForDate,
+  popoverQuickDays,
   quickDays,
   weekdayOf,
   weekStartOf,
-  withoutPicked,
 } from './when-grid';
 
 // 21 October 2026 is a Wednesday.
@@ -23,76 +21,6 @@ describe('weekStartOf', () => {
     expect(weekStartOf('2026-10-19', 'mon')).toBe('2026-10-19');
     expect(weekStartOf('2026-10-18', 'mon')).toBe('2026-10-12');
     expect(weekStartOf('2026-10-18', 'sun')).toBe('2026-10-18');
-  });
-});
-
-describe('buildGrid', () => {
-  it('is five weeks that start at this week, with no earlier week', () => {
-    const grid = buildGrid(TODAY, 'mon', 0);
-    expect(grid.cells).toHaveLength(35);
-    expect(grid.start).toBe('2026-10-19');
-    expect(grid.end).toBe('2026-11-22');
-    expect(grid.cells[0]?.date).toBe('2026-10-19');
-    expect(grid.canGoBack).toBe(false);
-  });
-
-  it('starts on Sunday with that Preference', () => {
-    const grid = buildGrid(TODAY, 'sun', 0);
-    expect(grid.start).toBe('2026-10-18');
-    expect(grid.weekdays).toEqual(['S', 'M', 'T', 'W', 'T', 'F', 'S']);
-    expect(buildGrid(TODAY, 'mon', 0).weekdays).toEqual(['M', 'T', 'W', 'T', 'F', 'S', 'S']);
-  });
-
-  it('disables the days before today and rings today', () => {
-    const grid = buildGrid(TODAY, 'mon', 0);
-    const flags = grid.cells.slice(0, 4).map((c) => [c.date, c.past, c.today]);
-    expect(flags).toEqual([
-      ['2026-10-19', true, false],
-      ['2026-10-20', true, false],
-      ['2026-10-21', false, true],
-      ['2026-10-22', false, false],
-    ]);
-    expect(grid.cells.filter((c) => c.past)).toHaveLength(2);
-  });
-
-  it('puts a tiny month label on the 1st only', () => {
-    const grid = buildGrid(TODAY, 'mon', 0);
-    const labelled = grid.cells.filter((c) => c.monthLabel);
-    expect(labelled.map((c) => [c.date, c.monthLabel])).toEqual([['2026-11-01', 'Nov']]);
-  });
-
-  it('pages by five weeks and never before this week', () => {
-    const next = buildGrid(TODAY, 'mon', 1);
-    expect(next.start).toBe('2026-11-23');
-    expect(next.canGoBack).toBe(true);
-    expect(next.cells.some((c) => c.past)).toBe(false);
-    expect(buildGrid(TODAY, 'mon', -3).start).toBe('2026-10-19');
-    expect(buildGrid(TODAY, 'mon', 2).start).toBe('2026-12-28');
-  });
-
-  it('names the month, the two months, or the two years it spans', () => {
-    expect(buildGrid('2026-10-05', 'mon', 0).heading).toBe('Oct – Nov 2026');
-    expect(buildGrid('2026-11-02', 'mon', 0).heading).toBe('Nov – Dec 2026');
-    expect(buildGrid('2026-12-14', 'mon', 0).heading).toBe('Dec 2026 – Jan 2027');
-    expect(buildGrid('2027-02-01', 'mon', 0).heading).toBe('Feb – Mar 2027');
-  });
-
-  it('labels each 1st it passes, across the year end', () => {
-    const grid = buildGrid('2026-12-14', 'mon', 0);
-    expect(grid.cells.filter((c) => c.monthLabel).map((c) => c.monthLabel)).toEqual(['Jan']);
-  });
-});
-
-describe('pageForDate', () => {
-  it('finds the page that holds a date', () => {
-    expect(pageForDate(TODAY, TODAY, 'mon')).toBe(0);
-    expect(pageForDate('2026-11-22', TODAY, 'mon')).toBe(0);
-    expect(pageForDate('2026-11-23', TODAY, 'mon')).toBe(1);
-    expect(pageForDate('2026-12-28', TODAY, 'mon')).toBe(2);
-  });
-
-  it('is the first page for earlier days', () => {
-    expect(pageForDate('2026-10-01', TODAY, 'mon')).toBe(0);
   });
 });
 
@@ -140,25 +68,41 @@ describe('dates', () => {
   });
 });
 
-describe('withoutPicked', () => {
-  it('leaves out the quick day that is the current pick', () => {
-    const days = quickDays(TODAY, 'mon');
-    expect(withoutPicked(days, '2026-10-22').map((d) => d.key)).toEqual([
-      'today',
-      'weekend',
-      'next_week',
+describe('popoverQuickDays', () => {
+  const rows = (today: string, picked: string | null, ws: 'mon' | 'sun' = 'mon') =>
+    popoverQuickDays(today, ws, picked).map((d) => [d.label, d.hint]);
+
+  it('words the weekend and dates Next week', () => {
+    expect(rows(TODAY, null)).toEqual([
+      ['Today', 'Wed'],
+      ['Tomorrow', 'Thu'],
+      ['This weekend', 'Sat'],
+      ['Next week', 'Mon 26 Oct'],
     ]);
   });
 
-  it('keeps all of them when the pick is none or not a quick day', () => {
-    const days = quickDays(TODAY, 'mon');
-    expect(withoutPicked(days, null)).toEqual(days);
-    expect(withoutPicked(days, '2026-11-30')).toEqual(days);
+  it('offers Later this week in Tomorrow’s place once Tomorrow is the date', () => {
+    expect(rows(TODAY, '2026-10-22')).toEqual([
+      ['Today', 'Wed'],
+      ['Later this week', 'Fri'],
+      ['This weekend', 'Sat'],
+      ['Next week', 'Mon 26 Oct'],
+    ]);
   });
 
-  it('drops every quick day that lands on the pick', () => {
-    // On a Saturday Weekend is Today.
-    const days = quickDays('2026-10-24', 'mon');
-    expect(withoutPicked(days, '2026-10-24').map((d) => d.key)).toEqual(['tomorrow', 'next_week']);
+  it('has no Later this week when two days on is the weekend or next week', () => {
+    // Thursday: two days on is Saturday.
+    expect(rows('2026-10-22', '2026-10-23').map((r) => r[0])).toEqual([
+      'Today',
+      'This weekend',
+      'Next week',
+    ]);
+    // Sunday: two days on is Tuesday of the next week (Monday weeks).
+    expect(rows('2026-10-25', '2026-10-26').map((r) => r[0])).toEqual(['Today', 'This weekend']);
+  });
+
+  it('leaves out the day that is already the date', () => {
+    expect(rows(TODAY, TODAY).map((r) => r[0])).toEqual(['Tomorrow', 'This weekend', 'Next week']);
+    expect(rows(TODAY, '2026-10-23').map((r) => r[0])).toContain('Tomorrow');
   });
 });

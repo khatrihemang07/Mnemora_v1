@@ -1,6 +1,6 @@
 <!--
   WhenRepeatPanel: the Repeat panel of the WhenPicker. It floats over the calendar like the Time
-  panel. Presets sit in two columns (Every day, Every 2/3/4 days, Every weekday, Weekly on ‹weekday›,
+  panel. Presets sit in two columns, one with `single` (Every day, Every 2/3/4 days, Every weekday, Weekly on ‹weekday›,
   Monthly on the ‹date›, Yearly on ‹date›); "Custom…" opens every N (1 to 99) days, weeks (with
   weekday toggles), months or years. Below, "From the due date" or "From the day it's done" (the
   latter only with an interval, not chosen weekdays) and a "Next:" line with the next three dates.
@@ -34,8 +34,10 @@
     today: string;
     onchange: (next: RepeatRule | null) => void;
     onclose: () => void;
+    /** One column of presets, for the desktop popover's width. */
+    single?: boolean;
   }
-  let { rule, date, today, onchange, onclose }: Props = $props();
+  let { rule, date, today, onchange, onclose, single = false }: Props = $props();
 
   const FREQS: { value: RepeatFreq; one: string; many: string }[] = [
     { value: 'day', one: 'Day', many: 'Days' },
@@ -159,7 +161,7 @@
 
   <div class="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-1">
     {#if view === 'presets'}
-      <div class="grid grid-cols-2 gap-px" role="group" aria-label="Repeat presets">
+      <div class="grid gap-px {single ? 'grid-cols-1' : 'grid-cols-2'}" role="group" aria-label="Repeat presets">
         {#each presets as p (p.key)}
           <button
             type="button"

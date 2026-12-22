@@ -3,9 +3,11 @@ import {
   appliesAtOnce,
   countsRange,
   dateOpenHeight,
+  dayMonth,
   endlessMonths,
   fieldText,
   infoLine,
+  monthsToShow,
   monthTitle,
   openingDraft,
   openWeekIndex,
@@ -308,5 +310,19 @@ describe('appliesAtOnce', () => {
   });
   it('leaves No date to Save', () => {
     expect(appliesAtOnce(true, { date: null })).toBe(false);
+  });
+});
+
+describe('the popover’s field and months', () => {
+  it('names a date by day and month, with the year when it is not this one', () => {
+    expect(dayMonth('2026-12-22', '2026-12-21')).toBe('22 Dec');
+    expect(dayMonth('2027-01-02', '2026-12-21')).toBe('2 Jan 2027');
+  });
+
+  it('draws enough months to reach the date, and one past it', () => {
+    expect(monthsToShow('2026-12-21', null)).toBe(3);
+    expect(monthsToShow('2026-12-21', '2027-01-02')).toBe(3);
+    expect(monthsToShow('2026-12-21', '2027-06-01')).toBe(8);
+    expect(monthsToShow('2026-12-21', '2026-01-01')).toBe(3);
   });
 });
