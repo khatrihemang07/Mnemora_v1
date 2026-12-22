@@ -7,8 +7,10 @@ import {
   endlessMonths,
   fieldText,
   infoLine,
+  monthAt,
   monthsToShow,
   monthTitle,
+  moreMonths,
   openingDraft,
   openWeekIndex,
   phoneQuickRows,
@@ -324,5 +326,29 @@ describe('the popover’s field and months', () => {
     expect(monthsToShow('2026-12-21', '2027-01-02')).toBe(3);
     expect(monthsToShow('2026-12-21', '2027-06-01')).toBe(8);
     expect(monthsToShow('2026-12-21', '2026-01-01')).toBe(3);
+  });
+});
+
+describe('the popover’s endless months', () => {
+  it('stops growing at two years, but never shrinks below a date picked further out', () => {
+    expect(moreMonths(3)).toBe(6);
+    expect(moreMonths(23)).toBe(24);
+    expect(moreMonths(24)).toBe(24);
+    expect(moreMonths(40)).toBe(40);
+  });
+
+  it('finds the month at the top by reading only the ones it passes', () => {
+    const read: number[] = [];
+    const offset = (i: number) => {
+      read.push(i);
+      return i * 200;
+    };
+    expect(monthAt(0, 24, 0, offset)).toBe(0);
+    expect(monthAt(2010, 24, 9, offset)).toBe(10);
+    expect(monthAt(1790, 24, 10, offset)).toBe(8);
+    expect(monthAt(99_999, 24, 22, offset)).toBe(23);
+    read.length = 0;
+    expect(monthAt(2010, 24, 10, offset)).toBe(10);
+    expect(new Set(read).size).toBeLessThanOrEqual(2);
   });
 });

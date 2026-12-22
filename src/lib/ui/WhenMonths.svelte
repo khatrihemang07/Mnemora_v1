@@ -1,13 +1,13 @@
 <!--
   WhenMonths: the calendar of the desktop When popover: one month on show that scrolls on to later
-  ones. A header names the month at the top ("Dec 2026") with ‹ (the month before), ○ (today) and ›,
+  ones (two years at most, unless the picked day is further). A header names the month at the top ("Dec 2026") with ‹ (the month before), ○ (today) and ›,
   over the weekday letters. The first month starts at the current week and past days are blank; today
   is ringed, the picked day filled, a day with Tasks carries a dot (amber at three or more) and a day
   a Repeat lands on a fainter ring. Arrow keys walk the days, into months not drawn yet. It opens at
   the picked day's month. `onrange` asks for the Task counts of the months drawn.
 -->
 <script lang="ts">
-  import { onMount, tick, untrack } from 'svelte';
+  import { onDestroy, onMount, tick, untrack } from 'svelte';
   import ChevronLeft from '~icons/lucide/chevron-left';
   import ChevronRight from '~icons/lucide/chevron-right';
   import Circle from '~icons/lucide/circle';
@@ -16,7 +16,7 @@
   import { prefersReducedMotion } from './reduced-motion';
   import { dayText, monthShort } from './when-grid';
   import { datesBetween, type RepeatRule } from './when-repeat';
-  import { countsRange, endlessMonths, FIRST_MONTHS, monthsToShow } from './when-sheet';
+  import { countsRange, endlessMonths, monthAt, monthsToShow, moreMonths } from './when-sheet';
 
   interface Props {
     today: string;
@@ -55,15 +55,19 @@
 
   const blocks = () => scroller?.querySelectorAll<HTMLElement>('[data-month]') ?? [];
 
+  // Scroll events come faster than frames: read the page once per frame.
+  let frame = 0;
+  onDestroy(() => cancelAnimationFrame(frame));
   function onscroll() {
+    frame ||= requestAnimationFrame(follow);
+  }
+  function follow() {
+    frame = 0;
     const el = scroller;
     if (!el) return;
-    let index = 0;
-    blocks().forEach((block, i) => {
-      if (block.offsetTop <= el.scrollTop + 8) index = i;
-    });
-    top = index;
-    if (el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_END_PX) count += FIRST_MONTHS;
+    // The scroller's children are the months.
+    top = monthAt(el.scrollTop, el.childElementCount, top, (i) => (el.children[i] as HTMLElement).offsetTop);
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_END_PX) count = moreMonths(count);
   }
 
   async function show(index: number, smooth = true) {
@@ -89,7 +93,7 @@
     const to = moveFocus(from, e.key, weekStart);
     if (!to || to < today) return;
     e.preventDefault();
-    if (to > range.to || !months.some((m) => to.startsWith(m.key))) count += FIRST_MONTHS;
+    if (to > range.to || !months.some((m) => to.startsWith(m.key))) count = moreMonths(count);
     await tick();
     scroller?.querySelector<HTMLElement>(`[data-date="${to}"]`)?.focus();
   }
