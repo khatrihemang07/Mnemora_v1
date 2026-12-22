@@ -11,7 +11,7 @@ export interface Formats {
   date: DateStyle;
   time: TimeStyle;
 }
-export const DEFAULT_FORMATS: Formats = { date: 'long', time: '24h' };
+export const DEFAULT_FORMATS: Formats = { date: 'long', time: '12h' };
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

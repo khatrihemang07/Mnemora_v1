@@ -57,7 +57,7 @@ export interface PixelPorts {
   syncLog: { add(...events: ActivityEvent[]): void };
   /** This device's name in Sync. */
   myName(): string;
-  /** How dates and times are written (the Date and Time format Preferences); long and 24 hour by default. */
+  /** How dates and times are written (the Date and Time format Preferences); long and 12 hour by default. */
   formats?: () => Formats;
   announce: {
     todoChanged(): void;

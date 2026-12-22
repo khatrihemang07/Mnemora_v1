@@ -379,7 +379,7 @@ mod tests {
             "core.page_width": "default",
             "core.reduce_motion": false,
             "core.display_name": "",
-            "core.time_format": "24h",
+            "core.time_format": "12h",
             "core.date_format": "long",
             "core.week_start": "mon",
             "core.phone_tabs": ["home", "journal", "todo"],
@@ -454,6 +454,25 @@ mod tests {
             )
             .unwrap();
         assert!(stamp > 1_704_067_200_000);
+    }
+
+    #[test]
+    fn a_chosen_24_hour_clock_is_stored_and_a_default_never_is() {
+        let mut f = fixture();
+        // Reading the default writes nothing, so there is nothing a sync could carry as a choice.
+        f.store.get_all(&f.conn).unwrap();
+        assert_eq!(stored(&f.conn, "core", "time_format").unwrap(), None);
+        f.store
+            .save_batch(&mut f.conn, &[change("core.time_format", json!("24h"))])
+            .unwrap();
+        assert_eq!(
+            stored(&f.conn, "core", "time_format").unwrap(),
+            Some(json!("24h"))
+        );
+        assert_eq!(
+            f.store.get_all(&f.conn).unwrap().values["core.time_format"],
+            json!("24h")
+        );
     }
 
     #[test]

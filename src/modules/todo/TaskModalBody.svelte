@@ -490,7 +490,7 @@
 <TaskModalMenu
   bind:open={menuOpen}
   anchor={moreButton}
-  heading={addedHeading(stored.created_at, todoClock.today)}
+  heading={addedHeading(stored.created_at, todoClock.today, todoPrefs.timeFormat)}
   {isOpen}
   repeating={repeat !== null}
   skipTo={skipTo ? nextText(skipTo, todoClock.today) : null}

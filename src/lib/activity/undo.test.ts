@@ -33,18 +33,19 @@ describe('undoOutcome', () => {
     const out = undoOutcome(
       result({ clashes: [{ field: 'due_date', replaced: '2026-12-23', put_back: '2026-12-18' }] }),
       'Call dentist',
+      '12h',
     );
     expect(out.message).toBe('Undid “Call dentist” · your later Due date Wed 23 Dec replaced');
   });
 
   it('words ⌘Z and ⌘⇧Z like the Undo button', () => {
-    expect(undidText('Moved to Mon')).toBe(undoOutcome(result(), 'Moved to Mon').message);
+    expect(undidText('Moved to Mon')).toBe(undoOutcome(result(), 'Moved to Mon', '12h').message);
     expect(redidText('Moved to Mon')).toBe('Redid “Moved to Mon”');
     expect(undidText('x'.repeat(60))).toBe(`Undid “${'x'.repeat(39)}…”`);
   });
 
   it('says Undid with Redo', () => {
-    expect(undoOutcome(result(), 'Moved to Mon')).toEqual({
+    expect(undoOutcome(result(), 'Moved to Mon', '12h')).toEqual({
       message: 'Undid “Moved to Mon”',
       action: { label: 'Redo', kind: 'redo' },
     });
@@ -54,6 +55,7 @@ describe('undoOutcome', () => {
     const out = undoOutcome(
       result({ clashes: [{ field: 'due_date', replaced: 'Wed', put_back: 'Mon' }] }),
       'Moved',
+      '12h',
     );
     expect(out.message).toBe('Undid “Moved” · your later Due date Wed replaced');
     expect(out.action).toEqual({
@@ -72,6 +74,7 @@ describe('undoOutcome', () => {
         ],
       }),
       'x',
+      '12h',
     );
     expect(out.message).toBe('Undid “x” · your later Due date Wed, Priority High replaced');
     expect(out.action).toEqual({
@@ -82,7 +85,7 @@ describe('undoOutcome', () => {
   });
 
   it('says a created item with later edits was removed, with Undo', () => {
-    expect(undoOutcome(result({ had_later_edits: true }), 'Call dentist')).toEqual({
+    expect(undoOutcome(result({ had_later_edits: true }), 'Call dentist', '12h')).toEqual({
       message: 'Removed “Call dentist” (had later edits)',
       action: { label: 'Undo', kind: 'redo' },
     });
@@ -91,7 +94,13 @@ describe('undoOutcome', () => {
 
 describe('sourceMark', () => {
   const mark = (source: ActivityRowView['source'], origin: string | null) =>
-    sourceMark({ source, origin });
+    sourceMark({ source, origin }, '24h');
+
+  it('names a So far’s time as the Time format says', () => {
+    const so = { source: 'ai' as const, origin: 'sofar/day/2026-12-16@14:05' };
+    expect(sourceMark(so, '12h')?.text).toBe('by AI · So far · Wed 16 Dec · 2:05 PM');
+    expect(sourceMark(so, '24h')?.text).toBe('by AI · So far · Wed 16 Dec · 14:05');
+  });
 
   it('links a Run to its Conversation', () => {
     expect(mark('ai', 'run/c1/q1')).toEqual({
@@ -148,6 +157,19 @@ describe('undoSubject', () => {
     );
     expect(undoSubject({ label: 'Created', detail: 'in Errands', title: ' ' })).toBe(
       'Created in Errands',
+    );
+  });
+});
+
+describe('a time a later change had set', () => {
+  const clash = { field: 'due_time', replaced: '14:00', put_back: '09:00' };
+
+  it('is named as the Time format says', () => {
+    expect(undoOutcome(result({ clashes: [clash] }), 'Call', '12h').message).toBe(
+      'Undid “Call” · your later Due time 2:00 PM replaced',
+    );
+    expect(undoOutcome(result({ clashes: [clash] }), 'Call', '24h').message).toBe(
+      'Undid “Call” · your later Due time 14:00 replaced',
     );
   });
 });

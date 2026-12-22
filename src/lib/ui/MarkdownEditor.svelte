@@ -12,9 +12,10 @@
   import { onMount, tick } from 'svelte';
   import { keyboard } from '../keyboard.svelte';
   import { openExternal } from '../open-external';
+  import { savedTimeFormat } from '../settings/saved';
+  import { slashValues as formatSlashValues } from '../time/slash-values';
   import { viewport } from '../viewport.svelte';
-  import { formatDate } from '../time/format';
-  import type { EdgeCover } from './markdown/scroll-margins';
+    import type { EdgeCover } from './markdown/scroll-margins';
   import type { EditorController, SlashState } from './markdown/editor-core';
   import type { EditorCommand } from './markdown/shortcuts';
   import type { SlashValues } from './markdown/slash';
@@ -72,11 +73,7 @@
   }: Props = $props();
 
   function defaultSlashValues(): SlashValues {
-    const now = new Date();
-    return {
-      date: formatDate(now, 'long'),
-      time: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    };
+    return formatSlashValues(new Date(), 'long', savedTimeFormat());
   }
 
   const listId = `md-slash-${Math.random().toString(36).slice(2, 8)}`;

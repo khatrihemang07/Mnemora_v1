@@ -2,11 +2,12 @@
      that made it) or "from Next". -->
 <script lang="ts">
   import type { ActivityRowView } from '../ipc/bindings';
+  import type { TimeFormat } from '../time/format';
   import { openInApp } from '../open-external';
   import { sourceMark } from './undo';
 
-  let { row }: { row: ActivityRowView } = $props();
-  const mark = $derived(sourceMark(row));
+  let { row, timeFormat }: { row: ActivityRowView; timeFormat: TimeFormat } = $props();
+  const mark = $derived(sourceMark(row, timeFormat));
 </script>
 
 {#if mark}

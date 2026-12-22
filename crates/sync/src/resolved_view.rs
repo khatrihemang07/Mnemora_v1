@@ -123,10 +123,10 @@ impl Formats {
                 "iso" => DateStyle::Iso,
                 _ => DateStyle::Long,
             },
-            time: if text("time_format")? == "12h" {
-                TimeStyle::H12
-            } else {
+            time: if text("time_format")? == "24h" {
                 TimeStyle::H24
+            } else {
+                TimeStyle::H12
             },
         })
     }

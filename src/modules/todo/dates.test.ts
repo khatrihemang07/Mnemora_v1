@@ -246,8 +246,9 @@ describe('rescheduledToMessage', () => {
 });
 
 describe('addedHeading', () => {
-  it('heads the Task menu with the day and the 24-hour time it was added', () => {
+  it('heads the Task menu with the day and the time it was added, as the Time format says', () => {
     const at = new Date(2026, 9, 21, 23, 1).getTime();
-    expect(addedHeading(at, '2026-10-22')).toBe('Added on 21 Oct · 23:01');
+    expect(addedHeading(at, '2026-10-22', '12h')).toBe('Added on 21 Oct · 11:01 PM');
+    expect(addedHeading(at, '2026-10-22', '24h')).toBe('Added on 21 Oct · 23:01');
   });
 });

@@ -5,6 +5,7 @@ import {
   type RecordRef,
 } from '../ipc/bindings';
 import { unwrap } from '../ipc/unwrap';
+import { savedTimeFormat } from '../settings/saved';
 import { notify, notifyAction, notifyError } from '../ui/toast';
 import { zoneOf } from './queries';
 import { keepReading, newestOwn, pickUndo, redoStillValid, undoneWhat } from './session-undo';
@@ -56,7 +57,7 @@ export async function undoLatest(): Promise<void> {
     last = result.new_record;
     if (result.clashes.length > 0 || result.had_later_edits) {
       // The longer toast names what was replaced and offers to keep it.
-      const outcome = undoOutcome(result, row.title.trim() || what);
+      const outcome = undoOutcome(result, row.title.trim() || what, savedTimeFormat());
       notifyAction(outcome.message, outcome.action.label, () => {
         if (outcome.action.kind === 'useInstead')
           void useInstead(result.new_record, outcome.action.fields, what);

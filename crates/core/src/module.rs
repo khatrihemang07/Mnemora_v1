@@ -338,7 +338,7 @@ impl Module for CoreModule {
         reg.register(
             m,
             "time_format",
-            json!("24h"),
+            json!("12h"),
             validate::one_of(&["24h", "12h"]),
         );
         reg.register(

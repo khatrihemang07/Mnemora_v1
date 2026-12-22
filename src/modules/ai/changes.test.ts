@@ -15,17 +15,17 @@ const change = (over: Partial<ChangeMade> = {}): ChangeMade => ({
 });
 
 describe('changeLine', () => {
-  it('names a day in the detail the way the app does', () => {
-    expect(changeLine(change({ verb: 'rescheduled', detail: 'Due 2026-12-23 09:30' }))).toBe(
-      'Rescheduled Task “Call dentist” · Due Wed 23 Dec 09:30',
-    );
+  it('names a day and a time in the detail the way the app does', () => {
+    const due = change({ verb: 'rescheduled', detail: 'Due 2026-12-23 21:30' });
+    expect(changeLine(due, '12h')).toBe('Rescheduled Task “Call dentist” · Due Wed 23 Dec 9:30 PM');
+    expect(changeLine(due, '24h')).toBe('Rescheduled Task “Call dentist” · Due Wed 23 Dec 21:30');
   });
 
   it('reads verb, thing, title and detail', () => {
-    expect(changeLine(change())).toBe('Created Task “Call dentist” · Tomorrow');
-    expect(changeLine(change({ entity: 'journal_entry', verb: 'appended', detail: null }))).toBe(
-      'Added to Entry “Call dentist”',
-    );
+    expect(changeLine(change(), '12h')).toBe('Created Task “Call dentist” · Tomorrow');
+    expect(
+      changeLine(change({ entity: 'journal_entry', verb: 'appended', detail: null }), '12h'),
+    ).toBe('Added to Entry “Call dentist”');
   });
 });
 

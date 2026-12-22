@@ -154,7 +154,7 @@ fn the_sheet_reads_a_task_worded_as_the_app_words_it() {
     assert_eq!(
         sheet["when"],
         json!({
-            "label": "Tomorrow", "tone": "tomorrow", "time": "09:00", "repeats": false,
+            "label": "Tomorrow", "tone": "tomorrow", "time": "9:00 AM", "repeats": false,
             "enabled": true,
             "value": { "date": "2026-10-22", "time": "09:00", "repeat": null },
         })

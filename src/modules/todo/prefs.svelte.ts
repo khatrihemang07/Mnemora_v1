@@ -7,7 +7,7 @@ import type { WeekStart } from '../../lib/ui/calendar';
 /** The General Settings Todo's date and time displays follow, kept where every row can read them. */
 class TodoPrefs {
   weekStart = $state<WeekStart>('mon');
-  timeFormat = $state<TimeFormat>('24h');
+  timeFormat = $state<TimeFormat>('12h');
   /** "Recognise dates in titles": whether the capture box reads typed words. On by default. */
   parseDates = $state(true);
 }

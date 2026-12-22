@@ -26,3 +26,10 @@ describe('readCore pageWidth', () => {
     expect(readCore({ 'core.page_width': 3 }).pageWidth).toBe('default');
   });
 });
+
+describe('the time format', () => {
+  it('is 12-hour until 24-hour is chosen', () => {
+    expect(readCore().timeFormat).toBe('12h');
+    expect(readCore({ 'core.time_format': '24h' }).timeFormat).toBe('24h');
+  });
+});

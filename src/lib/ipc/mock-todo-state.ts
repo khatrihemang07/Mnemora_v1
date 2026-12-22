@@ -3,6 +3,7 @@
  * the small helpers that read and write them. The commands are in `mock-todo-*.ts` by area.
  */
 
+import type { TimeFormat } from '../time/format';
 import { nextDue, type RepeatRule } from '../ui/when-repeat';
 import type { Comment, LocalNow, Task, TodoList } from './bindings';
 import type { CommentEvent, LogRecord } from './mock-todo-activity';
@@ -207,7 +208,10 @@ export function createTodoState(prefs: (key: string) => unknown = () => undefine
     const { deleted: _deleted, deleted_at: _at, ...list } = l;
     return list;
   };
+  /** The `core.time_format` Preference, 12-hour until 24-hour is chosen. */
+  const timeFormat = (): TimeFormat => (prefs('core.time_format') === '24h' ? '24h' : '12h');
   return {
+    timeFormat,
     all,
     lists,
     comments,

@@ -321,7 +321,8 @@ pub fn timeline(
         None => None,
     };
     let size = usize::try_from(req.limit.clamp(1, MAX_PAGE)).unwrap_or(1);
-    let found = page(activity, conn, req.query, after.as_ref(), size)?;
+    let mut found = page(activity, conn, req.query, after.as_ref(), size)?;
+    activity.reword(conn, &mut found.rows);
     let mut days = days_of(activity, &found.rows, devices, this_device, req.zone);
     // What stands undone is read from the log, in one pass over the page's items.
     let offered: Vec<RecordRef> = days

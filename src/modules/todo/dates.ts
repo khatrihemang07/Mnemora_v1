@@ -178,9 +178,9 @@ export function createdStamp(at: number, today: string, format: TimeFormat, sep 
   return `${d} ${monthShort(date)}${year}${sep}${closedTime(at, format)}`;
 }
 
-/** The desktop Task menu's heading: `Added on 21 Dec · 23:01`, always on the 24-hour clock. */
-export const addedHeading = (at: number, today: string): string =>
-  `Added on ${createdStamp(at, today, '24h', ' · ')}`;
+/** The desktop Task menu's heading: `Added on 21 Dec · 11:01 PM`, as the Time format says. */
+export const addedHeading = (at: number, today: string, format: TimeFormat): string =>
+  `Added on ${createdStamp(at, today, format, ' · ')}`;
 
 /** The When chip in the sheet: `Tomorrow · 09:00 · Every month`, or `When` while the Task has none. */
 export function whenChipLabel(

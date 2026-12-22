@@ -68,7 +68,7 @@
             </div>
             {#if r.excerpt}<div class="text-muted italic wrap-anywhere">‘{r.excerpt}’</div>{/if}
             <div class="text-xs text-faint">
-              {smallPrint(r, clock.now, timeFormat)}{#if sourceMark(r)}{DOT}<RowMarks row={r} />{/if}
+              {smallPrint(r, clock.now, timeFormat)}{#if sourceMark(r, timeFormat)}{DOT}<RowMarks row={r} {timeFormat} />{/if}
             </div>
           </div>
           <UndoControls row={r} always />
