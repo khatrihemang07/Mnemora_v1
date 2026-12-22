@@ -14,7 +14,10 @@
   unknown #Name offers "New list" and is made when the Task is added. ⇧↵ drops into notes (⌫ on
   empty notes goes back to the title, ⌘↵ adds). A multi-line paste is one Task: the first line is
   the title, the rest its notes.
-  Adding (mode "add"): Enter adds and the box stays open for the next one; Esc or clicking away
+  On Mac and web the chips are outlined with no chevron, a set one has an × that unsets it, a
+  leading grey + opens the same menu as the phone's, and a 28px square accent button sends.
+  `floating` is the Quick add card: one row ("+ · Task name · × · send") while empty, and one-shot.
+  Adding (mode "add"): Enter adds and the box stays open for the next one (not `floating`); Esc or clicking away
   closes it, asking first (Add / Discard / Keep editing) when something was typed. Quick edit (mode
   "edit"): the box is pre-filled with the Task; words already in the old title are not read again,
   only new text; Enter saves (with Undo); Esc or clicking away with changes asks Save / Discard /
@@ -93,6 +96,7 @@
     unchangedRanges,
   } from './capture';
   import { dateChip } from './quick-add-card';
+  import { floatingExpanded } from './quick-add-float';
   import { landedIn, taskRepeat, WHEN_TONE_TEXT } from './dates';
   import { todoNav } from './nav.svelte';
   import ListGlyph from './ListGlyph.svelte';
@@ -158,6 +162,11 @@
     focusOnMount?: boolean;
     /** The phone's docked Quick add: no checkbox, a round + menu and round Add button in the bottom row. */
     docked?: boolean;
+    /**
+     * The floating Quick add card on Mac and web: no checkbox or frame of its own, one row while
+     * empty, and one-shot (the host closes it after an add).
+     */
+    floating?: boolean;
     /** The desktop end-of-group composer: a bordered box without the checkbox, Notes chip or dashed rule (D25). */
     composer?: boolean;
     /**
@@ -188,6 +197,7 @@
     keys,
     focusOnMount = true,
     docked = false,
+    floating = false,
     composer = false,
     listLocked = false,
   }: Props = $props();
@@ -197,6 +207,9 @@
   // The mirror and the field share one type setting, so the highlights line up with the text.
   const fieldType = $derived(titleOnly ? cls : docked ? 'py-0 leading-[26px]' : 'py-[3px] leading-[1.45]');
   const PRIORITY_HUE = ['--danger', '--warning', '--accent'];
+  const PRIORITY_TEXT = ['text-danger', 'text-warning', 'text-accent'];
+  /** The Mac and web layout: outlined chips, a leading +, a square send. */
+  const desktopLook = $derived(!viewport.isPhone && !docked && !titleOnly);
 
   // --- State -------------------------------------------------------------------------------------
   // svelte-ignore state_referenced_locally -- the box starts from the Task it was opened on
@@ -227,6 +240,12 @@
   let plusBtn = $state<HTMLButtonElement | null>(null);
   /** The docked card's row of property chips, which scrolls sideways. */
   let chipStrip = $state<HTMLElement | null>(null);
+  /** The floating card while it is still one row: no chips yet. */
+  const compact = $derived(
+    floating && !floatingExpanded({ text, notesOpen, handTouched: Object.keys(hand).length > 0 }),
+  );
+  /** Frame and indent: the boxes that draw their own checkbox. */
+  const bare = $derived(titleOnly || docked || composer || floating);
   const pickerOpen = $derived(listOpen || whenOpen || priorityOpen || plusOpen);
   // Phone menus hang above the whole Quick add card, not over its title.
   const menuOver = $derived(docked ? (root?.closest<HTMLElement>('[role="dialog"]') ?? null) : null);
@@ -361,6 +380,12 @@
     words = ignoreKinds(words, parsed, ['prio']);
   }
 
+  /** A chip's ×: the title keeps the cursor, since the × goes away with the value. */
+  function unset(clear: () => void) {
+    clear();
+    input?.focus();
+  }
+
   // Back to the title once a picker closes. The docked card's menus never take focus from it, and
   // focusing after one would only bring back a keyboard that was put away.
   const awayFromTitle = $derived(docked ? whenOpen : pickerOpen);
@@ -431,17 +456,22 @@
         source: source ?? (quickAdded ? 'quick_add' : null),
         parentId,
       });
-      // The next Task starts clean; what was typed meanwhile is kept.
-      if (text === typed) {
-        text = '';
-        caret = 0;
+      if (floating) {
+        // One-shot: the card fades out as it stands, and leaving it asks nothing.
+        cancelled = true;
+      } else {
+        // The next Task starts clean; what was typed meanwhile is kept.
+        if (text === typed) {
+          text = '';
+          caret = 0;
+        }
+        notes = '';
+        notesOpen = false;
+        words = NO_WORDS;
+        hand = {};
+        parsed = null;
+        if (chipStrip) chipStrip.scrollLeft = 0;
       }
-      notes = '';
-      notesOpen = false;
-      words = NO_WORDS;
-      hand = {};
-      parsed = null;
-      if (chipStrip) chipStrip.scrollLeft = 0;
       await invalidateTodo();
       const where = target === null ? 'Inbox' : (f.newList ?? listName(target));
       onadded?.(added, where);
@@ -452,9 +482,11 @@
         const list = target === null ? null : where;
         notify(quickAddedMessage(added.title, landedIn(added, list, todoClock.today)));
       }
-      await tick();
-      input?.focus();
-      input?.scrollIntoView({ block: 'nearest' });
+      if (!floating) {
+        await tick();
+        input?.focus();
+        input?.scrollIntoView({ block: 'nearest' });
+      }
       return true;
     } catch (e) {
       notifyError(e instanceof IpcError ? e.message : "Couldn't add the Task");
@@ -755,25 +787,27 @@
     ? 'min-w-0 flex-1'
     : docked
       ? cls
-      : composer
+      : floating
+        ? cls
+        : composer
         ? 'rounded-md border border-line bg-surface px-3 py-2.5 ' + cls
         : 'rounded-md bg-surface px-2.5 py-2 shadow-pop ' + cls}
 >
   <div
-    class="grid gap-x-2 {titleOnly ? 'items-center' : 'items-start'} {titleOnly || docked || composer
+    class="grid gap-x-2 {titleOnly ? 'items-center' : 'items-start'} {bare
       ? 'grid-cols-[1fr]'
       : 'grid-cols-[26px_1fr] phone:grid-cols-[30px_1fr]'}"
   >
-    {#if !titleOnly && !docked && !composer}
+    {#if !bare}
       <span aria-hidden="true" class="pointer-events-none grid h-[calc(1lh+6px)] place-items-center leading-[1.45]">
         <TaskCheckbox checked={false} label="New task" disabled />
       </span>
     {/if}
-    <div class="relative min-w-0">
+    <div class="relative min-w-0 {compact ? 'pr-17 pl-9' : ''}">
       <div
         bind:this={mirror}
         aria-hidden="true"
-        class="pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap text-ink [overflow-wrap:anywhere] {maxHeight === null ? '' : '[scrollbar-gutter:stable]'} {fieldType}"
+        class="pointer-events-none absolute inset-y-0 {compact ? 'right-17 left-9' : 'inset-x-0'} overflow-hidden whitespace-pre-wrap text-ink [overflow-wrap:anywhere] {maxHeight === null ? '' : '[scrollbar-gutter:stable]'} {fieldType}"
       >
         {#each segments as seg, i (i)}{#if seg.mark}<mark class="rounded-[4px] bg-capture-mark text-on-capture-mark">{seg.text}</mark
             >{:else}{seg.text}{/if}{/each}
@@ -806,7 +840,7 @@
     </div>
   </div>
 
-  <div class={titleOnly || docked || composer ? '' : 'ml-8.5 phone:ml-9.5'}>
+  <div class={bare ? '' : 'ml-8.5 phone:ml-9.5'}>
     <div role="status" aria-live="polite">
       {#if limit.over}
         <p class="pt-1 text-xs text-danger">Title limit: {limit.count} / {MAX_TITLE}</p>
@@ -864,6 +898,7 @@
             <Chip
               {...props}
               class="{c} cursor-default! hover:border-line-strong!"
+              boxed={desktopLook}
               chevron={false}
               aria-disabled="true"
               aria-label="List: {chosenList?.name ?? 'Inbox'}. Sub-tasks stay in their parent’s List"
@@ -883,6 +918,9 @@
       <Chip
         class={c}
         square={docked}
+        boxed={desktopLook}
+        onclear={desktopLook && (chosenList || fields.newList) ? () => unset(() => pickList(null)) : undefined}
+        clearLabel="Clear List"
         aria-expanded={listOpen}
         bind:ref={listChip}
         tone={chosenList || fields.newList ? 'warm' : 'plain'}
@@ -896,11 +934,11 @@
         }}
       >
         {#if fields.newList}
-          <ListPlus class={docked ? 'size-5' : 'size-3.5'} />
+          <ListPlus class={docked ? 'size-5' : desktopLook ? 'size-3.5 text-hue-todo' : 'size-3.5'} />
           <span class="max-w-40 truncate">{fields.newList}</span>
         {:else if chosenList}
           <ListGlyph emoji={chosenList.emoji} class={docked ? '[&_span]:text-base [&_svg]:size-5' : '[&_span]:text-sm [&_svg]:size-3.5'} />
-          <span class="max-w-40 truncate">{chosenList.name}</span>
+          <span class="max-w-40 truncate {desktopLook ? 'text-hue-todo' : ''}">{chosenList.name}</span>
         {:else}
           <Inbox class={docked ? 'size-5' : 'size-3.5'} />
           Inbox
@@ -910,6 +948,11 @@
       <Chip
         class={c}
         square={docked}
+        boxed={desktopLook}
+        onclear={desktopLook && (fields.date || fields.time)
+          ? () => unset(() => pickWhen({ date: null, time: null, repeat: null }))
+          : undefined}
+        clearLabel="Clear date"
         bind:ref={whenChip}
         tone={fields.date || fields.time ? 'warm' : 'plain'}
         hue="--hue-todo"
@@ -929,9 +972,12 @@
       <Chip
         class={c}
         square={docked}
+        boxed={desktopLook}
+        onclear={desktopLook && fields.priority < 4 ? () => unset(() => pickPriority(4)) : undefined}
+        clearLabel="Clear Priority"
         aria-expanded={priorityOpen}
         bind:ref={priorityChip}
-        icon={Flag}
+        icon={desktopLook ? undefined : Flag}
         tone={fields.priority < 4 ? 'warm' : 'plain'}
         hue={PRIORITY_HUE[fields.priority - 1] ?? '--accent'}
         aria-label="Priority: {PRIORITY_NAMES[fields.priority]}"
@@ -942,7 +988,13 @@
           priorityOpen = true;
         }}
       >
-        {fields.priority < 4 ? `P${fields.priority}` : 'Priority'}
+        {#if desktopLook}
+          <span class="inline-flex items-center gap-1 {PRIORITY_TEXT[fields.priority - 1] ?? ''}">
+            <Flag class="size-3.5" />{fields.priority < 4 ? `P${fields.priority}` : 'Priority'}
+          </span>
+        {:else}
+          {fields.priority < 4 ? `P${fields.priority}` : 'Priority'}
+        {/if}
       </Chip>
     {/snippet}
     {#if docked}
@@ -972,10 +1024,59 @@
           onclick={submitByTap}
         />
       </div>
+    {:else if desktopLook}
+      <!-- Empty and floating, the row is pulled up over the title's line: + at its left, × and send at its right. -->
+      <div
+        class="flex items-center gap-1.5 {compact
+          ? 'pointer-events-none relative -mt-7 h-7'
+          : composer || floating
+            ? 'mt-2'
+            : 'mt-1.5 border-t border-dashed border-line pt-1.5'}"
+      >
+        {#if !editing}
+          <IconButton
+            bind:ref={plusBtn}
+            icon={Plus}
+            label="More: notes, time, repeat"
+            tooltip={false}
+            size="sm"
+            aria-haspopup="menu"
+            aria-expanded={plusOpen}
+            onpointerdown={keepFocus}
+            onclick={() => (plusOpen = !plusOpen)}
+            class="pointer-events-auto flex-none rounded-[6px]! bg-active text-ink!"
+          />
+        {/if}
+        {#if !compact}
+          <div class="flex min-w-0 flex-wrap items-center gap-1.5">{@render propertyChips('')}</div>
+        {/if}
+        <div class="pointer-events-auto ml-auto flex flex-none items-center gap-1">
+          <IconButton
+            icon={X}
+            label={editing ? 'Cancel' : 'Close'}
+            shortcut="Esc"
+            variant="quiet"
+            size="sm"
+            onpointerdown={keepFocus}
+            onclick={cancel}
+          />
+          <IconButton
+            icon={editing ? Check : ArrowUp}
+            label={editing ? 'Save' : 'Add'}
+            shortcut="↵"
+            variant="solid"
+            size="sm"
+            aria-disabled={!text.trim() || busy || blocked}
+            class="rounded-[6px]! {!text.trim() || busy || blocked ? 'opacity-50' : ''}"
+            onpointerdown={keepFocus}
+            onclick={submitByTap}
+          />
+        </div>
+      </div>
     {:else if !titleOnly}
-    <div class="flex flex-wrap items-center gap-1.5 {composer ? 'mt-2' : 'mt-1.5 border-t border-dashed border-line pt-1.5'}">
+    <div class="flex flex-wrap items-center gap-1.5 mt-1.5 border-t border-dashed border-line pt-1.5">
       {@render propertyChips('')}
-      {#if !editing && !notesOpen && !composer}
+      {#if !editing && !notesOpen}
         <Chip icon={StickyNote} aria-label="Add notes" onpointerdown={keepFocus} onclick={() => void openNotes()}>
           Notes
         </Chip>
@@ -1021,7 +1122,7 @@
     {/each}
   </PhoneMenu>
 {:else}
-  <Menu bind:open={plusOpen} anchor={plusBtn} items={plusItems} label="More" side="top" />
+  <Menu bind:open={plusOpen} anchor={plusBtn} items={plusItems} label="More" side={floating ? 'bottom' : 'top'} />
 {/if}
 
 <ListPicker
@@ -1044,7 +1145,7 @@
 />
 <WhenHost
   bind:open={whenOpen}
-  anchor={whenChip}
+  anchor={compact ? plusBtn : whenChip}
   value={{ date: fields.date, time: fields.time, repeat: fields.repeat }}
   exclude={editing && task ? task.id : null}
   onchange={pickWhen}

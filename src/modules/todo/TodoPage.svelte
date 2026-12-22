@@ -219,10 +219,20 @@
     untrack(() => currentScroller()?.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' }));
   });
 
+  /** The day and List a Task added from this view gets. */
+  const herePlace = () =>
+    addPlaceFor(todoNav.view, todoClock.today, addDays(todoClock.today, 1));
+  // Q and "New task" on Mac and web float Quick add for this view's place.
+  $effect(() => {
+    quickAdd.viewPlace = herePlace;
+    return () => {
+      quickAdd.viewPlace = null;
+    };
+  });
+
   /** The + button: the capture box in a bottom sheet, for the place this view stands for. */
   function addHere() {
-    const today = todoClock.today;
-    const place = addPlaceFor(todoNav.view, today, addDays(today, 1));
+    const place = herePlace();
     quickAdd.openFloating(place.date, place.listId);
   }
 

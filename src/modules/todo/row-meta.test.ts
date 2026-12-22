@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { addRowLabel, childrenAction, foldInGutter, hoverActions, listAtRight, metaOrder } from './row-meta';
+import {
+  addRowLabel,
+  childrenAction,
+  foldInGutter,
+  hoverActions,
+  listAtRight,
+  metaOrder,
+} from './row-meta';
 
 describe('metaOrder', () => {
   it('keeps the phone order: date, time, Repeat, closed, sub-tasks, checklist, comments', () => {

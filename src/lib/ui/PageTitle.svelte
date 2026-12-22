@@ -41,7 +41,7 @@
 </script>
 
 {#if !viewport.isPhone}
-  <div class="mb-1 pt-1">
+  <div data-page-title class="mb-1 pt-1">
     <div class="flex items-center gap-3">
       {#if Icon}<span class="shrink-0 text-accent"><Icon class="size-7" /></span>{/if}
       <h1

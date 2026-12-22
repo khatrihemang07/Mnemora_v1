@@ -1,14 +1,19 @@
 import type { QuickAddRequest } from '../../lib/quick-add-request.svelte';
+import { viewport } from '../../lib/viewport.svelte';
 import { todoSearch } from './search.svelte';
 
 /**
- * Q, and the top bar's "New task". Inside Todo the box opens in place: the first "+ New task" row
- * on the page is clicked, so the Task inherits that place (Today, a List, an Upcoming day). Where
- * the page has no such row, and everywhere outside Todo, the floating Quick add opens (Inbox).
+ * Q, and the top bar's "New task". On Mac and web the floating Quick add opens, inside Todo for the
+ * view's place (Today, a List, Upcoming's tomorrow) and elsewhere for the Inbox. On a phone, inside
+ * Todo the first "+ New task" row on the page is clicked, so the Task inherits that place.
  */
 class QuickAdd {
   /** The floating box is open. */
   floating = $state(false);
+  /** The day and List the view on screen stands for; Todo's page sets it while it is mounted. */
+  viewPlace: (() => { date: string | null; listId: string | null }) | null = null;
+  /** It opened over the Task modal, so it needs a modal layer of its own. */
+  overModal = $state(false);
   /** The day a Task added in the floating box is due: Home's Add button opens it on today. */
   date = $state<string | null>(null);
   /** The List a Task added in the floating box goes to (the phone's + inside a List). */
@@ -26,6 +31,11 @@ class QuickAdd {
 
   /** `inTodo`: the shell says Todo is the page on screen. */
   request(inTodo: boolean): void {
+    if (inTodo && !viewport.isPhone) {
+      const place = this.viewPlace?.();
+      this.openFloating(place?.date ?? null, place?.listId ?? null);
+      return;
+    }
     // While search covers the page, its rows are not there to click: the floating box opens.
     if (inTodo && !todoSearch.active && typeof document !== 'undefined') {
       const open = document.querySelector<HTMLInputElement>('[data-capture-box] input');
@@ -50,6 +60,8 @@ class QuickAdd {
     this.date = date;
     this.listId = listId;
     this.tagged = tagged;
+    this.overModal =
+      typeof document !== 'undefined' && document.querySelector('[data-task-sheet]') !== null;
     this.floating = true;
   }
 

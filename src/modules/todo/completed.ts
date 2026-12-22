@@ -25,7 +25,8 @@ export function inboxDone(
   const shown: Task[] = [];
   const folded: Task[] = [];
   for (const day of days) {
-    const into = mode === 'shown' || (mode === 'today_shown' && day.date === today) ? shown : folded;
+    const into =
+      mode === 'shown' || (mode === 'today_shown' && day.date === today) ? shown : folded;
     into.push(...day.tasks.filter((t) => t.list_id === null && !inTree.has(t.id)));
   }
   return { mode, shown, folded };
