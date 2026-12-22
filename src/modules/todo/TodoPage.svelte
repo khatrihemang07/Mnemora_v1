@@ -416,7 +416,8 @@
 
 <div class="relative flex h-full flex-col desktop:[--page-width:var(--todo-page-width)]" {@attach isMobileOs ? undefined : tabStroke}>
   {#if !viewport.isPhone}
-    <div class="shrink-0 px-(--pad) pt-(--page-top)" inert={todoSearch.active}>
+    <!-- The bar reserves the same gutters as the page's scroller, so both columns line up. -->
+    <div class="shrink-0 overflow-y-hidden px-(--pad) pt-(--page-top) [scrollbar-gutter:stable_both-edges]" inert={todoSearch.active}>
       <div class="page-column"><TodoBar /></div>
     </div>
   {/if}
@@ -431,7 +432,7 @@
         <div
           data-task-scope={shown ? 'view' : undefined}
           data-page-scroller="todo:{pane.view.kind}:{pane.view.id}"
-          class="selectable absolute top-0 h-full w-full overflow-y-auto px-(--pad) pb-(--pad) phone:pt-(--page-top) phone:pb-24 phone:[scrollbar-width:none]"
+          class="selectable absolute top-0 h-full w-full overflow-y-auto px-(--pad) pb-(--pad) phone:pt-(--page-top) phone:pb-24 phone:[scrollbar-width:none] desktop:[scrollbar-gutter:stable_both-edges]"
           style:left={pane.side === 0 ? undefined : `${pane.side * 100}%`}
           style:touch-action="pan-y"
           inert={!shown}
