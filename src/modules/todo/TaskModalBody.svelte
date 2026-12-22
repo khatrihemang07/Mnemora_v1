@@ -1,7 +1,8 @@
 <!--
   TaskModalBody: the desktop Task modal's content for one loaded Task, drawn inside TaskModal's shell
   (TaskSheetBody keeps the phone's sheet and the Task's editing session, and hands this what it needs).
-  Main column: for a Sub-task the bordered parent pill "◇ Parent │ ⤷ n ›" (back to the parent), the
+  Main column: for a Sub-task the bordered parent box "◇ Parent │ ⤷ n ›" (both halves go back to
+  the parent; each lights on its own), the
   diamond, and beside it the title with the notes right under it (a quiet "Notes" line, or the
   rendered text, 13px grey), then Sub-tasks and Comments. A click on the title or the notes edits both
   in one bordered box (`titleBox` and the Markdown editor) with Cancel and Save under it; nothing is
@@ -27,6 +28,7 @@
   import MarkdownView from '../../lib/ui/MarkdownView.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import TaskCheckbox from '../../lib/ui/TaskCheckbox.svelte';
+  import Tooltip from '../../lib/ui/Tooltip.svelte';
   import { todoClock } from './clock.svelte';
   import CommentsSection from './CommentsSection.svelte';
   import { addedHeading, type taskRepeat, nextText } from './dates';
@@ -340,24 +342,36 @@
   {/snippet}
   <div class="flex flex-col gap-3">
     {#if parentCrumb}
-      <!-- D31: the direct parent only, as a bordered pill; it goes back to the parent. -->
-      <button
-        type="button"
-        aria-label="Parent task: {parentCrumb.title}. Open it"
-        onclick={onopenparent}
-        class="-mb-1 flex min-h-7 w-fit max-w-full cursor-pointer items-center gap-1.5 rounded-full border border-line-strong px-2.5 text-xs text-muted
-          transition-colors duration-(--dur) ease-out hover:bg-hover hover:text-ink"
-      >
-        <Diamond class="size-3 shrink-0" />
-        <span class="min-w-0 truncate font-content">{parentCrumb.title}</span>
-        {#if stepper.siblingsQuery.data}
-          <span aria-hidden="true" class="h-3.5 w-px shrink-0 bg-line-strong"></span>
-          <span class="inline-flex shrink-0 items-center gap-0.5 tabular-nums">
-            <CornerDownRight class="size-3" />{stepper.siblingsQuery.data.length}
-          </span>
-        {/if}
-        <ChevronRight class="size-3.5 shrink-0" />
-      </button>
+      <!-- D31: the direct parent only, as a bordered box in two halves; each goes back to the parent. -->
+      {@const half = 'flex cursor-pointer items-center transition-colors duration-(--dur) ease-out hover:bg-hover hover:text-ink'}
+      <div class="-mb-1 flex h-7 w-fit max-w-full items-stretch rounded-[6px] border border-line-strong text-xs text-muted">
+        <button
+          type="button"
+          aria-label="Parent task: {parentCrumb.title}. Open it"
+          onclick={onopenparent}
+          class="{half} min-w-0 gap-1.5 rounded-l-[5px] px-2"
+        >
+          <Diamond class="size-3 shrink-0" />
+          <span class="min-w-0 truncate">{parentCrumb.title}</span>
+        </button>
+        <span aria-hidden="true" class="my-1.5 w-px shrink-0 bg-line-strong"></span>
+        <Tooltip label="Open sub-tasks">
+          {#snippet trigger({ props })}
+            <button
+              {...props}
+              type="button"
+              aria-label="Open sub-tasks of {parentCrumb.title}"
+              onclick={onopenparent}
+              class="{half} shrink-0 gap-0.5 rounded-r-[5px] px-1.5 tabular-nums"
+            >
+              {#if stepper.siblingsQuery.data}
+                <CornerDownRight class="size-3" />{stepper.siblingsQuery.data.length}
+              {/if}
+              <ChevronRight class="size-3.5" />
+            </button>
+          {/snippet}
+        </Tooltip>
+      </div>
     {/if}
     <div class="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3">
       <TaskCheckbox
@@ -424,7 +438,8 @@
       />
     {/if}
 
-    <div class="flex flex-col gap-3.5 pt-1.5">
+    <!-- Under the title's words; the section headers' chevrons hang back into the tick's column. -->
+    <div class="flex flex-col gap-3.5 pt-1.5 pl-7.5">
       <SubtasksSection parent={stored} />
       <CommentsSection bind:this={commentsSection} taskId={id} {dock} />
     </div>
