@@ -39,7 +39,10 @@ function run(
   }
   for (const title of complete)
     mock.handle('todo_task_complete', { id: ids.get(title), local: now() });
-  const got = mock.handle('todo_inbox_done', { limit, local: now(laterDay ? '2099-01-01' : undefined) }) as InboxDone;
+  const got = mock.handle('todo_inbox_done', {
+    limit,
+    local: now(laterDay ? '2099-01-01' : undefined),
+  }) as InboxDone;
   const titles = (rows: Task[]) => rows.map((t) => t.title);
   return {
     shown: titles(got.done.shown),

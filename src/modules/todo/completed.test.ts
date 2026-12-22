@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DoneDay, Task } from '../../lib/ipc/bindings';
-import {
-  COMPLETED_PAGE,
-  doneSection,
-  doneSubline,
-  pageCompleted,
-} from './completed';
+import { COMPLETED_PAGE, doneSection, doneSubline, pageCompleted } from './completed';
 
 const task = (id: string, list_id: string | null = null): Task => ({ id, list_id }) as Task;
 const days: DoneDay[] = [
@@ -48,7 +43,10 @@ describe('doneSection', () => {
     });
 
   it('offers Show more for unloaded rows done today with the fold shut, and claims no earlier ones', () => {
-    const view = at({ done: { mode: 'today_shown', shown: rows(50), folded: [] }, moreShown: true });
+    const view = at({
+      done: { mode: 'today_shown', shown: rows(50), folded: [] },
+      moreShown: true,
+    });
     expect(view.moreShownRows).toBe(true);
     expect(view.fold).toBeNull();
   });

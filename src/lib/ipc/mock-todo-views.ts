@@ -9,7 +9,6 @@ import type {
   GroupKey,
   InboxDone,
   InboxView,
-  ListDone,
   ListView,
   LocalNow,
   Task,
@@ -78,12 +77,15 @@ export function viewsHandlers(s: TodoState): Handlers {
     const start = (epochDay(local.today) as number) * DAY_MS - local.offset_min * 60_000;
     const doneToday = (t: (typeof all)[number]) =>
       (t.closed_at as number) >= start && (t.closed_at as number) < start + DAY_MS;
-    const shown =
-      mode === 'shown' ? all : mode === 'today_shown' ? all.filter(doneToday) : [];
+    const shown = mode === 'shown' ? all : mode === 'today_shown' ? all.filter(doneToday) : [];
     const folded =
       mode === 'folded' ? all : mode === 'today_shown' ? all.filter((t) => !doneToday(t)) : [];
     return {
-      done: { mode, shown: shown.slice(0, limit).map(wire), folded: folded.slice(0, limit).map(wire) },
+      done: {
+        mode,
+        shown: shown.slice(0, limit).map(wire),
+        folded: folded.slice(0, limit).map(wire),
+      },
       more_shown: shown.length > limit,
       more_folded: folded.length > limit,
     };
