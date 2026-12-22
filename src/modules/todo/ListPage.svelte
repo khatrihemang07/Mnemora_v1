@@ -25,7 +25,6 @@
   import ListGlyph from './ListGlyph.svelte';
   import ListNameField from './ListNameField.svelte';
   import { todoNav } from './nav.svelte';
-  import { openCount } from './today-header';
   import {
     invalidateTodo,
     listQuery,
@@ -59,7 +58,10 @@
 
   /** The big title has scrolled out: the top bar's collapsed one fades in. */
   let titleOut = $state(false);
-  const open = $derived(openCount(page.data?.groups ?? []));
+  // The groups hold done Sub-tasks under open parents too: only the open ones count.
+  const open = $derived(
+    page.data?.groups.flatMap((g) => g.tasks).filter((t) => t.state === 'open').length ?? 0,
+  );
 
   async function rename(name: string) {
     await renameList(id, name);
