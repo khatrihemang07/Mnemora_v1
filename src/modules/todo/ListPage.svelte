@@ -111,8 +111,9 @@
         }}
       />
     {:else}
+      <!-- On desktop the heading takes the row: shrink-wrapped, the button's -mx-1 leaves it 8px short of the name. -->
       <h1
-        class="min-w-0 truncate font-content text-lg desktop:overflow-visible desktop:text-3xl desktop:leading-[1.2]"
+        class="min-w-0 truncate font-content text-lg desktop:flex-1 desktop:overflow-visible desktop:text-3xl desktop:leading-[1.2]"
         style="font-weight: var(--display-weight); letter-spacing: var(--display-track)"
       >
         <button
