@@ -545,7 +545,7 @@ fn an_empty_today_says_what_comes_next() {
     assert_eq!(snap["groups"], json!([]));
     assert_eq!(
         snap["empty"],
-        json!({ "title": "No tasks", "line": "Next: Dentist, tomorrow 11:00 AM" })
+        json!({ "title": "No tasks", "line": "Next: Dentist, tomorrow 11:00\u{a0}AM" })
     );
 }
 

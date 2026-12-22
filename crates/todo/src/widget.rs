@@ -575,7 +575,11 @@ fn next_line(next: &Task, cx: &Context<'_>) -> String {
         .map(|d| row_date_label(d, &cx.local.today))
         // "Tomorrow" reads as part of a sentence in lower case; weekdays and dates do not.
         .map(|d| if d == "Tomorrow" { "tomorrow".to_owned() } else { d });
-    let time = next.due_time.as_deref().map(|t| format_hm(t, cx.format));
+    // The time never breaks before its AM or PM on a narrow widget.
+    let time = next
+        .due_time
+        .as_deref()
+        .map(|t| format_hm(t, cx.format).replace(' ', "\u{a0}"));
     let when = [day, time]
         .into_iter()
         .flatten()
