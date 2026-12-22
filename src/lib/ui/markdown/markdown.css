@@ -38,6 +38,20 @@
   height: 1em;
 }
 
+/* `quiet`: small grey type. The editor's theme sets its own size and ink, so it is told to inherit. */
+.md.md-quiet {
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.md.md-quiet .cm-editor {
+  color: inherit;
+  font-size: inherit;
+}
+.md.md-quiet .cm-scroller {
+  line-height: inherit;
+}
+
 /* Blocks are separated by one gap, however many blank lines were typed. */
 .md-p,
 .md-h,

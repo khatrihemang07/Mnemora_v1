@@ -300,17 +300,17 @@
               placeholder="Notes"
               bare
               checklist
-              class="text-[0.8125rem] leading-[1.6]"
+              quiet
             />
           </div>
         </div>
       {:else if notes.trim() !== ''}
         <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -- the title is the keyboard way into the box -->
         <div
-          class="selectable pr-9 text-[0.8125rem] leading-[1.6] text-muted [overflow-wrap:anywhere]"
+          class="selectable pr-9 [overflow-wrap:anywhere]"
           onclick={(e) => !(e.target as Element).closest('a, [role="checkbox"], input, label, button') && onedit('notes')}
         >
-          <MarkdownView source={notes} ontoggle={(lineNo) => ontick(lineNo)} />
+          <MarkdownView quiet source={notes} ontoggle={(lineNo) => ontick(lineNo)} />
         </div>
       {:else}
         {@render line()}

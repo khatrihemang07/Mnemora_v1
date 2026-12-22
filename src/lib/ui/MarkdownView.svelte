@@ -13,9 +13,11 @@
     source: string;
     /** Called with the item's 0-based line and its new state when a checkbox is activated. */
     ontoggle?: (line: number, checked: boolean) => void;
+    /** Small grey type, for text that sits under a title (the Task modal's Notes). */
+    quiet?: boolean;
     class?: string;
   }
-  let { source, ontoggle, class: cls = '' }: Props = $props();
+  let { source, ontoggle, quiet = false, class: cls = '' }: Props = $props();
 
   const blocks = $derived(parseMarkdown(source));
 
@@ -104,6 +106,6 @@
   {/each}
 {/snippet}
 
-<div class="md selectable {cls}">
+<div class="md selectable {cls}" class:md-quiet={quiet}>
   {@render body(blocks)}
 </div>

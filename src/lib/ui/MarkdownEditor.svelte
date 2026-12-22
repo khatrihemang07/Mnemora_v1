@@ -48,6 +48,8 @@
      * the caret keeps about three lines of room clear of the edges and of this cover.
      */
     edgeCover?: EdgeCover;
+    /** Small grey type, as MarkdownView's `quiet`. */
+    quiet?: boolean;
     class?: string;
   }
   let {
@@ -65,6 +67,7 @@
     maxHeight,
     ownScrollBox = false,
     edgeCover,
+    quiet = false,
     class: cls = '',
   }: Props = $props();
 
@@ -208,7 +211,7 @@
   });
 </script>
 
-<div class="md min-w-0 {cls}" style:--md-max-height={maxHeight}>
+<div class="md min-w-0 {cls}" class:md-quiet={quiet} style:--md-max-height={maxHeight}>
   <div bind:this={host} class="scroll-my-16"></div>
   {#if !ctrl}
     <!-- Until CodeMirror has loaded: the same box, so nothing jumps when it arrives. -->
