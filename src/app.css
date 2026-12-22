@@ -73,6 +73,7 @@
   --radius-sm: var(--r1);
   --radius-md: var(--r2);
   --radius-lg: var(--r3);
+  --radius-chip: var(--r-chip);
   /* The phone's Quick add card, as rounded as the reference's. */
   --radius-card: 34px;
   --radius-full: 9999px;
@@ -435,7 +436,7 @@ body[data-dragging] * {
   inset: 0 -8px;
   z-index: -1;
   border: 2px solid var(--accent);
-  border-radius: 6px;
+  border-radius: var(--r-chip);
   background-color: color-mix(in oklch, var(--accent) 10%, transparent);
   pointer-events: none;
 }

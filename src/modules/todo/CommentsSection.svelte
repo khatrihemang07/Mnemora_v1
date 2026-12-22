@@ -363,7 +363,7 @@
                 shortcut="Esc"
                 variant="quiet"
                 size="xs"
-                class="rounded-[6px]! bg-active text-ink!"
+                class="rounded-chip! bg-active text-ink!"
                 onpointerdown={keepFocus}
                 onclick={leave}
               />
@@ -374,7 +374,7 @@
                 variant="solid"
                 size="sm"
                 aria-disabled={!canSend}
-                class="rounded-[6px]! {canSend ? '' : 'opacity-50'}"
+                class="rounded-chip! {canSend ? '' : 'opacity-50'}"
                 onpointerdown={keepFocus}
                 onclick={() => void send()}
               />

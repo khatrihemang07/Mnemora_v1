@@ -59,7 +59,7 @@
 {/snippet}
 
 {#if boxed}
-  <span class="inline-flex h-7 items-center overflow-hidden rounded-[6px] border border-line-strong {cls}">
+  <span class="inline-flex h-7 items-center overflow-hidden rounded-chip border border-line-strong {cls}">
     {@render main(`h-full gap-1 px-2 text-xs font-medium text-muted hover:bg-hover ${onclear ? 'pr-1' : ''}`)}
     {#if onclear}
       <button

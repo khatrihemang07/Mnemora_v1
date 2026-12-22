@@ -1081,7 +1081,7 @@
             aria-expanded={plusOpen}
             onpointerdown={keepFocus}
             onclick={() => (plusOpen = !plusOpen)}
-            class="pointer-events-auto flex-none rounded-[6px]! bg-active text-ink!"
+            class="pointer-events-auto flex-none rounded-chip! bg-active text-ink!"
           />
         {/if}
         {#if !compact}
@@ -1104,7 +1104,7 @@
             variant="solid"
             size="sm"
             aria-disabled={nothingToSend || busy || blocked}
-            class="rounded-[6px]! {nothingToSend || busy || blocked ? 'opacity-50' : ''}"
+            class="rounded-chip! {nothingToSend || busy || blocked ? 'opacity-50' : ''}"
             onpointerdown={keepFocus}
             onclick={submitByTap}
           />

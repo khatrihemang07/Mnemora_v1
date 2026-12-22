@@ -77,6 +77,7 @@
   --r1: 8px;
   --r2: 12px;
   --r3: 16px;
+  --r-chip: 6px; /* small controls inside a box: capture chips, square buttons, thumbnails */
   --card-border: 1px solid var(--line);
   --elev-card: 0 1px 2px oklch(30% 0.03 60 / 0.06);
   --elev-pop: 0 10px 30px -8px oklch(30% 0.03 60 / 0.22), 0 0 0 1px var(--line);

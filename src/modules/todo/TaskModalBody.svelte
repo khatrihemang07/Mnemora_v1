@@ -343,12 +343,12 @@
     {#if parentCrumb}
       <!-- D31: the direct parent only, as a bordered box in two halves; each goes back to the parent. -->
       {@const half = 'flex cursor-pointer items-center transition-colors duration-(--dur) ease-out hover:bg-hover hover:text-ink'}
-      <div class="-mb-1 flex h-7 w-fit max-w-full items-stretch rounded-[6px] border border-line-strong text-xs text-muted">
+      <div class="-mb-1 flex h-7 w-fit max-w-full items-stretch rounded-chip border border-line-strong text-xs text-muted">
         <button
           type="button"
           aria-label="Parent task: {parentCrumb.title}. Open it"
           onclick={onopenparent}
-          class="{half} min-w-0 gap-1.5 rounded-l-[5px] px-2"
+          class="{half} min-w-0 gap-1.5 rounded-l-chip px-2"
         >
           <Diamond class="size-3 shrink-0" />
           <span class="min-w-0 truncate">{parentCrumb.title}</span>
@@ -361,7 +361,7 @@
               type="button"
               aria-label="Open sub-tasks of {parentCrumb.title}"
               onclick={onopenparent}
-              class="{half} shrink-0 gap-0.5 rounded-r-[5px] px-1.5 tabular-nums"
+              class="{half} shrink-0 gap-0.5 rounded-r-chip px-1.5 tabular-nums"
             >
               {#if stepper.siblingsQuery.data}
                 <CornerDownRight class="size-3" />{stepper.siblingsQuery.data.length}

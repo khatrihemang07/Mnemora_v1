@@ -9,13 +9,12 @@
   import type { Snippet } from 'svelte';
   import { cubicOut } from 'svelte/easing';
   import { fly } from 'svelte/transition';
-  import { prefersReducedMotion } from '../../lib/ui/reduced-motion';
+  import { slideMs } from '../../lib/slide-track';
   import { floatingPlacement } from './quick-add-float';
 
   let { children, onescape }: { children: Snippet; onescape: () => void } = $props();
 
   const DRIFT_PX = 10;
-  const FADE_MS = 160;
 
   const opener = document.activeElement;
   let card = $state<HTMLElement | null>(null);
@@ -73,7 +72,7 @@
   style:left="{at.left}px"
   style:top="{at.top}px"
   style:width="{at.width}px"
-  out:fly|global={{ y: DRIFT_PX, duration: prefersReducedMotion() ? 0 : FADE_MS, easing: cubicOut }}
+  out:fly|global={{ y: DRIFT_PX, duration: slideMs(1), easing: cubicOut }}
   onoutrostart={leaving}
   {onkeydown}
   {onmousedown}

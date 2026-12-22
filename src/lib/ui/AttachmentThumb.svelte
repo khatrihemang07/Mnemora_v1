@@ -34,7 +34,7 @@
     {...rest}
     class="relative grid cursor-pointer place-items-center overflow-hidden bg-surface-2
       transition-transform duration-(--dur) ease-out active:scale-[0.96]
-      {whole ? 'max-w-full rounded-[6px]' : 'size-16 rounded-md border border-line'} {cls}"
+      {whole ? 'max-w-full rounded-chip' : 'size-16 rounded-md border border-line'} {cls}"
     style:width={whole && natural ? `${natural.width}px` : undefined}
     style:aspect-ratio={whole && natural ? `${natural.width} / ${natural.height}` : undefined}
   >
