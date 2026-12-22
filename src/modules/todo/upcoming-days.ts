@@ -5,6 +5,7 @@
 
 import type { TaskGroup } from '../../lib/ipc/bindings';
 import { addDays, type WeekStart } from '../../lib/ui/calendar';
+import { monthLabel } from '../../lib/ui/week-grid';
 import { daysBetween, weekStartOf } from '../../lib/ui/when-grid';
 
 /** Days listed after today before any scrolling. */
@@ -79,3 +80,47 @@ export const upcomingAddShown = (
 /** The words of a group's add row: a day says "Add task" on desktop, "Add to this day" on a phone. */
 export const upcomingAddLabel = (group: TaskGroup, phone: boolean): string =>
   group.key.kind === 'day' ? (phone ? 'Add to this day' : 'Add task') : 'New task';
+
+/** The month label's two halves: "December" (bold) and "2026". Takes a day or a `YYYY-MM`. */
+export function monthParts(date: string): { month: string; year: string } {
+  const [month = '', year = ''] = monthLabel(date).split(' ');
+  return { month, year };
+}
+
+/**
+ * The scroll-spy: of `count` day sections in list order, the index of the last one whose top has
+ * reached `line` (just under the pinned strip), else the first; null with no section. `topOf` is
+ * read for a few sections only, so two years of days stay cheap.
+ */
+export function dayAtTop(
+  count: number,
+  topOf: (index: number) => number,
+  line: number,
+): number | null {
+  if (count === 0) return null;
+  let low = 0;
+  let high = count - 1;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (topOf(mid) <= line) low = mid;
+    else high = mid - 1;
+  }
+  return low;
+}
+
+/**
+ * Where ‹ (-1) or › (1) goes from the highlighted day: the first day of the neighbouring week, never
+ * before today. Null when there is no such week, so the button is disabled (‹ on the current week).
+ */
+export function weekStep(
+  today: string,
+  selected: string | null,
+  step: -1 | 1,
+  weekStart: WeekStart,
+  last: string,
+): string | null {
+  const offset = weekOffset(today, selected ?? today, weekStart) + step;
+  if (offset < 0 || offset > weekOffset(today, last, weekStart)) return null;
+  const first = addDays(weekStartOf(today, weekStart), offset * 7);
+  return first < today ? today : first;
+}

@@ -62,6 +62,24 @@ export function childrenAction(
 }
 
 /**
+ * A date view's "⤷0/4 ›" chip (desktop): the count, whether it points down (its Sub-tasks are listed
+ * under the row) and the tooltip, which is also what a screen reader hears.
+ */
+export function subtaskChip(
+  action: 'inline' | 'open',
+  expanded: boolean,
+  task: { child_done: number; child_total: number },
+): { text: string; open: boolean; tip: string } {
+  const open = action === 'inline' && expanded;
+  const verb = action === 'open' ? 'Open' : open ? 'Hide' : 'Show';
+  return {
+    text: `${task.child_done}/${task.child_total}`,
+    open,
+    tip: `${verb} sub-tasks, ${task.child_done} of ${task.child_total} completed`,
+  };
+}
+
+/**
  * Where a row's fold chevron sits: in the left gutter before the tick on desktop (the reference's
  * "⌄ ○ title"), in the meta line as "⌄ ⤷ n/m" on the phone and wherever the count does something else.
  */

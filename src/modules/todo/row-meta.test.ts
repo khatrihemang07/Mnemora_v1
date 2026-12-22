@@ -6,6 +6,7 @@ import {
   hoverActions,
   listAtRight,
   metaOrder,
+  subtaskChip,
 } from './row-meta';
 
 describe('metaOrder', () => {
@@ -123,5 +124,33 @@ describe('hoverActions', () => {
   it('offers Comment and ⋯ on a done or Won’t do row', () => {
     expect(hoverActions('done')).toEqual(['comment', 'more']);
     expect(hoverActions('wont')).toEqual(['comment', 'more']);
+  });
+});
+
+describe('subtaskChip', () => {
+  const counts = { child_done: 0, child_total: 5 };
+
+  it('points right while closed and says what a press shows', () => {
+    expect(subtaskChip('inline', false, counts)).toEqual({
+      text: '0/5',
+      open: false,
+      tip: 'Show sub-tasks, 0 of 5 completed',
+    });
+  });
+
+  it('points down while open', () => {
+    expect(subtaskChip('inline', true, counts)).toEqual({
+      text: '0/5',
+      open: true,
+      tip: 'Hide sub-tasks, 0 of 5 completed',
+    });
+  });
+
+  it('stays pointing right where it opens the Sub-task instead', () => {
+    expect(subtaskChip('open', true, counts)).toEqual({
+      text: '0/5',
+      open: false,
+      tip: 'Open sub-tasks, 0 of 5 completed',
+    });
   });
 });
