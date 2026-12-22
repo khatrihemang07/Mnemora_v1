@@ -98,7 +98,13 @@
   } from './task-actions';
   import { editingHold } from '../../lib/editing-hold';
   import { TaskEditing } from './task-editing';
-  import { boxSave, type CommentsMode, editDecision } from './task-edit-view';
+  import {
+    boxSave,
+    type CommentsMode,
+    editDecision,
+    type EditedText,
+    followStored,
+  } from './task-edit-view';
   import { IDLE_KEYS, reduceKey } from './task-keymap';
   import { inSheetScope } from './task-keys.svelte';
   import { remoteDeletes } from './remote-delete';
@@ -142,9 +148,8 @@
   let boxFocus = $state<'title' | 'notes'>('title');
   /** The When read from the title being typed, for the side panel. */
   let preview = $state.raw<WhenPreview | null>(null);
-  /** The title and notes the box opened with. */
-  let titleAtOpen = '';
-  let notesAtOpen = '';
+  /** The title and notes the box opened on (an untouched field moves along with the stored one). */
+  let opened = $state.raw<EditedText>({ title: '', notes: '' });
   /** The title the box starts with when a kept draft is restored, else the stored one. */
   let startText = $state<string | null>(null);
   /** The phone's title: `text-xl` in the content font. */
@@ -159,7 +164,9 @@
   /** The notes as typed in the box or the Edit task view (they save with Save, not on a pause). */
   let notesDraft = $state('');
   /** The box's or the Edit task view's verdict on the title and notes against the stored ones. */
-  const edit = $derived(stored ? editDecision({ title: draft, notes: notesDraft }, stored) : null);
+  const edit = $derived(
+    stored ? editDecision({ title: draft, notes: notesDraft }, stored, titleEditing ? opened : stored) : null,
+  );
   const savable = $derived(edit?.savable ?? false);
 
   async function editTitle(focus: 'title' | 'notes' = 'title') {
@@ -172,8 +179,9 @@
     void hold.take('title');
     void hold.take('notes');
     startText = null;
-    draft = titleAtOpen = t.title;
-    notesDraft = notesAtOpen = notes;
+    draft = t.title;
+    notesDraft = notes;
+    opened = { title: t.title, notes: t.notes };
     boxFocus = focus;
     titleEditing = true;
     setFull?.(true);
@@ -184,13 +192,12 @@
     if (viewport.isPhone) return;
     const kept = drafts.read(id);
     if (!kept) return;
-    if (!editDecision(kept.text, t).dirty) return drafts.drop(id);
+    if (!editDecision(kept.text, t, kept.base).dirty) return drafts.drop(id);
     void hold.take('title');
     void hold.take('notes');
     draft = startText = kept.text.title;
     notesDraft = kept.text.notes;
-    titleAtOpen = kept.base.title;
-    notesAtOpen = kept.base.notes;
+    opened = kept.base;
     boxFocus = 'title';
     titleEditing = true;
     setFull?.(true);
@@ -200,8 +207,23 @@
   $effect(() => {
     if (!titleEditing) return;
     const text = { title: draft, notes: notesDraft };
-    if (edit?.dirty) drafts.keep(id, { text, base: { title: titleAtOpen, notes: notesAtOpen } });
+    if (edit?.dirty) drafts.keep(id, { text, base: opened });
     else drafts.drop(id);
+  });
+
+  // A change that lands while the box is open (Sync, the AI) shows in the fields left untouched.
+  $effect(() => {
+    const t = stored;
+    if (!titleEditing || !t) return;
+    untrack(() => {
+      const next = followStored({ title: draft, notes: notesDraft }, opened, t);
+      if (next.draft.title !== draft) {
+        draft = startText = next.draft.title;
+        box?.setTitle(next.draft.title);
+      }
+      notesDraft = next.draft.notes;
+      opened = next.base;
+    });
   });
 
   /** Opens the phone's Edit task view with the cursor in the title or the notes. */
@@ -293,6 +315,8 @@
     }
     if (!e.savable) return false;
     if (e.notesChanged) {
+      // The save carries a title too: the newest one, not the one this session last saw.
+      if (titleEditing && stored && !editing?.unsaved) editing?.adopt(stored);
       editing?.setNotes(notesDraft);
       if (!(await editing?.flush())) {
         notifyError("Couldn't save the notes");

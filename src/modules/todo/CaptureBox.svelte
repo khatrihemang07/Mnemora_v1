@@ -578,6 +578,11 @@
     }
   }
 
+  /** For a host whose Task changed under an untouched title. */
+  export function setTitle(title: string): void {
+    text = title;
+  }
+
   /** For a host's own Save button: does what Enter does; true once saved (or nothing changed). */
   export async function saveNow(): Promise<boolean> {
     return blocked ? false : editing ? save() : add();

@@ -5,20 +5,50 @@
  */
 import { titleLimit } from './capture';
 
+/** The two texts that are edited together. */
+export interface EditedText {
+  title: string;
+  notes: string;
+}
+
 /**
- * The Edit task view's state. Changes are exact (no trimming or normalising of what was stored), so
- * opening the view and pressing ← without typing just leaves. A blank title or one over the limit is
- * dirty but not savable.
+ * The state of an edit of title and notes. A field is changed when the user changed it from `base`,
+ * what the editor opened on, and it still differs from what is `stored` now: a newer value that
+ * arrived meanwhile is not a change to write back. Changes are exact (no trimming or normalising),
+ * so opening and pressing ← without typing just leaves. A blank title or one over the limit is dirty
+ * but not savable.
  */
 export function editDecision(
-  draft: { title: string; notes: string },
-  stored: { title: string; notes: string },
+  draft: EditedText,
+  stored: EditedText,
+  base: EditedText = stored,
 ): { titleChanged: boolean; notesChanged: boolean; dirty: boolean; savable: boolean } {
-  const titleChanged = draft.title !== stored.title;
-  const notesChanged = draft.notes !== stored.notes;
+  const titleChanged = draft.title !== base.title && draft.title !== stored.title;
+  const notesChanged = draft.notes !== base.notes && draft.notes !== stored.notes;
   const dirty = titleChanged || notesChanged;
   const savable = dirty && draft.title.trim() !== '' && !titleLimit(draft.title).over;
   return { titleChanged, notesChanged, dirty, savable };
+}
+
+/**
+ * An open editor when the stored text changes under it: a field the user has not changed follows the
+ * newest value; a changed one stays, so Save writes the user's text.
+ */
+export function followStored(
+  draft: EditedText,
+  base: EditedText,
+  stored: EditedText,
+): { draft: EditedText; base: EditedText } {
+  const follow = (field: keyof EditedText) =>
+    draft[field] === base[field] || draft[field] === stored[field]
+      ? { draft: stored[field], base: stored[field] }
+      : { draft: draft[field], base: base[field] };
+  const title = follow('title');
+  const notes = follow('notes');
+  return {
+    draft: { title: title.draft, notes: notes.draft },
+    base: { title: title.base, notes: notes.base },
+  };
 }
 
 /**

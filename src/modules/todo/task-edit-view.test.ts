@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { boxSave, commentsSummary, editDecision, focusLeftBox } from './task-edit-view';
+import {
+  boxSave,
+  commentsSummary,
+  editDecision,
+  focusLeftBox,
+  followStored,
+} from './task-edit-view';
 
 const stored = { title: 'Pay rent', notes: 'Bank details\n' };
 
@@ -95,5 +101,51 @@ describe('commentsSummary', () => {
   it('breaks a tie with the later one, and offers no "Show all" for a single comment', () => {
     expect(commentsSummary([c('a', 5), c('b', 5)]).newest?.id).toBe('b');
     expect(commentsSummary([c('a', 5)])).toMatchObject({ count: 1, showAll: false });
+  });
+});
+
+describe('editDecision against what the box opened on', () => {
+  const base = { title: 'Pay rent', notes: 'Old' };
+
+  it('does not read an untouched field as changed when a newer one arrived', () => {
+    const stored = { title: 'Pay the rent', notes: 'New' };
+    expect(editDecision(base, stored, base)).toMatchObject({ dirty: false });
+  });
+
+  it('saves only the field the user changed', () => {
+    const stored = { title: 'Pay rent', notes: 'New' };
+    const draft = { title: 'Pay rent today', notes: 'Old' };
+    expect(editDecision(draft, stored, base)).toMatchObject({
+      titleChanged: true,
+      notesChanged: false,
+    });
+  });
+
+  it('keeps the user’s text when both sides changed one field', () => {
+    const stored = { title: 'Pay rent', notes: 'Theirs' };
+    expect(editDecision({ ...base, notes: 'Mine' }, stored, base).notesChanged).toBe(true);
+  });
+
+  it('has nothing to save when both sides made the same change', () => {
+    const stored = { title: 'Pay rent', notes: 'Same' };
+    expect(editDecision({ ...base, notes: 'Same' }, stored, base).dirty).toBe(false);
+  });
+});
+
+describe('followStored', () => {
+  const base = { title: 'Pay rent', notes: 'Old' };
+
+  it('moves an untouched field to the newest stored value', () => {
+    const stored = { title: 'Pay the rent', notes: 'New' };
+    expect(followStored(base, base, stored)).toEqual({ draft: stored, base: stored });
+  });
+
+  it('leaves a field the user changed, and what it was changed from', () => {
+    const draft = { title: 'Pay rent today', notes: 'Old' };
+    const stored = { title: 'Pay the rent', notes: 'New' };
+    expect(followStored(draft, base, stored)).toEqual({
+      draft: { title: 'Pay rent today', notes: 'New' },
+      base: { title: 'Pay rent', notes: 'New' },
+    });
   });
 });
