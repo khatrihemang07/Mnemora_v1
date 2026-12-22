@@ -1086,6 +1086,117 @@
         "title": "Pay rent tomorrow"
       },
       "ignored": ["date:tomorrow:1"]
+    },
+    {
+      "name": "day after tomorrow",
+      "text": "Pay rent day after tomorrow",
+      "expect": {
+        "spans": [["day after tomorrow", "date", "2026-10-23"]],
+        "date": "2026-10-23",
+        "title": "Pay rent"
+      }
+    },
+    {
+      "name": "the day after tomorrow",
+      "text": "Pay rent The day after tomorrow",
+      "expect": {
+        "spans": [["The day after tomorrow", "date", "2026-10-23"]],
+        "date": "2026-10-23",
+        "title": "Pay rent"
+      }
+    },
+    {
+      "name": "day after tom",
+      "text": "Pay rent day after tom",
+      "expect": {
+        "spans": [["day after tom", "date", "2026-10-23"]],
+        "date": "2026-10-23",
+        "title": "Pay rent"
+      }
+    },
+    {
+      "name": "day after tmr",
+      "text": "Pay rent day after tmr",
+      "expect": {
+        "spans": [["day after tmr", "date", "2026-10-23"]],
+        "date": "2026-10-23",
+        "title": "Pay rent"
+      }
+    },
+    {
+      "name": "the day after tmrw",
+      "text": "the day after tmrw pay rent",
+      "expect": {
+        "spans": [["the day after tmrw", "date", "2026-10-23"]],
+        "date": "2026-10-23",
+        "title": "pay rent"
+      }
+    },
+    {
+      "name": "day after with nothing following is text",
+      "text": "Pay rent day after",
+      "expect": {
+        "spans": [],
+        "date": null,
+        "title": "Pay rent day after"
+      }
+    },
+    {
+      "name": "a half typed day after tomorrow is text",
+      "text": "Pay rent day after to",
+      "expect": {
+        "spans": [],
+        "date": null,
+        "title": "Pay rent day after to"
+      }
+    },
+    {
+      "name": "the day after in prose is text",
+      "text": "Clean up the day after the party",
+      "expect": {
+        "spans": [],
+        "date": null,
+        "title": "Clean up the day after the party"
+      }
+    },
+    {
+      "name": "a number before day after tomorrow is text",
+      "text": "Water 2 day after tomorrow",
+      "expect": {
+        "spans": [["day after tomorrow", "date", "2026-10-23"]],
+        "date": "2026-10-23",
+        "title": "Water 2"
+      }
+    },
+    {
+      "name": "day after tomorrow over a month end",
+      "text": "Pay day after tomorrow",
+      "today": "2026-10-31",
+      "expect": {
+        "spans": [["day after tomorrow", "date", "2026-11-02"]],
+        "date": "2026-11-02",
+        "title": "Pay"
+      }
+    },
+    {
+      "name": "day after tomorrow over a year end",
+      "text": "Pay day after tomorrow",
+      "today": "2026-12-31",
+      "expect": {
+        "spans": [["day after tomorrow", "date", "2027-01-02"]],
+        "date": "2027-01-02",
+        "title": "Pay"
+      }
+    },
+    {
+      "name": "day after tomorrow over a leap February",
+      "text": "Pay day after tomorrow",
+      "today": "2028-02-28",
+      "expect": {
+        "spans": [["day after tomorrow", "date", "2028-03-01"]],
+        "date": "2028-03-01",
+        "title": "Pay"
+      }
     }
   ]
 }
