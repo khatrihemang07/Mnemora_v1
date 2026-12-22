@@ -63,8 +63,7 @@
   <CaptureBox
     bind:this={boxRef}
     class={docked ? 'px-4 pt-[25px] pb-5 text-lead font-content' : floating ? '' : 'bg-transparent shadow-none'}
-    {docked}
-    {floating}
+    variant={docked ? 'docked' : floating ? 'floating' : 'box'}
     {maxHeight}
     leaveOnBlur={!docked}
     bind:guard

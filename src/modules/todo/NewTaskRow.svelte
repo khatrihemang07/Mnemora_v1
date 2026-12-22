@@ -85,7 +85,7 @@
   <div bind:this={box} class="scroll-mb-3">
     <CaptureBox
       class="-mx-0.5 my-1.5 phone:mx-0"
-      composer={!phone}
+      variant={phone ? 'box' : 'composer'}
       placeholder={phone ? 'New task' : 'Task name'}
       {listId}
       {date}

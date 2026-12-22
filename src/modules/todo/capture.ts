@@ -6,6 +6,16 @@
  */
 import type { Parsed, ParseSpan, RepeatRule, TextRange } from '../../lib/ipc/bindings';
 
+/**
+ * How the capture box is drawn. `box`: its own checkbox and frame (the quick edit row, the phone's
+ * inline add, Quick add in a Sheet). `title`: only the title field, as the Task sheet edits it (no
+ * checkbox or property chips; highlights, #List suggestions and the quick edit save stay). `docked`:
+ * the phone's Quick add card above the keyboard (a round + menu and Add button). `floating`: the
+ * Mac and web Quick add card (one row while empty, one-shot: the host closes it after an add).
+ * `composer`: the desktop end-of-group bordered box (D25).
+ */
+export type CaptureVariant = 'box' | 'title' | 'docked' | 'floating' | 'composer';
+
 /** Longest title; Rust enforces it too. The box never cuts a title to it: it shows the limit. */
 export const MAX_TITLE = 500;
 

@@ -722,7 +722,7 @@
       <CaptureBox
         bind:this={box}
         mode="edit"
-        titleOnly
+        variant="title"
         task={stored}
         maxHeight={titleMax}
         leaveOnBlur={false}
@@ -737,7 +737,7 @@
       <CaptureBox
         bind:this={box}
         mode="edit"
-        titleOnly
+        variant="title"
         task={stored}
         {startText}
         leaveOnBlur={false}

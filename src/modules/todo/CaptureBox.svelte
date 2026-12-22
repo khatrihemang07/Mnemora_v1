@@ -28,12 +28,12 @@
   spaces). A title over 500 characters is not cut: a "Title limit: 510 / 500" line shows under the
   field and nothing can be added or saved until it is shorter. A host asks "may I leave?" with
   `requestLeave()` (true once saved, discarded or clean); `maxHeight` caps the field, which then scrolls; `saveNow()` is Enter for a host's own Save button; `ontext` reports the title as typed and `onfields` the When read from it; `keys` (Esc and Enter go to a host that saves title and notes together) and `focusOnMount={false}` (a host puts the cursor elsewhere) serve the phone's Edit task view and the desktop modal's one box.
-  `docked` is the phone's docked Quick add (QuickAddCard): no checkbox, and the bottom row is a round +
+  `variant` is the one choice of how it is drawn (`CaptureVariant`). `docked` is the phone's docked Quick add (QuickAddCard): no checkbox, and the bottom row is a round +
   (a menu: Notes, Time, Repeat), the List, Date and Priority chips (they scroll sideways under the button) and the
   round Add button; `isPickerOpen()` tells the host the Date sheet or the draft question is up.
   On a phone the List, Priority and + choices are PhoneMenus above the card (the keyboard stays up, the
   tapped chip stays lit); Date is the full Date sheet.
-  `listLocked` (the desktop Sub-task composer, with `composer` and `parentId`; a stronger border on
+  `listLocked` (the desktop Sub-task composer, with the `composer` variant and `parentId`; a stronger border on
   the modal's own surface): the List chip shows `listId`, the parent's, and cannot be used (tooltip "Sub-tasks stay in their parent's List"); #List is left as text.
   At the end of the chip row, × does what Esc does and the round button (↑ add, ✓ save) does what
   Enter does. It is dimmed, not disabled, while the title is empty, so a tap never blurs the title.
@@ -76,6 +76,7 @@
     captureLeave,
     type CaptureBase,
     type CaptureHand,
+    type CaptureVariant,
     type CaptureWords,
     type CaretSnapshot,
     caretOf,
@@ -105,6 +106,7 @@
   import { landedIn, taskRepeat, WHEN_TONE_TEXT } from './dates';
   import type { WhenPreview } from './task-modal';
   import { todoNav } from './nav.svelte';
+  import CaptureSuggestions from './CaptureSuggestions.svelte';
   import ListGlyph from './ListGlyph.svelte';
   import ListPicker from './ListPicker.svelte';
   import PriorityMenu from './PriorityMenu.svelte';
@@ -148,12 +150,9 @@
     onsaved?: () => void;
     /** Set while Esc belongs to something inside (suggestions, notes), for a Sheet around. */
     guard?: { escape: boolean };
-    /**
-     * Only the title, as the Task sheet edits it: no checkbox, no property chips. The highlights,
-     * #List suggestions and the quick edit save stay. `class` then styles the title field.
-     */
-    titleOnly?: boolean;
-    /** The box's frame, or with `titleOnly`, the title field's type. */
+    /** How the box is drawn (`CaptureVariant`). */
+    variant?: CaptureVariant;
+    /** The box's frame, or for the `title` variant, the title field's type. */
     class?: string;
     /** Tallest the title field grows, in px; a longer title scrolls inside it. No cap by default. */
     maxHeight?: number | null;
@@ -170,15 +169,6 @@
     keys?: { escape: () => void; enter: () => void };
     /** The cursor starts in the title (the default); off when a host puts it elsewhere (the Notes). */
     focusOnMount?: boolean;
-    /** The phone's docked Quick add: no checkbox, a round + menu and round Add button in the bottom row. */
-    docked?: boolean;
-    /**
-     * The floating Quick add card on Mac and web: no checkbox or frame of its own, one row while
-     * empty, and one-shot (the host closes it after an add).
-     */
-    floating?: boolean;
-    /** The desktop end-of-group composer: a bordered box without the checkbox, Notes chip or dashed rule (D25). */
-    composer?: boolean;
     /**
      * The desktop Sub-task composer: the List chip shows `listId` (the parent's) and cannot be used
      * ("Sub-tasks stay in their parent's List"), and #List is not read from the text.
@@ -200,7 +190,7 @@
     onadded,
     onsaved,
     guard = $bindable({ escape: false }),
-    titleOnly = false,
+    variant = 'box',
     class: cls = '',
     maxHeight = null,
     ontext,
@@ -208,12 +198,13 @@
     leaveOnBlur = true,
     keys,
     focusOnMount = true,
-    docked = false,
-    floating = false,
-    composer = false,
     listLocked = false,
   }: Props = $props();
 
+  const titleOnly = $derived(variant === 'title');
+  const docked = $derived(variant === 'docked');
+  const composer = $derived(variant === 'composer');
+  const floating = $derived(variant === 'floating');
   const spellcheck = useSpellcheck();
   const editing = $derived(mode === 'edit' && task !== null);
   // The mirror and the field share one type setting, so the highlights line up with the text.
@@ -789,7 +780,7 @@
       if (!leaveOnBlur || cancelled || busy || pickerOpen || !root?.isConnected) return;
       const now = document.activeElement;
       if (now && root.contains(now)) return;
-      // The Task sheet is itself the dialog and editor popup, so with `titleOnly` it is not a picker.
+      // The Task sheet is itself the dialog and editor popup, so as the `title` variant it is not a picker.
       const popups = titleOnly ? '[role="menu"], [role="listbox"]' : '[role="menu"], [role="dialog"], [role="listbox"], [data-editor-popup]';
       if (now?.closest(popups)) return;
       if (leaveGuard.open) return;
@@ -884,33 +875,7 @@
       {/if}
     </div>
     {#if suggestions.length > 0}
-      <div
-        id="capture-lists"
-        role="listbox"
-        aria-label="Lists"
-        class="my-1 flex w-60 max-w-full flex-col rounded-sm border border-line bg-pop p-1 shadow-pop"
-      >
-        {#each suggestions as s, i (s.kind === 'list' ? s.id : 'new')}
-          <button
-            type="button"
-            id="capture-list-{i}"
-            role="option"
-            aria-selected={i === suggestIndex}
-            onpointerdown={keepFocus}
-            onclick={() => accept(s)}
-            class="flex h-8 w-full cursor-pointer items-center gap-2 rounded-sm px-2 text-left text-sm text-ink
-              transition-colors duration-(--dur) ease-out hover:bg-hover {i === suggestIndex ? 'bg-hover' : ''}"
-          >
-            {#if s.kind === 'list'}
-              <ListGlyph emoji={s.emoji} />
-              <span class="min-w-0 flex-1 truncate">{s.name}</span>
-            {:else}
-              <ListPlus class="size-4 text-hue-todo" />
-              <span class="min-w-0 flex-1 truncate">New list “{s.name}”</span>
-            {/if}
-          </button>
-        {/each}
-      </div>
+      <CaptureSuggestions {suggestions} index={suggestIndex} onaccept={accept} />
     {/if}
 
     {#if notesOpen}
