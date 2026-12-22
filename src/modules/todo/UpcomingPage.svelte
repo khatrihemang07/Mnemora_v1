@@ -131,19 +131,23 @@
     groupTop = viewport.isPhone ? stuck + 8 : stuck - PIN_TUCK_PX;
   }
 
-  // The highlighted day is the one at the top of the list, just under the sticky header. Read once
-  // per frame while the list scrolls (`dayAtTop` looks at a few sections of the 730).
+  // The highlighted day is the one at the top of the list, just under the sticky header. On Mac and
+  // web it is read once per frame while the list scrolls (`dayAtTop` looks at a few sections of the
+  // 730); a phone watches a one-pixel band instead (below).
   let spyFrame = 0;
+  /** The day sections in list order, found again only after the days change. */
+  let sections: NodeListOf<HTMLElement> | null = null;
   function spy() {
     spyFrame = 0;
-    if (hold !== null || !column || !byDay) return;
-    const sections = column.querySelectorAll<HTMLElement>('section[id^="upcoming-"]');
+    if (viewport.isPhone || hold !== null || !column || !byDay) return;
+    sections ??= column.querySelectorAll<HTMLElement>('section[id^="upcoming-"]');
+    const found = sections;
     const at = dayAtTop(
-      sections.length,
-      (i) => sections[i]?.getBoundingClientRect().top ?? 0,
+      found.length,
+      (i) => found[i]?.getBoundingClientRect().top ?? 0,
       scrollerTop() + stuck + 8,
     );
-    const date = at === null ? '' : (sections[at]?.id.slice('upcoming-'.length) ?? '');
+    const date = at === null ? '' : (found[at]?.id.slice('upcoming-'.length) ?? '');
     if (date !== '' && date >= todoClock.today) selected = date;
   }
   const onscroll = () => {
@@ -216,7 +220,31 @@
   // New sections (another grouping, more days, a fresh read) can change which day is at the top.
   $effect(() => {
     void groups;
+    sections = null;
     if (scroller !== null) onscroll();
+  });
+
+  // A phone's spy: the day whose section crosses a one-pixel band just under the sticky header. The
+  // browser reports when a section enters it, so nothing is measured per scroll frame. Sections are
+  // contiguous, so one is always in the band (730 days stay cheap).
+  $effect(() => {
+    void groups;
+    const root = scroller;
+    if (!viewport.isPhone || !column || !byDay || root === null) return;
+    const height = root instanceof HTMLElement ? root.clientHeight : window.innerHeight;
+    const below = Math.max(0, height - groupTop - 1);
+    const watch = new IntersectionObserver(
+      (entries) => {
+        if (hold !== null) return;
+        for (const e of entries) {
+          const date = e.isIntersecting ? e.target.id.slice('upcoming-'.length) : '';
+          if (date >= todoClock.today && date !== '') selected = date;
+        }
+      },
+      { root: root instanceof HTMLElement ? root : null, rootMargin: `-${groupTop}px 0px -${below}px 0px` },
+    );
+    for (const el of column.querySelectorAll('section[id^="upcoming-"]')) watch.observe(el);
+    return () => watch.disconnect();
   });
 
   // The list grows when its end comes near; a new observer per length also fires for an end that
