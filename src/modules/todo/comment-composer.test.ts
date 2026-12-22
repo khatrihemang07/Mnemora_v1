@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canSendComment, composerKey, leaveDecision } from './comment-composer';
+import { canSendComment, commentSave, composerKey, leaveDecision } from './comment-composer';
 
 const key = (k: string, o: { shift?: boolean; composing?: boolean } = {}) =>
   composerKey({ key: k, shift: o.shift ?? false, composing: o.composing ?? false });
@@ -32,5 +32,24 @@ describe('leaveDecision', () => {
     expect(leaveDecision('   ', false)).toBe('collapse');
     expect(leaveDecision('half a thought', false)).toBe('ask');
     expect(leaveDecision('', true)).toBe('ask');
+  });
+});
+
+describe('commentSave: an edit against the text it opened on', () => {
+  it('writes nothing when the text was not touched and a newer one arrived', () => {
+    expect(commentSave('Old', 'Old', 'Theirs', false)).toBeNull();
+  });
+
+  it('writes the user’s text when both sides changed', () => {
+    expect(commentSave('Mine ', 'Old', 'Theirs', false)).toBe('Mine');
+  });
+
+  it('sends the newest text with a change of files only', () => {
+    expect(commentSave('Old', 'Old', 'Theirs', true)).toBe('Theirs');
+  });
+
+  it('writes nothing when the text ends as it is stored', () => {
+    expect(commentSave('Same', 'Old', 'Same', false)).toBeNull();
+    expect(commentSave('Old ', 'Old', 'Old', false)).toBeNull();
   });
 });

@@ -165,7 +165,7 @@
   let notesDraft = $state('');
   /** The box's or the Edit task view's verdict on the title and notes against the stored ones. */
   const edit = $derived(
-    stored ? editDecision({ title: draft, notes: notesDraft }, stored, titleEditing ? opened : stored) : null,
+    stored ? editDecision({ title: draft, notes: notesDraft }, stored, titleEditing || editView ? opened : stored) : null,
   );
   const savable = $derived(edit?.savable ?? false);
 
@@ -211,10 +211,11 @@
     else drafts.drop(id);
   });
 
-  // A change that lands while the box is open (Sync, the AI) shows in the fields left untouched.
+  // A change that lands while the box or the Edit task view is open (Sync, the AI) shows in the
+  // fields left untouched.
   $effect(() => {
     const t = stored;
-    if (!titleEditing || !t) return;
+    if (!(titleEditing || editView) || !t) return;
     untrack(() => {
       const next = followStored({ title: draft, notes: notesDraft }, opened, t);
       if (next.draft.title !== draft) {
@@ -240,6 +241,7 @@
     // Exactly what is stored (and so what was just saved): no trimming, so leaving without typing is never "changed".
     draft = t.title;
     notesDraft = notes;
+    opened = { title: draft, notes: notesDraft };
     phoneEdit = focus;
     setFull?.(true);
     if (focus === 'notes') void tick().then(() => editor?.focus());
@@ -305,7 +307,7 @@
     if (!e.savable) return false;
     if (e.notesChanged) {
       // The save carries a title too: the newest one, not the one this session last saw.
-      if (titleEditing && stored && !editing?.unsaved) editing?.adopt(stored);
+      if (stored && !editing?.unsaved) editing?.adopt(stored);
       editing?.setNotes(notesDraft);
       if (!(await editing?.flush())) {
         notifyError("Couldn't save the notes");

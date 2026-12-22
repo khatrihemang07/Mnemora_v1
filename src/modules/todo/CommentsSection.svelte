@@ -19,7 +19,7 @@
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
-  import { onDestroy, tick } from 'svelte';
+  import { onDestroy, tick, untrack } from 'svelte';
   import ArrowUp from '~icons/lucide/arrow-up';
   import ChevronDown from '~icons/lucide/chevron-down';
   import ChevronRight from '~icons/lucide/chevron-right';
@@ -42,8 +42,9 @@
   import { prefersReducedMotion } from '../../lib/ui/reduced-motion';
   import UnsavedDialog from '../../lib/ui/UnsavedDialog.svelte';
   import { todoClock } from './clock.svelte';
-  import { canSendComment, composerKey, leaveDecision } from './comment-composer';
+  import { canSendComment, composerKey, leaveDecision, commentSave } from './comment-composer';
   import { copyComment, deleteCommentWithUndo, postComment, saveCommentEdit } from './comment-actions';
+  import { followField } from './task-edit-view';
   import { stampLabel } from './dates';
   import { followEnd } from './follow-end';
   import { todoPrefs } from './prefs.svelte';
@@ -65,6 +66,8 @@
   let scrollToNew = false;
 
   let editingId = $state<string | null>(null);
+  /** The text the edit opened on (an untouched field moves along with the stored one). */
+  let editBase = '';
   let editText = $state('');
   let editField = $state<HTMLTextAreaElement | null>(null);
 
@@ -147,9 +150,20 @@
     stopFollowing();
   });
 
+  // A change that lands while an edit is open (Sync, the AI) shows if the text is untouched.
+  $effect(() => {
+    const stored = list.find((c) => c.id === editingId)?.body;
+    if (stored === undefined) return;
+    untrack(() => {
+      const next = followField(editText, editBase, stored);
+      editText = next.draft;
+      editBase = next.base;
+    });
+  });
+
   async function startEdit(c: Comment) {
     editingId = c.id;
-    editText = c.body;
+    editText = editBase = c.body;
     editPending.clear();
     removed = new Set();
     await tick();
@@ -177,12 +191,14 @@
   async function save(id: string) {
     // Read before any await: a save started as the Task closes runs after this component is gone,
     // and reading its derived `list` then is stale (Svelte's derived_inert warning).
-    const body = editText.trim();
-    const was = list.find((c) => c.id === id);
+    const typed = editText;
+    const stored = list.find((c) => c.id === id)?.body ?? editBase;
+    const base = editBase;
     const gone = [...removed];
     await editPending.settled();
     const add = editPending.ready;
-    if (body === was?.body && add.length === 0 && gone.length === 0) {
+    const body = commentSave(typed, base, stored, add.length > 0 || gone.length > 0);
+    if (body === null) {
       endEdit();
       return;
     }

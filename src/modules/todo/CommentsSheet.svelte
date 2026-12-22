@@ -11,7 +11,7 @@
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import ChevronRight from '~icons/lucide/chevron-right';
   import Ellipsis from '~icons/lucide/ellipsis';
   import Copy from '~icons/lucide/copy';
@@ -33,6 +33,8 @@
   import SheetHeading from '../../lib/ui/SheetHeading.svelte';
   import { todoClock } from './clock.svelte';
   import { copyComment, deleteCommentWithUndo, postComment, saveCommentEdit } from './comment-actions';
+  import { commentSave } from './comment-composer';
+  import { followField } from './task-edit-view';
   import { commentStamp } from './dates';
   import { todoPrefs } from './prefs.svelte';
   import { commentsQuery } from './queries';
@@ -59,6 +61,8 @@
   let composer = $state<HTMLTextAreaElement | null>(null);
   let focused = $state(false);
   let editingId = $state<string | null>(null);
+  /** The text the edit opened on (an untouched draft moves along with the stored one). */
+  let editBase = '';
   let menuFor = $state<Comment | null>(null);
   let listEl = $state<HTMLElement | null>(null);
   let scrollToNew = false;
@@ -81,6 +85,17 @@
     if (!focus) return;
     const t = setTimeout(() => composer?.focus({ preventScroll: true }), FOCUS_DELAY_MS);
     return () => clearTimeout(t);
+  });
+
+  // A change that lands while an edit is open (Sync, the AI) shows if the text is untouched.
+  $effect(() => {
+    const stored = list.find((c) => c.id === editingId)?.body;
+    if (stored === undefined) return;
+    untrack(() => {
+      const next = followField(draft, editBase, stored);
+      draft = next.draft;
+      editBase = next.base;
+    });
   });
 
   // A Comment just posted: once the list has it, bring it into view above the composer.
@@ -111,9 +126,9 @@
     const id = editingId;
     if (id !== null) {
       // The edit ends only once it is saved: a failure keeps the text, the files and the edit.
-      const unchanged =
-        body === list.find((c) => c.id === id)?.body && add.length === 0 && removed.size === 0;
-      if (unchanged || (await saveCommentEdit(id, body, add, [...removed]))) {
+      const stored = list.find((c) => c.id === id)?.body ?? editBase;
+      const text = commentSave(draft, editBase, stored, add.length > 0 || removed.size > 0);
+      if (text === null || (await saveCommentEdit(id, text, add, [...removed]))) {
         editingId = null;
         reset();
       }
@@ -128,7 +143,7 @@
   function startEdit(c: Comment) {
     menuFor = null;
     editingId = c.id;
-    draft = c.body;
+    draft = editBase = c.body;
     pending.clear();
     removed = new Set();
     setTimeout(() => composer?.focus({ preventScroll: true }), FOCUS_DELAY_MS / 2);

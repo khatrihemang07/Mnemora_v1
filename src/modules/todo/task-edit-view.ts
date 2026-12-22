@@ -30,6 +30,15 @@ export function editDecision(
   return { titleChanged, notesChanged, dirty, savable };
 }
 
+/** `followStored` for one field. */
+export function followField(
+  draft: string,
+  base: string,
+  stored: string,
+): { draft: string; base: string } {
+  return draft === base || draft === stored ? { draft: stored, base: stored } : { draft, base };
+}
+
 /**
  * An open editor when the stored text changes under it: a field the user has not changed follows the
  * newest value; a changed one stays, so Save writes the user's text.
@@ -39,12 +48,8 @@ export function followStored(
   base: EditedText,
   stored: EditedText,
 ): { draft: EditedText; base: EditedText } {
-  const follow = (field: keyof EditedText) =>
-    draft[field] === base[field] || draft[field] === stored[field]
-      ? { draft: stored[field], base: stored[field] }
-      : { draft: draft[field], base: base[field] };
-  const title = follow('title');
-  const notes = follow('notes');
+  const title = followField(draft.title, base.title, stored.title);
+  const notes = followField(draft.notes, base.notes, stored.notes);
   return {
     draft: { title: title.draft, notes: notes.draft },
     base: { title: title.base, notes: notes.base },
