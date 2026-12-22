@@ -19,7 +19,6 @@
   import ChevronRight from '~icons/lucide/chevron-right';
   import CornerDownRight from '~icons/lucide/corner-down-right';
   import Diamond from '~icons/lucide/diamond';
-  import { useOwnerAttachments } from '../../lib/attachments/load';
   import type { Task, TodoList } from '../../lib/ipc/bindings';
   import { useSpellcheck } from '../../lib/settings/spellcheck';
   import ErrorBanner from '../../lib/ui/ErrorBanner.svelte';
@@ -161,7 +160,6 @@
   }: Props = $props();
 
   const id = $derived(stored.id);
-  const noteFiles = useOwnerAttachments(() => ({ kind: 'task_notes', id }));
   const spellcheck = useSpellcheck();
   let editor = $state<ReturnType<typeof MarkdownEditor> | null>(null);
 
@@ -255,11 +253,10 @@
 
 <!--
   The notes, right under the title. Read: one quiet "Notes" line, or the rendered text (a tick works
-  in place), a click on either opens the box. In the box: the Markdown editor. The files strip stays
-  with them; the paperclip shows in the box, and a paste or a drop of files attaches in both.
+  in place), a click on either opens the box. In the box: the Markdown editor. The files strip and the
+  paperclip stay with them, and a paste or a drop of files attaches, in both.
 -->
 {#snippet notesBlock()}
-  {@const hasFiles = (noteFiles.data?.length ?? 0) > 0}
   {#snippet line()}
     <button
       type="button"
@@ -269,49 +266,51 @@
       <AlignLeft class="size-3.5" />Notes
     </button>
   {/snippet}
-  {#if !titleEditing && notes.trim() === '' && !hasFiles}
-    {@render line()}
-  {:else}
-    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -- a bigger target for the editor; it has its own keyboard handling -->
-    <div
-      class="cursor-text [--md-cb-hue:var(--hue-todo)]"
-      onclick={(e) => e.target === e.currentTarget && (titleEditing ? editor?.focus() : onedit('notes'))}
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -- a bigger target for the editor; it has its own keyboard handling -->
+  <div
+    class="cursor-text [--md-cb-hue:var(--hue-todo)]"
+    onclick={(e) => e.target === e.currentTarget && (titleEditing ? editor?.focus() : onedit('notes'))}
+  >
+    <!-- While reading, the paperclip hangs at the top right, so it adds no row between the title,
+         the notes and the Sub-tasks. -->
+    <NotesFiles
+      taskId={id}
+      class={titleEditing ? '' : 'relative'}
+      attachClass={titleEditing ? undefined : 'absolute -top-1 right-0'}
     >
-      <NotesFiles taskId={id} attach={titleEditing}>
-        {#if titleEditing}
-          <div class="flex items-start gap-1.5 text-muted">
-            {#if notesDraft === ''}<AlignLeft class="mt-1 size-3.5 shrink-0" />{/if}
-            <div class="min-w-0 flex-1">
-              <MarkdownEditor
-                bind:this={editor}
-                spellcheck={spellcheck.on}
-                value={notesDraft}
-                onchange={(text) => (notesDraft = text)}
-                onescape={() => {
-                  /* Esc reaches the sheet next, which leaves the box (so the modal stays). */
-                }}
-                label="Notes"
-                placeholder="Notes"
-                bare
-                checklist
-                class="text-[0.8125rem] leading-[1.6]"
-              />
-            </div>
+      {#if titleEditing}
+        <div class="flex items-start gap-1.5 text-muted">
+          {#if notesDraft === ''}<AlignLeft class="mt-1 size-3.5 shrink-0" />{/if}
+          <div class="min-w-0 flex-1">
+            <MarkdownEditor
+              bind:this={editor}
+              spellcheck={spellcheck.on}
+              value={notesDraft}
+              onchange={(text) => (notesDraft = text)}
+              onescape={() => {
+                /* Esc reaches the sheet next, which leaves the box (so the modal stays). */
+              }}
+              label="Notes"
+              placeholder="Notes"
+              bare
+              checklist
+              class="text-[0.8125rem] leading-[1.6]"
+            />
           </div>
-        {:else if notes.trim() !== ''}
-          <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -- the title is the keyboard way into the box -->
-          <div
-            class="selectable text-[0.8125rem] leading-[1.6] text-muted [overflow-wrap:anywhere]"
-            onclick={(e) => !(e.target as Element).closest('a, [role="checkbox"], input, label, button') && onedit('notes')}
-          >
-            <MarkdownView source={notes} ontoggle={(lineNo) => ontick(lineNo)} />
-          </div>
-        {:else}
-          {@render line()}
-        {/if}
-      </NotesFiles>
-    </div>
-  {/if}
+        </div>
+      {:else if notes.trim() !== ''}
+        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -- the title is the keyboard way into the box -->
+        <div
+          class="selectable pr-9 text-[0.8125rem] leading-[1.6] text-muted [overflow-wrap:anywhere]"
+          onclick={(e) => !(e.target as Element).closest('a, [role="checkbox"], input, label, button') && onedit('notes')}
+        >
+          <MarkdownView source={notes} ontoggle={(lineNo) => ontick(lineNo)} />
+        </div>
+      {:else}
+        {@render line()}
+      {/if}
+    </NotesFiles>
+  </div>
 {/snippet}
 
 <TaskModal
