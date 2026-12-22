@@ -26,10 +26,10 @@
   import { announceTaskAdded } from './task-actions';
   import { landedIn } from './dates';
   import { todoNav } from './nav.svelte';
+  import { showList, showTask } from './show';
   import { taskFocus } from './task-focus.svelte';
-  import { type TodoView, visibleOn } from './views';
+  import { visibleOn } from './views';
   import { addedToMessage, quickAddedMessage, quotedTitle } from './tasks';
-  import { taskSheet } from './task-sheet.svelte';
 
   let { ctx }: { ctx: ModuleContext } = $props();
 
@@ -56,18 +56,6 @@
   /** Esc from a control of the card that is not the title field: asks about a draft first. */
   async function closeFloating() {
     if ((await boxRef?.requestLeave()) !== false) quickAdd.close();
-  }
-
-  /** Todo's page holds the Task sheet: from elsewhere it is navigated to. */
-  function showTask(id: string) {
-    if (ctx.isActive('/todo')) taskSheet.open(id);
-    else ctx.navigate(`/todo?task=${encodeURIComponent(id)}`);
-  }
-
-  /** The List name in the "Task added" toast: show that List, from any page. */
-  function showList(view: TodoView) {
-    todoNav.go(view);
-    if (!ctx.isActive('/todo')) ctx.navigate('/todo');
   }
 </script>
 
@@ -106,12 +94,19 @@
           taskFocus.reveal(task.id);
           return;
         }
-        cardRef?.announce(addedToMessage(place), () => showTask(task.id));
+        cardRef?.announce(addedToMessage(place), () => showTask(ctx, task.id));
         return;
       }
       quickAdd.close();
       if (viewport.isPhone) notify(quickAddedMessage(task.title, place));
-      else announceTaskAdded(task, where, showTask, showList);
+      else {
+        announceTaskAdded(
+          task,
+          where,
+          (id) => showTask(ctx, id),
+          (view) => showList(ctx, view),
+        );
+      }
     }}
   />
 {/snippet}

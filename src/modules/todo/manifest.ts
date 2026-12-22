@@ -10,8 +10,8 @@ import { todoNav } from './nav.svelte';
 import { addTaskFromPalette, previewAddTask } from './palette-add';
 import { quickAdd } from './quick-add.svelte';
 import { todoSearch } from './search.svelte';
+import { showList, showTask } from './show';
 import type { GoTarget } from './task-keymap';
-import { taskSheet } from './task-sheet.svelte';
 import { VIEW_ICONS } from './view-icons';
 import { SMART_VIEWS, smartView } from './views';
 
@@ -93,14 +93,8 @@ export const todoManifest: ModuleManifest = {
       run: (ctx, query) =>
         void addTaskFromPalette(
           query,
-          (id) =>
-            ctx.isActive('/todo')
-              ? taskSheet.open(id)
-              : ctx.navigate(`/todo?task=${encodeURIComponent(id)}`),
-          (view) => {
-            todoNav.go(view);
-            if (!ctx.isActive('/todo')) ctx.navigate('/todo');
-          },
+          (id) => showTask(ctx, id),
+          (view) => showList(ctx, view),
         ),
     },
   ],

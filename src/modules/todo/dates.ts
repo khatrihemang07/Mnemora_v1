@@ -1,6 +1,7 @@
 import type { Task } from '../../lib/ipc/bindings';
 import type { TimeFormat } from '../../lib/time/format';
 import { localDate, localNow, localTime } from '../../lib/time/local';
+import type { ToastMessage } from '../../lib/ui/toast';
 import { daysBetween, dayText, monthShort, weekdayOf, weekdayShort } from '../../lib/ui/when-grid';
 import { type RepeatRule, repeatLabel } from '../../lib/ui/when-repeat';
 import { formatHm } from '../../lib/ui/when-time';
@@ -129,8 +130,8 @@ export const rescheduledMessage = (date: string | null): string =>
     : `Scheduled for ${weekdayShort(date)} ${Number(date.slice(8, 10))} ${monthShort(date)}.`;
 
 /** The desktop toast after a When change: the day as the row words it, or `Date removed`. */
-export const dateUpdatedMessage = (date: string | null, today: string): string =>
-  date === null ? 'Date removed' : `Date updated to ${whenLook(date, today).label}`;
+export const dateUpdatedMessage = (date: string | null, today: string): ToastMessage =>
+  date === null ? 'Date removed' : ['Date updated to ', { link: whenLook(date, today).label }];
 
 /** The desktop toast after Reschedule: `3 tasks rescheduled to Today`, or `Date removed from 2 tasks`. */
 export function rescheduledToMessage(n: number, date: string | null, today: string): string {

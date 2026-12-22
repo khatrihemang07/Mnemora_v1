@@ -18,14 +18,7 @@ vi.mock('svelte-sonner', () => {
   return { toast: Object.assign(show, { error: show, dismiss }) };
 });
 
-import {
-  notify,
-  notifyAction,
-  notifyError,
-  notifyUndo,
-  plainText,
-  toastSwipeDirections,
-} from './toast';
+import { notify, notifyAction, notifyError, notifyUndo, toastSwipeDirections } from './toast';
 
 const last = () => shown[shown.length - 1] as (typeof shown)[number];
 const tasks = (n: number) => `${n} Tasks completed`;
@@ -71,13 +64,9 @@ describe('one toast at a time', () => {
 });
 
 describe('rich message', () => {
-  it('passes parts to the toast body, with the plain text as its label', () => {
+  it('passes parts to the toast body', () => {
     notifyAction(['Task added to ', { link: 'Inbox', onClick: () => {} }], 'Open', () => {});
     expect(last().opts.componentProps?.parts).toHaveLength(2);
-  });
-  it('plainText joins the parts', () => {
-    expect(plainText(['Task added to ', { link: 'Inbox' }])).toBe('Task added to Inbox');
-    expect(plainText('Copied')).toBe('Copied');
   });
 });
 

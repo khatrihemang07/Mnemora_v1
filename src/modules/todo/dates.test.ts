@@ -220,11 +220,13 @@ describe('whenLook', () => {
 });
 
 describe('dateUpdatedMessage', () => {
-  it('names the day the way the row does', () => {
-    expect(dateUpdatedMessage('2026-10-21', TODAY)).toBe('Date updated to Today');
-    expect(dateUpdatedMessage('2026-10-22', TODAY)).toBe('Date updated to Tomorrow');
-    expect(dateUpdatedMessage('2026-10-26', TODAY)).toBe('Date updated to Monday');
-    expect(dateUpdatedMessage('2027-01-02', TODAY)).toBe('Date updated to 2 Jan 2027');
+  const named = (label: string) => ['Date updated to ', { link: label }];
+
+  it('names the day the way the row does, underlined', () => {
+    expect(dateUpdatedMessage('2026-10-21', TODAY)).toEqual(named('Today'));
+    expect(dateUpdatedMessage('2026-10-22', TODAY)).toEqual(named('Tomorrow'));
+    expect(dateUpdatedMessage('2026-10-26', TODAY)).toEqual(named('Monday'));
+    expect(dateUpdatedMessage('2027-01-02', TODAY)).toEqual(named('2 Jan 2027'));
   });
 
   it('says Date removed when the date is cleared', () => {

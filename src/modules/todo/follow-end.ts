@@ -12,7 +12,9 @@ export function followEnd(
   row: Element,
   behavior: ScrollBehavior,
 ): () => void {
-  const watch = new ResizeObserver(() => scroller.scrollTo({ top: scroller.scrollHeight, behavior }));
+  const watch = new ResizeObserver(() =>
+    scroller.scrollTo({ top: scroller.scrollHeight, behavior }),
+  );
   const stop = () => {
     clearTimeout(timer);
     watch.disconnect();

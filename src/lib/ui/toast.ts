@@ -15,12 +15,6 @@ export const MINOR_MS = 2000;
 export type ToastPart = string | { link: string; onClick?: () => void };
 export type ToastMessage = string | ToastPart[];
 
-/** The words of a message without the markup, for the group's text and screen readers. */
-export const plainText = (message: ToastMessage): string =>
-  typeof message === 'string'
-    ? message
-    : message.map((p) => (typeof p === 'string' ? p : p.link)).join('');
-
 /** Every toast has an id of its own: a new one dismisses the one on show, which slides up and fades. */
 let serial = 0;
 /** The toast on show now (null once it has ended or was never shown). */

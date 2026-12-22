@@ -257,10 +257,7 @@ export function announceWhenChange(task: Task, after: Task): void {
   const label =
     after.due_date === null ? undefined : whenLook(after.due_date, todoClock.today).label;
   notifyUndo(
-    // The date is underlined: "Date updated to Tomorrow".
-    after.due_date === null
-      ? dateUpdatedMessage(null, todoClock.today)
-      : ['Date updated to ', { link: whenLook(after.due_date, todoClock.today).label }],
+    dateUpdatedMessage(after.due_date, todoClock.today),
     () => undoWhen([before], "Couldn't undo the date change"),
     {
       ...tasksGroup('when', (n) => `${n} dates updated`),
