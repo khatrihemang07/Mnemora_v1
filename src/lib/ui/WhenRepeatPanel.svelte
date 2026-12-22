@@ -159,7 +159,7 @@
     <IconButton icon={X} label="Close" size="sm" onclick={onclose} />
   </div>
 
-  <div class="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-1">
+  <div class="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-1 [scrollbar-gutter:stable]">
     {#if view === 'presets'}
       <div class="grid gap-px {single ? 'grid-cols-1' : 'grid-cols-2'}" role="group" aria-label="Repeat presets">
         {#each presets as p (p.key)}

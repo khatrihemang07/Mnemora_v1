@@ -108,7 +108,7 @@
 
   <div class="flex min-h-0 flex-1">
     <div class="flex min-w-0 flex-1 flex-col">
-    <div data-sheet-scroll class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pt-4 pb-6">
+    <div data-sheet-scroll class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pt-4 pb-6 [scrollbar-gutter:stable]">
       <!-- The Task stays mounted under the History list, so a title being edited keeps its text. -->
       <div class:hidden={showHistory}>{@render children()}</div>
       {#if showHistory}
@@ -124,8 +124,9 @@
         </div>
       {/if}
     </div>
-    <!-- Under the scroller, not in it: a pinned composer never covers the last Comment. -->
-    <div bind:this={dock} class="relative flex-none empty:hidden" class:hidden={showHistory}></div>
+    <!-- Under the scroller, not in it: a pinned composer never covers the last Comment. It keeps the
+         same gutter as the scroller, so the composer lines up with the Comments above it. -->
+    <div bind:this={dock} class="relative flex-none overflow-y-hidden empty:hidden [scrollbar-gutter:stable]" class:hidden={showHistory}></div>
     </div>
     <aside
       aria-label="Task fields"

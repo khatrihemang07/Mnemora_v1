@@ -173,7 +173,7 @@
         id="list-picks"
         role="listbox"
         aria-label={title}
-        class="flex max-h-[min(50vh,20rem)] flex-col overflow-y-auto p-1.25"
+        class="flex max-h-[min(50vh,20rem)] flex-col overflow-y-auto p-1.25 [scrollbar-gutter:stable]"
       >
         {#if inboxShown}{@render deskRow(null, 0)}{/if}
         {#if matches.length > (inboxShown ? 1 : 0)}
