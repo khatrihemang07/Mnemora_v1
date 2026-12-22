@@ -4,6 +4,8 @@ import { urlParam } from '../../lib/router/url-param';
 const PARAM = 'task';
 /** Closes asked for within this long of each other are one close. */
 const CLOSE_DEBOUNCE_MS = 400;
+/** How long the router's own step forward takes to land. */
+const BACK_SETTLE_MS = 100;
 
 /** Whether what has focus got it from the keyboard (a Task row reached with ↑↓ or Tab), not a click or tap. */
 const openedByKeyboard = (): boolean => {
@@ -41,30 +43,70 @@ class TaskSheetState {
   #pushed = false;
   /** When the last close began: Esc and the editor can both ask for one, and only the first counts. */
   #closedAt = 0;
+  /**
+   * Set by the open Task's editor and asked before another Task takes its place: true to go at once,
+   * or a promise while it asks Save / Discard / Keep editing.
+   */
+  guard: (() => boolean | Promise<boolean>) | null = null;
 
   /** Opens a Task. Opening another while one is open swaps it; `via` says whether the sheet itself did. */
   open(id: string, via: 'list' | 'modal' = 'list'): void {
-    if (this.id === id) return;
-    if (this.id === null) this.#pushed = true;
-    this.via = via;
-    this.lastId = id;
-    this.focusTitle = !this.wantsComment && openedByKeyboard();
-    urlParam.set(PARAM, id, this.id !== null);
+    this.#open(id, via, false);
   }
 
   /** Opens a Task with the cursor going to its Comment box. */
   openToComment(id: string, via: 'list' | 'modal' = 'list'): void {
-    this.wantsComment = true;
-    this.open(id, via);
+    this.#open(id, via, true);
+  }
+
+  #open(id: string, via: 'list' | 'modal', comment: boolean): void {
+    if (this.id === id) {
+      if (comment) this.wantsComment = true;
+      return;
+    }
+    // Read now: a question in between moves the focus.
+    const byKeyboard = openedByKeyboard();
+    this.#unlessKept(() => {
+      if (comment) this.wantsComment = true;
+      if (this.id === null) this.#pushed = true;
+      this.via = via;
+      this.lastId = id;
+      this.focusTitle = !this.wantsComment && byKeyboard;
+      urlParam.set(PARAM, id, this.id !== null);
+    });
   }
 
   /** Switches to another Task without adding a history entry. */
   switchTo(id: string): void {
     if (this.id === id || this.#justClosed()) return;
-    this.lastId = id;
-    this.focusTitle = false;
-    this.focusPanel = true;
-    urlParam.set(PARAM, id, true);
+    this.#unlessKept(() => {
+      this.lastId = id;
+      this.focusTitle = false;
+      this.focusPanel = true;
+      urlParam.set(PARAM, id, true);
+    });
+  }
+
+  /** Runs `go` once the open Task may be left. */
+  #unlessKept(go: () => void): void {
+    const may = this.id === null ? true : (this.guard?.() ?? true);
+    if (may === true) go();
+    else if (may !== false) void may.then((leave) => leave && go());
+  }
+
+  /** A close of our own is stepping back over the history: that is not the user going Back. */
+  get closingNow(): boolean {
+    return this.#justClosed();
+  }
+
+  /**
+   * Back was refused: puts `id` back in the URL. Where the router can step forward again it does so
+   * itself; over the entry opening pushed (which it does not count) nothing else would.
+   */
+  stay(id: string): void {
+    setTimeout(() => {
+      if (new URLSearchParams(location.search).get(PARAM) !== id) urlParam.set(PARAM, id);
+    }, BACK_SETTLE_MS);
   }
 
   #justClosed(): boolean {

@@ -137,6 +137,8 @@
     source?: string | null;
     /** What the box starts with when adding (the caret ends up after it). */
     initialText?: string;
+    /** What a quick edit starts with instead of the Task's title: a draft kept from last time. */
+    startText?: string | null;
     placeholder?: string;
     /** Closes the box: Esc, or clicking away when adding. */
     onclose: (reason: 'escape' | 'away') => void;
@@ -192,6 +194,7 @@
     quickAdded = false,
     source = null,
     initialText = '',
+    startText = null,
     placeholder = 'New task',
     onclose,
     onadded,
@@ -223,7 +226,7 @@
   // --- State -------------------------------------------------------------------------------------
   // svelte-ignore state_referenced_locally -- the box starts from the Task it was opened on
   // svelte-ignore state_referenced_locally -- `initialText` is only where the box starts
-  let text = $state(mode === 'edit' && task ? task.title : initialText);
+  let text = $state(mode === 'edit' && task ? (startText ?? task.title) : initialText);
   let notes = $state('');
   let notesOpen = $state(false);
   let words = $state.raw<CaptureWords>(NO_WORDS);

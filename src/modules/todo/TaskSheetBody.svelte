@@ -10,9 +10,10 @@
   Markdown editor; nothing is stored until Save, ↵ in the title or ⌘↵, and Cancel, Esc or leaving the
   box asks first when something changed. Inside a
   Sub-task ↑ ↓ and ⌘↑ ⌘↓ step between its siblings; ⌘⌫ deletes the Task (with Undo) unless a field or
-  the notes editor has the focus. Ticked checklist boxes autosave, as one editing session per opening;
-  the box's notes that were never saved or discarded are kept when the modal goes away (a step to
-  another Task, the app closing). ⌘↑ / ⌘↓ switch to the previous or next Task of the list behind it,
+  the notes editor has the focus. Ticked checklist boxes autosave, as one editing session per opening.
+  Every way of leaving the Task with changes in the box (↑ ↓, a Sub-task, the parent, Back, another
+  page) asks first; if the body goes anyway (the app quits, Sync deletes the Task) the title and notes
+  are kept as a draft (`task-draft.ts`) and the box opens with them next time. ⌘↑ / ⌘↓ switch to the previous or next Task of the list behind it,
   ⌘↵ and Esc close (in the box they save and leave it). A failed save keeps the text and says so.
 
   On a phone the sheet is a stack of rounded cards (header row: List › and ⋯; title; Notes cut to four lines;
@@ -41,6 +42,7 @@
   import { queryClient } from '../../lib/ipc/query-client';
   import { IpcError } from '../../lib/ipc/unwrap';
   import { keyboard } from '../../lib/keyboard.svelte';
+  import { blockNavigation } from '../../lib/router';
   import { interceptBack } from '../../lib/router/back-button.svelte';
   import { LeaveGuard } from '../../lib/leave-guard.svelte';
   import { setTimer } from '../../lib/timing';
@@ -100,6 +102,7 @@
   import { IDLE_KEYS, reduceKey } from './task-keymap';
   import { inSheetScope } from './task-keys.svelte';
   import { remoteDeletes } from './remote-delete';
+  import { drafts } from './task-draft';
   import { taskSheet } from './task-sheet.svelte';
   import { MODAL_TITLE_LOOK, titleScrolledOut, type WhenPreview } from './task-modal';
   import TaskModalBody from './TaskModalBody.svelte';
@@ -139,8 +142,11 @@
   let boxFocus = $state<'title' | 'notes'>('title');
   /** The When read from the title being typed, for the side panel. */
   let preview = $state.raw<WhenPreview | null>(null);
-  /** The notes the box opened with. */
+  /** The title and notes the box opened with. */
+  let titleAtOpen = '';
   let notesAtOpen = '';
+  /** The title the box starts with when a kept draft is restored, else the stored one. */
+  let startText = $state<string | null>(null);
   /** The phone's title: `text-xl` in the content font. */
   const phoneTitleLook = 'min-w-0 flex-1 font-content text-xl leading-[1.3] font-(weight:--display-weight)';
 
@@ -165,19 +171,38 @@
     if (!t) return;
     void hold.take('title');
     void hold.take('notes');
-    draft = t.title;
+    startText = null;
+    draft = titleAtOpen = t.title;
     notesDraft = notesAtOpen = notes;
     boxFocus = focus;
     titleEditing = true;
     setFull?.(true);
   }
 
-  /** Notes typed in the box and neither saved nor discarded are kept when it goes away by itself. */
-  function keepDraftNotes() {
-    if (!titleEditing || notesDraft === notesAtOpen) return;
-    notes = notesAtOpen = notesDraft;
-    editing?.setNotes(notesDraft);
+  /** Text kept from the box as it was when it last went away: the box opens with it again. */
+  function restoreDraft(t: Task) {
+    if (viewport.isPhone) return;
+    const kept = drafts.read(id);
+    if (!kept) return;
+    if (!editDecision(kept.text, t).dirty) return drafts.drop(id);
+    void hold.take('title');
+    void hold.take('notes');
+    draft = startText = kept.text.title;
+    notesDraft = kept.text.notes;
+    titleAtOpen = kept.base.title;
+    notesAtOpen = kept.base.notes;
+    boxFocus = 'title';
+    titleEditing = true;
+    setFull?.(true);
   }
+
+  // What is typed and not yet saved is kept as it is typed, so nothing that takes the box away loses it.
+  $effect(() => {
+    if (!titleEditing) return;
+    const text = { title: draft, notes: notesDraft };
+    if (edit?.dirty) drafts.keep(id, { text, base: { title: titleAtOpen, notes: notesAtOpen } });
+    else drafts.drop(id);
+  });
 
   /** Opens the phone's Edit task view with the cursor in the title or the notes. */
   async function openEdit(focus: 'title' | 'notes') {
@@ -203,6 +228,7 @@
    * `refocus` is false when focus has already gone somewhere else.
    */
   function endTitleEdit(refocus = true) {
+    if (titleEditing) drafts.drop(id);
     titleEditing = false;
     phoneEdit = null;
     preview = null;
@@ -242,8 +268,6 @@
     leaveGuard.answer(ok);
   }
   const dialogDiscard = () => {
-    // Nothing is left to keep when the sheet goes.
-    if (titleEditing) notesDraft = notesAtOpen;
     outcome = 'leave';
     leaveGuard.answer(true);
   };
@@ -285,7 +309,10 @@
   /** For the sheet around, before it closes: true when it may. */
   export async function requestLeave(): Promise<boolean> {
     if (!editView && !titleEditing) return true;
-    return (await askLeave()) !== 'stay';
+    const verdict = await askLeave();
+    // The box is done with before the sheet goes anywhere, so nothing asks twice.
+    if (verdict === 'leave' && titleEditing) endTitleEdit(false);
+    return verdict !== 'stay';
   }
   /** For the sheet around, on Esc: the History list, the box or the phone's Edit task view takes it (returns true). */
   export function escapeEdit(): boolean {
@@ -403,7 +430,10 @@
     const t = stored;
     if (!t) return;
     untrack(() => {
-      if (!editing) begin(t);
+      if (!editing) {
+        begin(t);
+        restoreDraft(t);
+      }
       // Text changed elsewhere (completing a repeating Task resets its Checklist) is taken as
       // stored, unless there is typing waiting to be saved.
       else if (t.updated_at > knownAt && !editing.unsaved) {
@@ -434,11 +464,7 @@
   });
 
   onMount(() => {
-    const leaving = () => {
-      keepDraftNotes();
-      void editing?.flush();
-    };
-    // Only hidden, not gone: the box stays, so Cancel must still be able to drop its draft.
+    const leaving = () => void editing?.flush();
     const hidden = () => document.visibilityState === 'hidden' && void editing?.flush();
     document.addEventListener('visibilitychange', hidden);
     window.addEventListener('pagehide', leaving);
@@ -449,9 +475,24 @@
       window.removeEventListener('beforeunload', leaving);
     };
   });
-  onDestroy(() => {
-    keepDraftNotes();
-    void (editing?.flush() ?? Promise.resolve()).then(() => hold.releaseAll());
+  onDestroy(() => void (editing?.flush() ?? Promise.resolve()).then(() => hold.releaseAll()));
+
+  // Every way of leaving this Task on a desktop (↑ ↓, a Sub-task, the parent, Back, another page)
+  // goes through the box's one question, then carries on to where the user was going.
+  onMount(() => {
+    if (viewport.isPhone) return;
+    const mayLeave = () => (titleEditing && edit?.dirty ? requestLeave() : true);
+    taskSheet.guard = mayLeave;
+    const unblock = blockNavigation(async () => {
+      if (taskSheet.closingNow || deleting) return true;
+      const leave = await mayLeave();
+      if (!leave) taskSheet.stay(id);
+      return leave;
+    });
+    return () => {
+      if (taskSheet.guard === mayLeave) taskSheet.guard = null;
+      unblock();
+    };
   });
 
   /** The Task as the sheet shows it: stored fields, with the text being edited. */
@@ -479,7 +520,6 @@
     const t = current;
     if (!t) return;
     deleting = true;
-    keepDraftNotes();
     await editing?.flush();
     taskSheet.close();
     void deleteTaskWithUndo(t);
@@ -516,7 +556,8 @@
   $effect(() => {
     if (!taskSheet.focusPanel || !stored) return;
     taskSheet.focusPanel = false;
-    if (viewport.isPhone) return;
+    // Not from a restored box: taking its focus would count as leaving it.
+    if (viewport.isPhone || titleEditing) return;
     void tick().then(() =>
       requestAnimationFrame(() =>
         document.querySelector<HTMLElement>('[data-editor-popup][role="dialog"]')?.focus({ preventScroll: true }),
@@ -674,6 +715,7 @@
         mode="edit"
         titleOnly
         task={stored}
+        {startText}
         leaveOnBlur={false}
         focusOnMount={boxFocus === 'title'}
         keys={{ escape: () => void leaveEdit(), enter: () => void saveEdit() }}
