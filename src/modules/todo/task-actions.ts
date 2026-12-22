@@ -280,7 +280,7 @@ export function announceTaskAdded(
   task: Pick<Task, 'id' | 'list_id'>,
   where: string,
   open: (id: string) => void = (id) => taskSheet.open(id),
-  openList: (view: TodoView) => void = (view) => todoNav.go(view),
+  openList: (view: TodoView) => void = (view) => taskSheet.leaveFor(() => todoNav.go(view)),
 ): void {
   const view = task.list_id === null ? smartView('inbox') : listView(task.list_id);
   notifyAction(['Task added to ', { link: where, onClick: () => openList(view) }], 'Open', () =>
