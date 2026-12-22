@@ -259,19 +259,8 @@
     void letGo('notes');
     // Focus goes back to the title, not to the checkbox (where Enter would complete the Task). A touch screen has no use for it.
     if (refocus && !viewport.isPhone) void tick().then(() => titleDisplay?.focus({ preventScroll: true }));
-    // The sheet was being closed by a click on its scrim: saving or discarding finishes that.
-    if (scrimClose) {
-      scrimClose = false;
-      taskSheet.close();
-    }
   }
   let titleDisplay = $state<HTMLElement | null>(null);
-  /** The last pointer press was on the sheet's scrim (set while editing, read when the edit ends). */
-  let scrimClose = false;
-  function noteScrimPress(e: PointerEvent) {
-    scrimClose =
-      titleEditing && e.target instanceof Element && e.target.matches('.bg-scrim[data-editor-popup]');
-  }
 
   // The phone's Save / Discard / Keep editing question (the desktop box asks for itself).
   const leaveGuard = new LeaveGuard();
@@ -713,7 +702,7 @@
   const keepFocus = (e: Event) => e.preventDefault();
 </script>
 
-<svelte:window onkeydowncapture={onkeydown} onpointerdowncapture={noteScrimPress} />
+<svelte:window onkeydowncapture={onkeydown} />
 
 <!-- The title saves through CaptureBox's quick edit, so its highlights apply here too. -->
 {#snippet titleBox()}

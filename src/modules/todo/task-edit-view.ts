@@ -62,13 +62,16 @@ export const boxSave = (edit: {
 
 /**
  * Whether focus has left the box, so it closes (asking first about changes): not while it is on the
- * box's own fields, in a menu, or in a dialog opened over the Task.
+ * box's own fields, in a menu, or in a dialog opened over the Task. Nor for a press on the modal's
+ * scrim (`onScrim`): closing the modal asks about the changes itself, and then goes. A second
+ * question from the box would be answered first and leave the modal open.
  */
 export const focusLeftBox = (at: {
   inBox: boolean;
   inMenu: boolean;
   inOtherDialog: boolean;
-}): boolean => !(at.inBox || at.inMenu || at.inOtherDialog);
+  onScrim: boolean;
+}): boolean => !(at.inBox || at.inMenu || at.inOtherDialog || at.onScrim);
 
 /** What the folded Comments shows: how many, the newest one, and whether "Show all" is worth it. */
 export function commentsSummary<T extends { created_at: number }>(

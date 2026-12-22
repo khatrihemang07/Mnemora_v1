@@ -72,7 +72,7 @@ describe('boxSave', () => {
 });
 
 describe('focusLeftBox', () => {
-  const at = { inBox: false, inMenu: false, inOtherDialog: false };
+  const at = { inBox: false, inMenu: false, inOtherDialog: false, onScrim: false };
 
   it('is left once focus is somewhere else in the Task', () => {
     expect(focusLeftBox(at)).toBe(true);
@@ -82,6 +82,14 @@ describe('focusLeftBox', () => {
     expect(focusLeftBox({ ...at, inBox: true })).toBe(false);
     expect(focusLeftBox({ ...at, inMenu: true })).toBe(false);
     expect(focusLeftBox({ ...at, inOtherDialog: true })).toBe(false);
+  });
+});
+
+describe('focusLeftBox and the scrim', () => {
+  // The modal's own close asks about the changes; a second question from the box would leave it open.
+  it('leaves a press on the scrim to the modal', () => {
+    const at = { inBox: false, inMenu: false, inOtherDialog: false, onScrim: true };
+    expect(focusLeftBox(at)).toBe(false);
   });
 });
 

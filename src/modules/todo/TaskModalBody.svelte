@@ -170,6 +170,8 @@
   });
   /** A mouse button is down: what a click leads to must not move under it. */
   let pressed = false;
+  /** The last press was on the modal's scrim. */
+  let pressedScrim = false;
   function closeIfLeft(from: Element) {
     // The read view's own buttons vanish as the box opens: that is not leaving it.
     if (!titleEditing || !from.isConnected) return;
@@ -180,6 +182,7 @@
         inBox: !!now && !!box?.contains(now),
         inMenu: !!now?.closest('[role="menu"], [role="listbox"]'),
         inOtherDialog: !!dialog && !dialog.contains(box),
+        onScrim: pressedScrim,
       })
     ) {
       onleave();
@@ -246,7 +249,10 @@
 
 <svelte:window
   onkeydowncapture={onkeydown}
-  onpointerdowncapture={() => (pressed = true)}
+  onpointerdowncapture={(e) => {
+    pressed = true;
+    pressedScrim = e.target instanceof Element && e.target.matches('[data-sheet-scrim]');
+  }}
   onpointerupcapture={() => (pressed = false)}
   onpointercancelcapture={() => (pressed = false)}
 />
