@@ -16,6 +16,6 @@
 
 {#each kids.data ?? [] as task (task.id)}
   <div class="ml-(--indent-step) rounded-sm hover:bg-hover">
-    <TaskRow {task} ontick={tickTask} onuntick={untickTask} dateView inline />
+    <TaskRow {task} ontick={tickTask} onuntick={untickTask} dateView inline nested />
   </div>
 {/each}

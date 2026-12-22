@@ -94,7 +94,7 @@
     dateView?: boolean;
     /** This row is shown inline under its parent in a date view. */
     inline?: boolean;
-    /** The row is a Sub-task listed under its parent whatever its `depth` (the Task modal): a done one is greyed. */
+    /** The row is a Sub-task listed under its parent whatever its `depth` (the Task modal, a date view's expanded parent): a done one is greyed. */
     nested?: boolean;
     /** A completed Task kept inline under the Inbox or a List: greyed like a done Sub-task. */
     completed?: boolean;
