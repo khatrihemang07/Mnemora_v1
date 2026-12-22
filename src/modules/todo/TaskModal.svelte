@@ -1,12 +1,12 @@
 <!--
   TaskModal: the desktop Task modal's shell, drawn inside TaskSheet's fixed-size Sheet (min(860px, 92vw)
   by min(760px, 88vh); it never resizes with its content or when stepping to another Task). A header
-  bar with a hairline under it: at the left the List breadcrumb (the List's glyph and name; it opens
+  bar with a faint hairline under it: at the left the List breadcrumb (the List's glyph and name; it opens
   that List), once the title has scrolled out of the main column "◇ Title" with a muted "in List"
   under it; at the right ↑ ↓ (previous and next Task, off at the ends), ⋯ and ×. Under it two columns:
   the main column (`children`, scrolls on its own, with a `dock` strip under it for the pinned comment composer, or the History list with a "← Back" bar while
-  `showHistory`) and the side panel (`panel`, a different surface, 220 to 260px, fixed while the main
-  column scrolls). From 720px to 900px windows the panel keeps its 220px and the main column shrinks.
+  `showHistory`) and the side panel (`panel`, the same surface, 220 to 260px, fixed while the main
+  column scrolls; `dimmed` to 40% and inert while the Task is edited). From 720px to 900px windows the panel keeps its 220px and the main column shrinks.
   The phone has its own layout in TaskSheetBody.
 -->
 <script lang="ts">
@@ -36,6 +36,8 @@
     onmore: () => void;
     /** Bind to anchor the ⋯ menu to its button. */
     moreRef?: HTMLButtonElement | null;
+    /** The Task is being edited: the side panel steps back. */
+    dimmed: boolean;
     /** The main column shows the History list (View history) with a Back bar. */
     showHistory: boolean;
     onback: () => void;
@@ -63,6 +65,7 @@
     onmore,
     moreRef = $bindable(null),
     dock = $bindable(null),
+    dimmed,
     showHistory,
     onback,
     mark,
@@ -75,7 +78,7 @@
 </script>
 
 <div data-task-sheet class="flex h-full min-h-0 flex-col bg-pop">
-  <header class="flex h-12 flex-none items-center gap-1 border-b border-line pr-2.5 pl-3">
+  <header class="flex h-12 flex-none items-center gap-1 border-b border-hairline pr-2.5 pl-3">
     <div class="flex min-w-0 flex-1 items-center">
       {#if stuck && !showHistory}
         <div class="flex min-w-0 items-center gap-2.5 pl-1">
@@ -124,7 +127,11 @@
     <!-- Under the scroller, not in it: a pinned composer never covers the last Comment. -->
     <div bind:this={dock} class="relative flex-none empty:hidden" class:hidden={showHistory}></div>
     </div>
-    <aside aria-label="Task fields" class="w-[clamp(220px,30%,260px)] flex-none overflow-y-auto border-l border-line bg-surface-2 px-4 py-4">
+    <aside
+      aria-label="Task fields"
+      inert={dimmed}
+      class="w-[clamp(220px,30%,260px)] flex-none overflow-y-auto px-4 py-4 transition-opacity duration-(--dur) ease-out {dimmed ? 'opacity-40' : ''}"
+    >
       {@render panel()}
     </aside>
   </div>

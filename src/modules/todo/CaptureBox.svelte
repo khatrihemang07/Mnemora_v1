@@ -25,7 +25,7 @@
   The title is a wrapping field (never a line break: Enter adds or saves, pasted breaks become
   spaces). A title over 500 characters is not cut: a "Title limit: 510 / 500" line shows under the
   field and nothing can be added or saved until it is shorter. A host asks "may I leave?" with
-  `requestLeave()` (true once saved, discarded or clean); `maxHeight` caps the field, which then scrolls; `saveNow()` is Enter for a host's own Save button; `ontext` reports the title as typed; `keys` (Esc and Enter go to a host that saves title and notes together) and `focusOnMount={false}` (a host puts the cursor elsewhere) serve the phone's Edit task view.
+  `requestLeave()` (true once saved, discarded or clean); `maxHeight` caps the field, which then scrolls; `saveNow()` is Enter for a host's own Save button; `ontext` reports the title as typed and `onfields` the When read from it; `keys` (Esc and Enter go to a host that saves title and notes together) and `focusOnMount={false}` (a host puts the cursor elsewhere) serve the phone's Edit task view and the desktop modal's one box.
   `docked` is the phone's docked Quick add (QuickAddCard): no checkbox, and the bottom row is a round +
   (a menu: Notes, Time, Repeat), the List, Date and Priority chips (they scroll sideways under the button) and the
   round Add button; `isPickerOpen()` tells the host the Date sheet or the draft question is up.
@@ -98,6 +98,7 @@
   import { dateChip } from './quick-add-card';
   import { floatingExpanded } from './quick-add-float';
   import { landedIn, taskRepeat, WHEN_TONE_TEXT } from './dates';
+  import type { WhenPreview } from './task-modal';
   import { todoNav } from './nav.svelte';
   import ListGlyph from './ListGlyph.svelte';
   import ListPicker from './ListPicker.svelte';
@@ -151,6 +152,8 @@
     maxHeight?: number | null;
     /** Told the title as it is typed, for a host that shows Save only when it changed. */
     ontext?: (text: string) => void;
+    /** Told the When as it is read, for a host that previews it. */
+    onfields?: (when: WhenPreview) => void;
     /** Clicking away asks to leave (the default). Off for a host that has its own way out (the phone's Edit task view). */
     leaveOnBlur?: boolean;
     /**
@@ -193,6 +196,7 @@
     class: cls = '',
     maxHeight = null,
     ontext,
+    onfields,
     leaveOnBlur = true,
     keys,
     focusOnMount = true,
@@ -286,6 +290,7 @@
   const fields = $derived(resolveFields(parsed, hand, base));
   const limit = $derived(titleLimit(text));
   $effect(() => ontext?.(text));
+  $effect(() => onfields?.({ date: fields.date, time: fields.time, repeat: fields.repeat }));
   /** The Task cannot be added or saved while the title is over the limit. */
   const blocked = $derived(limit.over);
 

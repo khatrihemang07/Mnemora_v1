@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { commentsSummary, editDecision } from './task-edit-view';
+import { boxSave, commentsSummary, editDecision, focusLeftBox } from './task-edit-view';
 
 const stored = { title: 'Pay rent', notes: 'Bank details\n' };
 
@@ -43,6 +43,38 @@ describe('editDecision', () => {
       savable: false,
     });
     expect(editDecision({ ...stored, title: 'a'.repeat(500) }, stored).savable).toBe(true);
+  });
+});
+
+describe('boxSave', () => {
+  const stored = { title: 'Pay rent', notes: 'From the joint account' };
+  const save = (draft: Partial<typeof stored>) => boxSave(editDecision({ ...stored, ...draft }, stored));
+
+  it('only closes the box when nothing changed', () => {
+    expect(save({})).toBe('close');
+  });
+
+  it('saves a change of either field', () => {
+    expect(save({ title: 'Pay the rent' })).toBe('save');
+    expect(save({ notes: '' })).toBe('save');
+  });
+
+  it('keeps the box open on a title that cannot be saved', () => {
+    expect(save({ title: '  ' })).toBe('blocked');
+  });
+});
+
+describe('focusLeftBox', () => {
+  const at = { inBox: false, inMenu: false, inOtherDialog: false };
+
+  it('is left once focus is somewhere else in the Task', () => {
+    expect(focusLeftBox(at)).toBe(true);
+  });
+
+  it('is not left for its own fields, a menu or a dialog opened over the Task', () => {
+    expect(focusLeftBox({ ...at, inBox: true })).toBe(false);
+    expect(focusLeftBox({ ...at, inMenu: true })).toBe(false);
+    expect(focusLeftBox({ ...at, inOtherDialog: true })).toBe(false);
   });
 });
 

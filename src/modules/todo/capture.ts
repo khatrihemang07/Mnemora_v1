@@ -15,12 +15,6 @@ export function titleLimit(text: string): { count: number; over: boolean } {
   return { count, over: count > MAX_TITLE };
 }
 
-/** Whether a title being edited can be saved: it differs from the stored one, is not empty and not over the limit. */
-export function titleSavable(text: string, stored: string): boolean {
-  const t = text.trim();
-  return t !== '' && t !== stored.trim() && !titleLimit(text).over;
-}
-
 /**
  * How tall the title field may grow in the phone's Edit task view: the sheet's height less the
  * header, the Notes and the gaps, so the field fills the space down to the Notes above the keyboard.

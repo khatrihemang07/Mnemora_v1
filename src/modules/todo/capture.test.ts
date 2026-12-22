@@ -25,7 +25,6 @@ import {
   tagOf,
   titleLimit,
   titleMaxHeight,
-  titleSavable,
   unchangedRanges,
 } from './capture';
 
@@ -525,17 +524,6 @@ describe('captureLeave', () => {
   });
 });
 
-describe('titleSavable', () => {
-  it('needs a title that differs from the stored one', () => {
-    expect(titleSavable('Buy milk', 'Buy milk')).toBe(false);
-    expect(titleSavable('Buy oat milk', 'Buy milk')).toBe(true);
-  });
-  it('is not savable empty or over the limit', () => {
-    expect(titleSavable('   ', 'Buy milk')).toBe(false);
-    expect(titleSavable('a'.repeat(501), 'Buy milk')).toBe(false);
-    expect(titleSavable('a'.repeat(500), 'Buy milk')).toBe(true);
-  });
-});
 
 describe('titleMaxHeight', () => {
   it('is what is left of the sheet after the header, the Notes and the spacing', () => {

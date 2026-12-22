@@ -1,6 +1,7 @@
 /**
- * Pure rules of the phone Task sheet: what the Edit task view's Save and ← decide (title and notes
- * against the stored ones), and the folded Comments summary.
+ * Pure rules of editing a Task's title and notes together (the phone's Edit task view and the
+ * desktop modal's one box: what Save and leaving decide, against the stored ones), and the phone's
+ * folded Comments summary.
  */
 import { titleLimit } from './capture';
 
@@ -19,6 +20,23 @@ export function editDecision(
   const savable = dirty && draft.title.trim() !== '' && !titleLimit(draft.title).over;
   return { titleChanged, notesChanged, dirty, savable };
 }
+
+/**
+ * What Save does with the desktop's one box: nothing to save closes it, a title that cannot be
+ * saved keeps it open.
+ */
+export const boxSave = (edit: { dirty: boolean; savable: boolean }): 'close' | 'save' | 'blocked' =>
+  !edit.dirty ? 'close' : edit.savable ? 'save' : 'blocked';
+
+/**
+ * Whether focus has left the box, so it closes (asking first about changes): not while it is on the
+ * box's own fields, in a menu, or in a dialog opened over the Task.
+ */
+export const focusLeftBox = (at: {
+  inBox: boolean;
+  inMenu: boolean;
+  inOtherDialog: boolean;
+}): boolean => !(at.inBox || at.inMenu || at.inOtherDialog);
 
 /** What the folded Comments shows: how many, the newest one, and whether "Show all" is worth it. */
 export function commentsSummary<T extends { created_at: number }>(

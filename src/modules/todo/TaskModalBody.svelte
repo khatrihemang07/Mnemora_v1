@@ -2,12 +2,14 @@
   TaskModalBody: the desktop Task modal's content for one loaded Task, drawn inside TaskModal's shell
   (TaskSheetBody keeps the phone's sheet and the Task's editing session, and hands this what it needs).
   Main column: for a Sub-task the bordered parent pill "◇ Parent │ ⤷ n ›" (back to the parent), the
-  diamond and the title (a click opens the title box, `titleBox`), the notes (a quiet "Notes" line, or
-  the rendered text; clicking opens the live Markdown editor in the app font, blur or Esc leaves it;
-  Enter in it is the field's own), Sub-tasks and Comments. The History list takes the column over (⋯ ›
-  View history, Esc or Back returns). ⌘⌫ deletes the Task (with Undo) unless a field or the notes
-  editor has the focus. ↑ ↓ and ⌘↑ ⌘↓ step through `stepper`. The side panel holds List · Date ·
-  Priority; their pickers belong to the parent, which is told by `onlist`, `ondate` and `onpriority`.
+  diamond, and beside it the title with the notes right under it (a quiet "Notes" line, or the
+  rendered text, 13px grey), then Sub-tasks and Comments. A click on the title or the notes edits both
+  in one bordered box (`titleBox` and the Markdown editor) with Cancel and Save under it; nothing is
+  stored until Save or ↵ in the title, and leaving the box asks about changes. The History list takes
+  the column over (⋯ › View history, Esc or Back returns). ⌘⌫ deletes the Task (with Undo) unless a
+  field or the notes editor has the focus. ↑ ↓ and ⌘↑ ⌘↓ step through `stepper`. The side panel holds
+  List · Date · Priority; their pickers belong to the parent, which is told by `onlist`, `ondate` and
+  `onpriority`.
 -->
 <script lang="ts">
   import { tick } from 'svelte';
@@ -23,8 +25,8 @@
   import MarkdownEditor from '../../lib/ui/MarkdownEditor.svelte';
   import MarkdownInline from '../../lib/ui/MarkdownInline.svelte';
   import MarkdownView from '../../lib/ui/MarkdownView.svelte';
+  import Button from '../../lib/ui/Button.svelte';
   import TaskCheckbox from '../../lib/ui/TaskCheckbox.svelte';
-  import type { editingHold } from '../../lib/editing-hold';
   import { todoClock } from './clock.svelte';
   import CommentsSection from './CommentsSection.svelte';
   import { addedHeading, type taskRepeat, nextText } from './dates';
@@ -36,7 +38,15 @@
   import { setTaskWhen, skipRepeating, wontDoTask } from './task-actions';
   import type { TaskEditing } from './task-editing';
   import { inSheetScope } from './task-keys.svelte';
-  import { deleteShortcutApplies, type PanelField, panelRows } from './task-modal';
+  import { focusLeftBox } from './task-edit-view';
+  import {
+    deleteShortcutApplies,
+    MODAL_TITLE_LOOK,
+    type PanelField,
+    panelRows,
+    previewTask,
+    type WhenPreview,
+  } from './task-modal';
   import TaskModal from './TaskModal.svelte';
   import TaskModalMenu from './TaskModalMenu.svelte';
   import TaskModalPanel from './TaskModalPanel.svelte';
@@ -49,8 +59,10 @@
     current: Task;
     list: TodoList | null;
     title: string;
-    /** The notes as typed; written here while the editor is open. */
+    /** The notes as stored (and as ticked). */
     notes: string;
+    /** The notes as typed in the box; written here. */
+    notesDraft: string;
     isOpen: boolean;
     checkboxTone: 'plain' | 'p1' | 'p2' | 'p3' | 'overdue';
     /** "Done Today 09:12" or "Won’t do …" for a closed Task. */
@@ -61,13 +73,20 @@
     parentCrumb: { id: string; title: string } | null;
     stepper: TaskStepper;
     editing: TaskEditing<Task>;
-    hold: ReturnType<typeof editingHold>;
-    /** Lets go of a field once what was typed is saved. */
-    letGo: (scope: 'title' | 'notes') => Promise<void>;
     saveError: unknown;
-    /** The title box is open in place of the title. */
+    /** The one box is open: the title and the notes are being edited. */
     titleEditing: boolean;
-    /** The title box (CaptureBox and its Cancel / Save), drawn by the parent which owns its session. */
+    /** Which field the box opened on. */
+    boxFocus: 'title' | 'notes';
+    /** There is a change that can be saved. */
+    savable: boolean;
+    /** The When read from the title as it is typed, for the side panel. */
+    preview: WhenPreview | null;
+    onsave: () => void;
+    oncancel: () => void;
+    /** Focus left the box. */
+    onleave: () => void;
+    /** The title box (CaptureBox), drawn by the parent which owns its session. */
     titleBox: Snippet;
     /** The title has scrolled out of the column: the header names the Task. */
     stuck: boolean;
@@ -76,7 +95,8 @@
     listChip?: HTMLButtonElement | null;
     whenChip?: HTMLButtonElement | null;
     priorityChip?: HTMLButtonElement | null;
-    onedittitle: () => void;
+    /** Opens the one box with the cursor in the title or the notes. */
+    onedit: (focus: 'title' | 'notes') => void;
     ontoggle: () => void;
     onremove: () => void;
     oncopy: () => void;
@@ -98,7 +118,8 @@
     current,
     list,
     title,
-    notes = $bindable(),
+    notes,
+    notesDraft = $bindable(),
     isOpen,
     checkboxTone,
     footerDone,
@@ -107,10 +128,14 @@
     parentCrumb,
     stepper,
     editing,
-    hold,
-    letGo,
     saveError,
     titleEditing,
+    boxFocus,
+    savable,
+    preview,
+    onsave,
+    oncancel,
+    onleave,
     titleBox,
     stuck,
     titleDisplay = $bindable(null),
@@ -118,7 +143,7 @@
     listChip = $bindable(null),
     whenChip = $bindable(null),
     priorityChip = $bindable(null),
-    onedittitle,
+    onedit,
     ontoggle,
     onremove,
     oncopy,
@@ -134,24 +159,43 @@
   }: Props = $props();
 
   const id = $derived(stored.id);
-  const titleLook = 'min-w-0 flex-1 pt-0.5 font-content text-[1.12rem] leading-[1.35] font-(weight:--display-weight)';
   const noteFiles = useOwnerAttachments(() => ({ kind: 'task_notes', id }));
   const spellcheck = useSpellcheck();
   let editor = $state<ReturnType<typeof MarkdownEditor> | null>(null);
 
-  /** The notes editor is open (the notes show as rendered text, or a quiet "Notes" line, otherwise). */
-  let notesEditing = $state(false);
-  async function startNotes() {
-    void hold.take('notes');
-    notesEditing = true;
-    await tick();
-    editor?.focus();
+  // --- The one box -------------------------------------------------------------------------------
+  let box = $state<HTMLElement | null>(null);
+  $effect(() => {
+    if (titleEditing && boxFocus === 'notes') editor?.focus();
+  });
+  /** A mouse button is down: what a click leads to must not move under it. */
+  let pressed = false;
+  function closeIfLeft(from: Element) {
+    // The read view's own buttons vanish as the box opens: that is not leaving it.
+    if (!titleEditing || !from.isConnected) return;
+    const now = document.activeElement;
+    const dialog = now?.closest('[role="dialog"]');
+    if (
+      focusLeftBox({
+        inBox: !!now && !!box?.contains(now),
+        inMenu: !!now?.closest('[role="menu"], [role="listbox"]'),
+        inOtherDialog: !!dialog && !dialog.contains(box),
+      })
+    ) {
+      onleave();
+    }
   }
-  /** Leaving the notes (blur or Esc): what was typed saves as it always has, and the editor gives way to the text. */
-  function endNotes() {
-    if (!notesEditing) return;
-    notesEditing = false;
-    void letGo('notes');
+  function boxFocusOut(e: FocusEvent) {
+    const from = e.target;
+    if (!titleEditing || !(from instanceof Element)) return;
+    if (e.relatedTarget instanceof Node && box?.contains(e.relatedTarget)) return;
+    const check = () => setTimeout(() => closeIfLeft(from), 0);
+    if (pressed) window.addEventListener('pointerup', check, { once: true, capture: true });
+    else check();
+  }
+  /** Puts the cursor back in the box (after "Keep editing"). */
+  export function focusBox() {
+    box?.querySelector('textarea')?.focus();
   }
 
   let menuOpen = $state(false);
@@ -170,15 +214,10 @@
     void tick().then(() => requestAnimationFrame(() => commentsSection?.focusComposer()));
   });
 
-  /** For the sheet around, on Esc: the History list goes back to the Task, then the notes editor closes. True when it took the key. */
+  /** For the sheet around, on Esc: the History list goes back to the Task. True when it took the key. */
   export function escapeEdit(): boolean {
     if (historyOpen) {
       historyOpen = false;
-      return true;
-    }
-    // The modal stays: the editor closes back to the text.
-    if (notesEditing) {
-      endNotes();
       return true;
     }
     return false;
@@ -194,63 +233,68 @@
     }
   }
 
-  const rows = $derived(panelRows(stored, todoClock.today, todoPrefs.timeFormat, list?.name ?? null));
+  const rows = $derived(
+    panelRows(previewTask(stored, preview), todoClock.today, todoPrefs.timeFormat, list?.name ?? null),
+  );
 </script>
 
-<svelte:window onkeydowncapture={onkeydown} />
+<svelte:window
+  onkeydowncapture={onkeydown}
+  onpointerdowncapture={() => (pressed = true)}
+  onpointerupcapture={() => (pressed = false)}
+  onpointercancelcapture={() => (pressed = false)}
+/>
 
 <!--
-  The Notes (autosave on a pause). With nothing written: one quiet "Notes" line. Clicking it, or
-  filled notes, mounts the Markdown editor in place (it grows with its text; no empty box); leaving it (blur or Esc)
-  shows the notes as rendered text again, and clicking that edits. The files strip and the paperclip stay with it.
+  The notes, right under the title. Read: one quiet "Notes" line, or the rendered text (a tick works
+  in place), a click on either opens the box. In the box: the Markdown editor. The files strip stays
+  with them; the paperclip shows in the box, and a paste or a drop of files attaches in both.
 -->
 {#snippet notesBlock()}
   {@const hasFiles = (noteFiles.data?.length ?? 0) > 0}
   {#snippet line()}
     <button
       type="button"
-      onclick={() => void startNotes()}
-      class="-ml-1 flex min-h-8 w-fit cursor-text items-center gap-2 rounded-sm px-1 text-sm text-muted transition-colors duration-(--dur) ease-out hover:text-ink"
+      onclick={() => onedit('notes')}
+      class="-ml-1 flex min-h-5 w-fit cursor-text items-center gap-1.5 rounded-sm px-1 text-[0.8125rem] text-muted transition-colors duration-(--dur) ease-out hover:text-ink"
     >
-      <AlignLeft class="size-4" />Notes
+      <AlignLeft class="size-3.5" />Notes
     </button>
   {/snippet}
-  {#if !notesEditing && notes.trim() === '' && !hasFiles}
+  {#if !titleEditing && notes.trim() === '' && !hasFiles}
     {@render line()}
   {:else}
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -- a bigger target for the editor; it has its own keyboard handling -->
     <div
       class="cursor-text [--md-cb-hue:var(--hue-todo)]"
-      onclick={(e) => e.target === e.currentTarget && (notesEditing ? editor?.focus() : void startNotes())}
+      onclick={(e) => e.target === e.currentTarget && (titleEditing ? editor?.focus() : onedit('notes'))}
     >
-      <NotesFiles taskId={id}>
-        {#if notesEditing}
-          <MarkdownEditor
-            bind:this={editor}
-            spellcheck={spellcheck.on}
-            value={notes}
-            onchange={(text) => {
-              hold.take('notes');
-              notes = text;
-              editing.setNotes(text);
-            }}
-            onfocuschange={(focused) => {
-              if (!focused) endNotes();
-            }}
-            onescape={() => {
-              /* Esc reaches the sheet next, whose `escapeEdit` leaves the notes (so the modal stays). */
-            }}
-            label="Notes"
-            placeholder="Notes (Markdown). - [ ] adds a checklist item"
-            bare
-            checklist
-            class="text-[0.95rem] leading-[1.6]"
-          />
+      <NotesFiles taskId={id} attach={titleEditing}>
+        {#if titleEditing}
+          <div class="flex items-start gap-1.5 text-muted">
+            {#if notesDraft === ''}<AlignLeft class="mt-1 size-3.5 shrink-0" />{/if}
+            <div class="min-w-0 flex-1">
+              <MarkdownEditor
+                bind:this={editor}
+                spellcheck={spellcheck.on}
+                value={notesDraft}
+                onchange={(text) => (notesDraft = text)}
+                onescape={() => {
+                  /* Esc reaches the sheet next, which leaves the box (so the modal stays). */
+                }}
+                label="Notes"
+                placeholder="Notes"
+                bare
+                checklist
+                class="text-[0.8125rem] leading-[1.6]"
+              />
+            </div>
+          </div>
         {:else if notes.trim() !== ''}
-          <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -- the line below it is the keyboard way in -->
+          <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -- the title is the keyboard way into the box -->
           <div
-            class="selectable text-[0.95rem] leading-[1.6] [overflow-wrap:anywhere]"
-            onclick={(e) => !(e.target as Element).closest('a, [role="checkbox"], input, label, button') && void startNotes()}
+            class="selectable text-[0.8125rem] leading-[1.6] text-muted [overflow-wrap:anywhere]"
+            onclick={(e) => !(e.target as Element).closest('a, [role="checkbox"], input, label, button') && onedit('notes')}
           >
             <MarkdownView source={notes} ontoggle={(lineNo) => ontick(lineNo)} />
           </div>
@@ -275,6 +319,7 @@
   {onclose}
   onmore={() => (menuOpen = true)}
   bind:moreRef={moreButton}
+  dimmed={titleEditing}
   showHistory={historyOpen}
   onback={() => (historyOpen = false)}
 >
@@ -308,7 +353,7 @@
         <ChevronRight class="size-3.5 shrink-0" />
       </button>
     {/if}
-    <div class="flex items-start gap-2.5">
+    <div class="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3">
       <TaskCheckbox
         checked={!isOpen}
         wont={stored.state === 'wont'}
@@ -317,31 +362,52 @@
         onchange={ontoggle}
         class="mt-0.5"
       />
-      {#if titleEditing}
-        {@render titleBox()}
-      {:else}
-        <!-- svelte-ignore a11y_click_events_have_key_events -- Enter and Space are handled below -->
+      <div class="min-w-0">
+        <!-- The border is always there, unpainted, so opening the box moves no text. -->
         <div
-          bind:this={titleDisplay}
-          role="button"
-          tabindex="0"
-          aria-label="Title: {plainTitle(title)}. Edit"
-          class="{titleLook} cursor-text [overflow-wrap:anywhere] {isOpen ? '' : 'text-muted'}"
-          onclick={(e) => !(e.target as Element).closest('a') && onedittitle()}
-          onkeydown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              onedittitle();
-            }
-          }}
+          bind:this={box}
+          data-task-editbox={titleEditing ? '' : undefined}
+          onfocusout={boxFocusOut}
+          class="-mx-[9px] -mt-[5px] rounded-md border px-2 py-1 {titleEditing ? 'border-line-strong' : 'border-transparent'}"
         >
-          <MarkdownInline source={title} />
+          {#if titleEditing}
+            <div class="flex">{@render titleBox()}</div>
+          {:else}
+            <!-- svelte-ignore a11y_click_events_have_key_events -- Enter and Space are handled below -->
+            <div
+              bind:this={titleDisplay}
+              role="button"
+              tabindex="0"
+              aria-label="Title: {plainTitle(title)}. Edit"
+              class="{MODAL_TITLE_LOOK} cursor-text [overflow-wrap:anywhere] {isOpen ? '' : 'text-muted'}"
+              onclick={(e) => !(e.target as Element).closest('a') && onedit('title')}
+              onkeydown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onedit('title');
+                }
+              }}
+            >
+              <MarkdownInline source={title} />
+            </div>
+          {/if}
+          <i bind:this={titleSentinel} aria-hidden="true" class="-mt-px block h-px"></i>
+          <div class="mt-1">{@render notesBlock()}</div>
         </div>
-      {/if}
+        {#if titleEditing}
+          <!-- Pressing them must not take focus from the box: that would count as leaving it. -->
+          <div class="-mr-[9px] mt-3 flex justify-end gap-2">
+            <Button variant="ghost" class="h-8 bg-active" onmousedown={(e) => e.preventDefault()} onclick={oncancel}>
+              Cancel
+            </Button>
+            <Button variant="primary" class="h-8" disabled={!savable} onmousedown={(e) => e.preventDefault()} onclick={onsave}>
+              Save
+            </Button>
+          </div>
+        {/if}
+      </div>
     </div>
-    <i bind:this={titleSentinel} aria-hidden="true" class="-mt-px block h-px"></i>
 
-    {@render notesBlock()}
     {#if saveError !== null}
       <ErrorBanner
         error={saveError}
@@ -350,7 +416,7 @@
       />
     {/if}
 
-    <div class="flex flex-col gap-3.5 border-t border-line pt-2.5">
+    <div class="flex flex-col gap-3.5 pt-1.5">
       <SubtasksSection parent={stored} />
       <CommentsSection bind:this={commentsSection} taskId={id} {dock} />
     </div>
