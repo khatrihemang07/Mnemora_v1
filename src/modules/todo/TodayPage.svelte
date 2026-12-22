@@ -1,9 +1,12 @@
 <!--
-  TodayPage: what is due today. Headed with the full date, a thin progress bar and "N of M done".
+  TodayPage: what is due today. On a phone it is headed with the full date, a thin progress bar and
+  "N of M done".
   With nothing due and nothing Overdue it shows the EmptyState (cup and vase drawing, "What do you need to get done today?"). A red Overdue group sits on top with a red "Reschedule" link; then today's
   Tasks (timed ones first, by time, then the rest in manual order), grouped by Priority, by List or
   not at all ("Group:" at the right, remembered); a Task due today whose time has passed stays here
-  with its time in red. Tasks done today sit struck through under "Completed today". "+ New task"
+  with its time in red. Tasks done today sit struck through under "Completed today"; on Mac and web
+  there is no progress bar and no such heading: they follow "+ Add task", greyed, and the group
+  headings stay under the top bar while their rows scroll. "+ New task"
   adds a Task due today (P4 unless typed, even inside a Priority group). Midnight rolls the page
   over by itself: the query is keyed by the day.
 -->
@@ -25,6 +28,7 @@
   import { todoClock } from './clock.svelte';
   import { GROUP_OPTIONS, GROUP_PREF_KEYS, groupTakesTasks } from './arrange';
   import GroupHeader from './GroupHeader.svelte';
+  import ListDoneSection from './ListDoneSection.svelte';
   import NewTaskRow from './NewTaskRow.svelte';
   import { countsQuery, savePreference, todayQuery } from './queries';
   import { useSidebar } from './sidebar.svelte';
@@ -93,10 +97,7 @@
     {#snippet sub()}
       {#if view}<span class="inline-flex items-center gap-1.5"><CircleCheck class="size-3.5" />{countLabel(open, 'task')}</span>{/if}
     {/snippet}
-    {#snippet aside()}
-      {@render progress()}
-      {@render options()}
-    {/snippet}
+    {#snippet aside()}{@render options()}{/snippet}
   </PageTitle>
   {#if today.isPending}
     <div class="flex flex-col gap-3 py-2">
@@ -147,7 +148,9 @@
       {/if}
     {/if}
 
-    {#if view.done.length > 0}
+    {#if !viewport.isPhone}
+      <ListDoneSection done={{ mode: 'shown', shown: view.done, folded: [] }} {lists} />
+    {:else if view.done.length > 0}
       <section aria-label="Completed today">
         <GroupHeader label="Completed today" count={view.done.length} />
         {#each view.done as task (task.id)}

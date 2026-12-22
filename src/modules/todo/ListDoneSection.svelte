@@ -1,6 +1,6 @@
 <!--
   ListDoneSection: the completed Tasks under a List (and, on Mac and web, the Inbox), as the
-  Done-in-Lists Setting says. Tasks done today (or all, with "All shown") sit struck through after
+  Done-in-Lists Setting says (Today's are always all shown: what was done today). Tasks done today (or all, with "All shown") sit struck through after
   the list; the rest wait behind a fold: "Done earlier · N" after "Today shown", or "Done · N" with
   "All folded". A done Task's diamond brings it back. On Mac and web the rows are greyed and drawn
   `COMPLETED_PAGE` at a time behind "Show more"; `hasMore` says older ones are still unloaded
@@ -9,7 +9,7 @@
 <script lang="ts">
   import ChevronDown from '~icons/lucide/chevron-down';
   import ChevronRight from '~icons/lucide/chevron-right';
-  import type { ListDone, Task } from '../../lib/ipc/bindings';
+  import type { ListDone, Task, TodoList } from '../../lib/ipc/bindings';
   import { viewport } from '../../lib/viewport.svelte';
   import { COMPLETED_PAGE, pageCompleted } from './completed';
   import { tickTask, untickTask } from './task-actions';
@@ -19,8 +19,10 @@
     done: ListDone;
     hasMore?: boolean;
     onmore?: () => void;
+    /** For a view that mixes Lists (Today): each row then names its List, or "Inbox". */
+    lists?: ReadonlyMap<string, TodoList>;
   }
-  let { done, hasMore = false, onmore }: Props = $props();
+  let { done, hasMore = false, onmore, lists }: Props = $props();
 
   let open = $state(false);
   let limit = $state(COMPLETED_PAGE);
@@ -40,7 +42,14 @@
 </script>
 
 {#snippet row(task: Task)}
-  <TaskRow {task} ontick={tickTask} onuntick={untickTask} completed />
+  <TaskRow
+    {task}
+    ontick={tickTask}
+    onuntick={untickTask}
+    completed
+    list={task.list_id ? (lists?.get(task.list_id) ?? null) : null}
+    listed={lists !== undefined}
+  />
 {/snippet}
 
 {#if done.shown.length > 0 || folds || more}
