@@ -174,7 +174,7 @@ fn list_done(
         _ => repo::closed_in_list(conn, id, fetch)?,
     };
     closed.retain(|t| !in_tree.contains(&t.id));
-    let more = limit.is_some_and(|n| closed.len() > n);
+    let older_left = limit.is_some_and(|n| closed.len() > n);
     closed.truncate(limit.unwrap_or(usize::MAX));
     let (shown, folded) = match mode {
         DoneInLists::Hidden => (Vec::new(), Vec::new()),
@@ -192,7 +192,7 @@ fn list_done(
         shown,
         folded,
     };
-    Ok((done, more))
+    Ok((done, older_left))
 }
 
 /// Open Tasks, grouped as the Preference says (by List unless changed): with List groups the
