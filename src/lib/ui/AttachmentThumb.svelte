@@ -4,6 +4,8 @@
   (or a blank tile when even that has not come) wears a small cloud badge. Tapping or clicking is
   `onclick`; `onremove` adds a small round ✕ at the corner (an Attachment being edited out).
   `src` is the thumbnail's URL; a pending file that is still importing shows its own preview.
+  `natural` draws the picture whole, in a box of that size (narrower columns shrink it in proportion);
+  null is a picture of unknown size, capped at 290px tall.
 -->
 <script lang="ts">
   import Cloud from '~icons/lucide/cloud';
@@ -17,21 +19,32 @@
     name: string;
     arrived?: boolean;
     onremove?: () => void;
+    natural?: { width: number; height: number } | null;
     class?: string;
   }
-  let { src, name, arrived = true, onremove, class: cls = '', ...rest }: Props = $props();
+  let { src, name, arrived = true, onremove, natural, class: cls = '', ...rest }: Props = $props();
+  // With no picture to show there is nothing to size: the tile stands in.
+  const whole = $derived(natural !== undefined && src !== null);
 </script>
 
-<span class="relative inline-block shrink-0">
+<span class="relative inline-block shrink-0 {whole ? 'max-w-full' : ''}">
   <button
     type="button"
     aria-label={arrived ? name : `${name}, not on this device yet`}
     {...rest}
-    class="relative grid size-16 cursor-pointer place-items-center overflow-hidden rounded-md border border-line bg-surface-2
-      transition-transform duration-(--dur) ease-out active:scale-[0.96] {cls}"
+    class="relative grid cursor-pointer place-items-center overflow-hidden bg-surface-2
+      transition-transform duration-(--dur) ease-out active:scale-[0.96]
+      {whole ? 'max-w-full rounded-[6px]' : 'size-16 rounded-md border border-line'} {cls}"
+    style:width={whole && natural ? `${natural.width}px` : undefined}
+    style:aspect-ratio={whole && natural ? `${natural.width} / ${natural.height}` : undefined}
   >
     {#if src}
-      <img {src} alt="" draggable="false" class="size-full object-cover {arrived ? '' : 'opacity-70'}" />
+      <img
+        {src}
+        alt=""
+        draggable="false"
+        class="{whole && !natural ? 'max-h-72.5 max-w-full' : 'size-full object-cover'} {arrived ? '' : 'opacity-70'}"
+      />
     {:else}
       <Image class="size-6 text-faint" />
     {/if}
