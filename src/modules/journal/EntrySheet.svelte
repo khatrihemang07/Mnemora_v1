@@ -13,6 +13,7 @@
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
   import { onDestroy, untrack } from 'svelte';
+  import type { PendingFiles } from '../../lib/attachments/pending.svelte';
   import type { ModuleContext } from '../../lib/router';
   import { useJournalSource } from '../../lib/router/journal-source';
   import { draftStorage } from '../../lib/kept-drafts';
@@ -51,7 +52,7 @@
   const source = useJournalSource();
   /** Todo's comments are offered only while Todo is on: the shell gives its contribution then. */
   const todoOn = $derived(source?.comments != null);
-  const commentMode = new CommentMode(() => source?.comments ?? null, commentDrafts(draftStorage));
+  const commentMode = new CommentMode<PendingFiles>(() => source?.comments ?? null, commentDrafts(draftStorage));
   // "Keep editing" goes back to writing, once the dialog has handed the focus back.
   const commentQuestion = new CommentLeaveQuestion(() => setTimeout(() => composer?.focus()));
   let sheet = $state<ReturnType<typeof Sheet> | null>(null);
@@ -73,7 +74,8 @@
 
   // A comment kept from an earlier visit comes back into this box, as the Journal's box brings it back,
   // so picking a Task here never overwrites it with nothing.
-  // Once, when the box is there (the sheet's content mounts after the sheet) and Todo is on.
+  // Once, when the box is there (the sheet's content mounts after the sheet) and Todo is on; again
+  // each time Todo comes back on.
   let restored = false;
   $effect(() => {
     if (restored || !composer || !todoOn) return;
@@ -81,12 +83,12 @@
     void untrack(() => composer?.restoreComment());
   });
 
-  // Todo switched off while the box is aimed: the comment waits in its draft (as the Journal's box
-  // does), and the box shows Journal lines again with no text that could become one.
+  // Todo switched off while the box is aimed: the comment waits (as in the Journal's box), and the
+  // box shows Journal lines again with no text or file that could become one.
   $effect(() => {
-    if (todoOn || !commentMode.commenting) return;
-    commentMode.park();
-    text = '';
+    if (todoOn) return;
+    restored = false;
+    if (commentMode.commenting) untrack(() => composer?.parkComment(commentMode));
   });
 
   async function finished(id: string | null, on: string) {

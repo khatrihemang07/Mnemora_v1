@@ -18,7 +18,7 @@ import {
   restoreOf,
 } from './comment-mode';
 
-export class CommentMode {
+export class CommentMode<F = unknown> {
   /** The Task the box is aimed at; null while writing Journal lines (or waiting for a pick). */
   target = $state<CommentTarget | null>(null);
   /** The Task of a kept comment was deleted: its text waits for a pick, or a cancel. */
@@ -32,6 +32,10 @@ export class CommentMode {
   sending = $state(false);
   /** The kept draft is the comment in this box (written or brought back here), so it may change it. */
   #shown = false;
+  /** A parked comment's files, held in memory: `written` when it had text, so also a draft. */
+  #aside: { task: CommentTarget; files: F; written: boolean } | null = null;
+  /** The files of the comment `restore` just brought back, until the box takes them. */
+  #back: F | null = null;
 
   /** `contribution` is Todo's while Todo is on, null while it is off. */
   constructor(contribution: () => JournalCommentsContribution | null, drafts: CommentDrafts) {
@@ -57,6 +61,7 @@ export class CommentMode {
 
   /** Aims the box at `task`, keeping `text` as the draft. The caller drops any Entry afterwards. */
   pick(task: CommentTarget, text: string): void {
+    this.#aside = null;
     this.target = task;
     this.orphan = null;
     this.error = null;
@@ -74,8 +79,13 @@ export class CommentMode {
     this.park();
   }
 
-  /** Todo went off: the comment waits in its draft and the box shows Journal lines again. */
-  park(): void {
+  /**
+   * The box lets the comment go (Todo went off, or the New entry sheet took over): it waits in its
+   * draft, with the box's `files` held here, and the box shows Journal lines again.
+   */
+  park(files: F | null = null, written = false): void {
+    const task = this.target ?? this.#orphanRef();
+    if (files !== null && task) this.#aside = { task, files, written };
     this.#shown = false;
     this.target = null;
     this.orphan = null;
@@ -89,8 +99,15 @@ export class CommentMode {
    */
   async restore(empty: () => boolean = () => true): Promise<string | null> {
     const contribution = this.#contribution();
-    const draft = this.#drafts.read();
-    if (!contribution || !draft) return null;
+    const aside = this.#aside;
+    // A comment of files alone has no draft: what was parked is all there is of it.
+    const draft = aside && !aside.written ? { text: '', task: aside.task } : this.#drafts.read();
+    if (!contribution) return null;
+    if (!draft) {
+      // Its text was posted or discarded elsewhere: the files held for it go too.
+      this.#aside = null;
+      return null;
+    }
     let standing: CommentTaskStanding;
     try {
       standing = await contribution.standing(draft.task.id);
@@ -99,11 +116,20 @@ export class CommentMode {
     }
     if (this.commenting || !empty()) return null;
     const found = restoreOf(draft, standing);
-    this.#shown = true;
+    this.#shown = draft.text !== '';
+    this.#back = this.#aside?.task.id === draft.task.id ? this.#aside.files : null;
+    this.#aside = null;
     this.target = found.target;
     this.orphan = found.orphan;
     this.error = null;
     return draft.text;
+  }
+
+  /** The files that came back with a restored comment, handed over once. */
+  takeFiles(): F | null {
+    const files = this.#back;
+    this.#back = null;
+    return files;
   }
 
   /** Posts the comment to the picked Task; true when it was posted and the box is back to Journal lines. */

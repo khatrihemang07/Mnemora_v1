@@ -121,6 +121,25 @@ export function clearBoxFiles<F>(
   composer.files = pending.ready;
 }
 
+/**
+ * The box lets go of a comment without posting or discarding it (the New entry sheet takes over, or
+ * Todo goes off) and writes Journal lines again. Its files go aside with the comment: left in the
+ * box they would be saved as a Journal line on the way out. Returns the files the box holds now.
+ */
+export function parkBox<F, P extends { readonly hasFiles: boolean; readonly ready: F[] }>(
+  mode: { park: (files: P | null, written: boolean) => void },
+  pending: P,
+  composer: { files: F[] },
+  text: string,
+  fresh: () => P,
+): P {
+  const holding = pending.hasFiles;
+  mode.park(holding ? pending : null, text.trim() !== '');
+  const next = holding ? fresh() : pending;
+  composer.files = next.ready;
+  return next;
+}
+
 /** How the writing box is left or put away: each one that would finish a Journal line. */
 export type BoxExit = 'blur' | 'escape' | 'back' | 'hidden' | 'closing' | 'leave';
 

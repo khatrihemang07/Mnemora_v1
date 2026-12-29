@@ -9,7 +9,8 @@
   changes (post, discard or keep editing). With Todo off a kept comment waits in its draft.
 -->
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount, untrack } from 'svelte';
+  import type { PendingFiles } from '../../lib/attachments/pending.svelte';
   import { draftStorage } from '../../lib/kept-drafts';
   import { blockNavigation, interceptBack } from '../../lib/router';
   import { useJournalSource } from '../../lib/router/journal-source';
@@ -32,7 +33,7 @@
   const source = useJournalSource();
   /** Todo's comments are offered only while Todo is on: the shell gives its contribution then. */
   const todoOn = $derived(source?.comments != null);
-  const commentMode = new CommentMode(() => source?.comments ?? null, commentDrafts(draftStorage));
+  const commentMode = new CommentMode<PendingFiles>(() => source?.comments ?? null, commentDrafts(draftStorage));
   // "Keep editing" goes back to writing, once the dialog has handed the focus back.
   const commentQuestion = new CommentLeaveQuestion(() => setTimeout(() => composer?.focus()));
   let text = $state('');
@@ -51,7 +52,9 @@
       if (!composer?.hasContent()) nav.composerDate = null;
       composer?.focus();
     };
+    newEntry.boxCommenting = () => commentMode.commenting;
     return () => {
+      newEntry.boxCommenting = null;
       nav.focusComposer = null;
       nav.compose = null;
     };
@@ -89,12 +92,11 @@
   // a Journal line and the comment waits until the box is empty again. While the New entry sheet is
   // open (a phone keeps this box mounted beside the page it opens over) the comment is the sheet's:
   // this box lets it go and reads what is kept again afterwards, so it never shows a posted one.
+  // Files wait with the comment and are never left behind in a Journal line. A long-press on the
+  // Journal tab does not open the sheet over a box that holds a comment (`newEntry.longPress`).
   $effect(() => {
     if (!todoOn || newEntry.open) {
-      if (commentMode.commenting) {
-        commentMode.park();
-        text = '';
-      }
+      if (commentMode.commenting) untrack(() => composer?.parkComment(commentMode));
       return;
     }
     if (commentMode.commenting || text.trim() || attached || restoring || !composer) return;

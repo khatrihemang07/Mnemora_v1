@@ -17,7 +17,8 @@
   button picks the Task the box writes on, and the "/" menu offers "Comment on a task" for the same
   list; then Enter or the tick posts the text as a comment, and nothing else posts (Esc, blur, Back,
   hiding and closing the window keep the text as its draft). `oncommented(task)` follows a post.
-  `sendComment`, `discardComment`, `openPicker` are exported for the hosts' leave question and menu.
+  `sendComment`, `discardComment`, `openPicker` are exported for the hosts' leave question and menu,
+  and `parkComment` for the host that has to take the comment out of the box (its files wait with it).
 -->
 <script lang="ts">
   import { onDestroy, onMount, untrack } from 'svelte';
@@ -42,7 +43,13 @@
   import { dayHue } from '../../lib/time/day-heading';
   import type { SlashAction, SlashValues } from '../../lib/ui/markdown/slash';
   import { Composer } from './composer';
-  import { type CommentTarget, blurFinishes, clearBoxFiles, exitFinishes } from './comment-mode';
+  import {
+    type CommentTarget,
+    blurFinishes,
+    clearBoxFiles,
+    exitFinishes,
+    parkBox,
+  } from './comment-mode';
   import type { CommentMode } from './comment-mode.svelte';
   import { chipLabel, localDateString } from './dates';
   import { entryRemoval } from './entry-removal';
@@ -114,7 +121,7 @@
     /** Capture-phase keydown on the box (↑ in an empty box leaves for the feed). */
     onkeydowncapture?: (e: KeyboardEvent) => void;
     /** The task-comment mode, while Todo is on (the Journal's dock only). */
-    commenting?: CommentMode | null;
+    commenting?: CommentMode<PendingState> | null;
     /** A comment was posted from the box: the Task it went to. */
     oncommented?: (task: CommentTarget) => void;
     /** Whether files are waiting in the box (a comment with files is written, even with no text). */
@@ -203,7 +210,7 @@
   });
 
   /** Files waiting to go with the Entry: they attach when the box is finished. */
-  const pending = new PendingState();
+  let pending = $state.raw(new PendingState());
   $effect(() => {
     composer.files = pending.ready;
   });
@@ -274,10 +281,11 @@
       return false;
     }
     const task = c.target;
+    const files = pending; // the comment's own, even if the box lets it go while sending
     const ok = await c.send(text, async () => {
       // Files still importing join the comment.
-      await pending.settled();
-      return pending.ready;
+      await files.settled();
+      return files.ready;
     });
     if (ok) {
       text = '';
@@ -299,10 +307,22 @@
    */
   export async function restoreComment() {
     const kept = await commenting?.restore(() => !text.trim() && !pending.hasFiles);
-    if (kept === null || kept === undefined) return;
+    // Let go again while the Task was being read (the sheet opened): it stays kept, not shown.
+    if (kept === null || kept === undefined || !commenting?.commenting) return;
     text = kept;
+    pending = commenting.takeFiles() ?? pending;
     await composer.release();
     composer.files = pending.ready;
+  }
+
+  /**
+   * Lets the comment go without posting it: the box writes Journal lines again, empty. The host
+   * passes the mode, as `commenting` is already null once Todo is off.
+   */
+  export function parkComment(mode: CommentMode<PendingState>): void {
+    if (!mode.commenting) return;
+    pending = parkBox(mode, pending, composer, text, () => new PendingState());
+    text = '';
   }
 
   /** Drops what the comment held (the question's Discard): nothing is posted or kept. */
