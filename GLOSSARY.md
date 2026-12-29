@@ -55,7 +55,7 @@ One untitled piece of Journal writing with its own identity. It sits on exactly 
 _Avoid_: Note, post, log, record
 
 **Page**:
-All the Entries for one calendar date, like a dated page in a paper diary. Today's Page is the default, but an Entry can be written on or moved to any other Page, past or future.
+All the Entries for one calendar date, like a dated page in a paper diary. It also shows the Comments written on that date; they stay Comments on their Tasks and are not Entries. Today's Page is the default, but an Entry can be written on or moved to any other Page, past or future.
 _Avoid_: Day, day page, date
 
 **Editing session**:
@@ -86,7 +86,7 @@ A Task closed without being done. It is kept with the done Tasks, shown with a �
 _Avoid_: Cancelled, dismissed, archived
 
 **Comment**:
-A short, dated remark added to a Task, kept apart from its notes. On a repeating Task, comments belong to the current occurrence and stay with that occurrence once it is done. On a phone the Comments sheet lists them as cards (each with its time and a ⋯ for Edit and Delete) above a composer where Enter adds a new line and Send posts. In the desktop Task modal Comments are a fold "▾ Comments n" of plain rows (a muted time, the text, image Attachments as inline thumbnails, other files as chips, a hover ⋯ with Edit, Copy and Delete) and the composer is a one-line "Comment" pill with 📎 that grows into a box (📎, × and a filled ↑; Enter posts, Shift+Enter adds a line, Esc collapses). With Comments, and only while the main column scrolls, it stays pinned at the bottom of the column; otherwise it sits right after the last Comment.
+A short, dated remark added to a Task, kept apart from its notes. It can be written from the Task or from the Journal, and shows under its Task's name on the Page of the date it was written. On a repeating Task, comments belong to the current occurrence and stay with that occurrence once it is done. On a phone the Comments sheet lists them as cards (each with its time and a ⋯ for Edit and Delete) above a composer where Enter adds a new line and Send posts. In the desktop Task modal Comments are a fold "▾ Comments n" of plain rows (a muted time, the text, image Attachments as inline thumbnails, other files as chips, a hover ⋯ with Edit, Copy and Delete) and the composer is a one-line "Comment" pill with 📎 that grows into a box (📎, × and a filled ↑; Enter posts, Shift+Enter adds a line, Esc collapses). With Comments, and only while the main column scrolls, it stays pinned at the bottom of the column; otherwise it sits right after the last Comment.
 _Avoid_: Note, reply, message
 
 **Attachment**:
