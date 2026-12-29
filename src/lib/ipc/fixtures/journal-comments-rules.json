@@ -1,0 +1,116 @@
+{
+  "time_zone": "Europe/Berlin",
+  "tasks": [
+    {
+      "key": "call",
+      "title": "Call mum"
+    },
+    {
+      "key": "gone",
+      "title": "Deleted task"
+    },
+    {
+      "key": "done",
+      "title": "Finished task"
+    }
+  ],
+  "comments": [
+    {
+      "key": "a",
+      "task": "call",
+      "body": "Rang, no answer",
+      "at": 1792393200000
+    },
+    {
+      "key": "b",
+      "task": "call",
+      "body": "Left a voicemail",
+      "at": 1792445400000
+    },
+    {
+      "key": "c",
+      "task": "done",
+      "body": "Sent the card",
+      "at": 1792447800000
+    },
+    {
+      "key": "d",
+      "task": "gone",
+      "body": "Gone with its task",
+      "at": 1792576800000
+    },
+    {
+      "key": "e",
+      "task": "call",
+      "body": "Next week",
+      "at": 1792656000000
+    },
+    {
+      "key": "f",
+      "task": "call",
+      "body": "Deleted comment",
+      "at": 1792501200000,
+      "delete": true
+    }
+  ],
+  "deleteTasks": ["gone"],
+  "completeTasks": ["done"],
+  "cases": [
+    {
+      "first_day": "2026-10-19",
+      "last_day": "2026-10-20",
+      "expect": [
+        {
+          "body": "Rang, no answer",
+          "task_title": "Call mum"
+        },
+        {
+          "body": "Left a voicemail",
+          "task_title": "Call mum"
+        },
+        {
+          "body": "Sent the card",
+          "task_title": "Finished task"
+        }
+      ]
+    },
+    {
+      "first_day": "2026-10-20",
+      "last_day": "2026-10-20",
+      "expect": [
+        {
+          "body": "Sent the card",
+          "task_title": "Finished task"
+        }
+      ]
+    },
+    {
+      "first_day": "2026-10-19",
+      "last_day": "2026-10-21",
+      "expect": [
+        {
+          "body": "Rang, no answer",
+          "task_title": "Call mum"
+        },
+        {
+          "body": "Left a voicemail",
+          "task_title": "Call mum"
+        },
+        {
+          "body": "Sent the card",
+          "task_title": "Finished task"
+        }
+      ]
+    },
+    {
+      "first_day": "2026-10-23",
+      "last_day": "2026-10-23",
+      "expect": []
+    },
+    {
+      "first_day": "2026-13-40",
+      "last_day": "2026-10-20",
+      "error": true
+    }
+  ]
+}

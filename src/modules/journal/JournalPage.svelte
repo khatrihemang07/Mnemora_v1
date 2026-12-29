@@ -26,7 +26,7 @@
   setting are read here and handed down. The column is as wide as the app-wide `--page-width`.
 -->
 <script lang="ts">
-  import { createInfiniteQuery, createQuery } from '@tanstack/svelte-query';
+  import { createInfiniteQuery, createQuery, keepPreviousData } from '@tanstack/svelte-query';
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { ACTIVITY_PATH, requestActivityItem } from '../../lib/activity/focus.svelte';
   import ItemHistoryPanel from '../../lib/activity/ItemHistoryPanel.svelte';
@@ -63,6 +63,7 @@
   import { Editing, provideEditing } from './editing.svelte';
   import {
     buildFeed,
+    commentRange,
     type FeedItem,
     openIndex,
     pageAt,
@@ -71,6 +72,7 @@
     upcomingIndex,
     withoutEntry,
   } from './feed';
+  import { commentsNotice } from './comments-notice';
   import { feedEntries } from './focus-nav';
   import { EntryFocus, provideFocus } from './focus.svelte';
   import JournalCalendar from './JournalCalendar.svelte';
@@ -81,6 +83,7 @@
   import PageHeading from './PageHeading.svelte';
   import PageSection from './PageSection.svelte';
   import { pagesQuery } from './queries';
+  import { useJournalSource } from '../../lib/router/journal-source';
   import { isAtEnd, RemoteWatch, unseenAfterScroll } from './remote-arrival';
   import { JournalSearch, searchLauncher } from './search.svelte';
   import { readJournal } from './settings';
@@ -152,8 +155,25 @@
   });
 
   const loaded = $derived(withoutEntry(pages.data?.pages.flat() ?? [], nav.composingId));
+  // Task Comments of the Module the shell offers (none while Todo is off). Loaded for the days the
+  // feed shows, so they follow the window; a failed load leaves the lines up, with a notice.
+  const source = useJournalSource();
+  const contribution = $derived(source?.comments ?? null);
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const range = $derived(commentRange(loaded, today, !pages.hasPreviousPage, !pages.hasNextPage));
+  const comments = createQuery(() => {
+    const c = contribution;
+    return {
+      queryKey: c ? c.key(range.first, range.last) : ['journal', 'comments', 'off'],
+      queryFn: () => (c ? c.load(range.first, range.last, timeZone) : Promise.resolve([])),
+      enabled: c !== null,
+      placeholderData: keepPreviousData,
+    };
+  });
+  const commentList = $derived(contribution ? (comments.data ?? []) : []);
+  const notice = $derived(commentsNotice(contribution !== null, comments));
   // Today joins the feed once the window reaches it: no newer Pages are left to load.
-  const feed = $derived(buildFeed(loaded, today, !pages.hasPreviousPage));
+  const feed = $derived(buildFeed(loaded, today, !pages.hasPreviousPage, commentList));
   const upcoming = $derived(upcomingCount(loaded, today));
   /** A window opened on a far date that does not (yet) include Today. */
   const away = $derived(anchor !== null && pageIndex(feed, today) < 0);
@@ -680,6 +700,11 @@
       class="pointer-events-none invisible absolute h-[calc(var(--feed-fade)+var(--pad))] w-0"
       bind:clientHeight={feedEnd}
     ></div>
+    {#if notice}
+      <div class="absolute inset-x-0 top-0 z-10 page-column px-(--pad) pt-2">
+        <ErrorBanner message={notice} error={comments.error} onretry={() => comments.refetch()} />
+      </div>
+    {/if}
     <div class="h-full" inert={search.active} bind:this={feedBox}>
     {#if pages.isPending}
       <div class="page-column flex flex-col gap-3 px-(--pad) py-4">
@@ -728,7 +753,12 @@
           {#if item.kind === 'month'}
             <GroupLabel>{item.label}</GroupLabel>
           {:else}
-            <PageSection page={item.page} {today} {timeFormat} summary={prefs.pageSummary} />
+            <PageSection
+              page={item.page}
+              comments={item.comments}
+              {today}
+              {timeFormat}
+              summary={prefs.pageSummary} />
           {/if}
         {/snippet}
       </VirtualList>

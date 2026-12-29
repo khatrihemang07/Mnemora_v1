@@ -2,6 +2,32 @@
 
 import { taskTimeline } from './mock-todo-activity';
 import { copy, fail, validateBody } from './mock-todo-rules';
+
+/** A real calendar day written `YYYY-MM-DD` (as Rust's `local_time::day_start` reads it). */
+function isDay(text: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (!m) return false;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const at = new Date(Date.UTC(y, mo - 1, d));
+  return at.getUTCFullYear() === y && at.getUTCMonth() === mo - 1 && at.getUTCDate() === d;
+}
+
+/** The local day (`YYYY-MM-DD`) of an instant in a zone; an unknown zone is refused like Rust refuses it. */
+function localDayFormat(zone: string): (ms: number) => string {
+  let format: Intl.DateTimeFormat;
+  try {
+    format = new Intl.DateTimeFormat('en-CA', {
+      timeZone: zone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+  } catch {
+    throw fail('validation', "That isn't a time zone");
+  }
+  return (ms) => format.format(new Date(ms));
+}
+
 import type { Handlers, StoredComment, TodoState } from './mock-todo-state';
 
 export function commentsHandlers(s: TodoState): Handlers {
@@ -54,6 +80,28 @@ export function commentsHandlers(s: TodoState): Handlers {
             : [];
         }),
         s.timeFormat(),
+      );
+    },
+    todo_comments_between: (a) => {
+      // The Comments written on the local days firstDay..lastDay (in timeZone), oldest first, of live
+      // Tasks: the rules of Rust's `comments_written_between`, shared with the Rust test by a fixture.
+      const first = String(a.firstDay);
+      const last = String(a.lastDay);
+      if (!isDay(first) || !isDay(last)) throw fail('validation', "That isn't a day");
+      const dayOf = localDayFormat(String(a.timeZone));
+      return copy(
+        comments
+          .filter((c) => !c.deleted && find(c.task_id))
+          .filter((c) => {
+            const day = dayOf(c.created_at);
+            return day >= first && day <= last;
+          })
+          .sort((x, y) => x.created_at - y.created_at || x.id.localeCompare(y.id))
+          .map((c) => ({
+            comment: wireComment(c),
+            task_title: find(c.task_id)?.title ?? '',
+            attachments: [],
+          })),
       );
     },
     todo_comments: (a) => {

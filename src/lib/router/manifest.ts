@@ -1,5 +1,5 @@
 import type { Component } from 'svelte';
-import type { ItemRef } from '../ipc/bindings';
+import type { CommentWithFiles, ItemRef } from '../ipc/bindings';
 
 export type RoutePath = `/${string}`;
 export type RouteLoader = () => Promise<{ default: Component }>;
@@ -140,6 +140,19 @@ export interface ExtraNavEntry {
   resumeParams?: string[];
 }
 
+/**
+ * A Module's Comments as the Journal shows them on the days they were written (ADR 0002: the Journal
+ * never imports the Module; the shell hands its contribution over while the Module is on).
+ */
+export interface JournalCommentsContribution {
+  /** The query key of the Comments written on the local days `first`..`last`, under the Module's own key. */
+  key: (first: string, last: string) => readonly unknown[];
+  /** Loads them, oldest first, for the device's time zone. */
+  load: (first: string, last: string, timeZone: string) => Promise<CommentWithFiles[]>;
+  /** The route that opens a Comment's Task, where it can be edited or deleted. */
+  openTask: (taskId: string) => RoutePath;
+}
+
 /** What a Module tells the shell about itself. Registered in one place: `shell/registry.ts`. */
 export interface ModuleManifest {
   id: string;
@@ -216,4 +229,6 @@ export interface ModuleManifest {
    * it can restore and the Module's own restore command for one.
    */
   activityRestore?: { entities: string[]; run: (item: ItemRef) => Promise<void> };
+  /** What the Journal shows of this Module on its days (its Comments). Given to the Journal only while the Module is on. */
+  journalComments?: JournalCommentsContribution;
 }

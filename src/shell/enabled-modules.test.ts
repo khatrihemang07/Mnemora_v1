@@ -5,6 +5,7 @@ import {
   bareKeyFor,
   enabledModules,
   homeCards,
+  journalCommentsOf,
   moduleKeyFor,
   moduleKeyLabelFor,
   moduleSettingsSections,
@@ -281,5 +282,22 @@ describe('moduleKeyLabelFor', () => {
     expect(moduleKeyLabelFor([home], 'home', true)).toBe('⌥H');
     expect(moduleKeyLabelFor([home], 'home', false)).toBe('Alt+H');
     expect(moduleKeyLabelFor([home], 'journal', true)).toBeUndefined();
+  });
+});
+
+describe('journalCommentsOf (Todo off: the Journal is as before)', () => {
+  const contribution = {
+    key: (first: string, last: string) => ['todo', 'comments', first, last],
+    load: async () => [],
+    openTask: (id: string) => `/todo?task=${id}` as const,
+  };
+  const withComments = mod('todo', 30, { journalComments: contribution });
+  it('gives the Journal the Comments of an enabled Module that offers them', () => {
+    expect(journalCommentsOf([journal, withComments])).toBe(contribution);
+  });
+  it('gives nothing once that Module is switched off', () => {
+    const on = enabledModules([journal, withComments, home], ['todo']);
+    expect(journalCommentsOf(on)).toBeNull();
+    expect(journalCommentsOf([journal, home])).toBeNull();
   });
 });

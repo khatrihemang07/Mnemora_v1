@@ -165,6 +165,7 @@ macro_rules! specta_builder_for {
                 todo::todo_task_delete,
                 todo::todo_task_restore,
                 todo::todo_comments,
+                todo::todo_comments_between,
                 todo::todo_comment_add,
                 todo::todo_comment_edit,
                 todo::todo_comment_add_with_files,
@@ -392,6 +393,8 @@ mod theme_inject;
 mod todo;
 #[cfg(test)]
 mod todo_capture_tests;
+#[cfg(test)]
+mod todo_comments_day_tests;
 #[cfg(test)]
 mod todo_inbox_done_tests;
 #[cfg(test)]
@@ -1047,6 +1050,7 @@ mod tests {
             "todoTaskDelete",
             "todoTaskRestore",
             "todoComments",
+            "todoCommentsBetween",
             "todoCommentAdd",
             "todoCommentEdit",
             "todoCommentDelete",

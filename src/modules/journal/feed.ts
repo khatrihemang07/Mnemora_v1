@@ -1,10 +1,46 @@
-import type { Page } from '../../lib/ipc/bindings';
-import { monthLabel } from './dates';
+import type { CommentWithFiles, Entry, Page } from '../../lib/ipc/bindings';
+import { localDateString, monthLabel } from './dates';
 
-/** One row of the virtual feed: a Page, or the faint divider before the first Page of a month. */
+/**
+ * One row of the virtual feed: a Page with the Task Comments written on its day, or the faint
+ * divider before the first Page of a month.
+ */
 export type FeedItem =
-  | { kind: 'page'; key: string; page: Page }
+  | { kind: 'page'; key: string; page: Page; comments: CommentWithFiles[] }
   | { kind: 'month'; key: string; label: string };
+
+/** One thing on a day, in time order: a Journal line or a Task's Comment. */
+export type DayRow =
+  | { kind: 'entry'; entry: Entry }
+  | { kind: 'comment'; comment: CommentWithFiles };
+
+/** The Page's Journal lines and the comments on its day, merged by the time each was written. */
+export function dayRows(page: Page, comments: CommentWithFiles[]): DayRow[] {
+  const timed: { at: number; row: DayRow }[] = [
+    ...page.entries.map((entry) => ({
+      at: entry.written_at,
+      row: { kind: 'entry' as const, entry },
+    })),
+    ...comments.map((comment) => ({
+      at: comment.comment.created_at,
+      row: { kind: 'comment' as const, comment },
+    })),
+  ];
+  return timed.sort((a, b) => a.at - b.at).map((t) => t.row);
+}
+
+/** The day range the comments are loaded for: from the oldest loaded Page (the start when the end is reached) to Today or the newest Page. */
+export function commentRange(
+  loaded: Page[],
+  today: string,
+  reachesToday: boolean,
+  reachesEnd: boolean,
+): { first: string; last: string } {
+  const newest = loaded[0]?.date ?? today;
+  const oldest = loaded.at(-1)?.date ?? today;
+  const last = reachesToday ? (newest > today ? newest : today) : newest;
+  return { first: reachesEnd ? '0001-01-01' : oldest, last };
+}
 
 /** How many future Pages (after `today`) are among the loaded Pages. */
 export function upcomingCount(pages: Page[], today: string): number {
@@ -37,17 +73,35 @@ export function withoutEntry(pages: Page[], id: string | null): Page[] {
  * like a chat, with the newest at the bottom beside the composer. Today's Page is there, empty if
  * nothing is written on it, once the window reaches it (`reachesToday`: no newer Pages are left to
  * load; a window opened on a far date has not reached it yet); a Journal with no Pages at all stays
- * empty (the first-run state). Future Pages sit below Today. A month divider sits where the month
+ * empty (the first-run state). A day with Task Comments but no Journal line gets a Page too, with
+ * nothing but those comments. Future Pages sit below Today. A month divider sits where the month
  * changes, never above the first row.
  */
-export function buildFeed(pages: Page[], today: string, reachesToday = true): FeedItem[] {
-  if (pages.length === 0) return [];
-  const all =
-    !reachesToday || pages.some((p) => p.date === today)
-      ? [...pages].reverse()
-      : [...pages, { date: today, entry_count: 0, word_count: 0, entries: [] }].sort((a, b) =>
-          a.date.localeCompare(b.date),
-        );
+export function buildFeed(
+  pages: Page[],
+  today: string,
+  reachesToday = true,
+  comments: CommentWithFiles[] = [],
+): FeedItem[] {
+  if (pages.length === 0 && comments.length === 0) return [];
+  const byDay = new Map<string, CommentWithFiles[]>();
+  for (const c of comments) {
+    const day = localDateString(new Date(c.comment.created_at));
+    byDay.set(day, [...(byDay.get(day) ?? []), c]);
+  }
+  const dated = new Set(pages.map((p) => p.date));
+  // Beyond the newest loaded Page a window that has not reached Today shows no comment-only day.
+  const newest = pages.reduce<string | null>(
+    (m, p) => (m === null || p.date > m ? p.date : m),
+    null,
+  );
+  const inWindow = (day: string) => reachesToday || (newest !== null && day <= newest);
+  const days = new Set([...byDay.keys()].filter((day) => !dated.has(day) && inWindow(day)));
+  if (reachesToday && !dated.has(today)) days.add(today);
+  const all = [
+    ...pages,
+    ...[...days].map((date): Page => ({ date, entry_count: 0, word_count: 0, entries: [] })),
+  ].sort((a, b) => a.date.localeCompare(b.date));
 
   const items: FeedItem[] = [];
   let month: string | null = null;
@@ -57,7 +111,12 @@ export function buildFeed(pages: Page[], today: string, reachesToday = true): Fe
       items.push({ kind: 'month', key: `month-${m}`, label: monthLabel(page.date) });
     }
     month = m;
-    items.push({ kind: 'page', key: `page-${page.date}`, page });
+    items.push({
+      kind: 'page',
+      key: `page-${page.date}`,
+      page,
+      comments: byDay.get(page.date) ?? [],
+    });
   }
   return items;
 }

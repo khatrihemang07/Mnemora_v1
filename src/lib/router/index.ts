@@ -8,6 +8,7 @@ export type {
   ExtraNavEntry,
   HomeCardLoader,
   HomeCardProps,
+  JournalCommentsContribution,
   ModuleAction,
   ModuleBadge,
   ModuleContext,

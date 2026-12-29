@@ -28,6 +28,15 @@ pub struct Comment {
     pub updated_at: i64,
 }
 
+/// A live Comment with the title of its Task, as the Journal shows it on the day it was written.
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+pub struct CommentOnDay {
+    /// The Comment itself.
+    pub comment: Comment,
+    /// The title of the Task it is on.
+    pub task_title: String,
+}
+
 /// A body that is allowed given whether the Comment has files: with at least one Attachment the
 /// text may be blank (ADR 0030), without one it needs something visible. Returns it trimmed.
 pub fn validate_text(body: &str, has_files: bool) -> Result<&str, TodoError> {

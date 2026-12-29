@@ -75,7 +75,15 @@
  */
 import { mockIPC } from '@tauri-apps/api/mocks';
 import { FONT_DEFAULT, FONTS, PAGE_WIDTH_DEFAULT, PAGE_WIDTHS } from '../settings/core';
-import type { AppError, DeviceSettings, ItemRef, JsonValue, SettingsChange } from './bindings';
+import type {
+  AppError,
+  Attachment,
+  CommentWithFiles,
+  DeviceSettings,
+  ItemRef,
+  JsonValue,
+  SettingsChange,
+} from './bindings';
 import { events } from './bindings';
 import { createActivityRowsMock } from './mock-activity';
 import { seedSampleItems } from './mock-activity-seed';
@@ -580,6 +588,19 @@ export async function installMock() {
         case 'open_log_dir':
           return null;
         default:
+          if (cmd === 'todo_comments_between') {
+            // The Comments of the days, each with its files from the Attachments mock (as Rust attaches them).
+            const days = todo.handle(cmd, a) as CommentWithFiles[];
+            const ids = days.map((d) => d.comment.id);
+            const files = attachments.handle('attachment_list', {
+              ownerKind: 'comment',
+              ownerIds: ids,
+            }) as Attachment[];
+            return days.map((d) => ({
+              ...d,
+              attachments: files.filter((f) => f.owner_id === d.comment.id),
+            }));
+          }
           if (attachments.handles(cmd)) return attachments.handle(cmd, a);
           // A Task the Todo mock holds reads its History from the Todo mock's log, unless the sample
           // week has rows of its own about it.

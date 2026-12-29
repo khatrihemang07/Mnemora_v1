@@ -2,6 +2,7 @@ import { keyLabel, type ModuleKeyEvent, moduleKeyMatches } from '../lib/module-k
 import type {
   BareKey,
   HomeCardLoader,
+  JournalCommentsContribution,
   ModuleContext,
   ModuleKey,
   ModuleManifest,
@@ -125,6 +126,14 @@ export function topBarActions(
         ? [{ id: m.id, load: m.topBarAction }]
         : [],
     );
+}
+
+/**
+ * What the Journal shows of the enabled Modules: the Comments of the first enabled Module that
+ * offers them. A Module that is off contributes nothing, so its Comments vanish with it.
+ */
+export function journalCommentsOf(enabled: ModuleManifest[]): JournalCommentsContribution | null {
+  return enabled.find((m) => m.journalComments)?.journalComments ?? null;
 }
 
 /** Settings sections the enabled Modules add after the core ones. */
