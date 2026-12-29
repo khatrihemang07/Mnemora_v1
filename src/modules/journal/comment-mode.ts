@@ -6,7 +6,7 @@ import type { CommentTaskStanding } from '../../lib/router';
 
 /** The draft's key: it holds the `.draft.` marker the kept-drafts file looks for. */
 export const COMMENT_DRAFT_KEY = 'journal.draft.comment';
-/** A kept comment the box has not shown, set aside while another one is written. */
+/** Kept comments the box has not shown, set aside (oldest first) while another one is written. */
 export const WAITING_DRAFT_KEY = 'journal.draft.comment-waiting';
 
 /** The Task a comment is aimed at. */
@@ -19,6 +19,8 @@ export interface CommentTarget {
 export interface CommentDraft {
   text: string;
   task: CommentTarget;
+  /** Set on a draft whose files are held in memory, to give them back to it and no other. */
+  mark?: string;
 }
 
 /** What a kept draft comes back as: aimed at its Task, or waiting for a pick (its Task was deleted). */
@@ -39,15 +41,28 @@ const isTarget = (v: unknown): v is CommentTarget =>
   typeof (v as CommentTarget | null)?.id === 'string' &&
   typeof (v as CommentTarget).title === 'string';
 
-/** Reads a stored draft; anything not shaped like one is no draft. */
-export function parseDraft(raw: string | null): CommentDraft | null {
+const isDraft = (v: unknown): v is CommentDraft =>
+  typeof (v as CommentDraft | null)?.text === 'string' && isTarget((v as CommentDraft).task);
+
+const parseJson = (raw: string | null): unknown => {
   if (raw === null) return null;
   try {
-    const found = JSON.parse(raw) as CommentDraft | null;
-    return found && typeof found.text === 'string' && isTarget(found.task) ? found : null;
+    return JSON.parse(raw);
   } catch {
     return null;
   }
+};
+
+/** Reads a stored draft; anything not shaped like one is no draft. */
+export function parseDraft(raw: string | null): CommentDraft | null {
+  const found = parseJson(raw);
+  return isDraft(found) ? found : null;
+}
+
+/** The waiting drafts: a list, or the one draft earlier versions stored by itself. */
+function parseWaiting(raw: string | null): CommentDraft[] {
+  const found = parseJson(raw);
+  return (Array.isArray(found) ? found : [found]).filter(isDraft);
 }
 
 /** Where a kept draft lands, given how its Task stands now. */
@@ -69,7 +84,8 @@ export const needsAsk = (comment: CommentTarget | null, text: string, hasFiles: 
 /**
  * The draft store over `storage` (the app's kept drafts in production). `keep` writes the box's
  * comment (`keep(null)` removes it); `setAside` moves a kept one the box has not shown out of its
- * way, and `read` brings that one back once there is no other.
+ * way, however many are already waiting, and `read` brings those back one at a time once there is
+ * no other. `mark` names the box's draft, so files held for it find it again.
  */
 export function commentDrafts(storage: DraftStorage) {
   const quietly = <T>(work: () => T): T | null => {
@@ -80,31 +96,44 @@ export function commentDrafts(storage: DraftStorage) {
     }
   };
   const get = (key: string) => quietly(() => storage.getItem(key));
+  const current = () => parseDraft(get(COMMENT_DRAFT_KEY));
+  const write = (draft: CommentDraft) => storage.setItem(COMMENT_DRAFT_KEY, JSON.stringify(draft));
+  const writeWaiting = (waiting: CommentDraft[]) =>
+    waiting.length === 0
+      ? storage.removeItem(WAITING_DRAFT_KEY)
+      : storage.setItem(WAITING_DRAFT_KEY, JSON.stringify(waiting));
   return {
     setAside: (): void =>
       void quietly(() => {
-        const kept = get(COMMENT_DRAFT_KEY);
-        if (kept === null || get(WAITING_DRAFT_KEY) !== null) return;
-        storage.setItem(WAITING_DRAFT_KEY, kept);
+        const kept = current();
+        if (kept === null) return;
+        writeWaiting([...parseWaiting(get(WAITING_DRAFT_KEY)), kept]);
         storage.removeItem(COMMENT_DRAFT_KEY);
       }),
     keep: (draft: CommentDraft | null): void =>
-      void quietly(() =>
-        draft === null
-          ? storage.removeItem(COMMENT_DRAFT_KEY)
-          : storage.setItem(COMMENT_DRAFT_KEY, JSON.stringify(draft)),
-      ),
+      void quietly(() => {
+        if (draft === null) return storage.removeItem(COMMENT_DRAFT_KEY);
+        const mark = current()?.mark;
+        write(mark === undefined ? draft : { ...draft, mark });
+      }),
+    mark: (): string | null =>
+      quietly(() => {
+        const kept = current();
+        if (kept === null) return null;
+        const mark = kept.mark ?? crypto.randomUUID();
+        write({ ...kept, mark });
+        return mark;
+      }),
     read: (): CommentDraft | null => {
-      const kept = parseDraft(get(COMMENT_DRAFT_KEY));
+      const kept = current();
       if (kept) return kept;
-      const waiting = parseDraft(get(WAITING_DRAFT_KEY));
-      if (waiting) {
-        quietly(() => {
-          storage.setItem(COMMENT_DRAFT_KEY, JSON.stringify(waiting));
-          storage.removeItem(WAITING_DRAFT_KEY);
-        });
-      }
-      return waiting;
+      const [next, ...rest] = parseWaiting(get(WAITING_DRAFT_KEY));
+      if (!next) return null;
+      quietly(() => {
+        write(next);
+        writeWaiting(rest);
+      });
+      return next;
     },
   };
 }

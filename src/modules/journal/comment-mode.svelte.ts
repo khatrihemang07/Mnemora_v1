@@ -32,8 +32,11 @@ export class CommentMode<F = unknown> {
   sending = $state(false);
   /** The kept draft is the comment in this box (written or brought back here), so it may change it. */
   #shown = false;
-  /** A parked comment's files, held in memory: `written` when it had text, so also a draft. */
-  #aside: { task: CommentTarget; files: F; written: boolean } | null = null;
+  /**
+   * The files of parked comments, held in memory until each comes back. `mark` names the draft of
+   * one that had text; null is a comment of files alone, which has no draft.
+   */
+  #aside: { task: CommentTarget; files: F; mark: string | null }[] = [];
   /** The files of the comment `restore` just brought back, until the box takes them. */
   #back: F | null = null;
 
@@ -72,7 +75,6 @@ export class CommentMode<F = unknown> {
 
   /** Aims the box at `task`, keeping `text` as the draft. The caller drops any Entry afterwards. */
   pick(task: CommentTarget, text: string): void {
-    this.#aside = null;
     this.target = task;
     this.orphan = null;
     this.error = null;
@@ -96,7 +98,11 @@ export class CommentMode<F = unknown> {
    */
   park(files: F | null = null, written = false): void {
     const task = this.comment;
-    if (files !== null && task) this.#aside = { task, files, written };
+    if (files !== null && task) {
+      // Text that could not be stored leaves the files to come back by themselves.
+      const mark = written ? this.#drafts.mark() : null;
+      this.#aside = [...this.#aside, { task, files, mark }];
+    }
     this.#shown = false;
     this.target = null;
     this.orphan = null;
@@ -110,13 +116,13 @@ export class CommentMode<F = unknown> {
    */
   async restore(empty: () => boolean = () => true): Promise<string | null> {
     const contribution = this.#contribution();
-    const aside = this.#aside;
     // A comment of files alone has no draft: what was parked is all there is of it.
-    const draft = aside && !aside.written ? { text: '', task: aside.task } : this.#drafts.read();
+    const alone = this.#aside.find((a) => a.mark === null);
+    const draft = alone ? { text: '', task: alone.task } : this.#drafts.read();
     if (!contribution) return null;
     if (!draft) {
       // Its text was posted or discarded elsewhere: the files held for it go too.
-      this.#aside = null;
+      this.#aside = [];
       return null;
     }
     let standing: CommentTaskStanding;
@@ -128,8 +134,9 @@ export class CommentMode<F = unknown> {
     if (this.commenting || !empty()) return null;
     const found = restoreOf(draft, standing);
     this.#shown = draft.text !== '';
-    this.#back = this.#aside?.task.id === draft.task.id ? this.#aside.files : null;
-    this.#aside = null;
+    const held = alone ?? this.#aside.find((a) => a.mark === draft.mark);
+    this.#back = held?.files ?? null;
+    this.#aside = this.#aside.filter((a) => a !== held);
     this.target = found.target;
     this.orphan = found.orphan;
     this.error = null;

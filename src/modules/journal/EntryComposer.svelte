@@ -120,7 +120,7 @@
     onleave?: () => void | Promise<void>;
     /** Capture-phase keydown on the box (↑ in an empty box leaves for the feed). */
     onkeydowncapture?: (e: KeyboardEvent) => void;
-    /** The task-comment mode, while Todo is on (the Journal's dock only). */
+    /** The task-comment mode, while Todo is on (the Journal's dock and the New entry sheet). */
     commenting?: CommentMode<PendingState> | null;
     /** A comment was posted from the box: the Task it went to. */
     oncommented?: (task: CommentTarget) => void;

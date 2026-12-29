@@ -26,7 +26,7 @@
   setting are read here and handed down. The column is as wide as the app-wide `--page-width`.
 -->
 <script lang="ts">
-  import { createInfiniteQuery, createQuery, keepPreviousData } from '@tanstack/svelte-query';
+  import { createInfiniteQuery, createQuery } from '@tanstack/svelte-query';
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { ACTIVITY_PATH, requestActivityItem } from '../../lib/activity/focus.svelte';
   import ItemHistoryPanel from '../../lib/activity/ItemHistoryPanel.svelte';
@@ -64,6 +64,7 @@
   import {
     buildFeed,
     commentRange,
+    commentsWithin,
     type FeedItem,
     openIndex,
     pageAt,
@@ -83,7 +84,7 @@
   import GroupLabel from '../../lib/ui/GroupLabel.svelte';
   import PageHeading from './PageHeading.svelte';
   import PageSection from './PageSection.svelte';
-  import { pagesQuery } from './queries';
+  import { commentsQuery, pagesQuery } from './queries';
   import { useJournalSource } from '../../lib/router/journal-source';
   import { isAtEnd, RemoteWatch, unseenAfterScroll } from './remote-arrival';
   import { JournalSearch, searchLauncher } from './search.svelte';
@@ -162,16 +163,10 @@
   const contribution = $derived(source?.comments ?? null);
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const range = $derived(commentRange(loaded, today, !pages.hasPreviousPage, !pages.hasNextPage));
-  const comments = createQuery(() => {
-    const c = contribution;
-    return {
-      queryKey: c ? c.key(range.first, range.last) : ['journal', 'comments', 'off'],
-      queryFn: () => (c ? c.load(range.first, range.last, timeZone) : Promise.resolve([])),
-      enabled: c !== null,
-      placeholderData: keepPreviousData,
-    };
-  });
-  const commentList = $derived(contribution ? (comments.data ?? []) : []);
+  // While another window's Pages load, the last ones stay up and say nothing about this range.
+  const pagesLoaded = $derived(pages.data !== undefined && !pages.isPlaceholderData);
+  const comments = createQuery(() => commentsQuery(contribution, pagesLoaded, range, timeZone));
+  const commentList = $derived(contribution ? commentsWithin(comments.data ?? [], range) : []);
   const notice = $derived(commentsNotice(contribution !== null, comments));
   // Today joins the feed once the window reaches it: no newer Pages are left to load.
   const feed = $derived(buildFeed(loaded, today, !pages.hasPreviousPage, commentList));

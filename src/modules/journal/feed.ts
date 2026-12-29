@@ -57,6 +57,17 @@ export function commentRange(
   return { first: reachesEnd ? '0001-01-01' : oldest, last };
 }
 
+/** The Comments written on the days of `range`: one held over from another window shows none. */
+export function commentsWithin(
+  comments: CommentWithFiles[],
+  range: { first: string; last: string },
+): CommentWithFiles[] {
+  return comments.filter((c) => {
+    const day = localDateString(new Date(c.comment.created_at));
+    return day >= range.first && day <= range.last;
+  });
+}
+
 /** How many future Pages (after `today`) are among the loaded Pages. */
 export function upcomingCount(pages: Page[], today: string): number {
   return pages.filter((p) => p.date > today).length;
