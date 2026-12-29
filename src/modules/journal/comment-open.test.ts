@@ -6,6 +6,10 @@ const contribution: JournalCommentsContribution = {
   key: () => [],
   load: async () => [],
   openTask: (id) => `/todo?task=${id}` as RoutePath,
+  openTasks: async () => [],
+  pickerRows: (tasks) => tasks,
+  post: async () => null,
+  standing: async () => ({ state: 'open' as const, title: '' }),
 };
 
 describe('openComment', () => {

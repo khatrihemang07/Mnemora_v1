@@ -13,11 +13,17 @@
   is a finish. Hosts read `text`, `error`, `focused` and `dateOpen` through bindings, and call
   `focus()`, `blur()`, `finish()`, `hasContent()` through `bind:this`. Leaving (unmount) finishes what
   was written, then calls `onleave`.
+  `commenting` (Journal's dock only, while Todo is on) adds the comment mode: a task button picks the
+  Task the box writes on; then Enter or the tick posts the text as a comment, and nothing else posts
+  (Esc, blur, Back, hiding and closing the window keep the text as its draft). `sendComment`,
+  `discardComment` are exported for the dock's leave question.
 -->
 <script lang="ts">
   import { onDestroy, onMount, untrack } from 'svelte';
   import CalendarDays from '~icons/lucide/calendar-days';
   import Check from '~icons/lucide/check';
+  import SquareCheckBig from '~icons/lucide/square-check-big';
+  import X from '~icons/lucide/x';
   import { takesFiles } from '../../lib/attachments/dnd';
   import { PendingFiles as PendingState } from '../../lib/attachments/pending.svelte';
   import { shareInbox } from '../../lib/attachments/share.svelte';
@@ -35,8 +41,11 @@
   import { dayHue } from '../../lib/time/day-heading';
   import type { SlashValues } from '../../lib/ui/markdown/slash';
   import { Composer } from './composer';
+  import { type CommentTarget, exitFinishes } from './comment-mode';
+  import type { CommentMode } from './comment-mode.svelte';
   import { chipLabel, localDateString } from './dates';
   import { useMarkedDays } from './marked-days.svelte';
+  import TaskPicker from './TaskPicker.svelte';
   import {
     createEntry,
     createEntryWithFiles,
@@ -63,6 +72,8 @@
     refocus = true,
     spellcheck = true,
     slashValues,
+    commenting = null,
+    attached = $bindable(false),
     oncreate,
     oninput,
     onfocuschange,
@@ -99,11 +110,19 @@
     onleave?: () => void | Promise<void>;
     /** Capture-phase keydown on the box (↑ in an empty box leaves for the feed). */
     onkeydowncapture?: (e: KeyboardEvent) => void;
+    /** The task-comment mode, while Todo is on (the Journal's dock only). */
+    commenting?: CommentMode | null;
+    /** Whether files are waiting in the box (a comment with files is written, even with no text). */
+    attached?: boolean;
   } = $props();
 
   let editor = $state<Editor | null>(null);
   let dateChip = $state<HTMLButtonElement | null>(null);
+  let boxEl = $state<HTMLDivElement | null>(null);
+  let pickerOpen = $state(false);
   const pageDate = $derived(date ?? today);
+  /** The box is writing a task comment: Enter posts it, and nothing saves it as a Journal line. */
+  const inComment = $derived(commenting?.commenting ?? false);
 
   const composer = new Composer({
     create: async (body, sessionId, chosen) => {
@@ -164,6 +183,9 @@
   $effect(() => {
     composer.files = pending.ready;
   });
+  $effect(() => {
+    attached = pending.hasFiles;
+  });
 
   // Share → Mnemora (Android): a share waiting in the inbox lands here, unsaved: its files become
   // chips and its text (a link, a note) joins the box.
@@ -217,14 +239,77 @@
     else await composer.saveNow();
   }
 
+  /** Posts the text and files as a comment on the picked Task (the only thing that posts one). */
+  export async function sendComment(): Promise<boolean> {
+    const c = commenting;
+    if (!c?.commenting) return false;
+    if (!c.target) {
+      pickerOpen = true;
+      return false;
+    }
+    const ok = await c.send(text, pending.ready);
+    if (ok) {
+      text = '';
+      pending.clear();
+      if (refocus && !viewport.isPhone) editor?.focus();
+    }
+    return ok;
+  }
+
+  /** Drops what the comment held (the question's Discard): nothing is posted or kept. */
+  export function discardComment(): void {
+    commenting?.cancel();
+    text = '';
+    pending.clear();
+  }
+
+  /**
+   * A Task was picked. Writing a comment keeps the text as its draft first, then the Entry the text
+   * made (if any) is removed quietly: the text is only a comment from now on.
+   */
+  async function pickTask(task: CommentTarget) {
+    const c = commenting;
+    if (!c) return;
+    if (c.commenting) {
+      // Another Task: the box already holds the comment, so only the aim changes.
+      c.pick(task, text);
+      return;
+    }
+    c.pick(task, text);
+    // A failed removal keeps the Entry and its text in the box as a Journal line.
+    if ((await composer.release()) === null) c.cancel();
+    composer.files = pending.ready;
+    editor?.focus();
+  }
+
+  /** The × on the task chip: back to Journal lines, with the text kept as an Entry. */
+  function cancelComment() {
+    const kept = text;
+    commenting?.cancel();
+    composer.files = pending.ready;
+    if (kept.trim()) composer.input(kept);
+    editor?.focus();
+  }
+
+  /** A key or click that would leave the box: in comment mode it posts nothing. */
+  function escapeKey() {
+    if (onescape) onescape();
+    else if (exitFinishes('escape', inComment)) void escape();
+  }
+
   onMount(() => {
     if (autofocus) editor?.focus();
     // Hiding (switching apps) only saves: the box may still have focus, so a blank one waits.
-    // Closing is a finish, best effort: a blank box discards, anything else saves.
+    // Closing is a finish, best effort: a blank box discards, anything else saves. A comment is
+    // already kept as it is written, so hiding or closing posts and saves nothing.
     const hidden = () => {
-      if (document.visibilityState === 'hidden') void composer.saveNow();
+      if (document.visibilityState === 'hidden' && exitFinishes('hidden', inComment)) {
+        void composer.saveNow();
+      }
     };
-    const leaving = () => void settle();
+    const leaving = () => {
+      if (exitFinishes('closing', inComment)) void settle();
+    };
     document.addEventListener('visibilitychange', hidden);
     window.addEventListener('pagehide', leaving);
     window.addEventListener('beforeunload', leaving);
@@ -237,6 +322,7 @@
 
   // Leaving mid-sentence still saves it; leaving it cleared discards the Entry.
   onDestroy(() => {
+    if (!exitFinishes('leave', inComment)) return;
     if (composer.text.trim() || composer.cleared || composer.files.length > 0) {
       void composer.finish().then(() => onleave?.());
     }
@@ -247,6 +333,15 @@
   const pickerDays = useMarkedDays(() => ({ month: pickerMonth, open: dateOpen }));
 </script>
 
+{#if commenting?.error}
+  <div class="mb-2">
+    <ErrorBanner
+      error={commenting.error}
+      message={commenting.error}
+      onretry={() => void sendComment()}
+    />
+  </div>
+{/if}
 {#if error !== null}
   <div class="mb-2">
     <ErrorBanner
@@ -257,13 +352,43 @@
   </div>
 {/if}
 <div
+  bind:this={boxEl}
   use:takesFiles={() => pending}
+  data-commenting={inComment ? '' : undefined}
   class="flex flex-col gap-2 rounded-md border border-line bg-surface p-2 shadow-card
-    transition-colors duration-(--dur) ease-out focus-within:border-accent data-dropping:border-accent"
+    transition-colors duration-(--dur) ease-out focus-within:border-accent data-dropping:border-accent
+    data-[commenting]:border-accent data-[commenting]:bg-accent-soft"
   {onkeydowncapture}
 >
   <PendingFiles {pending} />
   <div class="flex items-end gap-2">
+  {#if commenting && inComment}
+    <div class="flex min-w-0 max-w-[62%] items-center gap-1 self-start rounded-md border border-accent bg-surface py-1 pr-1 pl-2 text-sm">
+      <button
+        type="button"
+        class="flex min-w-0 items-start gap-1.5 text-left"
+        aria-label={commenting.target
+          ? `Commenting on ${commenting.target.title}. Choose another task`
+          : 'Pick a task for this comment'}
+        aria-expanded={pickerOpen}
+        onclick={() => (pickerOpen = true)}
+      >
+        <SquareCheckBig class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+        <span class="min-w-0 break-words">
+          {commenting.target ? commenting.target.title : 'Pick a task for this comment'}
+        </span>
+      </button>
+      <IconButton
+        icon={X}
+        label="Stop commenting"
+        size="xs"
+        variant="quiet"
+        tooltipSide="top"
+        onpointerdown={(e) => e.preventDefault()}
+        onclick={cancelComment}
+      />
+    </div>
+  {:else}
   <Chip
     bind:ref={dateChip}
     icon={CalendarDays}
@@ -277,23 +402,28 @@
   >
     {#if dayHue(pageDate, today) === '--hue-journal'}{chipLabel(pageDate, today)}{/if}
   </Chip>
+  {/if}
   <MarkdownEditor
     bind:this={editor}
     value={text}
     onchange={(t) => {
       text = t;
+      if (commenting?.commenting) {
+        commenting.input(t);
+        return;
+      }
       oninput?.(t);
       composer.input(t);
     }}
-    onfinish={() => void finish()}
-    onescape={() => (onescape ? onescape() : void escape())}
+    onfinish={() => void (inComment ? sendComment() : finish())}
+    onescape={escapeKey}
     onfocuschange={(f) => {
       focused = f;
       onfocuschange?.(f, editor);
-      if (!f) void settle();
+      if (!f && exitFinishes('blur', inComment)) void settle();
     }}
-    label="Write a Journal Entry"
-    placeholder="Write…"
+    label={inComment ? 'Write a comment' : 'Write a Journal Entry'}
+    placeholder={inComment ? 'Write a comment…' : 'Write…'}
     {spellcheck}
     {slashValues}
     maxHeight="12rem"
@@ -301,14 +431,23 @@
     bare
     class="min-h-8 flex-1 px-1 py-1"
   />
+  {#if commenting && !inComment}
+    <IconButton
+      icon={SquareCheckBig}
+      label="Comment on a task"
+      tooltipSide="top"
+      onpointerdown={(e) => e.preventDefault()}
+      onclick={() => (pickerOpen = true)}
+    />
+  {/if}
   <AttachButton {pending} class="self-start" />
   <IconButton
     icon={Check}
-    label="Finish Entry"
+    label={inComment ? 'Post comment' : 'Finish Entry'}
     shortcut="↵"
     tooltipSide="top"
     onpointerdown={(e) => e.preventDefault()}
-    onclick={() => void finish()}
+    onclick={() => void (inComment ? sendComment() : finish())}
   />
 </div>
 </div>
@@ -328,3 +467,13 @@
   }}
   restoreFocus={() => editor?.focus()}
 />
+{#if commenting}
+  <TaskPicker
+    bind:open={pickerOpen}
+    anchor={boxEl}
+    mode={commenting}
+    {today}
+    onpick={(task) => void pickTask(task)}
+    onclosed={() => editor?.focus()}
+  />
+{/if}

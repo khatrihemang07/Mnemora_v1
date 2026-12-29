@@ -13,6 +13,8 @@ export interface ComposerDeps {
   move: (id: string, pageDate: string) => Promise<unknown>;
   /** Deletes the Entry already created, once its text was cleared and the composer finished. */
   discard: (id: string) => Promise<unknown>;
+  /** Removes the Entry already created without an Undo (a text taken by a task comment). Defaults to `discard`. */
+  drop?: (id: string) => Promise<unknown>;
   /**
    * Finishes an Entry that carries files: creates it (`id` null) or updates it with `text` and the
    * files, in one step. Files are attached only here, when the box is finished.
@@ -147,6 +149,36 @@ export class Composer {
         this.deps.onError(e);
       }
     });
+  }
+
+  /**
+   * Comment mode takes the box: the Entry already created from the text is removed quietly and the
+   * text is handed to the caller (null when the removal failed, and the Entry and text stay here).
+   * The Page chosen in the chip stays for the next Entry.
+   */
+  async release(): Promise<string | null> {
+    this.#cancelTimer?.();
+    this.#cancelTimer = null;
+    this.phase = 'finishing';
+    await this.#queue;
+    const id = this.#entryId;
+    if (id !== null) {
+      try {
+        await (this.deps.drop ?? this.deps.discard)(id);
+      } catch (e) {
+        this.deps.onError(e);
+        this.phase = 'editing';
+        return null;
+      }
+    }
+    const text = this.text;
+    this.text = '';
+    this.files = [];
+    this.#entryId = null;
+    this.#saved = '';
+    this.phase = 'idle';
+    this.#sessionId = this.deps.newSessionId();
+    return text;
   }
 
   /** Text that is not stored yet: a failed create, or edits a failed update left behind. */

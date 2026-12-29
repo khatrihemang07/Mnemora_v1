@@ -1,5 +1,5 @@
 import type { Component } from 'svelte';
-import type { CommentWithFiles, ItemRef } from '../ipc/bindings';
+import type { CommentWithFiles, ItemRef, StagedFile } from '../ipc/bindings';
 
 export type RoutePath = `/${string}`;
 export type RouteLoader = () => Promise<{ default: Component }>;
@@ -140,9 +140,24 @@ export interface ExtraNavEntry {
   resumeParams?: string[];
 }
 
+/** A Task the Journal's picker can offer for a Comment. */
+export interface CommentTaskRef {
+  id: string;
+  title: string;
+  /** Due date, `YYYY-MM-DD`, or null. */
+  due: string | null;
+}
+
+/** How the Task of a kept Comment stands: open or done both take it; gone means it was deleted. */
+export interface CommentTaskStanding {
+  state: 'open' | 'done' | 'gone';
+  title: string;
+}
+
 /**
- * A Module's Comments as the Journal shows them on the days they were written (ADR 0002: the Journal
- * never imports the Module; the shell hands its contribution over while the Module is on).
+ * A Module's Comments as the Journal shows them on the days they were written, and what the Journal's
+ * writing box needs to post one (ADR 0002: the Journal never imports the Module; the shell hands its
+ * contribution over while the Module is on).
  */
 export interface JournalCommentsContribution {
   /** The query key of the Comments written on the local days `first`..`last`, under the Module's own key. */
@@ -151,6 +166,14 @@ export interface JournalCommentsContribution {
   load: (first: string, last: string, timeZone: string) => Promise<CommentWithFiles[]>;
   /** The route that opens a Comment's Task, where it can be edited or deleted. */
   openTask: (taskId: string) => RoutePath;
+  /** The open Tasks a Comment can go on, in the Module's order. Rejects when they cannot be read. */
+  openTasks: () => Promise<CommentTaskRef[]>;
+  /** The picker's rows for the typed text: the matching Tasks, due ones first (the Module's rules). */
+  pickerRows: (tasks: CommentTaskRef[], query: string, today: string) => CommentTaskRef[];
+  /** Adds the Comment (text and files) to the Task; the reason it could not be saved, or null when it was. */
+  post: (taskId: string, body: string, files: StagedFile[]) => Promise<string | null>;
+  /** How the Task of a kept Comment stands now. */
+  standing: (taskId: string) => Promise<CommentTaskStanding>;
 }
 
 /** What a Module tells the shell about itself. Registered in one place: `shell/registry.ts`. */

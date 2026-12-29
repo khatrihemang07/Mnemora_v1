@@ -290,6 +290,10 @@ describe('journalCommentsOf (Todo off: the Journal is as before)', () => {
     key: (first: string, last: string) => ['todo', 'comments', first, last],
     load: async () => [],
     openTask: (id: string) => `/todo?task=${id}` as const,
+    openTasks: async () => [],
+    pickerRows: (tasks: { id: string; title: string; due: string | null }[]) => tasks,
+    post: async () => null,
+    standing: async () => ({ state: 'open' as const, title: '' }),
   };
   const withComments = mod('todo', 30, { journalComments: contribution });
   it('gives the Journal the Comments of an enabled Module that offers them', () => {

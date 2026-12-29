@@ -1,0 +1,304 @@
+import { describe, expect, it } from 'vitest';
+import type { StagedFile } from '../../lib/ipc/bindings';
+import type { CommentTaskStanding, JournalCommentsContribution } from '../../lib/router';
+import {
+  COMMENT_DRAFT_KEY,
+  type CommentDraft,
+  commentDrafts,
+  draftOf,
+  exitFinishes,
+  needsAsk,
+  parseDraft,
+  restoreOf,
+} from './comment-mode';
+import { CommentLeaveQuestion, CommentMode } from './comment-mode.svelte';
+
+const task = { id: 't1', title: 'Water the plants' };
+const file = { name: 'photo.jpg' } as StagedFile;
+
+function memory() {
+  const data = new Map<string, string>();
+  return {
+    data,
+    getItem: (k: string) => data.get(k) ?? null,
+    setItem: (k: string, v: string) => void data.set(k, v),
+    removeItem: (k: string) => void data.delete(k),
+  };
+}
+
+function fakeTodo(
+  opts: { standing?: CommentTaskStanding | Error; post?: string | null; postThrows?: boolean } = {},
+) {
+  const posted: { taskId: string; body: string; files: StagedFile[] }[] = [];
+  const contribution = {
+    key: () => [],
+    load: async () => [],
+    openTask: (id: string) => `/todo?task=${id}`,
+    openTasks: async () => [],
+    pickerRows: (tasks) => tasks,
+    post: async (taskId, body, files) => {
+      posted.push({ taskId, body, files });
+      if (opts.postThrows) throw new Error('boom');
+      return opts.post ?? null;
+    },
+    standing: async () => {
+      if (opts.standing instanceof Error) throw opts.standing;
+      return opts.standing ?? { state: 'open', title: task.title };
+    },
+  } satisfies JournalCommentsContribution;
+  return { contribution, posted };
+}
+
+function setup(opts: Parameters<typeof fakeTodo>[0] = {}, on = true) {
+  const store = memory();
+  const todo = fakeTodo(opts);
+  let enabled = on;
+  const mode = new CommentMode(() => (enabled ? todo.contribution : null), commentDrafts(store));
+  return {
+    mode,
+    store,
+    posted: todo.posted,
+    switchTodo: (v: boolean) => (enabled = v),
+    stored: () => parseDraft(store.getItem(COMMENT_DRAFT_KEY)),
+  };
+}
+
+describe('the comment draft', () => {
+  it('is kept under a key with ".draft." so the draft store writes it to the file', () => {
+    expect(COMMENT_DRAFT_KEY).toContain('.draft.');
+  });
+
+  it('exists only for written text on a task: blank text or no task keeps nothing', () => {
+    expect(draftOf('  \n ', task)).toBeNull();
+    expect(draftOf('hello', null)).toBeNull();
+    expect(draftOf('hello', task)).toEqual({ text: 'hello', task });
+  });
+
+  it('reads back only a well-formed draft', () => {
+    expect(parseDraft(null)).toBeNull();
+    expect(parseDraft('not json')).toBeNull();
+    expect(parseDraft(JSON.stringify({ text: 'x' }))).toBeNull();
+    const draft: CommentDraft = { text: 'x', task };
+    expect(parseDraft(JSON.stringify(draft))).toEqual(draft);
+  });
+
+  it('writes, reads and removes through storage', () => {
+    const store = memory();
+    const drafts = commentDrafts(store);
+    drafts.keep({ text: 'a', task });
+    expect(drafts.read()).toEqual({ text: 'a', task });
+    drafts.keep(null);
+    expect(store.data.has(COMMENT_DRAFT_KEY)).toBe(false);
+    expect(drafts.read()).toBeNull();
+  });
+});
+
+describe('restoring a kept comment', () => {
+  const draft: CommentDraft = { text: 'kept', task };
+
+  it('puts an open or done Task back as the target (done ones still take the Comment)', () => {
+    expect(restoreOf(draft, { state: 'open', title: 'Water the plants' })).toEqual({
+      target: { id: 't1', title: 'Water the plants' },
+      orphan: null,
+    });
+    expect(restoreOf(draft, { state: 'done', title: 'Renamed' })).toEqual({
+      target: { id: 't1', title: 'Renamed' },
+      orphan: null,
+    });
+  });
+
+  it('a deleted Task leaves the text waiting for another pick, with no target', () => {
+    expect(restoreOf(draft, { state: 'gone', title: '' })).toEqual({
+      target: null,
+      orphan: 't1',
+    });
+  });
+});
+
+describe('when a written comment asks before the screen changes', () => {
+  it('asks only with a task picked and something written or attached', () => {
+    expect(needsAsk(task, '', false)).toBe(false);
+    expect(needsAsk(task, '  ', false)).toBe(false);
+    expect(needsAsk(task, 'hi', false)).toBe(true);
+    expect(needsAsk(task, '', true)).toBe(true);
+    expect(needsAsk(null, 'hi', false)).toBe(false);
+  });
+});
+
+describe('CommentMode', () => {
+  it('picking a task aims the box at it, and cancelling returns it to Journal lines', () => {
+    const { mode, stored } = setup();
+    expect(mode.commenting).toBe(false);
+
+    mode.pick(task, 'half a thought');
+    expect(mode.commenting).toBe(true);
+    expect(mode.target).toEqual(task);
+    expect(stored()).toEqual({ text: 'half a thought', task });
+
+    mode.cancel();
+    expect(mode.commenting).toBe(false);
+    expect(mode.target).toBeNull();
+    expect(stored()).toBeNull();
+  });
+
+  it('keeps every change of the text as the draft, and blank text keeps nothing', () => {
+    const { mode, stored } = setup();
+    mode.pick(task, '');
+    expect(stored()).toBeNull();
+    mode.input('one');
+    expect(stored()?.text).toBe('one');
+    mode.input('one two');
+    expect(stored()?.text).toBe('one two');
+    mode.input('   ');
+    expect(stored()).toBeNull();
+  });
+
+  it('posts the text with its files to the picked Task, then the box is back to Journal lines', async () => {
+    const { mode, posted, stored } = setup();
+    mode.pick(task, 'Done');
+    const ok = await mode.send('  Done  ', [file]);
+    expect(ok).toBe(true);
+    expect(posted).toEqual([{ taskId: 't1', body: 'Done', files: [file] }]);
+    expect(mode.commenting).toBe(false);
+    expect(stored()).toBeNull();
+  });
+
+  it('posts files alone, but never a blank comment', async () => {
+    const { mode, posted } = setup();
+    mode.pick(task, '');
+    expect(await mode.send('', [])).toBe(false);
+    expect(await mode.send('  ', [])).toBe(false);
+    expect(posted).toHaveLength(0);
+    expect(await mode.send('', [file])).toBe(true);
+    expect(posted).toHaveLength(1);
+  });
+
+  it('a failed post shows why, keeps the task and the draft, and posts nothing else', async () => {
+    const { mode, stored } = setup({ post: 'The task was deleted' });
+    mode.pick(task, 'keep me');
+    expect(await mode.send('keep me', [])).toBe(false);
+    expect(mode.error).toBe('The task was deleted');
+    expect(mode.target).toEqual(task);
+    expect(stored()?.text).toBe('keep me');
+  });
+
+  it('a post that throws is reported the same way, and keeps the text', async () => {
+    const { mode, stored } = setup({ postThrows: true });
+    mode.pick(task, 'keep me');
+    expect(await mode.send('keep me', [])).toBe(false);
+    expect(mode.error).toBe('boom');
+    expect(stored()?.text).toBe('keep me');
+  });
+
+  it('comes back at the next launch, still unposted, on the same Task', async () => {
+    const first = setup();
+    first.mode.pick(task, 'from yesterday');
+    first.mode.input('from yesterday, edited');
+
+    const again = new CommentMode(() => fakeTodo().contribution, commentDrafts(first.store));
+    const text = await again.restore();
+    expect(text).toBe('from yesterday, edited');
+    expect(again.target).toEqual(task);
+    expect(again.commenting).toBe(true);
+    expect(first.posted).toHaveLength(0);
+  });
+
+  it('a deleted Task: the text comes back and waits for a pick or a cancel', async () => {
+    const { mode, store, posted } = setup({ standing: { state: 'gone', title: '' } });
+    store.setItem(COMMENT_DRAFT_KEY, JSON.stringify({ text: 'still mine', task }));
+    expect(await mode.restore()).toBe('still mine');
+    expect(mode.target).toBeNull();
+    expect(mode.commenting).toBe(true);
+    expect(await mode.send('still mine', [])).toBe(false);
+    expect(posted).toHaveLength(0);
+
+    mode.pick({ id: 't2', title: 'Another' }, 'still mine');
+    expect(mode.target).toEqual({ id: 't2', title: 'Another' });
+    expect(mode.commenting).toBe(true);
+  });
+
+  it('a completed Task still takes the Comment', async () => {
+    const { mode, store, posted } = setup({
+      standing: { state: 'done', title: 'Water the plants' },
+    });
+    store.setItem(COMMENT_DRAFT_KEY, JSON.stringify({ text: 'finished later', task }));
+    await mode.restore();
+    expect(await mode.send('finished later', [])).toBe(true);
+    expect(posted[0]?.taskId).toBe('t1');
+  });
+
+  it('with Todo off the Comment waits: parking clears the box state but keeps the draft', async () => {
+    const { mode, stored, switchTodo, posted } = setup();
+    mode.pick(task, 'waiting');
+    mode.park();
+    expect(mode.commenting).toBe(false);
+    expect(stored()?.text).toBe('waiting');
+
+    switchTodo(false);
+    expect(await mode.restore()).toBeNull();
+    expect(posted).toHaveLength(0);
+    expect(stored()?.text).toBe('waiting');
+
+    switchTodo(true);
+    expect(await mode.restore()).toBe('waiting');
+    expect(mode.target).toEqual(task);
+  });
+
+  it('a Task that cannot be read yet keeps the draft for the next try', async () => {
+    const { mode, stored } = setup({ standing: new Error('offline') });
+    mode.pick(task, 'still here');
+    await mode.restore();
+    expect(mode.commenting).toBe(true);
+    expect(stored()?.text).toBe('still here');
+  });
+
+  it('restores nothing when no draft was kept', async () => {
+    const { mode } = setup();
+    expect(await mode.restore()).toBeNull();
+    expect(mode.commenting).toBe(false);
+  });
+});
+
+describe('leaving the box while a comment is written', () => {
+  it('no exit finishes a comment: Esc, a click away, Back, hiding, closing and leaving post and save nothing', () => {
+    const exits = ['blur', 'escape', 'back', 'hidden', 'closing', 'leave'] as const;
+    for (const exit of exits) expect(exitFinishes(exit, true)).toBe(false);
+  });
+
+  it('a Journal line is still finished by every exit', () => {
+    const exits = ['blur', 'escape', 'back', 'hidden', 'closing', 'leave'] as const;
+    for (const exit of exits) expect(exitFinishes(exit, false)).toBe(true);
+  });
+
+  it('the screen-change question answers post, discard or keep editing, one way each', async () => {
+    const question = new CommentLeaveQuestion();
+    const pending = question.ask();
+    expect(question.open).toBe(true);
+    question.answer('keep');
+    expect(await pending).toBe('keep');
+    expect(question.open).toBe(false);
+
+    expect(
+      await Promise.resolve().then(() => {
+        const p = question.ask();
+        question.answer('post');
+        return p;
+      }),
+    ).toBe('post');
+    expect(
+      await Promise.resolve().then(() => {
+        const p = question.ask();
+        question.answer('discard');
+        return p;
+      }),
+    ).toBe('discard');
+  });
+
+  it('discarding drops the picked Task and the draft, so nothing is kept', () => {
+    const { mode, stored } = setup();
+    mode.pick(task, 'gone soon');
+    mode.cancel();
+    expect(mode.commenting).toBe(false);
+    expect(stored()).toBeNull();
+  });
+});

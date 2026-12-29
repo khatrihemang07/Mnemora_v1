@@ -4,6 +4,8 @@ export { createAppRouter } from './create';
 export { dynamicActions } from './dynamic-actions.svelte';
 export type {
   BareKey,
+  CommentTaskRef,
+  CommentTaskStanding,
   DeviceSwitch,
   ExtraNavEntry,
   HomeCardLoader,
