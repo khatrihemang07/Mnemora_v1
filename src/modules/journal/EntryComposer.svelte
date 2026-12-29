@@ -13,10 +13,11 @@
   is a finish. Hosts read `text`, `error`, `focused` and `dateOpen` through bindings, and call
   `focus()`, `blur()`, `finish()`, `hasContent()` through `bind:this`. Leaving (unmount) finishes what
   was written, then calls `onleave`.
-  `commenting` (Journal's dock only, while Todo is on) adds the comment mode: a task button picks the
-  Task the box writes on; then Enter or the tick posts the text as a comment, and nothing else posts
-  (Esc, blur, Back, hiding and closing the window keep the text as its draft). `sendComment`,
-  `discardComment` are exported for the dock's leave question.
+  `commenting` (the Journal's dock and New entry sheet, while Todo is on) adds the comment mode: a task
+  button picks the Task the box writes on, and the "/" menu offers "Comment on a task" for the same
+  list; then Enter or the tick posts the text as a comment, and nothing else posts (Esc, blur, Back,
+  hiding and closing the window keep the text as its draft). `oncommented(task)` follows a post.
+  `sendComment`, `discardComment`, `openPicker` are exported for the hosts' leave question and menu.
 -->
 <script lang="ts">
   import { onDestroy, onMount, untrack } from 'svelte';
@@ -39,7 +40,7 @@
   import type { WeekStart } from '../../lib/ui/calendar';
   import { viewport } from '../../lib/viewport.svelte';
   import { dayHue } from '../../lib/time/day-heading';
-  import type { SlashValues } from '../../lib/ui/markdown/slash';
+  import type { SlashAction, SlashValues } from '../../lib/ui/markdown/slash';
   import { Composer } from './composer';
   import { type CommentTarget, exitFinishes } from './comment-mode';
   import type { CommentMode } from './comment-mode.svelte';
@@ -73,6 +74,7 @@
     spellcheck = true,
     slashValues,
     commenting = null,
+    oncommented,
     attached = $bindable(false),
     oncreate,
     oninput,
@@ -112,6 +114,8 @@
     onkeydowncapture?: (e: KeyboardEvent) => void;
     /** The task-comment mode, while Todo is on (the Journal's dock only). */
     commenting?: CommentMode | null;
+    /** A comment was posted from the box: the Task it went to. */
+    oncommented?: (task: CommentTarget) => void;
     /** Whether files are waiting in the box (a comment with files is written, even with no text). */
     attached?: boolean;
   } = $props();
@@ -123,6 +127,20 @@
   const pageDate = $derived(date ?? today);
   /** The box is writing a task comment: Enter posts it, and nothing saves it as a Journal line. */
   const inComment = $derived(commenting?.commenting ?? false);
+  /** The "/" menu's "Comment on a task", offered only while Todo is on (the host gives `commenting`). */
+  const commentSlash = $derived<SlashAction[]>(
+    commenting
+      ? [
+          {
+            id: 'comment-task',
+            label: 'Comment on a task',
+            keywords: 'comment remark task-comment',
+            kind: 'action',
+            run: () => openPicker(),
+          },
+        ]
+      : [],
+  );
 
   const composer = new Composer({
     create: async (body, sessionId, chosen) => {
@@ -247,13 +265,20 @@
       pickerOpen = true;
       return false;
     }
+    const task = c.target;
     const ok = await c.send(text, pending.ready);
     if (ok) {
       text = '';
       pending.clear();
       if (refocus && !viewport.isPhone) editor?.focus();
+      oncommented?.(task);
     }
     return ok;
+  }
+
+  /** Opens the "Comment on a task" list (the "/" menu's item, and the task button's). */
+  export function openPicker(): void {
+    if (commenting) pickerOpen = true;
   }
 
   /** Drops what the comment held (the question's Discard): nothing is posted or kept. */
@@ -426,6 +451,7 @@
     placeholder={inComment ? 'Write a comment…' : 'Write…'}
     {spellcheck}
     {slashValues}
+    slashActions={commentSlash}
     maxHeight="12rem"
     edgeCover={{}}
     bare

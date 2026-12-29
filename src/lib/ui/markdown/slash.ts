@@ -5,8 +5,14 @@ export interface SlashItem {
   label: string;
   /** Extra words that also match what the writer types after the "/". */
   keywords: string;
-  /** Block items start their own line; inline items insert text where the "/" was. */
-  kind: 'block' | 'inline';
+  /** Block items start their own line; inline items insert text where the "/" was; action items only remove the "/…" and run the host's `run`. */
+  kind: 'block' | 'inline' | 'action';
+}
+
+/** A menu item the host offers (see `SlashItem`): `run` is called once the typed "/…" is removed. */
+export interface SlashAction extends SlashItem {
+  kind: 'action';
+  run: () => void;
 }
 
 export const SLASH_ITEMS: readonly SlashItem[] = [
@@ -45,11 +51,15 @@ export function slashQuery(doc: string, slashPos: number, caret: number): string
   return /\s/.test(typed) ? null : typed;
 }
 
-/** Items matching the typed text (a prefix of the label or of any keyword), in menu order. */
-export function filterSlash(query: string): SlashItem[] {
+/**
+ * Items matching the typed text (a prefix of the label or of any keyword), in menu order: the
+ * built-in items, then the `offered` ones the host adds.
+ */
+export function filterSlash(query: string, offered: readonly SlashItem[] = []): SlashItem[] {
   const q = query.trim().toLowerCase();
-  if (q === '') return [...SLASH_ITEMS];
-  return SLASH_ITEMS.filter((item) =>
+  const all = [...SLASH_ITEMS, ...offered];
+  if (q === '') return all;
+  return all.filter((item) =>
     `${item.label} ${item.keywords}`
       .toLowerCase()
       .split(/\s+/)
@@ -84,6 +94,12 @@ export function applySlash(
   item: SlashItem,
   values: SlashValues,
 ): Edit {
+  if (item.kind === 'action') {
+    return {
+      changes: [{ from: slashPos, to: caret, insert: '' }],
+      selection: { anchor: slashPos, head: slashPos },
+    };
+  }
   if (item.kind === 'inline') {
     const text = item.id === 'date' ? values.date : values.time;
     return {
@@ -119,4 +135,19 @@ export function applySlash(
     changes: [{ from, to: caret + dropped, insert }],
     selection: { anchor: from + 1 + block.caret, head: from + 1 + block.caret },
   };
+}
+
+/**
+ * What picking `item` does: the edit that removes the "/…" (or inserts the block or text), and for an
+ * action the host's `run`, which the editor calls once the edit is applied and focus is back.
+ */
+export function pickSlash(
+  doc: string,
+  slashPos: number,
+  caret: number,
+  item: SlashItem,
+  values: SlashValues,
+): { edit: Edit; run: (() => void) | null } {
+  const edit = applySlash(doc, slashPos, caret, item, values);
+  return { edit, run: item.kind === 'action' ? (item as SlashAction).run : null };
 }

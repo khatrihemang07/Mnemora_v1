@@ -4,7 +4,9 @@ import type { CommentTaskStanding, JournalCommentsContribution } from '../../lib
 import {
   COMMENT_DRAFT_KEY,
   type CommentDraft,
+  commentAddedMessage,
   commentDrafts,
+  dismissPlan,
   draftOf,
   exitFinishes,
   needsAsk,
@@ -300,5 +302,28 @@ describe('leaving the box while a comment is written', () => {
     mode.cancel();
     expect(mode.commenting).toBe(false);
     expect(stored()).toBeNull();
+  });
+});
+
+describe('closing the New entry box', () => {
+  it('finishes an Entry when no task is picked, whatever is written', () => {
+    expect(dismissPlan(null, 'Some words', false)).toBe('finish');
+    expect(dismissPlan(null, '', false)).toBe('finish');
+  });
+
+  it('asks when a picked task has text or a file', () => {
+    expect(dismissPlan(task, 'Watered', false)).toBe('ask');
+    expect(dismissPlan(task, '  ', true)).toBe('ask');
+  });
+
+  it('forgets the picked task, posting nothing, when nothing is written or attached', () => {
+    expect(dismissPlan(task, '', false)).toBe('forget');
+    expect(dismissPlan(task, '   ', false)).toBe('forget');
+  });
+});
+
+describe('the message after a comment is posted from the New entry box', () => {
+  it('names the task', () => {
+    expect(commentAddedMessage(task.title)).toBe('Comment added to Water the plants');
   });
 });

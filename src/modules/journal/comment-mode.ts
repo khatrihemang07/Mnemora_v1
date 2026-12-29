@@ -94,3 +94,22 @@ export type BoxExit = 'blur' | 'escape' | 'back' | 'hidden' | 'closing' | 'leave
  * is never finished by an exit: it is already kept as its draft, and only Enter or the tick posts it.
  */
 export const exitFinishes = (_exit: BoxExit, commenting: boolean): boolean => !commenting;
+
+/**
+ * What closing the New entry box does: `finish` (no task picked: save the Entry as usual), `ask`
+ * (a picked task has text or a file: post, discard or keep editing), or `forget` (a picked task with
+ * nothing written: close and drop the pick, posting nothing).
+ */
+export type DismissPlan = 'finish' | 'ask' | 'forget';
+
+export function dismissPlan(
+  target: CommentTarget | null,
+  text: string,
+  hasFiles: boolean,
+): DismissPlan {
+  if (target === null) return 'finish';
+  return needsAsk(target, text, hasFiles) ? 'ask' : 'forget';
+}
+
+/** The toast after a comment is posted from the New entry box. */
+export const commentAddedMessage = (title: string): string => `Comment added to ${title}`;

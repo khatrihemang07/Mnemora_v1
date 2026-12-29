@@ -18,7 +18,7 @@
     import type { EdgeCover } from './markdown/scroll-margins';
   import type { EditorController, SlashState } from './markdown/editor-core';
   import type { EditorCommand } from './markdown/shortcuts';
-  import type { SlashValues } from './markdown/slash';
+  import type { SlashAction, SlashValues } from './markdown/slash';
 
   interface Props {
     value: string;
@@ -36,6 +36,8 @@
     checklist?: boolean;
     /** Date and time the slash menu inserts, in the app's formats. */
     slashValues?: () => SlashValues;
+    /** Menu items the host adds to the slash menu, each run after its "/…" is removed. */
+    slashActions?: readonly SlashAction[];
     /** A CSS length: the editor scrolls inside it instead of growing without end. */
     maxHeight?: string;
     /**
@@ -65,6 +67,7 @@
     bare = false,
     checklist = false,
     slashValues = defaultSlashValues,
+    slashActions = [],
     maxHeight,
     ownScrollBox = false,
     edgeCover,
@@ -144,6 +147,7 @@
           if (!gone) slash = s;
         },
         slashValues: () => slashValues(),
+        slashActions: () => slashActions,
         onopenlink: (href) => void openExternal(href),
         edgeCover: edgeCover ? () => edgeCover ?? {} : undefined,
       });
