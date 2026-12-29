@@ -11,6 +11,7 @@ import type {
 } from '../../lib/router';
 import {
   type CommentDrafts,
+  type CommentLeaveAnswer,
   type CommentTarget,
   canSend,
   draftOf,
@@ -27,6 +28,8 @@ export class CommentMode {
 
   readonly #contribution: () => JournalCommentsContribution | null;
   readonly #drafts: CommentDrafts;
+  /** A post is in flight: a second Enter or tick waits for it instead of posting the same text again. */
+  #sending = false;
 
   /** `contribution` is Todo's while Todo is on, null while it is off. */
   constructor(contribution: () => JournalCommentsContribution | null, drafts: CommentDrafts) {
@@ -104,13 +107,16 @@ export class CommentMode {
   async send(text: string, files: StagedFile[]): Promise<boolean> {
     const task = this.target;
     const contribution = this.#contribution();
-    if (!task || !contribution || !canSend(text, files.length > 0)) return false;
+    if (!task || !contribution || this.#sending || !canSend(text, files.length > 0)) return false;
     this.error = null;
+    this.#sending = true;
     let reason: string | null;
     try {
       reason = await contribution.post(task.id, text.trim(), files);
     } catch (e) {
       reason = e instanceof Error ? e.message : "Couldn't add the comment";
+    } finally {
+      this.#sending = false;
     }
     if (reason !== null) {
       this.error = reason;
@@ -128,8 +134,6 @@ export class CommentMode {
     return this.orphan === null ? null : { id: this.orphan, title: '' };
   }
 }
-
-export type CommentLeaveAnswer = 'post' | 'discard' | 'keep';
 
 /** The question asked before leaving a comment that is written or attached: post, discard or keep editing. */
 export class CommentLeaveQuestion {

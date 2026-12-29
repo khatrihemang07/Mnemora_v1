@@ -24,7 +24,7 @@
   import { notifyAction } from '../../lib/ui/toast';
   import UnsavedDialog from '../../lib/ui/UnsavedDialog.svelte';
   import { entryAddedMessage, localDateString } from './dates';
-  import { type CommentTarget, commentAddedMessage, commentDrafts, dismissPlan } from './comment-mode';
+  import { type CommentTarget, commentAddedMessage, commentDrafts, runDismiss } from './comment-mode';
   import { CommentLeaveQuestion, CommentMode } from './comment-mode.svelte';
   import { openComment } from './comment-open';
   import EntryComposer from './EntryComposer.svelte';
@@ -92,20 +92,18 @@
     if (closing) return;
     closing = true;
     try {
-      const plan = dismissPlan(commentMode.target, text, attached);
-      if (plan === 'finish') {
-        await composer?.finish(false);
-      } else if (plan === 'forget') {
-        commentMode.cancel();
-        newEntry.close();
-      } else {
-        const answer = await commentQuestion.ask();
-        if (answer === 'post') await composer?.sendComment();
-        else if (answer === 'discard') {
-          composer?.discardComment();
-          newEntry.close();
-        }
-      }
+      await runDismiss(commentMode.target, text, attached, {
+        finish: async () => {
+          await composer?.finish(false);
+        },
+        ask: () => commentQuestion.ask(),
+        post: async () => {
+          await composer?.sendComment();
+        },
+        discard: () => composer?.discardComment(),
+        cancel: () => commentMode.cancel(),
+        close: () => newEntry.close(),
+      });
     } finally {
       closing = false;
     }

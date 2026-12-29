@@ -42,9 +42,10 @@
   import { dayHue } from '../../lib/time/day-heading';
   import type { SlashAction, SlashValues } from '../../lib/ui/markdown/slash';
   import { Composer } from './composer';
-  import { type CommentTarget, exitFinishes } from './comment-mode';
+  import { type CommentTarget, blurFinishes, exitFinishes } from './comment-mode';
   import type { CommentMode } from './comment-mode.svelte';
   import { chipLabel, localDateString } from './dates';
+  import { entryRemoval } from './entry-removal';
   import { useMarkedDays } from './marked-days.svelte';
   import TaskPicker from './TaskPicker.svelte';
   import {
@@ -142,6 +143,13 @@
       : [],
   );
 
+  const removal = entryRemoval({
+    deleteEntry,
+    restoreEntry,
+    invalidate: invalidateJournal,
+    notifyUndo,
+  });
+
   const composer = new Composer({
     create: async (body, sessionId, chosen) => {
       const now = new Date();
@@ -183,12 +191,8 @@
       error = null;
       return entry;
     },
-    discard: async (id) => {
-      await deleteEntry(id);
-      notifyUndo('Entry discarded', () => {
-        void restoreEntry(id, true).then(invalidateJournal);
-      });
-    },
+    discard: removal.discard,
+    drop: removal.drop,
     setTimer,
     newSessionId: () => crypto.randomUUID(),
     onError: (e) => {
@@ -214,7 +218,9 @@
     pending.add(shared.files);
     if (shared.text) {
       text = text.trim() ? `${text}\n${shared.text}` : shared.text;
-      composer.input(text);
+      // A comment being written keeps the share as its draft; only a Journal line goes to the Composer.
+      if (commenting?.commenting) commenting.input(text);
+      else composer.input(text);
     }
     editor?.focus();
   });
@@ -266,10 +272,15 @@
       return false;
     }
     const task = c.target;
+    // Files still importing join the comment: wait for them before posting.
+    await pending.settled();
     const ok = await c.send(text, pending.ready);
     if (ok) {
       text = '';
       pending.clear();
+      // Set now, not on the next effect run: the sheet may close at once, and a stale file list would
+      // save these files as a Journal line when the composer finishes.
+      composer.files = pending.ready;
       if (refocus && !viewport.isPhone) editor?.focus();
       oncommented?.(task);
     }
@@ -445,7 +456,7 @@
     onfocuschange={(f) => {
       focused = f;
       onfocuschange?.(f, editor);
-      if (!f && exitFinishes('blur', inComment)) void settle();
+      if (!f && blurFinishes(inComment, pickerOpen)) void settle();
     }}
     label={inComment ? 'Write a comment' : 'Write a Journal Entry'}
     placeholder={inComment ? 'Write a comment…' : 'Write…'}

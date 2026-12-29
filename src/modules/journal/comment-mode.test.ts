@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { StagedFile } from '../../lib/ipc/bindings';
 import type { CommentTaskStanding, JournalCommentsContribution } from '../../lib/router';
 import {
+  blurFinishes,
   COMMENT_DRAFT_KEY,
   type CommentDraft,
   commentAddedMessage,
@@ -12,6 +13,7 @@ import {
   needsAsk,
   parseDraft,
   restoreOf,
+  runDismiss,
 } from './comment-mode';
 import { CommentLeaveQuestion, CommentMode } from './comment-mode.svelte';
 
@@ -325,5 +327,80 @@ describe('closing the New entry box', () => {
 describe('the message after a comment is posted from the New entry box', () => {
   it('names the task', () => {
     expect(commentAddedMessage(task.title)).toBe('Comment added to Water the plants');
+  });
+});
+
+describe('a second post while the first is running', () => {
+  it('posts once: a repeated Enter or tick does not send the same comment again', async () => {
+    const { mode, posted } = setup();
+    mode.pick(task, 'Done');
+    const first = mode.send('Done', [file]);
+    const second = await mode.send('Done', [file]);
+    expect(second).toBe(false);
+    expect(await first).toBe(true);
+    expect(posted).toHaveLength(1);
+  });
+});
+
+describe('a blur that leaves the box', () => {
+  it('never finishes a comment, and does not finish a Journal line while the task picker has the focus', () => {
+    expect(blurFinishes(false, false)).toBe(true);
+    expect(blurFinishes(false, true)).toBe(false);
+    expect(blurFinishes(true, false)).toBe(false);
+  });
+});
+
+describe('closing the New entry box with a task picked', () => {
+  function sheet(plan: { target: typeof task | null; text: string; attached: boolean }) {
+    const calls: string[] = [];
+    return {
+      calls,
+      run: () =>
+        runDismiss(plan.target, plan.text, plan.attached, {
+          finish: async () => void calls.push('finish'),
+          ask: async () => {
+            calls.push('ask');
+            return answer;
+          },
+          post: async () => void calls.push('post'),
+          discard: () => void calls.push('discard'),
+          cancel: () => void calls.push('cancel'),
+          close: () => void calls.push('close'),
+        }),
+    };
+  }
+  let answer: 'post' | 'discard' | 'keep' = 'keep';
+
+  it('with no task picked, saves as usual and closes', async () => {
+    const s = sheet({ target: null, text: 'hi', attached: false });
+    await s.run();
+    expect(s.calls).toEqual(['finish']);
+  });
+
+  it('with a task and nothing written, closes and forgets the pick without posting', async () => {
+    const s = sheet({ target: task, text: '  ', attached: false });
+    await s.run();
+    expect(s.calls).toEqual(['cancel', 'close']);
+  });
+
+  it('with a task and text, asks, and posts only on Post', async () => {
+    answer = 'post';
+    const s = sheet({ target: task, text: 'hi', attached: false });
+    await s.run();
+    expect(s.calls).toEqual(['ask', 'post']);
+  });
+
+  it('Discard drops the comment and closes, posting nothing', async () => {
+    answer = 'discard';
+    const s = sheet({ target: task, text: 'hi', attached: true });
+    await s.run();
+    expect(s.calls).toEqual(['ask', 'discard', 'close']);
+  });
+
+  it('Keep editing does nothing: the box stays open and nothing is posted or saved', async () => {
+    answer = 'keep';
+    const s = sheet({ target: task, text: 'hi', attached: false });
+    await s.run();
+    expect(s.calls).toEqual(['ask']);
   });
 });

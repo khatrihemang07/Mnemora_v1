@@ -36,6 +36,7 @@
   let loadError = $state<unknown>(null);
   let index = $state(0);
   let field = $state<HTMLInputElement | null>(null);
+  let rowEls: (HTMLElement | undefined)[] = [];
 
   const rows = $derived(mode.pickerRows(tasks, query, today));
   const status = $derived(
@@ -62,6 +63,11 @@
       index = 0;
       void load();
     });
+  });
+
+  // The highlight follows the arrow keys: scroll it into view so Enter never picks an unseen row.
+  $effect(() => {
+    rowEls[index]?.scrollIntoView({ block: 'nearest' });
   });
 
   function pick(task: CommentTaskRef) {
@@ -117,6 +123,7 @@
         {#each rows as row, i (row.id)}
           <li role="presentation">
             <button
+              bind:this={rowEls[i]}
               type="button"
               role="option"
               aria-selected={i === index}

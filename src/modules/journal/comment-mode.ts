@@ -96,6 +96,13 @@ export type BoxExit = 'blur' | 'escape' | 'back' | 'hidden' | 'closing' | 'leave
 export const exitFinishes = (_exit: BoxExit, commenting: boolean): boolean => !commenting;
 
 /**
+ * Whether the box's blur finishes its Journal line. Opening the task picker moves the focus out of
+ * the box on purpose, so that blur keeps the text (an Entry cleared by "/" is not discarded here).
+ */
+export const blurFinishes = (commenting: boolean, pickerOpen: boolean): boolean =>
+  exitFinishes('blur', commenting) && !pickerOpen;
+
+/**
  * What closing the New entry box does: `finish` (no task picked: save the Entry as usual), `ask`
  * (a picked task has text or a file: post, discard or keep editing), or `forget` (a picked task with
  * nothing written: close and drop the pick, posting nothing).
@@ -113,3 +120,45 @@ export function dismissPlan(
 
 /** The toast after a comment is posted from the New entry box. */
 export const commentAddedMessage = (title: string): string => `Comment added to ${title}`;
+
+/** What the New entry box's dismiss does, with each effect passed in (the sheet supplies them). */
+export interface DismissEffects {
+  /** Saves the Journal line (no task picked). */
+  finish: () => Promise<void>;
+  /** The question for a picked comment: post, discard or keep editing. */
+  ask: () => Promise<CommentLeaveAnswer>;
+  post: () => Promise<void>;
+  /** Drops the comment's text and attachments. */
+  discard: () => void;
+  /** Forgets the picked task. */
+  cancel: () => void;
+  close: () => void;
+}
+
+export type CommentLeaveAnswer = 'post' | 'discard' | 'keep';
+
+/**
+ * Esc or a click outside the New entry box. No task: finish (as before). A picked task with nothing
+ * written: forget the pick and close. A picked task with text or files: ask; Post posts (the sheet
+ * closes after a post), Discard drops and closes, Keep editing does nothing.
+ */
+export async function runDismiss(
+  target: CommentTarget | null,
+  text: string,
+  hasFiles: boolean,
+  fx: DismissEffects,
+): Promise<void> {
+  const plan = dismissPlan(target, text, hasFiles);
+  if (plan === 'finish') return fx.finish();
+  if (plan === 'forget') {
+    fx.cancel();
+    fx.close();
+    return;
+  }
+  const answer = await fx.ask();
+  if (answer === 'post') await fx.post();
+  else if (answer === 'discard') {
+    fx.discard();
+    fx.close();
+  }
+}
