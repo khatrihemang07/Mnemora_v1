@@ -7,7 +7,7 @@
   here carry no source tag (Activity shows none).
   While Todo is on, the sheet has the same task button and "/" menu item as the Journal's box: a picked
   Task makes it a comment instead. Posting closes it with "Comment added to" the Task and Open. Esc or a
-  click outside with a Task picked posts nothing: it asks to post, discard or keep editing, or, with
+  click outside holding a comment (a Task picked, or deleted) posts nothing: it asks to post, discard or keep editing, or, with
   nothing written or attached, just closes and drops the pick.
 -->
 <script lang="ts">
@@ -116,7 +116,7 @@
    * from the sheet). "Keep editing" keeps it open; Post and Discard then let it close.
    */
   const mayClose = () =>
-    mayCloseSheet(commentMode.target, text, attached, {
+    mayCloseSheet(commentMode.comment, text, attached, {
       ask: () => commentQuestion.ask(),
       post: async () => (await composer?.sendComment()) === true,
       discard: () => composer?.discardComment(),
@@ -124,14 +124,14 @@
 
   /**
    * Esc or a click outside. With no Task picked it saves what is written, then closes (it stays open
-   * if the save fails). With a Task picked it posts nothing: it asks first, or, with nothing written
-   * or attached, closes and drops the pick.
+   * if the save fails). Holding a comment (a Task picked, or its Task deleted) it posts nothing: it
+   * asks first, or, with nothing written or attached, closes and drops the pick.
    */
   async function dismiss() {
     if (closing) return;
     closing = true;
     try {
-      await runDismiss(commentMode.target, text, attached, {
+      await runDismiss(commentMode.comment, text, attached, {
         finish: async () => {
           await composer?.finish(false);
         },

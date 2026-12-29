@@ -71,7 +71,7 @@
   });
 
   // A comment that is written or attached asks before the screen changes: post, discard or keep editing.
-  const askAboutComment = $derived(needsAsk(commentMode.target, text, attached));
+  const askAboutComment = $derived(needsAsk(commentMode.comment, text, attached));
   $effect(() => {
     if (!askAboutComment) return;
     return blockNavigation(() => answerCommentQuestion());

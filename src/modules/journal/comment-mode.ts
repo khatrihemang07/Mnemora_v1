@@ -59,9 +59,12 @@ export function restoreOf(draft: CommentDraft, standing: CommentTaskStanding): R
 /** Whether a comment has anything to post: text that is not blank, or a file. */
 export const canSend = (text: string, hasFiles: boolean): boolean => text.trim() !== '' || hasFiles;
 
-/** Leaving the screen asks only when a task is picked and a comment is written or attached. */
-export const needsAsk = (target: CommentTarget | null, text: string, hasFiles: boolean): boolean =>
-  target !== null && canSend(text, hasFiles);
+/**
+ * Leaving the screen asks only when the box holds a comment (`CommentMode.comment`: picked, or
+ * waiting for another Task) that is written or attached.
+ */
+export const needsAsk = (comment: CommentTarget | null, text: string, hasFiles: boolean): boolean =>
+  comment !== null && canSend(text, hasFiles);
 
 /**
  * The draft store over `storage` (the app's kept drafts in production). `keep` writes the box's
@@ -157,19 +160,19 @@ export const blurFinishes = (commenting: boolean, pickerOpen: boolean): boolean 
   exitFinishes('blur', commenting) && !pickerOpen;
 
 /**
- * What closing the New entry box does: `finish` (no task picked: save the Entry as usual), `ask`
- * (a picked task has text or a file: post, discard or keep editing), or `forget` (a picked task with
- * nothing written: close and drop the pick, posting nothing).
+ * What closing the New entry box does: `finish` (no comment: save the Entry as usual), `ask` (a
+ * comment with text or a file: post, discard or keep editing), or `forget` (a comment with nothing
+ * written: close and drop it, posting nothing).
  */
 export type DismissPlan = 'finish' | 'ask' | 'forget';
 
 export function dismissPlan(
-  target: CommentTarget | null,
+  comment: CommentTarget | null,
   text: string,
   hasFiles: boolean,
 ): DismissPlan {
-  if (target === null) return 'finish';
-  return needsAsk(target, text, hasFiles) ? 'ask' : 'forget';
+  if (comment === null) return 'finish';
+  return needsAsk(comment, text, hasFiles) ? 'ask' : 'forget';
 }
 
 /** The toast after a comment is posted from the New entry box. */
@@ -179,12 +182,12 @@ export const commentAddedMessage = (title: string): string => `Comment added to 
 export interface DismissEffects {
   /** Saves the Journal line (no task picked). */
   finish: () => Promise<void>;
-  /** The question for a picked comment: post, discard or keep editing. */
+  /** The question for a written comment: post, discard or keep editing. */
   ask: () => Promise<CommentLeaveAnswer>;
   post: () => Promise<void>;
   /** Drops the comment's text and attachments. */
   discard: () => void;
-  /** Forgets the picked task. */
+  /** Forgets the comment's task. */
   cancel: () => void;
   close: () => void;
 }
@@ -192,17 +195,17 @@ export interface DismissEffects {
 export type CommentLeaveAnswer = 'post' | 'discard' | 'keep';
 
 /**
- * Esc or a click outside the New entry box. No task: finish (as before). A picked task with nothing
- * written: forget the pick and close. A picked task with text or files: ask; Post posts (the sheet
+ * Esc or a click outside the New entry box. No comment: finish (as before). A comment with nothing
+ * written: forget it and close. A comment with text or files: ask; Post posts (the sheet
  * closes after a post), Discard drops and closes, Keep editing does nothing.
  */
 export async function runDismiss(
-  target: CommentTarget | null,
+  comment: CommentTarget | null,
   text: string,
   hasFiles: boolean,
   fx: DismissEffects,
 ): Promise<void> {
-  const plan = dismissPlan(target, text, hasFiles);
+  const plan = dismissPlan(comment, text, hasFiles);
   if (plan === 'finish') return fx.finish();
   if (plan === 'forget') {
     fx.cancel();
@@ -219,11 +222,11 @@ export async function runDismiss(
 
 /**
  * Whether the New entry sheet may close by any way out (Esc, the scrim, Back, a pull). It is asked
- * before the sheet slides away, so "Keep editing" leaves it on screen. A picked Task with text or
+ * before the sheet slides away, so "Keep editing" leaves it on screen. A comment with text or
  * files asks; Post closes only when the post worked (a failed post keeps the text and the sheet).
  */
 export async function mayCloseSheet(
-  target: CommentTarget | null,
+  comment: CommentTarget | null,
   text: string,
   hasFiles: boolean,
   fx: {
@@ -233,7 +236,7 @@ export async function mayCloseSheet(
     discard: () => void;
   },
 ): Promise<boolean> {
-  if (dismissPlan(target, text, hasFiles) !== 'ask') return true;
+  if (dismissPlan(comment, text, hasFiles) !== 'ask') return true;
   const answer = await fx.ask();
   if (answer === 'keep') return false;
   if (answer === 'discard') {

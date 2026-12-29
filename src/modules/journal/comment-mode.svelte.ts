@@ -43,9 +43,20 @@ export class CommentMode<F = unknown> {
     this.#drafts = drafts;
   }
 
-  /** The box is writing a comment (aimed at a Task, or waiting for a pick). */
+  /**
+   * The comment the box holds: the picked Task, or the deleted one it still waits on (no title);
+   * null while writing Journal lines.
+   */
+  get comment(): CommentTarget | null {
+    return this.target ?? (this.orphan === null ? null : { id: this.orphan, title: '' });
+  }
+
+  /**
+   * The box is writing a comment. The one rule every way out goes by: a comment whose Task was
+   * deleted is still a comment, so never ask whether a Task is picked (`target`) to decide it.
+   */
   get commenting(): boolean {
-    return this.target !== null || this.orphan !== null;
+    return this.comment !== null;
   }
 
   /** Todo's rows for the picker, read when it opens. */
@@ -84,7 +95,7 @@ export class CommentMode<F = unknown> {
    * draft, with the box's `files` held here, and the box shows Journal lines again.
    */
   park(files: F | null = null, written = false): void {
-    const task = this.target ?? this.#orphanRef();
+    const task = this.comment;
     if (files !== null && task) this.#aside = { task, files, written };
     this.#shown = false;
     this.target = null;
@@ -159,7 +170,7 @@ export class CommentMode<F = unknown> {
   }
 
   #keep(text: string): void {
-    const draft = draftOf(text, this.target ?? this.#orphanRef());
+    const draft = draftOf(text, this.comment);
     if (!this.#shown) {
       // Nothing written here yet: a kept comment this box never showed is left as it is.
       if (draft === null) return;
@@ -167,10 +178,6 @@ export class CommentMode<F = unknown> {
       this.#shown = true;
     }
     this.#drafts.keep(draft);
-  }
-
-  #orphanRef(): CommentTarget | null {
-    return this.orphan === null ? null : { id: this.orphan, title: '' };
   }
 }
 

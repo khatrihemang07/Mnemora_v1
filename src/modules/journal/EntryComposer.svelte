@@ -277,7 +277,8 @@
     const c = commenting;
     if (!c?.commenting) return false;
     if (!c.target) {
-      pickerOpen = true;
+      // After a tick: "Post" in the leave question gets here, and its dialog hands focus back first.
+      setTimeout(openPicker);
       return false;
     }
     const task = c.target;
