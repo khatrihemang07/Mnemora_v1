@@ -5,11 +5,13 @@ import {
   blurFinishes,
   COMMENT_DRAFT_KEY,
   type CommentDraft,
+  type CommentLeaveAnswer,
   commentAddedMessage,
   commentDrafts,
   dismissPlan,
   draftOf,
   exitFinishes,
+  mayCloseSheet,
   needsAsk,
   parseDraft,
   restoreOf,
@@ -402,5 +404,61 @@ describe('closing the New entry box with a task picked', () => {
     const s = sheet({ target: task, text: 'hi', attached: false });
     await s.run();
     expect(s.calls).toEqual(['ask']);
+  });
+});
+
+describe('a blank pick leaves a kept comment alone', () => {
+  it('picking a Task with nothing typed does not erase the draft that is kept', () => {
+    const { mode, store, stored } = setup();
+    store.setItem(COMMENT_DRAFT_KEY, JSON.stringify({ text: 'kept last time', task }));
+    mode.pick({ id: 't2', title: 'Another' }, '');
+    expect(stored()).toEqual({ text: 'kept last time', task });
+  });
+});
+
+describe('mayCloseSheet', () => {
+  function fx(answer: CommentLeaveAnswer, posts = true) {
+    const calls: string[] = [];
+    return {
+      calls,
+      effects: {
+        ask: async () => {
+          calls.push('ask');
+          return answer;
+        },
+        post: async () => {
+          calls.push('post');
+          return posts;
+        },
+        discard: () => void calls.push('discard'),
+      },
+    };
+  }
+
+  it('Keep editing refuses the close, so a sheet that is asked to close stays on screen', async () => {
+    const f = fx('keep');
+    expect(await mayCloseSheet(task, 'hi', false, f.effects)).toBe(false);
+    expect(f.calls).toEqual(['ask']);
+  });
+
+  it('Post posts first and allows the close only when the post worked', async () => {
+    const ok = fx('post', true);
+    expect(await mayCloseSheet(task, 'hi', false, ok.effects)).toBe(true);
+    expect(ok.calls).toEqual(['ask', 'post']);
+    const failed = fx('post', false);
+    expect(await mayCloseSheet(task, 'hi', false, failed.effects)).toBe(false);
+  });
+
+  it('Discard drops the comment and allows the close', async () => {
+    const f = fx('discard');
+    expect(await mayCloseSheet(task, '', true, f.effects)).toBe(true);
+    expect(f.calls).toEqual(['ask', 'discard']);
+  });
+
+  it('asks nothing when no Task is picked or nothing is written', async () => {
+    const none = fx('keep');
+    expect(await mayCloseSheet(null, 'hi', false, none.effects)).toBe(true);
+    expect(await mayCloseSheet(task, '  ', false, none.effects)).toBe(true);
+    expect(none.calls).toEqual([]);
   });
 });

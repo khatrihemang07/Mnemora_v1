@@ -12,7 +12,7 @@
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
-  import { onDestroy } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import type { ModuleContext } from '../../lib/router';
   import { useJournalSource } from '../../lib/router/journal-source';
   import { draftStorage } from '../../lib/kept-drafts';
@@ -24,7 +24,13 @@
   import { notifyAction } from '../../lib/ui/toast';
   import UnsavedDialog from '../../lib/ui/UnsavedDialog.svelte';
   import { entryAddedMessage, localDateString } from './dates';
-  import { type CommentTarget, commentAddedMessage, commentDrafts, runDismiss } from './comment-mode';
+  import {
+    type CommentTarget,
+    commentAddedMessage,
+    commentDrafts,
+    mayCloseSheet,
+    runDismiss,
+  } from './comment-mode';
   import { CommentLeaveQuestion, CommentMode } from './comment-mode.svelte';
   import { openComment } from './comment-open';
   import EntryComposer from './EntryComposer.svelte';
@@ -55,6 +61,15 @@
   let dateOpen = $state(false);
   let closing = false;
 
+  // A comment kept from an earlier visit comes back into this box, as the Journal's box brings it back,
+  // so picking a Task here never overwrites it with nothing.
+  onMount(() => {
+    if (!todoOn) return;
+    void commentMode.restore().then((kept) => {
+      if (kept !== null && !text.trim()) text = kept;
+    });
+  });
+
   // Todo switched off while the box is aimed: the comment waits in its draft (as the Journal's box
   // does), and the box shows Journal lines again with no text that could become one.
   $effect(() => {
@@ -82,6 +97,17 @@
       if (source) openComment(source.navigate, source.comments, task.id);
     });
   }
+
+  /**
+   * Asked by every way of closing the sheet, before it slides away (a phone pull, Back, the scrim, Esc
+   * from the sheet). "Keep editing" keeps it open; Post and Discard then let it close.
+   */
+  const mayClose = () =>
+    mayCloseSheet(commentMode.target, text, attached, {
+      ask: () => commentQuestion.ask(),
+      post: async () => (await composer?.sendComment()) === true,
+      discard: () => composer?.discardComment(),
+    });
 
   /**
    * Esc or a click outside. With no Task picked it saves what is written, then closes (it stays open
@@ -115,6 +141,7 @@
   centered
   title="New entry"
   autoFocus={false}
+  canClose={mayClose}
   onclose={() => void dismiss()}
   guardEscape={() => dateOpen}
 >

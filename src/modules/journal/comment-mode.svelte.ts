@@ -58,7 +58,8 @@ export class CommentMode {
     this.target = task;
     this.orphan = null;
     this.error = null;
-    this.#keep(text);
+    // Blank text keeps nothing new, and leaves a kept comment that is not back in the box alone.
+    if (text.trim() !== '') this.#keep(text);
   }
 
   /** Every change of the text: the draft follows it, and blank text keeps nothing. */

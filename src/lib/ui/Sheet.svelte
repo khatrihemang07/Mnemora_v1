@@ -199,8 +199,13 @@
       onEscapeKeydown={(e) => guardEscape?.() && e.preventDefault()}
       onInteractOutside={(e) => {
         // A toast's Undo is outside the sheet but never a reason to close it, and neither is a phone
-        // menu (or the shield behind it, still there while it fades).
-        if (e.target instanceof Element && e.target.closest('[data-sonner-toast], [data-phone-menu]'))
+        // menu (or the shield behind it, still there while it fades), nor a popover the sheet opens
+        // over itself (a Task picker). The desktop scrim is not exempt: a click on it closes.
+        if (
+          e.target instanceof Element &&
+          (e.target.closest('[data-sonner-toast], [data-phone-menu]') ||
+            e.target.closest('[data-editor-popup]:not([data-sheet-scrim])'))
+        )
           e.preventDefault();
       }}
       onOpenAutoFocus={(e) => {

@@ -13,8 +13,11 @@ export interface ComposerDeps {
   move: (id: string, pageDate: string) => Promise<unknown>;
   /** Deletes the Entry already created, once its text was cleared and the composer finished. */
   discard: (id: string) => Promise<unknown>;
-  /** Removes the Entry already created without an Undo (a text taken by a task comment). Defaults to `discard`. */
-  drop?: (id: string) => Promise<unknown>;
+  /**
+   * Removes the Entry already created quietly, with no Undo toast (a text taken by a task comment).
+   * Required: falling back to `discard` would show "Entry discarded" with an Undo that brings the text back.
+   */
+  drop: (id: string) => Promise<unknown>;
   /**
    * Finishes an Entry that carries files: creates it (`id` null) or updates it with `text` and the
    * files, in one step. Files are attached only here, when the box is finished.
@@ -164,7 +167,7 @@ export class Composer {
     const id = this.#entryId;
     if (id !== null) {
       try {
-        await (this.deps.drop ?? this.deps.discard)(id);
+        await this.deps.drop(id);
       } catch (e) {
         this.deps.onError(e);
         this.phase = 'editing';

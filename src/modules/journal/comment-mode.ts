@@ -162,3 +162,29 @@ export async function runDismiss(
     fx.close();
   }
 }
+
+/**
+ * Whether the New entry sheet may close by any way out (Esc, the scrim, Back, a pull). It is asked
+ * before the sheet slides away, so "Keep editing" leaves it on screen. A picked Task with text or
+ * files asks; Post closes only when the post worked (a failed post keeps the text and the sheet).
+ */
+export async function mayCloseSheet(
+  target: CommentTarget | null,
+  text: string,
+  hasFiles: boolean,
+  fx: {
+    ask: () => Promise<CommentLeaveAnswer>;
+    /** True when the comment was posted. */
+    post: () => Promise<boolean>;
+    discard: () => void;
+  },
+): Promise<boolean> {
+  if (dismissPlan(target, text, hasFiles) !== 'ask') return true;
+  const answer = await fx.ask();
+  if (answer === 'keep') return false;
+  if (answer === 'discard') {
+    fx.discard();
+    return true;
+  }
+  return fx.post();
+}
