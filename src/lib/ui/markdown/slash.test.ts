@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { applyEdit } from './edit';
-import { applySlash, canOpenSlash, filterSlash, SLASH_ITEMS, slashQuery } from './slash';
+import {
+  applySlash,
+  canOpenSlash,
+  filterSlash,
+  pickSlash,
+  SLASH_ITEMS,
+  type SlashAction,
+  slashQuery,
+} from './slash';
 
 const values = { date: 'Tuesday, October 20', time: '14:05' };
 const item = (id: string) => {
@@ -107,5 +115,34 @@ describe('applySlash', () => {
   it('date and time insert in the given formats where the slash was', () => {
     expect(pick('Met on /date', 7, 'date').doc).toBe('Met on Tuesday, October 20');
     expect(pick('at /time', 3, 'time').doc).toBe('at 14:05');
+  });
+});
+
+describe('action items the host offers', () => {
+  const comment: SlashAction = {
+    id: 'comment',
+    label: 'Comment on a task',
+    keywords: 'comment remark',
+    kind: 'action' as const,
+    run: () => {},
+  };
+
+  it('are listed after the built-in items, only when offered', () => {
+    expect(filterSlash('').map((i) => i.id)).not.toContain('comment');
+    expect(filterSlash('com', [comment]).map((i) => i.id)).toEqual(['comment']);
+  });
+
+  it('picking one removes the typed slash and runs the host action', () => {
+    let ran = 0;
+    const runner: SlashAction = { ...comment, run: () => void ran++ };
+    const picked = pickSlash('/com', 0, 4, runner, values);
+    expect(applyEdit('/com', picked.edit).doc).toBe('');
+    expect(ran).toBe(0);
+    picked.run?.();
+    expect(ran).toBe(1);
+  });
+
+  it('a built-in pick runs nothing', () => {
+    expect(pickSlash('/h1', 0, 3, item('h1'), values).run).toBeNull();
   });
 });

@@ -9,6 +9,17 @@ class NewEntrySheet {
   /** The sheet is open. */
   open = $state(false);
 
+  /** Set by the Journal's writing box while it is there: whether it holds a comment. */
+  boxCommenting: (() => boolean) | null = null;
+
+  /**
+   * The phone's long-press. On the Journal with a comment in its box, that box takes the focus: a
+   * sheet over it would take the comment's text without its files.
+   */
+  longPress(onJournal: boolean): void {
+    this.request(onJournal && (this.boxCommenting?.() ?? false));
+  }
+
   /** `onJournal`: the shell says the Journal is the page on screen. */
   request(onJournal: boolean): void {
     if (onJournal) requestFocusComposer();

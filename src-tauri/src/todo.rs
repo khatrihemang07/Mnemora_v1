@@ -502,6 +502,45 @@ pub fn todo_comments(
     mnemora_todo::comments(&lock(&state.db), &task_id)
 }
 
+/// A Comment written on a day, as the Journal's pages read it: its Task's title and its files.
+#[derive(Debug, Clone, serde::Serialize, specta::Type)]
+pub struct CommentWithFiles {
+    pub comment: Comment,
+    pub task_title: String,
+    pub attachments: Vec<mnemora_attachments::Attachment>,
+}
+
+/// The live Comments written on the local days `first_day`..`last_day` (`YYYY-MM-DD`, inclusive)
+/// in `time_zone`, oldest first, each with its Task's title and files.
+#[tauri::command]
+#[specta::specta]
+pub fn todo_comments_between(
+    state: State<'_, AppState>,
+    first_day: String,
+    last_day: String,
+    time_zone: String,
+) -> Result<Vec<CommentWithFiles>, AppError> {
+    let conn = lock(&state.db);
+    let days = mnemora_todo::comments_written_between(&conn, &first_day, &last_day, &time_zone)?;
+    let ids: Vec<String> = days.iter().map(|d| d.comment.id.clone()).collect();
+    let files = mnemora_attachments::list(&conn, mnemora_core::attach::COMMENT, &ids)?;
+    Ok(days
+        .into_iter()
+        .map(|d| {
+            let attachments = files
+                .iter()
+                .filter(|f| f.owner_id == d.comment.id)
+                .cloned()
+                .collect();
+            CommentWithFiles {
+                comment: d.comment,
+                task_title: d.task_title,
+                attachments,
+            }
+        })
+        .collect())
+}
+
 /// Adds a Comment (line breaks allowed, up to 5000 characters) to a Task.
 #[tauri::command]
 #[specta::specta]

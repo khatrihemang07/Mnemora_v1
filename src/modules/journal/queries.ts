@@ -7,6 +7,7 @@ import {
 import { commands, type Entry, type Page, type StagedFile } from '../../lib/ipc/bindings';
 import { queryClient } from '../../lib/ipc/query-client';
 import { unwrap } from '../../lib/ipc/unwrap';
+import type { JournalCommentsContribution } from '../../lib/router';
 import { firstParam, newerParam, olderParam, PAGE_SIZE, type PagesParam } from './paging';
 
 export { PAGE_SIZE };
@@ -64,6 +65,27 @@ export const pagesQuery = (anchor: string | null) =>
     getNextPageParam: (last, _all, lastParam: PagesParam) => olderParam(last, lastParam),
     getPreviousPageParam: (first, _all, firstParamValue: PagesParam) =>
       newerParam(first, firstParamValue),
+    placeholderData: keepPreviousData,
+  });
+
+/**
+ * The Task Comments of the days the feed shows; none while Todo is off (`contribution` null). Not
+ * asked for until this window's Pages are loaded: before that the range is not known, and would
+ * reach back to the very start.
+ */
+export const commentsQuery = (
+  contribution: JournalCommentsContribution | null,
+  pagesLoaded: boolean,
+  range: { first: string; last: string },
+  timeZone: string,
+) =>
+  queryOptions({
+    queryKey: contribution
+      ? contribution.key(range.first, range.last)
+      : ['journal', 'comments', 'off'],
+    queryFn: () =>
+      contribution ? contribution.load(range.first, range.last, timeZone) : Promise.resolve([]),
+    enabled: contribution !== null && pagesLoaded,
     placeholderData: keepPreviousData,
   });
 

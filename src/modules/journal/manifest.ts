@@ -28,8 +28,9 @@ export const journalManifest: ModuleManifest = {
   // "New entry N" in the top bar of pages that opt in (Home, Todo, Activity): opens the New entry sheet.
   topBarAction: () => import('./NewEntryButton.svelte'),
   overlay: () => import('./EntrySheetHost.svelte'),
-  // Held on the phone's Journal tab, the sheet opens from any page (the phone's N).
-  phoneTab: { onLongPress: () => newEntry.request(false) },
+  // Held on the phone's Journal tab, the sheet opens from any page (the phone's N); on the Journal
+  // with a comment in the box, the box takes the focus instead.
+  phoneTab: { onLongPress: (ctx) => newEntry.longPress(ctx.isActive('/journal')) },
   settingsSection: {
     label: 'Journal',
     icon: NotebookPen,

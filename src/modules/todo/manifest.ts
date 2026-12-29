@@ -6,6 +6,7 @@ import type { ModuleAction, ModuleContext, ModuleManifest } from '../../lib/rout
 import { todoActivityKinds, todoActivityRestore } from './activity-kinds';
 import { useTodoBadge } from './badge.svelte';
 import { openTodoLink } from './deep-link';
+import { journalComments } from './journal-comments';
 import { todoNav } from './nav.svelte';
 import { addTaskFromPalette, previewAddTask } from './palette-add';
 import { quickAdd } from './quick-add.svelte';
@@ -71,6 +72,8 @@ export const todoManifest: ModuleManifest = {
     { key: 'q', run: quickAddHere },
     { key: '/', when: (ctx) => ctx.isActive('/todo'), run: () => todoSearch.open() },
   ],
+  // The Journal shows this Module's Comments on their days, and only while Todo is on.
+  journalComments,
   overlay: () => import('./TodoOverlay.svelte'),
   // The Todo widget's taps: mnemora://todo?view=...&task=...
   openLink: openTodoLink,

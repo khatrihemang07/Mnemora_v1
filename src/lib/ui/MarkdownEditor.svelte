@@ -18,7 +18,7 @@
     import type { EdgeCover } from './markdown/scroll-margins';
   import type { EditorController, SlashState } from './markdown/editor-core';
   import type { EditorCommand } from './markdown/shortcuts';
-  import type { SlashValues } from './markdown/slash';
+  import type { SlashAction, SlashValues } from './markdown/slash';
 
   interface Props {
     value: string;
@@ -30,12 +30,16 @@
     /** The accessible name. */
     label: string;
     placeholder?: string;
+    /** Takes no typing for now (focus stays). */
+    readonly?: boolean;
     spellcheck?: boolean;
     bare?: boolean;
     /** Checklist items are clickable square boxes instead of faded `- [ ]` text. */
     checklist?: boolean;
     /** Date and time the slash menu inserts, in the app's formats. */
     slashValues?: () => SlashValues;
+    /** Menu items the host adds to the slash menu, each run after its "/…" is removed. */
+    slashActions?: readonly SlashAction[];
     /** A CSS length: the editor scrolls inside it instead of growing without end. */
     maxHeight?: string;
     /**
@@ -61,10 +65,12 @@
     onfocuschange,
     label,
     placeholder = 'Write…',
+    readonly = false,
     spellcheck = true,
     bare = false,
     checklist = false,
     slashValues = defaultSlashValues,
+    slashActions = [],
     maxHeight,
     ownScrollBox = false,
     edgeCover,
@@ -144,6 +150,7 @@
           if (!gone) slash = s;
         },
         slashValues: () => slashValues(),
+        slashActions: () => slashActions,
         onopenlink: (href) => void openExternal(href),
         edgeCover: edgeCover ? () => edgeCover ?? {} : undefined,
       });
@@ -172,6 +179,15 @@
       else host?.scrollIntoView({ block: 'nearest' });
     });
     return () => cancelAnimationFrame(frame);
+  });
+
+  // The name and hint can change under a mounted editor (the writing box's comment mode).
+  $effect(() => {
+    ctrl?.setLabels(label, placeholder);
+  });
+
+  $effect(() => {
+    ctrl?.setReadOnly(readonly);
   });
 
   // Spellcheck follows the Device setting while the editor is open.

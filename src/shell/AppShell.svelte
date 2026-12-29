@@ -30,7 +30,14 @@
   import { keyboard } from '../lib/keyboard.svelte';
   import { viewport } from '../lib/viewport.svelte';
   import { useAppearance } from './appearance.svelte';
-  import { bareKeyFor, moduleKeyFor, redirectForDisabled, topBarActions } from './enabled-modules';
+  import {
+    bareKeyFor,
+    journalCommentsOf,
+    moduleKeyFor,
+    redirectForDisabled,
+    topBarActions,
+  } from './enabled-modules';
+  import { provideJournalSource } from '../lib/router/journal-source';
   import { useEnabledModules } from './enabled.svelte';
   import ModuleOverlays from './ModuleOverlays.svelte';
   import ModuleSwitcher from './ModuleSwitcher.svelte';
@@ -62,6 +69,13 @@
   onMount(installContextMenuGuard);
   useSidebarPersistence();
   const enabled = useEnabledModules();
+  // The Journal's view of the Modules that are on: Todo's Comments vanish with Todo.
+  provideJournalSource({
+    get comments() {
+      return journalCommentsOf(enabled.list);
+    },
+    navigate: moduleContext.navigate,
+  });
   const paletteItems = $derived(paletteItemsFor(enabled.list));
   // Other Modules' top-bar buttons, for the pages that opt in (the Journal shows Todo's New task).
   const moduleActions = $derived(

@@ -40,6 +40,9 @@ function setup(
       calls.push(`discard:${id}`);
       if (opts.failDiscard) throw new Error('nope');
     },
+    drop: async (id) => {
+      calls.push(`drop:${id}`);
+    },
     setTimer: (fn, ms) => {
       expect(ms).toBe(SAVE_PAUSE_MS);
       timer = fn;

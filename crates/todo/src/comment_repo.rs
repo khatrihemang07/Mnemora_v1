@@ -85,6 +85,21 @@ pub fn for_task(conn: &Connection, task_id: &str) -> AppResult<Vec<Comment>> {
         .collect::<Result<_, _>>()?)
 }
 
+/// Live Comments written in `[from, to)` (UTC milliseconds) on live Tasks, oldest first, each with
+/// its Task's title. A done Task keeps its Comments; a deleted one drops them from here.
+pub fn written_between(conn: &Connection, from: i64, to: i64) -> AppResult<Vec<(Comment, String)>> {
+    let mut stmt = conn.prepare(
+        "SELECT c.id, c.task_id, c.body, c.edited, c.created_at, c.updated_at, t.title
+         FROM todo_comments c JOIN todo_tasks t ON t.id = c.task_id
+         WHERE c.deleted_at IS NULL AND t.deleted_at IS NULL
+           AND c.created_at >= ?1 AND c.created_at < ?2
+         ORDER BY c.created_at, c.id",
+    )?;
+    Ok(stmt
+        .query_map(params![from, to], |r| Ok((from_row(r)?, r.get(6)?)))?
+        .collect::<Result<_, _>>()?)
+}
+
 /// The live Comments on a Task: how many, and when the newest was written (UTC milliseconds). None
 /// when there are none, so a Task without Comments carries no hint.
 pub fn hint(conn: &Connection, task_id: &str) -> AppResult<Option<(i64, i64)>> {

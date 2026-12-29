@@ -25,6 +25,8 @@ export class Editing {
   arrived = $state<string | null>(null);
   /** The Page date that Entry went to, so the feed can find it when it is outside the loaded window. */
   arrivedDate: string | null = null;
+  /** The Task the composer just commented on; the feed shows that comment once it has loaded. */
+  commented = $state<string | null>(null);
   /** Date and time for the slash menu in the General Settings formats. */
   slashValues: () => SlashValues = () => ({ date: '', time: '' });
   /** Spellcheck in every editor, from the Device setting. */

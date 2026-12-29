@@ -68,3 +68,22 @@ export async function copyComment(c: Comment): Promise<void> {
     notifyError("Couldn't copy", MINOR_MS);
   }
 }
+
+/**
+ * Adds a Comment written in the Journal's box (text, files, or both). Returns the reason it could not
+ * be saved, or null when it was; the caller keeps the text and files on a reason.
+ */
+export async function addCommentFromJournal(
+  taskId: string,
+  body: string,
+  files: StagedFile[] = [],
+): Promise<string | null> {
+  try {
+    await addComment(taskId, body, files);
+    return null;
+  } catch (e) {
+    return reason(e, "Couldn't add the comment");
+  } finally {
+    void invalidateTodo();
+  }
+}

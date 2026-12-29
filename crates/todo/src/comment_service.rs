@@ -4,11 +4,12 @@
 use mnemora_core::attach::{self, StagedFile};
 use mnemora_core::changelog::{self, Change, ChangeOp};
 use mnemora_core::error::AppResult;
+use mnemora_core::local_time;
 use mnemora_core::util::{new_id, now_ms};
 use rusqlite::Connection;
 
 use crate::MODULE_ID;
-use crate::comment::{Comment, validate_text};
+use crate::comment::{Comment, CommentOnDay, validate_text};
 use crate::error::TodoError;
 use crate::{comment_repo, repo};
 
@@ -48,6 +49,28 @@ pub(crate) fn record(
 pub fn comments(conn: &Connection, task_id: &str) -> AppResult<Vec<Comment>> {
     repo::get(conn, task_id)?.ok_or(TodoError::TaskNotFound)?;
     comment_repo::for_task(conn, task_id)
+}
+
+/// The live Comments written on the local days `first_day` to `last_day` (both `YYYY-MM-DD`,
+/// inclusive) in `time_zone`, oldest first, each with its Task's title. Only what a Journal page
+/// shows: no rule of its own beyond the day range.
+pub fn comments_written_between(
+    conn: &Connection,
+    first_day: &str,
+    last_day: &str,
+    time_zone: &str,
+) -> AppResult<Vec<CommentOnDay>> {
+    let from = local_time::day_start(first_day, time_zone)
+        .ok_or(TodoError::Validation("That isn't a day"))?;
+    let to = local_time::day_end(last_day, time_zone)
+        .ok_or(TodoError::Validation("That isn't a day or time zone"))?;
+    Ok(comment_repo::written_between(conn, from, to)?
+        .into_iter()
+        .map(|(comment, task_title)| CommentOnDay {
+            comment,
+            task_title,
+        })
+        .collect())
 }
 
 /// Adds a Comment to a Task, whatever state the Task is in.

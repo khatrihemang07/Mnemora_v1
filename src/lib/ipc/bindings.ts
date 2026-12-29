@@ -553,6 +553,11 @@ export const commands = {
 	todoTaskRestore: (id: string, undo: boolean | null) => typedError<Task, AppError>(__TAURI_INVOKE("todo_task_restore", { id, undo })),
 	/**  A Task's Comments, oldest first. */
 	todoComments: (taskId: string) => typedError<Comment[], AppError>(__TAURI_INVOKE("todo_comments", { taskId })),
+	/**
+	 *  The live Comments written on the local days `first_day`..`last_day` (`YYYY-MM-DD`, inclusive)
+	 *  in `time_zone`, oldest first, each with its Task's title and files.
+	 */
+	todoCommentsBetween: (firstDay: string, lastDay: string, timeZone: string) => typedError<CommentWithFiles[], AppError>(__TAURI_INVOKE("todo_comments_between", { firstDay, lastDay, timeZone })),
 	/**  Adds a Comment (line breaks allowed, up to 5000 characters) to a Task. */
 	todoCommentAdd: (taskId: string, body: string) => typedError<Comment, AppError>(__TAURI_INVOKE("todo_comment_add", { taskId, body })),
 	/**  Replaces a Comment's text; it then shows "edited". */
@@ -1313,6 +1318,13 @@ export type Comment = {
 	created_at: number,
 	/**  When it was last edited: UTC milliseconds. */
 	updated_at: number,
+};
+
+/**  A Comment written on a day, as the Journal's pages read it: its Task's title and its files. */
+export type CommentWithFiles = {
+	comment: Comment,
+	task_title: string,
+	attachments: Attachment[],
 };
 
 /**  What ticking a Task did. */

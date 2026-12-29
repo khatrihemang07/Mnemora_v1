@@ -63,6 +63,8 @@
   import { Editing, provideEditing } from './editing.svelte';
   import {
     buildFeed,
+    commentRange,
+    commentsWithin,
     type FeedItem,
     openIndex,
     pageAt,
@@ -70,7 +72,9 @@
     upcomingCount,
     upcomingIndex,
     withoutEntry,
+    newestCommentOf,
   } from './feed';
+  import { commentsNotice } from './comments-notice';
   import { feedEntries } from './focus-nav';
   import { EntryFocus, provideFocus } from './focus.svelte';
   import JournalCalendar from './JournalCalendar.svelte';
@@ -80,7 +84,8 @@
   import GroupLabel from '../../lib/ui/GroupLabel.svelte';
   import PageHeading from './PageHeading.svelte';
   import PageSection from './PageSection.svelte';
-  import { pagesQuery } from './queries';
+  import { commentsQuery, pagesQuery } from './queries';
+  import { useJournalSource } from '../../lib/router/journal-source';
   import { isAtEnd, RemoteWatch, unseenAfterScroll } from './remote-arrival';
   import { JournalSearch, searchLauncher } from './search.svelte';
   import { readJournal } from './settings';
@@ -152,8 +157,19 @@
   });
 
   const loaded = $derived(withoutEntry(pages.data?.pages.flat() ?? [], nav.composingId));
+  // Task Comments of the Module the shell offers (none while Todo is off). Loaded for the days the
+  // feed shows, so they follow the window; a failed load leaves the lines up, with a notice.
+  const source = useJournalSource();
+  const contribution = $derived(source?.comments ?? null);
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const range = $derived(commentRange(loaded, today, !pages.hasPreviousPage, !pages.hasNextPage));
+  // While another window's Pages load, the last ones stay up and say nothing about this range.
+  const pagesLoaded = $derived(pages.data !== undefined && !pages.isPlaceholderData);
+  const comments = createQuery(() => commentsQuery(contribution, pagesLoaded, range, timeZone));
+  const commentList = $derived(contribution ? commentsWithin(comments.data ?? [], range) : []);
+  const notice = $derived(commentsNotice(contribution !== null, comments));
   // Today joins the feed once the window reaches it: no newer Pages are left to load.
-  const feed = $derived(buildFeed(loaded, today, !pages.hasPreviousPage));
+  const feed = $derived(buildFeed(loaded, today, !pages.hasPreviousPage, commentList));
   const upcoming = $derived(upcomingCount(loaded, today));
   /** A window opened on a far date that does not (yet) include Today. */
   const away = $derived(anchor !== null && pageIndex(feed, today) < 0);
@@ -488,6 +504,38 @@
     untrack(() => void revealArrived(id, editing.arrivedDate));
   });
 
+  /**
+   * Shows the comment the composer just posted to `taskId`, as a finished line is shown: it is on
+   * Today, so a window on a far date goes there first.
+   */
+  async function revealComment(taskId: string) {
+    const { data } = await comments.refetch();
+    await settle();
+    const made = newestCommentOf(data ?? [], taskId);
+    if (!made) return;
+    if (pageIndex(feed, today) < 0) await scrollTo(today);
+    const find = () => document.querySelector(`[data-comment-id="${CSS.escape(made.comment.id)}"]`);
+    let row = find();
+    const index = pageIndex(feed, today);
+    if (!row && list && index >= 0) {
+      list.scrollToIndex(index);
+      for (let i = 0; i < 30 && !row; i++) {
+        await nextFrames(1);
+        row = find();
+      }
+    }
+    // The box shrinks back as the comment lands: measure once that has happened.
+    await nextFrames(2);
+    find()?.scrollIntoView({ block: 'nearest' });
+  }
+
+  $effect(() => {
+    const taskId = editing.commented;
+    if (taskId === null) return;
+    editing.commented = null;
+    untrack(() => void revealComment(taskId));
+  });
+
   function focusComposerSoon() {
     if (!viewport.isPhone) void tick().then(() => nav.focusComposer?.());
   }
@@ -680,6 +728,11 @@
       class="pointer-events-none invisible absolute h-[calc(var(--feed-fade)+var(--pad))] w-0"
       bind:clientHeight={feedEnd}
     ></div>
+    {#if notice}
+      <div class="absolute inset-x-0 top-0 z-10 page-column px-(--pad) pt-2">
+        <ErrorBanner message={notice} error={comments.error} onretry={() => comments.refetch()} />
+      </div>
+    {/if}
     <div class="h-full" inert={search.active} bind:this={feedBox}>
     {#if pages.isPending}
       <div class="page-column flex flex-col gap-3 px-(--pad) py-4">
@@ -728,7 +781,12 @@
           {#if item.kind === 'month'}
             <GroupLabel>{item.label}</GroupLabel>
           {:else}
-            <PageSection page={item.page} {today} {timeFormat} summary={prefs.pageSummary} />
+            <PageSection
+              page={item.page}
+              comments={item.comments}
+              {today}
+              {timeFormat}
+              summary={prefs.pageSummary} />
           {/if}
         {/snippet}
       </VirtualList>

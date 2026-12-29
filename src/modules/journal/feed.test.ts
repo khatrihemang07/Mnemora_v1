@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { Page } from '../../lib/ipc/bindings';
+import type { CommentWithFiles, Entry, Page } from '../../lib/ipc/bindings';
 import { dayHeading } from '../../lib/time/day-heading';
 import { localDateString } from './dates';
 import {
   buildFeed,
   calendarStart,
+  commentRange,
+  dayRows,
   type FeedItem,
+  newestCommentOf,
   openIndex,
   pageAt,
   pageIndex,
@@ -206,5 +209,136 @@ describe('past midnight', () => {
     expect(dayHeading('2026-10-21', before).badge).toBe('Today');
     expect(dayHeading('2026-10-21', after).badge).toBe('Yesterday');
     expect(upcomingCount(loaded, after)).toBe(0);
+  });
+});
+
+/** A Task's Comment written at local `day` `hh:mm` (the device's zone, as the screens read it). */
+const commentAt = (
+  id: string,
+  day: string,
+  hh: number,
+  mm: number,
+  body = id,
+): CommentWithFiles => {
+  const [y, m, d] = day.split('-').map(Number) as [number, number, number];
+  return {
+    comment: {
+      id,
+      task_id: `task-${id}`,
+      body,
+      edited: false,
+      created_at: new Date(y, m - 1, d, hh, mm).getTime(),
+      updated_at: new Date(y, m - 1, d, hh, mm).getTime(),
+    },
+    task_title: `Task ${id}`,
+    attachments: [],
+  };
+};
+const pageOf = (items: FeedItem[], date: string) => {
+  const item = items.find((i) => i.kind === 'page' && i.page.date === date);
+  return item?.kind === 'page' ? item : undefined;
+};
+
+describe('buildFeed with task comments', () => {
+  it('puts a comment on the Page of the day it was written', () => {
+    const items = buildFeed([page('2026-10-19')], '2026-10-20', true, [
+      commentAt('a', '2026-10-19', 9, 0),
+    ]);
+    expect(pageOf(items, '2026-10-19')?.comments.map((c) => c.comment.id)).toEqual(['a']);
+    expect(pageOf(items, '2026-10-20')?.comments).toEqual([]);
+  });
+  it('gives a day that only has comments a Page, in the feed order', () => {
+    const items = buildFeed([page('2026-10-19')], '2026-10-20', true, [
+      commentAt('lonely', '2026-10-15', 12, 0),
+    ]);
+    expect(kinds(items)).toEqual(['2026-10-15', '2026-10-19', '2026-10-20']);
+    const lonely = pageOf(items, '2026-10-15');
+    expect(lonely?.page.entry_count).toBe(0);
+    expect(lonely?.comments.map((c) => c.comment.id)).toEqual(['lonely']);
+  });
+  it('shows a comment-only Today even when no Journal line is written', () => {
+    const items = buildFeed([], '2026-10-20', true, [commentAt('t', '2026-10-20', 8, 0)]);
+    expect(kinds(items)).toEqual(['2026-10-20']);
+    expect(pageOf(items, '2026-10-20')?.comments).toHaveLength(1);
+  });
+  it('leaves a comment out of a window that has not reached its day', () => {
+    const items = buildFeed([page('2025-03-02')], '2026-10-20', false, [
+      commentAt('later', '2026-10-20', 8, 0),
+    ]);
+    expect(kinds(items)).toEqual(['2025-03-02']);
+  });
+});
+
+describe('dayRows', () => {
+  const entry = (id: string, written_at: number): Entry => ({
+    id,
+    page_date: '2026-10-19',
+    body: id,
+    written_at,
+    written_offset_min: 0,
+    written_tz: 'UTC',
+    edited_at: null,
+    word_count: 1,
+    created_at: written_at,
+    updated_at: written_at,
+  });
+  it('orders Journal lines and comments by the time each was written', () => {
+    const day: Page = {
+      date: '2026-10-19',
+      entry_count: 2,
+      word_count: 2,
+      entries: [
+        entry('morning', new Date(2026, 9, 19, 8, 0).getTime()),
+        entry('evening', new Date(2026, 9, 19, 20, 0).getTime()),
+      ],
+    };
+    const rows = dayRows(day, [
+      commentAt('noon', '2026-10-19', 12, 0),
+      commentAt('late', '2026-10-19', 23, 0),
+    ]);
+    expect(rows.map((r) => (r.kind === 'entry' ? r.entry.id : r.comment.comment.id))).toEqual([
+      'morning',
+      'noon',
+      'evening',
+      'late',
+    ]);
+  });
+});
+
+describe('commentRange', () => {
+  it('runs from the oldest loaded Page to Today, or from the start when the end is reached', () => {
+    const loaded = [page('2026-10-19'), page('2026-10-10')];
+    expect(commentRange(loaded, '2026-10-20', true, false)).toEqual({
+      first: '2026-10-10',
+      last: '2026-10-20',
+    });
+    expect(commentRange(loaded, '2026-10-20', true, true).first).toBe('0001-01-01');
+  });
+  it('stops at the newest loaded Page while the window has not reached Today', () => {
+    expect(commentRange([page('2025-03-02')], '2026-10-20', false, false)).toEqual({
+      first: '2025-03-02',
+      last: '2025-03-02',
+    });
+  });
+  it('starts from Today on an empty window', () => {
+    expect(commentRange([], '2026-10-20', true, false)).toEqual({
+      first: '2026-10-20',
+      last: '2026-10-20',
+    });
+  });
+});
+
+describe('newestCommentOf', () => {
+  const on = (id: string, taskId: string, at: number) =>
+    ({
+      comment: { id, task_id: taskId, created_at: at },
+      task_title: '',
+      attachments: [],
+    }) as unknown as Parameters<typeof newestCommentOf>[0][number];
+
+  it("finds the Task's latest comment, the one just posted", () => {
+    const list = [on('a', 't1', 1), on('c', 't2', 9), on('b', 't1', 5)];
+    expect(newestCommentOf(list, 't1')?.comment.id).toBe('b');
+    expect(newestCommentOf(list, 'none')).toBeNull();
   });
 });

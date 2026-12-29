@@ -9,6 +9,7 @@ import { markdown } from '@codemirror/lang-markdown';
 import { syntaxTree } from '@codemirror/language';
 import {
   Annotation,
+  Compartment,
   EditorSelection,
   EditorState,
   type Extension,
@@ -28,9 +29,10 @@ import { htmlToMarkdown, isRichHtml } from './paste-html';
 import { caretMargins, type EdgeCover } from './scroll-margins';
 import { type EditorCommand, isPlainPasteShortcut, resolveEditorShortcut } from './shortcuts';
 import {
-  applySlash,
   canOpenSlash,
   filterSlash,
+  pickSlash,
+  type SlashAction,
   type SlashItem,
   type SlashValues,
   slashQuery,
@@ -69,6 +71,8 @@ export interface EditorOptions {
   onfocuschange: (focused: boolean) => void;
   onslash: (state: SlashState | null) => void;
   slashValues: () => SlashValues;
+  /** Menu items the host adds to the slash menu (read per use, so they follow the host's state). */
+  slashActions: () => readonly SlashAction[];
   /** ⌘/Ctrl-click on a link. */
   onopenlink: (href: string) => void;
   /** Chrome over the scroller's edges; read at scroll time. Present: the caret keeps about three lines of room. */
@@ -90,6 +94,10 @@ export interface EditorController {
   pickSlash: (id: string) => void;
   /** Turns spellcheck on or off in the open editor. */
   setSpellcheck: (on: boolean) => void;
+  /** The box's name and hint follow what it is for (a Journal line or a comment). */
+  setLabels: (label: string, placeholder: string) => void;
+  /** Takes no typing while on; focus, the caret and the keyboard stay. */
+  setReadOnly: (on: boolean) => void;
   /** Tells assistive tech which menu option is active (null when the menu is closed). */
   setPopup: (listId: string, optionId: string | null) => void;
   destroy: () => void;
@@ -141,9 +149,12 @@ export function createEditor(opts: EditorOptions): EditorController {
 
   // ---- slash menu ----
 
+  /** The menu's items for the typed text: the built-in ones and the host's actions. */
+  const slashItems = (query: string) => filterSlash(query, opts.slashActions());
+
   function emitSlash(view: EditorView) {
     if (!slash) return opts.onslash(null);
-    const items = filterSlash(slash.query);
+    const items = slashItems(slash.query);
     const caret = view.state.selection.main.head;
     const at = view.coordsAtPos(caret);
     if (items.length === 0 || !at) {
@@ -166,11 +177,13 @@ export function createEditor(opts: EditorOptions): EditorController {
   function chooseSlash(view: EditorView, item: SlashItem | undefined) {
     if (!slash || !item) return;
     const caret = view.state.selection.main.head;
-    const edit = applySlash(doc(view), slash.pos, caret, item, opts.slashValues());
+    const picked = pickSlash(doc(view), slash.pos, caret, item, opts.slashValues());
     slash = null;
     opts.onslash(null);
-    apply(view, edit, 'input.slash');
+    apply(view, picked.edit, 'input.slash');
     view.focus();
+    // A host action runs after the "/…" is gone and focus is back in the editor.
+    picked.run?.();
   }
 
   /** Opens, follows or closes the menu after the document or selection changed. */
@@ -203,7 +216,7 @@ export function createEditor(opts: EditorOptions): EditorController {
   function enterKey(v: EditorView, shift: boolean): boolean {
     const action = enterAction(shift, slash !== null, opts.enterFinishes());
     if (action === 'pick') {
-      if (slash) chooseSlash(v, filterSlash(slash.query)[slash.index]);
+      if (slash) chooseSlash(v, slashItems(slash.query)[slash.index]);
     } else if (action === 'finish') {
       opts.onfinish();
     } else {
@@ -238,7 +251,7 @@ export function createEditor(opts: EditorOptions): EditorController {
       key: 'ArrowDown',
       run: (v) => {
         if (!slash) return false;
-        slash.index = (slash.index + 1) % Math.max(1, filterSlash(slash.query).length);
+        slash.index = (slash.index + 1) % Math.max(1, slashItems(slash.query).length);
         emitSlash(v);
         return true;
       },
@@ -247,7 +260,7 @@ export function createEditor(opts: EditorOptions): EditorController {
       key: 'ArrowUp',
       run: (v) => {
         if (!slash) return false;
-        const n = Math.max(1, filterSlash(slash.query).length);
+        const n = Math.max(1, slashItems(slash.query).length);
         slash.index = (slash.index - 1 + n) % n;
         emitSlash(v);
         return true;
@@ -265,7 +278,7 @@ export function createEditor(opts: EditorOptions): EditorController {
       key: 'Tab',
       run: (v) => {
         if (slash) {
-          chooseSlash(v, filterSlash(slash.query)[slash.index]);
+          chooseSlash(v, slashItems(slash.query)[slash.index]);
           return true;
         }
         const { from, to } = v.state.selection.main;
@@ -375,6 +388,21 @@ export function createEditor(opts: EditorOptions): EditorController {
     return true;
   });
 
+  const named = new Compartment();
+  const locked = new Compartment();
+  let spellcheck = opts.spellcheck;
+  const labelled = (label: string, hint: string): Extension => [
+    EditorView.contentAttributes.of(contentAttrs({ label, spellcheck, bare: opts.bare })),
+    placeholder(hint),
+  ];
+
+  // The read-only flag alone stops typing, not this editor's own keys (Return, the pairs, the
+  // formatting shortcuts), so their edits are refused too. The host's own text still lands.
+  const noEdits: Extension = [
+    EditorState.readOnly.of(true),
+    EditorState.transactionFilter.of((tr) => (tr.docChanged && !tr.annotation(external) ? [] : tr)),
+  ];
+
   const extensions: Extension[] = [
     history(),
     markdown({ extensions: markdownExtensions, addKeymap: false, completeHTMLTags: false }),
@@ -388,8 +416,8 @@ export function createEditor(opts: EditorOptions): EditorController {
           ),
         ]
       : []),
-    EditorView.contentAttributes.of(contentAttrs(opts)),
-    placeholder(opts.placeholder),
+    named.of(labelled(opts.label, opts.placeholder)),
+    locked.of([]),
     editorTheme,
     Prec.highest(keys),
     keymap.of([...historyKeymap, ...standardKeymap]),
@@ -444,7 +472,13 @@ export function createEditor(opts: EditorOptions): EditorController {
       view.focus();
       return run(view, command, true);
     },
-    setSpellcheck: (on) => view.contentDOM.setAttribute('spellcheck', String(on)),
+    setSpellcheck: (on) => {
+      spellcheck = on;
+      view.contentDOM.setAttribute('spellcheck', String(on));
+    },
+    setLabels: (label, hint) =>
+      view.dispatch({ effects: named.reconfigure(labelled(label, hint)) }),
+    setReadOnly: (on) => view.dispatch({ effects: locked.reconfigure(on ? noEdits : []) }),
     setPopup(listId, optionId) {
       const el = view.contentDOM;
       if (optionId === null) {
@@ -458,7 +492,7 @@ export function createEditor(opts: EditorOptions): EditorController {
     pickSlash: (id) =>
       chooseSlash(
         view,
-        filterSlash(slash?.query ?? '').find((i) => i.id === id),
+        slashItems(slash?.query ?? '').find((i) => i.id === id),
       ),
     destroy: () => view.destroy(),
   };
