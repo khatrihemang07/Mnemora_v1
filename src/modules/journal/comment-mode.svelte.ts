@@ -28,8 +28,10 @@ export class CommentMode {
 
   readonly #contribution: () => JournalCommentsContribution | null;
   readonly #drafts: CommentDrafts;
-  /** A post is in flight: a second Enter or tick waits for it instead of posting the same text again. */
-  #sending = false;
+  /** A post is in flight: the box takes no typing and no second post until it ends. */
+  sending = $state(false);
+  /** The kept draft is the comment in this box (written or brought back here), so it may change it. */
+  #shown = false;
 
   /** `contribution` is Todo's while Todo is on, null while it is off. */
   constructor(contribution: () => JournalCommentsContribution | null, drafts: CommentDrafts) {
@@ -58,8 +60,7 @@ export class CommentMode {
     this.target = task;
     this.orphan = null;
     this.error = null;
-    // Blank text keeps nothing new, and leaves a kept comment that is not back in the box alone.
-    if (text.trim() !== '') this.#keep(text);
+    this.#keep(text);
   }
 
   /** Every change of the text: the draft follows it, and blank text keeps nothing. */
@@ -69,14 +70,13 @@ export class CommentMode {
 
   /** Back to Journal lines. The caller turns the text into one. */
   cancel(): void {
-    this.target = null;
-    this.orphan = null;
-    this.error = null;
-    this.#drafts.keep(null);
+    if (this.#shown) this.#drafts.keep(null);
+    this.park();
   }
 
   /** Todo went off: the comment waits in its draft and the box shows Journal lines again. */
   park(): void {
+    this.#shown = false;
     this.target = null;
     this.orphan = null;
     this.error = null;
@@ -84,10 +84,10 @@ export class CommentMode {
 
   /**
    * Brings a kept comment back: its text (the box shows it) and its Task, or the wait for a pick if
-   * the Task was deleted. Null when there is nothing to bring back, Todo is off, or the Task could
-   * not be read yet (the draft stays).
+   * the Task was deleted. Null when there is nothing to bring back, Todo is off, the Task could not
+   * be read yet, or the box is no longer `empty` once it has been (the draft stays).
    */
-  async restore(): Promise<string | null> {
+  async restore(empty: () => boolean = () => true): Promise<string | null> {
     const contribution = this.#contribution();
     const draft = this.#drafts.read();
     if (!contribution || !draft) return null;
@@ -97,7 +97,9 @@ export class CommentMode {
     } catch {
       return null;
     }
+    if (this.commenting || !empty()) return null;
     const found = restoreOf(draft, standing);
+    this.#shown = true;
     this.target = found.target;
     this.orphan = found.orphan;
     this.error = null;
@@ -105,19 +107,22 @@ export class CommentMode {
   }
 
   /** Posts the comment to the picked Task; true when it was posted and the box is back to Journal lines. */
-  async send(text: string, files: StagedFile[]): Promise<boolean> {
+  async send(text: string, files: StagedFile[] | (() => Promise<StagedFile[]>)): Promise<boolean> {
     const task = this.target;
     const contribution = this.#contribution();
-    if (!task || !contribution || this.#sending || !canSend(text, files.length > 0)) return false;
+    if (!task || !contribution || this.sending) return false;
     this.error = null;
-    this.#sending = true;
+    this.sending = true;
     let reason: string | null;
     try {
-      reason = await contribution.post(task.id, text.trim(), files);
+      // Files still being read join the comment, so they are asked for once the box is locked.
+      const ready = typeof files === 'function' ? await files() : files;
+      if (!canSend(text, ready.length > 0)) return false;
+      reason = await contribution.post(task.id, text.trim(), ready);
     } catch (e) {
       reason = e instanceof Error ? e.message : "Couldn't add the comment";
     } finally {
-      this.#sending = false;
+      this.sending = false;
     }
     if (reason !== null) {
       this.error = reason;
@@ -128,7 +133,14 @@ export class CommentMode {
   }
 
   #keep(text: string): void {
-    this.#drafts.keep(draftOf(text, this.target ?? this.#orphanRef()));
+    const draft = draftOf(text, this.target ?? this.#orphanRef());
+    if (!this.#shown) {
+      // Nothing written here yet: a kept comment this box never showed is left as it is.
+      if (draft === null) return;
+      this.#drafts.setAside();
+      this.#shown = true;
+    }
+    this.#drafts.keep(draft);
   }
 
   #orphanRef(): CommentTarget | null {
@@ -140,17 +152,25 @@ export class CommentMode {
 export class CommentLeaveQuestion {
   open = $state(false);
   #resolve: ((answer: CommentLeaveAnswer) => void) | undefined;
+  #asked: Promise<CommentLeaveAnswer> | null = null;
 
+  /** `onkeep` follows "Keep editing" (the host gives the writing box the focus back). */
+  constructor(private readonly onkeep?: () => void) {}
+
+  /** Asking while the question is up joins it: one answer settles every asker. */
   ask(): Promise<CommentLeaveAnswer> {
     this.open = true;
-    return new Promise((resolve) => {
+    this.#asked ??= new Promise((resolve) => {
       this.#resolve = resolve;
     });
+    return this.#asked;
   }
 
   answer(a: CommentLeaveAnswer): void {
     this.open = false;
     this.#resolve?.(a);
     this.#resolve = undefined;
+    this.#asked = null;
+    if (a === 'keep') this.onkeep?.();
   }
 }

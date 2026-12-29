@@ -9,6 +9,7 @@ import { markdown } from '@codemirror/lang-markdown';
 import { syntaxTree } from '@codemirror/language';
 import {
   Annotation,
+  Compartment,
   EditorSelection,
   EditorState,
   type Extension,
@@ -93,6 +94,10 @@ export interface EditorController {
   pickSlash: (id: string) => void;
   /** Turns spellcheck on or off in the open editor. */
   setSpellcheck: (on: boolean) => void;
+  /** The box's name and hint follow what it is for (a Journal line or a comment). */
+  setLabels: (label: string, placeholder: string) => void;
+  /** Takes no typing while on; focus, the caret and the keyboard stay. */
+  setReadOnly: (on: boolean) => void;
   /** Tells assistive tech which menu option is active (null when the menu is closed). */
   setPopup: (listId: string, optionId: string | null) => void;
   destroy: () => void;
@@ -383,6 +388,21 @@ export function createEditor(opts: EditorOptions): EditorController {
     return true;
   });
 
+  const named = new Compartment();
+  const locked = new Compartment();
+  let spellcheck = opts.spellcheck;
+  const labelled = (label: string, hint: string): Extension => [
+    EditorView.contentAttributes.of(contentAttrs({ label, spellcheck, bare: opts.bare })),
+    placeholder(hint),
+  ];
+
+  // The read-only flag alone stops typing, not this editor's own keys (Return, the pairs, the
+  // formatting shortcuts), so their edits are refused too. The host's own text still lands.
+  const noEdits: Extension = [
+    EditorState.readOnly.of(true),
+    EditorState.transactionFilter.of((tr) => (tr.docChanged && !tr.annotation(external) ? [] : tr)),
+  ];
+
   const extensions: Extension[] = [
     history(),
     markdown({ extensions: markdownExtensions, addKeymap: false, completeHTMLTags: false }),
@@ -396,8 +416,8 @@ export function createEditor(opts: EditorOptions): EditorController {
           ),
         ]
       : []),
-    EditorView.contentAttributes.of(contentAttrs(opts)),
-    placeholder(opts.placeholder),
+    named.of(labelled(opts.label, opts.placeholder)),
+    locked.of([]),
     editorTheme,
     Prec.highest(keys),
     keymap.of([...historyKeymap, ...standardKeymap]),
@@ -452,7 +472,13 @@ export function createEditor(opts: EditorOptions): EditorController {
       view.focus();
       return run(view, command, true);
     },
-    setSpellcheck: (on) => view.contentDOM.setAttribute('spellcheck', String(on)),
+    setSpellcheck: (on) => {
+      spellcheck = on;
+      view.contentDOM.setAttribute('spellcheck', String(on));
+    },
+    setLabels: (label, hint) =>
+      view.dispatch({ effects: named.reconfigure(labelled(label, hint)) }),
+    setReadOnly: (on) => view.dispatch({ effects: locked.reconfigure(on ? noEdits : []) }),
     setPopup(listId, optionId) {
       const el = view.contentDOM;
       if (optionId === null) {

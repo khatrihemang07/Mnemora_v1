@@ -42,7 +42,7 @@
   import { dayHue } from '../../lib/time/day-heading';
   import type { SlashAction, SlashValues } from '../../lib/ui/markdown/slash';
   import { Composer } from './composer';
-  import { type CommentTarget, blurFinishes, exitFinishes } from './comment-mode';
+  import { type CommentTarget, blurFinishes, clearBoxFiles, exitFinishes } from './comment-mode';
   import type { CommentMode } from './comment-mode.svelte';
   import { chipLabel, localDateString } from './dates';
   import { entryRemoval } from './entry-removal';
@@ -128,6 +128,8 @@
   const pageDate = $derived(date ?? today);
   /** The box is writing a task comment: Enter posts it, and nothing saves it as a Journal line. */
   const inComment = $derived(commenting?.commenting ?? false);
+  /** A comment is being posted: the box takes no typing and no change of aim until it ends. */
+  const posting = $derived(commenting?.sending ?? false);
   /** The "/" menu's "Comment on a task", offered only while Todo is on (the host gives `commenting`). */
   const commentSlash = $derived<SlashAction[]>(
     commenting
@@ -272,15 +274,14 @@
       return false;
     }
     const task = c.target;
-    // Files still importing join the comment: wait for them before posting.
-    await pending.settled();
-    const ok = await c.send(text, pending.ready);
+    const ok = await c.send(text, async () => {
+      // Files still importing join the comment.
+      await pending.settled();
+      return pending.ready;
+    });
     if (ok) {
       text = '';
-      pending.clear();
-      // Set now, not on the next effect run: the sheet may close at once, and a stale file list would
-      // save these files as a Journal line when the composer finishes.
-      composer.files = pending.ready;
+      clearBoxFiles(pending, composer);
       if (refocus && !viewport.isPhone) editor?.focus();
       oncommented?.(task);
     }
@@ -292,11 +293,23 @@
     if (commenting) pickerOpen = true;
   }
 
+  /**
+   * Brings a kept comment back into the box, only while it is still empty. An Entry the composer
+   * still holds with its text erased goes first, so the next line is a new one.
+   */
+  export async function restoreComment() {
+    const kept = await commenting?.restore(() => !text.trim() && !pending.hasFiles);
+    if (kept === null || kept === undefined) return;
+    text = kept;
+    await composer.release();
+    composer.files = pending.ready;
+  }
+
   /** Drops what the comment held (the question's Discard): nothing is posted or kept. */
   export function discardComment(): void {
     commenting?.cancel();
     text = '';
-    pending.clear();
+    clearBoxFiles(pending, composer);
   }
 
   /**
@@ -397,12 +410,12 @@
   {onkeydowncapture}
 >
   <PendingFiles {pending} />
-  <div class="flex items-end gap-2">
   {#if commenting && inComment}
-    <div class="flex min-w-0 max-w-[62%] items-center gap-1 self-start rounded-md border border-accent bg-surface py-1 pr-1 pl-2 text-sm">
+    <div class="flex min-w-0 max-w-full items-center gap-1 self-start rounded-md border border-accent bg-surface py-1 pr-1 pl-2 text-sm">
       <button
         type="button"
         class="flex min-w-0 items-start gap-1.5 text-left"
+        disabled={posting}
         aria-label={commenting.target
           ? `Commenting on ${commenting.target.title}. Choose another task`
           : 'Pick a task for this comment'}
@@ -410,7 +423,7 @@
         onclick={() => (pickerOpen = true)}
       >
         <SquareCheckBig class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-        <span class="min-w-0 break-words">
+        <span class="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">
           {commenting.target ? commenting.target.title : 'Pick a task for this comment'}
         </span>
       </button>
@@ -420,11 +433,14 @@
         size="xs"
         variant="quiet"
         tooltipSide="top"
+        disabled={posting}
         onpointerdown={(e) => e.preventDefault()}
         onclick={cancelComment}
       />
     </div>
-  {:else}
+  {/if}
+  <div class="flex items-end gap-2">
+  {#if !inComment}
   <Chip
     bind:ref={dateChip}
     icon={CalendarDays}
@@ -460,6 +476,7 @@
     }}
     label={inComment ? 'Write a comment' : 'Write a Journal Entry'}
     placeholder={inComment ? 'Write a comment…' : 'Write…'}
+    readonly={posting}
     {spellcheck}
     {slashValues}
     slashActions={commentSlash}
@@ -481,6 +498,7 @@
   <IconButton
     icon={Check}
     label={inComment ? 'Post comment' : 'Finish Entry'}
+    disabled={posting}
     shortcut="↵"
     tooltipSide="top"
     onpointerdown={(e) => e.preventDefault()}

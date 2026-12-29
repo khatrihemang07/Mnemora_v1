@@ -99,9 +99,11 @@
   side="top"
   align="start"
   bare
+  capHeight
   restoreFocus={() => onclosed?.()}
 >
-  <div class="flex w-[min(24rem,88vw)] flex-col gap-2 p-2">
+  <!-- Capped to the room above the box (a phone's keyboard takes most of it): the list scrolls, the field stays. -->
+  <div class="flex min-h-0 w-[min(24rem,88vw)] flex-col gap-2 p-2">
     <Input
       bind:ref={field}
       bind:value={query}
@@ -119,7 +121,7 @@
     {:else if status === 'empty'}
       <p class="px-1 py-2 text-sm text-muted">No open tasks.</p>
     {:else}
-      <ul role="listbox" aria-label="Open tasks" class="flex max-h-[40vh] flex-col overflow-y-auto">
+      <ul role="listbox" aria-label="Open tasks" class="flex max-h-[40vh] min-h-0 flex-col overflow-y-auto">
         {#each rows as row, i (row.id)}
           <li role="presentation">
             <button

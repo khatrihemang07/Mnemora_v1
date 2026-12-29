@@ -21,6 +21,7 @@
   import { type ActiveEditor, journalLeaveGuard, useEditing } from './editing.svelte';
   import { useFocus } from './focus.svelte';
   import { useNav } from './navigation.svelte';
+  import { newEntry } from './new-entry.svelte';
   import { invalidateJournal } from './queries';
 
   let { class: cls = '' }: { class?: string } = $props();
@@ -32,7 +33,8 @@
   /** Todo's comments are offered only while Todo is on: the shell gives its contribution then. */
   const todoOn = $derived(source?.comments != null);
   const commentMode = new CommentMode(() => source?.comments ?? null, commentDrafts(draftStorage));
-  const commentQuestion = new CommentLeaveQuestion();
+  // "Keep editing" goes back to writing, once the dialog has handed the focus back.
+  const commentQuestion = new CommentLeaveQuestion(() => setTimeout(() => composer?.focus()));
   let text = $state('');
   let error = $state<unknown>(null);
   let focused = $state(false);
@@ -83,21 +85,21 @@
   }
 
   // Todo off: a comment waits in its draft and the box shows Journal lines again. Todo on (or at
-  // start): a kept comment comes back into a box that holds no text; if text was typed first it waits.
+  // start): a kept comment comes back into a box that holds nothing; if text was typed first it stays
+  // a Journal line and the comment waits until the box is empty again. While the New entry sheet is
+  // open (a phone keeps this box mounted beside the page it opens over) the comment is the sheet's:
+  // this box lets it go and reads what is kept again afterwards, so it never shows a posted one.
   $effect(() => {
-    if (!todoOn) {
+    if (!todoOn || newEntry.open) {
       if (commentMode.commenting) {
         commentMode.park();
         text = '';
       }
       return;
     }
-    if (commentMode.commenting || text.trim() || restoring) return;
+    if (commentMode.commenting || text.trim() || attached || restoring || !composer) return;
     restoring = true;
-    void commentMode.restore().then((kept) => {
-      restoring = false;
-      if (kept !== null && !text.trim()) text = kept;
-    });
+    void composer.restoreComment().finally(() => (restoring = false));
   });
 
   // On a phone, Back finishes what you are writing instead of leaving the Journal. A comment is
@@ -153,6 +155,7 @@
           editing.active = ed;
         } else if (editing.active === ed) editing.active = null;
       }}
+      oncommented={(task) => (editing.commented = task.id)}
       onfinished={async (id, date) => {
         if (id) {
           editing.arrivedDate = date;

@@ -6,6 +6,7 @@ import {
   COMMENT_DRAFT_KEY,
   type CommentDraft,
   type CommentLeaveAnswer,
+  clearBoxFiles,
   commentAddedMessage,
   commentDrafts,
   dismissPlan,
@@ -18,6 +19,7 @@ import {
   runDismiss,
 } from './comment-mode';
 import { CommentLeaveQuestion, CommentMode } from './comment-mode.svelte';
+import { Composer } from './composer';
 
 const task = { id: 't1', title: 'Water the plants' };
 const file = { name: 'photo.jpg' } as StagedFile;
@@ -460,5 +462,116 @@ describe('mayCloseSheet', () => {
     expect(await mayCloseSheet(null, 'hi', false, none.effects)).toBe(true);
     expect(await mayCloseSheet(task, '  ', false, none.effects)).toBe(true);
     expect(none.calls).toEqual([]);
+  });
+});
+
+describe('the leave question', () => {
+  it('asked twice, one answer settles both: the first is never stranded', async () => {
+    const question = new CommentLeaveQuestion();
+    const first = question.ask();
+    const second = question.ask();
+    question.answer('discard');
+    expect(await Promise.all([first, second])).toEqual(['discard', 'discard']);
+    const next = question.ask();
+    question.answer('post');
+    expect(await next).toBe('post');
+  });
+
+  it('tells its host about "Keep editing", and only that, so focus can go back to the box', async () => {
+    let kept = 0;
+    const question = new CommentLeaveQuestion(() => kept++);
+    for (const answer of ['post', 'discard', 'keep'] as const) {
+      const asked = question.ask();
+      question.answer(answer);
+      await asked;
+    }
+    expect(kept).toBe(1);
+  });
+});
+
+describe('a kept comment comes back only into an empty box', () => {
+  const kept = { text: 'kept last time', task };
+  function started() {
+    const s = setup();
+    s.store.setItem(COMMENT_DRAFT_KEY, JSON.stringify(kept));
+    return s;
+  }
+
+  it('text typed while it is being read stays a Journal line, and the comment stays kept', async () => {
+    const { mode, stored } = started();
+    let typed = '';
+    const restoring = mode.restore(() => typed === '');
+    typed = 'typed first';
+    mode.input(typed);
+    expect(await restoring).toBeNull();
+    expect(mode.commenting).toBe(false);
+    expect(stored()).toEqual(kept);
+    expect(await mode.restore(() => true)).toBe('kept last time');
+  });
+
+  it('a comment written for the typed text does not overwrite the one still waiting', async () => {
+    const { mode } = started();
+    const other = { id: 't2', title: 'Another' };
+    mode.pick(other, 'typed first');
+    expect(await mode.send('typed first', [])).toBe(true);
+    expect(await mode.restore()).toBe('kept last time');
+    expect(mode.target?.id).toBe(task.id);
+  });
+
+  it('cancelling a pick made with nothing typed keeps it too', async () => {
+    const { mode } = started();
+    mode.pick({ id: 't2', title: 'Another' }, '');
+    mode.cancel();
+    expect(await mode.restore()).toBe('kept last time');
+  });
+});
+
+describe('while a comment is being posted', () => {
+  it('says so from the wait for files until the post ends, and takes no second post', async () => {
+    const { mode, posted } = setup();
+    mode.pick(task, 'once');
+    let arrive: (files: StagedFile[]) => void = () => {};
+    const first = mode.send('once', () => new Promise<StagedFile[]>((r) => (arrive = r)));
+    expect(mode.sending).toBe(true);
+    expect(await mode.send('once', [])).toBe(false);
+    arrive([file]);
+    expect(await first).toBe(true);
+    expect(mode.sending).toBe(false);
+    expect(posted).toEqual([{ taskId: 't1', body: 'once', files: [file] }]);
+  });
+});
+
+describe('dropping the files of a comment', () => {
+  it('leaves none for the Journal line: finishing afterwards attaches nothing', async () => {
+    const attached: string[] = [];
+    const composer = new Composer({
+      create: async () => ({ id: 'e1' }),
+      update: async () => {},
+      move: async () => {},
+      discard: async () => {},
+      drop: async () => {},
+      attach: async () => {
+        attached.push('attach');
+        return { id: 'e1' };
+      },
+      setTimer: () => () => {},
+      newSessionId: () => 's',
+      onError: () => {},
+    });
+    let waiting = [file];
+    composer.files = waiting;
+    clearBoxFiles(
+      {
+        clear: () => {
+          waiting = [];
+        },
+        get ready() {
+          return waiting;
+        },
+      },
+      composer,
+    );
+    await composer.finish();
+    expect(attached).toEqual([]);
   });
 });

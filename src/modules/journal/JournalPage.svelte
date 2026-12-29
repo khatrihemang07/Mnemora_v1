@@ -71,6 +71,7 @@
     upcomingCount,
     upcomingIndex,
     withoutEntry,
+    newestCommentOf,
   } from './feed';
   import { commentsNotice } from './comments-notice';
   import { feedEntries } from './focus-nav';
@@ -506,6 +507,38 @@
     const id = editing.arrived;
     if (id === null) return;
     untrack(() => void revealArrived(id, editing.arrivedDate));
+  });
+
+  /**
+   * Shows the comment the composer just posted to `taskId`, as a finished line is shown: it is on
+   * Today, so a window on a far date goes there first.
+   */
+  async function revealComment(taskId: string) {
+    const { data } = await comments.refetch();
+    await settle();
+    const made = newestCommentOf(data ?? [], taskId);
+    if (!made) return;
+    if (pageIndex(feed, today) < 0) await scrollTo(today);
+    const find = () => document.querySelector(`[data-comment-id="${CSS.escape(made.comment.id)}"]`);
+    let row = find();
+    const index = pageIndex(feed, today);
+    if (!row && list && index >= 0) {
+      list.scrollToIndex(index);
+      for (let i = 0; i < 30 && !row; i++) {
+        await nextFrames(1);
+        row = find();
+      }
+    }
+    // The box shrinks back as the comment lands: measure once that has happened.
+    await nextFrames(2);
+    find()?.scrollIntoView({ block: 'nearest' });
+  }
+
+  $effect(() => {
+    const taskId = editing.commented;
+    if (taskId === null) return;
+    editing.commented = null;
+    untrack(() => void revealComment(taskId));
   });
 
   function focusComposerSoon() {

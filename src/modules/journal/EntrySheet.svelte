@@ -12,7 +12,7 @@
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import type { ModuleContext } from '../../lib/router';
   import { useJournalSource } from '../../lib/router/journal-source';
   import { draftStorage } from '../../lib/kept-drafts';
@@ -52,7 +52,17 @@
   /** Todo's comments are offered only while Todo is on: the shell gives its contribution then. */
   const todoOn = $derived(source?.comments != null);
   const commentMode = new CommentMode(() => source?.comments ?? null, commentDrafts(draftStorage));
-  const commentQuestion = new CommentLeaveQuestion();
+  // "Keep editing" goes back to writing, once the dialog has handed the focus back.
+  const commentQuestion = new CommentLeaveQuestion(() => setTimeout(() => composer?.focus()));
+  let sheet = $state<ReturnType<typeof Sheet> | null>(null);
+
+  /**
+   * Esc the editor has handled stops here, so the sheet's own Esc does not act on it too (it would
+   * close over an open "/" menu, or ask a second time). The editor's `onescape` closes the sheet.
+   */
+  function ownEscape(e: KeyboardEvent) {
+    if (e.key === 'Escape' && e.defaultPrevented) e.stopPropagation();
+  }
 
   let composer = $state<ReturnType<typeof EntryComposer> | null>(null);
   let text = $state('');
@@ -63,11 +73,12 @@
 
   // A comment kept from an earlier visit comes back into this box, as the Journal's box brings it back,
   // so picking a Task here never overwrites it with nothing.
-  onMount(() => {
-    if (!todoOn) return;
-    void commentMode.restore().then((kept) => {
-      if (kept !== null && !text.trim()) text = kept;
-    });
+  // Once, when the box is there (the sheet's content mounts after the sheet) and Todo is on.
+  let restored = false;
+  $effect(() => {
+    if (restored || !composer || !todoOn) return;
+    restored = true;
+    void untrack(() => composer?.restoreComment());
   });
 
   // Todo switched off while the box is aimed: the comment waits in its draft (as the Journal's box
@@ -137,6 +148,7 @@
 </script>
 
 <Sheet
+  bind:this={sheet}
   open
   centered
   title="New entry"
@@ -145,6 +157,8 @@
   onclose={() => void dismiss()}
   guardEscape={() => dateOpen}
 >
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div onkeydown={ownEscape}>
   <EntryComposer
     bind:this={composer}
     bind:text
@@ -158,10 +172,11 @@
     commenting={todoOn ? commentMode : null}
     autofocus
     refocus={false}
-    onescape={() => void dismiss()}
+    onescape={() => sheet?.close()}
     onfinished={finished}
     oncommented={(task) => void commented(task)}
   />
+  </div>
 </Sheet>
 
 <UnsavedDialog

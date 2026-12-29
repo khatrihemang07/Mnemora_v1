@@ -8,6 +8,7 @@ import {
   commentRange,
   dayRows,
   type FeedItem,
+  newestCommentOf,
   openIndex,
   pageAt,
   pageIndex,
@@ -324,5 +325,20 @@ describe('commentRange', () => {
       first: '2026-10-20',
       last: '2026-10-20',
     });
+  });
+});
+
+describe('newestCommentOf', () => {
+  const on = (id: string, taskId: string, at: number) =>
+    ({
+      comment: { id, task_id: taskId, created_at: at },
+      task_title: '',
+      attachments: [],
+    }) as unknown as Parameters<typeof newestCommentOf>[0][number];
+
+  it("finds the Task's latest comment, the one just posted", () => {
+    const list = [on('a', 't1', 1), on('c', 't2', 9), on('b', 't1', 5)];
+    expect(newestCommentOf(list, 't1')?.comment.id).toBe('b');
+    expect(newestCommentOf(list, 'none')).toBeNull();
   });
 });

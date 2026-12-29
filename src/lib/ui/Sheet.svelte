@@ -123,6 +123,9 @@
     }
   }
 
+  /** Closes by the same road as every other way out (`canClose` is asked), for a host's own key. */
+  export const close = () => void requestClose();
+
   closeOnBack(() => open, () => void requestClose());
 
   // The toast host moves out of a sheet's way while one is open on a phone.

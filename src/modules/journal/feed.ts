@@ -29,6 +29,21 @@ export function dayRows(page: Page, comments: CommentWithFiles[]): DayRow[] {
   return timed.sort((a, b) => a.at - b.at).map((t) => t.row);
 }
 
+/** A Task's latest comment among the loaded ones (the one just posted to it); null when none. */
+export function newestCommentOf(
+  comments: CommentWithFiles[],
+  taskId: string,
+): CommentWithFiles | null {
+  return comments.reduce<CommentWithFiles | null>(
+    (found, c) =>
+      c.comment.task_id === taskId &&
+      (found === null || c.comment.created_at >= found.comment.created_at)
+        ? c
+        : found,
+    null,
+  );
+}
+
 /** The day range the comments are loaded for: from the oldest loaded Page (the start when the end is reached) to Today or the newest Page. */
 export function commentRange(
   loaded: Page[],

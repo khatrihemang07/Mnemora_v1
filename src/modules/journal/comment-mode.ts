@@ -6,6 +6,8 @@ import type { CommentTaskStanding } from '../../lib/router';
 
 /** The draft's key: it holds the `.draft.` marker the kept-drafts file looks for. */
 export const COMMENT_DRAFT_KEY = 'journal.draft.comment';
+/** A kept comment the box has not shown, set aside while another one is written. */
+export const WAITING_DRAFT_KEY = 'journal.draft.comment-waiting';
 
 /** The Task a comment is aimed at. */
 export interface CommentTarget {
@@ -62,8 +64,9 @@ export const needsAsk = (target: CommentTarget | null, text: string, hasFiles: b
   target !== null && canSend(text, hasFiles);
 
 /**
- * The draft store over `storage` (the app's kept drafts in production). One comment at a time, so
- * one key; `keep(null)` removes it.
+ * The draft store over `storage` (the app's kept drafts in production). `keep` writes the box's
+ * comment (`keep(null)` removes it); `setAside` moves a kept one the box has not shown out of its
+ * way, and `read` brings that one back once there is no other.
  */
 export function commentDrafts(storage: DraftStorage) {
   const quietly = <T>(work: () => T): T | null => {
@@ -73,18 +76,50 @@ export function commentDrafts(storage: DraftStorage) {
       return null;
     }
   };
+  const get = (key: string) => quietly(() => storage.getItem(key));
   return {
+    setAside: (): void =>
+      void quietly(() => {
+        const kept = get(COMMENT_DRAFT_KEY);
+        if (kept === null || get(WAITING_DRAFT_KEY) !== null) return;
+        storage.setItem(WAITING_DRAFT_KEY, kept);
+        storage.removeItem(COMMENT_DRAFT_KEY);
+      }),
     keep: (draft: CommentDraft | null): void =>
       void quietly(() =>
         draft === null
           ? storage.removeItem(COMMENT_DRAFT_KEY)
           : storage.setItem(COMMENT_DRAFT_KEY, JSON.stringify(draft)),
       ),
-    read: (): CommentDraft | null => quietly(() => parseDraft(storage.getItem(COMMENT_DRAFT_KEY))),
+    read: (): CommentDraft | null => {
+      const kept = parseDraft(get(COMMENT_DRAFT_KEY));
+      if (kept) return kept;
+      const waiting = parseDraft(get(WAITING_DRAFT_KEY));
+      if (waiting) {
+        quietly(() => {
+          storage.setItem(COMMENT_DRAFT_KEY, JSON.stringify(waiting));
+          storage.removeItem(WAITING_DRAFT_KEY);
+        });
+      }
+      return waiting;
+    },
   };
 }
 
 export type CommentDrafts = ReturnType<typeof commentDrafts>;
+
+/**
+ * Empties the box's files after a comment is posted or discarded. The composer's list is cleared at
+ * once, not on the next effect run: the box may close straight away, and a stale list would save
+ * those files as a Journal line.
+ */
+export function clearBoxFiles<F>(
+  pending: { clear: () => void; readonly ready: F[] },
+  composer: { files: F[] },
+): void {
+  pending.clear();
+  composer.files = pending.ready;
+}
 
 /** How the writing box is left or put away: each one that would finish a Journal line. */
 export type BoxExit = 'blur' | 'escape' | 'back' | 'hidden' | 'closing' | 'leave';

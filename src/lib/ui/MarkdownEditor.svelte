@@ -30,6 +30,8 @@
     /** The accessible name. */
     label: string;
     placeholder?: string;
+    /** Takes no typing for now (focus stays). */
+    readonly?: boolean;
     spellcheck?: boolean;
     bare?: boolean;
     /** Checklist items are clickable square boxes instead of faded `- [ ]` text. */
@@ -63,6 +65,7 @@
     onfocuschange,
     label,
     placeholder = 'Write…',
+    readonly = false,
     spellcheck = true,
     bare = false,
     checklist = false,
@@ -176,6 +179,15 @@
       else host?.scrollIntoView({ block: 'nearest' });
     });
     return () => cancelAnimationFrame(frame);
+  });
+
+  // The name and hint can change under a mounted editor (the writing box's comment mode).
+  $effect(() => {
+    ctrl?.setLabels(label, placeholder);
+  });
+
+  $effect(() => {
+    ctrl?.setReadOnly(readonly);
   });
 
   // Spellcheck follows the Device setting while the editor is open.
