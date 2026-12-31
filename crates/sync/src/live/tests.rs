@@ -355,7 +355,8 @@ impl Device {
 }
 
 async fn until(what: &str, mut done: impl FnMut() -> bool) {
-    for _ in 0..300 {
+    // A minute: on a busy Mac a sound test takes several times its usual time.
+    for _ in 0..6000 {
         if done() {
             return;
         }

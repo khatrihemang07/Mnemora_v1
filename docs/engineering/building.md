@@ -17,21 +17,12 @@ The dev machine is an 8 GB M2, often shared by several sessions in several repos
 
 ## Figures
 
-This repo before this setup, on 31 Dec 2026, from an empty `target/` with 2 cargo jobs:
+Measured on 31 Dec 2026. Before: a new worktree without compiled code, 2 cargo jobs. Now: a new worktree with a one-line change in `crates/todo`.
 
-| Step | Time |
-|---|---|
-| `make test` (of which `cargo test` compiled for 154 s) | 416 s |
-| `make lint` | 91 s |
-| Mac app | 291 s |
-| Phone app | 297 s |
-
-The interface tests are short, so they were set as in Talaria (threads, 4 workers) and not tuned further.
-
-The gains below were measured in **Talaria, not in this repo**, on 30 and 31 Dec 2026.
-
-| Talaria | Before | After |
+| Step | Before | Now |
 |---|---|---|
-| First test compile in a new worktree | about 50 s | 13 s |
-| Rust tests | 162 s, one program after another | 47 s, six at a time |
-| Every check | 374 s, both suites side by side | 159 s, in turn |
+| Rust and interface tests | 416 s | 121 s, every check |
+| Lint | 91 s | in the line above |
+| Mac app | 291 s | 45 s |
+
+The libraries the tests lean on are optimised in the dev profile (`Cargo.toml`), SQLite above all: the slowest test program went from 155 s to 88 s. Two of its tests simulate three devices that sync, and take most of that.
