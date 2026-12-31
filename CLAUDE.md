@@ -25,7 +25,7 @@ All UI decisions and the Component inventory are in [docs/design/ui-system.md](d
 The dev machine is an 8 GB Mac with limited disk.
 
 - No language servers: no Serena tools, no rust-analyzer. Use Read, Grep, Edit and Bash.
-- Prefix every cargo command with `CARGO_BUILD_JOBS=2`, run one build at a time, and prefer `cargo check`.
+- Build and test only through `make` or `./scripts/with-env.sh cargo …`: heavy steps wait their turn across all sessions and repos. Prefer `cargo check`.
 - Never run `cargo tauri dev/build` or Android commands unless asked. At most one `pnpm dev`.
 - No browsers or emulators. Kill every process you start (`pgrep -fl vite`), and leave other projects' processes alone.
 - No dependency changes without a stated need; pin exact versions.
