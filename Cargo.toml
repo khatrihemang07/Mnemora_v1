@@ -3,7 +3,9 @@ resolver = "3"
 members = ["crates/core", "crates/attachments", "crates/journal", "crates/todo", "crates/sync", "crates/harness", "crates/providers", "crates/ai", "crates/next", "src-tauri"]
 
 [workspace.package]
-version = "0.2.42"
+# Never bumped: a new version here compiles every crate of ours again and leaves gigabytes behind.
+# The app's version is in src-tauri/tauri.conf.json and package.json.
+version = "0.0.0"
 edition = "2024"
 rust-version = "1.95"
 license = "UNLICENSED"

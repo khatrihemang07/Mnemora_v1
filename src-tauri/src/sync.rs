@@ -467,6 +467,7 @@ impl<R: Runtime> PairingHost for AppHost<R> {
         let group = mnemora_sync::group(&conn)?;
         Handshake::local(
             &conn,
+            crate::APP_VERSION,
             state.env,
             &state.device.device_id(),
             group,

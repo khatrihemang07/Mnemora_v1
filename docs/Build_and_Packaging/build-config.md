@@ -182,12 +182,13 @@ The Makefile shows two ways the `sandbox` feature is selected. `make android-san
 
 | Command | What it runs | Relevant manifest parts |
 |---|---|---|
+| `make verify` | the tests (by `scripts/run_rust_tests.py`) and lint of the rows below | both |
 | `make test` | `cargo test --workspace` | `[dev-dependencies]` (tauri `test`, providers `testing`, tempfile, tokio) |
 | `make bindings` | `cargo test -p mnemora-app regenerate_bindings -- --ignored` | the specta/tauri-specta dependencies |
 | `make lint` | `cargo clippy --workspace --all-targets -- -D warnings` | `[lints] workspace = true` |
 | `make android-test` | Gradle unit tests (not part of `make test`) | none in this manifest |
 
-Every cargo command is run with `CARGO_BUILD_JOBS=2`, set in the developer workflow, because the dev machine has 8 GB of RAM. The app crate itself adds no build-time switches for this.
+Through `scripts/with-env.sh`, heavy cargo commands run one at a time on the whole Mac with 8 jobs, and the rest with 2, because the dev machine has 8 GB of RAM. The app crate itself adds no build-time switches for this.
 
 ## Maintenance guidance
 

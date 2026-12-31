@@ -164,7 +164,14 @@ impl PairingHost for TestHost {
 
     fn handshake(&self) -> Result<Handshake, SyncError> {
         let conn = self.conn.lock().unwrap_or_else(PoisonError::into_inner);
-        Handshake::local(&conn, Environment::Production, &self.device, None, vec![])
+        Handshake::local(
+            &conn,
+            "1",
+            Environment::Production,
+            &self.device,
+            None,
+            vec![],
+        )
     }
 
     fn visible(&self) -> bool {

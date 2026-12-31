@@ -771,6 +771,15 @@ pub fn export_bindings(path: &std::path::Path) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+/// The app's version, which `build.rs` takes from `tauri.conf.json`. The crates' own stays at
+/// 0.0.0, so never read `CARGO_PKG_VERSION`.
+pub(crate) const APP_VERSION: &str = env!("MNEMORA_VERSION");
+
+// The build script's reading of the version, compiled here to be tested.
+#[cfg(test)]
+#[path = "../version.rs"]
+mod build_version;
+
 /// The owner-only folder for AI keys, under the config directory (ADR 0020).
 pub(crate) const AI_KEYS_DIR: &str = "ai-keys";
 
@@ -788,7 +797,7 @@ fn setup(app: &mut tauri::App, builder: &Builder<tauri::Wry>) -> Result<(), Box<
     let log = logging::init(&boot_paths.log_dir, "info")?;
     tracing::info!(
         env = ENVIRONMENT.as_str(),
-        version = env!("CARGO_PKG_VERSION"),
+        version = APP_VERSION,
         "starting"
     );
 

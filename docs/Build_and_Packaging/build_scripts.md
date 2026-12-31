@@ -13,7 +13,7 @@ Project-level build configuration (Cargo workspace, `package.json`, Makefile tar
 | `scripts/setup-android.sh` | One-time Android NDK and Rust target setup, env file | run once by hand |
 | `scripts/setup-signing.sh` | One-time creation of macOS and Android signing identities | run once by hand |
 | `scripts/signing-env.sh` | Prints `export` lines for signing secrets from Keychain | `eval "$(scripts/signing-env.sh mac\|android)"` |
-| `scripts/with-env.sh` | Runs a command with project env and kills its process tree on exit | wraps dev/build commands |
+| `scripts/with-env.sh` | Runs a command with project env, one heavy step at a time, and kills its process tree on exit | wraps dev/build commands |
 
 All six use `#!/usr/bin/env bash` and resolve the repository root relative to their own location, so they work from any working directory.
 
@@ -209,7 +209,7 @@ flowchart LR
 
 Runs any command passed as arguments, with project environment, and guarantees the descendant tree is killed on exit.
 
-1. `cd` to the repo root, export `CARGO_BUILD_JOBS=2` (keeps the 8 GB machine out of swap).
+1. `cd` to the repo root. A heavy command first waits its turn for the Mac-wide lock (`~/Library/Caches/heavy-step.lock`, first come, first served); `CARGO_BUILD_JOBS` is 8 under it and 2 otherwise, unless the caller set it.
 2. Source `.env.local` with `set -a` so its variables are exported.
 3. Start the command in the background with `<&0` so it keeps the terminal. Without this, async commands get `/dev/null`, which breaks interactive prompts such as Android device selection.
 4. `wait` for it and exit with its status.
@@ -221,7 +221,7 @@ sequenceDiagram
     participant W as with-env.sh
     participant P as command tree
     C->>W: with-env.sh <cmd>
-    W->>W: CARGO_BUILD_JOBS=2, source .env.local
+    W->>W: source .env.local, lock if heavy, set CARGO_BUILD_JOBS
     W->>P: start in background, stdin kept
     W->>W: wait
     alt command ends
@@ -244,6 +244,9 @@ The project rule that every process started must be killed (see the project `CLA
 | `make-icons.sh` | `cargo tauri icon`; SVG masters in `src-tauri/icons/source/`; Android project under `gen/android` | `make icons` |
 | `setup-android.sh` | Homebrew `sdkmanager`, OpenJDK 21, `rustup`, `lipo` | Manual; writes `.env.local` read by `with-env.sh` |
 | `setup-signing.sh` | `security`, `/usr/bin/openssl`, `keytool` (OpenJDK 21) | Manual; output consumed by `signing-env.sh` |
+| `verify.sh`, `run_rust_tests.py` | the Makefile targets, `with-env.sh` | `make verify` |
+| `keep-dates.sh` | `target/` copied by `.config/wt.toml` | a new worktree |
+| `trim.py` | `cargo metadata`, the heavy-step lock | `make trim` |
 | `signing-env.sh` | Keychain entries created by `setup-signing.sh` | Build commands via `eval` |
 | `with-env.sh` | `.env.local` | Makefile and npm dev/build targets |
 

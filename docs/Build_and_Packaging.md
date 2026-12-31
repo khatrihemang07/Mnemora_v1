@@ -57,6 +57,7 @@ Key points:
 flowchart LR
     subgraph Daily["Daily work"]
         dev["make dev / sandbox<br/>vite + dev menu"]
+        verify["make verify<br/>every check, in turn"]
         test["make test<br/>cargo test + vitest"]
         lint["make lint<br/>clippy -D warnings, fmt --check,<br/>check-colors, biome, svelte-check"]
         fmt["make fmt"]
@@ -77,7 +78,7 @@ flowchart LR
 
 ## Key design choices
 
-- **Resource limits.** The dev machine has 8 GB RAM. Builds use `CARGO_BUILD_JOBS=2`, `incremental = false`, and line-table debug info. Gradle runs without a daemon and with a 1536 MB heap. The Android NDK is pruned to arm64.
+- **Resource limits.** The dev machine has 8 GB RAM. Heavy steps wait for one Mac-wide lock and use 8 cargo jobs, everything else 2 ([building](engineering/building.md)). Builds use `incremental = false`, and line-table debug info. Gradle runs without a daemon and with a 1536 MB heap. The Android NDK is pruned to arm64.
 - **Sandbox is a separate build identity.** The `sandbox` Cargo feature and `MNEMORA_ANDROID_SANDBOX=1` give a separate data directory and app id, so Sandbox installs beside Production.
 - **Secrets stay in the Keychain.** Signing passwords are read from the macOS login Keychain at build time. Nothing secret is written to a tracked file.
 - **Generated icons.** Icons come from SVG masters through `make icons`, never by hand.
@@ -94,6 +95,5 @@ flowchart LR
 
 ## Known gaps
 
-- The Makefile header says every build uses `CARGO_BUILD_JOBS=2`, but the Makefile does not set it. `with-env.sh` is documented as the place that does.
 - The dev port (47821) is duplicated across `vite.config.ts`, `scripts/dev/config.mjs`, and `src-tauri/tauri.conf.json`. Nothing in the repo checks that the three values agree.
-- `make test` does not run lint, and `pnpm lint` covers only part of `make lint`.
+- `make test` does not run lint (`make verify` runs both), and `pnpm lint` covers only part of `make lint`.

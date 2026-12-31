@@ -25,11 +25,14 @@ All UI decisions and the Component inventory are in [docs/design/ui-system.md](d
 The dev machine is an 8 GB Mac with limited disk.
 
 - No language servers: no Serena tools, no rust-analyzer. Use Read, Grep, Edit and Bash.
-- Prefix every cargo command with `CARGO_BUILD_JOBS=2`, run one build at a time, and prefer `cargo check`.
-- Never run `cargo tauri dev/build` or Android commands unless asked. At most one `pnpm dev`.
+- One heavy step at a time across all sessions and repos. Build and test only through `make` or `./scripts/with-env.sh cargo …`, which wait their turn. Why: `docs/engineering/building.md`.
+- Test what you changed while working; run `make verify` once before merging.
+- Release with `make release` in the main folder after merging: `docs/releasing.md`. Never delete that folder's `target/`; free disk with `make trim YES=1`.
+- Worktrees: `wt switch --create <branch>`, never `git worktree add`. Remove them once merged, never with unsaved work.
+- Run `cargo tauri dev` or install on the phone only when asked. At most one `pnpm dev`.
 - No browsers or emulators. Kill every process you start (`pgrep -fl vite`), and leave other projects' processes alone.
 - No dependency changes without a stated need; pin exact versions.
 
 ## Key commands
 
-`make dev` | `make sandbox` | `make build` | `make test` | `make lint` | `make fmt` | `make bindings`. See `README.md` for the full table.
+`make dev` | `make sandbox` | `make verify` | `make release` | `make fmt` | `make bindings`. See `README.md` for the full table.

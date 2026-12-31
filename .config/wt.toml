@@ -1,0 +1,16 @@
+# Worktrunk: a new worktree (`wt switch --create <branch>`) starts with a copy of the main
+# worktree's target/. On APFS the copy shares disk space until a build changes a file.
+# What is copied is listed in .worktreeinclude. pre-start finishes before any build can begin.
+# The steps run in order.
+[[pre-start]]
+copy = "wt step copy-ignored --require-include"
+
+# Git dated every file just now, which would make cargo compile all our crates again.
+[[pre-start]]
+dates = "if [ -x scripts/keep-dates.sh ]; then scripts/keep-dates.sh; fi"
+
+[[pre-start]]
+warn = "if [ ! -d {{ primary_worktree_path }}/target ]; then echo 'WARNING: the main worktree has no target/, so this worktree compiles everything.' >&2; fi"
+
+[[pre-start]]
+ui = "pnpm install --prefer-offline"

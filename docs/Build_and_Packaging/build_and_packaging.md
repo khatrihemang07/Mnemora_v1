@@ -114,7 +114,7 @@ The `sandbox` feature in `src-tauri/Cargo.toml` is the only build-time switch th
 
 ## Developer Entry Points (Makefile)
 
-The `Makefile` is the supported interface. Every long-running target runs through `scripts/with-env.sh`, which sets `CARGO_BUILD_JOBS=2`, loads `.env.local`, and kills the whole child process tree on exit.
+The `Makefile` is the supported interface. Every long-running target runs through `scripts/with-env.sh`, which loads `.env.local`, makes heavy steps wait for one Mac-wide lock, sets `CARGO_BUILD_JOBS` (8 under the lock, else 2), and kills the whole child process tree on exit.
 
 | Target | What it runs | Notes |
 |---|---|---|
@@ -124,14 +124,17 @@ The `Makefile` is the supported interface. Every long-running target runs throug
 | `make android` | `cargo tauri android build --target aarch64 --apk`, then `adb install -r` | Signed arm64 release APK |
 | `make android-dev` | `dev.mjs --sandbox --android` | Hot reload on a USB phone |
 | `make android-sandbox` | Debug Sandbox APK with `--features sandbox` | No dev server |
+| `make verify` | `scripts/verify.sh`: Rust tests, then Vitest, then the lint steps together, then the script tests if scripts changed | Run before finishing |
 | `make test` | `cargo test --workspace` and `vitest run` | Rust and frontend tests |
 | `make android-test` | Gradle `:app:testDebugUnitTest` | Kotlin widget tests; kept out of `make test` because Gradle is heavy |
 | `make lint` | clippy `-D warnings`, `cargo fmt --check`, `check-colors.sh`, `biome check`, `svelte-check` | Full quality gate |
+| `make test-scripts` | `scripts/tests/*.test.sh` and `*_test.py` | Tests of the shell and Python scripts |
 | `make fmt` | `cargo fmt --all` and `biome check --write` | Formatting |
 | `make bindings` | `cargo test -p mnemora-app regenerate_bindings -- --ignored` | Regenerates `src/lib/ipc/bindings.ts` without launching the app |
 | `make icons` | `scripts/make-icons.sh` | Regenerates icons from SVG masters |
 | `make setup` | `setup-android.sh` then `setup-signing.sh` | One-time, modifies the system |
-| `make trim` / `make clean-heavy` | Removes incremental caches, or `target/`, `node_modules/`, Android build dirs (asks first) | Disk management |
+| `make trim` | `scripts/trim.py`: old builds of our crates and packages, incremental folders, docs, Gradle outputs | Only lists them; `YES=1` deletes |
+| `make clean-heavy` | Removes `target/`, `node_modules/`, Android build dirs (asks first) | Disk management |
 
 ## Packaging Pipelines
 
@@ -211,7 +214,7 @@ graph LR
 
 ## Quality Gates
 
-Quality checks run from `make lint` and `make test`:
+Quality checks run from `make lint` and `make test`, or all together from `make verify`:
 
 1. **Rust.** `clippy --workspace --all-targets -D warnings` with the workspace lint policy, and `cargo fmt --check` using `rustfmt.toml`.
 2. **Colours.** `scripts/check-colors.sh` fails when a raw hex, `rgb(`, `hsl(` or `oklch(` literal appears in `src/` outside the token file (`tokens.css`), the `AppMark` brand exception, test files and generated `bindings.ts`. It enforces the token-only rule in the UI system.
@@ -219,13 +222,13 @@ Quality checks run from `make lint` and `make test`:
 4. **Types.** `svelte-check` against `tsconfig.json`.
 5. **Tests.** `cargo test --workspace` and `vitest`. Android Kotlin tests are a separate, explicit target.
 
-`make test` does not run lint; CI-style checks are the user's responsibility to invoke.
+`make test` does not run lint; `make verify` runs both.
 
 ## Environment and Resource Constraints
 
 The build is shaped by the development machine (8 GB RAM, limited disk). These settings are deliberate and should be preserved when editing build files:
 
-- `CARGO_BUILD_JOBS=2` is exported by `with-env.sh` for every wrapped command.
+- `with-env.sh` runs heavy steps one at a time on the whole Mac, with `CARGO_BUILD_JOBS=8` under its lock and 2 otherwise.
 - Incremental compilation is off in `dev`, and debug info is line-tables-only.
 - Gradle runs without a daemon and without parallel workers, with a 1536 MB heap; Kotlin runs in-process.
 - The NDK is pruned to arm64 and one Rust target is installed.

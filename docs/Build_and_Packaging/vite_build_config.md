@@ -104,7 +104,7 @@ flowchart TD
 
 - `pnpm dev` runs `vite` directly. The Makefile `dev` target and `pnpm dev:menu` go through `scripts/dev.mjs`, which first refuses to start if port 47821 is already in use (see [build_scripts](build_scripts.md)).
 - `pnpm build` runs `vite build`.
-- Vitest (`pnpm test`) also loads `vite.config.ts` by default, so the same plugins run in tests. This file has no separate `vitest` section, so test-only settings belong elsewhere.
+- Vitest (`pnpm test`) also loads `vite.config.ts`, so the same plugins run in tests. Its `test` section runs the tests on threads, 4 workers at most (see [building](../engineering/building.md)).
 
 The lint (`biome check .`) and type check (`svelte-check`) commands do not read this file. See [build_config](build_config.md) and [typescript_config](typescript_config.md).
 

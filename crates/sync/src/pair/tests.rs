@@ -65,7 +65,7 @@ impl PairingHost for Host {
     fn handshake(&self) -> Result<Handshake, SyncError> {
         let conn = self.conn();
         let group = peers::group(&conn)?;
-        Handshake::local(&conn, self.environment, &self.device, group, vec![])
+        Handshake::local(&conn, "1", self.environment, &self.device, group, vec![])
     }
 
     fn visible(&self) -> bool {

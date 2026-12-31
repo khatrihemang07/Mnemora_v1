@@ -192,7 +192,8 @@ mod tests {
         let mut conn = db::open_in_memory().unwrap();
         migrate::run(&mut conn, &[&CoreModule, &SyncModule], dir.path()).unwrap();
         hlc::set_device_id(&conn, name).unwrap();
-        let local = Handshake::local(&conn, Environment::Production, name, None, vec![]).unwrap();
+        let local =
+            Handshake::local(&conn, "1", Environment::Production, name, None, vec![]).unwrap();
         NetConfig {
             identity: Arc::new(DeviceIdentity::generate().unwrap()),
             trust: Trust::new(),
