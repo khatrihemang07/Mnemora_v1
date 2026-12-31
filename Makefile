@@ -1,6 +1,6 @@
-# Mnemora tasks. Every build runs with CARGO_BUILD_JOBS=2 (8 GB dev machine) and every
-# long-running command goes through scripts/with-env.sh, which loads .env.local and
-# kills the whole child process tree on exit or Ctrl-C.
+# Mnemora tasks. Every long-running command goes through scripts/with-env.sh, which loads
+# .env.local and kills the whole child process tree on exit or Ctrl-C. Heavy ones (builds, checks,
+# tests) also wait for the Mac-wide lock and use 8 cargo jobs; the rest use 2 (8 GB dev machine).
 
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
@@ -10,6 +10,7 @@ RUN := ./scripts/with-env.sh
 # in scripts/dev/ (port 47821 is also in vite.config.ts and src-tauri/tauri.conf.json).
 
 .PHONY: help dev sandbox seed-sandbox build android-dev android android-sandbox android-test test lint fmt icons bindings trim clean-heavy setup
+.PHONY: verify release test-scripts test-rust test-ui lint-rust lint-ui
 
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z-]+:.*## / {printf "  \033[1m%-12s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -48,13 +49,34 @@ android-sandbox: ## Debug Sandbox APK (no hot reload, no dev server) installed o
 android-test: ## Kotlin unit tests (Todo widget logic); kept out of `make test` because Gradle is heavy
 	$(RUN) bash -c 'cd src-tauri/gen/android && ./gradlew --max-workers=2 :app:testUniversalDebugUnitTest && ./gradlew --stop'
 
-test: ## Rust + frontend tests
+verify: ## Every check of test and lint, in the fastest safe order: run this before you finish
+	@$(RUN) ./scripts/verify.sh
+
+# Not through $(RUN): it would hold the Mac-wide lock while it waits for the app to be idle.
+release: ## Build, install on this Mac and publish, in the main folder after merging (NOTES=file, DRY_RUN=1, PHONE=1)
+	@./scripts/release.sh "$(NOTES)"
+
+test: test-rust test-ui ## Rust + frontend tests
+
+test-rust: ## Rust tests
 	$(RUN) cargo test --workspace
+
+test-ui: ## Frontend and dev-script tests (Vitest)
 	$(RUN) pnpm vitest run --passWithNoTests
 
-lint: ## clippy -D warnings, rustfmt check, raw-colour check, Biome, svelte-check
+test-scripts: ## Tests of the shell and Python scripts (scripts/tests)
+	@status=0; \
+	for t in $(wildcard scripts/tests/*.test.sh); do bash "$$t" || status=1; done; \
+	for t in $(wildcard scripts/tests/*_test.py); do PYTHONDONTWRITEBYTECODE=1 python3 "$$t" || status=1; done; \
+	exit $$status
+
+lint: lint-rust lint-ui ## clippy -D warnings, rustfmt check, raw-colour check, Biome, svelte-check
+
+lint-rust: ## clippy -D warnings and rustfmt check
 	$(RUN) cargo clippy --workspace --all-targets -- -D warnings
 	$(RUN) cargo fmt --all --check
+
+lint-ui: ## Raw-colour check, Biome, svelte-check
 	./scripts/check-colors.sh
 	$(RUN) pnpm biome check .
 	$(RUN) pnpm svelte-check --tsconfig ./tsconfig.json
@@ -69,12 +91,8 @@ icons: ## Regenerate all app icons + favicon from src-tauri/icons/source/*.svg
 bindings: ## Regenerate src/lib/ipc/bindings.ts without launching the app
 	$(RUN) cargo test -p mnemora-app regenerate_bindings -- --ignored
 
-trim: ## Free disk, keeping compiled deps: incremental dirs, docs, Gradle outputs
-	@before=$$(du -sk target 2>/dev/null | cut -f1); \
-	rm -rf target/*/incremental target/*/*/incremental target/*/doc \
-	  src-tauri/gen/android/build src-tauri/gen/android/app/build; \
-	after=$$(du -sk target 2>/dev/null | cut -f1); \
-	echo "target/: $$((before/1024)) MB -> $$((after/1024)) MB"
+trim: ## Free disk, keeping compiled deps: old builds of our crates, incremental, docs, Gradle outputs (YES=1 deletes)
+	@$(RUN) python3 -I scripts/trim.py $(if $(YES),--yes)
 
 clean-heavy: ## Delete target/, node_modules and Android build dirs (asks first)
 	@read -r -p "Delete target/, node_modules/ and src-tauri/gen/android build dirs? [y/N] " ans; \

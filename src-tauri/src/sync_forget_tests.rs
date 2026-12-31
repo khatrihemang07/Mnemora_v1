@@ -416,7 +416,9 @@ async fn the_sheet_shows_what_is_known_and_syncs_only_that_device() {
         sheet["paired_by"], "Alice",
         "Alice showed the code: {sheet}"
     );
-    assert!(sheet["app_version"].as_str().is_some_and(|v| !v.is_empty()));
+    // What Bob said about himself: the app's version, not the crates' fixed one.
+    let configured: Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+    assert_eq!(sheet["app_version"], configured["version"], "{sheet}");
     let modules: Vec<&str> = sheet["data_versions"]
         .as_array()
         .unwrap()

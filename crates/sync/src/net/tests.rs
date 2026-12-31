@@ -82,7 +82,7 @@ impl Device {
         let modules: Modules = Arc::new(vec![Box::new(Todoish)]);
         let runtime = SyncRuntime::new();
         runtime.reconcile(true);
-        let local = Handshake::local(&conn, environment, name, None, vec![]).unwrap();
+        let local = Handshake::local(&conn, "7.8.9", environment, name, None, vec![]).unwrap();
         Self {
             name,
             conn,
@@ -143,6 +143,12 @@ impl Device {
             .unwrap();
         Endpoint::new(session, transport)
     }
+}
+
+#[test]
+fn the_handshake_says_the_version_the_app_gave() {
+    let device = Device::new("a", Environment::Production);
+    assert_eq!(device.config.local.get().unwrap().app_version, "7.8.9");
 }
 
 async fn listen(device: &Device) -> Listener {

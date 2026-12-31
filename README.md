@@ -31,14 +31,18 @@ make setup      # one-time Android toolchain + signing (optional if you only tar
 | `make android-sandbox` | Debug Sandbox APK (no hot reload) installed on the phone |
 | `make android-test` | Kotlin unit tests for the Todo widget |
 | `make android` | Signed arm64 release APK, installed on the connected phone |
+| `make verify` | Every check of `make test` and `make lint`, plus the script tests when scripts changed: run this before you finish |
+| `make release NOTES=<file>` | Build, install on this Mac and publish, from the main folder ([releasing](docs/releasing.md)) |
 | `make test` | Rust tests plus Vitest |
 | `make lint` | clippy (`-D warnings`), rustfmt check, Biome, svelte-check |
+| `make test-scripts` | Tests of the shell and Python scripts (`scripts/tests/`) |
 | `make fmt` | Format Rust and frontend code |
+| `make trim` | Show which old builds and outputs can go; `make trim YES=1` deletes them |
 | `make clean-heavy` | Delete `target/`, `node_modules/` and Android build dirs (asks first) |
 | `make bindings` | Regenerate `src/lib/ipc/bindings.ts` without launching the app |
 | `make icons` | Regenerate every app icon and the favicon from `src-tauri/icons/source/*.svg` |
 
-Every target runs with `CARGO_BUILD_JOBS=2` and cleans up the processes it started.
+Every target cleans up the processes it started. Heavy steps (builds, checks, tests) run one at a time on the whole Mac with 8 cargo jobs; everything else uses 2. See [building](docs/engineering/building.md).
 
 ### Seeding the Sandbox
 
@@ -98,12 +102,13 @@ src/lib/         theme, router wrapper, ipc (generated bindings), time, settings
 src/shell/       AppShell, Sidebar, TabBar, registry of Modules
 src/modules/     One folder per Module (home, settings)
 docs/            adr/ (decisions), engineering/ (standards), design/ (UI system + pitch)
-scripts/         setup and signing helpers; dev.mjs and dev/ run the dev menu (rules in dev/, tests beside them)
+scripts/         setup, signing, build and check helpers (tests in tests/); dev.mjs and dev/ run the dev menu (rules in dev/, tests beside them)
 ```
 
 ## Docs
 
 - [Coding standards](docs/engineering/standards.md), including how to add a Module
+- [Building and testing fast](docs/engineering/building.md)
 - [UI system](docs/design/ui-system.md) and the [visual reference](docs/design/ui-pitch.html)
 - [Architecture decisions](docs/adr/)
 - [Glossary](GLOSSARY.md)

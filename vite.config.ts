@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import tailwindcss from '@tailwindcss/vite';
 import Icons from 'unplugin-icons/vite';
@@ -22,5 +23,11 @@ export default defineConfig({
   build: {
     target: 'safari15',
     sourcemap: false,
+  },
+  test: {
+    // Measured on the 8 GB Mac: more workers gain little and make it swap
+    // (docs/engineering/building.md).
+    pool: 'threads',
+    maxWorkers: 4,
   },
 });

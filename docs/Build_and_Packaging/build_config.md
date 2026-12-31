@@ -197,7 +197,7 @@ overrides:
 
 - `SHELL := /bin/bash`, `.DEFAULT_GOAL := help`.
 - `RUN := ./scripts/with-env.sh`. Long-running commands go through it. It loads `.env.local` and kills the whole child process tree on exit or Ctrl-C.
-- The header says every build runs with `CARGO_BUILD_JOBS=2`. The Makefile itself does not set that variable, so the limit has to come from `with-env.sh` or from the developer's environment. The `CLAUDE.md` resource rules ask for `CARGO_BUILD_JOBS=2` on every cargo command, so check `with-env.sh` ([build_scripts](build_scripts.md)) before relying on it.
+- `with-env.sh`, not the Makefile, sets the job count: heavy commands (builds, checks, tests) wait for one Mac-wide lock and use `CARGO_BUILD_JOBS=8`, everything else uses 2, and a value set by the caller wins.
 - `make help` builds its listing from `## ` comments with an awk expression, so every target needs that comment to show up.
 
 ### Targets
@@ -209,6 +209,7 @@ flowchart LR
         sandbox["sandbox<br/>vite + menu (Sandbox data)"]
         test["test<br/>cargo test --workspace<br/>+ vitest run"]
         lint["lint<br/>clippy -D warnings, fmt --check,<br/>check-colors, biome, svelte-check"]
+        verify["verify<br/>every check, in turn"]
         fmt["fmt<br/>cargo fmt, biome --write"]
         bindings["bindings<br/>cargo test -p mnemora-app<br/>regenerate_bindings --ignored"]
     end
@@ -224,7 +225,7 @@ flowchart LR
     subgraph Maint["Maintenance"]
         icons["icons<br/>make-icons.sh"]
         setup["setup<br/>setup-android.sh, setup-signing.sh"]
-        trim["trim<br/>remove incremental/doc/gradle outputs"]
+        trim["trim<br/>old builds, incremental, doc, gradle outputs"]
         clean["clean-heavy<br/>delete target, node_modules (asks)"]
     end
 ```
@@ -239,12 +240,14 @@ flowchart LR
 | `android` | `unset MNEMORA_ANDROID_SANDBOX`, signing env, `cargo tauri android build --target aarch64 --apk`, then `adb install -r` on the newest release APK | Fails if no signed APK is found |
 | `android-sandbox` | sets `MNEMORA_ANDROID_SANDBOX=1`, debug build with `--features sandbox`, then installs | No dev server |
 | `android-test` | `./gradlew :app:testDebugUnitTest` then `./gradlew --stop` | Kept out of `make test` because Gradle is heavy |
-| `test` | `cargo test --workspace`, then `pnpm vitest run --passWithNoTests` | Rust and front-end tests |
-| `lint` | clippy, `cargo fmt --check`, `scripts/check-colors.sh`, `biome check`, `svelte-check` | The most complete gate. `check-colors.sh` runs without `RUN` |
+| `verify` | `with-env.sh ./scripts/verify.sh` | Every check of `test` and `lint`, plus `test-scripts` if scripts changed |
+| `test-scripts` | `scripts/tests/*.test.sh` and `*_test.py` | Tests of the shell and Python scripts |
+| `test` | `test-rust` (`cargo test --workspace`), then `test-ui` (`pnpm vitest run --passWithNoTests`) | Rust and front-end tests |
+| `lint` | `lint-rust` (clippy, `cargo fmt --check`), then `lint-ui` (`scripts/check-colors.sh`, `biome check`, `svelte-check`) | The most complete gate. `check-colors.sh` runs without `RUN` |
 | `fmt` | `cargo fmt --all`, `biome check --write .` | Writes files |
 | `icons` | `scripts/make-icons.sh` | Regenerates icons from `src-tauri/icons/source/*.svg`. Runs without `RUN` |
 | `bindings` | `cargo test -p mnemora-app regenerate_bindings -- --ignored` | Rewrites `src/lib/ipc/bindings.ts` without starting the app |
-| `trim` | deletes `target/*/incremental`, `target/*/doc`, Android build dirs | Keeps compiled dependencies |
+| `trim` | `scripts/trim.py`: old builds of our crates and packages, incremental folders, docs, Gradle outputs | Keeps compiled dependencies. Only lists them unless `YES=1` |
 | `clean-heavy` | `rm -rf target node_modules dist` and Android build dirs, after a `y/N` prompt | Destructive, so it asks first |
 | `setup` | `setup-android.sh`, `setup-signing.sh` | Modifies system state; read the scripts first. Runs without `RUN` |
 
@@ -315,17 +318,16 @@ sequenceDiagram
 - Rust pins live only in `[workspace.dependencies]`. Crates use `workspace = true`, so one edit changes every member.
 - JavaScript pins are exact in `package.json`. Changing one means updating the lockfile through pnpm 11.20.0.
 - The two CodeMirror/Lezer packages are pinned in three places: `package.json`, and `pnpm-workspace.yaml` (`overrides` and `minimumReleaseAgeExclude`). These must move together.
-- The app version `0.2.0` lives in `Cargo.toml` (`[workspace.package]`) and `package.json`. Neither is generated from the other.
+- The app version is in `src-tauri/tauri.conf.json` and `package.json`. Neither is generated from the other; `scripts/release.sh` stops when they differ. The version in `Cargo.toml` stays `0.0.0`.
 
 ---
 
 ## Known gaps and observations
 
-1. **`CARGO_BUILD_JOBS=2` is documented but not set in the Makefile.** The header comment says every build uses it, while the variable is not in the file. Confirm it is exported by `with-env.sh` or by the shell.
-2. **`lint` mixes wrapped and unwrapped commands.** Only some steps go through `with-env.sh`.
-3. **`make bindings` depends on a package name** (`mnemora-app`) that is defined outside the supplied files.
-4. **`package.json` `lint` is a subset of `make lint`.** Running `pnpm lint` skips clippy, format checks, the colour check and `svelte-check`.
-5. **`pnpm lint` and `make lint` disagree on `.svelte` coverage.** Biome skips Svelte files, so that coverage comes only from `svelte-check`.
+1. **`lint` mixes wrapped and unwrapped commands.** Only some steps go through `with-env.sh`.
+2. **`make bindings` depends on a package name** (`mnemora-app`) that is defined outside the supplied files.
+3. **`package.json` `lint` is a subset of `make lint`.** Running `pnpm lint` skips clippy, format checks, the colour check and `svelte-check`.
+4. **`pnpm lint` and `make lint` disagree on `.svelte` coverage.** Biome skips Svelte files, so that coverage comes only from `svelte-check`.
 
 ---
 

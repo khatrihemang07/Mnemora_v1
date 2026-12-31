@@ -3,6 +3,12 @@
 @import "./lib/theme/tokens.css";
 @import "./lib/ui/markdown/markdown.css";
 
+/* Tailwind reads every file that is not ignored, to find class names. Not the documents: the app
+   must not depend on them, and scripts/release.sh lets uncommitted changes to them pass
+   (scripts/tests/build-reads-no-docs.test.sh). */
+@source not "../docs";
+@source not "../codewiki-docs";
+
 /* Phone vs desktop follows `viewport.isPhone` (narrow window or a mobile OS), via `data-phone` on <html>. */
 @custom-variant phone (&:where([data-phone] *));
 @custom-variant desktop (&:where(:root:not([data-phone]) *));

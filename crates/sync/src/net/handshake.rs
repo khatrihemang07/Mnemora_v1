@@ -42,9 +42,11 @@ pub struct Handshake {
 }
 
 impl Handshake {
-    /// This device's handshake, reading the Module schema versions from `conn`.
+    /// This device's handshake, reading the Module schema versions from `conn`. `app_version` is
+    /// the app's: this crate's own version never changes and says nothing.
     pub fn local(
         conn: &Connection,
+        app_version: &str,
         environment: Environment,
         device: &str,
         group: Option<String>,
@@ -52,7 +54,7 @@ impl Handshake {
     ) -> Result<Self, SyncError> {
         Ok(Self {
             protocol: PROTOCOL_VERSION,
-            app_version: env!("CARGO_PKG_VERSION").to_owned(),
+            app_version: app_version.to_owned(),
             environment,
             device: device.to_owned(),
             group,
@@ -211,6 +213,16 @@ mod tests {
         assert_eq!(check(&mine, &theirs, &KEY, &trust), Err(Refusal::Group));
         theirs.group = None;
         assert!(check(&mine, &theirs, &KEY, &trust).is_ok(), "no group yet");
+    }
+
+    #[test]
+    fn a_peer_on_another_app_version_is_not_refused() {
+        let trust = trust_with(KEY, "b");
+        for version in ["0.2.42", "0.3.0", "0.0.0"] {
+            let mut theirs = hs("b");
+            theirs.app_version = version.into();
+            assert_eq!(check(&hs("a"), &theirs, &KEY, &trust), Ok(vec![]));
+        }
     }
 
     #[test]

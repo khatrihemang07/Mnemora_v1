@@ -108,7 +108,7 @@ pub fn device_set_spellcheck(state: State<'_, AppState>, enabled: bool) -> Resul
 #[specta::specta]
 pub fn app_info(state: State<'_, AppState>) -> AppInfo {
     AppInfo {
-        version: env!("CARGO_PKG_VERSION").to_owned(),
+        version: crate::APP_VERSION.to_owned(),
         environment: state.env,
         data_dir: state.paths.data_dir.display().to_string(),
         log_dir: state.paths.log_dir.display().to_string(),
@@ -461,6 +461,18 @@ mod tests {
             .unwrap();
         let device: Value = app.invoke("device_get", json!({})).unwrap();
         assert_eq!(device["spellcheck"], true);
+    }
+
+    #[test]
+    fn app_info_gives_the_version_of_the_app_not_of_the_crates() {
+        let info: Value = TestApp::new().invoke("app_info", json!({})).unwrap();
+        for file in [
+            include_str!("../tauri.conf.json"),
+            include_str!("../../package.json"),
+        ] {
+            let configured: Value = serde_json::from_str(file).unwrap();
+            assert_eq!(info["version"], configured["version"]);
+        }
     }
 
     #[test]
